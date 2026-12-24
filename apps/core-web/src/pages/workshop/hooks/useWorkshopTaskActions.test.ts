@@ -50,7 +50,7 @@ describe('useWorkshopTaskActions', () => {
     order: defaultOrder,
     isLocked: false,
     tasks: defaultTasks,
-    hasLinkedInvoice: false,
+    hasIssuedInvoice: false,
     expandedTaskId: null,
     onExpandedTaskIdChange: mockOnExpandedTaskIdChange,
     clearTaskLineItemOverrides: mockClearTaskLineItemOverrides,

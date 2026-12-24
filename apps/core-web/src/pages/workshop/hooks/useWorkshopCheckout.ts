@@ -4,9 +4,9 @@ import { useNavigate } from 'react-router-dom'
 import {
   useCreateDraftInvoice,
   useIssueInvoice,
-  useUpdateInvoiceDiscount,
 } from '@/api/invoices'
 import { useInvoice } from '@/api/sales'
+import { useWorkshopOrderVatRates } from '@/api/workshop'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { useWorkshopCalculations, type DiscountState } from './useWorkshopCalculations'
 import {
@@ -16,8 +16,10 @@ import {
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
-import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
+import { getCheckoutBlockReason, getCheckoutCapabilities, hasCreditedInvoice } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
+import { useCheckoutBilling } from './useCheckoutBilling'
+import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -32,26 +34,23 @@ export function useWorkshopCheckout({
 }: UseWorkshopCheckoutOptions) {
   const estimateGate = estimateApprovalGate
   const navigate = useNavigate()
-  const createDraftInvoice = useCreateDraftInvoice()
   const issueInvoice = useIssueInvoice()
-  const updateInvoiceDiscount = useUpdateInvoiceDiscount()
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const issueConfirm = useIssueConfirmState()
   const discounts = useCheckoutDiscountDraft()
   const issueBlock = useCheckoutIssueOverride(order)
-  const { activeInvoiceId, setCheckoutInvoiceIdOverride, ...draftMaintenance } = useCheckoutInvoiceLink(order)
-  const {
-    data: fetchedInvoice,
-    isLoading: isInvoiceLoading,
-    isPending: isInvoicePending,
-  } = useInvoice(activeInvoiceId ?? '')
+  const { activeInvoiceId, setCheckoutInvoiceIdOverride, invoiceQuery, ...draftMaintenance } = useCheckoutInvoice(order)
+  const { data: fetchedInvoice, isLoading: isInvoiceLoading, isPending: isInvoicePending } = invoiceQuery
 
+  const vatRates = useCheckoutVatRates(order)
   const calculations = useWorkshopCalculations({
+    vatRates: vatRates.data,
     orderTasks: order?.tasks,
     taskLineItemOverrides,
     lineDiscountOverrides: discounts.lineDiscountOverrides,
     fetchedInvoice: fetchedInvoice ?? null,
+    billedLineItemIds: order?.billedLineItemIds,
     isCheckoutView: isCheckoutOpen,
   })
 
@@ -62,33 +61,54 @@ export function useWorkshopCheckout({
     checkoutLineRowByRowKey,
     groupedCheckoutTasks,
     discountSeedFromInvoice,
-    checkoutSubtotal,
-    checkoutDiscountTotal,
-    checkoutNetTotal,
-    checkoutTaxTotal,
-    checkoutGrossTotal,
     orderGrandTotal,
   } = calculations
 
+  const billing = useCheckoutBilling({
+    order,
+    taskLineItemOverrides,
+    calculations,
+    invoice: fetchedInvoice,
+    lineDiscountOverrides: discounts.lineDiscountOverrides,
+  })
+  const {
+    subtotal: checkoutSubtotal,
+    discountTotal: checkoutDiscountTotal,
+    net: checkoutNetTotal,
+    tax: checkoutTaxTotal,
+    gross: checkoutGrossTotal,
+  } = billing
+
   const isLocked = order?.status === 'INVOICED'
-  const hasLinkedInvoice = !!activeInvoiceId
+  const discountSave = useCheckoutDiscountPersistence({
+    invoiceId: activeInvoiceId,
+    fetchedInvoice,
+    isLocked,
+    overrides: discounts.lineDiscountOverrides,
+    rows: checkoutLineRowByRowKey,
+    groups: groupedCheckoutTasks,
+  })
+  const createDraftInvoice = useCreateDraftInvoice(discountSave.saveToNewDrafts)
   const invoiceStatus = fetchedInvoice?.status ?? null
 
   const {
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     isInvoicedWithLinkedInvoice,
+    hasIssuedInvoice,
     primaryCheckoutActionLabel,
   } = getCheckoutCapabilities({
     orderStatus: order?.status,
     activeInvoiceId,
     invoiceStatus,
+    orderInvoices: order?.invoices,
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
+    isCredited: hasCreditedInvoice(order),
   })
 
-  const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
+  const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
 
   const handlers = createWorkshopCheckoutEventHandlers({
     navigate,
@@ -98,6 +118,7 @@ export function useWorkshopCheckout({
     setIsIssueConfirmOpen: issueConfirm.setIsOpen,
     setIsIssueConfirming: issueConfirm.setIsConfirming,
     setIssueMissingFields: issueConfirm.setMissingFields,
+    setIssueNumberTaken: issueConfirm.setNumberTaken,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     orderId: order?.id,
@@ -109,16 +130,18 @@ export function useWorkshopCheckout({
     checkoutLineRowByRowKey,
     checkoutLineRows,
     discountSeedFromInvoice,
-    updateInvoiceDiscount,
+    updateInvoiceDiscount: { mutateAsync: discountSave.saveForIssue },
     beginIssueRequest: issueConfirm.beginRequest,
     endIssueRequest: issueConfirm.endRequest,
     issueInvoice,
     issueOverride: issueBlock.override,
     clearIssueOverride: issueBlock.clearOverride,
+    regenerateDraft: draftMaintenance.handleRegenerateDraft,
     setExpandedTaskGroups: discounts.setExpandedTaskGroups,
     setTaskDiscountOverrides: discounts.setTaskDiscountOverrides,
     setLineDiscountOverrides: discounts.setLineDiscountOverrides,
     onReopenTask,
+    requestDiscountSave: discountSave.requestSave,
   })
 
   const customerBlock = customerBlockOf(order?.customer)
@@ -126,7 +149,6 @@ export function useWorkshopCheckout({
     isCheckoutOpen,
     activeInvoiceId,
     fetchedInvoice,
-    checkoutGrossTotal,
     primaryCheckoutActionLabel,
     handlers,
     isInvoiceLoading,
@@ -139,15 +161,15 @@ export function useWorkshopCheckout({
     groupedCheckoutTasks,
     expandedTaskGroups: discounts.expandedTaskGroups,
     taskDiscountOverrides: discounts.taskDiscountOverrides,
-    checkoutSubtotal,
-    checkoutDiscountTotal,
-    checkoutNetTotal,
-    checkoutTaxTotal,
+    totals: billing,
+    shopSuppliesError: billing.previewError,
+    onRetryShopSupplies: billing.retryPreview,
     customerBlockLevel: customerBlock.blockLevel,
     customerBlockReason: customerBlock.blockReason,
     onIssueOverrideChange: issueBlock.setOverride,
     issueBlocked: issueNeedsOverride(customerBlock.blockLevel, issueBlock.override),
     overrideKey: checkoutCustomerKey(order),
+    onCommitDiscounts: discountSave.requestSave,
   })
 
   return {
@@ -158,7 +180,7 @@ export function useWorkshopCheckout({
     fetchedInvoice,
     isInvoiceLoading,
     isInvoicePending,
-    hasLinkedInvoice,
+    hasIssuedInvoice,
     isInvoicedWithLinkedInvoice,
     isCheckoutOpen,
     setIsCheckoutOpen,
@@ -182,11 +204,14 @@ export function useWorkshopCheckout({
     handleCreateDraftInCheckout: handlers.handleCreateDraftInCheckout,
     handleIssueInvoiceInCheckout: handlers.handleIssueInvoiceInCheckout,
     ...draftMaintenance,
+    handleRegenerateDraft: () => discountSave.saveAround(draftMaintenance.handleRegenerateDraft),
+    discountLeaveDialogProps: discountSave.leaveDialogProps,
     issueDialogProps: buildIssueDialogProps({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,
       issuePending: issueInvoice.isPending,
       missingFields: issueConfirm.missingFields,
+      numberTaken: issueConfirm.numberTaken,
       invoice: fetchedInvoice,
       totals: resolveIssueDialogTotals(fetchedInvoice, {
         discount: checkoutDiscountTotal,
@@ -205,8 +230,21 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps,
+    footerProps: { ...footerProps, costBearers: billing.costBearers, orderInvoices: order?.invoices, onRetryVatRates: vatRates.onRetry },
   }
+}
+
+/** The invoice the checkout works on: which one it is, and its data. */
+function useCheckoutInvoice(order: WorkshopOrder | undefined) {
+  const link = useCheckoutInvoiceLink(order)
+  const invoiceQuery = useInvoice(link.activeInvoiceId ?? '')
+  return { ...link, invoiceQuery }
+}
+
+/** The server's rates per line type, and a reload once they failed to load. */
+function useCheckoutVatRates(order: WorkshopOrder | undefined) {
+  const { data, isError, refetch } = useWorkshopOrderVatRates(order?.id)
+  return { data, onRetry: isError ? () => void refetch() : undefined }
 }
 
 function useCheckoutDiscountDraft() {

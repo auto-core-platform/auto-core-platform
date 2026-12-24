@@ -4,23 +4,30 @@
     {
       "operationId": "customer.erasure.request",
       "owningHook": "useRequestCustomerErasure",
-      "sourceFile": "api/customers.ts",
+      "sourceFile": "api/customer-gdpr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server stamps the request date and reply deadline and locks marketing; the client must not claim the lock before it is committed."
     },
     {
       "operationId": "customer.erasure.completeResponse",
-      "owningHook": "useCompleteErasureResponseTask",
-      "sourceFile": "api/customers.ts",
+      "owningHook": "useCompleteErasureResponse",
+      "sourceFile": "api/customer-gdpr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Records that the GDPR reply was sent; this is audit evidence and only counts once the server has stored it."
     },
     {
-      "operationId": "customer.erasure.erase",
-      "owningHook": "useEraseCustomer",
-      "sourceFile": "api/customers.ts",
+      "operationId": "legacy-open-items.close",
+      "owningHook": "useCloseLegacyOpenItems",
+      "sourceFile": "api/useLegacyOpenItems.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Erasure is irreversible and the server refuses it while items are open, so no optimistic state is possible."
+      "serverConfirmedReason": "Closing a legal entity's legacy stock cannot be undone and the server refuses it when the stock changed, so the views must not empty before the server confirms."
+    },
+    {
+      "operationId": "hr.employee.productivity.set",
+      "owningHook": "useSetEmployeeProductivity",
+      "sourceFile": "api/employees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server derives the history (baseline record, role on the date) and today's share; the client cannot predict them."
     },
     {
       "operationId": "inventory.item.previewBulkPrice",
@@ -135,6 +142,20 @@
       "serverConfirmedReason": "Approval is version-checked and commits stock at the source. Availability and the resulting status are decided by the server."
     },
     {
+      "operationId": "attendance-request.create",
+      "owningHook": "useCreateAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides whether the entry is the own one and whether a request for it is already open, so the request is shown only after it is accepted."
+    },
+    {
+      "operationId": "attendance-request.decide",
+      "owningHook": "useDecideAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving books working time after a sequence check on the server, which may refuse it. Nothing is shown as booked before that."
+    },
+    {
       "operationId": "stock-transfer.reject",
       "owningHook": "useRejectStockTransfer",
       "sourceFile": "api/stock-transfers.ts",
@@ -167,7 +188,21 @@
       "owningHook": "useReturnStockTransfer",
       "sourceFile": "api/stock-transfers.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Returning unreceived quantity writes a compensating stock movement under a version check."
+      "serverConfirmedReason": "Announcing a return puts the unreceived quantity on the way back under a version check. Quantities stay server-confirmed."
+    },
+    {
+      "operationId": "stock-transfer.acceptReturn",
+      "owningHook": "useAcceptReturnStockTransfer",
+      "sourceFile": "api/stock-transfers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Accepting a return books the stock movement into a bin or the blocked location under a version check."
+    },
+    {
+      "operationId": "stock-transfer.clarify",
+      "owningHook": "useClarificationMutation",
+      "sourceFile": "api/stock-transfers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resolving a not-arrived quantity books it back to stock or writes it off with its value under a version check."
     },
     {
       "operationId": "purchase-order.create",
@@ -196,6 +231,20 @@
       "sourceFile": "api/purchase-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Marking a purchase order sent also moves linked parts reservations to ordered and recomputes requisitions. That stock effect is not predictable."
+    },
+    {
+      "operationId": "purchase-order.reverse-receipt",
+      "owningHook": "useReverseReceipt",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal books stock, order and reservation back and may be refused. The result stays server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.correct-receipt",
+      "owningHook": "useCorrectReceipt",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A receipt correction is logged in the order history and refused for reversed receipts."
     },
     {
       "operationId": "purchase-order.receive",
@@ -308,6 +357,13 @@
       "eligibilityPredicate": "isCustomerUpdateOptimisticEligible"
     },
     {
+      "operationId": "customer.merge",
+      "owningHook": "useMergeCustomer",
+      "sourceFile": "api/customer-merge.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The merge is irreversible and can be refused (invoice conflict, open signature, concurrent change); records move only when the server transaction commits."
+    },
+    {
       "operationId": "customer.delete",
       "owningHook": "useDeleteCustomer",
       "classification": "server-confirmed",
@@ -318,6 +374,18 @@
       "owningHook": "useLiftCustomerLegacyRestriction",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Lifting a legacy GDPR restriction requires server-side audit logging and role authorization."
+    },
+    {
+      "operationId": "customer.erase",
+      "owningHook": "useEraseCustomer",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "GDPR erasure is irreversible and guarded by the server (loaner out, open reservations, roles); the client cannot predict or roll it back."
+    },
+    {
+      "operationId": "customer.payment-terms",
+      "owningHook": "useUpdateCustomerPaymentTerms",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
     },
     {
       "operationId": "customer.note.create",
@@ -348,6 +416,18 @@
       "owningHook": "useRecordCommunicationEvent",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Consent events are an append-only legal record with server-assigned sequence and revision; the effective status is computed by the server."
+    },
+    {
+      "operationId": "customer.advertising-block.write",
+      "owningHook": "useBlockMutation",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Setting and removing an advertising block are permission-checked and audited; the server verifies the consent proof and computes origin and date."
+    },
+    {
+      "operationId": "customer.consent.record-grants",
+      "owningHook": "useRecordConsentGrants",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Consent grants are append-only legal records; the server takes wording and version from the published template and writes all of them or none."
     },
     {
       "operationId": "vehicle.party.add",
@@ -460,10 +540,22 @@
       "serverConfirmedReason": "Purchase patches change price, tax treatment and cost basis, which the server recalculates and validates against the lock date."
     },
     {
+      "operationId": "vehicle-stock.purchase.reverse",
+      "owningHook": "useReverseVehiclePurchase",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a received purchase posts a counter entry, removes the vehicle from stock and checks the lock date."
+    },
+    {
       "operationId": "vehicle-stock.purchase.receive",
       "owningHook": "useReceiveVehiclePurchase",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Receiving books the vehicle into stock and writes the vehicle ledger; a financial and stock effect the client cannot predict."
+    },
+    {
+      "operationId": "vehicle-stock.purchase.tax-basis",
+      "owningHook": "useConfirmVehiclePurchaseTax",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tax case decides how the car is invoiced and cannot change once stored; the server validates and audits it."
     },
     {
       "operationId": "vehicle-stock.purchase.delete",
@@ -482,6 +574,12 @@
       "owningHook": "useUpdateVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
+    },
+    {
+      "operationId": "vehicle-stock.sale.margin-waiver",
+      "owningHook": "useSetVehicleSaleMarginWaiver",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Waiving the margin scheme changes the VAT of the sale; the server recalculates every figure and audits it."
     },
     {
       "operationId": "vehicle-stock.sale.finalize",
@@ -557,6 +655,13 @@
       "serverConfirmedReason": "The server assigns the draft identity and prices from the workshop order. There is no deduplication contract."
     },
     {
+      "operationId": "workshop.order.supplementary-billing",
+      "owningHook": "useStartSupplementaryBilling",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening an invoiced order decides which lines are billed again. The server checks the status and closes the billing round."
+    },
+    {
       "operationId": "invoice.discount.update",
       "owningHook": "useUpdateInvoiceDiscount",
       "sourceFile": "api/invoices.ts",
@@ -620,6 +725,13 @@
       "serverConfirmedReason": "The server validates the allowed status transition and the caller's right; the client cannot predict a rejection."
     },
     {
+      "operationId": "sales.order.cancel",
+      "owningHook": "useCancelSalesOrder",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses an order that was invoiced or cancelled meanwhile and returns picked stock to its bins; the client cannot predict either."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",
@@ -646,6 +758,13 @@
       "sourceFile": "api/useInvoiceSettlement.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Cancelling a fiscal receipt is a fiscal cancellation. The server confirms it."
+    },
+    {
+      "operationId": "invoice.settlement.reverse",
+      "owningHook": "useReverseExternalSettlement",
+      "sourceFile": "api/useTransferPayments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks role, reason and period lock; the card marks it only after the server confirmed it."
     },
     {
       "operationId": "purchase-invoice.create",
@@ -704,6 +823,13 @@
       "serverConfirmedReason": "Cancelling a posted bill releases order quantities. The server confirms the status and rejects bills with payments."
     },
     {
+      "operationId": "purchase-invoice.counterEntry",
+      "owningHook": "useCreatePurchaseInvoiceCounterEntry",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The counter-entry is a new posted bill that releases order quantities. The server checks the fiscal lock and confirms the new bill."
+    },
+    {
       "operationId": "purchase-invoice.copyAsDraft",
       "owningHook": "useCopyPurchaseInvoiceAsDraft",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -730,6 +856,12 @@
       "sourceFile": "api/saved-views.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Creating a saved view assigns the server UUID and initial version and enforces per-list limits and duplicate name checks."
+    },
+    {
+      "operationId": "dashboard.card.setHidden",
+      "owningHook": "useHiddenDashboardCards",
+      "sourceFile": "api/dashboard-cards.ts",
+      "classification": "optimistic"
     },
     {
       "operationId": "saved-view.rename",
@@ -765,6 +897,13 @@
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
     },
     {
+      "operationId": "loaner.correct-return",
+      "owningHook": "useCorrectLoanerReturn",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
+    },
+    {
       "operationId": "loaner.noShow",
       "owningHook": "useNoShowLoanerBooking",
       "sourceFile": "api/loaner-vehicles.ts",
@@ -798,6 +937,20 @@
       "sourceFile": "api/tenant-members.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
+    },
+    {
+      "operationId": "finance.lock-date.advance",
+      "owningHook": "useAdvanceLockDate",
+      "sourceFile": "api/useFinance.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Moving the lock date forward seals bookings; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+    },
+    {
+      "operationId": "finance.period-unlock",
+      "owningHook": "useUnlockFiscalPeriod",
+      "sourceFile": "api/useFiscalPeriodUnlock.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening a locked fiscal period is checked on the server for role and date order and writes the audit entry; the client shows the new date only after that."
     },
     {
       "operationId": "finance.revenue-group.update",
@@ -856,11 +1009,32 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "agentProposal.completeManually",
+      "owningHook": "useCompleteAgentProposal",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server claims the pending manual-only proposal, records person and time and writes the audit entry; a decided or expired proposal is refused."
+    },
+    {
       "operationId": "agentProposal.batchApply",
       "owningHook": "useBatchApplyAgentProposals",
       "sourceFile": "api/agent-proposals.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
+    },
+    {
+      "operationId": "agentProposal.resubmit",
+      "owningHook": "useResubmitAgentProposal",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the expired proposal's payload and simulates it against the current target before it stores a new proposal; it refuses a changed target or a second successor."
+    },
+    {
+      "operationId": "agentSupervision.markSeen",
+      "owningHook": "useMarkTriageSeen",
+      "sourceFile": "api/agent-supervision-triage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server only accepts a hint the caller can still see and hides it for the whole team; the list reloads with what is open."
     },
     {
       "operationId": "onlineBooking.acceptRequest",
@@ -877,6 +1051,20 @@
       "serverConfirmedReason": "Rejecting releases the hold only while it is still open; the server returns 409 once the request was decided or expired."
     },
     {
+      "operationId": "onlineBooking.approveRetention",
+      "owningHook": "useApproveBookingRetention",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving releases an irreversible deletion; the server enforces OWNER/ADMIN and the card leaves only after it confirms."
+    },
+    {
+      "operationId": "onlineBooking.setRetentionHold",
+      "owningHook": "useSetBookingRetentionHold",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A Sperrvermerk protects data from deletion, so it shows only once the server stored it; an anonymised request answers 404."
+    },
+    {
       "operationId": "onlineBooking.createAppointmentType",
       "owningHook": "useCreateAppointmentType",
       "sourceFile": "api/online-booking.ts",
@@ -889,6 +1077,13 @@
       "sourceFile": "api/online-booking.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Updating an appointment type enforces role, the online_booking flag and per-tenant name uniqueness on the server."
+    },
+    {
+      "operationId": "tyreStorage.billStorageFee",
+      "owningHook": "useBillTyreStorageFee",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
     },
     {
       "operationId": "tyreStorage.updateSettings",
@@ -905,11 +1100,46 @@
       "serverConfirmedReason": "Assigning or removing the outgoing set is validated on the server: same tenant, site and vehicle, set in storage, booked order, and conflicts with other orders."
     },
     {
+      "operationId": "tyreOutbound.assign",
+      "owningHook": "useAssignTyreOutboundSet",
+      "sourceFile": "api/tyre-outbound.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Choosing the set from the prepare list uses the same assignment endpoint: tenant, site, vehicle, storage state and booked order are validated on the server."
+    },
+    {
+      "operationId": "tyreStorage.swapSets",
+      "owningHook": "useSwapTyreSets",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The swap checks permissions, tenant, site and set status on the server and books check-out and storage in one transaction."
+    },
+    {
       "operationId": "tyreStorage.previewSwapReminders",
       "owningHook": "usePreviewTyreSwapReminders",
       "sourceFile": "api/tyre-storage.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The preview is a read-only POST: the server decides per set whether e-mail address and consent allow the reminder."
+    },
+    {
+      "operationId": "tyreStorage.disposeSet",
+      "owningHook": "useDisposeTyreSet",
+      "sourceFile": "api/tyre-disposal.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Disposal needs consent and a reason: the server checks the set state, the consent document or the reachable customer before anything changes."
+    },
+    {
+      "operationId": "tyreStorage.disposalStep",
+      "owningHook": "useTyreDisposalStep",
+      "sourceFile": "api/tyre-disposal.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Completing, objecting and undoing are decided on the server: waiting period, sent confirmation and who may undo."
+    },
+    {
+      "operationId": "tyreStorage.uploadDocument",
+      "owningHook": "useUploadTyreSetDocument",
+      "sourceFile": "api/tyre-disposal.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file type and size and stores the document; its id is only known afterwards."
     },
     {
       "operationId": "tyreStorage.sendSwapReminders",
@@ -938,6 +1168,13 @@
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
+    },
+    {
+      "operationId": "bankReconciliation.fileLegacy",
+      "owningHook": "useFileBankLegacyItem",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Filing a credit under a legacy open item checks the version lock and on the server that the reference still names an open item; it returns the version needed for undo."
     },
     {
       "operationId": "bankReconciliation.ignore",
@@ -1066,11 +1303,11 @@
       "serverConfirmedReason": "A correction of clocked task time is logged with old value, new value and reason after the server checks the entry and the range; the dialog waits for the result and shows its error."
     },
     {
-      "operationId": "hr.attendance.createShift",
-      "owningHook": "useCreateAttendanceShift",
+      "operationId": "hr.attendance.createBreakOrShift",
+      "owningHook": "useAttendanceBatchMutation",
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "A whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
+      "serverConfirmedReason": "A break or a whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
     },
     {
       "operationId": "platform-tenant.inviteAdmin",
@@ -1078,6 +1315,20 @@
       "sourceFile": "api/platform-tenants.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Inviting a first admin resolves or creates the Firebase user, links the membership to the target tenant and audits it on the server."
+    },
+    {
+      "operationId": "platform-tenant.resendInvite",
+      "owningHook": "useResendPlatformTenantInvite",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
+      "operationId": "platform-tenant.reactivateMember",
+      "owningHook": "useReactivatePlatformTenantMember",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
     },
     {
       "operationId": "settings.site.create",
@@ -1113,6 +1364,13 @@
       "sourceFile": "components/workshop/use-vehicle-handover.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server accepts the handover only on a completed order and sets the time and user; the order shows \"Übergeben\" and the board drops the card only after it confirmed."
+    },
+    {
+      "operationId": "workshop.order.vehicleHandoverRevert",
+      "owningHook": "useVehicleHandoverRevert",
+      "sourceFile": "components/workshop/use-vehicle-handover.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses the revert on an invoiced order and writes the audit entry; the board shows the car again only after it confirmed."
     },
     {
       "operationId": "inventory.location.update",
@@ -1206,6 +1464,13 @@
       "serverConfirmedReason": "The tenant setting is stored by the server, which enforces the OWNER/ADMIN role; the checkbox shows the saved value."
     },
     {
+      "operationId": "hr.attendance-rules.update",
+      "owningHook": "useUpdateAttendanceRules",
+      "sourceFile": "api/hr-attendance-rules.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The working time limits are stored by the server, which enforces the OWNER/ADMIN role; hints are recomputed from them."
+    },
+    {
       "operationId": "bankReconciliation.export.create",
       "owningHook": "useCreateBankExport",
       "sourceFile": "api/useBankAccounting.ts",
@@ -1218,6 +1483,13 @@
       "sourceFile": "api/useBankAccounting.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server checks that the transfer is still in follow-up under the finance settings lock before it records the required note and audit entry."
+    },
+    {
+      "operationId": "accountingExport.allocation.backfill",
+      "owningHook": "useBackfillAllocations",
+      "sourceFile": "api/useAccountingAllocationBackfill.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server only fills lines that still have no account and writes the audit entry; whether the invoice is exportable is known after the response."
     },
     {
       "operationId": "audit.integrity.runCheck",
@@ -1288,6 +1560,83 @@
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Acknowledging a manager leave notice persists read state on the server for the authorized manager; the notice disappears only after the server confirms it."
+    },
+    {
+      "operationId": "vehicleStock.photo.setCover",
+      "owningHook": "useSetVehiclePhotoCover",
+      "sourceFile": "api/vehicle-stock-photos.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server keeps exactly one cover per vehicle; the new cover is shown after it confirmed."
+    },
+    {
+      "operationId": "vehicleStock.photo.reorder",
+      "owningHook": "useReorderVehiclePhotos",
+      "sourceFile": "api/vehicle-stock-photos.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates that the list names every photo exactly once; the order is shown after it confirmed."
+    },
+    {
+      "operationId": "vehicleStock.photo.delete",
+      "owningHook": "useDeleteVehiclePhoto",
+      "sourceFile": "api/vehicle-stock-photos.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting removes the stored files and listing references for good, after a confirm."
+    },
+    {
+      "operationId": "workshop.estimate.resolveExtraWork",
+      "owningHook": "useResolveWorkshopExtraWork",
+      "sourceFile": "api/workshop-extra-work.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations, moves issued lines to another cost bearer or records the customer's consent; completion and invoicing unlock only after the server confirms."
+    },
+    {
+      "operationId": "settings.agentPolicyRule.set",
+      "owningHook": "useSetAgentPolicyRule",
+      "sourceFile": "api/agent-policy.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A rule decides what the assistant may do; the server checks the permission and the platform floor and writes an audited version, so the new choice shows only after it answers."
+    },
+    {
+      "operationId": "workshop.warranty-claim.delete",
+      "owningHook": "useDeleteWarrantyClaim",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
+    },
+    {
+      "operationId": "finance.credit-note.reverse",
+      "owningHook": "useReverseCreditNote",
+      "sourceFile": "api/useCreditNotes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The reversal takes a document number and changes balances, lists and the workshop order; the server alone decides whether it is allowed."
+    },
+    {
+      "operationId": "finance.creditNoteRequest.create",
+      "owningHook": "useCreateCreditNoteRequest",
+      "sourceFile": "api/credit-note-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks remaining quantities and values the request; the client cannot predict either."
+    },
+    {
+      "operationId": "finance.creditNoteRequest.convert",
+      "owningHook": "useConvertCreditNoteRequest",
+      "sourceFile": "api/credit-note-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates a credit note draft under remaining-quantity and fiscal-lock checks; a second decision is refused by the server."
+    },
+    {
+      "operationId": "finance.creditNoteRequest.reject",
+      "owningHook": "useRejectCreditNoteRequest",
+      "sourceFile": "api/credit-note-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only one decision can win; the server says whether the request is still open."
+    },
+    {
+      "operationId": "import.openItemSnapshot.restorePrevious",
+      "owningHook": "useRestoreOpenItemSnapshot",
+      "sourceFile": "api/import-snapshot-restore.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
     }
   ]
 }

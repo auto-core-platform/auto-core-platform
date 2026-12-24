@@ -36,6 +36,7 @@ const {
 }))
 
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null }) }))
@@ -284,7 +285,7 @@ describe('VehicleSalePage new sale', () => {
     renderSalePage('/vehicle-stock/sales/new?vehicleId=vehicle-1')
 
     expect(screen.getByRole('heading', { level: 1, name: sale.title })).toBeInTheDocument()
-    expect(screen.getByText(`2018 Volkswagen Golf · ${sale.subtitleMargin}`)).toBeInTheDocument()
+    expect(screen.getByText(`2018 Volkswagen Golf · ${deVehicleStock.tax.margin}`)).toBeInTheDocument()
     expect(screen.queryByText('DRAFT')).not.toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: sale.downloadKaufvertrag })).toBeDisabled()
@@ -421,7 +422,7 @@ describe('VehicleSalePage buyer and Gewährleistung fields', () => {
     })
     renderSalePage()
 
-    expect(screen.getByLabelText(sale.salePriceGross)).toHaveValue(12500)
+    expect(screen.getByLabelText(sale.salePriceGross)).toHaveValue('12.500,00')
     expect(screen.getByLabelText(sale.contractDate)).toHaveValue('30.09.2026')
     expect(screen.getByLabelText(sale.handoverDate)).toHaveValue('02.10.2026')
     expect(screen.getByLabelText(sale.warranty.note)).toHaveValue('Ohne Batterie')
@@ -473,7 +474,10 @@ describe('VehicleSalePage finalize', () => {
     await advance(0)
 
     expect(updateSale).not.toHaveBeenCalled()
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      confirmed: { sale_price: 12000, customer_id: 'buyer-1', trade_in: null },
+    })
     expect(toast.success).toHaveBeenCalledWith(sale.invoicedSuccess)
     expect(currentLocation()).toBe('/sales/invoices/invoice-9')
   })
@@ -511,6 +515,79 @@ describe('VehicleSalePage finalize', () => {
     expect(toast.error).toHaveBeenCalledWith(sale.finalizeFailed)
     expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toBeEnabled()
     expect(currentLocation()).toBe('/vehicle-stock/sales/sale-1')
+  })
+})
+
+describe('VehicleSalePage finalize of a sale changed elsewhere', () => {
+  const changedElsewhere = { response: { status: 409, data: { code: 'VEHICLE_SALE_DRAFT_CHANGED' } } }
+  const changedSale = { ...existingSale, sale_price: 7600, customer_id: 'buyer-2', customer: privateBuyer }
+
+  function mockReload(isError = false) {
+    let current = { ...existingSale, sale_price: 7300 }
+    const refetch = vi.fn(async () => {
+      if (!isError) current = changedSale
+      return { isError }
+    })
+    asMock(vehicleStockApi.useVehicleSale).mockImplementation(() => ({ data: current, refetch }))
+    finalizeSale.mockRejectedValueOnce(changedElsewhere).mockResolvedValue({ invoice: { id: 'invoice-9' } })
+    return refetch
+  }
+
+  it('AUT-4398: shows the new values with a message and invoices only after a new confirmation', async () => {
+    const refetch = mockReload()
+    renderSalePage()
+
+    clickFinalizeAndConfirm()
+    await advance(0)
+
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(sale.changedNotice)
+    expect(screen.getByLabelText(sale.salePriceGross)).toHaveValue('7.600,00')
+    expect(toast.error).not.toHaveBeenCalled()
+    await advance(750)
+    expect(updateSale).not.toHaveBeenCalled()
+    expect(finalizeSale).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: sale.finalizeInvoice }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(formattedCurrencyPattern(7600))
+    fireEvent.click(screen.getByRole('button', { name: sale.confirm.confirmLabel }))
+    await advance(0)
+
+    expect(finalizeSale).toHaveBeenLastCalledWith({
+      id: 'sale-1',
+      confirmed: { sale_price: 7600, customer_id: 'buyer-2', trade_in: null },
+    })
+    expect(currentLocation()).toBe('/sales/invoices/invoice-9')
+  })
+
+  it('AUT-4398: reports the refusal as a toast when the new values cannot be loaded', async () => {
+    mockReload(true)
+    renderSalePage()
+
+    clickFinalizeAndConfirm()
+    await advance(0)
+
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(sale.changedNotice)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toBeEnabled()
+  })
+
+  it('AUT-4398: sends the trade-in the confirmation showed', async () => {
+    const trade_in_purchase = {
+      id: 'purchase-1', vin: 'WVWZZZ1KZAW000001', make: 'Skoda', model: 'Octavia', year: 2016,
+      mileage: 98000, first_registration_date: '2016-03-01', purchase_price: 2000, plate: null,
+    }
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, trade_in_purchase } })
+    finalizeSale.mockResolvedValue({ invoice: { id: 'invoice-9' } })
+    renderSalePage()
+
+    clickFinalizeAndConfirm()
+    await advance(0)
+
+    expect(finalizeSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      confirmed: expect.objectContaining({ trade_in: { vin: 'WVWZZZ1KZAW000001', allowance: 2000 } }),
+    })
   })
 })
 
@@ -614,7 +691,7 @@ describe('VehicleSalePage previews', () => {
 
     expect(screen.getByText(sale.preview.costBasis).nextElementSibling).toHaveTextContent(formattedCurrencyPattern(9500))
     expect(screen.getByText(sale.preview.marginVat).nextElementSibling).toHaveTextContent(formattedCurrencyPattern(416.67))
-    expect(screen.getByText(sale.preview.taxMode).nextElementSibling).toHaveTextContent(sale.preview.taxModeMarginScheme)
+    expect(screen.getByText(sale.preview.taxMode).nextElementSibling).toHaveTextContent(deVehicleStock.tax.margin)
   })
 
   it('falls back to the vehicle cost basis and a dash for a missing margin VAT', () => {

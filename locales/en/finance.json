@@ -5,8 +5,9 @@
     "delete": "Delete",
     "back": "Back",
     "backToBills": "Back to bills",
+    "backToPayables": "Back to payables",
     "backToVendors": "Back to vendors",
-    "openSettings": "Open settings",
+    "exportProfile": "Export profile",
     "createDraft": "Create draft",
     "postBill": "Post bill",
     "markAsPaid": "Record payment",
@@ -22,7 +23,7 @@
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
     "cancelRest": "Cancel remainder",
-    "openExportSettings": "Go to export settings"
+    "createExport": "Create export"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -108,6 +109,21 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Enter creditor account",
+      "label": "Creditor # *",
+      "save": "Save",
+      "saved": "Saved, documents rechecked",
+      "failed": "Saving failed.",
+      "invalid": "Digits only, 9 at most.",
+      "emptyReason": "Enter the creditor number"
+    },
+    "drafts": {
+      "title_one": "{{count}} draft in this period is not booked yet",
+      "title_other": "{{count}} drafts in this period are not booked yet",
+      "purchaseInvoices": "Incoming invoices: {{count}}",
+      "creditNotes": "Credit notes: {{count}}"
+    },
     "title": "Accounting export readiness",
     "pageHint": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
@@ -161,13 +177,34 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older bill with VAT",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
+      "ROUNDING_ACCOUNT_MISSING": "Rounding account missing",
+      "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment",
-      "PURCHASE_INVOICE": "Incoming bill"
+      "PURCHASE_INVOICE": "Incoming bill",
+      "CREDIT_NOTE_REVERSAL": "Credit note reversal",
+      "WRITE_OFF": "Write-off"
+    },
+    "missingAccount": {
+      "action": "Add account",
+      "title": "Add account: {{number}}",
+      "hintLabel": "About adding an account",
+      "invoiceUnchanged": "The invoice stays unchanged. The entry is logged.",
+      "whatToDo": "No account: {{positions}}. Choose “Add account”, check the account and save.",
+      "position": "item {{number}} “{{description}}”",
+      "account": "Revenue account",
+      "suggestion": "Suggested by the export profile: {{account}}",
+      "noSuggestion": "No suggestion in the export profile. Enter the account.",
+      "accountRequired": "Enter a revenue account per item (1–9 digits)",
+      "debtorMissing": "Debtor account missing in the export profile",
+      "loading": "Loading items …",
+      "none": "Every item already has an account.",
+      "noneOnPage": "No invoice without an account on this page",
+      "saved": "Account added"
     },
     "whatToDoLabel": "What to do?",
     "whatToDoHint": "What to do? Hint for reason {{reason}}",
@@ -178,7 +215,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "This profile cannot book it (e.g. margin scheme, 0 %). Missing from the file, please book manually.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Switch the export profile to the legal entity's country (DE: DATEV, AT: RZL or BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile country (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile. For margin-scheme invoices (DATEV), switch on the margin scheme in the export profile.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Add the revenue account for the category in the export profile. Issued invoice without account: “Add account” in the row. Margin scheme (DATEV): enable it in the export profile.",
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
@@ -190,6 +227,8 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Post it manually.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
+      "ROUNDING_ACCOUNT_MISSING": "Enter the rounding account in the export profile (RZL/BMD: also the tax code without VAT).",
+      "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
     },
     "profileGaps": {
@@ -219,10 +258,34 @@
     "lockNoDate": "No lock date set",
     "lockExportRule": "Export only for a locked period",
     "lockHintLabel": "Period lock info",
-    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Only an owner or admin can move a lock date back.",
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
-    "lockDateOnly": "Lock date: {{date}}"
+    "lockDateOnly": "Lock date: {{date}}",
+    "createReason": {
+      "period": "Choose a closed period.",
+      "profile": "Complete the export profile.",
+      "noDocuments": "No exportable documents."
+    },
+    "runPeriod": "{{from}} to {{to}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Export status",
+      "all": "All",
+      "NOT_EXPORTED": "Not exported yet",
+      "EXPORTED": "Exported",
+      "exportedAt": "Exported on {{date}}",
+      "changed": "Changed since"
+    },
+    "askOwnerOrAdmin": "Locking: ask the owner or an admin",
+    "profileOwnerHint": "Export profile: ask the owner or an admin.",
+    "closeMonth": {
+      "label": "Close previous month",
+      "action": "Close {{month}}",
+      "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
+      "confirmButton": "Close month",
+      "done": "{{month}} is closed"
+    }
   },
   "creditNotes": {
     "list": {
@@ -232,6 +295,9 @@
       "create": "Create credit note"
     },
     "detail": {
+      "remainingNetLimit": "Remaining net: {{amount}}",
+      "addLine": "Add line",
+      "removeLine": "Remove line: {{description}}",
       "priceReduction": "Price reduction: {{description}}",
       "loading": "Loading credit note…",
       "notFound": "Credit note not found",
@@ -245,11 +311,16 @@
       "remainingHintLabel": "Note on the Remaining column",
       "remainingHint": "Quantity of this line that can still be credited: invoice minus earlier credit notes.",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
-      "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
+      "finalizedHint": "Issued in error? \"Reverse credit note\" creates the counter document.",
       "stockReturn": {
         "title": "Book items back into stock?",
         "action": "Book into stock",
-        "readOnlyTitle": "Parts team must restock"
+        "readOnlyTitle": "Parts team must restock",
+        "doneTitle": "Items are back in stock",
+        "booked": "{{quantity}} × {{item}} booked on {{date}}",
+        "open": "Still open: {{line}}",
+        "loadError": "Status not loaded",
+        "retry": "Reload"
       },
       "vehicleReturn": {
         "title": "Take the vehicle back into stock? ({{sale}})",
@@ -266,7 +337,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not dealer stock, or the cost basis is missing.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
         }
       },
@@ -287,7 +358,7 @@
         "resolveAutosave": "Resolve the save error before finalizing this credit note.",
         "reasonRequired": "Please enter a reason before finalizing.",
         "fixDate": "The credit date is before the invoice date. Please correct it.",
-        "fixQuantities": "Fix invalid credited quantities before finalizing.",
+        "fixQuantities": "Fix invalid lines before finalizing.",
         "finalized": "Credit note finalized",
         "finalizeFailed": "Failed to finalize credit note",
         "voided": "Draft credit note voided",
@@ -317,7 +388,9 @@
       "correctionType": "Correction type",
       "modeFull": "Full credit (remaining lines)",
       "modePartial": "Partial credit (choose quantities)",
-      "marginSchemeHint": "Margin-scheme invoices only support full-document credits.",
+      "marginSchemeHint": "Margin scheme: full credit or gross reduction.",
+      "remainingGross": "Remaining gross",
+      "discountAmountGross": "Reduction gross",
       "creditedQuantities": "Credited quantities",
       "loadingRemaining": "Loading remaining lines…",
       "noPartialLines": "No remaining invoice lines are available for partial credit.",
@@ -341,13 +414,21 @@
       "previewGross": "Credit note approx. {{amount}} gross",
       "lineItem": "Line",
       "modeAmount": "Price reduction (amount or %)",
-      "amountUnit": "Input",
-      "unitEur": "Amount (€ net)",
-      "unitPercent": "Percent (of remaining net)",
+      "unitPercent": "%",
       "noAmountLines": "No line with an open amount.",
       "remainingNet": "Remaining net",
       "discountAmount": "Reduction net",
-      "discountPercent": "Reduction in %"
+      "totalDiscount": "Total discount",
+      "discountUnit": "Input type",
+      "unitGross": "€ gross",
+      "unitNet": "€ net",
+      "discountInfoLabel": "About the total discount",
+      "discountInfoText": "Spread in proportion over all lines without a returned quantity. Single lines stay editable.",
+      "discountCleared": "Input cleared. Please enter it again.",
+      "discountInexact": "Exact amount not possible: {{amount}} gross",
+      "discountPending": "Distributing the discount …",
+      "discountBlocked": "Please correct the total discount",
+      "returnQuantity": "Return qty"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
@@ -372,9 +453,83 @@
       "draftForInvoice": "Credit note draft for {{invoice}}",
       "draftPlain": "Credit note draft",
       "voided": "{{title}} (void)"
+    },
+    "reversal": {
+      "title": "Credit note reversal",
+      "action": "Reverse credit note",
+      "status": "Reversed",
+      "readOnly": "Accounting can reverse it.",
+      "confirmTitle": "Reverse this credit note?",
+      "confirmDescription": "This creates a counter document with its own number. The invoice is open again.",
+      "confirm": "Reverse",
+      "paidOutWarning": "{{amount}} was already paid out or offset and will be open again.",
+      "earlierMonth": "Credit note from an earlier month: the reversal counts in the current month.",
+      "stockWarning": "Please book returned stock items out again yourself.",
+      "doneTitle": "Reversed with {{number}} on {{date}}",
+      "downloadPdf": "Download reversal PDF",
+      "handOverLabel": "Hint on handing over",
+      "handOver": "If the customer has the credit note, give them the reversal too.",
+      "toast": {
+        "done": "Credit note reversed",
+        "failed": "Could not reverse the credit note"
+      }
+    },
+    "requests": {
+      "cardTitle": "Credit note requests",
+      "palette": "Credit note request",
+      "queueTitle": "Requested ({{total}})",
+      "convert": "Create draft",
+      "reject": "Reject",
+      "fullInvoice": "Whole invoice (open lines)",
+      "quantity": "Quantity {{quantity}}",
+      "netAmount": "{{amount}} net",
+      "grossAmount": "{{amount}} gross",
+      "rejectedBecause": "Rejected: {{reason}}",
+      "openCreditNote": "View draft",
+      "loadFailed": "Requests not loaded.",
+      "retry": "Reload",
+      "status": {
+        "open": "Requested",
+        "rejected": "Rejected",
+        "draft": "In draft",
+        "issued": "Issued",
+        "voided": "Voided",
+        "reversed": "Reversed"
+      },
+      "dialog": {
+        "title": "Request for {{invoiceNumber}}",
+        "submit": "Request",
+        "created": "Credit note requested",
+        "failed": "Request failed"
+      },
+      "rejectDialog": {
+        "title": "Reject request",
+        "reasonMissing": "Enter a reason",
+        "done": "Request rejected",
+        "failed": "Rejection failed"
+      }
     }
   },
   "settlement": {
+    "writeOff": {
+      "reasonSkonto": "Cash discount",
+      "reasonSmallAmount": "Small amount",
+      "summary": "{{reason}} written off: {{amount}} ({{net}} net + {{tax}} VAT) · {{name}} · {{date}}",
+      "print": "Print receipt",
+      "receipt": {
+        "title": "Correction receipt for invoice",
+        "issuer": "Issued by",
+        "invoice": "Invoice",
+        "customer": "Customer",
+        "date": "Date",
+        "reason": "Reason",
+        "net": "Net",
+        "tax": "VAT",
+        "gross": "Gross",
+        "person": "Recorded by",
+        "note": "The consideration is reduced by the amount shown. Adjust any input VAT deduction accordingly."
+      }
+    },
     "title": "Settlement",
     "payments": {
       "title": "Payments",
@@ -383,9 +538,14 @@
       "reversed": "Reversed",
       "sourceTransfer": "Bank transfer (manual)",
       "reverse": "Reverse",
-      "reversalReason": "Reason: {{reason}}"
+      "reversalReason": "Reason: {{reason}}",
+      "reversedBy": "Reversed by {{name}}"
     },
     "fiscalOff": "Payment via bank reconciliation",
+    "blocked": {
+      "ACP_COUNTRY": "ACP register is available for Austria only.",
+      "ACP_VAT_RATE": "ACP register supports 20% VAT only."
+    },
     "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",
     "outstanding": "Outstanding: {{amount}}",
@@ -423,6 +583,13 @@
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
       "recorded": "Settlement recorded"
+    },
+    "externalReversal": {
+      "title": "Reverse payment",
+      "hintLabel": "Cash register hint",
+      "registerHint": "Also reverse it in the cash register.",
+      "reversed": "Payment reversed.",
+      "failed": "The payment could not be reversed."
     },
     "transfer": {
       "record": "Record transfer",
@@ -511,6 +678,7 @@
       "allVendors": "All vendors",
       "brandFilter": "Filter by brand",
       "brandAll": "All brands",
+      "selectedVendor": "Supplier: {{name}}",
       "noVendors": "No vendors yet.",
       "noMatch": "No vendor found.",
       "createButton": "Create purchase order"
@@ -542,7 +710,10 @@
           "PRICE_CHANGED": "Unit cost changed",
           "GOODS_RECEIVED": "Goods received",
           "GOODS_RECEIPT_REVERSED": "Goods receipt reversed",
-          "ORDER_CANCELLED": "Order cancelled"
+          "ORDER_CANCELLED": "Order cancelled",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED": "Delivery note no. changed",
+          "RECEIPT_DATE_CORRECTED": "Receipt date changed",
+          "RECEIPT_NOTE_CORRECTED": "Receipt note changed"
         },
         "afterSent": "Changed after sending",
         "reason": "Reason: {{reason}}"
@@ -578,6 +749,7 @@
       "pdfFailed": "PDF could not be opened",
       "quantityLabel": "Quantity {{item}}",
       "quantityInvalid": "Enter a quantity above 0",
+      "quantityWholeOnly": "Enter whole quantities only",
       "invoices": "Purchase bills",
       "deleteItem": "Delete item",
       "editCost": "Edit unit cost",
@@ -596,8 +768,8 @@
         "costUpdated": "Unit cost updated",
         "updateCostFailed": "Unit cost could not be saved",
         "invalidQuantity": "Invalid quantity",
-        "positiveQuantity": "Please enter a positive number",
         "quantityUpdated": "Quantity updated to {{qty}}",
+        "quantityNotSaved": "Quantity not saved. Please check the line.",
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
         "addItemFailed": "Failed to add item",
@@ -628,6 +800,8 @@
         "quantityLabel": "Received quantity {{item}}",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
+        "quantityCheck": "Check the quantity",
+        "offlineQueued": "No connection, will send once the network is back",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -675,7 +849,33 @@
         "colDeliveryNote": "Delivery note",
         "colQuantities": "Quantities",
         "colBy": "By",
-        "colNote": "Note"
+        "colNote": "Note",
+        "reverse": "Reverse",
+        "correct": "Edit receipt",
+        "reverseTitle": "Reverse goods receipt",
+        "correctTitle": "Edit goods receipt",
+        "reversedBadge": "Reversed",
+        "reversedBy": "{{name}}: {{reason}}",
+        "receipt": "Goods receipt",
+        "none": "There is no goods receipt for this.",
+        "hintLabel": "What reversing does",
+        "effect": "Stock, order and job tote are booked back together.",
+        "reasonLabel": "Reason",
+        "reasonRequired": "Enter a reason",
+        "dateRequired": "Pick a date (not in the future)",
+        "noChange": "Nothing changed yet",
+        "back": "Cancel",
+        "save": "Save",
+        "reversedDone": "Goods receipt reversed",
+        "correctedDone": "Receipt updated",
+        "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Locked: already reversed",
+          "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Locked: goods already billed",
+          "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Locked: goods used or moved",
+          "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Locked: older receipt without stock link",
+          "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Locked: order is cancelled"
+        },
+        "receiptRequired": "Pick a goods receipt"
       },
       "readOnlyCancelled": "Cancelled, read-only",
       "cancelledNote": "Cancelled on {{date}}: {{reason}}",
@@ -714,6 +914,8 @@
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
       "statusUnpaid": "Open",
+      "statusReversed": "Corrected",
+      "statusCounterEntry": "Counter-entry",
       "statusPartiallyPaid": "Partially paid",
       "openAmount": "Open {{amount}}",
       "vendorFilterAll": "All vendors",
@@ -722,6 +924,7 @@
         "open": "Open",
         "overdue": "Overdue",
         "due_soon": "Due in 7 days",
+        "skonto": "Discount possible in 7 days",
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
@@ -755,6 +958,7 @@
       "summaryDifference": "Difference",
       "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",
       "postAnyway": "Post anyway",
+      "dateBlocked": "Fix the invalid date first",
       "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",
@@ -791,7 +995,9 @@
       "quickCost": {
         "freight": "Freight",
         "packaging": "Packaging",
-        "deposit": "Deposit"
+        "deposit": "Deposit",
+        "depositReturn": "Deposit return",
+        "discount": "Discount"
       },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
@@ -822,6 +1028,7 @@
         "createFailedHint": "Please check your input and try again.",
         "billPosted": "Bill posted successfully",
         "postFailed": "Failed to post bill",
+        "periodLockedHint": "Use an invoice date in the open month.",
         "invalidQuantity": "Invalid quantity",
         "positiveQuantity": "Please enter a positive number",
         "itemAdded": "Item added to bill",
@@ -832,7 +1039,33 @@
       "changeVendorAction": "Change",
       "addLineAction": "Add line item",
       "removeLineAction": "Remove line item",
-      "lineOption": "Line {{index}}: {{label}}"
+      "lineOption": "Line {{index}}: {{label}}",
+      "quantityIssue": {
+        "required": "Quantity missing",
+        "unreadable": "Unreadable quantity",
+        "zero": "Quantity must not be 0",
+        "minusWithOrder": "Minus only without order reference"
+      },
+      "quantityBlocked": "Please check the line quantities.",
+      "totalNotPositive": "Total must be greater than 0.",
+      "minusInPrice": "Enter the minus in the quantity",
+      "discount": {
+        "mode": "Type",
+        "percent": "Percent",
+        "amount": "Amount",
+        "percentValue": "Percent",
+        "amountValue": "Amount (net, €)",
+        "base": "of {{amount}} net",
+        "preview": "Line: {{amount}} net",
+        "submit": "Add discount",
+        "issue": {
+          "noPositions": "Add a priced line first",
+          "required": "Enter a value",
+          "unreadable": "Enter a number above 0",
+          "percentTooHigh": "At most 100%",
+          "totalNotPositive": "Total must be greater than 0"
+        }
+      }
     },
     "payment": {
       "title": "Record payment",
@@ -843,6 +1076,7 @@
       "note": "Note",
       "save": "Save payment",
       "recorded": "Payment recorded",
+      "nextBill": "Next bill",
       "recordFailed": "Could not record payment",
       "history": "Payment history",
       "cancel": "Cancel",
@@ -892,6 +1126,7 @@
       "confirm": "Cancel bill",
       "done": "Bill cancelled",
       "failed": "Could not cancel the bill",
+      "periodLockedHint": "Create a counter-entry in the open month instead.",
       "copyAsDraft": "Copy as draft",
       "copied": "Draft created",
       "copyFailed": "Could not create the draft",
@@ -899,6 +1134,14 @@
       "cancelledBy": "Cancelled on {{date}} by {{user}}",
       "paidHintLabel": "Note on cancelling",
       "paidHint": "With payments: cancel the payments first, then the bill."
+    },
+    "counterEntry": {
+      "dateLabel": "Document date in open month",
+      "confirm": "Create counter-entry",
+      "done": "Counter-entry posted in the open month",
+      "failed": "Could not create the counter-entry",
+      "reversesNotice": "Counter-entry for bill {{number}}",
+      "reversedByNotice": "Corrected by counter-entry {{number}}"
     },
     "document": {
       "title": "Original document",
@@ -983,6 +1226,7 @@
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Creditor #:",
+      "accountNumberRule": "Digits only (9 at most) for the accounting export.",
       "accountNumberPlaceholder": "Creditor number",
       "addAccountNumber": "Add creditor number",
       "accountNumberAria": "Vendor creditor number",
@@ -1119,14 +1363,30 @@
           "bic": "BIC"
         },
         "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unknown"
+        "unknownActor": "unknown",
+        "readOnlyHint": "Only accounting or admins can change this",
+        "confirmTitle": "Confirmed with the supplier by phone?",
+        "confirmName": "Spoke with",
+        "confirmDate": "Date",
+        "confirmMissing": "Confirmation name and date are missing",
+        "confirmedBy": "Confirmed by phone: {{name}}, {{date}}"
+      },
+      "conflict": {
+        "title": "Changed meanwhile by {{actor}}",
+        "unknownActor": "someone else",
+        "current": "{{field}} now: {{value}}",
+        "empty": "empty",
+        "resaveHint": "Saving again applies your input.",
+        "loadFailed": "New values not loaded. Reload the page.",
+        "mergedHint": "Merged. Check and save again.",
+        "noChanges": "No changes"
       }
     },
     "dialog": {
       "title": "Add vendor",
       "accountNumber": "Creditor number (accounting)",
       "accountNumberHintLabel": "About the creditor number",
-      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Digits only (9 at most) for the export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
@@ -1157,6 +1417,19 @@
     }
   },
   "bankReconciliation": {
+    "writeOff": {
+      "heading": "Rest {{amount}} on {{number}}",
+      "keepOpen": "Keep rest open",
+      "skonto": "Write off as cash discount",
+      "smallAmount": "Write off as small amount",
+      "hintLabel": "About write-offs",
+      "choiceHint": "A write-off reduces the price: VAT drops in the month of payment and no document goes to the customer. Person, date and reason appear in the invoice payment history."
+    },
+    "facts": {
+      "due": "due {{date}}",
+      "overdueSince": "overdue since {{date}}",
+      "openInNewTab": "{{number}}, open in new tab"
+    },
     "title": "Bank reconciliation",
     "uploadStatement": "Upload statement",
     "uploadFormatHint": "Bank statement as XML file – in online banking under “Export statement”",
@@ -1173,7 +1446,10 @@
     "uploadZeroSkipped_other": "{{count}} 0 € entries skipped",
     "uploadFutureRejected_one": "{{count}} future-dated entry rejected",
     "uploadFutureRejected_other": "{{count}} future-dated entries rejected",
+    "uploadPendingSkipped_one": "{{count}} pending entry not imported",
+    "uploadPendingSkipped_other": "{{count}} pending entries not imported",
     "uploadAlreadyImported": "This statement was already uploaded. No new transactions.",
+    "uploadBalanceDifference": "Statement difference: {{amount}}.",
     "uploadNothingNew": "No new transactions (all already present).",
     "showFirstOpen": "Show first open transaction",
     "openLegalEntitySettings": "Open settings",
@@ -1227,6 +1503,10 @@
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
     "combinedBadge": "Best combination",
+    "namedDifference": {
+      "over": "Named invoices: {{sum}} · {{difference}} above payment",
+      "under": "Named invoices: {{sum}} · {{difference}} below payment"
+    },
     "selection": {
       "summary": "Selected {{selected}} of {{total}}",
       "remaining": "Remaining {{amount}}",
@@ -1238,6 +1518,18 @@
       "weak": "Weak"
     },
     "referenceConflictWarning": "Reference mentions {{number}}",
+    "legacy": {
+      "heading": "Previous system",
+      "infoLabel": "About the legacy item",
+      "item": "Legacy item {{number}}",
+      "remaining": "remaining {{amount}}",
+      "settlementHint": "Settled in accounting.",
+      "file": "File as legacy item",
+      "open": "View legacy item",
+      "reason": "Previous system item {{number}}",
+      "filed": "Filed as legacy item {{number}}.",
+      "fileFailed": "Filing failed."
+    },
     "referenced": {
       "heading": "Named invoice cannot be matched",
       "refundHint": "Possible overpayment – check refund.",
@@ -1248,10 +1540,12 @@
         "CANCELLED": "{{number}} is cancelled. Clarify the payment.",
         "OTHER_ENTITY": "{{number}} belongs to another legal entity.",
         "FOREIGN_CURRENCY": "{{number}} is not in EUR.",
-        "PAYMENT_PENDING": "{{number}} has a payment under review."
+        "PAYMENT_PENDING": "{{number}} has a payment under review.",
+        "NO_SITE_ACCESS": "{{number}}: no site access. Ask to have it matched."
       }
     },
     "weakNeedsSelection": "Weak suggestion: press 1–3 to pick, then Enter",
+    "tiedSuggestions": "{{count}} invoices match equally well – pick one",
     "reasons": {
       "AMOUNT_EXACT": "Amount {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
@@ -1326,6 +1620,11 @@
     },
     "openSummary_one": "Open: {{count}} transaction · {{amount}}",
     "openSummary_other": "Open: {{count}} transactions · {{amount}}",
+    "openSummaryForeign": "+ {{count}} in foreign currency",
+    "foreignCurrency": {
+      "title": "Foreign currency, cannot be matched",
+      "nextStep": "Record the payment in euros on the invoice, then ignore it here."
+    },
     "filter": {
       "searchLabel": "Search transactions",
       "searchPlaceholder": "Name, reference, bank ref or amount",
@@ -1342,7 +1641,8 @@
       },
       "toBeforeFrom": "To is before From.",
       "account": "Account",
-      "allAccounts": "All accounts"
+      "allAccounts": "All accounts",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",
@@ -1372,19 +1672,32 @@
       "entries": "{{imported}} new, {{duplicates}} duplicates",
       "skipped": "Skipped: {{zero}} with 0 €, {{future}} future-dated",
       "warningFuture": "Entry {{entry}} ({{ref}}): date {{date}} is in the future",
+      "pending_one": "{{count}} pending entry not imported",
+      "pending_other": "{{count}} pending entries not imported",
       "gap": "Gap: {{from}} – {{to}}",
       "gapSingle": "Gap: {{date}}",
       "gapHint": "Booking days are missing between statements.",
       "loadMore": "Load more",
+      "openingBalance": "Opening balance {{amount}}",
+      "closingBalance": "Closing balance {{amount}}",
+      "difference": "Statement difference: {{amount}}",
+      "missing": "Statement missing (difference {{amount}})",
+      "issueDifference": "Statement from {{date}}: difference {{amount}}",
+      "issueMissing": "Statement missing before {{date}}: {{amount}}",
       "unknownUser": "Unknown",
-      "account": "Account {{iban}}"
+      "account": "Account {{iban}}",
+      "gapShort": "Gap",
+      "balanceShort": "Balance",
+      "accountCount_one": "{{count}} account",
+      "accountCount_other": "{{count}} accounts",
+      "summaryUntil": "As of {{date}}"
     },
     "accounting": {
       "open": "Reconciliation export",
       "title": "Reconciliation export",
       "exportHeading": "Exports",
       "exportHintLabel": "About the reconciliation export",
-      "exportHint": "Each export contains all new allocations and reversals since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
+      "exportHint": "Each export contains all new allocations, manually recorded transfers (type “Manuell”) and reversals (negative amount) since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
       "account": "Account {{iban}}",
       "export": "Export reconciliation",
       "exported": "Export {{number}} created",
@@ -1450,18 +1763,61 @@
       },
       "takenBack": "Direct debit return: payment taken back",
       "noPayment": "No payment – you can ignore it."
+    },
+    "bulk": {
+      "summary": "{{count}} of {{total}} unambiguous",
+      "review": "Review and confirm all",
+      "title": "Book unambiguous matches",
+      "resultTitle": "Bulk booking result",
+      "payment": "Payment",
+      "invoice": "Invoice",
+      "select": "Select {{number}}",
+      "book_one": "Book {{count}}",
+      "book_other": "Book {{count}}",
+      "booking": "Booking…",
+      "noneSelected": "No payment selected.",
+      "booked": "Booked",
+      "undone": "Undone",
+      "resultSummary": "{{booked}} booked, {{failed}} failed",
+      "undoAll": "Undo all",
+      "undoing": "Undoing…",
+      "batch_one": "{{count}} payment booked in bulk",
+      "batch_other": "{{count}} payments booked in bulk",
+      "result": "Details",
+      "close": "Close",
+      "criteria": "Number and amount match."
+    },
+    "match": {
+      "label": "Match quality",
+      "all": "All",
+      "UNAMBIGUOUS": "Unambiguous",
+      "REVIEW": "Check",
+      "NONE": "No match",
+      "hintLabel": "About match quality",
+      "rule": "Unambiguous: invoice number and amount match, and no other hit is equally good."
     }
   },
   "legacyOpenItems": {
+    "noImport": "No legacy items imported yet.",
+    "askAdmin": "No legacy items yet. Ask an admin.",
+    "importAction": "Import legacy items",
     "title": "Legacy open items",
     "readOnly": "View only",
     "asOf": "As of {{date}}",
+    "asOfAge_one": "{{count}} day ago",
+    "asOfAge_other": "{{count}} days ago",
+    "asOfToday": "today",
+    "asOfNote": "Payments after this date are not included.",
     "export": "Export CSV",
     "showSettled": "Show settled",
     "settled": "Settled",
     "overdueOnly": "Overdue only",
     "customerFilter": "Filter customer",
     "allCustomers": "All customers",
+    "legalEntityFilter": "Legal entity",
+    "allLegalEntities": "All legal entities",
+    "entityTotal": "{{name}}: {{amount}} open · overdue: {{overdue}}",
+    "asOfNoteEntities": "Payments after each balance date are not included.",
     "search": "Search",
     "searchPlaceholder": "Search document or customer",
     "customerSearchPlaceholder": "Search customer…",
@@ -1469,18 +1825,23 @@
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
     "empty": "No open items.",
-    "total": "Total open: {{amount}}",
+    "total": "Open: {{amount}}",
+    "overdueTotal": "of which overdue: {{amount}}",
     "loadFailed": "Could not load open items.",
     "exportFailed": "Export failed.",
     "forbidden": "No access to open items.",
+    "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
+      "legalEntity": "Legal entity",
       "customer": "Customer",
       "docType": "Type",
       "docNo": "Document",
       "docDate": "Doc. date",
       "dueDate": "Due",
       "original": "Original",
-      "remaining": "Remaining"
+      "remaining": "Remaining",
+      "count": "Count",
+      "open": "Open"
     },
     "docType": {
       "INVOICE": "Invoice",
@@ -1495,18 +1856,65 @@
       "no": "No",
       "nextDue": "Next due",
       "overdueInstalments": "Overdue instalments",
-      "overdueAmount": "Overdue amount"
+      "overdueAmount": "Overdue amount",
+      "daysOverdue": "Days overdue"
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
+    "close": {
+      "action": "Close old items",
+      "title": "Close old items?",
+      "hint": "List and customers then show no old items. They stay stored.",
+      "legalEntity": "Legal entity",
+      "count": "Open items",
+      "sum": "Total",
+      "asOf": "As of",
+      "confirm": "Close",
+      "done": "Old items closed.",
+      "nothing": "No old items to close.",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the old items.",
+      "failed": "Closing failed."
+    },
     "nextPage": "Next page",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
       "toggle": "Instalments ({{count}})",
       "number": "Instalment {{n}}"
+    },
+    "views": {
+      "items": "Items",
+      "customers": "Customers"
+    },
+    "noCustomer": "No customer",
+    "moreCustomers": "More matches: refine search.",
+    "customersLoadFailed": "Could not load customers.",
+    "overdueSince_one": "Overdue by {{count}} day",
+    "overdueSince_other": "Overdue by {{count}} days",
+    "firstPage": "First page",
+    "lastPage": "Last page",
+    "aging": {
+      "region": "Age groups"
+    },
+    "sort": {
+      "label": "Sort order",
+      "default": "Default",
+      "customerAsc": "Customer A–Z",
+      "customerDesc": "Customer Z–A",
+      "dueDateAsc": "Oldest first",
+      "dueDateDesc": "Newest first",
+      "remainingDesc": "Largest balance",
+      "remainingAsc": "Smallest balance"
     }
   },
   "payables": {
+    "sortSkonto": "Discount deadline",
+    "skonto": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "expired": "expired",
+      "partPaid": "Part paid: no discount"
+    },
     "title": "Payables",
     "saveViewTitle": "Payables",
     "empty": "No open incoming bills",
@@ -1515,12 +1923,75 @@
       "billNumber": "Bill no.",
       "dueDate": "Due",
       "openAmount": "Open",
-      "skontoDeadline": "Discount deadline"
+      "skontoDeadline": "Discount deadline",
+      "skontoRate": "Discount rate",
+      "skontoAmount": "Discount amount",
+      "reason": "Reason"
     },
+    "matches_one": "Matches: {{amount}} ({{count}} bill)",
+    "matches_other": "Matches: {{amount}} ({{count}} bills)",
     "filter": {
       "label": "Due",
       "overdue": "Overdue",
-      "skonto": "Discount expiring"
+      "skonto": "Discount expiring",
+      "payWeek": "Pay this week"
+    },
+    "reason": {
+      "overdue": "Overdue",
+      "due": "Due {{date}}",
+      "skonto": "Discount until {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Payment journal",
+    "saveViewTitle": "Payment journal",
+    "export": "Export CSV",
+    "exportFailed": "CSV export failed",
+    "summaryFailed": "Could not load the totals",
+    "empty": "No payments today",
+    "emptyFiltered": "No payments for this filter",
+    "pageHintLabel": "How the journal counts",
+    "pageHint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
+    "recordedAt": "Recorded {{at}}",
+    "valueDate": "Value date {{date}}",
+    "filters": {
+      "region": "Filters",
+      "from": "From",
+      "to": "To",
+      "dateBasis": "Date type",
+      "recorded": "Recording date",
+      "value": "Value date",
+      "method": "Payment type",
+      "allMethods": "All payment types",
+      "site": "Site",
+      "allSites": "All sites",
+      "reset": "Reset"
+    },
+    "methods": {
+      "CASH": "Cash",
+      "CARD": "Card",
+      "BANK_TRANSFER": "Bank transfer",
+      "CREDIT_REFUND": "Credit payout",
+      "CREDIT_OFFSET": "Credit offset"
+    },
+    "totals": {
+      "region": "Totals",
+      "total": "Total",
+      "offset": "Offset: {{amount}} (not in the total)"
+    },
+    "columns": {
+      "date": "Date",
+      "invoice": "Invoice",
+      "customer": "Customer",
+      "method": "Type",
+      "amount": "Amount",
+      "reference": "Receipt / reference",
+      "user": "User"
+    },
+    "flags": {
+      "reversal": "Reversal",
+      "reversed": "Reversed",
+      "notMoney": "Not money received"
     }
   },
   "receivables": {
@@ -1564,7 +2035,9 @@
       "reset": "Reset",
       "invalidAmount": "Enter a valid amount.",
       "region": "Filters",
-      "customerActive": "Customer selected"
+      "customerActive": "Customer selected",
+      "search": "Search open items",
+      "searchPlaceholder": "Number, customer or amount"
     },
     "columns": {
       "invoiceNumber": "Invoice",
@@ -1612,14 +2085,84 @@
     "noVendors": "No matching vendor.",
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
+    "vendorSearch": "Name or account number",
+    "vendorNoMatch": "No vendor found",
+    "vendorLoadFailed": "Vendors not loaded",
     "order": "Order",
+    "unitCostLabel": "Unit cost {{item}}",
+    "unitCostError": "0 to 99,999.99, max. 2 decimals",
     "reason": {
       "noFit": "Order parts separately",
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",
       "lines": "Select a line"
     },
+    "groupBy": "Grouping",
+    "byVendor": "By vendor",
+    "byMake": "By make",
+    "noVendorGroup": "No vendor",
+    "draftLabel": "Order",
+    "draftNew": "New order",
+    "draftAppend": "Add to {{orderNumber}}",
+    "appendDraft": "Add to draft",
+    "appended": "Purchase order {{orderNumber}} updated",
     "ordered": "Purchase order {{orderNumber}} created",
-    "orderFailed": "Purchase order could not be created."
+    "alreadyOrdered": "{{item}} for {{order}} is already ordered",
+    "ownOrderNotCreated": "Your order was not created.",
+    "orderFailed": "Purchase order could not be created.",
+    "otherSiteFree": "{{site}}: {{quantity}} free",
+    "transfer": "Transfer",
+    "transferLine": "Transfer {{item}} from {{site}}",
+    "transferState": {
+      "REQUESTED": "{{quantity}} requested from {{site}}",
+      "APPROVED": "{{quantity}} approved from {{site}}",
+      "SHIPPED": "{{quantity}} on the way from {{site}}"
+    },
+    "transferAlreadyOpen": "Transfer already open:",
+    "transferRequested": "Transfer {{number}} requested",
+    "transferFailed": "Transfer could not be requested."
+  },
+  "revenue": {
+    "title": "Revenue",
+    "from": "From",
+    "to": "To",
+    "site": "Site",
+    "export": "Export CSV",
+    "fileName": "revenue",
+    "totals": "Totals",
+    "invoiced": "Invoices",
+    "credited": "Credit notes",
+    "revenue": "Revenue",
+    "bySource": "By area",
+    "byGroup": "By revenue group",
+    "documents": "Documents",
+    "sum": "Total ({{count}})",
+    "showMore": "Show more",
+    "noGroup": "No revenue group",
+    "empty": "No documents in this period.",
+    "reversedPeriod": "From is after To.",
+    "loadFailed": "Could not load the revenue.",
+    "totalsHintLabel": "How this is calculated",
+    "totalsHint": "Issued invoices by invoice date, minus finalized credit notes. For margin-scheme sales, VAT is the margin VAT.",
+    "columns": {
+      "date": "Date",
+      "kind": "Type",
+      "number": "Number",
+      "customer": "Customer",
+      "source": "Area",
+      "net": "Net",
+      "vat": "VAT",
+      "gross": "Gross"
+    },
+    "source": {
+      "workshop": "Workshop",
+      "vehicle_sales": "Car sales",
+      "other": "Counter & other"
+    },
+    "kind": {
+      "invoice": "Invoice",
+      "credit_note": "Credit note",
+      "credit_note_reversal": "Credit note reversal"
+    }
   }
 }

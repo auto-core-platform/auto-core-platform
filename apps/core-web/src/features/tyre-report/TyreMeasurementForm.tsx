@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useForm, useFieldArray, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { TyreAxleFields, copyFrontDetailsToRear } from './TyreAxleFields'
-import { FRONT, REAR, SPARE_INDEX, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
+import { DETAIL_FIELDS, FRONT, REAR, SPARE_INDEX, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
 import { applyServerErrors, getInitialFormValues, hasCompleteTreads, newWheel, toPayload, type Payload } from './tyre-measurement-payload'
 import type { components } from '@/api/generated/openapi'
 
@@ -42,6 +42,7 @@ type Props = {
   onPhoto?: (file: File) => Promise<string>
   pendingMediaIds?: string[]
   mediaUrls?: Record<string, string>
+  removedMediaIds?: string[]
 }
 
 const ENTER_FIELDS = 'input:not([type=checkbox]):not([type=file]):not([type=hidden]), select'
@@ -274,6 +275,18 @@ function usePhotoCapture(form: Form, onPhoto: Props['onPhoto']) {
   return { uploading, capturePhoto: onPhoto ? capturePhoto : undefined }
 }
 
+/** A deleted photo must not be sent with the measurement, or saving it fails. */
+function useDropRemovedPhotos(form: Form, removedMediaIds: string[] | undefined) {
+  useEffect(() => {
+    if (!removedMediaIds?.length) return
+    form.getValues('wheels').forEach((wheel, index) => {
+      if (wheel.mediaId && removedMediaIds.includes(wheel.mediaId)) {
+        form.setValue(`wheels.${index}.mediaId`, undefined, { shouldDirty: true })
+      }
+    })
+  }, [form, removedMediaIds])
+}
+
 function useMeasurementSubmit({ form, busy, onSave, requestFocus }: {
   form: Form
   busy: boolean
@@ -295,11 +308,29 @@ function useMeasurementSubmit({ form, busy, onSave, requestFocus }: {
   })
 }
 
-function MeasurementBody({ form, hasSpare, onToggleSpare, modes, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails }: AxlesProps & {
+/**
+ * "Hinterachse weicht ab" and "Rad einzeln" follow the wheel values. `applyPrefill` replaces the details and weight
+ * class with another measurement's (tread values stay) and derives both again.
+ */
+function useAxleLayout(form: Form, wheels: WheelValues[]) {
+  const [layout, setLayout] = useState(() => ({ modes: deriveAxleModes(wheels), revision: 0 }))
+  const applyPrefill = useCallback((source: Measurement | undefined) => {
+    form.getValues('wheels').forEach((wheel, index) => {
+      const next = newWheel(wheel.position, source)
+      for (const field of DETAIL_FIELDS) form.setValue(`wheels.${index}.${field}`, next[field])
+    })
+    form.setValue('weightClass', source?.weightClass ?? 'UP_TO_3500_KG')
+    setLayout(({ revision }) => ({ modes: deriveAxleModes(form.getValues('wheels')), revision: revision + 1 }))
+  }, [form])
+  return { ...layout, applyPrefill }
+}
+
+function MeasurementBody({ form, hasSpare, onToggleSpare, modes, revision, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails }: AxlesProps & {
   onToggleSpare: (checked: boolean) => void
   needsSeason: boolean
   locked: boolean
   pending: boolean
+  revision: number
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -308,7 +339,7 @@ function MeasurementBody({ form, hasSpare, onToggleSpare, modes, needsSeason, lo
         <WeightClassField form={form} />
         {needsSeason && <SeasonField form={form} />}
         <SpareWheelToggle hasSpare={hasSpare} onToggle={onToggleSpare} />
-        <MeasurementAxles form={form} hasSpare={hasSpare} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} collapseDetails={collapseDetails} />
+        <MeasurementAxles key={revision} form={form} hasSpare={hasSpare} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} collapseDetails={collapseDetails} />
       </fieldset>
       <FormStatusMessages pending={pending} error={form.formState.errors.root?.message} pendingText={t('tyreReport.pendingPhoto')} />
     </>
@@ -325,8 +356,8 @@ export function useTyreMeasurementForm(props: Props) {
   const { t } = useTranslation('workshop')
   const formRef = useRef<HTMLFormElement>(null)
   const [defaults] = useState(() => getInitialFormValues(initial, season, props.suggestedSeason))
-  const [modes] = useState(() => deriveAxleModes(defaults.wheels))
   const form = useForm<TyreMeasurementValues>({ defaultValues: defaults })
+  const { modes, revision, applyPrefill } = useAxleLayout(form, defaults.wheels)
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'wheels' })
   const { uploading, capturePhoto } = usePhotoCapture(form, onPhoto)
   const pending = hasPendingPhoto(form, pendingMediaIds)
@@ -337,7 +368,7 @@ export function useTyreMeasurementForm(props: Props) {
   const save = useMeasurementSubmit({ form, busy: disabled || uploading || pending, onSave, requestFocus })
 
   const body = (
-    <MeasurementBody form={form} hasSpare={fields.length === 5} modes={modes} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
+    <MeasurementBody form={form} hasSpare={fields.length === 5} modes={modes} revision={revision} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
       locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails}
       onToggleSpare={(checked) => toggleSpare(checked, append, remove, initial)} />
   )
@@ -346,10 +377,11 @@ export function useTyreMeasurementForm(props: Props) {
     ref: formRef, noValidate: true, onSubmit: save, onKeyDown: handleEnterKey,
     className: 'min-w-0 space-y-4 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24',
   }
-  return { formProps, body, footer, form }
+  return { formProps, body, footer, form, applyPrefill }
 }
 
 export function TyreMeasurementForm({ header, children, ...props }: Props & { header?: ReactNode; children?: ReactNode }) {
-  const { formProps, body, footer } = useTyreMeasurementForm(props)
+  const { formProps, body, footer, form } = useTyreMeasurementForm(props)
+  useDropRemovedPhotos(form, props.removedMediaIds)
   return <form {...formProps}>{header}{children}{body}{footer}</form>
 }

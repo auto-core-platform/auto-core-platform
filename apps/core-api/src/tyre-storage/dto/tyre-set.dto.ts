@@ -21,6 +21,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
@@ -187,6 +188,14 @@ export class CreateTyreSetDto {
 }
 
 export class UpdateTyreSetDto {
+  @ApiPropertyOptional({
+    description:
+      'Reassigns the set to another customer; the history names both. A linked vehicle must not have another holder.',
+  })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsUUID()
+  customerId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -274,6 +283,15 @@ export class TyreSetLocationActionDto {
   @Min(0)
   odometer?: number;
 
+  @ApiPropertyOptional({
+    enum: TyreRimType,
+    enumName: 'TyreRimType',
+    description: 'Applied with a check-in; omitted keeps the stored value.',
+  })
+  @IsOptional()
+  @IsEnum(TyreRimType)
+  rimType?: TyreRimType;
+
   @ApiPropertyOptional({ type: TreadDepthDto })
   @IsOptional()
   @ValidateNested()
@@ -313,6 +331,14 @@ export class TyreSetLocationActionDto {
   @IsUUID()
   workshopOrderId?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Check-out only: hands out this set although another one is assigned to workshopOrderId.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherSet?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -330,6 +356,20 @@ export class TyreSetLocationActionDto {
   @IsOptional()
   @IsBoolean()
   billStorageFee?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherOwner?: boolean;
+}
+
+export class BillTyreStorageFeeDto {
+  @ApiProperty({ description: 'Open work order that gets the FEE line.' })
+  @IsUUID()
+  workshopOrderId!: string;
 }
 
 export class TyreSetEventResponseDto {
@@ -356,6 +396,18 @@ export class TyreSetEventResponseDto {
 
   @ApiPropertyOptional({ nullable: true, type: String })
   note!: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'OWNER_CHANGED only; omitted without customer.read.',
+  })
+  previousOwnerName?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'OWNER_CHANGED only; omitted without customer.read.',
+  })
+  newOwnerName?: string;
 }
 
 export class TyreSetNextWorkshopOrderDto {
@@ -403,8 +455,13 @@ export class TyreSetResponseDto {
   @ApiProperty()
   tyreCount!: number;
 
-  @ApiProperty({ enum: TyreRimType, enumName: 'TyreRimType' })
-  rimType!: TyreRimType;
+  @ApiProperty({
+    enum: TyreRimType,
+    enumName: 'TyreRimType',
+    nullable: true,
+    description: 'Null: nobody said. NONE: tyres only.',
+  })
+  rimType!: TyreRimType | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   brand!: string | null;
@@ -456,6 +513,12 @@ export class TyreSetResponseDto {
   events?: TyreSetEventResponseDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Set detail only: a disposal consent record exists (GET :id/disposal).',
+  })
+  hasDisposalRecord?: boolean;
+
+  @ApiPropertyOptional({
     type: TyreMeasurementResponseDto,
     nullable: true,
     description: 'Most recent tyre measurement linked to this set.',
@@ -481,6 +544,11 @@ export class TyreSetResponseDto {
 
   @ApiPropertyOptional({ type: String })
   customerName?: string;
+
+  @ApiPropertyOptional({
+    description: "The set's vehicle now has another holder than the set.",
+  })
+  otherHolder?: boolean;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   vehiclePlate?: string | null;

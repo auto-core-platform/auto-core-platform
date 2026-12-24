@@ -29,9 +29,11 @@ import {
   WARRANTY_CLAIM_ERROR_CODES,
   assertWarrantyClaimAccess,
   assertWarrantyClaimDecisionDate,
+  assertWarrantyClaimDeletable,
   assertWarrantyClaimSubmittable,
   assertWarrantyClaimTransition,
   computeLineNetAmount,
+  decisionOutcomeData,
   diffWarrantyClaimSnapshots,
   isWarrantyClaimContentEditable,
   normalizeWarrantyClaimText,
@@ -301,6 +303,7 @@ export class WarrantyClaimService {
             external_reference: next.externalReference,
             decision_note: next.decisionNote,
             decision_date: next.decisionDate,
+            ...(statusChanged ? decisionOutcomeData(next.status) : {}),
             ...(statusChanged &&
             next.status === WarrantyClaimStatus.SUBMITTED_EXTERNALLY
               ? { submitted_at: now }
@@ -352,6 +355,57 @@ export class WarrantyClaimService {
       }
       return after;
     });
+  }
+
+  /** Deletes a never submitted draft. Its lines cascade; the removal stays in the audit log. */
+  async delete(orderId: string, claimId: string): Promise<void> {
+    const { tenantId, siteId } = await this.resolveScope();
+    await this.findOrderInSite(tenantId, siteId, orderId);
+
+    await this.prisma.$transaction(async (tx) => {
+      // The row lock also holds back a concurrent task or invoice that wants to point at this claim.
+      await this.lockClaimRow(tx, tenantId, orderId, claimId);
+      const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
+      assertWarrantyClaimDeletable(current);
+      await this.assertClaimUnreferenced(tx, tenantId, claimId);
+
+      const actorUserId = await this.findAuditActorId(tx, tenantId);
+      await tx.warrantyClaim.deleteMany({
+        where: { id: claimId, tenant_id: tenantId, workshop_order_id: orderId },
+      });
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: WARRANTY_CLAIM_ENTITY_TYPE,
+          entityId: claimId,
+          action: AuditLogAction.DELETE,
+          actorUserId,
+          source: WARRANTY_CLAIM_AUDIT_SOURCE,
+          before: toWarrantyClaimResponse(current),
+        },
+        tx,
+      );
+    });
+  }
+
+  /** A claim that pays for a task or sits on an invoice cannot go away. */
+  private async assertClaimUnreferenced(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    claimId: string,
+  ): Promise<void> {
+    const where = { tenant_id: tenantId, warranty_claim_id: claimId };
+    const task = await tx.workshopTask.findFirst({
+      where,
+      select: { id: true },
+    });
+    const invoice = await tx.invoice.findFirst({ where, select: { id: true } });
+    if (task || invoice) {
+      throw new ConflictException({
+        code: WARRANTY_CLAIM_ERROR_CODES.IN_USE,
+        message:
+          'The claim is assigned to a task or an invoice. Remove that assignment first.',
+      });
+    }
   }
 
   /** Scope for every claim call: an advisor or admin with an active site. */

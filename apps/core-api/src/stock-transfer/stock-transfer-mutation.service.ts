@@ -8,6 +8,7 @@ import {
 import {
   Prisma,
   StockTransferCommandAction,
+  StockTransferReturnReason,
   StockTransferStatus,
 } from '@prisma/client';
 import type {
@@ -40,11 +41,17 @@ import {
   loadLocationCodes,
   transferError,
 } from './stock-transfer-errors.js';
+import {
+  resolveShipSources,
+  shipSourceData,
+} from './stock-transfer-source-bins.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
 import { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
 import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
+import { updateTransferLines } from './stock-transfer-line-updates.js';
+import { unreceivedQty } from './stock-transfer-outstanding.js';
 
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
@@ -430,15 +437,17 @@ export class StockTransferMutationService {
           tx,
           access.tenantId,
           transfer.from_site_id,
-          dto.lines.flatMap((line) =>
-            line.sourceLocationId ? [line.sourceLocationId] : [],
-          ),
+          dto.lines.flatMap((line) => [
+            ...(line.sourceLocationId ? [line.sourceLocationId] : []),
+            ...(line.sources ?? []).map((source) => source.locationId),
+          ]),
         );
-        const frozenSourceByLine = resolveShipSources(
-          transfer.lines,
-          dto.lines,
+        const allocationsByLine = resolveShipSources(transfer.lines, dto.lines);
+        const movements = [...allocationsByLine].flatMap(
+          ([lineId, allocations]) =>
+            allocations.map((allocation) => ({ lineId, ...allocation })),
         );
-        const sourceLocationIds = [...frozenSourceByLine.values()];
+        const sourceLocationIds = movements.map((entry) => entry.locationId);
 
         await assertSourceBinsValid(
           tx,
@@ -451,14 +460,12 @@ export class StockTransferMutationService {
           tx,
           access.tenantId,
           transfer.from_site_id,
-          [...frozenSourceByLine.entries()].map(([lineId, locationId]) => {
-            const line = linesById.get(lineId)!;
+          movements.map((movement) => {
+            const line = linesById.get(movement.lineId)!;
             return {
-              lineId,
+              ...movement,
               sku: lineSku(line),
               itemId: line.catalog_item_id,
-              locationId,
-              quantity: line.approved_qty,
             };
           }),
         );
@@ -490,7 +497,10 @@ export class StockTransferMutationService {
             guard: { shipped_qty: line.shipped_qty },
             data: {
               shipped_qty: line.approved_qty,
-              source_location_id: frozenSourceByLine.get(line.id) ?? null,
+              ...shipSourceData(
+                line.source_location_id,
+                allocationsByLine.get(line.id),
+              ),
             },
           })),
           (lineId) =>
@@ -502,7 +512,7 @@ export class StockTransferMutationService {
           access.tenantId,
           {
             transfer,
-            sourceByLine: [...frozenSourceByLine.entries()],
+            movements,
           },
         );
 
@@ -573,9 +583,7 @@ export class StockTransferMutationService {
                 { lineId: update.id, sku: lineSku(line) },
               );
             }
-            const outstanding = line.shipped_qty
-              .minus(line.received_qty)
-              .minus(line.returned_qty);
+            const outstanding = unreceivedQty(line);
             if (outstanding.lt(update.receiveQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
@@ -647,6 +655,7 @@ export class StockTransferMutationService {
                 guard: {
                   received_qty: line.received_qty,
                   returned_qty: line.returned_qty,
+                  returning_qty: line.returning_qty,
                 },
                 data: {
                   received_qty: { increment: update.receiveQty },
@@ -765,9 +774,7 @@ export class StockTransferMutationService {
                 { lineId: update.id, sku: lineSku(line) },
               );
             }
-            const unreceived = line.shipped_qty
-              .minus(line.received_qty)
-              .minus(line.returned_qty);
+            const unreceived = unreceivedQty(line);
             if (unreceived.lt(update.returnQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
@@ -781,20 +788,10 @@ export class StockTransferMutationService {
             }
           }
 
-          await assertSourceBinsValid(
-            tx,
-            access.tenantId,
-            transfer.from_site_id,
-            dto.lines
-              .map(
-                (update) =>
-                  (linesById.get(update.id) as (typeof transfer.lines)[number])
-                    .source_location_id,
-              )
-              .filter((locationId): locationId is string =>
-                Boolean(locationId),
-              ),
-          );
+          // AUT-3542: goods that never arrived are not on their way back. They stay in transit until the
+          // source site marks them found or writes them off.
+          const notArrived =
+            dto.reason === StockTransferReturnReason.NOT_ARRIVED;
 
           const guarded = await tx.stockTransfer.updateMany({
             where: {
@@ -821,28 +818,18 @@ export class StockTransferMutationService {
                 guard: {
                   received_qty: line.received_qty,
                   returned_qty: line.returned_qty,
+                  returning_qty: line.returning_qty,
                 },
-                data: { returned_qty: { increment: update.returnQty } },
+                data: notArrived
+                  ? { missing_qty: { increment: update.returnQty } }
+                  : {
+                      returning_qty: { increment: update.returnQty },
+                      ...wrongItemData(dto.reason, update.wrongItemNote),
+                    },
               };
             }),
             (lineId) =>
               `Line ${lineId} changed during return. Refresh and retry.`,
-          );
-
-          await this.ledgerPostingService.writeSettlementLedgerPairs(
-            tx,
-            access.tenantId,
-            {
-              transfer,
-              movements: dto.lines.map((update) => {
-                const line = linesById.get(update.id)!;
-                return {
-                  line,
-                  quantity: update.returnQty,
-                  inLocationId: line.source_location_id!,
-                };
-              }),
-            },
           );
 
           return await this.commandService.settleAndStoreCommand(
@@ -853,6 +840,21 @@ export class StockTransferMutationService {
             StockTransferCommandAction.RETURN,
             dto.idempotencyKey,
             dto,
+            // "Not arrived" announces no return: nothing is on its way back.
+            notArrived
+              ? undefined
+              : {
+                  actorUserId: access.userId,
+                  lines: dto.lines.map((update) => {
+                    const { catalog_item: item } = linesById.get(update.id)!;
+                    return {
+                      binCode: null,
+                      sku: item?.sku ?? null,
+                      name: item?.name ?? null,
+                      quantity: String(update.returnQty),
+                    };
+                  }),
+                },
           );
         },
       );
@@ -910,42 +912,12 @@ export class StockTransferMutationService {
   }
 }
 
-type TransferLineChange = {
-  lineId: string;
-  guard: Prisma.StockTransferLineWhereInput;
-  data: Prisma.StockTransferLineUncheckedUpdateManyInput;
-};
-
-/**
- * Applies guarded line updates with one updateMany per distinct guard and data, so lines with equal values share a
- * statement. A stale count names the first line of its group; the whole transaction rolls back either way.
- */
-async function updateTransferLines(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  transferId: string,
-  changes: TransferLineChange[],
-  staleMessage: (lineId: string) => string,
-): Promise<void> {
-  const groups = new Map<string, TransferLineChange[]>();
-  for (const change of changes) {
-    const key = JSON.stringify([change.guard, change.data]);
-    groups.set(key, [...(groups.get(key) ?? []), change]);
-  }
-  for (const group of groups.values()) {
-    const result = await tx.stockTransferLine.updateMany({
-      where: {
-        tenant_id: tenantId,
-        transfer_id: transferId,
-        id: { in: group.map((change) => change.lineId) },
-        ...group[0].guard,
-      },
-      data: group[0].data,
-    });
-    if (result.count !== group.length) {
-      throw new ConflictException(staleMessage(group[0].lineId));
-    }
-  }
+/** WRONG_DELIVERY keeps what was in the parcel instead; other reasons record nothing. */
+function wrongItemData(reason: StockTransferReturnReason, note?: string) {
+  const text = note?.trim();
+  return reason === StockTransferReturnReason.WRONG_DELIVERY && text
+    ? { wrong_item_note: text }
+    : {};
 }
 
 function assertTransferLinesWhole(
@@ -1009,97 +981,4 @@ function assertApprovalLines(
       );
     }
   }
-}
-
-/** Validates the ship request against the transfer lines and returns the frozen source bin per shipped line. */
-function resolveShipSources(
-  lines: ShipSourceLine[],
-  shipLines: ReadonlyArray<{ id: string; sourceLocationId?: string }>,
-): Map<string, string> {
-  const bodyById = new Map(shipLines.map((line) => [line.id, line]));
-  assertShipCoversApprovedLines(lines, bodyById);
-
-  const linesById = new Map(lines.map((line) => [line.id, line]));
-  const frozenSourceByLine = new Map<string, string>();
-  for (const [lineId, update] of bodyById) {
-    const line = linesById.get(lineId);
-    if (!line) {
-      throw transferError(
-        'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
-        `Line ${lineId} does not belong to this transfer.`,
-        { lineId },
-      );
-    }
-    const sourceLocationId = resolveShipSource(line, update.sourceLocationId);
-    if (sourceLocationId) {
-      frozenSourceByLine.set(lineId, sourceLocationId);
-    }
-  }
-  return frozenSourceByLine;
-}
-
-type ShipSourceLine = {
-  id: string;
-  approved_qty: Decimal;
-  source_location_id: string | null;
-  catalog_item?: { sku: string } | null;
-};
-
-function assertShipCoversApprovedLines(
-  lines: ShipSourceLine[],
-  bodyById: ReadonlyMap<string, unknown>,
-): void {
-  const positiveLines = lines.filter((line) => line.approved_qty.gt(0));
-  if (positiveLines.length === 0) {
-    throw transferError(
-      'STOCK_TRANSFER_SHIP_NO_APPROVED_LINES',
-      'At least one line must have approved_qty > 0 to ship.',
-    );
-  }
-  for (const line of positiveLines) {
-    if (!bodyById.has(line.id)) {
-      throw transferError(
-        'STOCK_TRANSFER_SHIP_LINE_MISSING',
-        'Line has approved qty and must be included in the ship request.',
-        { lineId: line.id, sku: lineSku(line) },
-      );
-    }
-  }
-}
-
-/** Returns the source bin a line ships from, or null for a line with no approved qty. */
-function resolveShipSource(
-  line: ShipSourceLine,
-  requestedSourceLocationId: string | undefined,
-): string | null {
-  if (line.approved_qty.eq(0)) {
-    if (requestedSourceLocationId) {
-      throw transferError(
-        'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
-        'Line has no approved qty; a source bin cannot be set.',
-        { lineId: line.id, sku: lineSku(line) },
-      );
-    }
-    return null;
-  }
-  const sourceLocationId = requestedSourceLocationId ?? line.source_location_id;
-  if (!sourceLocationId) {
-    throw transferError(
-      'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
-      'Line requires sourceLocationId to ship.',
-      { lineId: line.id, sku: lineSku(line) },
-    );
-  }
-  if (
-    line.source_location_id &&
-    requestedSourceLocationId &&
-    line.source_location_id !== requestedSourceLocationId
-  ) {
-    throw transferError(
-      'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
-      'Source bin of the line is frozen and cannot be changed.',
-      { lineId: line.id, sku: lineSku(line) },
-    );
-  }
-  return sourceLocationId;
 }

@@ -85,6 +85,8 @@ export function buildRealAdapterServices(): RealAdapterServices {
         legal_entity: { name: 'Seller GmbH', is_ready: true },
       }),
     },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     user: {
       findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
     },
@@ -170,6 +172,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
     partsReservation: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
       findMany: jest.fn().mockResolvedValue([]),
     },
@@ -195,6 +198,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
         fn(sharedPrisma),
     ),
     $queryRaw: jest.fn().mockResolvedValue([]),
+    $executeRaw: jest.fn().mockResolvedValue(1),
   };
 
   const workshopMediaUploadMcp = new WorkshopMediaUploadMcpService(

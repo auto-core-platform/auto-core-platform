@@ -15,6 +15,7 @@ const { WorkshopPartLineActionsService } =
 
 describe('WorkshopPartLineActionsService.issue', () => {
   const tx = {
+    invoiceItem: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
     workshopTaskLineItem: {
       findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
@@ -44,6 +45,8 @@ describe('WorkshopPartLineActionsService.issue', () => {
       tenantContext as never,
       siteContext as never,
       ledger as never,
+      {} as never,
+      {} as never,
     );
   });
 

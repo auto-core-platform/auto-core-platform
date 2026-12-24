@@ -1,0 +1,9 @@
+factur-x==7.10
+lxml==6.2.1
+pikepdf==10.18.5
+pillow==13.0.0
+psutil==7.2.2
+pypdfium2==5.16.0
+pywin32==312
+fonttools==4.69.1
+brotli==1.2.1

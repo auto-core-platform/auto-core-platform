@@ -1,4 +1,8 @@
 import {
+  LABOR_TIME_AMBIGUITIES,
+  LABOR_TIME_SOURCES,
+} from '../labor/labor-resolve.helpers.js';
+import {
   LocationType,
   PurchaseOrderStatus,
   VehicleInventoryRole,
@@ -48,7 +52,21 @@ const catalogListRow = z.object({
   price_net: decimalString,
   make_brand_id: z.number().int().nullable().optional(),
   standard_aw: decimalString.optional(),
-  time_source: z.enum(['FITMENT', 'OPERATION']).optional(),
+  time_source: z.enum(LABOR_TIME_SOURCES).optional(),
+  time_ambiguity: z.enum(LABOR_TIME_AMBIGUITIES).optional(),
+  time_candidates: z
+    .array(
+      z.object({
+        fitment_id: nullableIdString,
+        standard_aw: decimalString,
+        make: nullableString,
+        model: nullableString,
+        year_from: z.number().int().nullable(),
+        year_to: z.number().int().nullable(),
+        engine_code: nullableString,
+      }),
+    )
+    .optional(),
   rate_source: z.enum(['PRICE_GROUP', 'OPERATION']).optional(),
 });
 
@@ -87,7 +105,23 @@ const searchPartsCatalogLabor = z.object({
   id: idString,
   code: nonEmptyString,
   description: z.string(),
-  standardAw: z.number(),
+  standardAw: z.number().nullable(),
+  timeSource: z.enum(LABOR_TIME_SOURCES),
+  ambiguityReason: z.enum(LABOR_TIME_AMBIGUITIES).optional(),
+  candidates: z
+    .array(
+      z.object({
+        fitmentId: nullableIdString,
+        standardAw: z.number(),
+        standardHours: z.number(),
+        make: nullableString,
+        model: nullableString,
+        yearFrom: z.number().int().nullable(),
+        yearTo: z.number().int().nullable(),
+        engineCode: nullableString,
+      }),
+    )
+    .optional(),
   hourlyRate: z.number(),
   categoryName: nullableString,
 });
@@ -171,6 +205,8 @@ const marginReportRow = z.object({
   model: z.string(),
   year: z.number().int(),
   invoice_date: nonEmptyString,
+  // Set on a credit note minus row (negative amounts).
+  credit_note_number: nullableString,
   sale_price: decimalString,
   cost_basis_snapshot: nullableDecimalString,
   gross_margin_eur: nullableDecimalString,

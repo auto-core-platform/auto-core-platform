@@ -17,10 +17,12 @@ import type {
   AssignWorkshopPartRequestDto,
   WorkshopPartRequestDto,
 } from './dto/workshop-part-request.dto.js';
+import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 
 const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
@@ -165,6 +167,9 @@ export class WorkshopPartRequestsService {
       if (!line) {
         throw new NotFoundException(`Part request ${lineItemId} was not found`);
       }
+      // Lock first: an invoice issued in between must not be missed (AUT-4050).
+      await lockRequisitionTask(tx, tenantId, line.workshop_task_id);
+      await assertLinesNotBilled(tx, tenantId, [line.id]);
       // Free-text lines of the service advisor have no execution status (null).
       if (
         (line.part_execution_status !== null &&

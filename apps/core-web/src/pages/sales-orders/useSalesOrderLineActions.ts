@@ -49,12 +49,12 @@ export function useSalesOrderLineRemoval(
 }
 
 /** "Done" of the new customer order as a registry action (page button and Cmd+K). */
-export function useSalesOrderFinishAction(done: () => void) {
+export function useSalesOrderFinishAction(done: () => void, enabled = true) {
   const { t } = useTranslation('sales')
   const access = useActionAccess()
   const action = useMemo(() => createSalesOrderFinishAction(t), [t])
   const definitions = useMemo(() => [action], [action])
-  const record = useMemo(() => ({ id: 'new', enabled: true }), [])
+  const record = useMemo(() => ({ id: 'new', enabled }), [enabled])
   const run = useStableRun(done)
   const context = useMemo(() => ({ run }), [run])
   usePublishPageActions(definitions, record, context, access)

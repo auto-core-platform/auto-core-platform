@@ -53,9 +53,21 @@ export class HrIdentityService {
     return employee;
   }
 
-  assertOwnerAdmin(): void {
+  /** Who may read the month report of the whole team (hr.attendance.report.read). */
+  assertAttendanceReportReader(): void {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    if (role !== 'OWNER' && role !== 'ADMIN') {
+    if (role !== 'OWNER' && role !== 'ADMIN' && role !== 'ACCOUNTING') {
+      throw new ForbiddenException('Attendance report access is required.');
+    }
+  }
+
+  isOwnerAdmin(): boolean {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    return role === 'OWNER' || role === 'ADMIN';
+  }
+
+  assertOwnerAdmin(): void {
+    if (!this.isOwnerAdmin()) {
       throw new ForbiddenException('Tenant admin access is required.');
     }
   }

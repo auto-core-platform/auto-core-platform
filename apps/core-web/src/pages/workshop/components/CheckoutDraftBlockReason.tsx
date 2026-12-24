@@ -4,7 +4,7 @@ import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actio
 import { WorkOrderDetailActionButton, type WorkOrderDetailActionBinding } from './WorkOrderDetailActionButton'
 import type { DraftBlockReason } from '../hooks/useWorkshopCheckout.logic'
 
-/** AUT-2029: visible reason (also on touch) why the draft invoice cannot be created yet. */
+/** AUT-2029/AUT-4051: visible reason (also on touch) why the draft cannot be created or issued yet. */
 export function CheckoutDraftBlockReason({
   reason,
   onOpenTask,
@@ -19,14 +19,16 @@ export function CheckoutDraftBlockReason({
   if (reason.kind === 'notCompleted') {
     return (
       <p role='status' data-testid='checkout-draft-block-reason' className='text-sm text-muted-foreground'>
-        {t('checkoutSummary.draftBlockedNotCompleted')}
+        {t(reason.step === 'issue' ? 'checkoutSummary.issueBlockedNotCompleted' : 'checkoutSummary.draftBlockedNotCompleted')}
       </p>
     )
   }
   return (
     <div data-testid='checkout-draft-block-reason' className='space-y-2 rounded-lg border bg-muted/40 p-3'>
       <p role='status' className='text-sm font-medium'>
-        {t('checkoutSummary.draftBlockedOpenTasks', { count: reason.tasks.length })}
+        {t(reason.step === 'issue' ? 'checkoutSummary.issueBlockedOpenTasks' : 'checkoutSummary.draftBlockedOpenTasks', {
+          count: reason.tasks.length,
+        })}
       </p>
       <ul className='space-y-1'>
         {reason.tasks.map((task) => (

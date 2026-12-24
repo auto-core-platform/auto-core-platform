@@ -53,9 +53,19 @@ Unter **Personal** verwalten Sie die Menschen in Ihrer Werkstatt, stempeln die A
 
 Inhaber und Administratoren können auf der Zeiterfassungs-Seite einen Mitarbeiter wählen und für diese Person stempeln. Die Team-Anwesenheitstabelle zeigt die Ereignisse des gewählten Tages.
 
+Die Buchhaltung öffnet unter **Personal → Zeiterfassung** mit **Monat** die **Monatsauswertung** und kann sie als CSV exportieren (**CSV je Tag**, **CSV Summen**). Sie sieht alle Mitarbeiter samt Abwesenheitsarten (auch Krankenstand), kann aber weder stempeln noch Einträge ändern.
+
 <Warning>
 **Pause** in der Zeiterfassung ist nicht **Pause** an einem Auftrag. Aufgaben-Pause dokumentiert, warum eine Tätigkeit stoppte; Zeiterfassungs-Pause dokumentiert, wo die Person in der Schicht steht.
 </Warning>
+
+## Hinweise zur Arbeitszeit
+
+Unter **Tag** und **Monat** zeigt die Zeiterfassung **Hinweise** mit Ist- und Grenzwert: Arbeit am Tag und in der Woche, Wochenschnitt, Ruhezeit zwischen zwei Schichten und Pause. In der Tagesansicht stehen zusätzlich Wochenarbeitszeit und Schnitt. Es sind Hinweise, keine Sperren; Stempeln bleibt immer möglich.
+
+Inhaber und Administratoren ändern die Werte unter **Grenzwerte**. Sie sind nach Land (AT, DE) vorbelegt und nicht rechtlich geprüft; Abweichungen laut Kollektiv- oder Tarifvertrag stellen Sie dort ein. Für Jugendliche gibt es eigene Werte: Tragen Sie bei der Person **Jugendlich bis (18. Geburtstag)** ein. In Deutschland sind die Jugend-Werte leer, bis Sie sie eintragen.
+
+Eine Unterbrechung zwischen **Gehen** und **Kommen** unter 60 Minuten zählt als Pause, ab 60 Minuten beginnt eine neue Schicht. Eine Nachtschicht zählt zu dem Tag, an dem sie beginnt. Der Schnitt zählt nur erfasste Arbeitszeit, ohne Urlaub oder Krankenstand.
 
 ## Urlaub buchen
 
@@ -91,6 +101,11 @@ Gesetzliche Feiertage, an denen die Werkstatt geschlossen ist, verbrauchen keine
   </Accordion>
   <Accordion title="Stempelung nachtragen">
     **Stempelung nachtragen** (**Nachtragen**), **Stempelung korrigieren** (**Korrigieren**) und **Stempelung stornieren** (**Stornieren**). In der Zeile dieselben Kurzbefehle **Nachtragen**, **Korrigieren**, **Stornieren**.
+  </Accordion>
+  <Accordion title="Korrektur beantragen">
+    Falsch oder gar nicht gestempelt? **Korrektur beantragen** (im Blatt **Stempeln** bzw. unter **Zeiterfassung**): **Stempelung** wählen oder **Fehlt (nicht gestempelt)**, Uhrzeit und **Grund** angeben, **Antrag senden**. Wurde an einem vergangenen Tag gar nicht gestempelt, **Kommen** wählen: **Von** und **Bis** buchen Kommen und Gehen zusammen. Fehlt nur das Ende einer Pause oder eines Arztbesuchs, genügt **Kommen** mit der Uhrzeit. Darunter steht der Stand: **Offen**, **Übernommen** oder **Abgelehnt** mit Begründung.
+
+    Inhaber und Administratoren sehen **Korrekturanträge** auf der Zeiterfassungs-Seite: **Übernehmen** bucht die Korrektur, **Ablehnen** verlangt einen Grund.
   </Accordion>
   <Accordion title="Feiertage und Teamurlaub">
     Fehlen Feiertage, steht im Urlaubsdialog **Für … sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.** mit **Feiertage einrichten**. Eine Zelle im **Teamurlaub** öffnet **Urlaubsbuchung**; **Urlaub stornieren** fragt **Diese Urlaubsbuchung wirklich stornieren?** Eine Überschneidung meldet **Überschneidet sich mit Urlaub …**. Im Planer markiert eine Abwesenheit **Abwesend** und **… Auftrag betroffen** bzw. **… Aufträge betroffen**.

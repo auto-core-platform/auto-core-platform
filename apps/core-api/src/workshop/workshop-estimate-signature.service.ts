@@ -219,6 +219,22 @@ export class WorkshopEstimateSignatureService {
     );
   }
 
+  /** The order was cancelled: the version's open requests are cancelled like those of an expired version. */
+  async cancelWithdrawnInTx(
+    tx: Prisma.TransactionClient,
+    input: { tenantId: string; versionId: string },
+  ): Promise<void> {
+    await this.requests.cancelOpenInTx(
+      tx,
+      {
+        tenantId: input.tenantId,
+        workshopEstimateVersionId: input.versionId,
+      },
+      'ESTIMATE_EXPIRED',
+      null,
+    );
+  }
+
   /** Another channel decided the version (or a signature did): the remaining open requests are cancelled. */
   async cancelDecidedInTx(
     tx: Prisma.TransactionClient,

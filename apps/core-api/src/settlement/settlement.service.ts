@@ -35,6 +35,7 @@ import {
 } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { FiskalySignAtProvider } from './fiskaly-sign-at.types.js';
 import { FISKALY_SIGN_AT_PROVIDER } from './fiskaly-sign-at.types.js';
@@ -46,10 +47,16 @@ import {
 import {
   resolveSettlementAmount,
   assertSettlementInvoiceSlice,
+  fiscalisationBlocker,
 } from './settlement-snapshot.validation.js';
+import { BANK_USER_NAME_SELECT } from '../bank-reconciliation/bank-user-display-name.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
-import { mapSettlementResponse } from './settlement.mapper.js';
+import {
+  mapPaymentHistoryItem,
+  mapSettlementResponse,
+} from './settlement.mapper.js';
+import { loadReversalActorNames } from './payment-history.js';
 import type { RecordSettlementDto } from './dto/record-settlement.dto.js';
 import type { ReconcileSettlementDto } from './dto/record-settlement.dto.js';
 import type { CancelFiscalReceiptDto } from './dto/record-settlement.dto.js';
@@ -58,7 +65,9 @@ import {
   isProviderHttpSuccess,
   isProviderRateLimited,
   isProviderTransportFailure,
+  hasUnfinishedPayment,
   markCancellationSignedAndReverse,
+  openFiscalReceiptWhere,
   markFiscalReceiptRejected,
   markFiscalReceiptSignedAndPaid,
   markFiscalReceiptUnknown,
@@ -82,6 +91,7 @@ export class SettlementService {
     private readonly dashboardRealtime: DashboardRealtimeService,
     @Inject(FISKALY_SIGN_AT_PROVIDER)
     private readonly fiskalyProvider: FiskalySignAtProvider,
+    private readonly permissions: PermissionResolver,
   ) {}
 
   async getSettlement(invoiceId: string) {
@@ -93,7 +103,7 @@ export class SettlementService {
         tenant_id: tenantId,
         id: invoice.legal_entity_id ?? '',
       },
-      select: { rksv_mode: true },
+      select: { rksv_mode: true, country_iso: true },
     });
     const site = await this.prisma.site.findFirst({
       where: { tenant_id: tenantId, id: siteId },
@@ -104,16 +114,17 @@ export class SettlementService {
       invoice_id: invoiceId,
       site_id: siteId,
     };
-    const [payment, bankPayments] = await Promise.all([
+    // AUT-2542: a reversed payment never counts as the invoice's payment.
+    // AUT-2945: credit payouts and offsets are history rows, never the invoice's payment.
+    const findPayment = (filter: Prisma.PaymentWhereInput) =>
       this.prisma.payment.findFirst({
-        // AUT-2542: a reversed payment never counts as the invoice's payment.
-        // AUT-2945: credit payouts and offsets are history rows, never the invoice's payment.
         where: {
           ...paymentScope,
           status: { not: PaymentStatus.REVERSED },
           method: {
             notIn: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
           },
+          ...filter,
         },
         orderBy: { createdAt: 'desc' },
         include: {
@@ -125,9 +136,14 @@ export class SettlementService {
             select: { firstName: true, lastName: true, email: true },
           },
         },
-      }),
+      });
+    const [payment, bankPayments] = await Promise.all([
+      // A payment with an open receipt comes first, so it stays reconcilable.
+      findPayment(openFiscalReceiptWhere(tenantId)).then(
+        (open) => open ?? findPayment({}),
+      ),
       this.prisma.payment.findMany({
-        // History: every bank allocation plus reversed payments of any method (cash/card Storno, AUT-2542).
+        // History: every bank allocation and cash/card part payment, plus reversed payments of any method (AUT-2542).
         where: {
           ...paymentScope,
           OR: [
@@ -135,6 +151,12 @@ export class SettlementService {
             {
               method: {
                 in: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+              },
+            },
+            {
+              method: { in: [PaymentMethod.CASH, PaymentMethod.CARD] },
+              status: {
+                in: [PaymentStatus.SETTLED, PaymentStatus.SETTLED_EXTERNAL],
               },
             },
             { status: PaymentStatus.REVERSED },
@@ -147,13 +169,39 @@ export class SettlementService {
           method: true,
           amount: true,
           currency: true,
+          external_receipt_number: true,
           external_receipt_date: true,
           bank_transaction_id: true,
           transfer_date: true,
           transfer_reference: true,
           reversal_reason: true,
+          createdAt: true,
+          write_off: {
+            select: {
+              id: true,
+              reason: true,
+              amount: true,
+              net: true,
+              tax: true,
+              booked_on: true,
+              reversed_on: true,
+              createdAt: true,
+              created_by_user: { select: BANK_USER_NAME_SELECT },
+              legal_entity: { select: { name: true, vat_id: true } },
+            },
+          },
+          fiscal_receipts: {
+            where: {
+              tenant_id: tenantId,
+              receipt_type: FiscalReceiptType.NORMAL,
+              state: FiscalReceiptState.SIGNED,
+            },
+            select: { response_body: true },
+          },
           // Internal references only: never remitter name, IBAN or reference text (third-party payers, AUT-2633).
-          bank_transaction: { select: { booking_date: true, bank_ref: true } },
+          bank_transaction: {
+            select: { booking_date: true, bank_ref: true, status: true },
+          },
         },
       }),
     ]);
@@ -167,51 +215,28 @@ export class SettlementService {
       invoiceCredit: computeInvoiceCredit(
         computeInvoiceBalance(invoice),
       ).toFixed(2),
+      // AUT-4344: told before anyone types, not only on submit.
+      fiscalisationBlocker: legalEntity
+        ? fiscalisationBlocker(invoice.snapshot, legalEntity)
+        : null,
     };
     if (!bankPayments.length) return settlement;
+    const reversedBy = await loadReversalActorNames(
+      this.prisma,
+      tenantId,
+      bankPayments,
+    );
     return {
       ...settlement,
-      bankPayments: bankPayments.map(
-        ({
-          bank_transaction,
-          bank_transaction_id,
-          external_receipt_date,
-          transfer_date,
-          transfer_reference,
-          reversal_reason,
-          ...allocation
-        }) => {
-          // A bank transfer without a statement row was recorded by hand (AUT-2640).
-          const creditMovement =
-            allocation.method === PaymentMethod.CREDIT_REFUND ||
-            allocation.method === PaymentMethod.CREDIT_OFFSET;
-          const manual =
-            creditMovement ||
-            (allocation.method === PaymentMethod.BANK_TRANSFER &&
-              bank_transaction_id === null);
-          return {
-            ...allocation,
-            amount: allocation.amount.toFixed(2),
-            manual,
-            bookingDate:
-              (
-                bank_transaction?.booking_date ??
-                transfer_date ??
-                external_receipt_date
-              )
-                ?.toISOString()
-                .slice(0, 10) ?? null,
-            reference: bank_transaction?.bank_ref ?? transfer_reference ?? null,
-            reversalReason: manual ? reversal_reason : null,
-          };
-        },
+      bankPayments: bankPayments.map((row) =>
+        mapPaymentHistoryItem(row, invoice, reversedBy.get(row.id)),
       ),
     };
   }
 
   async recordSettlement(invoiceId: string, dto: RecordSettlementDto) {
     const { tenantId, siteId } = await this.resolveScope();
-    await this.assertSettlementAccess(tenantId, siteId);
+    await this.assertSettlementAccess(tenantId, siteId, 'collect');
     const invoice = await this.loadInvoiceForSite(tenantId, siteId, invoiceId);
 
     const legalEntity = await this.prisma.legalEntity.findFirstOrThrow({
@@ -239,7 +264,7 @@ export class SettlementService {
         invoice,
         dto,
         mode: legalEntity.rksv_mode,
-        amount: existingByKey.amount.toFixed(2),
+        amount: dto.amount ?? existingByKey.amount.toFixed(2),
       });
       if (existingByKey.request_hash !== replayHash) {
         throw new ConflictException({
@@ -276,7 +301,7 @@ export class SettlementService {
       });
     }
 
-    assertSettlementInvoiceSlice(invoice);
+    assertSettlementInvoiceSlice(invoice, legalEntity);
 
     if (
       legalEntity.rksv_mode === RksvMode.OFF ||
@@ -288,29 +313,9 @@ export class SettlementService {
       });
     }
 
-    const blocking = await this.prisma.payment.findFirst({
-      where: {
-        tenant_id: tenantId,
-        invoice_id: invoiceId,
-        status: {
-          in: [
-            PaymentStatus.PENDING,
-            PaymentStatus.UNKNOWN,
-            PaymentStatus.SETTLED,
-            PaymentStatus.SETTLED_EXTERNAL,
-          ],
-        },
-      },
-    });
-    if (blocking) {
-      throw new UnprocessableEntityException({
-        code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
-        message:
-          'An open or completed settlement already exists for this invoice.',
-      });
-    }
+    await this.assertNoOpenPayment(this.prisma, tenantId, invoiceId);
 
-    resolveSettlementAmount(invoice);
+    resolveSettlementAmount(invoice, dto.amount);
 
     const recordedBy = await requireActiveCurrentUser(
       this.prisma,
@@ -508,6 +513,8 @@ export class SettlementService {
         original.createdAt,
         original.payment.invoice.legal_entity_id,
       );
+      // Same site lock as payments: none can slip past this open Storno.
+      await lockSitesAndAssertActive(tx, tenantId, [register.site_id]);
       await this.lockFiscalRegister(tx, tenantId, register.site_id);
 
       const openCancellation = await tx.fiscalReceipt.findFirst({
@@ -597,30 +604,16 @@ export class SettlementService {
         new Date(params.dto.externalReceiptDate!),
         params.invoice.legal_entity_id,
       );
-      const bankPayment = await tx.payment.findFirst({
-        where: {
-          tenant_id: params.tenantId,
-          invoice_id: params.invoice.id,
-          site_id: params.invoice.site_id!,
-          method: PaymentMethod.BANK_TRANSFER,
-          status: PaymentStatus.SETTLED,
-        },
-        select: { id: true },
-      });
-      if (bankPayment) {
-        throw new UnprocessableEntityException({
-          code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
-          message:
-            'An open or completed settlement already exists for this invoice.',
-        });
-      }
+      // Serializes all payments of the site, so the open amount read below holds.
       await lockSitesAndAssertActive(tx, params.tenantId, [
         params.invoice.site_id!,
       ]);
-      const amount = await this.readSettlementAmount(
+      await this.assertNoOpenPayment(tx, params.tenantId, params.invoice.id);
+      const { amount, settlesInvoice } = await this.readSettlementAmount(
         tx,
         params.tenantId,
         params.invoice.id,
+        params.dto.amount,
       );
       const payment = await tx.payment.create({
         data: {
@@ -642,15 +635,20 @@ export class SettlementService {
           }),
           external_receipt_number: params.dto.externalReceiptNumber,
           external_receipt_date: new Date(params.dto.externalReceiptDate!),
+          // Status to restore when the payment is reversed (AUT-3319).
+          bank_reopen_status: params.invoice.status,
         },
       });
-      await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
-        id: params.invoice.id,
-        tenantId: params.tenantId,
-        from: { in: [...SETTLEABLE_INVOICE_STATUSES] },
-        to: InvoiceStatus.PAID,
-        conflictMessage: 'Invoice was already transitioned by another request',
-      });
+      if (settlesInvoice) {
+        await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
+          id: params.invoice.id,
+          tenantId: params.tenantId,
+          from: { in: [...SETTLEABLE_INVOICE_STATUSES] },
+          to: InvoiceStatus.PAID,
+          conflictMessage:
+            'Invoice was already transitioned by another request',
+        });
+      }
       return payment;
     });
 
@@ -709,32 +707,15 @@ export class SettlementService {
         new Date(),
         params.invoice.legal_entity_id,
       );
+      // Same site lock as transfers and external Kasse: no over-collection.
+      await lockSitesAndAssertActive(tx, params.tenantId, [register.site_id]);
       await this.lockFiscalRegister(tx, params.tenantId, register.site_id);
-      const blocking = await tx.payment.findFirst({
-        where: {
-          tenant_id: params.tenantId,
-          invoice_id: params.invoice.id,
-          status: {
-            in: [
-              PaymentStatus.PENDING,
-              PaymentStatus.UNKNOWN,
-              PaymentStatus.SETTLED,
-              PaymentStatus.SETTLED_EXTERNAL,
-            ],
-          },
-        },
-      });
-      if (blocking) {
-        throw new UnprocessableEntityException({
-          code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
-          message:
-            'An open or completed settlement already exists for this invoice.',
-        });
-      }
-      const amount = await this.readSettlementAmount(
+      await this.assertNoOpenPayment(tx, params.tenantId, params.invoice.id);
+      const { amount } = await this.readSettlementAmount(
         tx,
         params.tenantId,
         params.invoice.id,
+        params.dto.amount,
       );
       const requestBody = buildNormalSignRequestBody({
         invoiceId: params.invoice.id,
@@ -1114,17 +1095,22 @@ export class SettlementService {
   private async assertSettlementAccess(
     tenantId: string,
     siteId: string,
-    mode: 'read' | 'write' = 'write',
+    mode: 'read' | 'collect' | 'manage' = 'manage',
   ) {
     const user = this.tenantContext.getAuthenticatedUser();
     // Role permissions are enforced by PermissionGuard (operation table) on
-    // the controllers; mutations additionally require a tenant admin role.
+    // the controllers. Collecting needs the member's record permission
+    // (AUT-3326); reconcile and cancel additionally need a tenant admin role.
     const allowed =
-      mode === 'read'
-        ? !!user
-        : !!user && (user.role === 'OWNER' || user.role === 'ADMIN');
+      mode === 'collect'
+        ? (await this.permissions.resolveUser(user))?.permissions.has(
+            'invoice.settlement.record',
+          ) === true
+        : mode === 'read'
+          ? !!user
+          : !!user && (user.role === 'OWNER' || user.role === 'ADMIN');
     if (!allowed) {
-      throw new ForbiddenException('Tenant admin access is required.');
+      throw new ForbiddenException('Settlement access is required.');
     }
     await assertSiteReadAccess(
       this.prisma,
@@ -1155,10 +1141,11 @@ export class SettlementService {
     siteId: string,
     invoiceId: string,
   ) {
-    const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
+    const { credit_notes, payments, write_offs } =
+      invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
       where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
-      include: { credit_notes, payments },
+      include: { credit_notes, payments, write_offs },
     });
     if (!invoice) {
       throw new NotFoundException('Invoice not found');
@@ -1166,20 +1153,39 @@ export class SettlementService {
     return invoice;
   }
 
+  /** An unsigned payment or an open Storno must be reconciled before the next one. */
+  private async assertNoOpenPayment(
+    db: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    invoiceId: string,
+  ) {
+    if (await hasUnfinishedPayment(db, tenantId, invoiceId)) {
+      throw new UnprocessableEntityException({
+        code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
+        message: 'An open settlement already exists for this invoice.',
+      });
+    }
+  }
+
   /**
-   * Fresh read inside the write transaction (after the finance-settings lock)
-   * so a credit note finalized after the outer read is taken into account.
+   * Fresh read inside the write transaction (after the locks) so a credit note
+   * or payment booked after the outer read is taken into account.
    */
   private async readSettlementAmount(
     tx: Prisma.TransactionClient,
     tenantId: string,
     invoiceId: string,
+    requested: string | undefined,
   ) {
     const fresh = await tx.invoice.findFirstOrThrow({
       where: { id: invoiceId, tenant_id: tenantId },
       select: invoiceBalanceSelect(tenantId),
     });
-    return resolveSettlementAmount(fresh);
+    const amount = resolveSettlementAmount(fresh, requested);
+    return {
+      amount,
+      settlesInvoice: amount.gte(computeInvoiceBalance(fresh).outstanding),
+    };
   }
 
   private settlementRequestHash(params: {
@@ -1191,7 +1197,8 @@ export class SettlementService {
     return hashSettlementRecordRequest({
       invoiceId: params.invoice.id,
       method: params.dto.method,
-      amount: params.amount,
+      // A requested part amount may read "700" or "700.5": hash the stored form.
+      amount: new Prisma.Decimal(params.amount).toFixed(2),
       currency: params.invoice.currency ?? 'EUR',
       mode: params.mode,
       externalReceiptNumber: params.dto.externalReceiptNumber,

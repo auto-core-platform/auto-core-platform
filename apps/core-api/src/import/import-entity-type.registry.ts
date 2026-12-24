@@ -1,10 +1,15 @@
 import { ImportEntityType } from '@prisma/client';
+import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
 import type { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
 import type { DecisionUseCaseHooksService } from '../decision/decision-use-case-hooks.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { CustomerImportHandler } from './customer-import.handler.js';
+import {
+  addColumnWarnings,
+  type ImportedFields,
+} from './import-column-warnings.js';
 import type { ImportApplySequenceOrderKey } from './import-apply-sequence-order.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import type { RowByRowApplyRunner } from './import-row-apply.runner.js';
@@ -19,6 +24,7 @@ import {
   LABOR_PACKAGE_TEMPLATE,
   LABOR_PRICE_GROUP_TEMPLATE,
   LABOR_STANDARD_TIME_TEMPLATE,
+  OPEN_WORKSHOP_ORDER_TEMPLATE,
   PART_TEMPLATE,
   STOCK_OPENING_TEMPLATE,
   SUPPLIER_PRICE_LIST_TEMPLATE,
@@ -39,6 +45,7 @@ import {
 } from './legacy-document-import.handler.js';
 import { LaborPriceGroupImportHandler } from './labor-price-group-import.handler.js';
 import { LaborStandardTimeImportHandler } from './labor-standard-time-import.handler.js';
+import { OpenWorkshopOrderImportHandler } from './open-workshop-order-import.handler.js';
 import { StockOpeningImportHandler } from './stock-opening-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
@@ -59,6 +66,7 @@ export type ImportHandlerDeps = {
   decisionLive: DecisionLiveApplyService;
   requestContext: RequestContextService;
   ledger: LedgerService;
+  dashboardRealtime: DashboardRealtimeService;
 };
 
 type ImportEntityTypeRegistration = {
@@ -175,12 +183,16 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     createHandler: (deps) =>
       new VehicleNoticeImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
-  [ImportEntityType.LEGACY_OPEN_ITEM]: {
-    template: LEGACY_OPEN_ITEM_TEMPLATE,
+  [ImportEntityType.OPEN_WORKSHOP_ORDER]: {
+    template: OPEN_WORKSHOP_ORDER_TEMPLATE,
     applyOrder: 'row_no',
     wizard: false,
     createHandler: (deps) =>
-      new LegacyOpenItemImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+      new OpenWorkshopOrderImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+      ),
   },
   [ImportEntityType.VENDOR]: {
     template: VENDOR_TEMPLATE,
@@ -215,6 +227,18 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     createHandler: (deps) =>
       new TyreSetImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
+  [ImportEntityType.LEGACY_OPEN_ITEM]: {
+    template: LEGACY_OPEN_ITEM_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new LegacyOpenItemImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+        deps.dashboardRealtime,
+      ),
+  },
 } satisfies Partial<Record<ImportEntityType, ImportEntityTypeRegistration>>;
 
 export type ImplementedImportEntityType =
@@ -230,13 +254,27 @@ export type ImportEntityTypeSummary = {
   required_fields: string[];
 };
 
+/** Every dry run, of any type, names the filled columns it does not import. */
+function warnAboutIgnoredColumns(
+  handler: ImportTypeHandler,
+  imported: ImportedFields,
+): ImportTypeHandler {
+  const planDryRun = handler.planDryRun.bind(handler);
+  handler.planDryRun = async (input, parsed) =>
+    addColumnWarnings(imported, input, parsed, await planDryRun(input, parsed));
+  return handler;
+}
+
 export function createImportHandlers(
   deps: ImportHandlerDeps,
 ): Record<ImplementedImportEntityType, ImportTypeHandler> {
   const handlers = {} as Record<ImplementedImportEntityType, ImportTypeHandler>;
   for (const entityType of IMPLEMENTED_IMPORT_ENTITY_TYPES) {
-    handlers[entityType] =
-      IMPORT_ENTITY_TYPE_REGISTRY[entityType].createHandler(deps);
+    const { createHandler, template } = IMPORT_ENTITY_TYPE_REGISTRY[entityType];
+    handlers[entityType] = warnAboutIgnoredColumns(createHandler(deps), {
+      entityType,
+      templateKeys: template.fields.map((field) => field.key),
+    });
   }
   return handlers;
 }

@@ -41,6 +41,8 @@ describe('vehicle label separators with an incomplete vehicle (AUT-2333)', () =>
       id: 'wo-2',
       orderNumber: 'WO-2',
       completedAt: null,
+      status: 'COMPLETED',
+      invoiceState: 'NONE',
       vehicle: incomplete,
       customer: { type: 'PRIVATE', firstName: 'Erika', lastName: 'Neumann' },
     } as unknown as BoardCompletedOrder

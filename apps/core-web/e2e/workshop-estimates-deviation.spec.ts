@@ -159,6 +159,49 @@ test.describe("Estimates list deviation (AUT-1928)", () => {
     });
   });
 
+  test("an estimate with warranty and goodwill lines shows the approved amount and no badge at 375px", async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 900 });
+    const errors = collectErrors(page);
+    await mockShell(page);
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/workshop/estimates/capped-count"),
+      (route) => route.fulfill(json(e2eCappedCountBody(1))),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/workshop/estimates"),
+      (route) =>
+        route.fulfill(
+          json(
+            e2eCursorPageBody(
+              [
+                estimate(8, {
+                  total_gross: "337.64",
+                  current_total_gross: "337.64",
+                }),
+              ],
+              { limit: 50 },
+            ),
+          ),
+        ),
+    );
+    await new AutoCorePage(page, "").navigate(
+      "/workshop/estimates?status=APPROVED",
+    );
+
+    const cell = page.getByTestId("estimate-deviation-cell");
+    await expect(cell).toContainText("337,64");
+    await expect(cell.getByText("Weicht ab")).toHaveCount(0);
+    await expectNoPageScroll(page);
+    await cell.scrollIntoViewIfNeeded();
+    expect(errors).toEqual([]);
+    await testInfo.attach("estimate-list-warranty-no-deviation-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+
   test("the Weicht-ab filter shows the empty state when nothing deviates at 375px", async ({
     page,
   }, testInfo) => {

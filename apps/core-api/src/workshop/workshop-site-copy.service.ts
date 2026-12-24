@@ -8,7 +8,13 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService as AuthorizedSiteContextService } from '../site/site-context.service.js';
 import { CopyHolidaysFromSiteResponseDto } from './dto/workshop-copy-from-site.dto.js';
-import { WorkshopSettingsResponseDto } from './dto/workshop-settings.dto.js';
+import { SaveWorkshopSettingsResponseDto } from './dto/workshop-settings.dto.js';
+import { recalcChangedClosedWeekdays } from './workshop-closed-weekdays.js';
+import {
+  NO_HOLIDAY_CHANGE,
+  WorkshopHolidayChangeHooks,
+  type HolidayChangeResult,
+} from './workshop-holiday-change-hooks.js';
 import { holidayCollides } from './workshop-holiday.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
@@ -26,11 +32,12 @@ export class WorkshopSiteCopyService {
     private readonly siteContext: SiteContextService,
     private readonly authorizedSites: AuthorizedSiteContextService,
     private readonly settingsService: WorkshopSettingsService,
+    private readonly holidayHooks: WorkshopHolidayChangeHooks,
   ) {}
 
   async copyOpeningHours(
     sourceSiteId: string,
-  ): Promise<WorkshopSettingsResponseDto> {
+  ): Promise<SaveWorkshopSettingsResponseDto> {
     const { tenantId, targetSiteId } = await this.resolveScope(sourceSiteId);
     const source = await this.settingsService.getSettingsForSite(
       tenantId,
@@ -62,7 +69,14 @@ export class WorkshopSiteCopyService {
       }
     });
 
-    return this.settingsService.getSettings();
+    const leaveRecalc = await recalcChangedClosedWeekdays(
+      this.holidayHooks,
+      target.timezone,
+      target.openingHours,
+      source.openingHours,
+    );
+
+    return { ...(await this.settingsService.getSettings()), leaveRecalc };
   }
 
   async copyHolidays(
@@ -116,10 +130,30 @@ export class WorkshopSiteCopyService {
       });
     }
 
+    const leaveRecalc = await this.recalcCopiedHolidays(toCreate);
+
     return {
       copied: toCreate.length,
       skipped: sourceRows.length - toCreate.length,
+      ...leaveRecalc,
     };
+  }
+
+  /**
+   * Re-charges vacation from the start of the current year when a copied
+   * holiday can fall into it; earlier, settled years stay as booked.
+   */
+  private async recalcCopiedHolidays(
+    copied: { observed_on: Date; repeats_annually: boolean }[],
+  ): Promise<HolidayChangeResult> {
+    const year = new Date().getUTCFullYear();
+    const affectsOpenYears = copied.some(
+      (row) => row.repeats_annually || row.observed_on.getUTCFullYear() >= year,
+    );
+    if (!affectsOpenYears) {
+      return { ...NO_HOLIDAY_CHANGE };
+    }
+    return this.holidayHooks.notify(`${year}-01-01`);
   }
 
   private async resolveScope(

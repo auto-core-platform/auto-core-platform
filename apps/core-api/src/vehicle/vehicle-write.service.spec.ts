@@ -230,6 +230,7 @@ describe('VehicleWriteService', () => {
         existingVehicle,
         data,
         undefined,
+        undefined,
       );
     });
 
@@ -252,6 +253,7 @@ describe('VehicleWriteService', () => {
         existingVehicle,
         data,
         resolve,
+        undefined,
       );
     });
 
@@ -292,6 +294,40 @@ describe('VehicleWriteService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
       expect(persistence.findVehicleWithCustomer).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [false, { code: 'VEHICLE_FIELD_CONFLICT' }],
+      [true, { message: 'Vehicle VIN or plate changed while updating; please retry' }],
+    ])(
+      'when the guard missed and the expected values still match=%s it names the cause',
+      async (stillExpected, response) => {
+        persistence.updateIfIdentityUnchanged.mockResolvedValue(0);
+        persistence.vehicleExists
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(stillExpected);
+
+        const error = await service
+          .applyUpdate(
+            vehicleId,
+            tenantId,
+            existingVehicle,
+            { model: 'Golf' },
+            undefined,
+            undefined,
+            { model: 'Polo' },
+          )
+          .catch((caught: ConflictException) => caught);
+
+        expect((error as ConflictException).getResponse()).toMatchObject(
+          response,
+        );
+        expect(persistence.vehicleExists).toHaveBeenLastCalledWith(
+          vehicleId,
+          tenantId,
+          { AND: [{ OR: [{ model: 'Polo' }, { model: 'Golf' }] }] },
+        );
+      },
+    );
 
     it('reports not-found when the guard missed and the vehicle is gone', async () => {
       persistence.updateIfIdentityUnchanged.mockResolvedValue(0);

@@ -1,5 +1,10 @@
 export type AccountingExportDocumentKind =
-  'INVOICE' | 'CREDIT_NOTE' | 'STOCK_ADJUSTMENT' | 'PURCHASE_INVOICE';
+  | 'INVOICE'
+  | 'CREDIT_NOTE'
+  | 'CREDIT_NOTE_REVERSAL'
+  | 'STOCK_ADJUSTMENT'
+  | 'PURCHASE_INVOICE'
+  | 'WRITE_OFF';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
@@ -7,6 +12,7 @@ export type AccountingExportBlockerCode =
   | 'UNSUPPORTED_EXPORT_COUNTRY'
   | 'EXPORT_PROFILE_COUNTRY_MISMATCH'
   | 'ACCOUNTING_MAPPING_INCOMPLETE'
+  | 'ROUNDING_ACCOUNT_MISSING'
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
   | 'INACTIVE_SITE_BLOCKED'
@@ -18,6 +24,7 @@ export type AccountingExportBlockerCode =
   | 'PURCHASE_TAX_RATE_UNSUPPORTED'
   | 'PURCHASE_EXPORT_TAX_KEY_MISSING'
   | 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'
+  | 'TRADE_IN_ACCOUNT_MISSING'
   | 'PURCHASE_RATED_LINE_NOT_EXPORTABLE';
 
 export type AccountingExportBlocker = {
@@ -26,6 +33,15 @@ export type AccountingExportBlocker = {
   documentId?: string;
   documentKind?: AccountingExportDocumentKind;
   documentNumber?: string | null;
+  /** Set when an invoice line has no frozen account and can get one later (AUT-2899). */
+  line?: AccountingExportBlockedLine;
+};
+
+export type AccountingExportBlockedLine = {
+  itemId: string;
+  /** 1-based position on the document. */
+  lineNumber: number;
+  description: string;
 };
 
 export type AccountingExportLeftOutDocument = {
@@ -57,7 +73,8 @@ export type AccountingExportManifestDocument = {
 
 export type AccountingExportBookingRow = {
   documentId: string;
-  documentKind: AccountingExportDocumentKind;
+  /** A write-off books as a credit (its counter booking as an invoice), never as a kind of its own. */
+  documentKind: Exclude<AccountingExportDocumentKind, 'WRITE_OFF'>;
   documentNumber: string;
   documentDate: string;
   lineId: string;
@@ -100,6 +117,8 @@ export type AccountingExportCandidate = {
   siteId: string;
   // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
   inventoryItemId?: string;
+  /** Invoice of a WRITE_OFF; used for the deep link. */
+  invoiceId?: string;
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
@@ -107,6 +126,8 @@ export type AccountingExportCandidate = {
   exportTaxRateAssumed?: boolean;
   /** Customer name from the frozen snapshot (readiness list only). */
   partyName?: string | null;
+  /** Supplier of an incoming bill (readiness list only). */
+  vendorId?: string;
   /** Signed gross total from the frozen snapshot; credit notes are negative. */
   grossTotal?: string | null;
 };

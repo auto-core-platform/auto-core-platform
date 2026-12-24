@@ -32,12 +32,14 @@ import {
   CancelWorkshopOrderDto,
   CancelWorkshopOrderPreviewResponseDto,
   CreateWorkshopOrderDto,
+  SupplementaryBillingResponseDto,
   FindAllWorkshopOrdersQueryDto,
   UpdateWorkshopOrderDto,
   UndoWorkshopOrderNotesDto,
   WorkshopOrdersCappedCountQueryDto,
   WorkshopPickListQueryDto,
 } from './dto/index.js';
+import { WorkshopBillingPreviewDto } from './dto/workshop-billing-preview.dto.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import {
   ApiWorkshopPaginationQueries,
@@ -48,6 +50,8 @@ import {
   LastOdometerQueryDto,
   LastOdometerResponseDto,
 } from './workshop-odometer.helpers.js';
+import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
+import { WorkshopOrderVatRatesResponseDto } from './dto/workshop-order-vat-rates.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
   ApiWorkshopOrderCreatedResponse,
@@ -117,8 +121,14 @@ export class WorkshopOrdersController {
       statuses: query.statuses,
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
+      workshopDay: query.workshopDay,
+      pickupFrom: query.pickupFrom,
+      pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      includeDue: query.includeDue,
+      readyForPickup: query.readyForPickup,
+      matchExactNumber: query.matchExactNumber,
     });
   }
 
@@ -137,6 +147,7 @@ export class WorkshopOrdersController {
       sortField: query.sortField,
       sortDirection: query.sortDirection,
       pickState: query.pickState,
+      when: query.when,
     });
   }
 
@@ -158,6 +169,27 @@ export class WorkshopOrdersController {
     return this.intakeService.findOne(id);
   }
 
+  @Get('orders/:id/intake-changes')
+  @ApiOperation({
+    operationId: 'WorkshopController_intakeChanges',
+    summary:
+      'History of callback number, approval limit, odometer and fuel level changes',
+  })
+  @ApiOkResponse({ type: WorkshopOrderIntakeChangesResponseDto })
+  intakeChanges(@Param('id') id: string) {
+    return this.intakeService.intakeChanges(id);
+  }
+
+  @Get('orders/:id/vat-rates')
+  @ApiOperation({
+    operationId: 'WorkshopController_vatRates',
+    summary: 'VAT rates an invoice draft of this order gets, per line type',
+  })
+  @ApiOkResponse({ type: WorkshopOrderVatRatesResponseDto })
+  vatRates(@Param('id') id: string) {
+    return this.intakeService.vatRates(id);
+  }
+
   @Patch('orders/:id')
   @ApiOperation({ operationId: 'WorkshopController_updateOrder' })
   @ApiWorkshopOrderOkResponse()
@@ -174,6 +206,17 @@ export class WorkshopOrdersController {
     @Body() dto: UndoWorkshopOrderNotesDto,
   ) {
     return this.intakeService.undoOrderNotes(id, dto);
+  }
+
+  @Get('orders/:id/billing-preview')
+  @ApiOperation({
+    operationId: 'WorkshopController_getBillingPreview',
+    summary:
+      'Shop supplies surcharge the invoice of this order would carry (AUT-4048)',
+  })
+  @ApiOkResponse({ type: WorkshopBillingPreviewDto })
+  billingPreview(@Param('id') id: string) {
+    return this.invoiceService.getBillingPreview(id);
   }
 
   @Get('orders/:id/cancel-preview')
@@ -205,5 +248,17 @@ export class WorkshopOrdersController {
   @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
   createInvoiceFromOrder(@Param('id') id: string) {
     return this.invoiceService.createInvoiceFromOrder(id);
+  }
+
+  @Post('orders/:id/supplementary-billing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_startSupplementaryBilling',
+    summary:
+      'Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)',
+  })
+  @ApiOkResponse({ type: SupplementaryBillingResponseDto })
+  startSupplementaryBilling(@Param('id') id: string) {
+    return this.invoiceService.startSupplementaryBilling(id);
   }
 }

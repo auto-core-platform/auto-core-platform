@@ -1,7 +1,10 @@
 import type { GewaehrleistungRuleSet } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-rule-sets.js';
 import { resolveGewaehrleistungRuleSet } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-rule-sets.js';
 import { toMcpInspectionRow } from './mcp-order-history.mapper.js';
-import { resolvePickerlRuleSet } from '../vehicle/pickerl/pickerl-rule-sets.js';
+import {
+  ANNUAL_INTERVAL_YEARS,
+  resolvePickerlRuleSet,
+} from '../vehicle/pickerl/pickerl-rule-sets.js';
 import {
   decodeMcpKeysetCursor,
   encodeMcpKeysetCursor,
@@ -151,8 +154,10 @@ type InspectionRecord = {
 export function toMcpVehicleContextInspectionRow(
   record: InspectionRecord,
   onDate: Date,
+  annual: boolean,
 ) {
   const ruleSet = resolvePickerlRuleSet(onDate);
+  const tolerance = annual ? ruleSet.annualTolerance : ruleSet.tolerance;
   return {
     ...toMcpInspectionRow(record),
     value_source: {
@@ -162,9 +167,11 @@ export function toMcpVehicleContextInspectionRow(
     limits: {
       includes_notes: false,
       sticker_validity_is_month_granularity: true,
-      interval_years: [...ruleSet.intervalYears],
-      tolerance_months_before: ruleSet.tolerance.monthsBefore,
-      tolerance_months_after: ruleSet.tolerance.monthsAfter,
+      interval_years: annual
+        ? [ANNUAL_INTERVAL_YEARS]
+        : [...ruleSet.intervalYears],
+      tolerance_months_before: tolerance.monthsBefore,
+      tolerance_months_after: tolerance.monthsAfter,
     },
   };
 }

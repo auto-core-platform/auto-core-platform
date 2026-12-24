@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { watchForErrors } from './utils/hr-employee-mocks'
+import { trackRequests } from './utils/settled-requests'
 
 /**
  * AUT-1385: /hr/clock keeps the chosen employee and day in the URL (?employee=<id>&day=YYYY-MM-DD),
@@ -24,6 +25,7 @@ async function mockHr(page: Page) {
   await page.route(new RegExp(`/api/hr/attendance/${SABINE_ID}/clock`), (route) => route.fulfill(json(clock)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/calendar/, (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(emptyDay)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
@@ -42,18 +44,24 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
 
   test('WHEN employee and day are chosen THEN they are in the URL and survive reload and Back', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
+    // A new selection, a reload and Back all cancel requests that still run.
+    const requestsSettled = trackRequests(page)
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/clock')
 
+    await requestsSettled()
     await page.getByLabel('Mitarbeiter').selectOption(SABINE_ID)
+    await requestsSettled()
     await page.getByLabel('Anwesenheitstag').fill('05.12.2025')
     await expect(page).toHaveURL(new RegExp(`employee=${SABINE_ID}.*day=2025-12-05|day=2025-12-05.*employee=${SABINE_ID}`))
 
+    await requestsSettled()
     await page.reload()
     await expect(page.getByLabel('Mitarbeiter')).toHaveValue(SABINE_ID)
     await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('05.12.2025')
     await testInfo.attach('hr-clock-url-state-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
+    await requestsSettled()
     await page.goBack()
     await expect(page.getByLabel('Anwesenheitstag')).not.toHaveValue('05.12.2025')
     expect(problems).toEqual([])
@@ -105,7 +113,8 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
     )
     await new AutoCorePage(page, '').navigate('/hr/clock?view=month&month=2026-12')
 
-    await page.getByRole('button', { name: 'Zz Ehemalig' }).click()
+    await page.getByRole('button', { name: 'Zz Ehemalig', exact: true }).click()
+    await page.getByTestId('month-day').click()
     await expect(page).toHaveURL(new RegExp(`employee=${FORMER_ID}`))
     await expect(page.getByLabel('Mitarbeiter')).toHaveValue(FORMER_ID)
     await expect(page.getByLabel('Mitarbeiter').locator('option:checked')).toHaveText('Zz Ehemalig (inaktiv)')

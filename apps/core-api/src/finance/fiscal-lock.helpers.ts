@@ -72,23 +72,19 @@ async function loadEffectiveLockDate(
  * Locks the tenant finance row and asserts the date is open. With a legal entity (AUT-1651) only that
  * entity's lock date applies; without one the primary entity's mirrored tenant value is used.
  *
- * AUT-3314: with `fallbackDate` (the issue day) a date inside the lock is replaced by that day when it is open,
- * and the date to use is returned. The lock is not bypassed: a locked fallback still throws FISCAL_PERIOD_LOCKED.
+ * AUT-3315: `date: null` means the issue day. It is read only once the row lock is held, so documents
+ * numbered under this lock never get an earlier day than a lower number. Returns the date checked.
  */
 export async function lockFinanceSettingsAndAssertOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  date: Date,
+  date: Date | null,
   legalEntityId?: string | null,
-  fallbackDate?: Date,
 ): Promise<Date> {
   await lockFinanceSettings(tx, tenantId);
 
   const lockDate = await loadEffectiveLockDate(tx, tenantId, legalEntityId);
-  if (fallbackDate && isInLockedFiscalPeriod(date, lockDate)) {
-    assertNotInLockedFiscalPeriod(fallbackDate, lockDate);
-    return fallbackDate;
-  }
-  assertNotInLockedFiscalPeriod(date, lockDate);
-  return date;
+  const effectiveDate = date ?? new Date();
+  assertNotInLockedFiscalPeriod(effectiveDate, lockDate);
+  return effectiveDate;
 }

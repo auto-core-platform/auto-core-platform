@@ -6,7 +6,12 @@ import {
 import { LoadMoreButton } from "@/components/list/LoadMoreButton";
 import { DataTableFetchError } from "@/components/data-table/data-table-states";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency, formatDateTime, formatQuantity } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatQuantity,
+} from "@/lib/format";
 
 const EVENT_TITLE_KEYS = {
   ORDER_CREATED: "purchaseOrders.detail.history.event.ORDER_CREATED",
@@ -19,11 +24,53 @@ const EVENT_TITLE_KEYS = {
   GOODS_RECEIVED: "purchaseOrders.detail.history.event.GOODS_RECEIVED",
   GOODS_RECEIPT_REVERSED:
     "purchaseOrders.detail.history.event.GOODS_RECEIPT_REVERSED",
+  RECEIPT_DELIVERY_NOTE_CORRECTED:
+    "purchaseOrders.detail.history.event.RECEIPT_DELIVERY_NOTE_CORRECTED",
+  RECEIPT_DATE_CORRECTED:
+    "purchaseOrders.detail.history.event.RECEIPT_DATE_CORRECTED",
+  RECEIPT_NOTE_CORRECTED:
+    "purchaseOrders.detail.history.event.RECEIPT_NOTE_CORRECTED",
 } as const satisfies Record<PurchaseOrderHistoryEvent["type"], string>;
 
 function EventTitle({ type }: { type: PurchaseOrderHistoryEvent["type"] }) {
   const { t } = useTranslation("finance");
   return <>{t(EVENT_TITLE_KEYS[type])}</>;
+}
+
+/** Old and new value of a corrected receipt field; an empty field shows as a dash. */
+function ReceiptFieldChange({ event }: { event: PurchaseOrderHistoryEvent }) {
+  const { t } = useTranslation("finance");
+  if (!event.type.startsWith("RECEIPT_")) return null;
+  const show = (value: string | null) =>
+    value === null
+      ? "—"
+      : event.type === "RECEIPT_DATE_CORRECTED"
+        ? formatDate(value)
+        : value;
+  return (
+    <>
+      {t("purchaseOrders.detail.history.change", {
+        from: show(event.from),
+        to: show(event.to),
+      })}
+    </>
+  );
+}
+
+function ReversedDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
+  const { t } = useTranslation("finance");
+  return (
+    <>
+      {t("purchaseOrders.detail.history.reversed", {
+        quantity: formatQuantity(Math.abs(Number(event.to))),
+      })}
+      {event.reason && (
+        <span className="block">
+          {t("purchaseOrders.detail.history.reason", { reason: event.reason })}
+        </span>
+      )}
+    </>
+  );
 }
 
 function EventDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
@@ -67,19 +114,13 @@ function EventDetail({ event }: { event: PurchaseOrderHistoryEvent }) {
         </>
       );
     case "GOODS_RECEIPT_REVERSED":
-      return (
-        <>
-          {t("purchaseOrders.detail.history.reversed", {
-            quantity: formatQuantity(Math.abs(Number(to))),
-          })}
-        </>
-      );
+      return <ReversedDetail event={event} />;
     case "ORDER_CANCELLED":
       return event.reason ? (
         <>{t("purchaseOrders.detail.history.reason", { reason: event.reason })}</>
       ) : null;
     default:
-      return null;
+      return <ReceiptFieldChange event={event} />;
   }
 }
 

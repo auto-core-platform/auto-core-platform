@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import reportsDe from '../../../locales/de/reports.json' with { type: 'json' }
 import reportsEn from '../../../locales/en/reports.json' with { type: 'json' }
 import { collectFlowErrors } from './helpers/flow-errors'

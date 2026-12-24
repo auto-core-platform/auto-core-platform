@@ -12,6 +12,14 @@ const HANDLERS = {
   createPurchaseOrder: { method: 'POST', path: '/api/purchase-orders' },
   receiveItems: { method: 'POST', path: '/api/purchase-orders/p1/receive' },
   listReceipts: { method: 'GET', path: '/api/purchase-orders/p1/receipts' },
+  reverseReceipt: {
+    method: 'POST',
+    path: '/api/purchase-orders/p1/receipts/r1/reverse',
+  },
+  correctReceipt: {
+    method: 'PATCH',
+    path: '/api/purchase-orders/p1/receipts/r1',
+  },
   markAsSent: { method: 'POST', path: '/api/purchase-orders/p1/mark-as-sent' },
   cancel: { method: 'POST', path: '/api/purchase-orders/p1/cancel' },
   send: { method: 'POST', path: '/api/purchase-orders/p1/send' },

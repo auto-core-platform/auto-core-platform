@@ -4,10 +4,17 @@ import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.co
 import { mintListScopeContext } from './helpers/list-scope-context.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { encodeListCursor } from '../src/common/list-cursor/index.js';
-import { LIST_CURSOR_ENDPOINT, LIST_CURSOR_VERSION } from '../src/common/list-cursor/list-cursor.constants.js';
+import {
+  LIST_CURSOR_ENDPOINT,
+  LIST_CURSOR_VERSION,
+} from '../src/common/list-cursor/list-cursor.constants.js';
 import { hashListFilterContext } from '../src/common/list-cursor/list-cursor.filter-hash.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { CreditNoteStatus, InvoiceStatus, VehicleStockStatus } from '@prisma/client';
+import {
+  CreditNoteStatus,
+  InvoiceStatus,
+  VehicleStockStatus,
+} from '@prisma/client';
 import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
 import {
   createVehicleStockSuite,
@@ -64,7 +71,11 @@ async function stopTenantPair(
 }
 
 /** A TECH member of `tenantId`: the role without stock or invoice access. */
-async function createTechToken(app: INestApplication, tenantId: string, label: string) {
+async function createTechToken(
+  app: INestApplication,
+  tenantId: string,
+  label: string,
+) {
   const basePrisma = app.get(PrismaService);
   const techUid = `tech-${label}-${tenantId}-${Date.now()}`;
   const techUser = await basePrisma.user.create({
@@ -132,7 +143,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     function listCursor(query: Record<string, string>) {
       return request(app.getHttpServer())
         .get('/api/vehicle-stock')
-        .query({ pagination: 'cursor', stock_status: VehicleStockStatus.IN_STOCK, ...query })
+        .query({
+          pagination: 'cursor',
+          stock_status: VehicleStockStatus.IN_STOCK,
+          ...query,
+        })
         .set('Authorization', `Bearer ${authToken}`)
         .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext);
     }
@@ -200,7 +215,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       });
       await prisma.vehicle.update({
         where: { id: nullPlate.received.vehicle_id },
-        data: { make: tag, plate: null, stock_status: VehicleStockStatus.IN_STOCK },
+        data: {
+          make: tag,
+          plate: null,
+          stock_status: VehicleStockStatus.IN_STOCK,
+        },
       });
 
       const first = await listCursor({
@@ -242,7 +261,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
               stock_status: VehicleStockStatus.IN_STOCK,
             }),
             tid: tenantId,
-            sid: (await prisma.site.findFirst({ where: { tenant_id: tenantId } }))!.id,
+            sid: (await prisma.site.findFirst({
+              where: { tenant_id: tenantId },
+            }))!.id,
             sv: new Date().toISOString(),
             id: '44444444-4444-4444-8444-444444444444',
           }),
@@ -410,10 +431,12 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
             ...query,
           })
           .set('Authorization', `Bearer ${token}`)
-        .set(
-          SCOPE_CONTEXT_HEADER,
-          token === otherAuthToken ? otherListContext.scopeContext : listContext.scopeContext,
-        )
+          .set(
+            SCOPE_CONTEXT_HEADER,
+            token === otherAuthToken
+              ? otherListContext.scopeContext
+              : listContext.scopeContext,
+          )
           .expect(400);
 
         expect(res.body.code).toBe('LIST_CURSOR_INVALID');
@@ -627,9 +650,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         updatedAt: string;
       }[];
       for (let i = 1; i < combined.length; i += 1) {
-        expect(new Date(combined[i - 1].updatedAt).getTime()).toBeGreaterThanOrEqual(
-          new Date(combined[i].updatedAt).getTime(),
-        );
+        expect(
+          new Date(combined[i - 1].updatedAt).getTime(),
+        ).toBeGreaterThanOrEqual(new Date(combined[i].updatedAt).getTime());
       }
     });
 
@@ -738,9 +761,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         vin: string;
       }[];
       for (let i = 1; i < combined.length; i += 1) {
-        expect(combined[i - 1].vin.localeCompare(combined[i].vin)).toBeGreaterThanOrEqual(
-          0,
-        );
+        expect(
+          combined[i - 1].vin.localeCompare(combined[i].vin),
+        ).toBeGreaterThanOrEqual(0);
       }
     });
 
@@ -769,6 +792,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
           model: 'Golf',
           year: 2018,
           purchase_price: 10000,
+          tax_basis: 'DEALER_MARGIN',
         })
         .expect(201);
       const foreignReceive = await request(app.getHttpServer())
@@ -790,12 +814,16 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       });
 
       const list = await listCursor({ search: tag, limit: '50' }).expect(200);
-      expect(list.body.data.some((row: { id: string }) => row.id === foreignReceive.body.vehicle_id)).toBe(
-        false,
-      );
-      expect(list.body.data.some((row: { id: string }) => row.id === home.received.vehicle_id)).toBe(
-        true,
-      );
+      expect(
+        list.body.data.some(
+          (row: { id: string }) => row.id === foreignReceive.body.vehicle_id,
+        ),
+      ).toBe(false);
+      expect(
+        list.body.data.some(
+          (row: { id: string }) => row.id === home.received.vehicle_id,
+        ),
+      ).toBe(true);
 
       const count = await request(app.getHttpServer())
         .get('/api/vehicle-stock/capped-count')
@@ -938,14 +966,19 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       await stopTenantPair({ app, prisma }, [otherTenantId, tenantId]);
     });
 
-    function listInventoryCursor(query: Record<string, string>, token = authToken) {
+    function listInventoryCursor(
+      query: Record<string, string>,
+      token = authToken,
+    ) {
       return request(app.getHttpServer())
         .get('/api/inventory')
         .query({ pagination: 'cursor', ...query })
         .set('Authorization', `Bearer ${token}`)
         .set(
           SCOPE_CONTEXT_HEADER,
-          token === otherAuthToken ? otherListContext.scopeContext : listContext.scopeContext,
+          token === otherAuthToken
+            ? otherListContext.scopeContext
+            : listContext.scopeContext,
         );
     }
 
@@ -1038,7 +1071,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     });
 
     it('WHEN cursor mode uses an unsupported inventory sort THEN the API returns 400 LIST_CURSOR_SORT_UNSUPPORTED', async () => {
-      const res = await listInventoryCursor({ sortField: 'status' }).expect(400);
+      const res = await listInventoryCursor({ sortField: 'status' }).expect(
+        400,
+      );
       expect(res.body.code).toBe('LIST_CURSOR_SORT_UNSUPPORTED');
     });
 
@@ -1217,15 +1252,20 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       'WHEN inventory cursor binding is wrong (%s) THEN the API returns 400 LIST_CURSOR_INVALID',
       async (_label, buildCase) => {
         const { token, cursor, query } = await Promise.resolve(buildCase());
-        const res = await listInventoryCursor({ cursor, ...query }, token).expect(
-          400,
-        );
+        const res = await listInventoryCursor(
+          { cursor, ...query },
+          token,
+        ).expect(400);
         expect(res.body.code).toBe('LIST_CURSOR_INVALID');
       },
     );
 
     it.each([
-      ['inventory cursor list', '/api/inventory', { pagination: 'cursor', limit: '10' }],
+      [
+        'inventory cursor list',
+        '/api/inventory',
+        { pagination: 'cursor', limit: '10' },
+      ],
       ['inventory capped-count', '/api/inventory/capped-count', {}],
     ])(
       'WHEN TECH role calls %s THEN the API returns 403',
@@ -1320,9 +1360,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       expect(second.body.data.length).toBe(2);
       for (const id of ids) {
         if (id === deletedId) continue;
-        expect(second.body.data.some((row: { id: string }) => row.id === id)).toBe(
-          true,
-        );
+        expect(
+          second.body.data.some((row: { id: string }) => row.id === id),
+        ).toBe(true);
       }
     });
 
@@ -1349,7 +1389,10 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         },
       });
 
-      const list = await listInventoryCursor({ search: tag, limit: '50' }).expect(200);
+      const list = await listInventoryCursor({
+        search: tag,
+        limit: '50',
+      }).expect(200);
       expect(list.body.data).toHaveLength(1);
       expect(list.body.data[0].sku).toBe(`${tag}-home`);
 
@@ -1410,7 +1453,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       ).id;
       customerId = (
         await prisma.customer.create({
-          data: { tenant_id: tenantId, first_name: 'Erika', last_name: 'Musterfrau' },
+          data: {
+            tenant_id: tenantId,
+            first_name: 'Erika',
+            last_name: 'Musterfrau',
+          },
         })
       ).id;
       listContext = await mintListScopeContext(app, authToken);
@@ -1431,6 +1478,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         customer_id: string;
         tenant_id: string;
         site_id: string | null;
+        total_gross: string;
       }> = {},
     ) {
       return {
@@ -1497,7 +1545,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         });
 
         expect(rows.map((row) => row.invoice_number)).toEqual([
-          ...expectedNumbers.map((n) => `RE-2026-${String(n).padStart(4, '0')}`),
+          ...expectedNumbers.map(
+            (n) => `RE-2026-${String(n).padStart(4, '0')}`,
+          ),
           null,
           null,
         ]);
@@ -1564,7 +1614,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
           sortField: 'invoice_number',
           sortDirection: direction,
           limit: '2',
-        })) as { id: string; invoice_number: string | null; draft_number?: string }[];
+        })) as {
+          id: string;
+          invoice_number: string | null;
+          draft_number?: string;
+        }[];
 
         expect(
           rows.map((row) => row.invoice_number ?? row.draft_number),
@@ -1577,9 +1631,20 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     it('AUT-1062: WHEN sortField=number is requested THEN the API sorts by invoice number and numeric draft_number across pages', async () => {
       await prisma.invoice.createMany({
         data: [
-          invoiceRow({ invoice_number: 'RE-2026-0001', draft_number: 'RE-D-1' }),
-          invoiceRow({ invoice_number: null, status: InvoiceStatus.DRAFT, draft_number: 'RE-D-56' }),
-          invoiceRow({ invoice_number: null, status: InvoiceStatus.DRAFT, draft_number: 'RE-D-100' }),
+          invoiceRow({
+            invoice_number: 'RE-2026-0001',
+            draft_number: 'RE-D-1',
+          }),
+          invoiceRow({
+            invoice_number: null,
+            status: InvoiceStatus.DRAFT,
+            draft_number: 'RE-D-56',
+          }),
+          invoiceRow({
+            invoice_number: null,
+            status: InvoiceStatus.DRAFT,
+            draft_number: 'RE-D-100',
+          }),
         ],
       });
 
@@ -1587,13 +1652,15 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         sortField: 'number',
         sortDirection: 'desc',
         limit: '2',
-      })) as { id: string; invoice_number: string | null; draft_number?: string }[];
+      })) as {
+        id: string;
+        invoice_number: string | null;
+        draft_number?: string;
+      }[];
 
-      expect(rows.map((row) => row.invoice_number ?? row.draft_number)).toEqual([
-        'RE-2026-0001',
-        'RE-D-100',
-        'RE-D-56',
-      ]);
+      expect(rows.map((row) => row.invoice_number ?? row.draft_number)).toEqual(
+        ['RE-2026-0001', 'RE-D-100', 'RE-D-56'],
+      );
     });
 
     // Ids run opposite to invoice_number so a leftover id tiebreak cannot pass.
@@ -1694,7 +1761,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         ],
       });
 
-      const desc = await pageThrough({ sortField: 'date', sortDirection: 'desc', limit: '2' });
+      const desc = await pageThrough({
+        sortField: 'date',
+        sortDirection: 'desc',
+        limit: '2',
+      });
       expect(desc.map((row) => row.invoice_number)).toEqual([
         'RE-2026-0012',
         'RE-2026-0010',
@@ -1707,7 +1778,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
       ]);
 
-      const asc = await pageThrough({ sortField: 'date', sortDirection: 'asc', limit: '2' });
+      const asc = await pageThrough({
+        sortField: 'date',
+        sortDirection: 'asc',
+        limit: '2',
+      });
       expect(asc.map((row) => row.invoice_number)).toEqual([
         'RE-2026-0099',
         'RE-2026-0010',
@@ -1725,14 +1800,24 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     it('WHEN no sort is requested THEN the newest invoice comes first and meta.limit defaults to 50', async () => {
       await prisma.invoice.createMany({
         data: [
-          invoiceRow({ date: new Date('2026-01-01T00:00:00.000Z'), invoice_number: 'OLD' }),
-          invoiceRow({ date: new Date('2026-06-01T00:00:00.000Z'), invoice_number: 'NEW' }),
+          invoiceRow({
+            date: new Date('2026-01-01T00:00:00.000Z'),
+            invoice_number: 'OLD',
+          }),
+          invoiceRow({
+            date: new Date('2026-06-01T00:00:00.000Z'),
+            invoice_number: 'NEW',
+          }),
         ],
       });
 
       const res = await listInvoiceCursor({}).expect(200);
 
-      expect(res.body.data.map((row: { invoice_number: string }) => row.invoice_number)).toEqual(['NEW', 'OLD']);
+      expect(
+        res.body.data.map(
+          (row: { invoice_number: string }) => row.invoice_number,
+        ),
+      ).toEqual(['NEW', 'OLD']);
       expect(res.body.meta).toEqual({
         nextCursor: null,
         hasNextPage: false,
@@ -1819,9 +1904,15 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
 
     it('WHEN a cursor is replayed with a different search THEN the API returns 400 LIST_CURSOR_INVALID', async () => {
       await prisma.invoice.createMany({
-        data: [invoiceRow({ invoice_number: 'A-1' }), invoiceRow({ invoice_number: 'A-2' })],
+        data: [
+          invoiceRow({ invoice_number: 'A-1' }),
+          invoiceRow({ invoice_number: 'A-2' }),
+        ],
       });
-      const first = await listInvoiceCursor({ limit: '1', search: 'A-' }).expect(200);
+      const first = await listInvoiceCursor({
+        limit: '1',
+        search: 'A-',
+      }).expect(200);
 
       const res = await listInvoiceCursor({
         limit: '1',
@@ -1840,7 +1931,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
           invoiceRow({ invoice_number: 'D-3', status: InvoiceStatus.DRAFT }),
         ],
       });
-      const query = { sortField: 'invoice_number', sortDirection: 'asc', limit: '1' };
+      const query = {
+        sortField: 'invoice_number',
+        sortDirection: 'asc',
+        limit: '1',
+      };
       const first = await listInvoiceCursor(query).expect(200);
       await prisma.invoice.delete({ where: { id: first.body.data[0].id } });
 
@@ -1849,7 +1944,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         cursor: first.body.meta.nextCursor,
       }).expect(200);
 
-      expect(second.body.data.map((row: { invoice_number: string }) => row.invoice_number)).toEqual(['D-2']);
+      expect(
+        second.body.data.map(
+          (row: { invoice_number: string }) => row.invoice_number,
+        ),
+      ).toEqual(['D-2']);
     });
 
     it('WHEN a search has several words THEN number and customer name are searched, the raw status is not, and tenants stay separate', async () => {
@@ -1858,12 +1957,19 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         otherTenantId,
       );
       const other = await otherPrisma.customer.create({
-        data: { tenant_id: otherTenantId, first_name: 'Erika', last_name: 'Musterfrau' },
+        data: {
+          tenant_id: otherTenantId,
+          first_name: 'Erika',
+          last_name: 'Musterfrau',
+        },
       });
       await prisma.invoice.createMany({
         data: [
           invoiceRow({ invoice_number: 'RE-2026-0001' }),
-          invoiceRow({ invoice_number: 'RE-2026-0002', status: InvoiceStatus.PAID }),
+          invoiceRow({
+            invoice_number: 'RE-2026-0002',
+            status: InvoiceStatus.PAID,
+          }),
         ],
       });
       await otherPrisma.invoice.create({
@@ -1875,7 +1981,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         }),
       });
 
-      const byName = await listInvoiceCursor({ search: 'erika muster' }).expect(200);
+      const byName = await listInvoiceCursor({ search: 'erika muster' }).expect(
+        200,
+      );
       const byNumber = await listInvoiceCursor({ search: '0002' }).expect(200);
       const byStatus = await listInvoiceCursor({ search: 'paid' }).expect(200);
       const count = await request(app.getHttpServer())
@@ -1886,7 +1994,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         .expect(200);
 
       expect(byName.body.data).toHaveLength(2);
-      expect(byNumber.body.data.map((row: { invoice_number: string }) => row.invoice_number)).toEqual(['RE-2026-0002']);
+      expect(
+        byNumber.body.data.map(
+          (row: { invoice_number: string }) => row.invoice_number,
+        ),
+      ).toEqual(['RE-2026-0002']);
       expect(byStatus.body.data).toHaveLength(0);
       expect(count.body).toEqual({
         count: 2,
@@ -1915,10 +2027,99 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       });
     });
 
+    function aggregate(query: Record<string, string> = {}) {
+      return request(app.getHttpServer())
+        .get('/api/sales/invoices/aggregate')
+        .query(query)
+        .set('Authorization', `Bearer ${authToken}`)
+        .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
+        .expect(200);
+    }
+
+    it('WHEN more than 25 invoices are overdue THEN the aggregate equals the SQL sum of all of them and ignores other tenants (AUT-2850)', async () => {
+      const overdue = {
+        status: InvoiceStatus.ISSUED,
+        due_date: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      };
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 45 }, (_, index) =>
+          invoiceRow({
+            ...overdue,
+            invoice_number: `SUM-${index}`,
+            total_gross: `${1000 + index}.37`,
+          }),
+        ),
+      });
+      await prisma.invoice.createMany({
+        data: [
+          invoiceRow({ invoice_number: 'SUM-DRAFT', status: InvoiceStatus.DRAFT }),
+          invoiceRow({ invoice_number: 'SUM-PAID', status: InvoiceStatus.PAID }),
+        ],
+      });
+      const otherPrisma = createTenantAwarePrisma(
+        app.get(PrismaService),
+        otherTenantId,
+      );
+      const other = await otherPrisma.customer.create({
+        data: { tenant_id: otherTenantId, first_name: 'Erika', last_name: 'Fremd' },
+      });
+      await otherPrisma.invoice.create({
+        data: invoiceRow({
+          ...overdue,
+          tenant_id: otherTenantId,
+          site_id: null,
+          customer_id: other.id,
+          invoice_number: 'SUM-OTHER',
+          total_gross: '99999.00',
+        }),
+      });
+      const [sql] = await app.get(PrismaService).$queryRaw<
+        Array<{ sum: { toFixed(digits: number): string } }>
+      >`SELECT SUM(total_gross) AS sum FROM invoices
+        WHERE tenant_id = ${tenantId} AND status = 'ISSUED' AND due_date < CURRENT_DATE`;
+
+      const overdueTotals = await aggregate({ status: 'OVERDUE' });
+      const all = await aggregate();
+
+      expect(overdueTotals.body).toMatchObject({
+        count: 45,
+        total_gross: sql.sum.toFixed(2),
+        outstanding_amount: sql.sum.toFixed(2),
+        scopeContextDigest: listContext.scopeContextDigest,
+      });
+      expect(all.body.count).toBe(47);
+      expect(
+        all.body.groups.map((group: { status: string; count: number }) => [
+          group.status,
+          group.count,
+        ]),
+      ).toEqual([
+        ['DRAFT', 1],
+        ['ISSUED', 45],
+        ['PAID', 1],
+      ]);
+    });
+
+    it('WHEN nothing matches THEN the aggregate is zero without groups (AUT-2850)', async () => {
+      const res = await aggregate({ status: 'OVERDUE' });
+
+      expect(res.body).toMatchObject({
+        count: 0,
+        total_gross: '0.00',
+        outstanding_amount: '0.00',
+        groups: [],
+      });
+    });
+
     // Scenario 3: a role without invoice access.
     it.each([
-      ['invoice cursor list', '/api/sales/invoices', { pagination: 'cursor', limit: '10' }],
+      [
+        'invoice cursor list',
+        '/api/sales/invoices',
+        { pagination: 'cursor', limit: '10' },
+      ],
       ['invoice capped-count', '/api/sales/invoices/capped-count', {}],
+      ['invoice aggregate', '/api/sales/invoices/aggregate', {}],
     ])(
       'WHEN TECH role calls the %s THEN the API returns 403',
       async (_label, path, query) => {
@@ -1940,7 +2141,10 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         const now = Date.now();
         await prisma.invoice.createMany({
           data: [
-            invoiceRow({ invoice_number: 'ST-DRAFT', status: InvoiceStatus.DRAFT }),
+            invoiceRow({
+              invoice_number: 'ST-DRAFT',
+              status: InvoiceStatus.DRAFT,
+            }),
             invoiceRow({
               invoice_number: 'ST-LATE',
               status: InvoiceStatus.ISSUED,
@@ -1989,7 +2193,11 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
           otherTenantId,
         );
         const other = await otherPrisma.customer.create({
-          data: { tenant_id: otherTenantId, first_name: 'Erika', last_name: 'Musterfrau' },
+          data: {
+            tenant_id: otherTenantId,
+            first_name: 'Erika',
+            last_name: 'Musterfrau',
+          },
         });
         await otherPrisma.invoice.create({
           data: invoiceRow({
@@ -2012,20 +2220,23 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         ['OPEN', ['ST-LATE', 'ST-OPEN']],
         ['OVERDUE', ['ST-LATE']],
         ['DRAFT,OPEN', ['ST-DRAFT', 'ST-LATE', 'ST-OPEN']],
-      ])('WHEN status=%s THEN only matching invoices of the own tenant come back, list and count', async (status, expected) => {
-        await seedStatusInvoices();
+      ])(
+        'WHEN status=%s THEN only matching invoices of the own tenant come back, list and count',
+        async (status, expected) => {
+          await seedStatusInvoices();
 
-        const list = await listInvoiceCursor({ status }).expect(200);
-        const count = await request(app.getHttpServer())
-          .get('/api/sales/invoices/capped-count')
-          .query({ status })
-          .set('Authorization', `Bearer ${authToken}`)
-          .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
-          .expect(200);
+          const list = await listInvoiceCursor({ status }).expect(200);
+          const count = await request(app.getHttpServer())
+            .get('/api/sales/invoices/capped-count')
+            .query({ status })
+            .set('Authorization', `Bearer ${authToken}`)
+            .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
+            .expect(200);
 
-        expect(numbers(list)).toEqual(expected);
-        expect(count.body.count).toBe(expected.length);
-      });
+          expect(numbers(list)).toEqual(expected);
+          expect(count.body.count).toBe(expected.length);
+        },
+      );
 
       it('WHEN status is unknown THEN the API answers 400 LIST_STATUS_INVALID', async () => {
         const res = await listInvoiceCursor({ status: 'BOGUS' }).expect(400);
@@ -2035,7 +2246,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     });
 
     it('WHEN the list is requested without cursor mode THEN the unpaged array contract is unchanged', async () => {
-      await prisma.invoice.createMany({ data: [invoiceRow({ invoice_number: 'ARR-1' })] });
+      await prisma.invoice.createMany({
+        data: [invoiceRow({ invoice_number: 'ARR-1' })],
+      });
 
       const res = await request(app.getHttpServer())
         .get('/api/sales/invoices')
@@ -2043,7 +2256,9 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         .expect(200);
 
       expect(Array.isArray(res.body)).toBe(true);
-      expect(res.body.map((row: { invoice_number: string }) => row.invoice_number)).toEqual(['ARR-1']);
+      expect(
+        res.body.map((row: { invoice_number: string }) => row.invoice_number),
+      ).toEqual(['ARR-1']);
     });
   });
 });

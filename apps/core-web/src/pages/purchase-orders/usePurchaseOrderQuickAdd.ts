@@ -5,6 +5,8 @@ import { getErrorMessage } from "@/lib/error-utils";
 import { useAddPOItems, useUpdatePOItem } from "@/api/purchase-orders";
 import { usePartSuggestions } from "./usePartSuggestions";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
+import { checkQuantity } from "./quantity-input";
+import { formatQuantity } from "@/lib/format";
 import type { InventoryItem as InventoryApiItem, PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 
 export interface InventoryItem {
@@ -17,6 +19,7 @@ export interface InventoryItem {
   quantity_on_order?: number;
   on_order_sources?: OnOrderSource[];
   brand: string;
+  unit?: string;
   /** Vendors supplying the brand (other-brand search hits only). */
   brand_vendors?: { id: string; name: string }[];
 }
@@ -30,6 +33,7 @@ interface StagedPOItem {
   id: string;
   name: string;
   sku: string;
+  unit: string | undefined;
   unitCost: number | null;
   onOrderSources: OnOrderSource[];
 }
@@ -102,6 +106,7 @@ export function usePurchaseOrderQuickAdd({
       id: item.id,
       name: item.name,
       sku: item.sku,
+      unit: item.unit,
       unitCost: resolvePurchaseUnitCost(item, po?.vendor_id),
       onOrderSources: item.on_order_sources ?? [],
     });
@@ -124,7 +129,7 @@ export function usePurchaseOrderQuickAdd({
   }
 
   function mergeIntoExisting(orderId: string, existingItem: PurchaseOrderItem, qty: number) {
-    const newTotalQty = existingItem.quantity + qty;
+    const newTotalQty = Math.round((Number(existingItem.quantity) + qty) * 1000) / 1000;
     updateItem.mutate(
       {
         orderId,
@@ -133,7 +138,7 @@ export function usePurchaseOrderQuickAdd({
       },
       {
         onSuccess: () => {
-          toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: newTotalQty }));
+          toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(newTotalQty) }));
           onMerged(existingItem.id);
           clearQuickEntry();
         },
@@ -174,16 +179,13 @@ export function usePurchaseOrderQuickAdd({
     );
   }
 
+  const qtyCheck = checkQuantity(newQty, stagedItem?.unit);
+
   function confirmAddItem() {
     if (!stagedItem || !id || !po) return;
-    const qty = Number(newQty);
-
-    if (!Number.isFinite(qty) || qty <= 0) {
-      toast.error(t("purchaseOrders.detail.toast.invalidQuantity"), {
-        description: t("purchaseOrders.detail.toast.positiveQuantity"),
-      });
-      return;
-    }
+    const qty = qtyCheck.value;
+    // The reason is already shown at the field.
+    if (qty === null) return;
 
     const existingItem = po.items.find(
       (item: PurchaseOrderItem) => item.catalog_item_id === stagedItem.id,
@@ -225,6 +227,7 @@ export function usePurchaseOrderQuickAdd({
     debouncedSearchQuery,
     newQty,
     setNewQty,
+    qtyError: stagedItem ? qtyCheck.error : null,
     stagedItem,
     showSuggestions,
     setShowSuggestions,

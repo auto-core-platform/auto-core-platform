@@ -14,6 +14,12 @@ export type RevenueReportPeriod = {
   timezone: string;
 };
 
+export type RevenueReportDocument = RevenueReportAmounts & {
+  id: string;
+  kind: 'invoice' | 'credit_note' | 'credit_note_reversal';
+  source: RevenueReportSource;
+};
+
 export type RevenueReportCore = {
   period: RevenueReportPeriod;
   site_id: string | null;
@@ -26,6 +32,8 @@ export type RevenueReportCore = {
   /** AUT-640: net/VAT/gross per cost bearer (customer, warranty, goodwill); only bearers with documents. */
   by_cost_bearer: Array<RevenueReportAmounts & { cost_bearer: CostBearer }>;
   invoice_count: number;
+  /** Only with `include_documents`. */
+  documents?: RevenueReportDocument[];
 };
 
 export type RevenueReportResult = RevenueReportCore & {

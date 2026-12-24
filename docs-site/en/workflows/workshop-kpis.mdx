@@ -21,7 +21,7 @@ description: "Compare labor utilisation and parts turnover for one workshop site
 
 <CardGroup cols={2}>
   <Card title="Labor performance" icon="wrench">
-    **Available** is scheduled time minus leave, holidays and closed days. **Clocked (orders)** is the time clock on orders, not the appointment. **Utilisation** is clocked ÷ available. **Productivity** is invoiced hours ÷ clocked time. **Present** comes from clock-in and clock-out. **Fees net** sits beside **Labor net** and **Parts net**. **Avg. hourly rate** is net labor ÷ invoiced hours, **Revenue/clocked hr** is net labor ÷ clocked hours.
+    **Available** is scheduled time minus leave, holidays and closed days, times the person's productive share (employee → **Productive**, with a "valid from" date; preset: mechanic 100%, apprentice 50%, others 0%). Anyone who clocked or has assigned invoiced work in the period is listed, whatever their role. **Clocked (orders)** is the time clock on orders, not the appointment. **Utilisation** is clocked ÷ available; time clocked on days without a productive share is left out. **Productivity** is invoiced hours ÷ clocked time. If several people clock on the same task, its invoiced hours are split by clocked time, and the order revenue follows these hour shares. If an order has no labor lines, its revenue is split by clocked time. Without clocked time the assignment applies. Time entries added or corrected later change the split. **Present** comes from clock-in and clock-out. **Fees net** sits beside **Labor net** and **Parts net**. **Avg. hourly rate** is net labor ÷ invoiced hours, **Revenue/clocked hr** is net labor ÷ clocked hours.
   </Card>
   <Card title="Parts turnover" icon="package">
     **Issue cost** splits into workshop and counter. **Avg. stock value** averages daily valued stock. **Turnover** is issued cost ÷ average stock value. **Parts in stock over 90 days without issue** lists the slow movers.
@@ -43,7 +43,7 @@ You only see sites where you have an active site membership. Date boundaries use
     When available or clocked hours are zero, utilisation and productivity stay empty. Unvalued stock is not guessed; the report lists unvalued items separately.
   </Accordion>
   <Accordion title="CSV format">
-    Each file uses semicolon separators and dot decimals. **Labor performance (CSV)** holds the labor rows and the total. **Stock (CSV)** holds turnover and slow movers.
+    Each file uses semicolon separators and decimal commas, without thousands separators or units, negative values included (e.g. `-500,00`). Excel with Austrian or German regional settings reads them as numbers. The English interface produces the same format, only the column headers are English. Texts that start like a formula get a leading apostrophe. **Labor performance (CSV)** holds the labor rows and the total. **Stock (CSV)** holds turnover and slow movers.
   </Accordion>
   <Accordion title="Through today, without inactive mechanics">
     The heading is **KPIs up to today**. **Available** counts only through today. Inactive mechanics are marked **inactive** and are left out of availability. Credit notes reduce revenue and billed hours in these figures. The row **No mechanic** links orders without an assignment.

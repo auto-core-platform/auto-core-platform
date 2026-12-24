@@ -31,6 +31,7 @@ import {
   CreateSiteDto,
   CreateSiteMembershipDto,
   MeSiteDto,
+  MeSiteSetupDto,
   SetActiveSiteDto,
   UpdateSiteDto,
 } from './dto/site.dto.js';
@@ -228,6 +229,16 @@ export class MeSiteController {
   @ApiOkResponse({ type: [MeSiteDto] })
   listMySites() {
     return this.siteService.listMySites();
+  }
+
+  @Get('site-setup')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Setup state and contact for a member without a site (AUT-3224)',
+  })
+  @ApiOkResponse({ type: MeSiteSetupDto })
+  getSiteSetup() {
+    return this.siteService.getSiteSetup();
   }
 
   @Patch('active-site')

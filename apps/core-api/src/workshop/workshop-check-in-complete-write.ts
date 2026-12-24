@@ -8,6 +8,7 @@ import {
   buildWorkshopCheckInEvidenceSnapshot,
   hashWorkshopCheckInEvidenceSnapshot,
 } from './workshop-check-in-evidence-snapshot.js';
+import { loadCheckInProtocolFacts } from './workshop-check-in-protocol-facts.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 
 export type FrozenCheckInRow = Prisma.WorkshopCheckInGetPayload<object>;
@@ -55,6 +56,7 @@ export async function buildFrozenSnapshot(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     existing: FrozenCheckInRow;
     completedAt: Date;
     completedByUserId: string | null;
@@ -98,6 +100,12 @@ export async function buildFrozenSnapshot(
       })
     : [];
 
+  const protocol = await loadCheckInProtocolFacts(tx, {
+    tenantId,
+    siteId: params.siteId,
+    orderId: existing.workshop_order_id,
+  });
+
   const snapshot = buildWorkshopCheckInEvidenceSnapshot({
     row: { ...existing, ...requireCheckInVehicleValues(existing) },
     media,
@@ -111,6 +119,7 @@ export async function buildFrozenSnapshot(
     completedAt: params.completedAt,
     completedByUserId: params.completedByUserId,
     signature: params.signature,
+    protocol,
   });
   return {
     snapshot,
@@ -181,4 +190,34 @@ export async function writeFrozenCheckIn(
     });
   }
   return { outcome: 'written', completed };
+}
+
+/**
+ * AUT-3904: the signed km and fuel apply to the order (both writes are audit-logged with old and new value).
+ * The vehicle record only moves up: the Annahme has no explicit confirmation for a lower reading.
+ */
+export async function applySignedVehicleValues(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    siteId: string;
+    orderId: string;
+    vehicleId: string;
+    signed: FrozenCheckInRow;
+  },
+): Promise<void> {
+  const { tenantId, siteId, orderId, vehicleId } = params;
+  const { odometer, fuel_level } = requireCheckInVehicleValues(params.signed);
+  await tx.workshopOrder.updateMany({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    data: { odometer, fuel_level },
+  });
+  await tx.vehicle.updateMany({
+    where: {
+      id: vehicleId,
+      tenant_id: tenantId,
+      OR: [{ mileage: null }, { mileage: { lt: odometer } }],
+    },
+    data: { mileage: odometer },
+  });
 }

@@ -13,18 +13,64 @@ import { TenantMemberService } from './tenant-member.service.js';
 describe('buildMembershipUpdateData', () => {
   it('maps only the role when only the role is provided', () => {
     expect(
-      buildMembershipUpdateData({ role: TenantMemberRole.TECH }),
-    ).toStrictEqual({ role: TenantMemberRole.TECH });
+      buildMembershipUpdateData(
+        { role: TenantMemberRole.SALES },
+        TenantMemberRole.ADMIN,
+      ),
+    ).toStrictEqual({ role: TenantMemberRole.SALES });
+  });
+
+  it('clears the payment right when the member leaves the sales role (AUT-3326)', () => {
+    expect(
+      buildMembershipUpdateData(
+        { role: TenantMemberRole.TECH },
+        TenantMemberRole.SALES,
+      ),
+    ).toStrictEqual({
+      role: TenantMemberRole.TECH,
+      can_collect_payment: false,
+    });
+  });
+
+  it('stores the payment right for a sales member (AUT-3326)', () => {
+    expect(
+      buildMembershipUpdateData(
+        { canCollectPayment: true },
+        TenantMemberRole.SALES,
+      ),
+    ).toStrictEqual({ can_collect_payment: true });
+  });
+
+  it('ignores a null payment right (AUT-3326)', () => {
+    expect(
+      buildMembershipUpdateData(
+        { canCollectPayment: null as unknown as boolean },
+        TenantMemberRole.SALES,
+      ),
+    ).toStrictEqual({});
+  });
+
+  it('never stores the payment right for another role (AUT-3326)', () => {
+    expect(
+      buildMembershipUpdateData(
+        { canCollectPayment: true },
+        TenantMemberRole.ACCOUNTING,
+      ),
+    ).toStrictEqual({ can_collect_payment: false });
   });
 
   it('maps only the active flag when only isActive is provided', () => {
-    expect(buildMembershipUpdateData({ isActive: false })).toStrictEqual({
+    expect(
+      buildMembershipUpdateData({ isActive: false }, TenantMemberRole.SALES),
+    ).toStrictEqual({
       is_active: false,
     });
   });
 
   it('returns an empty update when nothing is provided', () => {
-    expect(buildMembershipUpdateData({})).toStrictEqual({});
+    expect(buildMembershipUpdateData({}, TenantMemberRole.TECH)).toStrictEqual(
+      {},
+    );
   });
 });
 
@@ -195,7 +241,7 @@ describe('membership role change when the audit insert fails', () => {
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'membership-1', tenant_id: 'tenant-a' },
-        data: { role: TenantMemberRole.TECH },
+        data: { role: TenantMemberRole.TECH, can_collect_payment: false },
       }),
     );
   });

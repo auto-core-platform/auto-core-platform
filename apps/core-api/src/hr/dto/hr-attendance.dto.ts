@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AttendanceEventType } from '@prisma/client';
+import { AttendanceEventType, LeaveType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -16,6 +16,17 @@ import {
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { HR_FIELD_TOO_LONG_CONTEXT } from './hr-field-limits.js';
+
+/** Own attendance of the signed-in person: deliberately without `employeeId`. */
+export class QueryMyAttendanceDto {
+  @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
+  @IsCalendarDate('DATE_INVALID')
+  from!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-08-31' })
+  @IsCalendarDate('DATE_INVALID')
+  to!: string;
+}
 
 export class QueryHrAttendanceDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
@@ -103,6 +114,18 @@ export class HrAttendanceShiftBreakDto {
   endAt!: string;
 }
 
+export class CreateHrAttendanceBreakDto extends HrAttendanceShiftBreakDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  employeeId!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
+  note!: string;
+}
+
 export class CreateHrAttendanceShiftDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
@@ -152,12 +175,47 @@ export class CorrectHrAttendanceDto {
   reason!: string;
 }
 
+export class AttendanceShiftSliceDto {
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'Clock-in, or the start of the day for a shift over midnight',
+  })
+  startAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Clock-out, or the end of the day for a shift over midnight; null while running or never closed',
+  })
+  endAt!: Date | null;
+
+  @ApiProperty()
+  workMinutes!: number;
+
+  @ApiProperty()
+  pauseMinutes!: number;
+
+  @ApiProperty()
+  doctorMinutes!: number;
+
+  @ApiProperty({
+    description: 'The shift is still open (also before midnight)',
+  })
+  running!: boolean;
+}
+
 export class AttendanceDayTotalsDto {
   @ApiProperty({ format: 'uuid' })
   employeeId!: string;
 
   @ApiProperty({ type: String, format: 'date', example: '2026-12-08' })
   day!: string;
+
+  @ApiProperty({ type: [AttendanceShiftSliceDto] })
+  shifts!: AttendanceShiftSliceDto[];
 
   @ApiProperty({ description: 'Minutes worked on this local day' })
   workMinutes!: number;
@@ -169,8 +227,72 @@ export class AttendanceDayTotalsDto {
   doctorMinutes!: number;
 
   @ApiProperty({
+    description: 'Minutes worked between 20:00 and 06:00 local on this day',
+  })
+  nightMinutes!: number;
+
+  @ApiProperty({
+    description: 'More than 6 h worked with less than 30 minutes break',
+  })
+  breakMissing!: boolean;
+
+  @ApiProperty({
     description:
-      'Past day whose last interval is never closed (a shift over midnight closed later is complete)',
+      'Past day whose last interval is never closed and not running any more (a shift closed later is complete)',
   })
   incomplete!: boolean;
+}
+
+export class AttendanceReportEmployeeDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  isActive!: boolean;
+}
+
+export class AttendanceReportContextDto {
+  @ApiProperty({
+    example: 'Europe/Vienna',
+    description: 'Tenant time zone of the report days',
+  })
+  timezone!: string;
+
+  @ApiProperty({ type: [AttendanceReportEmployeeDto] })
+  employees!: AttendanceReportEmployeeDto[];
+}
+
+export class AttendanceDayAbsenceDto {
+  @ApiProperty({ enum: LeaveType, enumName: 'LeaveType' })
+  type!: LeaveType;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Absence minutes of this day; null without a work schedule',
+  })
+  minutes!: number | null;
+}
+
+export class AttendanceCalendarDayDto {
+  @ApiProperty({ format: 'uuid' })
+  employeeId!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-12-08' })
+  day!: string;
+
+  @ApiProperty({ type: [AttendanceDayAbsenceDto] })
+  absences!: AttendanceDayAbsenceDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  holidayName!: string | null;
+
+  @ApiProperty({
+    description:
+      'Scheduled working day of an active employee (no holiday, after hiring)',
+  })
+  expectedWork!: boolean;
 }

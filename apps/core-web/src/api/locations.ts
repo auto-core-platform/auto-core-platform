@@ -26,6 +26,7 @@ export const locationKeys = {
     all: ['locations'] as const,
     tree: (includeInactive = false) => [...locationKeys.all, 'tree', { includeInactive }] as const,
     list: () => [...locationKeys.all, 'list'] as const,
+    tyreRacks: () => [...locationKeys.list(), 'tyre-racks'] as const,
 }
 
 /** Pickers get active locations only; the settings page passes `includeInactive` to manage deactivated ones. */
@@ -41,11 +42,13 @@ export function useLocationTree(options?: { includeInactive?: boolean }) {
     })
 }
 
-export function useLocations(options?: { enabled?: boolean }) {
+/** `tyreRacks`: only the customer tyre racks, readable without the inventory permission (technicians, AUT-4182). */
+export function useLocations(options?: { enabled?: boolean; tyreRacks?: boolean }) {
+    const path = options?.tyreRacks ? '/api/tyre-sets/racks' : '/api/inventory/locations'
     return useQuery<StorageLocation[]>({
-        queryKey: locationKeys.list(),
+        queryKey: options?.tyreRacks ? locationKeys.tyreRacks() : locationKeys.list(),
         queryFn: async () => {
-            const response = await fetchWithAuth('/api/inventory/locations')
+            const response = await fetchWithAuth(path)
             if (!response.ok) throw new Error('Failed to fetch locations')
             return response.json()
         },

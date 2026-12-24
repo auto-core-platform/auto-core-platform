@@ -1,15 +1,16 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Calculator, CheckCircle2, Lock, Printer, Send, XCircle } from 'lucide-react'
+import { Calculator, CheckCircle2, Lock, Printer, Receipt, Send, Trash2, XCircle } from 'lucide-react'
 
-import type { WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
+import type { CostBearer, WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
+import { payerOptions } from '@/features/workshop/warranty-claims/claim-billing'
 import { formatDate } from '@/lib/format'
 import {
   availableStatusChanges,
   isWarrantyClaimContentEditable,
   warrantyClaimTypeLabel,
 } from '@/features/workshop/warranty-claims/warranty-claim-form'
-import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { canManageWorkshopTasks, canOpenBackOfficeDetail } from './action-role-predicates'
 import {
   ENTITY_ACTION_IDS,
   type EntityActionChild,
@@ -36,8 +37,15 @@ export type WarrantyClaimPageHandlers = {
   reject?: () => void
   /** Opens the close confirmation of the editor. */
   close?: () => void
+  /** Opens the delete confirmation of a draft. */
+  delete?: () => void
   /** Sets the claimed amount to the net total of the selected lines (autosaved like a typed amount). */
   useLinesTotal?: () => void
+  /** AUT-4204: set who pays the claimed tasks after the decision. */
+  payCustomer?: () => void
+  payWarranty?: () => void
+  payGoodwill?: () => void
+  payInternal?: () => void
 }
 
 export type WarrantyClaimActionContext = {
@@ -106,6 +114,30 @@ function claimAction(
   }
 }
 
+export const PAYER_ACTIONS = {
+  CUSTOMER: { id: ENTITY_ACTION_IDS.warrantyClaimPayCustomer, handler: 'payCustomer', label: 'registryActions.warrantyPayCustomer' },
+  WARRANTY: { id: ENTITY_ACTION_IDS.warrantyClaimPayWarranty, handler: 'payWarranty', label: 'registryActions.warrantyPayWarranty' },
+  GOODWILL: { id: ENTITY_ACTION_IDS.warrantyClaimPayGoodwill, handler: 'payGoodwill', label: 'registryActions.warrantyPayGoodwill' },
+  INTERNAL: { id: ENTITY_ACTION_IDS.warrantyClaimPayInternal, handler: 'payInternal', label: 'registryActions.warrantyPayInternal' },
+} as const satisfies Record<CostBearer, { id: string; handler: PageHandlerKey; label: string }>
+
+/** AUT-4204: one action per payer, offered while a claim is approved or rejected. */
+function payerActions(t: TFunction<'workshop'>): WarrantyClaimActionDefinition[] {
+  return (Object.keys(PAYER_ACTIONS) as CostBearer[]).map((payer) => ({
+    ...claimAction(t, {
+      id: PAYER_ACTIONS[payer].id,
+      kind: 'run',
+      label: t(PAYER_ACTIONS[payer].label),
+      icon: Receipt,
+      handler: PAYER_ACTIONS[payer].handler,
+      isAvailable: (claim) =>
+        (claim.status === 'APPROVED' || claim.status === 'REJECTED') &&
+        payerOptions(claim.type, claim.status).includes(payer),
+    }),
+    isAllowed: canManageWorkshopTasks,
+  }))
+}
+
 /** Record actions of a warranty claim (Garantie/Kulanz tab of the work order). */
 export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyClaimActionDefinition[] {
   return [
@@ -151,6 +183,14 @@ export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyCl
       isAvailable: canChangeTo('CLOSED'),
     }),
     claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimDelete,
+      kind: 'dialog',
+      label: t('registryActions.warrantyDelete'),
+      icon: Trash2,
+      handler: 'delete',
+      isAvailable: (claim) => claim.status === 'DRAFT',
+    }),
+    claimAction(t, {
       id: ENTITY_ACTION_IDS.warrantyClaimUseLinesTotal,
       kind: 'run',
       label: t('registryActions.warrantyUseLinesTotal'),
@@ -158,6 +198,7 @@ export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyCl
       handler: 'useLinesTotal',
       isAvailable: (claim) => isWarrantyClaimContentEditable(claim.status),
     }),
+    ...payerActions(t),
   ]
 }
 

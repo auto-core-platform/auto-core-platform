@@ -15,6 +15,7 @@ import {
 } from '@nestjs/swagger';
 import { AgentProposalAuthorization } from './agent-proposal.authorization.js';
 import { AgentProposalService } from './agent-proposal.service.js';
+import { AgentProposalResubmitService } from './agent-proposal-resubmit.service.js';
 import {
   BatchApplyAgentProposalsDto,
   BatchApplyAgentProposalsResponseDto,
@@ -32,6 +33,7 @@ export class AgentProposalController {
   constructor(
     private readonly agentProposalService: AgentProposalService,
     private readonly authorization: AgentProposalAuthorization,
+    private readonly resubmissions: AgentProposalResubmitService,
   ) {}
 
   @Get()
@@ -89,6 +91,19 @@ export class AgentProposalController {
     return this.agentProposalService.batchApplyProposals(body);
   }
 
+  @Post(':id/resubmit')
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Submit an expired agent proposal again',
+    description:
+      'Checks the target as it is now and stores a new pending proposal that refers to the expired one (preview_json.resubmitted_from). The expired proposal stays expired.',
+  })
+  @ApiCreatedResponse({ type: AgentProposalResponseDto })
+  resubmitProposal(@Param('id') id: string): Promise<AgentProposalResponseDto> {
+    this.authorization.assertSupervisor();
+    return this.resubmissions.resubmitProposal(id);
+  }
+
   @Post(':id/reject')
   @HttpCode(200)
   @ApiOperation({
@@ -103,6 +118,21 @@ export class AgentProposalController {
   ): Promise<AgentProposalResponseDto> {
     this.authorization.assertSupervisor();
     return this.agentProposalService.rejectProposal(id, body);
+  }
+
+  @Post(':id/complete-manually')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Mark a manual-only agent proposal as done',
+    description:
+      'Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.',
+  })
+  @ApiOkResponse({ type: AgentProposalResponseDto })
+  completeProposalManually(
+    @Param('id') id: string,
+  ): Promise<AgentProposalResponseDto> {
+    this.authorization.assertSupervisor();
+    return this.agentProposalService.completeProposalManually(id);
   }
 
   @Post()

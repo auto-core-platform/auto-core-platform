@@ -23,12 +23,14 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
       'customer_id',
       'external id',
       'external_id',
+      'kdnr',
+      'kd-nr',
     ],
   },
   {
     key: 'type',
     required: false,
-    headerAliases: ['typ', 'type', 'customer type', 'kundentyp'],
+    headerAliases: ['typ', 'type', 'customer type', 'kundentyp', 'art', 'kundenart'],
   },
   {
     key: 'company_name',
@@ -43,12 +45,12 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'last_name',
     required: false,
-    headerAliases: ['nachname', 'last name', 'lastname', 'surname', 'family name'],
+    headerAliases: ['nachname', 'last name', 'lastname', 'surname', 'family name', 'zuname', 'familienname'],
   },
   {
     key: 'email',
     required: false,
-    headerAliases: ['e-mail', 'email', 'mail'],
+    headerAliases: ['e-mail', 'email', 'mail', 'mailadresse'],
   },
   {
     key: 'phone',
@@ -63,22 +65,38 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'address_street',
     required: false,
-    headerAliases: ['straße', 'strasse', 'street', 'address', 'adresse'],
+    headerAliases: ['straße', 'address_street', 'strasse', 'street', 'address', 'adresse'],
   },
   {
     key: 'address_zip',
     required: false,
-    headerAliases: ['plz', 'zip', 'postal code', 'postcode'],
+    headerAliases: ['plz', 'address_zip', 'zip', 'postal code', 'postcode'],
   },
   {
     key: 'address_city',
     required: false,
-    headerAliases: ['ort', 'city', 'town'],
+    headerAliases: ['ort', 'address_city', 'city', 'town'],
   },
   {
     key: 'address_country',
     required: false,
-    headerAliases: ['land', 'country', 'country code'],
+    headerAliases: ['land', 'address_country', 'country', 'country code'],
+  },
+  { key: 'salutation', required: false, headerAliases: ['anrede', 'salutation'] },
+  { key: 'title', required: false, headerAliases: ['titel', 'title'] },
+  { key: 'title_suffix', required: false, headerAliases: ['titel nachgestellt', 'title suffix', 'title_suffix'] },
+  { key: 'letter_salutation', required: false, headerAliases: ['briefanrede', 'letter_salutation', 'letter salutation'] },
+  { key: 'block_level', required: false, headerAliases: ['sperrstufe', 'block level', 'block_level'] },
+  { key: 'block_reason', required: false, headerAliases: ['sperrgrund', 'block reason', 'block_reason'] },
+  {
+    key: 'payment_terms_days',
+    required: false,
+    headerAliases: ['zahlungsziel tage', 'payment_terms_days', 'payment terms days'],
+  },
+  {
+    key: 'payment_terms_text',
+    required: false,
+    headerAliases: ['zahlungsbedingung', 'payment terms', 'payment_terms_text'],
   },
 ]
 
@@ -152,6 +170,7 @@ export const VEHICLE_IMPORT_FIELDS: ImportFieldDefinition[] = [
       'owner id',
       'owner_customer',
       'kundennr',
+      'kdnr',
     ],
   },
   {
@@ -187,7 +206,8 @@ export const LABOR_OPERATION_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'standard_aw',
     required: true,
-    headerAliases: ['aw', 'standard aw', 'standard_aw', 'arbeitswert aw'],
+    // No "AW" aliases: the file holds decimal hours, an AW column must be mapped by hand.
+    headerAliases: ['standard_aw', 'vorgabezeit', 'stunden', 'hours'],
   },
   {
     key: 'hourly_rate',
@@ -345,7 +365,7 @@ export const SUPPLIER_PRICE_LIST_IMPORT_FIELDS: ImportFieldDefinition[] = [
 
 export const TYRE_SET_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'external_id', required: true, headerAliases: ['external_id', 'reifensatz-nr', 'tyre set id'] },
-  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id', 'kunden-nr', 'customer id'] },
+  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id', 'kunden-nr', 'customer id', 'kdnr', 'kundennr'] },
   { key: 'vehicle_external_id', required: false, headerAliases: ['vehicle_external_id', 'fahrzeug-nr', 'vehicle id'] },
   { key: 'site_code', required: true, headerAliases: ['site_code', 'standort-code', 'site code'] },
   { key: 'bin_code', required: false, headerAliases: ['bin_code', 'lagerplatz-code', 'bin code'] },
@@ -358,6 +378,14 @@ export const TYRE_SET_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'model', required: false, headerAliases: ['model', 'modell'] },
   { key: 'dimension', required: false, headerAliases: ['dimension'] },
   { key: 'positions_json', required: false, headerAliases: ['positions_json', 'positionen (json)'] },
+  { key: 'tread_depth_fl', required: false, headerAliases: ['tread_depth_fl'] },
+  { key: 'tread_depth_fr', required: false, headerAliases: ['tread_depth_fr'] },
+  { key: 'tread_depth_rl', required: false, headerAliases: ['tread_depth_rl'] },
+  { key: 'tread_depth_rr', required: false, headerAliases: ['tread_depth_rr'] },
+  { key: 'dot_code_fl', required: false, headerAliases: ['dot_code_fl'] },
+  { key: 'dot_code_fr', required: false, headerAliases: ['dot_code_fr'] },
+  { key: 'dot_code_rl', required: false, headerAliases: ['dot_code_rl'] },
+  { key: 'dot_code_rr', required: false, headerAliases: ['dot_code_rr'] },
   { key: 'condition_notes', required: false, headerAliases: ['condition_notes', 'zustandshinweise'] },
   { key: 'status', required: true, headerAliases: ['status'] },
   { key: 'stored_since', required: false, headerAliases: ['stored_since', 'eingelagert seit'] },
@@ -369,7 +397,7 @@ export const VENDOR_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'external_id', required: true, headerAliases: ['external_id', 'lieferanten-nr'] },
   { key: 'name', required: true, headerAliases: ['name', 'lieferantenname'] },
   { key: 'account_number', required: true, headerAliases: ['account_number', 'kontonummer'] },
-  { key: 'email', required: false, headerAliases: ['email', 'e-mail'] },
+  { key: 'email', required: false, headerAliases: ['email', 'e-mail', 'mail', 'mailadresse'] },
   { key: 'address_street', required: false, headerAliases: ['address_street', 'straße'] },
   { key: 'address_zip', required: false, headerAliases: ['address_zip', 'plz'] },
   { key: 'address_city', required: false, headerAliases: ['address_city', 'ort'] },
@@ -394,6 +422,24 @@ export const PART_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'is_core_part', required: false, headerAliases: ['is_core_part', 'pfandteil'] },
 ]
 
+export const LEGACY_OPEN_ITEM_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id'] },
+  { key: 'document_external_id', required: false, headerAliases: ['document_external_id'] },
+  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id'] },
+  { key: 'legal_entity_code', required: true, headerAliases: ['legal_entity_code'] },
+  { key: 'site_code', required: false, headerAliases: ['site_code'] },
+  { key: 'doc_type', required: true, headerAliases: ['doc_type'] },
+  { key: 'doc_no', required: true, headerAliases: ['doc_no'] },
+  { key: 'doc_date', required: true, headerAliases: ['doc_date'] },
+  { key: 'due_date', required: false, headerAliases: ['due_date'] },
+  { key: 'currency', required: true, headerAliases: ['currency'] },
+  { key: 'original_amount', required: true, headerAliases: ['original_amount'] },
+  { key: 'remaining_amount', required: true, headerAliases: ['remaining_amount'] },
+  { key: 'balance_as_of', required: true, headerAliases: ['balance_as_of'] },
+  { key: 'instalments', required: false, headerAliases: ['instalments'] },
+  { key: 'legal_hold', required: false, headerAliases: ['legal_hold'] },
+]
+
 const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[]> = {
   CUSTOMER: CUSTOMER_IMPORT_FIELDS,
   VEHICLE: VEHICLE_IMPORT_FIELDS,
@@ -402,6 +448,7 @@ const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[
   VENDOR: VENDOR_IMPORT_FIELDS,
   PART: PART_IMPORT_FIELDS,
   TYRE_SET: TYRE_SET_IMPORT_FIELDS,
+  LEGACY_OPEN_ITEM: LEGACY_OPEN_ITEM_IMPORT_FIELDS,
 }
 
 export function getImportFieldsForEntity(entityType: ImportEntityTypeUi): ImportFieldDefinition[] {

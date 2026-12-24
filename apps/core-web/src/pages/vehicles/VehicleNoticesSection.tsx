@@ -21,6 +21,7 @@ import { translateEnum } from '@/lib/i18n/enum-labels'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
 import { NoticeResolveDialog, type NoticeOrderChoice, type NoticeResolveConfirm } from './NoticeResolveDialog'
+import { VehicleCampaignCreate } from './VehicleCampaignCreate'
 import { VehicleNoticeDialog } from './VehicleNoticeDialog'
 import { buildResolveBody, canManageVehicleNotices, formatVehicleNoticeType, isOpenNotice } from './vehicle-notice-model'
 
@@ -274,13 +275,16 @@ export function VehicleNoticesSection({
     <Card>
       <CardHeader className='flex-row items-start justify-between gap-2 space-y-0 max-sm:flex-col'>
         <CardTitle>{t('notices.title')}</CardTitle>
-        <RegistryActionButton
-          size='sm'
-          action={pageActions.addNotice}
-          record={{ id: vehicleId }}
-          runContext={actionNavigation}
-          access={access}
-        />
+        <div className='flex flex-wrap gap-2'>
+          <VehicleCampaignCreate vehicleId={vehicleId} />
+          <RegistryActionButton
+            size='sm'
+            action={pageActions.addNotice}
+            record={{ id: vehicleId }}
+            runContext={actionNavigation}
+            access={access}
+          />
+        </div>
       </CardHeader>
       <CardContent className='space-y-3'>
         <NoticeListState isError={query.isError} isEmpty={query.isSuccess && notices.length === 0} />

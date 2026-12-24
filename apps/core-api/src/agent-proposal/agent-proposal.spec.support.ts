@@ -52,7 +52,8 @@ export function createAgentProposalSpecHarness() {
     vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
     agentProposal: {
       updateMany: jest.fn(),
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -67,6 +68,9 @@ export function createAgentProposalSpecHarness() {
     },
     site: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     workshopOrder: {
       findMany: jest.fn().mockResolvedValue([]),

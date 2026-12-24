@@ -21,12 +21,22 @@ import { FiskalySignAtFixtureProvider } from './fiskaly-sign-at-fixture.provider
 import { FiskalySignAtHttpAdapter } from './fiskaly-sign-at-http.adapter.js';
 import type { FiskalySignAtProvider } from './fiskaly-sign-at.types.js';
 import { SettlementService } from './settlement.service.js';
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 
 describe('SettlementService', () => {
   const tenantId = 'tenant-1';
   const siteId = 'site-1';
   const invoiceId = 'invoice-1';
+
+  /** Resolves the session role as the real resolver would, without the payment grant. */
+  function permissionsFor(role: string) {
+    return {
+      resolveUser: jest
+        .fn()
+        .mockImplementation(() => Promise.resolve(legacyAccessOfRole(role))),
+    };
+  }
 
   function createService(
     prisma: PrismaService,
@@ -53,6 +63,7 @@ describe('SettlementService', () => {
         siteContext,
         dashboardRealtime as never,
         provider,
+        permissionsFor(options?.role ?? 'OWNER') as never,
       ),
       provider,
       dashboardRealtime,
@@ -107,9 +118,10 @@ describe('SettlementService', () => {
           findMany: jest.fn().mockResolvedValue([]),
         },
         legalEntity: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
+          findFirst: jest.fn().mockResolvedValue({
+            country_iso: 'AT',
+            rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
+          }),
         },
         site: {
           findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
@@ -184,9 +196,10 @@ describe('SettlementService', () => {
         findFirstOrThrow: jest.fn().mockResolvedValue(payment),
       },
       legalEntity: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
+        findFirst: jest.fn().mockResolvedValue({
+          country_iso: 'AT',
+          rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
+        }),
       },
       fiscalRegister: {
         findFirst: jest.fn().mockResolvedValue({
@@ -299,6 +312,7 @@ describe('SettlementService', () => {
       },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
+          country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
@@ -350,6 +364,7 @@ describe('SettlementService', () => {
       payment: { findFirst: jest.fn().mockResolvedValue(null) },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
+          country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
@@ -433,6 +448,7 @@ describe('SettlementService', () => {
       },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
+          country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
@@ -494,7 +510,9 @@ describe('SettlementService', () => {
       },
       $transaction: jest.fn().mockImplementation(async (callback) => {
         const tx = {
-          $queryRaw: jest.fn().mockResolvedValue([]),
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: siteId, is_active: true }]),
           financeSettings: {
             findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
           },
@@ -607,7 +625,14 @@ describe('SettlementService', () => {
         await callback({
           fiscalReceipt: { update: fiscalUpdate },
           payment: { update: jest.fn() },
-          invoice: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+          invoice: {
+            findFirstOrThrow: jest.fn().mockResolvedValue({
+              total_gross: '120.00',
+              credit_notes: [],
+              payments: [{ status: PaymentStatus.SETTLED, amount: '120.00' }],
+            }),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
         });
       });
 
@@ -731,7 +756,9 @@ describe('SettlementService', () => {
       },
       $transaction: jest.fn().mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest.fn().mockResolvedValue([]),
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: siteId, is_active: true }]),
           financeSettings: {
             findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
           },
@@ -857,10 +884,16 @@ describe('SettlementService', () => {
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       creditNote: { count: jest.fn().mockResolvedValue(0) },
       legalEntity: {
-        findFirstOrThrow: jest
-          .fn()
-          .mockResolvedValue({ id: 'le-1', rksv_mode: mode }),
-        findFirst: jest.fn().mockResolvedValue({ id: 'le-1', rksv_mode: mode }),
+        findFirstOrThrow: jest.fn().mockResolvedValue({
+          id: 'le-1',
+          country_iso: 'AT',
+          rksv_mode: mode,
+        }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'le-1',
+          country_iso: 'AT',
+          rksv_mode: mode,
+        }),
       },
       fiscalRegister: {
         findFirst: jest.fn().mockResolvedValue({
@@ -1039,6 +1072,7 @@ describe('SettlementService', () => {
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
           id: 'le-1',
+          country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
@@ -1139,6 +1173,7 @@ describe('SettlementService', () => {
       legalEntity: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'le-1',
+          country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },
@@ -1195,6 +1230,7 @@ describe('SettlementService', () => {
       legalEntity: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'le-1',
+          country_iso: 'AT',
           rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
         }),
       },

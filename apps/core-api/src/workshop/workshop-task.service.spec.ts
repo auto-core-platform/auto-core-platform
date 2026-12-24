@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { noticeTaskTitle } from '../vehicle/vehicle-notice-task-title.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
@@ -52,6 +53,7 @@ describe('WorkshopTaskService', () => {
         workshopTenantProvider,
         workshopVehicleLedgerProvider,
         workshopPositionPlanProvider,
+        { provide: OnlineBookingNotificationService, useValue: {} },
         {
           provide: WorkshopScheduleService,
           useValue: { assertCanBook: jest.fn() },
@@ -116,6 +118,39 @@ describe('WorkshopTaskService', () => {
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
   });
+
+  it.each([
+    [WorkshopTaskStatus.IN_PROGRESS, 1],
+    [WorkshopTaskStatus.DONE, 0],
+  ])(
+    'takes the order completion lock for a %s task set to DONE %i times (AUT-3188)',
+    async (currentStatus, locks) => {
+      mockPrisma.workshopTask.findFirst.mockResolvedValue({
+        id: 't-1',
+        status: currentStatus,
+        workshop_order_id: 'wo-1',
+        workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+      });
+      mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopTask.findMany.mockResolvedValue([
+        { status: WorkshopTaskStatus.DONE },
+      ]);
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        status: WorkshopOrderStatus.IN_PROGRESS,
+      });
+      mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+      });
+
+      const completionLocks = mockPrisma.$executeRaw.mock.calls.filter((call) =>
+        String(call[1]).startsWith('workshop_order_completion:'),
+      );
+      expect(completionLocks).toHaveLength(locks);
+    },
+  );
 
   describe('ready email opt-in (AUT-2624)', () => {
     beforeEach(() => {
@@ -311,6 +346,7 @@ describe('WorkshopTaskService', () => {
       body: null,
       status: 'OPEN',
       external_ref: 'CAMP-1',
+      due_date: null,
       resolved_at: null,
       resolved_workshop_order_id: 'wo-1',
     };
@@ -608,21 +644,40 @@ describe('WorkshopTaskService', () => {
     );
   });
 
-  it('blocks task deletion when a linked draft invoice exists', async () => {
+  it('blocks task deletion when an issued invoice exists, reading invoices tenant-scoped', async () => {
     mockPrisma.workshopTask.findFirst.mockResolvedValue({
       id: 't-1',
       workshop_order_id: 'wo-1',
       workshop_order: {
         status: WorkshopOrderStatus.COMPLETED,
-        invoices: [{ id: 'inv-draft-1', invoice_number: null }],
+        invoices: [{ id: 'inv-1' }],
       },
     });
 
-    await expect(service.deleteTask('wo-1', 't-1')).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(service.deleteTask('wo-1', 't-1')).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'WORKSHOP_TASK_ORDER_INVOICED' },
+    });
 
-    expect(mockPrisma.workshopTask.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.workshopTask.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          workshop_order: {
+            select: expect.objectContaining({
+              invoices: {
+                where: {
+                  tenant_id: '00000000-0000-0000-0000-000000000001',
+                  status: { not: 'DRAFT' },
+                },
+                select: { id: true },
+                take: 1,
+              },
+            }),
+          },
+        },
+      }),
+    );
+    expect(mockPrisma.workshopTask.deleteMany).not.toHaveBeenCalled();
   });
 
   it('persists labor metadata when replacing task line items', async () => {

@@ -23,6 +23,7 @@ export const LABOR_CATEGORY_SELECT_FIELDS = {
   sort_order: true,
   parent_id: true,
   default_hourly_rate: true,
+  default_internal_cost_rate: true,
   is_active: true,
   createdAt: true,
   updatedAt: true,
@@ -151,6 +152,7 @@ export function buildCreateLaborCategoryData(
     sort_order: dto.sort_order ?? 0,
     parent_id: dto.parent_id ?? null,
     default_hourly_rate: dto.default_hourly_rate ?? null,
+    default_internal_cost_rate: dto.default_internal_cost_rate,
     is_active: dto.is_active ?? true,
   };
 }
@@ -169,21 +171,38 @@ export function buildLaborCategoryUpdateData(
     ...(dto.default_hourly_rate !== undefined && {
       default_hourly_rate: dto.default_hourly_rate,
     }),
+    ...(dto.default_internal_cost_rate !== undefined && {
+      default_internal_cost_rate: dto.default_internal_cost_rate,
+    }),
     ...(dto.is_active !== undefined && { is_active: dto.is_active }),
   };
 }
 
 /**
- * Format category entity with numeric rate.
+ * Format category entity with numeric rates.
  */
 export function mapLaborCategory<
-  T extends { default_hourly_rate: Prisma.Decimal | number | null | undefined },
+  T extends {
+    default_hourly_rate: Prisma.Decimal | number | null | undefined;
+    default_internal_cost_rate?: Prisma.Decimal | number | null;
+  },
 >(
   category: T,
-): Omit<T, 'default_hourly_rate'> & { default_hourly_rate: number | null } {
+): Omit<T, 'default_hourly_rate' | 'default_internal_cost_rate'> & {
+  default_hourly_rate: number | null;
+  default_internal_cost_rate?: number | null;
+} {
+  const {
+    default_hourly_rate: hourlyRate,
+    default_internal_cost_rate: costRate,
+    ...rest
+  } = category;
   return {
-    ...category,
-    default_hourly_rate: toDecimalNumber(category.default_hourly_rate),
+    ...rest,
+    default_hourly_rate: toDecimalNumber(hourlyRate),
+    ...(costRate !== undefined && {
+      default_internal_cost_rate: toDecimalNumber(costRate),
+    }),
   };
 }
 

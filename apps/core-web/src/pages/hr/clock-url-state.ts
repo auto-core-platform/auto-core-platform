@@ -61,32 +61,56 @@ export function useDaySelection(today: string) {
   return { selectedDay, setSelectedDay, selectEmployeeAndDay }
 }
 
-export type AttendanceView = 'day' | 'month'
+export type AttendanceView = 'day' | 'month' | 'rules'
 
-/** Day or month view (`?view=month`, default day); `openDay` jumps from a month row to that employee's day in ONE navigation. */
+/** Search string of one employee's day view; keeps the other params (the month), drops `view`. */
+export function employeeDaySearch(current: URLSearchParams, employeeId: string, day: string): string {
+  const params = new URLSearchParams(current)
+  params.delete('view')
+  params.set('employee', employeeId)
+  params.set('day', day)
+  return `?${params.toString()}`
+}
+
+/** Day, month or limits view (`?view=month|rules`, default day); `openDay` jumps from a month row to that employee's day in ONE navigation. */
 export function useAttendanceView() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const view: AttendanceView = searchParams.get('view') === 'month' ? 'month' : 'day'
+  const param = searchParams.get('view')
+  const view: AttendanceView = param === 'month' || param === 'rules' ? param : 'day'
   const setView = useCallback(
     (next: AttendanceView) =>
       setSearchParams((prev) => {
         const params = new URLSearchParams(prev)
-        if (next === 'month') params.set('view', 'month')
-        else params.delete('view')
+        if (next === 'day') params.delete('view')
+        else params.set('view', next)
         return params
       }),
     [setSearchParams],
   )
   const openDay = useCallback(
     (employeeId: string, day: string) =>
-      setSearchParams((prev) => {
-        const params = new URLSearchParams(prev)
-        params.delete('view')
-        params.set('employee', employeeId)
-        params.set('day', day)
-        return params
-      }),
+      setSearchParams((prev) => new URLSearchParams(employeeDaySearch(prev, employeeId, day))),
     [setSearchParams],
   )
   return { view, setView, openDay }
+}
+
+/** Month row with its days shown (`?details=<employeeId>`), so Back from a day finds it open again; toggling adds no history entry. */
+export function useExpandedEmployee() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const expandedId = searchParams.get('details')
+  const toggle = useCallback(
+    (employeeId: string) =>
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (params.get('details') === employeeId) params.delete('details')
+          else params.set('details', employeeId)
+          return params
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  )
+  return [expandedId, toggle] as const
 }

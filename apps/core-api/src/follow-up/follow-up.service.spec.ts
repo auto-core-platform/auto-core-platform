@@ -43,6 +43,7 @@ describe('FollowUpService generic route (AUT-1929)', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(
@@ -80,7 +81,7 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
     const tx = {
       workshopEstimateVersion: {
         findFirst: jest
-          .fn<() => Promise<{ id: string; status: string } | null>>()
+          .fn<(args: unknown) => Promise<{ id: string; status: string } | null>>()
           .mockResolvedValue(versionExists ? { id: 'version-1', status: 'SENT' } : null),
       },
       followUpEntry: {
@@ -101,18 +102,27 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
       { getSiteId: async () => 'site-1' } as never,
       { recordTenantMutation: async () => undefined } as never,
       { emitVersion } as never,
+      { listAuthorizedSiteIds: async () => ['site-1', 'site-2'] } as never,
     );
-    return { service, emitVersion };
+    return { service, emitVersion, tx };
   }
 
   it('emits an ESTIMATE event for the version after the entry is stored', async () => {
-    const { service, emitVersion } = build(true);
+    const { service, emitVersion, tx } = build(true);
 
     const entry = await service.recordForEstimateVersion('version-1', {
       outcome: 'REACHED',
     } as never);
 
     expect(entry.id).toBe('entry-1');
+    // An estimate version stays on the active site, not on every authorized one (AUT-3658).
+    expect(tx.workshopEstimateVersion.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          estimate: { site_id: { in: ['site-1'] } },
+        }),
+      }),
+    );
     expect(emitVersion).toHaveBeenCalledTimes(1);
     expect(emitVersion).toHaveBeenCalledWith('tenant-1', 'version-1');
   });
@@ -126,6 +136,54 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
       } as never),
     ).rejects.toThrow('Follow-up subject not found.');
     expect(emitVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe('FollowUpService sale scope (AUT-3658)', () => {
+  const saleQuery = {
+    subject_type: FollowUpSubjectType.GEWAEHRLEISTUNG_SALE,
+    subject_id: '00000000-0000-4000-8000-000000000002',
+  };
+
+  function build(saleExists: boolean) {
+    const findSale = jest
+      .fn<(args: unknown) => Promise<{ id: string } | null>>()
+      .mockResolvedValue(saleExists ? { id: saleQuery.subject_id } : null);
+    const service = new FollowUpService(
+      {
+        vehicleSale: { findFirst: findSale },
+        followUpEntry: { findMany: async () => [] },
+      } as never,
+      { getTenantId: async () => 'tenant-1' } as never,
+      { getSiteId: async () => 'site-1' } as never,
+      {} as never,
+      {} as never,
+      { listAuthorizedSiteIds: async () => ['site-1', 'site-2'] } as never,
+    );
+    return { service, findSale };
+  }
+
+  it('looks the sale up on every authorized site of the tenant, not only the active one', async () => {
+    const { service, findSale } = build(true);
+
+    await expect(service.history(saleQuery)).resolves.toEqual({ data: [] });
+
+    expect(findSale).toHaveBeenCalledWith({
+      where: {
+        id: saleQuery.subject_id,
+        tenant_id: 'tenant-1',
+        site_id: { in: ['site-1', 'site-2'] },
+      },
+      select: { id: true },
+    });
+  });
+
+  it('answers not found for a sale outside the authorized sites', async () => {
+    const { service } = build(false);
+
+    await expect(service.history(saleQuery)).rejects.toThrow(
+      'Follow-up subject not found.',
+    );
   });
 });
 

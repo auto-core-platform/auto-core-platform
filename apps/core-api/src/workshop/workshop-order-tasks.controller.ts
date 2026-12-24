@@ -15,6 +15,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
+  ApiBody,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -32,6 +33,7 @@ import {
   PickWorkshopPartsResponseDto,
   ReplaceWorkshopTaskLineItemsDto,
   ReturnStagedPartLineDto,
+  UndoIssuePartLineDto,
   UpdateWorkshopInspectionDto,
   UpdateWorkshopTaskDto,
   WorkshopInspectionResponseDto,
@@ -182,14 +184,24 @@ export class WorkshopOrderTasksController {
     operationId: 'WorkshopController_undoIssuePartLine',
     summary: 'Undo the latest issue of a part line (counter-booking)',
   })
-  @ApiOkResponse({ description: 'The issued quantity is staged again.' })
+  @ApiBody({ type: UndoIssuePartLineDto, required: false })
+  @ApiOkResponse({
+    description:
+      'The issued quantity is staged again, or back in the given bin when it was issued before the cutover.',
+  })
   async undoIssuePartLine(
     @Param('orderId') orderId: string,
     @Param('taskId') taskId: string,
     @Param('lineId') lineId: string,
+    @Body() dto?: UndoIssuePartLineDto,
   ) {
     this.logAction('undoIssuePartLine');
-    await this.partLineActions.undoIssue(orderId, taskId, lineId);
+    await this.partLineActions.undoIssue(
+      orderId,
+      taskId,
+      lineId,
+      dto?.returnLocationId,
+    );
     return { id: lineId };
   }
 
@@ -250,6 +262,19 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('releaseOrderedPickLine');
     return this.pickPartsService.releaseOrderedLine(orderId, lineId);
+  }
+
+  @Post('orders/:id/pick-box-returned')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_confirmPickBoxReturned',
+    summary:
+      'Confirm that the staged box of a cancelled order went back to stock (frees its tote)',
+  })
+  @ApiOkResponse({ description: 'The tote is free again.' })
+  confirmPickBoxReturned(@Param('id') orderId: string) {
+    this.logAction('confirmPickBoxReturned');
+    return this.pickPartsService.confirmBoxReturned(orderId);
   }
 
   @Get('orders/:id/staging-totes')

@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBayAlert'
 import { scheduleFieldErrorMessage } from '@/features/workshop/planner/planner-schedule-field-error'
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
-import {
-  type PlannerBooking,
-  useWorkshopResources,
-} from '@/api/workshop'
+import { useWorkshopResources } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
+import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
+import { usePlannerFreeTimeSuggestion } from '@/features/workshop/planner/usePlannerFreeTimeSuggestion'
+import { PlannerUnknownBayAlert } from '@/components/workshop/planner/PlannerUnknownBayAlert'
+import { usePlannerBaySelection } from '@/features/workshop/planner/usePlannerBaySelection'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
 import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
+import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
+import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
 import {
   isTimeLockedOrder,
   useScheduleError,
@@ -22,6 +24,9 @@ import {
   usePlannerSheetLabels,
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
+import { PickerlOrderExistsError, usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
+import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-plan'
+import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
 import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
@@ -42,21 +47,27 @@ import {
 } from '@/components/ui/sheet'
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
-type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 
 export type PlannerCreatePrefill = {
   bayId?: string
   scheduledStartAt?: string
   scheduledEndAt?: string
+  /** Day of a link without a time: the first free time of `bayId` on that day is filled in. */
+  suggestDate?: string
   /** Vehicle (and its customer) to preselect; loaded tenant-scoped, ignored with a toast when unknown. */
   vehicleId?: string
   /** Prefills "Gemeldetes Problem". */
   reportedProblem?: string
   /** An existing order without a slot: the sheet schedules it (bay, times, mechanic) instead of creating a new one. */
   orderId?: string
+  /** A §57a appointment: the order gets the inspection task and the planner returns to the list. */
+  pickerlPlan?: PickerlPlan
+  /** Open campaign or recall of the vehicle; becomes a task of the new order. */
+  noticeId?: string
 }
 
 type PlannerCreateSheetProps = {
@@ -64,11 +75,11 @@ type PlannerCreateSheetProps = {
   onOpenChange: (open: boolean) => void
   prefill: PlannerCreatePrefill | null
   bays: PlannerBayLike[]
+  /** The planner is still loading its bays: none can be called unknown yet. */
+  baysLoading?: boolean
   timezone: string
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
-  bookings: PlannerBooking[]
-  employeesAway: PlannerEmployeeAway[]
 }
 
 export function PlannerCreateSheet({
@@ -76,14 +87,12 @@ export function PlannerCreateSheet({
   onOpenChange,
   prefill,
   bays,
+  baysLoading = false,
   timezone,
   openings,
   holidays,
-  bookings,
-  employeesAway,
 }: PlannerCreateSheetProps) {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
   const { data: resources } = useWorkshopResources()
   const scheduledOrderId = open ? prefill?.orderId : undefined
 
@@ -92,14 +101,16 @@ export function PlannerCreateSheet({
   const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
-  const [bayId, setBayId] = useState('')
+  const { bayId, setBayId, unknownBay } = usePlannerBaySelection(bays, baysLoading)
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
   const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const pickerl = usePlannerPickerlBooking(prefill, open)
+  const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({
-    open,
+    open: pickerl.typesOpen,
     scheduledOrderId,
     startAt,
     setEndAt,
@@ -109,7 +120,8 @@ export function PlannerCreateSheet({
   useEffect(() => {
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
-  }, [open, prefill])
+  }, [open, prefill, setBayId])
+  usePlannerFreeTimeSuggestion({ open, prefill, bayId, baysLoading, startAt, endAt, setStartAt, setEndAt })
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
     setMechanicId,
@@ -141,13 +153,17 @@ export function PlannerCreateSheet({
 
   const { schedule, isPending: isScheduling } = useScheduleExistingOrder(
     orderMechanicId,
-    () => handleOpenChange(false),
+    (orderId) => {
+      handleOpenChange(false)
+      pickerl.leave(orderId)
+    },
     setScheduleError,
   )
 
+  const slotDays = usePlannerSlotDayData(startAt, endAt, timezone)
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
-    bookings,
-    employeesAway,
+    bookings: slotDays.bookings,
+    employeesAway: slotDays.employeesAway,
     openings,
     holidays,
     timezone,
@@ -166,6 +182,7 @@ export function PlannerCreateSheet({
     startAt,
     endAt,
     bayCollision,
+    checking: slotDays.status === 'loading',
   })
   const submitPending = createOrder.isPending || isScheduling
 
@@ -192,11 +209,14 @@ export function PlannerCreateSheet({
         scheduledEndAt: endAt,
         reportedIssue: reportedIssue || undefined,
         appointmentTypeId: typeSelection.payloadTypeId,
+        ...pickerl.payload,
       })
+      pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
+      await addPlannedNotice(order.id, selectedVehicle.id)
       await confirmation.notifyAfterCreate(order.id)
       handleOpenChange(false)
-      navigate(`/workshop/orders/${order.id}`)
+      pickerl.leave(order.id, selectedVehicle.id)
     } catch (error) {
       reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
@@ -215,6 +235,8 @@ export function PlannerCreateSheet({
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
+          {unknownBay && <PlannerUnknownBayAlert />}
+
           {!scheduledOrderId && (
           <PlannerVehicleSearch
             search={search}
@@ -233,6 +255,8 @@ export function PlannerCreateSheet({
             mechanicId={mechanicId}
             onMechanicChange={setMechanicId}
           />
+
+          <PlannerPickerlType visible={pickerl.active} />
 
           <PlannerDurationPicker
             selection={typeSelection}
@@ -279,6 +303,8 @@ export function PlannerCreateSheet({
             </Alert>
           )}
 
+          <PlannerSlotCheckNote status={slotDays.status} onRetry={slotDays.retry} />
+
           <MechanicAwayAlert
             employeeAway={selectedMechanicAway}
             mechanicName={mechanics.find((m) => m.id === mechanicId)?.name}
@@ -309,12 +335,12 @@ export function PlannerCreateSheet({
 
         {/* Last in tab order (after the fields), pinned to the header's top right on desktop. */}
         <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-56 max-sm:hidden" label={labels.submit}
-          reason={submitReason} pending={submitPending} onClick={handleCreate} />
+          reason={submitReason} pending={submitPending} onClick={guardDateSave(handleCreate)} />
 
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">
           <PlannerSubmitButton id="planner-submit-reason-mobile" wrapperClassName="flex flex-col" className="min-h-11" label={labels.submit}
-            reason={submitReason} pending={submitPending} onClick={handleCreate} />
+            reason={submitReason} pending={submitPending} onClick={guardDateSave(handleCreate)} />
         </SheetFooter>
       </SheetContent>
     </Sheet>
@@ -328,7 +354,7 @@ function reportCreateFailure(
   setHeldBay: (held: { requestId: string; message: string }) => void,
   setScheduleError: (message: string) => void,
 ) {
-  const fieldMessage = scheduleFieldErrorMessage(error, fallback)
+  const fieldMessage = error instanceof PickerlOrderExistsError ? error.text : scheduleFieldErrorMessage(error, fallback)
   if (fieldMessage) {
     setScheduleError(fieldMessage)
     return

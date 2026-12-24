@@ -16,6 +16,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { CancelOrderCustomerNotice, type CancelCustomerNotice } from './CancelOrderCustomerNotice'
 
 interface CancelOrderDialogProps {
   open: boolean
@@ -27,6 +28,7 @@ interface CancelOrderDialogProps {
   onReturnLocationChange?: (reservationId: string, locationId: string) => void
   isLoadingPreview?: boolean
   previewError?: boolean
+  customerNotice?: CancelCustomerNotice | null
   onClose: () => void
   onConfirm: () => void
 }
@@ -186,6 +188,14 @@ function StagedPartsReturnSection({
   )
 }
 
+/** Why the confirm button is blocked; loading and load errors block so no customer notice is skipped unseen. */
+function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boolean, missingBin: boolean) {
+  if (isLoadingPreview) return 'statusMenu.dialog.loadingReason' as const
+  if (previewError) return 'statusMenu.dialog.loadErrorReason' as const
+  if (missingBin) return 'statusMenu.dialog.missingBinReason' as const
+  return null
+}
+
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
 export function CancelOrderDialog({
   open,
@@ -197,6 +207,7 @@ export function CancelOrderDialog({
   onReturnLocationChange,
   isLoadingPreview = false,
   previewError = false,
+  customerNotice = null,
   onClose,
   onConfirm,
 }: CancelOrderDialogProps) {
@@ -205,9 +216,9 @@ export function CancelOrderDialog({
 
   const previewReady = hasStagedParts && !isLoadingPreview && !previewError
   const hasMissingBin = stagedParts.some((part) => !selectedLocations[part.reservationId])
-  const disabledReason =
-    previewReady && hasMissingBin ? t('statusMenu.dialog.missingBinReason') : null
-  const confirmDisabled = isCancelling || isLoadingPreview || previewError || Boolean(disabledReason)
+  const disabledReasonKey = resolveDisabledReasonKey(isLoadingPreview, previewError, previewReady && hasMissingBin)
+  const disabledReason = disabledReasonKey ? t(disabledReasonKey) : null
+  const confirmDisabled = isCancelling || Boolean(disabledReason)
   const confirmLabel = isCancelling
     ? t('statusMenu.dialog.cancelling')
     : t('statusMenu.dialog.confirm')
@@ -234,6 +245,8 @@ export function CancelOrderDialog({
           isCancelling={isCancelling}
           onReturnLocationChange={onReturnLocationChange}
         />
+
+        <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
 
         <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
           <AlertDialogCancel className="min-h-11" disabled={isCancelling}>

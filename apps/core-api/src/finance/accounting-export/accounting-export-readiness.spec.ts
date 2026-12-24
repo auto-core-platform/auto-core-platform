@@ -109,8 +109,10 @@ describe('buildAccountingExportReadiness', () => {
     ).toEqual([
       ['INVOICE', 4, 2, 2],
       ['CREDIT_NOTE', 1, 1, 0],
+      ['CREDIT_NOTE_REVERSAL', 0, 0, 0],
       ['STOCK_ADJUSTMENT', 0, 0, 0],
       ['PURCHASE_INVOICE', 0, 0, 0],
+      ['WRITE_OFF', 0, 0, 0],
     ]);
     expect(UNLISTED_BLOCKER_CODES).toEqual({});
   });
@@ -175,6 +177,41 @@ describe('buildAccountingExportReadiness', () => {
     });
     expect(byKind.data.map((document) => document.id)).toEqual(['cn-de']);
     expect(byKind.data[0].status).toBe('EXPORTABLE');
+  });
+
+  it('lists blocked documents first by default, each group in loader order', () => {
+    expect(build(mixedPeriod()).data.map((document) => document.id)).toEqual([
+      'inv-v1',
+      'inv-at',
+      'inv-de-1',
+      'inv-de-2',
+      'cn-de',
+    ]);
+  });
+
+  it('filters by status, so the blocked list matches the blocked count', () => {
+    const blocked = build(mixedPeriod(), { filters: { status: 'BLOCKED' } });
+    expect(blocked.data.map((document) => document.id)).toEqual([
+      'inv-v1',
+      'inv-at',
+    ]);
+    expect(blocked.meta.total).toBe(blocked.summary.blockedCount);
+
+    const exportable = build(mixedPeriod(), {
+      filters: { status: 'EXPORTABLE' },
+    });
+    expect(exportable.meta.total).toBe(exportable.summary.exportableCount);
+    expect(exportable.data.map((document) => document.status)).not.toContain(
+      'BLOCKED',
+    );
+  });
+
+  it('returns an empty list when a status filter matches nothing', () => {
+    const view = build([candidate('inv-ok')], {
+      filters: { status: 'BLOCKED' },
+    });
+    expect(view.data).toEqual([]);
+    expect(view.meta).toMatchObject({ total: 0, pageCount: 1 });
   });
 
   it('keeps summary counts unfiltered when filters narrow the list', () => {
@@ -274,7 +311,11 @@ describe('buildAccountingExportReadiness', () => {
   });
 
   it('paginates the filtered documents and reports total and page count', () => {
-    const view = build(mixedPeriod(), { page: 2, limit: 2 });
+    const view = build(mixedPeriod(), {
+      sortField: 'date',
+      page: 2,
+      limit: 2,
+    });
 
     expect(view.meta).toEqual({ total: 5, page: 2, limit: 2, pageCount: 3 });
     expect(view.data.map((document) => document.id)).toEqual([

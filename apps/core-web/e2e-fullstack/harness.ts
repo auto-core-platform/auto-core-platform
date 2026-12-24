@@ -29,3 +29,16 @@ export async function useApiBearerToken(page: Page, token: string) {
     await route.continue({ headers })
   })
 }
+
+/**
+ * A spec that fakes a tenant switch in the browser leaves the real API on the seeded tenant, which refuses every
+ * request naming the faked one (AUT-3220, AUT-3221). A real switch moves both, so the header is dropped from then on.
+ * Call it after the spec's own routes: the route registered last runs first.
+ */
+export async function dropShownTenantAfterFakedSwitch(page: Page, switched: () => boolean) {
+  await page.route('**/api/**', async (route) => {
+    const headers = { ...route.request().headers() }
+    if (switched()) delete headers['x-acp-tenant-id']
+    await route.fallback({ headers })
+  })
+}

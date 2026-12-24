@@ -11,7 +11,9 @@ import {
   Query,
   Headers,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from './vendor-bank-mask.interceptor.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
@@ -48,7 +50,7 @@ import {
 import {
   parseIncludeInactive,
   parseVendorSortDirection,
-  vendorBrandWhere,
+  vendorOffsetBrandWhere,
 } from './vendor-list-cursor.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
@@ -86,6 +88,7 @@ function buildVendorOffsetParams(query: {
   return queryParams;
 }
 
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller('vendors')
 @UseGuards(PermissionGuard)
 export class VendorController {
@@ -155,6 +158,13 @@ export class VendorController {
     description: 'Comma-separated brand ids; suppliers carrying any of them.',
     schema: { type: 'string' },
   })
+  @ApiQuery({
+    name: 'requiredBrandIds',
+    required: false,
+    description:
+      'Offset mode only. Comma-separated brand ids; suppliers carrying all of them.',
+    schema: { type: 'string' },
+  })
   @ApiListOffsetPaginationQueries()
   @ApiListCursorModeQuery()
   @ApiQuery({
@@ -189,6 +199,7 @@ export class VendorController {
     @Query('limit') limit?: string,
     @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('requiredBrandIds') requiredBrandIds?: string,
   ) {
     const withInactive = parseIncludeInactive(includeInactive);
     if (pagination === 'cursor' || cursor) {
@@ -215,7 +226,7 @@ export class VendorController {
         sortField,
         sortDirection,
       }),
-      vendorBrandWhere(brandIds),
+      vendorOffsetBrandWhere(brandIds, requiredBrandIds),
       withInactive,
     );
   }

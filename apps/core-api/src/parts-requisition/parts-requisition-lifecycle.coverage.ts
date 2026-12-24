@@ -22,16 +22,18 @@ export type ItemCoverage = {
   bins: Array<{ locationId: string; available: Prisma.Decimal }>;
   /** Open, not job-bound purchase order quantities of the active site. */
   openOrders: OpenOrderCoverage[];
+  /** Vendors to propose for the item, best first (AUT-2781). */
+  vendorIds: string[];
 };
 
 type CoverageClient = Pick<
   Prisma.TransactionClient,
-  'inventoryStock' | 'purchaseOrderItem'
+  'inventoryStock' | 'purchaseOrderItem' | 'vendorArticle'
 >;
 type CoverageScope = { tenantId: string; siteId: string; itemIds: string[] };
 
 export function emptyCoverage(): ItemCoverage {
-  return { freeQuantity: ZERO, bins: [], openOrders: [] };
+  return { freeQuantity: ZERO, bins: [], openOrders: [], vendorIds: [] };
 }
 
 async function addFreeStock(
@@ -133,6 +135,52 @@ async function addOpenOrders(
   }
 }
 
+/** The vendor last ordered from at the active site first, then the vendors that list the article. */
+async function addVendorCandidates(
+  prisma: CoverageClient,
+  scope: CoverageScope,
+  result: Map<string, ItemCoverage>,
+): Promise<void> {
+  const lastOrdered = await prisma.purchaseOrderItem.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      catalog_item_id: { in: scope.itemIds },
+      purchase_order: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        status: { not: PurchaseOrderStatus.CANCELLED },
+      },
+    },
+    select: {
+      catalog_item_id: true,
+      purchase_order: { select: { vendor_id: true } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    distinct: ['catalog_item_id'],
+  });
+  const listed = await prisma.vendorArticle.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      catalog_item_id: { in: scope.itemIds },
+    },
+    select: { catalog_item_id: true, vendor_id: true },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+  });
+  const candidates = [
+    ...lastOrdered.map((item) => ({
+      catalog_item_id: item.catalog_item_id,
+      vendor_id: item.purchase_order.vendor_id,
+    })),
+    ...listed,
+  ];
+  for (const { catalog_item_id, vendor_id } of candidates) {
+    const entry = result.get(catalog_item_id);
+    if (entry && !entry.vendorIds.includes(vendor_id)) {
+      entry.vendorIds.push(vendor_id);
+    }
+  }
+}
+
 /**
  * Free stock and open order quantities per catalog item, always inside the tenant and the active site.
  * Display data of the shortage queue: it never changes a reservation or an order by itself.
@@ -148,5 +196,6 @@ export async function loadItemCoverage(
   if (scope.itemIds.length === 0) return result;
   await addFreeStock(prisma, atpService, scope, result);
   await addOpenOrders(prisma, scope, result);
+  await addVendorCandidates(prisma, scope, result);
   return result;
 }

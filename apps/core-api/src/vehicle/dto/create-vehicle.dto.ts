@@ -13,9 +13,9 @@ import {
   VehicleMaxLength,
   VehiclePlate,
 } from './vehicle-text-limits.js';
-import { VehicleRegulatoryFieldsDto } from './vehicle-regulatory-fields.dto.js';
+import { VehicleMasterDataFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
-export class CreateVehicleDto extends VehicleRegulatoryFieldsDto {
+export class CreateVehicleDto extends VehicleMasterDataFieldsDto {
   @ApiProperty()
   @TrimText()
   @IsString()
@@ -30,9 +30,12 @@ export class CreateVehicleDto extends VehicleRegulatoryFieldsDto {
   @VehicleMaxLength(VEHICLE_MAKE_MODEL_MAX_LENGTH)
   model!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description: 'Omitted when unknown (e.g. booked on the phone).',
+  })
+  @IsOptional()
   @IsInt()
-  year!: number;
+  year?: number;
 
   @NullableVehicleText(VehicleMaxLength(VEHICLE_ENGINE_CODE_MAX_LENGTH))
   engine_code?: string | null;

@@ -123,17 +123,50 @@ function trackVehicleExternalGroup(
   }
 }
 
+/** Standard times of one code and model are planned together: they can overlap. */
+function trackLaborStandardTimeGroup(
+  groups: Map<string, number[]>,
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  rowNo: number,
+) {
+  const code = cell(record, mapping, 'code').trim().toLowerCase();
+  const model = cell(record, mapping, 'model').trim().toLowerCase();
+  if (code && model) {
+    trackKey(groups, `time:${code}|${model}`, rowNo);
+  }
+}
+
+/** Orders of one vehicle, tasks of one order and lines of one task are checked against each other. */
+function trackOpenOrderGroup(
+  groups: Map<string, number[]>,
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  rowNo: number,
+) {
+  // The planner limits the lines of an order itself, over all its tasks.
+  if (mapping.task_external_id) return;
+  const parent =
+    cell(record, mapping, 'order_external_id') ||
+    cell(record, mapping, 'vehicle_external_id');
+  if (parent) {
+    trackKey(groups, `parent:${parent}`, rowNo);
+  }
+}
+
 const PARSED_ROW_TRACKERS: Partial<Record<ImportEntityType, ParsedRowTracker>> =
   {
     [ImportEntityType.CUSTOMER]: trackCustomerEmailGroup,
     [ImportEntityType.VEHICLE]: trackVehicleVinGroup,
     [ImportEntityType.LABOR_OPERATION]: trackLaborCodeGroup,
+    [ImportEntityType.LABOR_STANDARD_TIME]: trackLaborStandardTimeGroup,
     [ImportEntityType.SUPPLIER_PRICE_LIST]: trackSupplierArticleGroup,
     [ImportEntityType.PART]: trackPartGroup,
     [ImportEntityType.VEHICLE_PARTY]: trackVehicleExternalGroup,
     [ImportEntityType.VEHICLE_DUE_DATE]: trackVehicleExternalGroup,
     [ImportEntityType.VEHICLE_NOTICE]: trackVehicleExternalGroup,
     [ImportEntityType.TYRE_SET]: trackVehicleExternalGroup,
+    [ImportEntityType.OPEN_WORKSHOP_ORDER]: trackOpenOrderGroup,
   };
 
 function trackParsedCsvRowEntity(

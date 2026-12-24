@@ -1,5 +1,6 @@
 import { InvoiceStatus, PaymentStatus, Prisma } from '@prisma/client';
 import {
+  assertNoCustomerErasureBlockers,
   collectCustomerErasureBlockers,
   type ErasureBlockerPrismaClient,
 } from './customer-erasure-blockers.js';
@@ -13,6 +14,8 @@ function createMockClient(
     salesOrders: unknown[];
     vehicleSales: unknown[];
     warrantyClaims: unknown[];
+    tyreSets: unknown[];
+    loanerBookings: unknown[];
   }> = {},
 ): ErasureBlockerPrismaClient {
   return {
@@ -36,6 +39,12 @@ function createMockClient(
     },
     warrantyClaim: {
       findMany: jest.fn().mockResolvedValue(overrides.warrantyClaims ?? []),
+    },
+    tyreSet: {
+      findMany: jest.fn().mockResolvedValue(overrides.tyreSets ?? []),
+    },
+    loanerBooking: {
+      findMany: jest.fn().mockResolvedValue(overrides.loanerBookings ?? []),
     },
   } as unknown as ErasureBlockerPrismaClient;
 }
@@ -354,5 +363,86 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     expect(JSON.stringify(salesCalls)).toContain(
       '"status":"COMPLETED","invoice":null',
     );
+  });
+});
+
+describe('erasure blockers with stored tyre sets and loaners (AUT-2819, AUT-4169, AUT-3987)', () => {
+  const tyreSet = {
+    id: 'set-1',
+    number: 'TS-000001',
+    site_id: 'site-1',
+    site: { name: 'Zentrale' },
+  };
+  const loaner = (status: 'HANDED_OVER' | 'RESERVED') => ({
+    id: `loan-${status}`,
+    status,
+    planned_from: new Date('2026-12-01T08:00:00.000Z'),
+    loaner_vehicle: {
+      display_name: 'Pool Octavia',
+      vehicle: { plate: 'W-LEIH1' },
+    },
+  });
+  const order = { id: 'wo-1', order_number: 'WO-2026-0062' };
+  const refusal = (client: ErasureBlockerPrismaClient) =>
+    assertNoCustomerErasureBlockers(client, 'tenant-1', 'cust-1');
+
+  it('lists orders, stored sets with their page and loaners out together', async () => {
+    const summary = await collectCustomerErasureBlockers(
+      createMockClient({
+        workshopOrders: [order],
+        tyreSets: [tyreSet],
+        loanerBookings: [loaner('HANDED_OVER'), loaner('RESERVED')],
+      }),
+      'tenant-1',
+      'cust-1',
+    );
+
+    expect(summary.countsByCategory).toEqual({
+      OPEN_WORKSHOP_ORDER: 1,
+      STORED_TYRE_SET: 1,
+      LOANER_OUT: 1,
+    });
+    expect(
+      summary.items.find((item) => item.category === 'STORED_TYRE_SET'),
+    ).toMatchObject({
+      reference: 'TS-000001',
+      tyreSet: {
+        href: '/workshop/tyre-storage/set-1',
+        siteName: 'Zentrale',
+      },
+    });
+  });
+
+  it.each([
+    [
+      'only tyre sets: names them',
+      { tyreSets: [tyreSet] },
+      { code: 'CUSTOMER_ERASE_TYRE_SETS_STORED', numbers: 'TS-000001' },
+    ],
+    [
+      'only a loaner: names it',
+      { loanerBookings: [loaner('HANDED_OVER')] },
+      { code: 'CUSTOMER_ERASE_LOANER_OUT', plates: 'W-LEIH1' },
+    ],
+    [
+      'an order and a tyre set: one refusal that counts both',
+      { workshopOrders: [order], tyreSets: [tyreSet] },
+      { code: 'CUSTOMER_ERASURE_BLOCKED', count: 2 },
+    ],
+    [
+      'a tyre set and a loaner: one refusal that counts both',
+      { tyreSets: [tyreSet], loanerBookings: [loaner('HANDED_OVER')] },
+      { code: 'CUSTOMER_ERASURE_BLOCKED', count: 2 },
+    ],
+  ])('refuses with %s', async (_name, rows, response) => {
+    await expect(refusal(createMockClient(rows))).rejects.toMatchObject({
+      response,
+    });
+  });
+
+  it('does not refuse for a mere reservation, which only needs a confirmation', async () => {
+    await expect(
+      refusal(createMockClient({ loanerBookings: [loaner('RESERVED')] })),
+    ).resolves.toBeUndefined();
   });
 });

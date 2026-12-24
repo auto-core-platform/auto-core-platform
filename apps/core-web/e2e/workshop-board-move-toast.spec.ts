@@ -123,8 +123,8 @@ test.describe('AUT-2462: workshop board move toast names the target', () => {
     await moved.getByRole('button', { name: 'Rückgängig' }).click()
 
     await expect.poll(() => patches).toEqual([
-      { orderId: 'o1', mechanicId: MECHANIC_ID },
-      { orderId: 'o1', mechanicId: null },
+      { orderId: 'o1', mechanicId: MECHANIC_ID, expectedMechanicId: null },
+      { orderId: 'o1', mechanicId: null, expectedMechanicId: MECHANIC_ID },
     ])
     await expect(page.getByTestId('board-column-unassigned').getByTestId('workshop-order-card-o1')).toBeVisible()
     await expect(page.getByTestId(`board-column-${MECHANIC_ID}`).getByTestId('workshop-order-card-o1')).toHaveCount(0)

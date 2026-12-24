@@ -21,6 +21,7 @@ import {
   type CustomerActivityItem,
   type CustomerActivityType,
 } from '@/api/customers'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { statusClassMap } from '@/components/status/status-class-map'
@@ -39,6 +40,7 @@ import {
   toggleActivityChip,
 } from './customer-activity-model'
 import { AUDIT_FIELD_LABEL_KEYS, auditChangedFieldNames, hasVisibleChange } from './customer-activity-fields'
+import { creditNoteStatusLabel } from '@/pages/finance/credit-note-status-label'
 
 const ACTIVITY_TYPE_KEYS = {
   workshop_order: 'activity.types.workshop_order',
@@ -77,13 +79,15 @@ const TYPE_ICONS: Record<CustomerActivityType, typeof Wrench> = {
   audit: History,
 }
 
-function ActivityStatusBadge({ status }: { status: unknown }) {
+function ActivityStatusBadge({ type, status }: { type: CustomerActivityItem['type']; status: unknown }) {
+  const { t } = useTranslation('finance')
   useTranslation('enums')
   if (typeof status !== 'string' || status.length === 0) {
     return null
   }
-  if (Object.hasOwn(statusClassMap, status)) {
-    return <StatusBadge status={status} />
+  const creditLabel = type === 'credit_note' ? creditNoteStatusLabel(t, status) : undefined
+  if (creditLabel !== undefined || Object.hasOwn(statusClassMap, status)) {
+    return <StatusBadge status={status} label={creditLabel} />
   }
   return <Badge variant='outline'>{formatStatusLabel(status)}</Badge>
 }
@@ -170,7 +174,7 @@ function ActivityTimelineRow({ item }: { item: CustomerActivityItem }) {
             <time dateTime={item.occurred_at} className='text-xs text-muted-foreground tabular-nums'>
               {formatDateTime(item.occurred_at)}
             </time>
-            <ActivityStatusBadge status={item.summary.status} />
+            <ActivityStatusBadge type={item.type} status={item.summary.status} />
           </div>
           {item.ref_link ? (
             <Link
@@ -286,6 +290,37 @@ function ActivityTimelineBody({
   )
 }
 
+/** Below `lg` the contact card and notes follow this list (AUT-2837), so loading on scroll would keep pushing them away. */
+const CONTENT_FOLLOWS_LIST_BELOW = 1024
+
+/** Loads the next page when the end of the list scrolls into view; below `lg` only the "load more" button does. */
+function useAutoLoadMore({
+  hasNextPage,
+  isFetchingNextPage,
+  fetchNextPage,
+}: {
+  hasNextPage: boolean | undefined
+  isFetchingNextPage: boolean
+  fetchNextPage: () => unknown
+}) {
+  const contentFollows = useIsBelowWidth(CONTENT_FOLLOWS_LIST_BELOW)
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const node = sentinelRef.current
+    if (contentFollows || !node || !hasNextPage || isFetchingNextPage || typeof IntersectionObserver === 'undefined') {
+      return
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        void fetchNextPage()
+      }
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [contentFollows, fetchNextPage, hasNextPage, isFetchingNextPage])
+  return sentinelRef
+}
+
 export function CustomerActivityTimeline({ customerId }: { customerId: string }) {
   const { t } = useTranslation('customers')
   const access = useAccess()
@@ -304,20 +339,7 @@ export function CustomerActivityTimeline({ customerId }: { customerId: string })
     fetchNextPage,
   } = useCustomerActivity(customerId, selectedTypes)
 
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const node = sentinelRef.current
-    if (!node || !hasNextPage || isFetchingNextPage || typeof IntersectionObserver === 'undefined') {
-      return
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting) {
-        void fetchNextPage()
-      }
-    })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+  const sentinelRef = useAutoLoadMore({ hasNextPage, isFetchingNextPage, fetchNextPage })
 
   const updateTypes = (nextTypes: CustomerActivityType[]) => {
     const next = new URLSearchParams(searchParams)

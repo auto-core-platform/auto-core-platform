@@ -86,7 +86,8 @@
         "master": "Stammdaten",
         "schedule": "Arbeitszeit",
         "leave": "Urlaub",
-        "evidence": "Nachweise"
+        "evidence": "Nachweise",
+        "productivity": "Produktiv"
       },
       "unsaved": "Ungespeichert",
       "saveMaster": "Stammdaten speichern",
@@ -98,7 +99,17 @@
       "negativeCancel": "Abbrechen",
       "negativeConfirm": "Trotzdem speichern",
       "keepEditing": "Weiter bearbeiten",
-      "discard": "Verwerfen"
+      "discard": "Verwerfen",
+      "entitlementFull": "Voller Anspruch {{year}} (Eintritt {{date}})",
+      "serviceFrom": "Dienstzeit für Urlaub ab",
+      "serviceFromSave": "Dienstzeit speichern",
+      "serviceFromSaved": "Dienstzeit gespeichert",
+      "serviceFromFailed": "Dienstzeit nicht gespeichert",
+      "raiseAllowance": "Anspruch auf {{days}} Tage erhöhen",
+      "raiseSaved": "Urlaubsanspruch erhöht",
+      "raiseFailed": "Anspruch nicht erhöht",
+      "raiseHintLabel": "Info zu 25 Dienstjahren",
+      "raiseHint": "Ab 25 Dienstjahren stehen 36 statt 30 Werktage zu (§ 2 UrlG). Vordienstzeiten im Feld „Dienstzeit für Urlaub ab“ eintragen."
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
@@ -181,6 +192,24 @@
       "inactive": "Es gibt bereits einen inaktiven Mitarbeiter „{{name}}“.",
       "open": "Öffnen",
       "reactivate": "Reaktivieren"
+    },
+    "productivity": {
+      "current": "Heute produktiv: {{percent}} %",
+      "hintLabel": "Hinweis zum Produktivanteil",
+      "shareHint": "Nur der produktive Anteil zählt als verfügbare Werkstattzeit. Vorbelegt: Mechaniker 100 %, Lehrling 50 %, sonst 0 %.",
+      "percent": "Anteil (%)",
+      "effectiveFrom": "Gültig ab",
+      "save": "Anteil speichern",
+      "saved": "Produktivanteil gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "loading": "Lädt …",
+      "loadFailed": "Produktivanteil nicht geladen",
+      "noHistory": "Noch keine Änderung erfasst.",
+      "fromStart": "Von Beginn",
+      "from": "Ab {{date}}",
+      "reasonPercent": "Anteil von 0 bis 100 eingeben",
+      "reasonDate": "Gültig-ab-Datum wählen",
+      "reasonUnchanged": "Noch nichts geändert"
     }
   },
   "clock": {
@@ -263,18 +292,27 @@
         "to": "Gehen",
         "submit": "Nachtragen",
         "success": "Schicht nachgetragen",
+        "nextDay": "+1 Tag ({{date}})",
+        "duration": "Dauer {{duration}} h",
         "blocker": {
           "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
           "order": "Gehen muss nach Kommen liegen.",
-          "future": "Gehen liegt in der Zukunft."
-        }
+          "future": "Gehen liegt in der Zukunft.",
+          "breakPair": "Pause von und bis ausfüllen.",
+          "breakRange": "Pause muss innerhalb der Schicht liegen."
+        },
+        "breakFrom": "Pause von",
+        "breakTo": "Pause bis"
       },
       "titleFor": "{{title}} – {{name}}",
       "original": "Original: {{entry}}, {{date}}, {{source}}",
       "blocked": {
         "time": "Uhrzeit fehlt",
-        "future": "Zeitpunkt liegt in der Zukunft"
-      }
+        "future": "Zeitpunkt liegt in der Zukunft",
+        "order": "Bis muss nach Von liegen"
+      },
+      "from": "Von",
+      "to": "Bis"
     },
     "addEntry": "Nachtragen",
     "correctEntry": "Korrigieren",
@@ -282,13 +320,20 @@
     "actions": "Aktionen",
     "voided": "Storniert",
     "correctionOf": "Korrektur",
-    "autoClosedReview": "Automatisch beendet – bitte prüfen",
     "correctionsHint": "Korrekturen werden als neue Einträge mit Bezug gespeichert. Originale bleiben im Verlauf sichtbar.",
     "correctionsHintLabel": "Hinweis zu Korrekturen",
     "review": {
-      "title": "Automatisch beendete Schichten ({{count}})",
+      "title": "Schichten zum Prüfen ({{count}})",
       "open": "Prüfen",
-      "none": "Keine automatisch beendeten Schichten zu prüfen."
+      "confirm": "Stimmt so",
+      "confirmed": "Schicht bestätigt",
+      "confirmFailed": "Bestätigen fehlgeschlagen",
+      "reason": {
+        "auto": "Automatisch beendet",
+        "long": "Lange Schicht ({{hours}} h)",
+        "longUnknown": "Lange Schicht",
+        "open": "Schicht prüfen"
+      }
     },
     "team": {
       "overview": "Team-Übersicht",
@@ -309,7 +354,6 @@
         "PAUSED": "Pause",
         "AT_DOCTOR": "Beim Arzt",
         "CLOCKED_OUT": "Gegangen",
-        "ON_LEAVE": "Urlaub",
         "NOT_PUNCHED": "Nicht gestempelt"
       }
     },
@@ -319,39 +363,175 @@
       "pause": "Pause",
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
-      "breakMissing": "Keine Pause nach 6 h erfasst.",
-      "leaveConflict": "Urlaub + Arbeit an diesem Tag.",
-      "unavailable": "Tagessummen nicht verfügbar."
+      "breakMissing": "Pause zu kurz: {{pause}} von {{limit}} h",
+      "leaveConflict": "Abwesenheit + Arbeit an diesem Tag.",
+      "unavailable": "Tagessummen nicht verfügbar.",
+      "addBreak": "Pause nachtragen"
     },
     "view": {
       "label": "Ansicht",
       "day": "Tag",
-      "month": "Monat"
+      "month": "Monat",
+      "rules": "Grenzwerte"
     },
     "month": {
       "title": "Monatsauswertung",
       "hintLabel": "Hinweis zur Monatsauswertung",
-      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. Der CSV-Export enthält jeden Tag je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt.",
-      "export": "CSV exportieren",
+      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Ein Klick auf den Namen zeigt alle Tage, ein Klick auf einen Tag öffnet ihn zur Korrektur. „CSV je Tag“ enthält jeden Kalendertag und jede Schicht je Mitarbeiter, „CSV Summen“ die Monatssummen. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. ACP berechnet keine Zuschläge. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
+      "infoReadOnly": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Ein Klick auf den Namen zeigt alle Tage. „CSV je Tag“ enthält jeden Kalendertag und jede Schicht je Mitarbeiter, „CSV Summen“ die Monatssummen. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. ACP berechnet keine Zuschläge. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
+      "export": "CSV je Tag",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",
+      "shortBreakDays": "Pause zu kurz",
       "autoClosed": "Auto-beendet",
       "corrections": "Korrekturen",
       "csv": {
-        "in": "Kommen",
-        "out": "Gehen",
-        "status": "Status",
-        "total": "Summe",
+        "personnelNumber": "Personalnummer",
+        "name": "Name",
+        "date": "Datum",
+        "weekday": "Wochentag",
+        "in": "Beginn",
+        "out": "Ende",
+        "pause": "Pause (h)",
+        "work": "Arbeit (h)",
+        "absenceType": "Abwesenheitsart",
+        "absenceHours": "Abwesenheit (h)",
+        "holiday": "Feiertag",
+        "sunday": "Sonntag",
+        "night": "Stunden 20–6 Uhr",
+        "hint": "Hinweis",
+        "yes": "ja",
+        "no": "nein",
+        "sundayHours": "Sonntagsstunden",
+        "holidayHours": "Feiertagsstunden",
+        "absenceTypeHours": "{{type}} (h)",
+        "incompleteDays": "Unvollständige Tage",
+        "shortBreakDays": "Pause zu kurz (Tage)",
+        "running": "läuft noch",
         "incomplete": "Unvollständig"
       },
-      "unknownEmployee": "Ehemaliger Mitarbeiter"
+      "days": {
+        "label": "Tage von {{name}}",
+        "empty": "Keine Einträge in diesem Monat",
+        "in": "Kommen",
+        "out": "Gehen"
+      },
+      "unknownEmployee": "Ehemaliger Mitarbeiter",
+      "exportTotals": "CSV Summen",
+      "absences": "Abwesenheit",
+      "night": "20–6 Uhr",
+      "hints": "Hinweise",
+      "hint": {
+        "absenceAndWork": "{{type}} und Arbeit am selben Tag",
+        "holidayWork": "Arbeit am Feiertag",
+        "noBooking": "Keine Buchung",
+        "incomplete": "Unvollständig"
+      }
     },
-    "addShift": "Schicht nachtragen"
+    "addShift": "Schicht nachtragen",
+    "hints": {
+      "title": "Hinweise",
+      "none": "Keine Hinweise in diesem Monat.",
+      "unavailable": "Hinweise nicht verfügbar.",
+      "line": "Hinweis: {{label}} {{actual}}, Grenzwert {{limit}}",
+      "kind": {
+        "DAILY_WORK": "Arbeit am Tag",
+        "WEEKLY_WORK": "Arbeit in der Woche",
+        "AVERAGE_WORK": "Schnitt ({{weeks}} Wochen)",
+        "REST": "Ruhezeit",
+        "BREAK": "Pause"
+      },
+      "week": "Woche ab {{date}}: {{duration}}",
+      "average": "Schnitt {{weeks}} Wochen: {{duration}}"
+    },
+    "rules": {
+      "title": "Grenzwerte Arbeitszeit",
+      "hintLabel": "Hinweis zu den Grenzwerten",
+      "info": "ACP zeigt nur Hinweise und sperrt nie. Die Werte sind nach Land vorbelegt und nicht rechtlich geprüft; Abweichungen laut Kollektiv- oder Tarifvertrag stellen Sie hier ein. Leeres Feld = wird nicht geprüft.",
+      "profile": {
+        "adult": "Erwachsene",
+        "youth": "Jugendliche (unter 18)"
+      },
+      "field": {
+        "dailyMaxMinutes": "Arbeit am Tag (h)",
+        "weeklyMaxMinutes": "Arbeit in der Woche (h)",
+        "averageMaxMinutes": "Wochenschnitt (h)",
+        "averageWeeks": "Schnitt über (Wochen)",
+        "restMinMinutes": "Ruhezeit (h)",
+        "breakAfterMinutes": "Pause ab über (h)",
+        "breakMinMinutes": "Pause (min)",
+        "longBreakAfterMinutes": "Lange Pause ab über (h)",
+        "longBreakMinMinutes": "Lange Pause (min)"
+      },
+      "useDefaults": "Vorgaben einsetzen",
+      "youthUntil": "Jugendlich bis (18. Geburtstag)",
+      "save": "Speichern",
+      "saved": "Grenzwerte gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "loadFailed": "Grenzwerte nicht verfügbar",
+      "invalid": "Ungültigen Wert korrigieren."
+    },
+    "myTimes": {
+      "title": "Meine Zeiten",
+      "days": "Meine Tage",
+      "total": "Monatssumme",
+      "empty": "Keine Zeiten in diesem Monat.",
+      "hintLabel": "Hinweis zu meinen Zeiten",
+      "info": "Nur zum Ansehen. Korrekturen bei der Stempeluhr beantragen."
+    },
+    "request": {
+      "open": "Korrektur beantragen",
+      "entry": "Stempelung",
+      "missing": "Fehlt (nicht gestempelt)",
+      "time": "Richtige Uhrzeit",
+      "from": "Von",
+      "until": "Bis",
+      "submit": "Antrag senden",
+      "sent": "Antrag gesendet",
+      "failed": "Antrag nicht gesendet",
+      "mine": "Meine Anträge",
+      "status": {
+        "PENDING": "Offen",
+        "APPROVED": "Übernommen",
+        "REJECTED": "Abgelehnt"
+      },
+      "blocked": {
+        "time": "Uhrzeit fehlt",
+        "endTime": "Ende fehlt",
+        "endOrder": "Ende muss nach dem Beginn liegen",
+        "future": "Uhrzeit liegt in der Zukunft",
+        "reason": "Grund fehlt"
+      },
+      "reviewTitle": "Korrekturanträge ({{count}})",
+      "approve": "Übernehmen",
+      "reject": "Ablehnen",
+      "rejectTitle": "Antrag ablehnen?",
+      "rejectReason": "Grund",
+      "approved": "Korrektur übernommen",
+      "rejected": "Antrag abgelehnt",
+      "decideFailed": "Entscheidung nicht gespeichert"
+    },
+    "change": {
+      "ownTitle": "Geänderte Zeiten",
+      "previous": "vorher {{value}}",
+      "reason": "Grund: {{reason}}",
+      "by": {
+        "CHANGED": "Geändert von {{name}}, {{at}}",
+        "CANCELLED": "Storniert von {{name}}, {{at}}",
+        "ADDED": "Erfasst von {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Geändert, {{at}}",
+        "CANCELLED": "Storniert, {{at}}",
+        "ADDED": "Erfasst, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Kommen",
     "clockInInactive": "Inaktiv: Kommen gesperrt",
     "clockInOnLeave": "Urlaub gebucht: Kommen nicht möglich.",
+    "noPunchPermission": "Stempeln ist für Ihre Rolle gesperrt",
     "pause": "Pause",
     "doctor": "Arzt",
     "clockOut": "Gehen",
@@ -521,7 +701,10 @@
       "days_one": "{{count}} Arbeitstag",
       "days_other": "{{count}} Arbeitstage",
       "hoursMinutes": "{{hours}} h {{minutes}} min",
-      "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
+      "rest": "Rest {{year}}: {{before}} → {{after}} Tage",
+      "accrued": "Erst {{days}} Tage erworben – Buchung möglich",
+      "accruedHintLabel": "Info zum erworbenen Urlaub",
+      "accruedHint": "In den ersten 6 Monaten entsteht der Urlaubsanspruch erst nach und nach."
     },
     "grid": {
       "employee": "Mitarbeiter",

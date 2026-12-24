@@ -6,7 +6,7 @@ import {
 } from './stock-transfer-serializer.js';
 
 function buildTransfer(
-  catalogItem: { sku: string; name: string } | undefined,
+  catalogItem: { sku: string; name: string; unit?: string } | undefined,
 ): StockTransferWithSitesAndLines {
   return {
     id: 'transfer-1',
@@ -42,6 +42,11 @@ function buildTransfer(
         shipped_qty: new Prisma.Decimal('0'),
         received_qty: new Prisma.Decimal('0'),
         returned_qty: new Prisma.Decimal('0'),
+        missing_qty: new Prisma.Decimal('0'),
+        lost_qty: new Prisma.Decimal('0'),
+        returning_qty: new Prisma.Decimal('0'),
+        blocked_qty: new Prisma.Decimal('0'),
+        wrong_item_note: null,
       },
     ],
   };
@@ -59,6 +64,19 @@ describe('serializeStockTransfer part labels (AUT-1679)', () => {
       sku: 'OF-1043-VOL',
       name: 'Oil Filter',
     });
+  });
+
+  it('AUT-3541: serializes the unit of the part, null when it is not loaded', () => {
+    const options = { includeSourceBin: true };
+    const withUnit = serializeStockTransfer(
+      buildTransfer({ sku: 'OL-1', name: 'Oil', unit: 'l' }),
+      options,
+    );
+
+    expect(withUnit.lines[0].unit).toBe('l');
+    expect(
+      serializeStockTransfer(buildTransfer(undefined), options).lines[0].unit,
+    ).toBeNull();
   });
 
   it('falls back to null when the catalog item is not loaded', () => {

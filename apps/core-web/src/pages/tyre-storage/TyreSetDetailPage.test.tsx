@@ -37,6 +37,13 @@ vi.mock('@/api/tyre-storage', () => ({
 }))
 vi.mock('@/features/tyre-storage/receipt/use-tyre-receipt-enabled', () => ({ useTyreReceiptEnabled: () => false }))
 vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => state.qrEnabled }))
+vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ user: { displayName: 'Sara Berater' } }) }))
+vi.mock('@/api/tyre-disposal', () => ({
+  useTyreDisposal: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+  useDisposeTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUploadTyreSetDocument: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTyreDisposalStep: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('@/api/tyre-measurements', () => ({ useTyreSetMediaList: () => ({ data: state.photos }) }))
 vi.mock('@/api/locations', () => ({ useLocations }))
 vi.mock('@/api/workshop', async (importOriginal) => {
@@ -60,6 +67,13 @@ beforeEach(() => {
     label: 'Winter', season: 'WINTER', tyreCount: 4, rimType: 'NONE', status: 'IN_STORAGE', dotCodes: [], events: [],
   }
 })
+
+const MORE = deInventory.tyreStorage.disposal.more
+/** Radix opens its menu on the keyboard in jsdom; "Entsorgen" lives behind "Mehr" (AUT-4168). */
+async function openMoreMenu() {
+  fireEvent.keyDown(await screen.findByRole('button', { name: MORE }), { key: 'Enter' })
+  return screen.findByRole('menuitem', { name: deInventory.actions.dispose })
+}
 
 function UrlState() {
   const location = useLocation()
@@ -179,7 +193,7 @@ describe('TyreSetDetailPage', () => {
     expect(card.getByText('2423 · 30 Monate')).toBeVisible()
     expect(card.getByText('1012 · 150 Monate')).toBeVisible()
     expect(card.getAllByText('Austausch empfohlen')).toHaveLength(1)
-    expect(card.getByText('Stahl')).toBeVisible()
+    expect(card.getByText('Stahlfelge')).toBeVisible()
     expect(card.getByText('Profil knapp, Erneuerung empfehlen')).toBeVisible()
     expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')
     expect(card.getByText(/Vorne rechts: 3,2 mm/)).toHaveAttribute('data-tread-status', 'RECOMMENDED')
@@ -344,11 +358,21 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByLabelText('Current URL')).toHaveTextContent('?tab=history')
   })
 
-  it.each(['TECH', null] as const)('hides ordinary hotel write actions for %s', async (role) => {
+  it('offers TECH Auslagern and Umlagern but neither edit nor Entsorgen (AUT-4182)', async () => {
+    state.role = 'TECH'
+    renderPage()
+    expect(await screen.findByRole('button', { name: deInventory.actions.checkOut })).toBeVisible()
+    expect(screen.getByRole('button', { name: deInventory.actions.move })).toBeVisible()
+    for (const label of [deInventory.actions.edit, deInventory.actions.dispose]) {
+      expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each([null] as const)('hides ordinary hotel write actions for %s', async (role) => {
     state.role = role
     renderPage()
     await screen.findByRole('heading', { name: 'Winter' })
-    for (const label of [deInventory.actions.edit, deInventory.actions.checkOut, deInventory.actions.move, deInventory.actions.dispose]) {
+    for (const label of [deInventory.actions.edit, deInventory.actions.checkOut, deInventory.actions.move, MORE]) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument()
     }
   })
@@ -360,19 +384,22 @@ describe('TyreSetDetailPage', () => {
     expect(useLocations).not.toHaveBeenCalled()
   })
 
-  it('hides check-in for TECH', async () => {
+  it('opens the plain Einlagern dialog for TECH, without a workshop order field (AUT-4182)', async () => {
     state.role = 'TECH'
     state.tyreSet.status = 'ON_VEHICLE'
     renderPage()
-    await screen.findByRole('heading', { name: 'Winter' })
-    expect(screen.queryByRole('button', { name: deInventory.actions.checkIn })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: deInventory.actions.checkIn }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(deInventory.tyreStorage.actionDialog.bin)).toBeVisible()
+    expect(within(dialog).queryByText(deInventory.tyreStorage.actionDialog.workshopOrderId)).not.toBeInTheDocument()
+    expect(useLocations).toHaveBeenCalledWith({ enabled: true, tyreRacks: true })
   })
 
   it('allows inspection of a disposed set with a vehicle but no storage movements', async () => {
     state.tyreSet.status = 'DISPOSED'
     renderPage('?action=recordTyreMeasurement&tab=history')
     expect(await screen.findByRole('dialog')).toBeVisible()
-    for (const label of [deInventory.actions.checkIn, deInventory.actions.checkOut, deInventory.actions.move, deInventory.actions.dispose]) {
+    for (const label of [deInventory.actions.checkIn, deInventory.actions.checkOut, deInventory.actions.move, MORE]) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument()
     }
   })
@@ -381,14 +408,13 @@ describe('TyreSetDetailPage', () => {
     state.tyreSet.locationId = null
     renderPage()
     expect(await screen.findByRole('button', { name: deInventory.actions.checkOut })).toBeVisible()
-    expect(screen.getByRole('button', { name: deInventory.actions.dispose })).toBeVisible()
     expect(screen.queryByRole('button', { name: deInventory.actions.move })).not.toBeInTheDocument()
+    expect(await openMoreMenu()).toBeVisible()
   })
 
   it.each([
     ['IN_STORAGE', deInventory.actions.checkOut, deInventory.tyreStorage.actionDialog.checkOut],
     ['IN_STORAGE', deInventory.actions.move, deInventory.tyreStorage.actionDialog.move],
-    ['IN_STORAGE', deInventory.actions.dispose, deInventory.tyreStorage.actionDialog.dispose],
     ['ON_VEHICLE', deInventory.actions.checkIn, deInventory.tyreStorage.actionDialog.checkIn],
     ['NEW', deInventory.actions.checkIn, deInventory.tyreStorage.actionDialog.checkIn],
   ] as const)('opens the matching dialog for %s action %s', async (status, label, title) => {
@@ -399,13 +425,24 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByLabelText('Current URL')).toHaveTextContent('?tab=history')
   })
 
+  it('keeps disposal behind "Mehr" and opens a dialog that names set and customer (AUT-4168)', async () => {
+    state.tyreSet.customerName = 'Markus Gruber'
+    renderPage('?tab=history')
+    await screen.findByRole('heading', { name: 'Winter' })
+    expect(screen.queryByRole('button', { name: deInventory.actions.dispose })).not.toBeInTheDocument()
+    fireEvent.click(await openMoreMenu())
+    const dialog = await screen.findByRole('dialog', { name: deInventory.tyreStorage.disposal.title })
+    expect(dialog).toHaveTextContent('Winter · TS-000042 · Markus Gruber')
+    expect(screen.getByLabelText('Current URL')).toHaveTextContent('?tab=history')
+  })
+
   it.each(['OWNER', 'ADMIN', 'SALES'] as const)('keeps existing write actions for %s', async (role) => {
     state.role = role
     renderPage()
     expect(await screen.findByRole('button', { name: deInventory.actions.edit })).toBeVisible()
     expect(screen.getByRole('button', { name: deInventory.actions.checkOut })).toBeVisible()
     expect(screen.getByRole('button', { name: deInventory.actions.move })).toBeVisible()
-    expect(screen.getByRole('button', { name: deInventory.actions.dispose })).toBeVisible()
+    expect(screen.getByRole('button', { name: MORE })).toBeVisible()
   })
 
   it.each([null])('blocks palette inspection for unauthorized role %s', async (role) => {
@@ -445,7 +482,7 @@ describe('TyreSetDetailPage', () => {
       </MemoryRouter>,
     )
     await screen.findByRole('heading', { name: 'Winter' })
-    for (const id of ['tyreSet.edit', 'tyreSet.printTag', 'tyreSet.checkOut', 'tyreSet.move', 'tyreSet.dispose']) {
+    for (const id of ['tyreSet.edit', 'tyreSet.printTag', 'tyreSet.checkOut', 'tyreSet.move']) {
       expect(container.querySelector(`[data-action-id="${id}"]`)).toBeInTheDocument()
     }
     await waitFor(() => {
@@ -456,7 +493,7 @@ describe('TyreSetDetailPage', () => {
     })
 
     fireEvent.click(screen.getByTestId('tyre-palette-probe').querySelector('[data-palette-id="tyreSet.dispose"]')!)
-    expect(await screen.findByRole('dialog', { name: deInventory.tyreStorage.actionDialog.dispose })).toBeVisible()
+    expect(await screen.findByRole('dialog', { name: deInventory.tyreStorage.disposal.title })).toBeVisible()
   })
 
   it('omits hotel write actions from Cmd+K for TECH (AUT-706)', async () => {
@@ -534,14 +571,14 @@ describe('TyreSetDetailPage', () => {
 describe('TyreSetDetailPage label QR (AUT-1136)', () => {
   it('prints the QR and the 8-character code only with the flag on', () => {
     state.qrEnabled = true
-    const { container, unmount } = renderPage()
-    expect(container.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
+    const { unmount } = renderPage()
+    expect(document.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
     expect(screen.getAllByTestId('tyre-label-code')[0]).toHaveTextContent('SET1')
     unmount()
 
     state.qrEnabled = false
-    const off = renderPage()
-    expect(off.container.querySelector('.tyre-set-print-tag svg')).toBeNull()
+    renderPage()
+    expect(document.querySelector('.tyre-set-print-tag svg')).toBeNull()
     expect(screen.queryByTestId('tyre-label-code')).not.toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,8 @@ import type {
   AccountingExportBlockerCode,
   AccountingExportDocumentKind,
   AccountingExportReadinessResponse,
+  AccountingExportStatusFilter,
+  AccountingExportReadinessStatus,
 } from '@/api/useAccountingExportReadiness'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -19,6 +21,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { formatCurrency, formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCanOpenExportProfile, useWhatToDoTexts } from './accounting-export-readiness-actions'
+import { ReadinessLockActions } from './accounting-export-readiness-lock'
 
 const ALL_FILTER_VALUE = 'all'
 
@@ -29,6 +32,7 @@ export const FILTERABLE_REASON_CODES = (
     'UNSUPPORTED_EXPORT_COUNTRY',
     'EXPORT_PROFILE_COUNTRY_MISMATCH',
     'ACCOUNTING_MAPPING_INCOMPLETE',
+    'ROUNDING_ACCOUNT_MISSING',
     'MISSING_OWNERSHIP_EVIDENCE',
     'CANCELLED_DOCUMENT',
     'INACTIVE_SITE_BLOCKED',
@@ -40,11 +44,14 @@ export const FILTERABLE_REASON_CODES = (
     'PURCHASE_TAX_RATE_UNSUPPORTED',
     'PURCHASE_EXPORT_TAX_KEY_MISSING',
     'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING',
+    'TRADE_IN_ACCOUNT_MISSING',
     'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
-export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT', 'PURCHASE_INVOICE']
+export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'CREDIT_NOTE_REVERSAL', 'STOCK_ADJUSTMENT', 'PURCHASE_INVOICE', 'WRITE_OFF']
+
+export const EXPORT_STATUS_FILTERS: AccountingExportStatusFilter[] = ['NOT_EXPORTED', 'EXPORTED']
 
 type Period = { dateFrom: string; dateTo: string }
 
@@ -96,11 +103,13 @@ export function ReadinessFilters({
   fiscalYearStartMonth,
   reason,
   documentKind,
+  exportStatus,
   periodReversed,
   onEntityChange,
   onPeriodChange,
   onReasonChange,
   onDocumentKindChange,
+  onExportStatusChange,
 }: {
   legalEntities: Array<{ id: string; name: string }>
   legalEntityId: string
@@ -108,18 +117,20 @@ export function ReadinessFilters({
   fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
+  exportStatus: AccountingExportStatusFilter | ''
   periodReversed: boolean
   onEntityChange: (id: string) => void
   onPeriodChange: (patch: Partial<Period>) => void
   onReasonChange: (reason: AccountingExportBlockerCode | '') => void
   onDocumentKindChange: (kind: AccountingExportDocumentKind | '') => void
+  onExportStatusChange: (status: AccountingExportStatusFilter | '') => void
 }) {
   const { t } = useTranslation('finance')
 
   return (
     <>
       <PeriodQuickSelect period={period} fiscalYearStartMonth={fiscalYearStartMonth} onChange={onPeriodChange} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 mb-6">
         <div className="space-y-1.5">
           <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
           <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
@@ -171,8 +182,42 @@ export function ReadinessFilters({
           optionLabel={(kind) => t(`accountingExportReadiness.documentKind.${kind}`)}
           onChange={onDocumentKindChange}
         />
+        <AllOptionSelect
+          id="readiness-export-status"
+          label={t('accountingExportReadiness.exportStatus.label')}
+          allLabel={t('accountingExportReadiness.exportStatus.all')}
+          value={exportStatus}
+          options={EXPORT_STATUS_FILTERS}
+          optionLabel={(status) => t(`accountingExportReadiness.exportStatus.${status}`)}
+          onChange={onExportStatusChange}
+        />
       </div>
     </>
+  )
+}
+
+type CardFilter = { pressed: boolean; onToggle: () => void }
+
+/** Toggle covering the whole card, so the count and the sum are clickable too. */
+function CardFilterButton({ pressed, onToggle, label, describedBy }: CardFilter & { label: string; describedBy: string }) {
+  return (
+    <button
+      type="button"
+      data-action-exempt="ui-state"
+      aria-label={label}
+      aria-describedby={describedBy}
+      aria-pressed={pressed}
+      onClick={onToggle}
+      className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none"
+    />
+  )
+}
+
+function filterCardClassName(filter: CardFilter | undefined) {
+  if (!filter) return undefined
+  return cn(
+    'relative transition-colors hover:bg-muted/50 has-[button:focus-visible]:ring-2 has-[button:focus-visible]:ring-ring',
+    filter.pressed && 'border-foreground ring-1 ring-foreground',
   )
 }
 
@@ -182,21 +227,28 @@ function SummaryCard({
   tone,
   detail,
   footer,
+  filter,
 }: {
   label: string
   value: string | number | undefined
   tone?: 'positive' | 'negative'
   detail?: string
   footer?: ReactNode
+  /** Makes the whole card a toggle button for the list below. */
+  filter?: CardFilter
 }) {
   const { t } = useTranslation('finance')
+  const valueId = useId()
   return (
-    <Card>
+    <Card className={filterCardClassName(filter)}>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
+        <CardTitle className={cn('text-sm font-medium text-muted-foreground', Boolean(filter) && 'underline underline-offset-4')}>
+          {label}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <p
+          id={valueId}
           className={cn(
             'text-lg font-semibold tabular-nums md:text-2xl',
             tone === 'positive' && 'text-success',
@@ -208,12 +260,25 @@ function SummaryCard({
         {detail ? <p className="text-sm tabular-nums text-muted-foreground">{detail}</p> : null}
         {footer}
       </CardContent>
+      {filter ? <CardFilterButton {...filter} label={label} describedBy={valueId} /> : null}
     </Card>
   )
 }
 
-export function ReadinessSummary({ response }: { response: AccountingExportReadinessResponse | undefined }) {
+export function ReadinessSummary({
+  response,
+  selectedStatus,
+  onStatusToggle,
+}: {
+  response: AccountingExportReadinessResponse | undefined
+  selectedStatus: AccountingExportReadinessStatus | ''
+  onStatusToggle: (status: AccountingExportReadinessStatus | '') => void
+}) {
   const { t } = useTranslation('finance')
+  const statusFilter = (status: AccountingExportReadinessStatus) => ({
+    pressed: selectedStatus === status,
+    onToggle: () => onStatusToggle(selectedStatus === status ? '' : status),
+  })
   const summary = response?.summary
   const lockLabel = response
     ? response.periodClosed
@@ -238,11 +303,13 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
       <SummaryCard
         label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount}
         tone="positive"
+        filter={statusFilter('EXPORTABLE')}
         detail={grossDetail(summary?.exportableGross)}
       />
       <SummaryCard
         label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount}
         tone="negative"
+        filter={statusFilter('BLOCKED')}
         detail={grossDetail(summary?.blockedGross)}
       />
       <SummaryCard
@@ -260,12 +327,7 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
                   </InfoHint>
                 </p>
               )}
-              <Link
-                to={`${APP_ROUTE_PATHS.settings}/finance?legalEntityId=${encodeURIComponent(response.legalEntityId)}`}
-                className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 sm:min-h-0 sm:pointer-coarse:min-h-11"
-              >
-                {t('accountingExportReadiness.lockSettingsLink')}
-              </Link>
+              <ReadinessLockActions legalEntityId={response.legalEntityId} lockDate={response.lockDate} />
             </div>
           ) : null
         }
@@ -373,7 +435,9 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
                 {t('accountingExportReadiness.profileGaps.editProfile')}
               </Link>
             </Button>
-          ) : null}
+          ) : (
+            <p className="shrink-0 text-muted-foreground">{t('accountingExportReadiness.profileOwnerHint')}</p>
+          )}
         </div>
       </AlertDescription>
     </Alert>
@@ -394,7 +458,9 @@ function ProfileCountryMismatchNotice() {
           >
             {t('accountingExportReadiness.profileCountryMismatchLink')}
           </Link>
-        ) : null}
+        ) : (
+          <span className="text-muted-foreground">{t('accountingExportReadiness.profileOwnerHint')}</span>
+        )}
       </AlertDescription>
     </Alert>
   )

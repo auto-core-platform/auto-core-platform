@@ -13,11 +13,13 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { STOCK_TRANSFER_MAX_QTY } from '../stock-transfer-quantity.js';
 
 export class CreateStockTransferLineDto {
   @ApiProperty()
@@ -142,6 +144,18 @@ export class CancelStockTransferDto {
   reason?: string;
 }
 
+export class ShipStockTransferSourceDto {
+  @ApiProperty()
+  @IsUUID()
+  locationId!: string;
+
+  @ApiProperty({ example: 3 })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
+  quantity!: number;
+}
+
 export class ShipStockTransferLineDto {
   @ApiProperty()
   @IsUUID()
@@ -151,6 +165,19 @@ export class ShipStockTransferLineDto {
   @IsOptional()
   @IsUUID()
   sourceLocationId?: string;
+
+  @ApiPropertyOptional({
+    type: [ShipStockTransferSourceDto],
+    description:
+      'Split over several source bins; the quantities add up to the approved quantity. Not together with sourceLocationId.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => ShipStockTransferSourceDto)
+  sources?: ShipStockTransferSourceDto[];
 }
 
 export class ShipStockTransferDto {
@@ -214,6 +241,16 @@ export class ReturnStockTransferLineDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
   returnQty!: number;
+
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description:
+      'WRONG_DELIVERY: part number or free text of the part found instead',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  wrongItemNote?: string;
 }
 
 export class ReturnStockTransferDto {
@@ -239,6 +276,100 @@ export class ReturnStockTransferDto {
   @ValidateNested({ each: true })
   @Type(() => ReturnStockTransferLineDto)
   lines!: ReturnStockTransferLineDto[];
+}
+
+export enum ReturnDisposition {
+  RESTOCK = 'RESTOCK',
+  BLOCKED = 'BLOCKED',
+}
+
+export class AcceptReturnStockTransferLineDto {
+  @ApiProperty()
+  @IsUUID()
+  id!: string;
+
+  @ApiProperty()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(9999999.999)
+  acceptQty!: number;
+
+  @ApiProperty({ enum: ReturnDisposition })
+  @IsEnum(ReturnDisposition)
+  disposition!: ReturnDisposition;
+
+  @ApiPropertyOptional({
+    description: 'Bin on the source site; required for RESTOCK',
+  })
+  @IsOptional()
+  @IsUUID()
+  locationId?: string;
+}
+
+export class AcceptReturnStockTransferDto {
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  expectedVersion!: number;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(128)
+  idempotencyKey!: string;
+
+  @ApiProperty({ type: [AcceptReturnStockTransferLineDto], minItems: 1 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ArrayUnique((line: AcceptReturnStockTransferLineDto) => line.id)
+  @ValidateNested({ each: true })
+  @Type(() => AcceptReturnStockTransferLineDto)
+  lines!: AcceptReturnStockTransferLineDto[];
+}
+
+export class ClarificationStockTransferLineDto {
+  @ApiProperty()
+  @IsUUID()
+  id!: string;
+
+  @ApiProperty()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
+  qty!: number;
+}
+
+/** AUT-3542: resolves "not arrived" quantities as found (back on the source bin). */
+export class FoundStockTransferDto {
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  expectedVersion!: number;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(128)
+  idempotencyKey!: string;
+
+  @ApiProperty({ type: [ClarificationStockTransferLineDto], minItems: 1 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ArrayUnique((line: ClarificationStockTransferLineDto) => line.id)
+  @ValidateNested({ each: true })
+  @Type(() => ClarificationStockTransferLineDto)
+  lines!: ClarificationStockTransferLineDto[];
+}
+
+/** AUT-3542: writes "not arrived" quantities off as lost. */
+export class WriteOffStockTransferDto extends FoundStockTransferDto {
+  @ApiProperty({ maxLength: 500 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(500)
+  note!: string;
 }
 
 export class StockTransferOpenStepsQueryDto {

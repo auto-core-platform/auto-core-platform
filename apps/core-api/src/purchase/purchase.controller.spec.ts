@@ -1,3 +1,4 @@
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RequestMethod } from '@nestjs/common';
 import {
@@ -8,6 +9,7 @@ import {
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
+import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
@@ -55,6 +57,7 @@ describe('PurchaseController', () => {
       email: 'vendor@example.com',
       iban: null,
       bic: null,
+      bank_confirmation_id: null,
       payment_term_days: null,
       skonto_days: null,
       skonto_percent: null,
@@ -105,6 +108,8 @@ describe('PurchaseController', () => {
         { provide: PurchaseOrderListService, useValue: {} },
         { provide: PurchaseOrderDispatchService, useValue: {} },
         { provide: PurchaseOrderHistoryService, useValue: history },
+        { provide: PermissionResolver, useValue: {} },
+        { provide: PurchaseReceiptReversalService, useValue: {} },
       ],
     })
       .overrideGuard(PermissionGuard)
@@ -181,6 +186,7 @@ describe('PurchaseController', () => {
           receivedOn: undefined,
           note: undefined,
         },
+        undefined,
       );
     });
   });
@@ -204,6 +210,21 @@ describe('PurchaseController', () => {
         receivedOn: '2026-12-01',
         note: 'Karton beschädigt',
       },
+      undefined,
+    );
+  });
+
+  it('passes the Idempotency-Key header of the receipt to the service', async () => {
+    const dto = { items: [{ itemId: 'item-1', quantity: 1 }] };
+
+    await controller.receiveItems('po-1', dto, 'dialog-key-1');
+
+    expect(service.receiveItems).toHaveBeenCalledWith(
+      'po-1',
+      dto.items,
+      undefined,
+      expect.any(Object),
+      'dialog-key-1',
     );
   });
 

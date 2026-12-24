@@ -39,6 +39,15 @@ export function toAddressPayload(draft: VendorAddressDraft): VendorAddressPayloa
   }
 }
 
+/** Request field of the payload to the draft field it comes from. */
+export const ADDRESS_FIELD_BY_PAYLOAD_KEY: Record<keyof VendorAddressPayload, VendorAddressField> = {
+  addressStreet: 'street',
+  addressZip: 'zip',
+  addressCity: 'city',
+  addressCountry: 'country',
+  vatId: 'vatId',
+}
+
 const FIELD_BY_ERROR_CODE: Record<string, VendorAddressField> = {
   VENDOR_VAT_ID_INVALID: 'vatId',
   VENDOR_COUNTRY_INVALID: 'country',

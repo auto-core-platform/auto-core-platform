@@ -1031,3 +1031,277 @@ test.describe('Vehicle notice resolution reason (AUT-1795)', () => {
     await attach(page, testInfo, 'notice-dismiss-reason-error-de-375')
   })
 })
+
+test.describe('Offene Aktionen: contact and appointment (AUT-3661)', () => {
+  // Tall enough that the fixed phone tab bar does not cover the rows in the screenshots.
+  test.use({ viewport: { width: 375, height: 1400 } })
+
+  const contact = { id: 'cust-rc', name: 'Erika Muster', phone: '+43 660 1234567', email: 'erika@example.test' }
+  const vehicleOf = (id: string, plate: string, inventory_role: string, customer_id: string | null) => ({
+    id,
+    make: 'Skoda',
+    model: 'Octavia',
+    plate,
+    vin: null,
+    inventory_role,
+    customer_id,
+  })
+  const recall = {
+    ...campaign,
+    id: 'notice-recall',
+    type: 'RECALL',
+    title: 'Synthetic brake recall',
+    external_ref: 'SYN-RC-1',
+    open_order: null,
+    vehicle: vehicleOf('veh-rc', 'W-3661A', 'CUSTOMER', contact.id),
+    customer: { ...contact, phone_consent_allowed: true },
+  }
+
+  async function mockList(page: Page, rows: () => unknown[]) {
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      const data = rows()
+      return route.fulfill({ json: { data, total: data.length, page: 1, limit: 25, actions: [], actions_total: 0 } })
+    })
+  }
+
+  test('375px: the row shows customer, phone and e-mail; only the campaign without consent says no call', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await stubBackgroundApi(page)
+    await mockPageChrome(page)
+    await mockList(page, () => [
+      recall,
+      { ...recall, id: 'notice-camp', type: 'CAMPAIGN', customer: { ...contact, phone_consent_allowed: false } },
+    ])
+    await page.goto('/vehicles/open-campaigns')
+
+    const rows = page.getByTestId('open-campaign-contact')
+    await expect(rows.first().getByRole('link', { name: contact.name })).toHaveAttribute('href', `/customers/${contact.id}`)
+    await expect(rows.first().getByRole('link', { name: contact.phone })).toHaveAttribute('href', `tel:${contact.phone}`)
+    await expect(rows.first().getByRole('link', { name: contact.email })).toHaveAttribute('href', `mailto:${contact.email}`)
+    await expect(rows.first().getByTestId('customer-no-call-badge')).toHaveCount(0)
+    await expect(rows.nth(1).getByTestId('customer-no-call-badge')).toBeVisible()
+    await expect(rows.nth(1).getByRole('link', { name: contact.phone })).toHaveCount(0)
+    expect(await controlsShorterThan44(page.getByTestId('open-campaigns-list'))).toEqual([])
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-contact-de-375')
+  })
+
+  test('375px: stock and customer-less vehicles stay recognisable and offer no appointment', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await stubBackgroundApi(page)
+    await mockPageChrome(page)
+    await mockList(page, () => [
+      { ...recall, id: 'n-stock', vehicle: vehicleOf('v-stock', 'W-1ST', 'USED', null), customer: null },
+      { ...recall, id: 'n-orphan', vehicle: vehicleOf('v-orphan', 'W-2OR', 'CUSTOMER', null), customer: null },
+    ])
+    await page.goto('/vehicles/open-campaigns')
+
+    await expect(page.getByTestId('open-campaign-ownership')).toHaveText([
+      deVehicles.openCampaigns.ownership.USED,
+      deVehicles.openCampaigns.ownership.noCustomer,
+    ])
+    await expect(page.getByTestId('open-campaign-contact')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: deVehicles.dueRowActions.plan })).toHaveCount(0)
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-no-customer-de-375')
+  })
+
+  /** Planner with one bay, the vehicle of the recall and the order the sheet creates. */
+  async function mockPlanner(page: Page) {
+    await page.clock.setFixedTime(new Date('2026-08-17T04:00:00.000Z'))
+    const openings = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, isClosed: false, openTime: '07:30', closeTime: '17:00' }))
+    await mockJson(page, '/api/workshop/settings', {
+      timezone: 'Europe/Vienna',
+      slotMinutes: 60,
+      holidayCountryIso: 'AT',
+      holidaySubdivisionCode: null,
+      openingHours: openings,
+    })
+    await mockJson(page, '/api/workshop/planner', {
+      timezone: 'Europe/Vienna',
+      slotMinutes: 60,
+      range: { from: '2026-08-17T05:30:00.000Z', to: '2026-08-18T05:30:00.000Z' },
+      bays: [{ id: 'bay-1', name: 'Bühne 1', isActive: true, sortOrder: 1 }],
+      openings,
+      holidays: [],
+      employeesAway: [],
+      bookings: [],
+    })
+    await mockJson(page, '/api/vehicles/veh-rc', {
+      id: 'veh-rc',
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2020,
+      plate: 'W-3661A',
+      customer: { id: contact.id, first_name: 'Erika', last_name: 'Muster' },
+    })
+    const order = createMockWorkshopOrder({ id: 'order-rc', order_number: 'WO-2026-3661', status: 'SCHEDULED' })
+    await mockJson(page, `/api/workshop/orders/${order.id}`, order)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.request().method() === 'POST' ? route.fulfill({ status: 201, json: order }) : route.fallback(),
+    )
+    return order
+  }
+
+  async function bookFromList(page: Page) {
+    await page.goto('/vehicles/open-campaigns')
+    await page.getByRole('link', { name: deVehicles.dueRowActions.plan }).click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByTestId('planner-selected-vehicle')).toContainText('W-3661A')
+    await expect(sheet.locator('#planner-issue')).toHaveValue('SYN-RC-1 Synthetic brake recall')
+    await sheet.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: 'Bühne 1' }).click()
+    for (const [side, time] of [['start', '09:00'], ['end', '10:00']] as const) {
+      await sheet.locator(`#planner-${side}`).fill('18.08.2026')
+      await sheet.locator(`#planner-${side}-time`).fill(time)
+    }
+    return sheet
+  }
+
+  test('375px: "Termin planen" is prefilled and saving marks the case as planned', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await stubBackgroundApi(page)
+    await mockPageChrome(page)
+    const order = await mockPlanner(page)
+    let posted: unknown
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/notice-tasks`), (route) => {
+      posted = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: { id: 'task-1' } })
+    })
+    await mockList(page, () => [
+      posted ? { ...recall, workshop_order_id: order.id, workshop_order_number: order.order_number } : recall,
+    ])
+
+    const sheet = await bookFromList(page)
+    await attach(page, testInfo, 'open-campaigns-plan-prefill-de-375')
+    await sheet.getByRole('button', { name: deWorkshop.planner.createSheet.createButton }).click()
+
+    await expect.poll(() => posted).toEqual({ notice_id: recall.id })
+    await expectOrderPageRendered(page, order.order_number)
+    expect(errors).toEqual([])
+    await page.goto('/vehicles/open-campaigns')
+    await expect(page.getByRole('link', { name: `Geplant: Auftrag ${order.order_number}` })).toBeVisible()
+    await expect(page.getByRole('link', { name: deVehicles.dueRowActions.plan })).toHaveCount(0)
+    await attach(page, testInfo, 'open-campaigns-planned-de-375')
+  })
+
+  test('375px: a failed task keeps the appointment and shows the error', async ({ page }, testInfo) => {
+    await stubBackgroundApi(page)
+    await mockPageChrome(page)
+    const order = await mockPlanner(page)
+    const errors = trackErrors(page, { status: 409, urlSuffix: `/api/workshop/orders/${order.id}/notice-tasks` })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/notice-tasks`), (route) =>
+      route.fulfill({ status: 409, json: { code: 'WORKSHOP_NOTICE_TASK_ALREADY_PLANNED', message: 'already planned' } }),
+    )
+    await mockList(page, () => [recall])
+
+    const sheet = await bookFromList(page)
+    await sheet.getByRole('button', { name: deWorkshop.planner.createSheet.createButton }).click()
+
+    await expect(page.getByText(deErrors.codes.WORKSHOP_NOTICE_TASK_ALREADY_PLANNED)).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${order.id}`))
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-plan-task-failed-de-375')
+  })
+})
+
+test.describe('Manual recall on the vehicle (AUT-3665)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  const recall = {
+    ...campaign,
+    id: 'notice-recall',
+    type: 'RECALL',
+    title: 'Synthetic brake hose recall',
+    external_ref: 'SYN-RC-9',
+    source: 'MANUAL',
+  }
+  const duplicateCode = 'VEHICLE_NOTICE_CAMPAIGN_DUPLICATE'
+
+  /** The vehicle with no notices yet; a successful POST makes the recall appear in the next GET. */
+  async function openRecallDialog(page: Page, status: number) {
+    const posts: unknown[] = []
+    await stubBackgroundApi(page)
+    await mockVehicle(page)
+    await mockPageChrome(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`), (route) => {
+      const saved = status === 201 && posts.length > 0
+      return route.fulfill({ json: { data: saved ? [recall] : [], open_count: saved ? 1 : 0 } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/campaigns`), (route) => {
+      posts.push(route.request().postDataJSON())
+      return route.fulfill({
+        status,
+        json: status === 201 ? recall : { statusCode: status, code: duplicateCode, message: 'duplicate' },
+      })
+    })
+    await page.goto(`/vehicles/${vehicle.id}`)
+    await page.getByRole('button', { name: deVehicles.campaign.add }).click()
+    return { posts, dialog: page.getByRole('dialog') }
+  }
+
+  async function fill(page: Page) {
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(deVehicles.campaign.code, { exact: true }).fill(recall.external_ref)
+    await dialog.getByLabel(deVehicles.campaign.title, { exact: true }).fill(recall.title)
+  }
+
+  test('375px: an empty form says why it cannot be saved', async ({ page }, testInfo) => {
+    const { dialog } = await openRecallDialog(page, 201)
+    await expect(dialog.getByRole('button', { name: deVehicles.notices.dialog.save })).toBeDisabled()
+    await expect(dialog.getByText(deVehicles.campaign.missing)).toBeVisible()
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await expectNoPageScroll(page)
+    await testInfo.attach('campaign-dialog-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('375px: saving a recall shows it on the vehicle without errors', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const { posts, dialog } = await openRecallDialog(page, 201)
+    await fill(page)
+    await dialog.getByRole('button', { name: deVehicles.notices.dialog.save }).click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText(recall.title)).toBeVisible()
+    await expect(page.getByText(recall.external_ref)).toBeVisible()
+    expect(posts).toEqual([{ type: 'RECALL', external_ref: recall.external_ref, title: recall.title, due_date: null }])
+    expect(errors).toEqual([])
+    await page.getByText(recall.title).scrollIntoViewIfNeeded()
+    await testInfo.attach('campaign-created-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('375px: an impossible due date stays in the field and blocks saving', async ({ page }, testInfo) => {
+    const { posts, dialog } = await openRecallDialog(page, 201)
+    await fill(page)
+    const due = dialog.getByLabel(deVehicles.campaign.due, { exact: true })
+    await due.fill('31.02.2027')
+    await due.blur()
+
+    await expect(due).toHaveValue('31.02.2027')
+    await expect(dialog.getByRole('button', { name: deVehicles.notices.dialog.save })).toBeDisabled()
+    await expect(dialog.getByText(deVehicles.campaign.dueInvalid)).toBeVisible()
+    expect(posts).toEqual([])
+    await testInfo.attach('campaign-due-invalid-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    // Corrected date and the other type: both arrive as chosen.
+    await due.fill('31.03.2027')
+    await dialog.getByRole('combobox', { name: deVehicles.campaign.type }).click()
+    await page.getByRole('option', { name: deEnums.vehicleNoticeType.CAMPAIGN }).click()
+    await dialog.getByRole('button', { name: deVehicles.notices.dialog.save }).click()
+    await expect.poll(() => posts).toEqual([
+      { type: 'CAMPAIGN', external_ref: recall.external_ref, title: recall.title, due_date: '2027-03-31' },
+    ])
+  })
+
+  test('375px: a code already on the vehicle is refused with its reason', async ({ page }, testInfo) => {
+    const { dialog } = await openRecallDialog(page, 409)
+    await fill(page)
+    await dialog.getByRole('button', { name: deVehicles.notices.dialog.save }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText(deErrors.codes.VEHICLE_NOTICE_CAMPAIGN_DUPLICATE)
+    await testInfo.attach('campaign-duplicate-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

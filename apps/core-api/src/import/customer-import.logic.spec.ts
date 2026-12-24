@@ -126,9 +126,44 @@ describe('customer-import.logic', () => {
       {},
     );
     expect(result.issues).toEqual([]);
-    expect(result.row?.type).toBe('COMPANY');
-    expect(result.row?.last_name).toBe('Muster GmbH');
+    expect(result.row).toMatchObject({
+      type: 'COMPANY',
+      company_name: 'Muster GmbH',
+      first_name: '',
+      last_name: '',
+    });
   });
+
+  // company, first, last -> stored company, first, last
+  it.each([
+    ['Muster GmbH', 'Muster GmbH', 'muster gmbh', 'Muster GmbH', '', ''],
+    ['Muster GmbH', '', 'Muster GmbH', 'Muster GmbH', '', ''],
+    ['Muster GmbH', '-', 'Berger', 'Muster GmbH', '', 'Berger'],
+    ['Muster GmbH', 'Eva', 'Berger', 'Muster GmbH', 'Eva', 'Berger'],
+    ['', 'Huber GmbH', 'Huber GmbH', 'Huber GmbH', '', ''],
+    ['', '', 'Huber', 'Huber', '', ''],
+    ['', 'Eva', 'Berger', null, 'Eva', 'Berger'],
+  ])(
+    'reads a company row (%p, %p, %p) without inventing a contact person',
+    (company, first, last, storedCompany, storedFirst, storedLast) => {
+      const result = normalizeCustomerRow(
+        {
+          'Kunden-Nr': '1',
+          Typ: 'Firma',
+          Firma: company,
+          Vorname: first,
+          Nachname: last,
+        },
+        { ...mapping, company_name: 'Firma' },
+        {},
+      );
+      expect(result.row).toMatchObject({
+        company_name: storedCompany,
+        first_name: storedFirst,
+        last_name: storedLast,
+      });
+    },
+  );
 
   it.each(['Gewerbe', 'GmbH', 'K'])(
     'warns on unknown customer type %p instead of silently using private',
@@ -179,6 +214,7 @@ describe('customer-import.logic', () => {
         duplicateNameKeys: new Set(),
         externalIdSeenInFile: new Map(),
         emailSeenInFile: new Map(),
+        emailHoldersInFile: new Map(),
       },
       {},
       [],
@@ -206,6 +242,7 @@ describe('customer-import.logic', () => {
         duplicateNameKeys: new Set(),
         externalIdSeenInFile: new Map(),
         emailSeenInFile: new Map(),
+        emailHoldersInFile: new Map(),
       },
       {},
       [],
@@ -223,6 +260,7 @@ describe('customer-import.logic', () => {
       duplicateNameKeys: new Set<string>(),
       externalIdSeenInFile: new Map([['dup', 1]]),
       emailSeenInFile: new Map(),
+      emailHoldersInFile: new Map(),
     };
     const row = normalizeCustomerRow(
       {
@@ -276,6 +314,7 @@ describe('customer-import.logic', () => {
       duplicateNameKeys: new Set<string>(),
       externalIdSeenInFile: new Map<string, number>(),
       emailSeenInFile: new Map<string, number>(),
+      emailHoldersInFile: new Map(),
     });
 
     it.each([
@@ -469,6 +508,7 @@ describe('customer-import.logic', () => {
       duplicateNameKeys: new Set<string>(),
       externalIdSeenInFile: new Map<string, number>(),
       emailSeenInFile: new Map<string, number>(),
+      emailHoldersInFile: new Map(),
       fileExternalIds: new Set(inFile),
     });
 

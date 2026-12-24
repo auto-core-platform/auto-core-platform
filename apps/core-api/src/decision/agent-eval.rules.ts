@@ -159,6 +159,7 @@ function createCustomerContext(
     duplicateNameKeys: new Set(),
     externalIdSeenInFile: new Map(),
     emailSeenInFile: new Map(),
+    emailHoldersInFile: new Map(),
   };
 }
 

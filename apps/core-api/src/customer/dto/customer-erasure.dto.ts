@@ -4,6 +4,23 @@ import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import type { ErasureBlockerCategory } from '../../custom-fields/customer-erasure-blockers.js';
 import type { CustomerErasureWorkflowState } from '../../custom-fields/custom-fields-gdpr.service.js';
 
+export class ErasureStoredTyreSetDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  number!: string;
+
+  @ApiProperty()
+  href!: string;
+
+  @ApiProperty()
+  siteId!: string;
+
+  @ApiProperty()
+  siteName!: string;
+}
+
 export class ErasureBlockerItemDto {
   @ApiProperty({
     enum: [
@@ -13,6 +30,8 @@ export class ErasureBlockerItemDto {
       'OPEN_WORKSHOP_ORDER',
       'OPEN_SALES_ORDER',
       'OPEN_WARRANTY_CLAIM',
+      'STORED_TYRE_SET',
+      'LOANER_OUT',
     ],
   })
   category!: ErasureBlockerCategory;
@@ -28,6 +47,10 @@ export class ErasureBlockerItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   currency!: string | null;
+
+  /** Only for `STORED_TYRE_SET`. */
+  @ApiPropertyOptional({ type: ErasureStoredTyreSetDto })
+  tyreSet?: ErasureStoredTyreSetDto;
 }
 
 export class ErasureBlockerSummaryDto {

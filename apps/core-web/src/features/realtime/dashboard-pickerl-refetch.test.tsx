@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
 }))
 
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null }))
 vi.mock('socket.io-client', () => ({ io: vi.fn(() => mocks.socket) }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: mocks.fetchWithAuth }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: mocks.useAuth }))
@@ -32,22 +34,12 @@ function session(activeSiteId: string | null): AuthSession {
   return { activeSiteId } as AuthSession
 }
 
-function Tiles() {
-  return (
-    <>
-      {WINDOWS.map((window) => (
-        <PickerlDueDashboardWidget key={window} window={window} />
-      ))}
-    </>
-  )
-}
-
 function renderTiles(queryClient: QueryClient) {
   return render(
     <QueryClientProvider client={queryClient}>
       <RealtimeDashboardSyncProvider>
         <MemoryRouter>
-          <Tiles />
+          <PickerlDueDashboardWidget />
         </MemoryRouter>
       </RealtimeDashboardSyncProvider>
     </QueryClientProvider>,

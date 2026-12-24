@@ -1,3 +1,4 @@
+import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { NotFoundException } from '@nestjs/common';
 import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
 import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
@@ -18,6 +19,7 @@ import {
 } from './workshop-estimate-lines.helpers.js';
 import {
   computeWorkshopEstimateOverrun,
+  DEFAULT_OVERRUN_THRESHOLD_PCT,
   type WorkshopEstimateOverrunWarning,
 } from './workshop-estimate-overrun.helpers.js';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
@@ -30,13 +32,10 @@ import {
   toWorkshopEstimateVersionDetailDto,
 } from './workshop-estimate-response.mapper.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
-import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import {
   expireDueEstimateVersions,
   isDueForExpiry,
 } from './workshop-estimate-version-expiry.js';
-
-const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
 
 type ObservedOverrun = Awaited<
   ReturnType<WorkshopEstimateOverrunService['observe']>
@@ -100,7 +99,7 @@ export async function readWorkshopEstimate(
     throw new NotFoundException('Workshop estimate not found');
   }
 
-  const [order, approved, settings, shopSupplies] = await Promise.all([
+  const [order, approved, settings, pricing] = await Promise.all([
     findOrderInScope(prisma, scope, estimate.workshop_order_id),
     prisma.workshopEstimateVersion.findFirst({
       where: {
@@ -115,7 +114,7 @@ export async function readWorkshopEstimate(
       where: { tenant_id: scope.tenantId },
       select: { estimate_overrun_threshold_pct: true },
     }),
-    loadShopSuppliesSettings(prisma, scope.tenantId, scope.siteId),
+    loadEstimatePricing(prisma, scope.tenantId, scope.siteId),
   ]);
 
   const thresholdPct =
@@ -127,7 +126,7 @@ export async function readWorkshopEstimate(
     ? buildCurrentEstimateForBaseline(
         collectEstimateSourceLines(order.tasks),
         approvedSnapshot,
-        shopSupplies,
+        pricing,
       )
     : null;
   const warning: WorkshopEstimateOverrunWarning | null =
@@ -146,8 +145,10 @@ export async function readWorkshopEstimate(
     ? await overruns.observe(scope.tenantId, approved.id, warning)
     : null;
 
-  const customerSendBlockers = collectEstimateCustomerSendBlockers(
-    collectEstimateSourceLines(order.tasks),
+  const sourceLines = collectEstimateSourceLines(order.tasks);
+  const customerSendBlockers = collectEstimateCustomerSendBlockers(sourceLines);
+  const { total_gross: liveTotalGross } = buildWorkshopEstimateTotals(
+    buildWorkshopEstimateLines(sourceLines, pricing),
   );
 
   // The same computation as the estimates list, so the order page and the list never disagree (AUT-2719).
@@ -167,6 +168,7 @@ export async function readWorkshopEstimate(
     deviation,
     sendEnabled: isCustomerEstimateSendEnabled(),
     thresholdPct,
+    liveTotalGross,
     customerSendBlockers,
   });
 }
@@ -219,8 +221,7 @@ export async function readWorkshopEstimateVersion(
     );
     const lines = buildWorkshopEstimateLines(
       collectEstimateSourceLines(order.tasks),
-      undefined,
-      await loadShopSuppliesSettings(prisma, scope.tenantId, scope.siteId),
+      await loadEstimatePricing(prisma, scope.tenantId, scope.siteId),
     );
     draftPreview = toWorkshopEstimateDraftPreviewDto(
       lines,

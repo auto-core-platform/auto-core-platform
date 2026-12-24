@@ -17,6 +17,20 @@ Framework-meta items from 2025 (Phase 2B / 3B / 4B examples, README documentatio
 
 Existing active items: single-tenant restore (ADR-0013 / AUT-154) plus vehicle stock B/C/D (ADR-0016). Accepted Legal Invoicing follow-on deferrals are tracked separately below. Phase A (used buy → VIN stock → workshop prep → sell with margin VAT) is the only vehicle-stock work in scope until a B/C/D trigger below is met. Schema already reserves enums and FKs for B/C/D; unused hooks are **not** a reason to start those flows.
 
+### Structured e-invoicing (ADR-0054)
+
+[ADR-0054](../01-ADR/2026-12-22-structured-e-invoicing.md) scopes outbound and inbound delivery. The [Typst cutover](../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) precedes hybrid packaging. Only the following capabilities remain deferred.
+
+| Deferred capability | Reason for deferral | Re-entry trigger |
+|---|---|---|
+| MARGIN_SCHEME invoices and credits | No approved category or exemption mapping | Accountant approves country-specific EN 16931 tax category and VATEX fixtures. Prove internal cost basis and margin tax never enter XML. |
+| Peppol | An access point needs separate onboarding and delivery evidence | Select an external provider and pass recipient, retry and acknowledgement tests with scoped outbox delivery. |
+| XRechnung 4.0 and EN 16931-1:2026 | New rules must not reinterpret issued documents | Pin applicable published bindings, code lists and validator packages. Pass positive and negative fixtures and recipient tests for each new profile. |
+| EU ViDA reporting (2030 cross-border milestone) | Reporting has its own scope and deadlines | Before the first affected transaction, confirm applicable national rules and test reporting, correction and receipt evidence separately from invoice delivery. |
+| Austrian ebInterface | German CII fixtures cannot establish Austrian interoperability | Confirm a recipient requirement, approved syntax version, Austrian tax fixtures and delivery channel. |
+| Explicit custom-field XML notes | PDF visibility alone grants no XML mapping | Approve a typed, versioned allowlist for a permitted note element, privacy review and negative leakage fixtures. No automatic mapping. |
+| Optional synchronous counter print (autosign) | The compiler benchmark excludes the serving path | Demonstrate bounded end-to-end latency and isolation on Linux. Keep invoice and credit archive publication asynchronous. |
+
 ### Extension architecture (ADR-0053)
 
 **Status:** Deferred under proposed [ADR-0053](../01-ADR/2026-12-22-extension-architecture.md), 2026-12-22.
@@ -35,7 +49,7 @@ Baseline: [ADR-0023](../01-ADR/2026-09-20-legal-invoicing-and-accounting-export.
 
 | Deferred capability | Reason / cost of waiting | Re-entry trigger |
 |---|---|---|
-| Structured e-invoice, AUT-306 | Separate document/delivery contract; PDF alone cannot cover all legally required DE B2B cases | Before onboarding a customer/transaction that requires structured issuance; assess transitional eligibility before launch |
+| [Deferred profiles and immediate print](#structured-e-invoicing-adr-0054) | Separate eligibility, interoperability and latency requirements. | Apply each capability’s re-entry trigger above. |
 | CH/CHF and additional tax regimes | Current entity model is AT/DE; no validated Swiss, reverse-charge or exemption profile | First committed requirement for that country/regime; approve country fixtures before enabling |
 | AT export activation (RZL profile) | AT documents export only through the RZL profile. Generation stays closed by the platform release gate, and margin-scheme documents have no approved RZL posting, so they stay blocked | Platform RZL release (AUT-368) and an accountant-approved RZL target-import fixture. Until then AT documents stay blocked with reasons and never reach a file |
 | AR payments/refunds and physical returns | Commercial credits must not invent cash or inventory movements | Separate payment/return feature spec and ledger acceptance tests |

@@ -18,19 +18,27 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { auditEntityTypeSpellings } from '../audit/audit-entity-type.util.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
-import { withMarketingContactFlags } from '../customer/customer-marketing-flags.js';
+import {
+  MARKETING_FLAGS,
+  withMarketingFlagSet,
+} from '../customer/customer-marketing-flags.js';
 import { SignatureRequestService } from '../signature/signature-request.service.js';
 import {
   anonymizeBookingRequests,
   anonymizeImportRows,
 } from './customer-erasure-residue.js';
 import {
-  CUSTOMER_ERASURE_BLOCKED_CODE,
+  assertNoCustomerErasureBlockers,
   collectCustomerErasureBlockers,
+  emptyErasureBlockerSummary,
   type ErasureBlockerSummary,
 } from './customer-erasure-blockers.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
+import { fetchArt15LinkedRecords } from './art15-linked-records.js';
+import { discloseOrder } from './art15-booking-requests.js';
+import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
+import { eraseCustomerLoanerData } from '../loaner-vehicles/loaner-erasure.helpers.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export interface Art15CustomFieldEntry {
@@ -252,6 +260,8 @@ export class CustomFieldsGdprService {
           status: true,
           total_amount: true,
           notes: true,
+          cancel_reason: true,
+          cancelled_at: true,
           vehicle_id: true,
           createdAt: true,
           updatedAt: true,
@@ -273,6 +283,10 @@ export class CustomFieldsGdprService {
           odometer: true,
           reported_issue: true,
           notes: true,
+          scheduled_start_at: true,
+          scheduled_end_at: true,
+          pickup_promised_at: true,
+          callback_phone: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -332,6 +346,15 @@ export class CustomFieldsGdprService {
     ]);
 
     const { customer, customerDefs } = portable;
+    const linked = await fetchArt15LinkedRecords(
+      {
+        prisma: this.prisma,
+        tenantId,
+        customerId,
+        siteIds: tenantSiteIds,
+      },
+      customer,
+    );
 
     return {
       generatedAt: new Date().toISOString(),
@@ -360,6 +383,7 @@ export class CustomFieldsGdprService {
         legacy_restricted_reason: customer.legacy_restricted_reason,
         payment_terms_days: customer.payment_terms_days,
         payment_terms_text: customer.payment_terms_text,
+        default_bill_to_customer_id: customer.default_bill_to_customer_id,
         createdAt: customer.createdAt,
         updatedAt: customer.updatedAt,
         custom_fields: this.mapCustomFieldEntries(
@@ -371,11 +395,15 @@ export class CustomFieldsGdprService {
       contact_points: portable.contactPoints,
       consent_events: portable.consentEvents,
       sales_orders: salesOrders,
-      workshop_orders: workshopOrders,
+      // Another requester's details on the customer's order are not disclosed (Art. 15(4)).
+      workshop_orders: workshopOrders.map((order) =>
+        discloseOrder(order, customer, linked.withheldPhones.get(order.id)),
+      ),
       invoices,
       customer_notes: customerNotes,
       vehicle_roles: vehicleRoles,
       change_history: changeHistory,
+      ...linked.sections,
     };
   }
 
@@ -428,9 +456,12 @@ export class CustomFieldsGdprService {
    * Executes GDPR Art. 17 erasure/anonymisation for a customer and their owned
    * vehicles, clearing all custom_fields values so no shadow data survives deletion.
    * Works even when the custom_fields feature flag is OFF.
-   * Refuses erasure when open receivables, credits/deposits, orders, or warranty claims exist (AUT-2819).
+   * Refuses erasure while anything of {@link collectCustomerErasureBlockers} is open (AUT-2819).
    */
-  async eraseCustomerPersonalData(customerId: string) {
+  async eraseCustomerPersonalData(
+    customerId: string,
+    options: { confirmOpenReservations?: boolean } = {},
+  ) {
     const { tenantId, actorUserId, existing } =
       await this.requireErasureCustomer(customerId);
 
@@ -439,24 +470,10 @@ export class CustomFieldsGdprService {
       return { id: customerId, erased: true, already_erased: true };
     }
 
-    const preCheck = await collectCustomerErasureBlockers(
-      this.prisma,
-      tenantId,
-      customerId,
-    );
-    if (preCheck.blocked) {
-      throw buildErasureBlockedException(preCheck);
-    }
+    await assertNoCustomerErasureBlockers(this.prisma, tenantId, customerId);
     assertErasureReplySent(existing);
 
-    // The signature event references users.id; the token carries the Firebase uid.
-    const signatureActor = actorUserId
-      ? await this.prisma.user.findFirst({
-          where: { firebaseUid: actorUserId, active_tenant_id: tenantId },
-          select: { id: true },
-        })
-      : null;
-    const signatureActorId = signatureActor?.id ?? null;
+    const signatureActorId = await this.findActorRowId(tenantId, actorUserId);
 
     const alreadyErased = await this.prisma
       .$transaction(async (tx) => {
@@ -513,15 +530,26 @@ export class CustomFieldsGdprService {
           throw new CustomerAlreadyErasedError();
         }
 
-        // Re-check inside the transaction so a concurrently created open invoice/order cannot slip through.
-        const txBlockers = await collectCustomerErasureBlockers(
-          tx,
+        // Re-check under the row lock: an invoice, order, stored tyre set (AUT-4169) or loaner hand-over that was
+        // created meanwhile rolls the anonymisation back.
+        await assertNoCustomerErasureBlockers(tx, tenantId, customerId);
+
+        // Refuses open reservations until they are confirmed; keeps the driver data for authority inquiries (AUT-3987).
+        await eraseCustomerLoanerData(tx, {
           tenantId,
           customerId,
-        );
-        if (txBlockers.blocked) {
-          throw buildErasureBlockedException(txBlockers);
-        }
+          driver: {
+            company_name: existing.company_name,
+            first_name: existing.first_name,
+            last_name: existing.last_name,
+            address_street: existing.address_street,
+            address_zip: existing.address_zip,
+            address_city: existing.address_city,
+            address_country: existing.address_country,
+          },
+          confirmOpenReservations: options.confirmOpenReservations === true,
+          now: getLoanerNow(),
+        });
 
         // Open signature requests end here; a new one for this customer is refused afterwards (AUT-2818).
         await this.signatureRequests.cancelOpenInTx(
@@ -537,6 +565,26 @@ export class CustomFieldsGdprService {
           locked?.email ?? null,
         );
         await anonymizeImportRows(tx, tenantId, customerId);
+        // Records merged into this one (AUT-2821): their import rows and older log entries are erased with it.
+        const merged = await tx.customerMerge.findMany({
+          where: { tenant_id: tenantId, target_customer_id: customerId },
+          select: { source_customer_id: true },
+        });
+        for (const { source_customer_id: mergedId } of merged) {
+          await anonymizeImportRows(tx, tenantId, mergedId);
+          await this.auditService.recordTenantMutation(
+            {
+              entityType: 'Customer',
+              entityId: mergedId,
+              action: AuditLogAction.UPDATE,
+              actorUserId,
+              source: GDPR_ERASURE_AUDIT_SOURCE,
+              after: { erased: true },
+              redactedFields: [...ERASED_CUSTOMER_FIELDS],
+            },
+            tx,
+          );
+        }
 
         await tx.customerContactPoint.updateMany({
           where: { tenant_id: tenantId, customer_id: customerId },
@@ -624,6 +672,7 @@ export class CustomFieldsGdprService {
     const { tenantId, actorUserId } =
       await this.requireErasureCustomer(customerId);
     const receivedAt = receivedOn ? parseReceivedOn(receivedOn) : null;
+    const actorRowId = await this.findActorRowId(tenantId, actorUserId);
 
     await this.prisma.$transaction(async (tx) => {
       // Read under the row lock: a concurrent erase must not get its data written back, and a second request
@@ -656,10 +705,15 @@ export class CustomFieldsGdprService {
           erasure_requested_at: requestedAt,
           erasure_response_due_at: dueAt,
           erasure_requested_by_user_id: requestedBy,
-          custom_fields: withMarketingContactFlags(current.custom_fields, {
-            privacyObjection: true,
-            mailStop: true,
-          }) as Prisma.InputJsonValue,
+          custom_fields: MARKETING_FLAGS.reduce<Record<string, unknown>>(
+            (fields, flag) =>
+              withMarketingFlagSet(fields, flag, {
+                origin: 'PERSON',
+                at: new Date(),
+                by: actorRowId,
+              }),
+            asPlainRecord(current.custom_fields),
+          ) as Prisma.InputJsonObject,
         },
       });
 
@@ -723,6 +777,19 @@ export class CustomFieldsGdprService {
     return this.buildErasureStatus(tenantId, customerId);
   }
 
+  /** Signature events and marketing flags reference users.id; the token carries the Firebase uid. */
+  private async findActorRowId(
+    tenantId: string,
+    firebaseUid: string | null,
+  ): Promise<string | null> {
+    if (!firebaseUid) return null;
+    const user = await this.prisma.user.findFirst({
+      where: { firebaseUid, active_tenant_id: tenantId },
+      select: { id: true },
+    });
+    return user?.id ?? null;
+  }
+
   private async requireErasureCustomer(customerId: string) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
@@ -733,7 +800,13 @@ export class CustomFieldsGdprService {
       where: { id: customerId, tenant_id: tenantId },
       select: {
         id: true,
-        email: true,
+        company_name: true,
+        first_name: true,
+        last_name: true,
+        address_street: true,
+        address_zip: true,
+        address_city: true,
+        address_country: true,
         erasure_requested_at: true,
         erasure_response_completed_at: true,
       },
@@ -763,7 +836,7 @@ export class CustomFieldsGdprService {
 
     const erased = await this.isCustomerErased(tenantId, customerId);
     const blockers = erased
-      ? emptyBlockerSummary()
+      ? emptyErasureBlockerSummary()
       : await collectCustomerErasureBlockers(this.prisma, tenantId, customerId);
 
     const requested = customer.erasure_requested_at != null;
@@ -878,19 +951,6 @@ function parseReceivedOn(receivedOn: string): Date {
   return new Date(`${receivedOn}T12:00:00.000Z`);
 }
 
-function buildErasureBlockedException(summary: ErasureBlockerSummary) {
-  return new ConflictException({
-    code: CUSTOMER_ERASURE_BLOCKED_CODE,
-    message:
-      'Customer cannot be erased while open receivables, credits, orders, or warranty claims exist.',
-    count: summary.totalCount,
-    totalAmount: summary.totalAmount,
-    currency: summary.currency,
-    blockers: summary.items,
-    countsByCategory: summary.countsByCategory,
-  });
-}
-
 /** One calendar month after the Vienna day of the request, at noon UTC so it shows as that day. */
 export function addOneCalendarMonth(date: Date): Date {
   const [year, month, day] = viennaToday(date).split('-').map(Number) as [
@@ -901,17 +961,6 @@ export function addOneCalendarMonth(date: Date): Date {
   // `month` is 1-based, so it is the zero-based index of the following month.
   const daysInTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month, Math.min(day, daysInTargetMonth), 12));
-}
-
-function emptyBlockerSummary(): ErasureBlockerSummary {
-  return {
-    blocked: false,
-    totalCount: 0,
-    totalAmount: '0.00',
-    currency: 'EUR',
-    items: [],
-    countsByCategory: {},
-  };
 }
 
 function resolveErasureWorkflowState(

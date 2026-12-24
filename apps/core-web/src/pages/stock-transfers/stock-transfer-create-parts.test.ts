@@ -17,4 +17,9 @@ describe('toTransferPayloadLines', () => {
   it('rejects a non-positive quantity', () => {
     expect(() => toTransferPayloadLines([line('0')], false, t)).toThrow('invalidQuantityForSku')
   })
+
+  it('AUT-3541: reads "1.200" as 1200 and "2,5" as 2.5', () => {
+    expect(toTransferPayloadLines([line('1.200')], false, t)[0].requestedQty).toBe(1200)
+    expect(toTransferPayloadLines([line('2,5')], false, t)[0].requestedQty).toBe(2.5)
+  })
 })

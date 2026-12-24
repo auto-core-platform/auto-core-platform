@@ -42,6 +42,7 @@ export type ImportWizardOptions = {
   accepted_row_numbers?: number[]
   price_jump_threshold_percent?: number
   vendor_id?: string
+  ambiguous_number_reading?: 'thousands' | 'decimal'
 }
 
 export const IMPORT_ROWS_PAGE_LIMIT = 200
@@ -75,6 +76,7 @@ export const importKeys = {
     [...importKeys.all, 'profiles', entityType, sourceSystem] as const,
   sources: () => [...importKeys.all, 'sources'] as const,
   undoPreview: (id: string) => [...importKeys.all, 'undo-preview', id] as const,
+  restorePreview: (id: string | null) => [...importKeys.all, 'restore-preview', id] as const,
 }
 
 export type ImportSource = {
@@ -105,9 +107,11 @@ async function readErrorPayload(response: Response): Promise<{
   message?: string
   code?: string
   leaseExpiresAt?: string | null
+  value?: string
+  column?: string
 } | undefined> {
   return (await response.json().catch(() => undefined)) as
-    | { message?: string; code?: string; leaseExpiresAt?: string | null }
+    | { message?: string; code?: string; leaseExpiresAt?: string | null; value?: string; column?: string }
     | undefined
 }
 
@@ -120,13 +124,22 @@ async function throwImportResponseError(response: Response, fallback: string): P
       data?: {
         code?: string
         leaseExpiresAt?: string | null
+        value?: string
+        column?: string
       }
     }
   }
   error.status = response.status
   error.response = {
     status: response.status,
-    data: payload ? { code: payload.code, leaseExpiresAt: payload.leaseExpiresAt } : undefined,
+    data: payload
+      ? {
+          code: payload.code,
+          leaseExpiresAt: payload.leaseExpiresAt,
+          value: payload.value,
+          column: payload.column,
+        }
+      : undefined,
   }
   throw error
 }
@@ -341,6 +354,7 @@ export function useImportJobRows(
     limit?: number
     action?: 'CREATE' | 'UPDATE' | 'SKIP' | 'ERROR'
     hasErrors?: boolean
+    priceCheck?: 'BELOW_COST' | 'NO_MARKUP'
   },
 ) {
   const limit = Math.min(IMPORT_ROWS_PAGE_LIMIT, options?.limit ?? IMPORT_ROWS_PAGE_LIMIT)
@@ -350,6 +364,7 @@ export function useImportJobRows(
     page: String(page),
     action: options?.action,
     hasErrors: options?.hasErrors ? 'true' : undefined,
+    priceCheck: options?.priceCheck,
   }
 
   return useQuery({
@@ -374,6 +389,10 @@ export type ApplyImportJobPayload =
         accept_all_price_jumps?: boolean
         accepted_row_numbers?: number[]
         accept_older_snapshot?: boolean
+        accept_snapshot_replacement?: boolean
+        accept_all_price_losses?: boolean
+        accepted_loss_row_numbers?: number[]
+        same_customer_row_numbers?: number[]
       }
     }
 

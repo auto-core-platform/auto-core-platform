@@ -11,6 +11,7 @@ const SEPARATOR = ';';
 
 type OpenItemsBundle = {
   columns: Record<
+    | 'legalEntity'
     | 'customer'
     | 'docType'
     | 'docNo'
@@ -24,6 +25,7 @@ type OpenItemsBundle = {
   overdue: string;
   csv: {
     currency: string;
+    daysOverdue: string;
     yes: string;
     no: string;
     nextDue: string;
@@ -74,12 +76,14 @@ function line(cells: readonly string[]): string {
 
 export function legacyOpenItemsCsvHeader(
   labels: LegacyOpenItemCsvLabels,
+  withEntity = false,
 ): string {
   const { columns } = labels;
   return (
     BOM +
     line(
       [
+        ...(withEntity ? [columns.legalEntity] : []),
         columns.customer,
         columns.docType,
         columns.docNo,
@@ -89,6 +93,7 @@ export function legacyOpenItemsCsvHeader(
         columns.original,
         columns.remaining,
         labels.overdue,
+        labels.csv.daysOverdue,
         labels.csv.nextDue,
         labels.csv.overdueInstalments,
         labels.csv.overdueAmount,
@@ -101,9 +106,11 @@ export function legacyOpenItemsCsvHeader(
 export function legacyOpenItemCsvLine(
   item: LegacyOpenItemView,
   labels: LegacyOpenItemCsvLabels,
+  withEntity = false,
 ): string {
   const { language } = labels;
   return line([
+    ...(withEntity ? [csvCell(item.legal_entity_name)] : []),
     csvCell(item.customer_name),
     csvCell(labels.docType[item.doc_type] ?? item.doc_type),
     csvCell(item.doc_no),
@@ -113,6 +120,7 @@ export function legacyOpenItemCsvLine(
     amount(item.original_amount, language),
     amount(item.remaining_amount, language),
     item.overdue ? labels.csv.yes : labels.csv.no,
+    String(item.days_overdue),
     day(item.next_due_date, language),
     String(item.overdue_instalment_count),
     amount(item.overdue_amount, language),

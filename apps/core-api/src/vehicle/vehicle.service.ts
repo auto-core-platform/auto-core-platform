@@ -42,6 +42,8 @@ import {
   toVehicleListResponse,
 } from './vehicle-response.mapper.js';
 import { VehicleWriteService } from './vehicle-write.service.js';
+import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
+import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { clearRegistrationEvidenceForVehicle } from '../registration-intake/registration-intake-evidence-cleanup.js';
 
 export { clearRegistrationEvidenceForVehicle };
@@ -61,6 +63,7 @@ export class VehicleService {
     private readonly writes: VehicleWriteService,
     private readonly pickerlDue: VehiclePickerlDueService,
     private readonly pickerlBarriers: VehiclePickerlBarrierService,
+    private readonly invoiceReadScope: InvoiceReadScopeService,
     @Optional() private readonly customFields?: CustomFieldsService,
     @Optional()
     @Inject(PermissionResolver)
@@ -297,7 +300,7 @@ export class VehicleService {
     };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, options?: { historyPage?: number }) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds: string[] =
       await this.siteContext.listAuthorizedSiteIds();
@@ -305,6 +308,8 @@ export class VehicleService {
       id,
       tenantId,
       authorizedSiteIds,
+      await this.invoiceReadScope.siteWhere(),
+      resolveHistoryPagination({ page: options?.historyPage }),
     );
 
     if (!vehicle) {
@@ -354,6 +359,7 @@ export class VehicleService {
         data,
         resolveCustomFields,
         updateVehicleDto.owner_valid_from,
+        updateVehicleDto.expected_values,
       );
 
       return withRegistrationWarnings(

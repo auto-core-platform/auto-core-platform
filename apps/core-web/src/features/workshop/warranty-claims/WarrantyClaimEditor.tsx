@@ -28,6 +28,8 @@ import {
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import { WarrantyClaimTypeField } from "./WarrantyClaimTypeField";
+import { DeleteWarrantyClaimDialog } from "./DeleteWarrantyClaimDialog";
+import { useDeleteWarrantyClaimDraft } from "./use-delete-warranty-claim-draft";
 import { DateField } from "@/components/ui/date-field"
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,12 +57,18 @@ import {
   type WarrantyClaimDecisionValues,
 } from "./WarrantyClaimDecisionDialog";
 import { Textarea } from '@/components/ui/textarea'
+import { ClaimPayerPanel } from "./ClaimPayerPanel";
+import type { OrderBilling } from "./claim-billing";
+import { useClaimPayer } from "./use-claim-payer";
+import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 type WarrantyClaimEditorProps = {
   orderId: string;
   orderNumber: string;
   claim: WarrantyClaim;
   tasks: WorkshopTask[];
+  /** The order's billing state: billed lines cannot change their payer any more. */
+  order?: OrderBilling;
   /** Line id to the label of the other open claim that already covers it. Those lines cannot be picked. */
   lineClaimedElsewhere: ReadonlyMap<string, string>;
   /** The member's access: the claim actions are gated like their Cmd+K entries. */
@@ -72,6 +80,7 @@ export function WarrantyClaimEditor({
   orderNumber,
   claim,
   tasks,
+  order = {},
   lineClaimedElsewhere,
   access,
 }: WarrantyClaimEditorProps) {
@@ -110,7 +119,8 @@ export function WarrantyClaimEditor({
   const hasCancelledLine = rows.some(
     (row) => row.cancelledOnOrder && draft.lineItemIds.includes(row.id),
   );
-  const isBusy = busyAction !== null;
+  const deletion = useDeleteWarrantyClaimDraft(orderId, claim.id);
+  const isBusy = busyAction !== null || deletion.isDeleting;
   const isSavingDecision = decisionOutcome !== null && busyAction === decisionOutcome;
   // Locked while a status change or a decision is in flight, so an edit cannot be sent to a claim that is about to lock.
   const contentLocked = !contentEditable || isBusy;
@@ -138,6 +148,8 @@ export function WarrantyClaimEditor({
 
   const { saveStatus, triggerAutoSave, clearPendingSave } = useDebouncedAutoSave<WarrantyClaimDraft>({
     save: persistDraft,
+    // This editor saves on unmount itself (below).
+    saveOnLeave: false,
     onError: (error) => toast.error(getErrorMessage(error, t("warranty.editor.saveFailed"))),
   });
 
@@ -153,6 +165,7 @@ export function WarrantyClaimEditor({
    * go on: a status change or a PDF would otherwise use a version that lacks the edits.
    */
   const flushPendingChanges = async (): Promise<boolean> => {
+    if (holdsForInvalidDate()) return false;
     clearPendingSave();
     const snapshot = latestDraftRef.current;
     if (!parseClaimedAmount(snapshot.claimedAmount).valid) {
@@ -184,7 +197,22 @@ export function WarrantyClaimEditor({
       });
     };
   });
-  useEffect(() => () => saveOnUnmount.current(), []);
+  const { isDiscarded } = deletion;
+  useEffect(
+    () => () => {
+      if (!isDiscarded.current) saveOnUnmount.current();
+    },
+    [isDiscarded],
+  );
+
+  const deleteDraft = () =>
+    deletion.confirm({
+      stop: () => {
+        clearPendingSave();
+        return saveQueueRef.current;
+      },
+      resume: () => void triggerAutoSave(latestDraftRef.current),
+    });
 
   const toggleLine = (lineId: string, checked: boolean) => {
     const current = latestDraftRef.current.lineItemIds.filter((id) => id !== lineId);
@@ -235,6 +263,8 @@ export function WarrantyClaimEditor({
     }
   };
 
+  const payer = useClaimPayer({ orderId, claim, tasks, order });
+
   const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
     orderId,
     claim,
@@ -248,7 +278,9 @@ export function WarrantyClaimEditor({
       approve: () => setDecisionOutcome("APPROVED"),
       reject: () => setDecisionOutcome("REJECTED"),
       close: () => setCloseConfirmOpen(true),
+      delete: () => deletion.setOpen(true),
       useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
+      ...payer.handlers,
     },
   });
 
@@ -289,6 +321,8 @@ export function WarrantyClaimEditor({
           <WarrantyClaimSubmitReason claim={claim} reason={submitBlockedReason} />
         </div>
       </div>
+
+      <ClaimPayerPanel claim={claim} payer={payer} buttonProps={claimActionButtonProps} />
 
       {statusNotice && <p className="rounded-md bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{statusNotice}</p>}
 
@@ -469,6 +503,13 @@ export function WarrantyClaimEditor({
           setDecisionOutcome(null);
         }}
         onConfirm={(values) => void handleDecision(values)}
+      />
+
+      <DeleteWarrantyClaimDialog
+        open={deletion.open}
+        isDeleting={deletion.isDeleting}
+        onOpenChange={deletion.setOpen}
+        onConfirm={() => void deleteDraft()}
       />
 
       <AlertDialog open={closeConfirmOpen} onOpenChange={setCloseConfirmOpen}>

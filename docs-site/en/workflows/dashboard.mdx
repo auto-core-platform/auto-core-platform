@@ -7,6 +7,8 @@ description: "Turn saved list filters into widgets, and jump to parts, customers
 
 Empty dashboard copy: **No widgets configured yet.** How to add widgets is behind the info icon next to it.
 
+**Add widget** is always shown above the widgets. In the menu next to it, **Reset to default** replaces all widgets with your role's templates after a confirmation. **Undo** in the notification brings the previous widgets back. Both are also in **Ctrl+K**.
+
 That button is on Customers, Vehicles, Sales Orders, Workshop Orders, **Invoices**, Inventory, Vendors, Purchase Orders, and Purchase Bills.
 
 ### Saved views (favorites)
@@ -44,6 +46,18 @@ Views that lived only in the browser are imported once on first load after the u
 <Tip>
 Long lists for widgets and favorites: **Workshop orders** (default **Opened** sort), **Invoices**, **Parts**, **Vehicle stock** (with a status filter), **Customers**, **Vehicles**, and **Sales orders** (default sort) load more rows as you scroll — up to **2,000** rows in memory. Other sorts stay paged. **Export CSV** on those scrolling lists fetches every matching row, not only the rows already loaded (at most **2,000**).
 </Tip>
+
+## Revenue, receivables and sites
+
+Fixed cards sit below today's work and the setup steps. You only see the cards your role has the permission for.
+
+- **Revenue this month (net):** labor, parts, vehicles and other from issued invoices of all your sites, credit notes deducted. Next to it is the revenue of the same days of the previous month.
+- **Receivables:** the open and overdue amounts. Click an amount to open the open items.
+- **Workshop by site:** appears from two sites on and shows utilisation, productivity, billed hours and billed orders side by side.
+
+### Order and selection
+
+Today's work comes first: **Due today**, **Ready for pickup**, **Overdue**, and **Online requests**. The fixed cards follow; **Pickerl** and **Warranty** each show 30, 60, and 90 days in one card. Use **Cards** (or **Ctrl+K** → **Show or hide cards**) to hide fixed cards and bring them back. The choice applies to your user on every device.
 
 ## Global search
 

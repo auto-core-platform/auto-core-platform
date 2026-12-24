@@ -322,6 +322,140 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     })
   }
 
+  /** A stateful mock of the claims API: it creates one claim per key, like the real one. */
+  async function mockClaimStore(page: Page, initial: MockClaim[] = []) {
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0410' })
+    const claims = [...initial]
+    const keys: (string | undefined)[] = []
+    const byKey = new Map<string, MockClaim>()
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
+    })
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`),
+      async (route) => {
+        const request = route.request()
+        if (request.method() !== 'POST') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ data: claims, meta: { total: claims.length } }),
+          })
+          return
+        }
+        const key = request.headers()['idempotency-key']
+        keys.push(key)
+        let claim = byKey.get(key)
+        if (!claim) {
+          claim = { ...draftClaim(), id: `claim-new-${claims.length + 1}`, ...request.postDataJSON() } as MockClaim
+          claims.push(claim)
+          byKey.set(key, claim)
+        }
+        // Slow network: both clicks of the double click happen while the first request is open.
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(claim) })
+      },
+    )
+    await page.route(
+      (url) => url.pathname.includes(`/api/workshop/orders/${ORDER_ID}/warranty-claims/`),
+      async (route) => {
+        const id = new URL(route.request().url()).pathname.split('/').pop()
+        const index = claims.findIndex((claim) => claim.id === id)
+        if (route.request().method() === 'DELETE') {
+          claims.splice(index, 1)
+          await route.fulfill({ status: 204 })
+          return
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(claims[index]) })
+      },
+    )
+    return { claims, keys }
+  }
+
+  /** Errors of the tested flow. Failed loads of app shell requests without a backend are not part of it. */
+  function collectErrors(page: Page) {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return
+      const isLoadFailure = message.text().startsWith('Failed to load resource')
+      if (!isLoadFailure || message.location().url.includes('/warranty-claims')) errors.push(message.text())
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/warranty-claims') && response.status() >= 400) errors.push(response.url())
+    })
+    return errors
+  }
+
+  for (const width of [1280, 375]) {
+    test(`creates one claim for a double click on a slow network (DE ${width}px)`, async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, 'Order')
+      await page.setViewportSize({ width, height: 812 })
+      const store = await mockClaimStore(page)
+      const errors = collectErrors(page)
+      const D = W.claimsPage.dialog
+
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+      await page.getByRole('button', { name: W.claimsPage.create, exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: D.title })
+      await dialog.getByLabel(D.complaint).fill('Kupplung rutscht')
+      await dialog.getByRole('button', { name: D.save }).dblclick()
+
+      await expect(dialog).toBeHidden()
+      await expect(page.getByRole('list', { name: W.list.aria }).getByRole('listitem')).toHaveCount(1)
+      await expect(page.getByText(W.claimsPage.created)).toHaveCount(1)
+      expect(store.keys).toHaveLength(1)
+      expect(store.keys[0]).toBeTruthy()
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-4227-double-click-one-claim-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`deletes a draft after a confirmation (DE ${width}px)`, async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, 'Order')
+      await page.setViewportSize({ width, height: 812 })
+      const store = await mockClaimStore(page, [draftClaim()])
+      const errors = collectErrors(page)
+
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+      await page.getByRole('button', { name: W.editor.deleteDraft }).click()
+      const confirmation = page.getByRole('alertdialog', { name: W.editor.deleteTitle })
+      await expect(confirmation).toBeVisible()
+      expect(store.claims).toHaveLength(1)
+      await expectNoCriticalA11yViolations(page)
+      await testInfo.attach(`aut-4227-delete-confirm-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await confirmation.getByRole('button', { name: W.editor.deleteDraft }).click()
+      await expect(confirmation).toBeHidden()
+      await expect(page.getByText(W.editor.draftDeleted)).toBeVisible()
+      await expect(page.getByText(W.claimsPage.emptyText)).toBeVisible()
+      expect(store.claims).toHaveLength(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-4227-draft-deleted-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('offers no delete for a submitted claim (DE)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    await mockClaimStore(page, [createMockClaim()])
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+    await expect(page.getByRole('button', { name: W.editor.print })).toBeVisible()
+    await expect(page.getByRole('button', { name: W.editor.deleteDraft })).toHaveCount(0)
+    await testInfo.attach('aut-4227-submitted-no-delete-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   test('starts the claim PDF download without an error toast (DE)', async ({ page }) => {
     await expectClaimPdfPrintWithoutError(page, W)
   })

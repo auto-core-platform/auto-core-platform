@@ -135,13 +135,21 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
   });
 
   it.each(NON_ADMIN_ROLES)(
-    'role matrix: %s gets 403 on erase of a live customer and writes no audit row',
+    'role matrix: %s gets 403 on every erasure endpoint of a live customer and writes no audit row',
     async (role) => {
       const before = (await auditRows()).length;
-      await request(app.getHttpServer())
-        .post(`/api/customers/${customerId}/erase`)
-        .set('Authorization', `Bearer ${memberTokens[role]}`)
-        .expect(403);
+      const server = app.getHttpServer();
+      const path = `/api/customers/${customerId}`;
+      for (const call of [
+        request(server).get(`${path}/erasure-status`),
+        request(server).post(`${path}/erase-request`).send({}),
+        request(server).post(`${path}/erasure-response-complete`),
+        request(server).post(`${path}/erase`),
+      ]) {
+        await call
+          .set('Authorization', `Bearer ${memberTokens[role]}`)
+          .expect(403);
+      }
       expect(await auditRows()).toHaveLength(before);
     },
   );

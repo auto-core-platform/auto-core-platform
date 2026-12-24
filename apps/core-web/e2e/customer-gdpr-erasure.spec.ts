@@ -1,231 +1,152 @@
-import { test, expect, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { json, mockConsentPage } from './utils/consent-page-mock'
+import { erasureStatus } from './utils/mock-erasure-status'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 
-/**
- * AUT-2819: GDPR erasure blocker check, "Löschung vormerken", 1-month reply task,
- * and "Löschung jetzt möglich" human confirmation.
- */
-
+/** AUT-2819: what blocks an erasure, "Löschung vormerken" with the reply, and the confirmed erasure. */
 const CUSTOMER_ID = 'cust-gdpr-2819'
 const LE_ID = '33333333-3333-4333-8333-333333333333'
-const VIEWPORTS = [
-  { width: 375, height: 812 },
-  { width: 1280, height: 900 },
-] as const
+const { erasure, gdpr } = deCustomers
 
-const BLOCKED_ITEMS = [
+const order = (id: string, reference: string) => ({ category: 'OPEN_WORKSHOP_ORDER', id, reference, amount: null, currency: null })
+const OPEN_ITEMS = [
+  { category: 'OPEN_INVOICE', id: 'inv-1', reference: 'RE-2026-0001', amount: '15759.36', currency: 'EUR' },
+  order('wo-1', 'WO-2026-0062'),
+  order('wo-2', 'WO-2026-0071'),
   {
-    category: 'OPEN_INVOICE',
-    id: 'inv-1',
-    reference: 'RE-2026-0001',
-    amount: '15759.36',
-    currency: 'EUR',
-  },
-  {
-    category: 'OPEN_WORKSHOP_ORDER',
-    id: 'wo-1',
-    reference: 'WO-2026-0062',
+    category: 'STORED_TYRE_SET',
+    id: 'set-1',
+    reference: 'TS-000001',
     amount: null,
     currency: null,
-  },
-  {
-    category: 'OPEN_WORKSHOP_ORDER',
-    id: 'wo-2',
-    reference: 'WO-2026-0071',
-    amount: null,
-    currency: null,
+    tyreSet: { id: 'set-1', number: 'TS-000001', href: '/workshop/tyre-storage/set-1', siteId: 'site-1', siteName: 'Site 1' },
   },
 ]
 
-type ErasureMockState = {
-  blocked: boolean
-  requestedAt: string | null
-  dueAt: string | null
-  completedAt: string | null
-  erased: boolean
+type State = { open: boolean; requested: boolean; replied: boolean; erased: boolean }
+
+function workflowState({ open, requested, replied }: State) {
+  if (!requested) return open ? 'BLOCKED' : 'ELIGIBLE'
+  if (open) return 'PENDING_BLOCKED'
+  return replied ? 'READY_FOR_ERASURE' : 'PENDING_REPLY'
 }
 
-function buildStatusPayload(state: ErasureMockState) {
-  const items = state.blocked ? BLOCKED_ITEMS : []
-  const status = state.erased
-    ? 'ERASED'
-    : state.requestedAt && !state.blocked
-      ? state.completedAt
-        ? 'READY_FOR_ERASURE'
-        : 'PENDING_REPLY'
-      : state.requestedAt && state.blocked
-        ? 'PENDING_BLOCKED'
-        : state.blocked
-          ? 'BLOCKED'
-          : 'ELIGIBLE'
-
-  const tasks: Array<{ kind: string; dueAt: string | null; completedAt: string | null }> = []
-  if (!state.erased && state.requestedAt && !state.completedAt) {
-    tasks.push({ kind: 'REPLY_TO_CUSTOMER', dueAt: state.dueAt, completedAt: null })
-  }
-  if (!state.erased && state.requestedAt && !state.blocked && state.completedAt) {
-    tasks.push({ kind: 'ERASURE_READY_FOR_CONFIRMATION', dueAt: null, completedAt: null })
-  }
-
-  return {
-    customerId: CUSTOMER_ID,
-    state: status,
+function statusBody(state: State) {
+  const items = state.open ? OPEN_ITEMS : []
+  return erasureStatus(CUSTOMER_ID, {
+    state: state.erased ? 'ERASED' : workflowState(state),
     erased: state.erased,
-    erasureRequestedAt: state.requestedAt,
-    erasureResponseDueAt: state.dueAt,
-    erasureResponseCompletedAt: state.completedAt,
+    erasureRequestedAt: state.requested ? '2026-12-20T12:00:00.000Z' : null,
+    erasureResponseDueAt: state.requested ? '2027-01-20T12:00:00.000Z' : null,
+    erasureResponseCompletedAt: state.replied ? '2026-12-20T13:00:00.000Z' : null,
     blockers: {
-      blocked: state.blocked,
+      blocked: state.open,
       totalCount: items.length,
-      totalAmount: state.blocked ? '15759.36' : '0.00',
+      totalAmount: state.open ? '15759.36' : '0.00',
       currency: 'EUR',
       items,
-      countsByCategory: state.blocked ? { OPEN_INVOICE: 1, OPEN_WORKSHOP_ORDER: 2 } : {},
+      countsByCategory: {},
     },
-    tasks,
-  }
+  })
 }
 
-async function setupCustomerGdprMocks(page: Page, state: ErasureMockState) {
-  const route = (path: string | RegExp, handler: Parameters<Page['route']>[1]) =>
-    page.route(AutoCorePage.apiRouteMatcher(path), handler)
-
-  await mockNoLegacyDocuments(page)
+async function openEraseDialog(page: Page, state: State, width: number) {
+  const route = (path: string, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
+  await page.setViewportSize({ width, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
+  await mockNoLegacyDocuments(page)
+  await mockScopeContextHandshake(page)
   await mockConsentPage(page, {
     customerId: CUSTOMER_ID,
     legalEntityId: LE_ID,
-    signatureOptions: {
-      connection: 'READY',
-      tablets: [],
-      tabletsUnavailable: false,
-      defaultClientId: null,
-      customerHasEmail: true,
-    },
+    signatureOptions: { connection: 'READY', tablets: [], tabletsUnavailable: false, defaultClientId: null, customerHasEmail: true },
     revision: () => 1,
     isGranted: () => false,
-    grantedExtras: () => ({}),
-    privacyControllers: () => [
-      {
-        controllerLegalEntityId: LE_ID,
-        controllerName: 'Autohaus Demo GmbH',
-        customerType: 'PRIVATE',
-        currentVersion: null,
-        newVersionOpen: false,
-        receipts: [],
-        requests: [],
-      },
-    ],
+    privacyControllers: () => [],
     history: () => [],
   })
-
-  await route(`/api/customers/${CUSTOMER_ID}/erasure-status`, (r) =>
-    r.fulfill(json(buildStatusPayload(state))),
+  await route(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, (r) =>
+    r.fulfill(json({ count: 0, overdue_count: 0, net_open_amount: '0.00', currency: 'EUR' })),
   )
+  await route(`/api/customers/${CUSTOMER_ID}/erasure-status`, (r) => r.fulfill(json(statusBody(state))))
   await route(`/api/customers/${CUSTOMER_ID}/erase-request`, (r) => {
-    state.requestedAt = '2026-12-20T10:00:00.000Z'
-    state.dueAt = '2027-01-20T10:00:00.000Z'
-    return r.fulfill(json(buildStatusPayload(state)))
+    state.requested = true
+    return r.fulfill(json(statusBody(state)))
   })
   await route(`/api/customers/${CUSTOMER_ID}/erasure-response-complete`, (r) => {
-    state.completedAt = '2026-12-20T11:00:00.000Z'
-    return r.fulfill(json(buildStatusPayload(state)))
+    state.replied = true
+    return r.fulfill(json(statusBody(state)))
   })
   await route(`/api/customers/${CUSTOMER_ID}/erase`, (r) => {
-    if (state.blocked) {
-      return r.fulfill({
-        status: 409,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          code: 'CUSTOMER_ERASURE_BLOCKED',
-          count: BLOCKED_ITEMS.length,
-          totalAmount: '15759.36',
-          currency: 'EUR',
-        }),
-      })
-    }
     state.erased = true
-    return r.fulfill(json({ id: CUSTOMER_ID, erased: true, already_erased: false }))
+    return r.fulfill(json({ id: CUSTOMER_ID, erased: true, already_erased: false }, 201))
   })
+  await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
+  return openFromConsentCard(page)
+}
+
+async function openFromConsentCard(page: Page) {
+  await page.getByTestId('customer-gdpr-erasure-card').getByRole('button', { name: gdpr.erase }).click()
+  const dialog = page.getByTestId('gdpr-erasure-dialog')
+  await expect(dialog.getByTestId('gdpr-erasure-state-badge')).toBeVisible()
+  return dialog
 }
 
 test.describe('Customer GDPR erasure (AUT-2819)', () => {
-  for (const viewport of VIEWPORTS) {
-    test(`blocks immediate erasure with list/count/sum at ${viewport.width}px`, async ({ page }, testInfo) => {
-      await page.setViewportSize(viewport)
-      await setupCustomerGdprMocks(page, {
-        blocked: true,
-        requestedAt: null,
-        dueAt: null,
-        completedAt: null,
-        erased: false,
-      })
+  // Two widths on purpose: the three footer buttons were cut off at 1280px and are stacked at 375px.
+  for (const width of [375, 1280]) {
+    test(`WHEN items are open THEN the dialog lists them and every button lies inside it (${width}px)`, async ({ page }, testInfo) => {
+      const dialog = await openEraseDialog(page, { open: true, requested: false, replied: false, erased: false }, width)
 
-      await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
-      const card = page.getByTestId('customer-gdpr-erasure-card')
-      await expect(card).toBeVisible()
-      await card.getByRole('button', { name: 'DSGVO-Löschung' }).click()
-
-      const dialog = page.getByTestId('gdpr-erasure-dialog')
-      await expect(dialog).toBeVisible()
-      await expect(dialog.getByTestId('gdpr-erasure-blocked-summary')).toContainText('3')
-      await expect(dialog.getByTestId('gdpr-erasure-blockers-list')).toContainText('RE-2026-0001')
-      await expect(dialog.getByTestId('gdpr-erasure-blockers-list')).toContainText('WO-2026-0062')
-      await expect(dialog.getByTestId('gdpr-erasure-confirm-btn')).toBeDisabled()
-
-      await dialog.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
-      await expect(dialog).toBeInViewport()
-      await testInfo.attach(`gdpr-erasure-blocked-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
+      const list = dialog.getByTestId('gdpr-erasure-blockers-list')
+      for (const { reference } of OPEN_ITEMS) await expect(list).toContainText(reference)
+      await expect(dialog.getByRole('button', { name: gdpr.erase })).toBeDisabled()
+      const buttons = [gdpr.dialog.cancel, erasure.requestButton, gdpr.erase].map((name) => dialog.getByRole('button', { name, exact: true }))
+      await expect(async () => {
+        const frame = (await dialog.boundingBox())!
+        for (const button of buttons) {
+          const box = (await button.boundingBox())!
+          expect(box.x).toBeGreaterThanOrEqual(frame.x)
+          expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width)
+        }
+      }).toPass()
+      await testInfo.attach(`gdpr-erasure-blocked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
-  test('schedules erasure ("Löschung vormerken"), locks marketing, and allows confirmed erasure when unblocked', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const state: ErasureMockState = {
-      blocked: true,
-      requestedAt: null,
-      dueAt: null,
-      completedAt: null,
-      erased: false,
-    }
-    await setupCustomerGdprMocks(page, state)
+  test('WHEN a request is recorded and answered THEN the erasure opens once nothing is open (de, 375px)', async ({ page }, testInfo) => {
+    const state: State = { open: true, requested: false, replied: false, erased: false }
+    let dialog = await openEraseDialog(page, state, 375)
 
-    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
-    await page.getByTestId('customer-gdpr-erasure-card').getByRole('button', { name: 'DSGVO-Löschung' }).click()
-
-    const dialog = page.getByTestId('gdpr-erasure-dialog')
-    await expect(dialog).toBeVisible()
     await dialog.getByTestId('gdpr-erasure-request-btn').click()
-    await dialog.getByTestId('gdpr-erasure-request-confirm-btn').click()
+    const confirm = dialog.getByTestId('gdpr-erasure-request-confirm-btn')
+    await expect(confirm).toBeEnabled()
+    await confirm.scrollIntoViewIfNeeded()
+    await testInfo.attach('gdpr-erasure-request-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await confirm.click()
 
     await expect(dialog.getByTestId('gdpr-marketing-locked-badge')).toBeVisible()
-    await expect(dialog.getByTestId('gdpr-erasure-reply-task')).toBeVisible()
-    await expect(dialog.getByTestId('gdpr-erasure-reply-draft')).toContainText('Art. 17 Abs. 3 lit. e DSGVO')
-    await testInfo.attach('gdpr-erasure-scheduled-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+    const draft = dialog.getByTestId('gdpr-erasure-reply-draft')
+    await expect(draft).toContainText('TS-000001')
+    await draft.scrollIntoViewIfNeeded()
+    await testInfo.attach('gdpr-erasure-scheduled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-    // Last blocker disappears -> the reply is still open -> then "Löschung jetzt möglich"
-    state.blocked = false
+    // The last item is settled: the erasure still waits for the reply, then for a person.
+    state.open = false
     await page.reload()
-    await page.getByTestId('customer-gdpr-erasure-card').getByRole('button', { name: 'DSGVO-Löschung' }).click()
-    await expect(dialog.getByTestId('gdpr-erasure-confirm-btn')).toBeDisabled()
-    await expect(dialog.getByTestId('gdpr-ready-banner')).not.toBeVisible()
-    await dialog.getByRole('button', { name: 'Als beantwortet markieren' }).click()
-    await expect(dialog.getByTestId('gdpr-ready-banner')).toContainText('Löschung jetzt möglich')
-    await expect(dialog.getByTestId('gdpr-erasure-confirm-btn')).toBeEnabled()
-    await testInfo.attach('gdpr-erasure-ready-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-
-    await dialog.getByTestId('gdpr-erasure-confirm-btn').click()
-    await expect(dialog).not.toBeVisible()
+    dialog = await openFromConsentCard(page)
+    await expect(dialog.getByRole('button', { name: gdpr.erase })).toBeDisabled()
+    await dialog.getByRole('button', { name: erasure.markReplied }).click()
+    await expect(dialog.getByTestId('gdpr-ready-banner')).toBeVisible()
+    await dialog.getByRole('textbox').fill('Maria Huber')
+    const erase = dialog.getByRole('button', { name: gdpr.erase })
+    await expect(erase).toBeEnabled()
+    await testInfo.attach('gdpr-erasure-ready-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await erase.click()
+    await expect(dialog).toBeHidden()
   })
 })

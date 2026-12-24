@@ -86,7 +86,8 @@
         "master": "Details",
         "schedule": "Work schedule",
         "leave": "Leave",
-        "evidence": "Evidence"
+        "evidence": "Evidence",
+        "productivity": "Productive"
       },
       "unsaved": "Unsaved",
       "saveMaster": "Save details",
@@ -98,7 +99,17 @@
       "negativeCancel": "Cancel",
       "negativeConfirm": "Save anyway",
       "keepEditing": "Keep editing",
-      "discard": "Discard"
+      "discard": "Discard",
+      "entitlementFull": "Full entitlement {{year}} (hired {{date}})",
+      "serviceFrom": "Service date for leave",
+      "serviceFromSave": "Save service date",
+      "serviceFromSaved": "Service date saved",
+      "serviceFromFailed": "Service date not saved",
+      "raiseAllowance": "Raise allowance to {{days}} days",
+      "raiseSaved": "Leave allowance raised",
+      "raiseFailed": "Allowance not raised",
+      "raiseHintLabel": "About 25 years of service",
+      "raiseHint": "From 25 years of service, 36 instead of 30 working days apply (§ 2 UrlG, Austria). Enter prior service in “Service date for leave”."
     },
     "validation": {
       "nameRequired": "Employee name is required",
@@ -181,6 +192,24 @@
       "inactive": "An inactive employee “{{name}}” already exists.",
       "open": "Open",
       "reactivate": "Reactivate"
+    },
+    "productivity": {
+      "current": "Productive today: {{percent}} %",
+      "hintLabel": "About the productive share",
+      "shareHint": "Only the productive share counts as available workshop time. Preset: mechanic 100 %, apprentice 50 %, others 0 %.",
+      "percent": "Share (%)",
+      "effectiveFrom": "Valid from",
+      "save": "Save share",
+      "saved": "Productive share saved",
+      "saveFailed": "Saving failed",
+      "loading": "Loading …",
+      "loadFailed": "Productive share not loaded",
+      "noHistory": "No change recorded yet.",
+      "fromStart": "From the start",
+      "from": "From {{date}}",
+      "reasonPercent": "Enter a share from 0 to 100",
+      "reasonDate": "Choose a valid-from date",
+      "reasonUnchanged": "Nothing changed yet"
     }
   },
   "clock": {
@@ -263,18 +292,27 @@
         "to": "Clock out",
         "submit": "Add",
         "success": "Shift added",
+        "nextDay": "+1 day ({{date}})",
+        "duration": "Duration {{duration}} h",
         "blocker": {
           "fillAll": "Fill in date, clock in, clock out and note.",
           "order": "Clock out must be after clock in.",
-          "future": "Clock out is in the future."
-        }
+          "future": "Clock out is in the future.",
+          "breakPair": "Fill in both break times.",
+          "breakRange": "Break must lie inside the shift."
+        },
+        "breakFrom": "Break from",
+        "breakTo": "Break to"
       },
       "titleFor": "{{title}} – {{name}}",
       "original": "Original: {{entry}}, {{date}}, {{source}}",
       "blocked": {
         "time": "Time missing",
-        "future": "Time is in the future"
-      }
+        "future": "Time is in the future",
+        "order": "End must be after start"
+      },
+      "from": "From",
+      "to": "To"
     },
     "addEntry": "Add entry",
     "correctEntry": "Correct",
@@ -282,13 +320,20 @@
     "actions": "Actions",
     "voided": "Cancelled",
     "correctionOf": "Correction",
-    "autoClosedReview": "Closed automatically – please review",
     "correctionsHint": "Corrections are saved as new linked entries. Originals stay visible in the history.",
     "correctionsHintLabel": "About corrections",
     "review": {
-      "title": "Auto-closed shifts ({{count}})",
+      "title": "Shifts to review ({{count}})",
       "open": "Review",
-      "none": "No auto-closed shifts to review."
+      "confirm": "Looks right",
+      "confirmed": "Shift confirmed",
+      "confirmFailed": "Could not confirm",
+      "reason": {
+        "auto": "Closed automatically",
+        "long": "Long shift ({{hours}} h)",
+        "longUnknown": "Long shift",
+        "open": "Review shift"
+      }
     },
     "team": {
       "overview": "Team overview",
@@ -309,7 +354,6 @@
         "PAUSED": "On break",
         "AT_DOCTOR": "At doctor",
         "CLOCKED_OUT": "Left",
-        "ON_LEAVE": "On leave",
         "NOT_PUNCHED": "Not clocked in"
       }
     },
@@ -319,39 +363,175 @@
       "pause": "Break",
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
-      "breakMissing": "No break recorded after 6 h.",
-      "leaveConflict": "Leave + work on this day.",
-      "unavailable": "Daily totals unavailable."
+      "breakMissing": "Break too short: {{pause}} of {{limit}} h",
+      "leaveConflict": "Absence + work on this day.",
+      "unavailable": "Daily totals unavailable.",
+      "addBreak": "Add break"
     },
     "view": {
       "label": "View",
       "day": "Day",
-      "month": "Month"
+      "month": "Month",
+      "rules": "Limits"
     },
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
-      "export": "Export CSV",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days, click a day to open it for correction. “Daily CSV” has every calendar day and shift per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges. Running days count towards the total only after clocking out.",
+      "infoReadOnly": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days. “Daily CSV” has every calendar day and shift per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges. Running days count towards the total only after clocking out.",
+      "export": "Daily CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
+      "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
-        "in": "In",
-        "out": "Out",
-        "status": "Status",
-        "total": "Total",
+        "personnelNumber": "Personnel number",
+        "name": "Name",
+        "date": "Date",
+        "weekday": "Weekday",
+        "in": "Start",
+        "out": "End",
+        "pause": "Break (h)",
+        "work": "Work (h)",
+        "absenceType": "Absence type",
+        "absenceHours": "Absence (h)",
+        "holiday": "Holiday",
+        "sunday": "Sunday",
+        "night": "Hours 8 pm–6 am",
+        "hint": "Note",
+        "yes": "yes",
+        "no": "no",
+        "sundayHours": "Sunday hours",
+        "holidayHours": "Holiday hours",
+        "absenceTypeHours": "{{type}} (h)",
+        "incompleteDays": "Incomplete days",
+        "shortBreakDays": "Short breaks (days)",
+        "running": "still running",
         "incomplete": "Incomplete"
       },
-      "unknownEmployee": "Former employee"
+      "days": {
+        "label": "Days of {{name}}",
+        "empty": "No entries this month",
+        "in": "In",
+        "out": "Out"
+      },
+      "unknownEmployee": "Former employee",
+      "exportTotals": "Totals CSV",
+      "absences": "Absence",
+      "night": "8 pm–6 am",
+      "hints": "Notes",
+      "hint": {
+        "absenceAndWork": "{{type}} and work on the same day",
+        "holidayWork": "Work on a holiday",
+        "noBooking": "No booking",
+        "incomplete": "Incomplete"
+      }
     },
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "hints": {
+      "title": "Hints",
+      "none": "No hints this month.",
+      "unavailable": "Hints unavailable.",
+      "line": "Hint: {{label}} {{actual}}, limit {{limit}}",
+      "kind": {
+        "DAILY_WORK": "Work per day",
+        "WEEKLY_WORK": "Work per week",
+        "AVERAGE_WORK": "Average ({{weeks}} weeks)",
+        "REST": "Rest period",
+        "BREAK": "Break"
+      },
+      "week": "Week from {{date}}: {{duration}}",
+      "average": "{{weeks}}-week average: {{duration}}"
+    },
+    "rules": {
+      "title": "Working time limits",
+      "hintLabel": "About the limits",
+      "info": "ACP only shows hints and never blocks. Values are preset by country and not legally reviewed; set deviations from your collective agreement here. Empty field = not checked.",
+      "profile": {
+        "adult": "Adults",
+        "youth": "Youths (under 18)"
+      },
+      "field": {
+        "dailyMaxMinutes": "Work per day (h)",
+        "weeklyMaxMinutes": "Work per week (h)",
+        "averageMaxMinutes": "Weekly average (h)",
+        "averageWeeks": "Average over (weeks)",
+        "restMinMinutes": "Rest period (h)",
+        "breakAfterMinutes": "Break above (h)",
+        "breakMinMinutes": "Break (min)",
+        "longBreakAfterMinutes": "Long break above (h)",
+        "longBreakMinMinutes": "Long break (min)"
+      },
+      "useDefaults": "Use presets",
+      "youthUntil": "Youth until (18th birthday)",
+      "save": "Save",
+      "saved": "Limits saved",
+      "saveFailed": "Saving failed",
+      "loadFailed": "Limits unavailable",
+      "invalid": "Fix the invalid value."
+    },
+    "myTimes": {
+      "title": "My times",
+      "days": "My days",
+      "total": "Month total",
+      "empty": "No times in this month.",
+      "hintLabel": "About my times",
+      "info": "Read only. Request corrections at the time clock."
+    },
+    "request": {
+      "open": "Request correction",
+      "entry": "Entry",
+      "missing": "Missing (not punched)",
+      "time": "Correct time",
+      "from": "From",
+      "until": "Until",
+      "submit": "Send request",
+      "sent": "Request sent",
+      "failed": "Request not sent",
+      "mine": "My requests",
+      "status": {
+        "PENDING": "Open",
+        "APPROVED": "Applied",
+        "REJECTED": "Rejected"
+      },
+      "blocked": {
+        "time": "Enter a time",
+        "endTime": "Enter the end time",
+        "endOrder": "End must be after start",
+        "future": "Time is in the future",
+        "reason": "Enter a reason"
+      },
+      "reviewTitle": "Correction requests ({{count}})",
+      "approve": "Apply",
+      "reject": "Reject",
+      "rejectTitle": "Reject request?",
+      "rejectReason": "Reason",
+      "approved": "Correction applied",
+      "rejected": "Request rejected",
+      "decideFailed": "Decision not saved"
+    },
+    "change": {
+      "ownTitle": "Changed times",
+      "previous": "before {{value}}",
+      "reason": "Reason: {{reason}}",
+      "by": {
+        "CHANGED": "Changed by {{name}}, {{at}}",
+        "CANCELLED": "Cancelled by {{name}}, {{at}}",
+        "ADDED": "Entered by {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Changed, {{at}}",
+        "CANCELLED": "Cancelled, {{at}}",
+        "ADDED": "Entered, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Come to work",
     "clockInInactive": "Inactive: clock-in disabled",
     "clockInOnLeave": "Leave booked: clock-in not possible.",
+    "noPunchPermission": "Your role cannot punch the clock",
     "pause": "Pause",
     "doctor": "Doctor",
     "clockOut": "Go home",
@@ -521,7 +701,10 @@
       "days_one": "{{count}} workday",
       "days_other": "{{count}} workdays",
       "hoursMinutes": "{{hours}} h {{minutes}} min",
-      "rest": "Left {{year}}: {{before}} → {{after}} days"
+      "rest": "Left {{year}}: {{before}} → {{after}} days",
+      "accrued": "Only {{days}} days earned – booking allowed",
+      "accruedHintLabel": "About earned leave",
+      "accruedHint": "In the first 6 months the leave entitlement builds up gradually."
     },
     "grid": {
       "employee": "Employee",

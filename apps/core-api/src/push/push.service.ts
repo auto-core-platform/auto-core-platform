@@ -30,6 +30,7 @@ import type {
   PushTestResponseDto,
   RegisterPushDeviceDto,
 } from './dto/push.dto.js';
+import { effectivePushEvents } from './push-effective-events.js';
 import { receivableEventsForRole } from './push-recipients.js';
 import {
   PUSH_MAX_ACTIVE_DEVICES_PER_USER,
@@ -163,13 +164,12 @@ export class PushService {
     ]);
     return {
       receivableEvents: employee ? receivableEventsForRole(employee.role) : [],
-      enabledEvents: preference?.customized
-        ? preference.enabled_events
-        : ((employee
-            ? await this.roleDefaultEvents(tenantId, employee.role)
-            : null) ??
-          preference?.enabled_events ??
-          []),
+      enabledEvents: effectivePushEvents(
+        preference,
+        employee && !preference?.customized
+          ? await this.roleDefaultEvents(tenantId, employee.role)
+          : null,
+      ),
       quietStartMin: preference?.quiet_start_min ?? null,
       quietEndMin: preference?.quiet_end_min ?? null,
     };

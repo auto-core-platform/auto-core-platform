@@ -32,6 +32,47 @@ type SaveSellerSnapshotArgs<T extends SellerValidatedValues, TResult> = {
   onServerIssues: (errors: SellerFieldErrors) => void
 }
 
+/** AUT-3391: the PATCH body carries only fields that differ from the saved state, so other people's changes stay. */
+export function changedFields<T extends { id: string }>(next: T, saved: T): Partial<T> & { id: string } {
+  const changes = Object.entries(next).filter(([key, value]) => !Object.is(value, saved[key as keyof T]))
+  return { ...(Object.fromEntries(changes) as Partial<T>), id: next.id }
+}
+
+/**
+ * Takes the server state over for every field the user neither changed nor typed in since sending. Changed fields
+ * keep their text, except the `normalized` ones the server rewrites.
+ */
+export function adoptServerState<T extends Record<string, string>>({
+  current,
+  sent,
+  saved,
+  server,
+  normalized,
+}: {
+  current: T
+  sent: T
+  saved: T
+  server: T
+  normalized: readonly (keyof T)[]
+}): T {
+  const next = { ...current }
+  for (const key of Object.keys(server) as (keyof T)[]) {
+    const unchanged = sent[key] === saved[key]
+    if (current[key] === sent[key] && (unchanged || normalized.includes(key))) next[key] = server[key]
+  }
+  return next
+}
+
+/** Runs the tasks one after the other, so each one compares against the result of the one before. */
+export function createSaveQueue() {
+  let last: Promise<unknown> = Promise.resolve()
+  return <TResult>(task: () => Promise<TResult>): Promise<TResult> => {
+    const result = last.then(task, task)
+    last = result
+    return result
+  }
+}
+
 /**
  * Sends the snapshot without its invalid fields. When the server still rejects fields with `field_issues`, those
  * fields are reported and the PATCH is retried once without them. Returns null when there is nothing to send.

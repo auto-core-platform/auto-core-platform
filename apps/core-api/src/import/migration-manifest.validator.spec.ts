@@ -80,6 +80,33 @@ describe('validateMigrationBundle', () => {
     expect(issues).toEqual([]);
   });
 
+  it('accepts the synthetic open orders bundle and notices a changed amount', () => {
+    const names = [
+      'customers.csv',
+      'vehicles.csv',
+      'parts.csv',
+      'open_orders.csv',
+      'open_order_tasks.csv',
+      'open_order_lines.csv',
+    ] as const;
+    const manifest = parseMigrationManifestJson(
+      loadFixture('manifest-open-orders.json'),
+    );
+    const files = Object.fromEntries(
+      names.map((name) => [name, loadFixture(name)]),
+    );
+    expect(validateMigrationBundle({ manifest, files })).toEqual([]);
+    const tampered = Buffer.from(
+      files['open_orders.csv'].toString('utf8').replace('141.60', '142.60'),
+    );
+    expect(
+      validateMigrationBundle({
+        manifest,
+        files: { ...files, 'open_orders.csv': tampered },
+      }).map((issue) => issue.code),
+    ).toContain('MIGRATION_CONTROL_TOTAL_MISMATCH');
+  });
+
   it('reports hash mismatch', () => {
     const customers = loadFixture('customers.csv');
     const manifest = buildMinimalManifest({

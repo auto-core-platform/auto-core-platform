@@ -42,10 +42,12 @@ type Props = {
   kind?: 'internal' | 'customer'
   /** Customer kind: keeps later autosave payloads on the saved remark. */
   draftNotesRef?: { current: string | undefined }
+  /** A note save sends the whole draft, so an unsaved autosave change is stored with it. */
+  coverUnsaved?: () => () => void
 }
 
 /** Note of a draft. Eligible on its own; a 409 shows the server note and does not replay the write. */
-export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'internal', draftNotesRef }: Props) {
+export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'internal', draftNotesRef, coverUnsaved }: Props) {
   const isCustomer = kind === 'customer'
   const { t } = useTranslation('sales')
   const copy = noteCopy(t, isCustomer)
@@ -63,8 +65,11 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'int
         payload: { ...payload, [changedField]: value },
         changedFields: [changedField] as const,
       }
+      const markCovered = coverUnsaved?.()
       try {
-        return await updateInvoice.mutateAsync(variables)
+        const saved = await updateInvoice.mutateAsync(variables)
+        markCovered?.()
+        return saved
       } catch (error) {
         if (getErrorStatus(error) !== 409) throw error
         const current = await queryClient.fetchQuery({ ...invoiceDetailQueryOptions(invoiceId), staleTime: 0 })

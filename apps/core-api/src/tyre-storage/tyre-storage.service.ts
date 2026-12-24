@@ -16,9 +16,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
-  assertTyreStorageInspect,
+  assertTyreStorageEvent,
   assertTyreStorageRead,
   assertTyreStorageWrite,
+  canSeeTyreStorageFee,
 } from './tyre-storage-access.js';
 import {
   derivePlannedSwapOn,
@@ -33,6 +34,7 @@ import {
 } from './tyre-set-idempotency.js';
 import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
 import { evaluateRecordedTyreSet } from './tyre-set-recorded-evaluation.js';
+import { settleOtherSetAssignment } from './tyre-outbound-checkout-guard.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { validateTyreThresholdOverrides } from '../tyre-measurement/tyre-thresholds.js';
 import { createTyreMeasurementRow } from '../tyre-measurement/tyre-measurement-create.js';
@@ -45,9 +47,19 @@ import {
 } from './tyre-set-latest-measurement.js';
 import {
   queryTyreSetsForList,
-  tyreSetCustomerSelect,
+  tyreSetListInclude,
 } from './tyre-set-list.read.js';
+import {
+  assertOtherOwnerConfirmed,
+  loadOwnerChangeNames,
+  reassignTyreSetOwner,
+} from './tyre-set-owner.js';
+import {
+  buildTyreSetUpdateData,
+  normalizeBinLabel,
+} from './tyre-set-update.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { customerLabel } from '../search/providers/search-format.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import { allocateTyreSetNumber } from './tyre-set-number.js';
@@ -66,6 +78,7 @@ import {
   feeOpenPeriod,
   planStorageFee,
   type StorageFeePlan,
+  type StorageFeeState,
 } from './tyre-storage-fee.helpers.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
 import { suggestFreeBinLabel } from './tyre-bin-occupancy.js';
@@ -79,6 +92,7 @@ import type {
 } from './dto/tyre-bin-occupancy.dto.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
 import type {
+  BillTyreStorageFeeDto,
   CreateTyreSetDto,
   TyreSetLocationActionDto,
   TyreSetResponseDto,
@@ -89,7 +103,12 @@ import type {
 import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dto.js';
 
 type LocationEventType =
-  'CHECK_IN' | 'CHECK_OUT' | 'MOVED' | 'DISPOSED' | 'INSPECTED';
+  | 'CHECK_IN'
+  | 'CHECK_OUT'
+  | 'MOVED'
+  | 'DISPOSED'
+  | 'DISPOSAL_REVERTED'
+  | 'INSPECTED';
 
 const MEASURED_EVENT_TYPES: readonly LocationEventType[] = [
   'CHECK_IN',
@@ -135,11 +154,13 @@ type TyreSetWithRelations = TyreSet & {
   customer: {
     first_name: string;
     last_name: string;
+    company_name: string | null;
     phone: string | null;
     email: string | null;
   };
-  vehicle: { plate: string | null } | null;
+  vehicle: { plate: string | null; customer_id: string | null } | null;
   location: { code: string } | null;
+  storage_fee_line?: StorageFeeState['storage_fee_line'];
   events?: TyreSetEvent[];
   latestMeasurement?: TyreMeasurementWithWheels | null;
 };
@@ -250,11 +271,7 @@ export class TyreStorageService {
           lte: windowEnd,
         },
       },
-      include: {
-        customer: { select: tyreSetCustomerSelect(canReadCustomer) },
-        vehicle: { select: { plate: true } },
-        location: { select: { code: true } },
-      },
+      include: tyreSetListInclude(canReadCustomer),
       orderBy: { planned_swap_on: 'asc' },
     });
 
@@ -314,11 +331,7 @@ export class TyreStorageService {
     const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.tyreSet.findMany({
       where: { tenant_id: tenantId, site_id: siteId, vehicle_id: vehicleId },
-      include: {
-        customer: { select: tyreSetCustomerSelect(canReadCustomer) },
-        vehicle: { select: { plate: true } },
-        location: { select: { code: true } },
-      },
+      include: tyreSetListInclude(canReadCustomer),
       orderBy: { updatedAt: 'desc' },
     });
     const latest = await loadLatestTyreMeasurements(
@@ -361,6 +374,7 @@ export class TyreStorageService {
                   id: true,
                   first_name: canReadCustomer,
                   last_name: canReadCustomer,
+                  company_name: canReadCustomer,
                 },
               },
             },
@@ -381,8 +395,7 @@ export class TyreStorageService {
         number: row.number,
         ...(canReadCustomer
           ? {
-              customerName:
-                `${row.customer.first_name ?? ''} ${row.customer.last_name ?? ''}`.trim(),
+              customerName: customerLabel(row.customer),
             }
           : {}),
       })),
@@ -401,10 +414,9 @@ export class TyreStorageService {
     const row = await this.prisma.tyreSet.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },
       include: {
-        customer: { select: tyreSetCustomerSelect(canReadCustomer) },
-        vehicle: { select: { plate: true } },
-        location: { select: { code: true } },
+        ...tyreSetListInclude(canReadCustomer),
         events: includeEvents ? { orderBy: { occurred_at: 'desc' } } : false,
+        _count: { select: { disposals: true } },
       },
     });
     if (!row) {
@@ -416,7 +428,22 @@ export class TyreStorageService {
       [id],
     );
     const latestMeasurement = latest.get(id);
-    const response = this.toResponse(row, canReadCustomer, latestMeasurement);
+    const response = {
+      ...this.toResponse(row, canReadCustomer, latestMeasurement),
+      /** The page loads consent data only for sets that have it (AUT-4168). */
+      hasDisposalRecord: Boolean(row._count?.disposals),
+    };
+    if (canReadCustomer && response.events) {
+      const names = await loadOwnerChangeNames(
+        this.prisma,
+        tenantId,
+        row.events ?? [],
+      );
+      response.events = response.events.map((event) => ({
+        ...event,
+        ...names.get(event.id),
+      }));
+    }
     if (latestMeasurement) return response;
     return {
       ...response,
@@ -500,6 +527,16 @@ export class TyreStorageService {
     ctx: { tenantId: string; siteId: string; userId: string | null },
     idempotency: TyreSetCreateIdempotency | null,
   ): Promise<TyreSet> {
+    const write = await this.planSetCreate(dto, ctx, idempotency);
+    return this.prisma.$transaction(write);
+  }
+
+  /** Validates a create and returns its write, so a swap can run it in its own transaction. */
+  async planSetCreate(
+    dto: CreateTyreSetDto,
+    ctx: { tenantId: string; siteId: string; userId: string | null },
+    idempotency: TyreSetCreateIdempotency | null,
+  ): Promise<(tx: Prisma.TransactionClient) => Promise<TyreSet>> {
     const { tenantId, siteId, userId } = ctx;
     const settings = await this.ensureSettings(tenantId);
     const wheels = dto.wheels ?? [];
@@ -526,7 +563,7 @@ export class TyreStorageService {
     const setData = buildTyreSetCreateData(dto, ctx, planned, idempotency);
     const storageFee = await this.planCreateStorageFee(dto, tenantId);
 
-    return this.prisma.$transaction(async (tx) => {
+    return async (tx) => {
       const number = await allocateTyreSetNumber(tx, tenantId);
       const set = await tx.tyreSet.create({
         data: measured
@@ -582,7 +619,7 @@ export class TyreStorageService {
         );
       }
       return set;
-    });
+    };
   }
 
   private async planCreateStorageFee(
@@ -595,7 +632,7 @@ export class TyreStorageService {
         code: 'TYRE_FEE_CHECK_IN_ONLY',
       });
     }
-    return this.planFee(tenantId, null, dto);
+    return this.planFee(tenantId, dto);
   }
 
   /** Preconditions for a create that records a measurement with the CHECK_IN. */
@@ -643,53 +680,57 @@ export class TyreStorageService {
     if (!existing) {
       throw new NotFoundException(`Tyre set ${id} not found`);
     }
-    if (dto.vehicleId) {
-      await this.assertVehicle(tenantId, dto.vehicleId, existing.customer_id);
-    }
+    const newOwnerId = await this.assertUpdateOwner(tenantId, existing, dto);
     assertTyreSetInput(dto, this.clock.now());
     const settings = await this.ensureSettings(tenantId);
-    const season = dto.season ?? existing.season;
-    const planned =
-      dto.plannedSwapOn !== undefined
-        ? dto.plannedSwapOn
-          ? new Date(dto.plannedSwapOn)
-          : null
-        : dto.season && dto.season !== existing.season
-          ? derivePlannedSwapOn(season, settings, this.clock.now())
-          : existing.planned_swap_on;
-
-    await this.prisma.tyreSet.update({
-      where: { id },
-      data: {
-        vehicle_id: dto.vehicleId === undefined ? undefined : dto.vehicleId,
-        label:
-          dto.label === undefined
-            ? undefined
-            : normalizeTyreSetLabel(dto.label),
-        season: dto.season,
-        tyre_count: dto.tyreCount,
-        rim_type: dto.rimType,
-        brand: dto.brand === undefined ? undefined : dto.brand,
-        model: dto.model === undefined ? undefined : dto.model,
-        dimension: dto.dimension === undefined ? undefined : dto.dimension,
-        dot_codes: dto.dotCodes,
-        tread_depth_mm_json:
-          dto.treadDepthMm === undefined
-            ? undefined
-            : dto.treadDepthMm === null
-              ? Prisma.JsonNull
-              : (dto.treadDepthMm as Prisma.InputJsonValue),
-        condition_notes:
-          dto.conditionNotes === undefined ? undefined : dto.conditionNotes,
-        bin_label:
-          dto.binLabel === undefined
-            ? undefined
-            : normalizeBinLabel(dto.binLabel),
-        planned_swap_on: planned === undefined ? undefined : planned,
-      },
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    const update = buildTyreSetUpdateData(
+      dto,
+      existing,
+      settings,
+      this.clock.now(),
+    );
+    await this.prisma.$transaction(async (tx) => {
+      if (newOwnerId) {
+        await reassignTyreSetOwner(tx, {
+          tenantId,
+          siteId,
+          tyreSetId: id,
+          fromCustomerId: existing.customer_id,
+          toCustomerId: newOwnerId,
+          userId,
+          occurredAt: this.clock.now(),
+        });
+      }
+      await tx.tyreSet.update({ where: { id }, data: update });
     });
 
     return this.findOne(id);
+  }
+
+  /** Returns the new owner when the update reassigns the set; checks the vehicle against whoever owns it after. */
+  private async assertUpdateOwner(
+    tenantId: string,
+    existing: Pick<TyreSet, 'customer_id' | 'vehicle_id'>,
+    dto: UpdateTyreSetDto,
+  ): Promise<string | null> {
+    const newOwnerId =
+      dto.customerId && dto.customerId !== existing.customer_id
+        ? dto.customerId
+        : null;
+    if (newOwnerId) await this.assertCustomer(tenantId, newOwnerId);
+    const vehicleId =
+      newOwnerId && dto.vehicleId === undefined
+        ? existing.vehicle_id
+        : dto.vehicleId;
+    if (vehicleId) {
+      await this.assertVehicle(
+        tenantId,
+        vehicleId,
+        newOwnerId ?? existing.customer_id,
+      );
+    }
+    return newOwnerId;
   }
 
   async remove(id: string) {
@@ -744,8 +785,24 @@ export class TyreStorageService {
     return this.recordLocationEvent(id, 'MOVED', dto);
   }
 
-  async dispose(id: string, dto: TyreSetLocationActionDto) {
-    return this.recordLocationEvent(id, 'DISPOSED', dto);
+  /** Ledger step only: consent is checked by TyreDisposalService, which passes the guard. */
+  async dispose(id: string, note: string, guard: TyreEventGuard) {
+    return this.recordLocationEvent(id, 'DISPOSED', { note }, {}, guard);
+  }
+
+  /** Puts a disposed set back into storage, in the rack it was disposed from. */
+  async revertDisposal(
+    id: string,
+    locationId: string | null,
+    guard: TyreEventGuard,
+  ) {
+    return this.recordLocationEvent(
+      id,
+      'DISPOSAL_REVERTED',
+      { locationId: locationId ?? undefined },
+      {},
+      guard,
+    );
   }
 
   /** Condition-only ledger entry; technicians may record it. */
@@ -764,11 +821,30 @@ export class TyreStorageService {
     measurement: TyreEventMeasurementOptions = {},
     guard?: TyreEventGuard,
   ) {
-    if (eventType === 'INSPECTED') {
-      assertTyreStorageInspect(this.tenantContext);
-    } else {
-      assertTyreStorageWrite(this.tenantContext);
-    }
+    assertTyreStorageEvent(
+      this.tenantContext,
+      eventType,
+      Boolean(dto.billStorageFee),
+    );
+    const write = await this.planLocationEvent(
+      id,
+      eventType,
+      dto,
+      measurement,
+      guard,
+    );
+    await this.prisma.$transaction(write);
+    return this.findOne(id);
+  }
+
+  /** Validates a ledger event and returns its write. Callers check the role. */
+  async planLocationEvent(
+    id: string,
+    eventType: LocationEventType,
+    dto: TyreSetLocationActionDto,
+    measurement: TyreEventMeasurementOptions = {},
+    guard?: TyreEventGuard,
+  ): Promise<(tx: Prisma.TransactionClient) => Promise<void>> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const occurredAt = dto.occurredAt
@@ -794,7 +870,7 @@ export class TyreStorageService {
         )
       : null;
 
-    await this.prisma.$transaction((tx) =>
+    return (tx) =>
       this.writeLocationEvent(tx, {
         tenantId,
         siteId,
@@ -809,10 +885,7 @@ export class TyreStorageService {
         measurement,
         storageFee,
         guard,
-      }),
-    );
-
-    return this.findOne(id);
+      });
   }
 
   /** The fee is only billed with a check-in that names the order. */
@@ -827,18 +900,30 @@ export class TyreStorageService {
         code: 'TYRE_FEE_CHECK_IN_ONLY',
       });
     }
-    return this.planFee(set.tenant_id, set.storage_fee_period, dto);
+    return this.planFee(set.tenant_id, dto);
+  }
+
+  /** AUT-4159: bills a forgotten or new-season fee for a set that is already in storage. */
+  async billStorageFee(id: string, dto: BillTyreStorageFeeDto) {
+    assertTyreStorageWrite(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    await this.findOne(id, false); // 404 for a set of another tenant or site
+    await this.assertWorkshopOrder(tenantId, siteId, dto.workshopOrderId);
+    const plan = await this.planFee(tenantId, dto);
+    await this.prisma.$transaction((tx) =>
+      applyStorageFee(tx, { tenantId, siteId, tyreSetId: id }, plan),
+    );
+    return this.findOne(id);
   }
 
   private async planFee(
     tenantId: string,
-    billedPeriod: string | null,
     dto: { workshopOrderId?: string },
   ): Promise<StorageFeePlan> {
     return planStorageFee({
       settings: await this.ensureSettings(tenantId),
       orderId: dto.workshopOrderId,
-      billedPeriod,
       asOf: this.clock.now(),
     });
   }
@@ -903,6 +988,26 @@ export class TyreStorageService {
     const { tenantId, set } = draft;
     await lockMeasuredSite(tx, draft);
     await draft.guard?.(tx);
+    if (draft.eventType === 'CHECK_OUT') {
+      await assertOtherOwnerConfirmed(tx, {
+        tenantId,
+        set,
+        workshopOrderId: draft.dto.workshopOrderId,
+        confirmed: draft.dto.confirmOtherOwner,
+      });
+    }
+    await cancelPendingDisposal(tx, draft);
+    if (draft.eventType === 'CHECK_OUT' && draft.dto.workshopOrderId) {
+      await settleOtherSetAssignment(tx, {
+        tenantId,
+        siteId: draft.siteId,
+        workshopOrderId: draft.dto.workshopOrderId,
+        tyreSetId: set.id,
+        confirmed: draft.dto.confirmOtherSet === true,
+        userId: draft.userId,
+        now: this.clock.now(),
+      });
+    }
     await this.assertEventTimeline(tx, tenantId, set.id, draft.occurredAt);
     await this.applyLocationEvent(tx, draft);
     const event = await tx.tyreSetEvent.create({
@@ -951,7 +1056,7 @@ export class TyreStorageService {
           : {}),
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         ...(draft.eventType === 'CHECK_IN'
-          ? summarizeTyreSetWheels(draft.wheels)
+          ? { ...summarizeTyreSetWheels(draft.wheels), rim_type: dto.rimType }
           : {}),
         tread_depth_mm_json: dto.treadDepthMm as Prisma.InputJsonValue,
       },
@@ -1170,6 +1275,13 @@ export class TyreStorageService {
     return canReadCustomerData(this.tenantContext, this.permissionResolver);
   }
 
+  private withoutStorageFee(response: TyreSetResponseDto): TyreSetResponseDto {
+    if (canSeeTyreStorageFee(this.tenantContext)) return response;
+    const floor = { ...response };
+    delete floor.storageFeePeriod;
+    return floor;
+  }
+
   private toResponse(
     row: TyreSetWithRelations,
     canReadCustomer: boolean,
@@ -1177,7 +1289,7 @@ export class TyreStorageService {
   ): TyreSetResponseDto {
     return {
       ...withLatestMeasurement(
-        toTyreSetListRowDto(row, canReadCustomer),
+        this.withoutStorageFee(toTyreSetListRowDto(row, canReadCustomer)),
         latestMeasurement,
       ),
       events: row.events?.map((event) => ({
@@ -1200,6 +1312,26 @@ async function lockMeasuredSite(
 ): Promise<void> {
   if (draft.wheels.length === 0) return;
   await lockSitesAndAssertActive(tx, draft.tenantId, [draft.set.site_id]);
+}
+
+/** Handing the wheels back ends a marked disposal (AUT-4168). */
+async function cancelPendingDisposal(
+  tx: Prisma.TransactionClient,
+  draft: LocationEventDraft,
+): Promise<void> {
+  if (draft.eventType !== 'CHECK_OUT') return;
+  await tx.tyreSetDisposal.updateMany({
+    where: {
+      tenant_id: draft.tenantId,
+      tyre_set_id: draft.set.id,
+      state: 'PENDING',
+    },
+    data: {
+      state: 'CANCELLED',
+      closed_at: draft.occurredAt,
+      closed_by_user_id: draft.userId,
+    },
+  });
 }
 
 /**
@@ -1317,7 +1449,7 @@ function buildTyreSetCreateData(
     label: normalizeTyreSetLabel(dto.label),
     season: dto.season,
     tyre_count: dto.tyreCount ?? 4,
-    rim_type: dto.rimType ?? 'NONE',
+    rim_type: dto.rimType ?? null,
     brand: dto.brand ?? null,
     model: dto.model ?? null,
     dimension: dto.dimension ?? null,
@@ -1335,11 +1467,6 @@ function buildTyreSetCreateData(
   };
 }
 
-function normalizeBinLabel(value: string | null | undefined): string | null {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed.toUpperCase() : null;
-}
-
 function resolveEventLocationId(
   eventType: LocationEventType,
   currentLocationId: string | null,
@@ -1349,6 +1476,7 @@ function resolveEventLocationId(
 ): string | null {
   if (eventType === 'CHECK_OUT' || eventType === 'DISPOSED') return null;
   if (eventType === 'INSPECTED') return currentLocationId;
+  if (eventType === 'DISPOSAL_REVERTED') return requestedLocationId ?? null;
   const requiredTarget = requestedLocationId ?? currentLocationId;
   if (!requiredTarget) {
     throw new UnprocessableEntityException({

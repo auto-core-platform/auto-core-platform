@@ -94,10 +94,10 @@ describe('submitWorkshopIntakeOrder', () => {
   })
 
   // Regression: the extraction dropped the old try/catch, so a failing vehicle registration became an unhandled rejection with no feedback.
-  it.each(['new-vehicle', 'registration-document'] as const)('toasts the error and creates nothing when registering a vehicle fails on %s', async (activeTab) => {
+  it('toasts the error and creates nothing when registering a new vehicle fails', async () => {
     const createOrder = vi.fn()
     const input = deps({
-      activeTab,
+      activeTab: 'new-vehicle',
       customerMode: 'new',
       registerVehicle: vi.fn().mockRejectedValue(new Error('register down')),
       createOrder,
@@ -106,6 +106,17 @@ describe('submitWorkshopIntakeOrder', () => {
     await expect(submitWorkshopIntakeOrder(input)).resolves.toBeUndefined()
     expect(input.notify.toastError).toHaveBeenCalledTimes(1)
     expect(input.notify.toastError).toHaveBeenCalledWith('failed')
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('never registers a vehicle for a Zulassungsschein without a confirmed one (AUT-3910)', async () => {
+    const registerVehicle = vi.fn()
+    const createOrder = vi.fn()
+    const input = deps({ activeTab: 'registration-document', selectedVehicle: null, registerVehicle, createOrder })
+
+    await submitWorkshopIntakeOrder(input)
+
+    expect(registerVehicle).not.toHaveBeenCalled()
     expect(createOrder).not.toHaveBeenCalled()
   })
 

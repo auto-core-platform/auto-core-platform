@@ -23,6 +23,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateSignatureLink: 'customer.estimate_signature_link',
   orderReady: 'customer.order_ready',
   tyreSwapReminder: 'customer.tyre_swap_reminder',
+  tyreDisposalConfirmation: 'customer.tyre_disposal_confirmation',
   appointmentRescheduled: 'customer.appointment_rescheduled',
   appointmentConfirmation: 'customer.appointment_confirmation',
   privacyDeclarationSignatureLink:
@@ -87,10 +88,20 @@ export interface OrderReadyInput extends CustomerMessageContext {
 }
 
 export interface TyreSwapReminderInput extends CustomerMessageContext {
-  tyreSetLabel: string;
-  vehiclePlate: string | null;
+  /** The customer's due sets; one message lists all of them. */
+  tyreSets: Array<{ label: string; vehiclePlate: string | null }>;
   /** Online booking page of the site; without it the message offers a phone appointment. */
   bookingUrl: string | null;
+}
+
+export interface TyreDisposalConfirmationInput extends CustomerMessageContext {
+  tyreSetLabel: string;
+  /** Day the customer agreed, as an instant. */
+  consentOn: Date;
+  /** First day the set may be disposed of. */
+  disposalFrom: Date;
+  /** Phone and/or e-mail of the workshop; null when the company has none on file. */
+  contact: string | null;
 }
 
 export interface AppointmentRescheduledInput extends CustomerMessageContext {
@@ -269,20 +280,14 @@ export function renderTyreSwapReminderEmail(
 ): EmailDraft {
   const documentLocale = resolveDocumentLocale(input);
   const t = createEmailTranslator(documentLocale);
-  const setLabel = requiredText('tyreSetLabel', input.tyreSetLabel);
-  const plate = input.vehiclePlate?.trim() ?? '';
   const bookingUrl = input.bookingUrl
     ? requiredBookingUrl('bookingUrl', input.bookingUrl)
     : null;
+  const { subject, body } = tyreSwapReminderSetCopy(t, input.tyreSets);
   return draft(input, CUSTOMER_TEMPLATE_IDS.tyreSwapReminder, documentLocale, {
-    subject: t('customer.tyreSwapReminder.subject', { setLabel }),
+    subject,
     paragraphs: [
-      plate === ''
-        ? t('customer.tyreSwapReminder.bodyNoPlate', { setLabel })
-        : t('customer.tyreSwapReminder.body', {
-            setLabel,
-            plate: requiredText('vehiclePlate', plate),
-          }),
+      body,
       bookingUrl
         ? t('customer.tyreSwapReminder.booking', { bookingUrl })
         : t('customer.tyreSwapReminder.call', {
@@ -290,6 +295,73 @@ export function renderTyreSwapReminderEmail(
           }),
     ],
   });
+}
+
+export function renderTyreDisposalConfirmationEmail(
+  input: TyreDisposalConfirmationInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const setLabel = requiredText('tyreSetLabel', input.tyreSetLabel);
+  const contact = input.contact?.trim() ?? '';
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.tyreDisposalConfirmation,
+    documentLocale,
+    {
+      subject: t('customer.tyreDisposalConfirmation.subject', { setLabel }),
+      paragraphs: [
+        t('customer.tyreDisposalConfirmation.body', {
+          setLabel,
+          consentDate: formatWorkshopEstimateDate(
+            requiredInstant('consentOn', input.consentOn),
+          ),
+          disposalDate: formatWorkshopEstimateDate(
+            requiredInstant('disposalFrom', input.disposalFrom),
+          ),
+        }),
+        contact === ''
+          ? t('customer.tyreDisposalConfirmation.objectWithoutContact')
+          : t('customer.tyreDisposalConfirmation.object', { contact }),
+      ],
+    },
+  );
+}
+
+/** Subject and opening paragraph: a sentence for one set, a list for several. */
+function tyreSwapReminderSetCopy(
+  t: ReturnType<typeof createEmailTranslator>,
+  tyreSets: TyreSwapReminderInput['tyreSets'],
+): { subject: string; body: string } {
+  const sets = tyreSets.map((set) => {
+    const setLabel = requiredText('tyreSetLabel', set.label);
+    const plate = set.vehiclePlate?.trim() ?? '';
+    return {
+      setLabel,
+      plate: plate === '' ? null : requiredText('vehiclePlate', plate),
+    };
+  });
+  if (sets.length === 1) {
+    const [{ setLabel, plate }] = sets;
+    return {
+      subject: t('customer.tyreSwapReminder.subject', { setLabel }),
+      body:
+        plate === null
+          ? t('customer.tyreSwapReminder.bodyNoPlate', { setLabel })
+          : t('customer.tyreSwapReminder.body', { setLabel, plate }),
+    };
+  }
+  const lines = sets.map(({ setLabel, plate }) =>
+    plate === null
+      ? t('customer.tyreSwapReminder.setLineNoPlate', { setLabel })
+      : t('customer.tyreSwapReminder.setLine', { setLabel, plate }),
+  );
+  return {
+    subject: t('customer.tyreSwapReminder.subjectMany', {
+      setCount: sets.length,
+    }),
+    body: [t('customer.tyreSwapReminder.bodyMany'), ...lines].join('\n'),
+  };
 }
 
 /** The booking page link: an absolute http(s) URL without credentials or spaces (http only for local setups). */

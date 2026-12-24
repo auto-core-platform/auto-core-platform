@@ -72,6 +72,50 @@ export class SettlementPaymentSummaryDto {
   fiscalReceipts!: FiscalReceiptSummaryDto[];
 }
 
+class PaymentWriteOffDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: ['SKONTO', 'SMALL_AMOUNT'] })
+  reason!: string;
+
+  @ApiProperty()
+  amount!: string;
+
+  @ApiProperty()
+  net!: string;
+
+  @ApiProperty({ description: 'VAT correction contained in the amount.' })
+  tax!: string;
+
+  @ApiProperty({ description: 'Booking date of the payment (YYYY-MM-DD).' })
+  bookedOn!: string;
+
+  @ApiProperty()
+  createdAt!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  createdByName!: string | null;
+
+  @ApiProperty({ description: 'Taken back with the bank allocation.' })
+  reversed!: boolean;
+
+  @ApiProperty({ description: 'Company that issues the correction receipt.' })
+  issuerName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  issuerVatId!: string | null;
+
+  @ApiProperty({
+    description:
+      'Margin-scheme invoice: the customer receipt shows neither net nor VAT.',
+  })
+  marginScheme!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  marginSchemeLegalNote!: string | null;
+}
+
 class BankPaymentHistoryItemDto {
   @ApiProperty()
   id!: string;
@@ -79,7 +123,7 @@ class BankPaymentHistoryItemDto {
   @ApiProperty({ enum: ['BANK_TRANSFER', 'CASH', 'CARD'] })
   method!: string;
 
-  @ApiProperty({ enum: ['SETTLED', 'REVERSED'] })
+  @ApiProperty({ enum: ['SETTLED', 'SETTLED_EXTERNAL', 'REVERSED'] })
   status!: string;
 
   @ApiProperty()
@@ -100,9 +144,24 @@ class BankPaymentHistoryItemDto {
     type: String,
     nullable: true,
     description:
-      'Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN.',
+      'Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN.',
   })
   reference!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Bank transaction of this payment, for the deep link.',
+  })
+  bankTransactionId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['UNMATCHED', 'MATCHED', 'IGNORED'],
+    description: 'Current status of that transaction (the list tab it is in).',
+  })
+  bankTransactionStatus!: string | null;
 
   @ApiProperty({
     description: 'True for a transfer recorded by hand without a statement.',
@@ -111,6 +170,20 @@ class BankPaymentHistoryItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   reversalReason!: string | null;
+
+  @ApiPropertyOptional({
+    type: PaymentWriteOffDto,
+    description: 'Rest written off with this allocation (AUT-2915).',
+  })
+  writeOff?: PaymentWriteOffDto;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Display name of the user who reversed a cash or card payment.',
+  })
+  reversedByName?: string | null;
 }
 
 export class SettlementResponseDto {
@@ -124,6 +197,15 @@ export class SettlementResponseDto {
     enum: ['OFF', 'UNKNOWN', 'REQUIRED_EXTERNAL_KASSE', 'REQUIRED_ACP_RKSV'],
   })
   rksvMode?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: ['ACP_COUNTRY', 'ACP_VAT_RATE'],
+    nullable: true,
+    description:
+      "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.",
+  })
+  fiscalisationBlocker?: string | null;
 
   @ApiPropertyOptional({ example: 'Europe/Vienna' })
   siteTimezone?: string;
@@ -151,7 +233,7 @@ export class SettlementResponseDto {
   @ApiPropertyOptional({
     type: [BankPaymentHistoryItemDto],
     description:
-      'Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.',
+      'Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total.',
   })
   bankPayments?: BankPaymentHistoryItemDto[];
 }

@@ -16,9 +16,37 @@ describe('CustomFieldsGdprService', () => {
   };
   const tenantId = 'tenant-1';
   const customerId = 'cust-1';
+  const linkedRecordMocks = () =>
+    Object.fromEntries(
+      [
+        'legacyDocument',
+        'creditNote',
+        'payment',
+        'tyreSet',
+        'tyreSetEvent',
+        'tyreSetDisposal',
+        'vehiclePurchase',
+        'vehicleSale',
+        'workshopEstimate',
+        'loanerBooking',
+        'workshopBookingRequest',
+        'customerCommunicationState',
+        'customerDunningBlock',
+        'customerPrivacyNoticeReceipt',
+        'signatureRequest',
+        'pickerlContactLog',
+        'pickerlHiddenVehicle',
+        'registrationDocumentIntake',
+        'notificationOutbox',
+        'importJobRow',
+        'externalIdMapping',
+        'eInvoiceRecipientRequirement',
+      ].map((model) => [model, { findMany: jest.fn().mockResolvedValue([]) }]),
+    );
 
   it('exports custom field values with labels for customer and vehicles even when definitions are archived', async () => {
     const prisma = {
+      ...linkedRecordMocks(),
       customer: {
         findFirst: jest.fn().mockResolvedValue({
           id: customerId,
@@ -83,6 +111,7 @@ describe('CustomFieldsGdprService', () => {
           },
         ]),
       },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -210,6 +239,14 @@ describe('CustomFieldsGdprService', () => {
     expect(pkg.contact_points).toHaveLength(1);
     expect(pkg.consent_events).toHaveLength(1);
     expect(pkg.sales_orders).toHaveLength(1);
+    expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          cancel_reason: true,
+          cancelled_at: true,
+        }),
+      }),
+    );
     expect(pkg.workshop_orders).toHaveLength(1);
     expect(pkg.invoices).toHaveLength(1);
     expect(pkg.customer_notes).toHaveLength(1);
@@ -265,6 +302,7 @@ describe('CustomFieldsGdprService', () => {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
@@ -280,6 +318,7 @@ describe('CustomFieldsGdprService', () => {
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       workshopBookingRequest: {
@@ -294,6 +333,13 @@ describe('CustomFieldsGdprService', () => {
       },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
+      loanerBooking: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      loanerVehicleDamage: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = {
@@ -326,7 +372,7 @@ describe('CustomFieldsGdprService', () => {
     );
     expect(prisma.importJob.findMany).toHaveBeenCalledWith({
       where: { tenant_id: tenantId, entity_type: 'CUSTOMER' },
-      select: { id: true },
+      select: { id: true, source_system: true },
     });
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -382,6 +428,7 @@ describe('CustomFieldsGdprService', () => {
         updateMany: jest.fn(),
       },
       vehicle: { updateMany: jest.fn() },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue({ id: 'erasure-1' }) },
@@ -428,6 +475,8 @@ describe('CustomFieldsGdprService', () => {
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       workshopBookingRequest: {
@@ -436,6 +485,7 @@ describe('CustomFieldsGdprService', () => {
       },
       importJob: { findMany: jest.fn().mockResolvedValue([]) },
       importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { updateMany: jest.fn() },
       customerCommunicationState: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
@@ -532,6 +582,8 @@ describe('CustomFieldsGdprService', () => {
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
     };
     const service = new CustomFieldsGdprService(
@@ -590,6 +642,7 @@ describe('CustomFieldsGdprService', () => {
           return { count: 1 };
         }),
       },
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u1' }) },
       customerCommunicationState: { upsert: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -608,6 +661,8 @@ describe('CustomFieldsGdprService', () => {
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
@@ -641,7 +696,14 @@ describe('CustomFieldsGdprService', () => {
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          custom_fields: { privacy_objection: true, mail_stop: true },
+          // Shown as set by this person on the advertising block card, not as an import (AUT-4333).
+          custom_fields: expect.objectContaining({
+            privacy_objection: true,
+            privacy_objection_origin: 'PERSON',
+            privacy_objection_by: 'db-u1',
+            mail_stop: true,
+            mail_stop_origin: 'PERSON',
+          }),
         }),
       }),
     );
@@ -689,6 +751,8 @@ describe('CustomFieldsGdprService', () => {
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
@@ -735,6 +799,8 @@ describe('CustomFieldsGdprService', () => {
       salesOrder: empty(),
       vehicleSale: empty(),
       warrantyClaim: empty(),
+      tyreSet: empty(),
+      loanerBooking: empty(),
       customerContactPoint: { updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),

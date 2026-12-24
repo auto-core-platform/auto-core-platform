@@ -43,13 +43,14 @@ Any new Prisma model is forbidden until it is added to `SYSTEM_PRISMA_MODEL_DELE
 | `TenantMemberService` | `user`, `tenantMember`, `auditLog.create` (inside the membership transaction only) |
 | `PlatformAdminService` | `tenant`, `financeSettings`, `inspectionTemplate`, `inspectionTemplateItem`, `vehicleEquipmentOption` (create-tenant transaction) |
 | `MechanicSchedulerService` | `laborEntry` |
-| `HrAttendanceSchedulerService` | `attendanceEvent` |
+| `HrAttendanceSchedulerService` | `attendanceEvent`, `laborEntry`, `$executeRaw` (transaction client only, `lockEmployeeAttendance`, AUT-3003) |
 | `AgentPolicyService` | `agentPolicyRule` (read platform defaults only) |
 | `ApiKeyLookupService` | `tenantApiKey` (`findUnique` by id, pre-tenant key verification only; ADR-0026) |
 | `PublicEstimateApprovalLookup` | `workshopEstimateApprovalToken` (`findFirst` by token hash, pre-tenant link lookup only; ADR-0025 §7) |
 | `PublicOnlineBookingLookup` | `site` (`findFirst` filtered by the public slug of its online booking settings, pre-tenant lookup only; ADR-0041 §3) |
 | `LandingDemoAccessService` | `landingDemoAccessRequest`, `landingDemoSignInGrant`, `publicRateLimitCounter`, `site`, `siteMembership`, `notificationOutbox`, `tenant`, `user`, `tenantMember` (AUT-547) |
 | `LandingDemoAccessCleanupService` | `tenantMember`, `publicRateLimitCounter` (AUT-547 expiry job) |
+| `OnlineBookingMailBrakes` | `publicRateLimitCounter` (platform-wide code mail cap per recipient, HMAC key only, no address and no tenant; purged after 24 h; ADR-0041 §4.1) |
 | `NotificationOutboxWorkerService` | `tenant` (`findFirst` by id, reads `is_active` before a claim; ADR-0025) |
 | `NotificationOutboxRecoveryService` | `tenant` (`findMany`: the tenant list and `is_active`, for the minute sweep; ADR-0025) |
 | `NotificationOutboxRetentionService` | `tenant` (`findMany`: the tenant list, for the daily body purge; ADR-0025) |

@@ -38,6 +38,35 @@ export async function recordPurchaseCreateAudit(
   });
 }
 
+/**
+ * A change to a goods receipt (correction, reversal reason) belongs to the order's history. Receipts are not
+ * audited by the extension, so the row is written on the order inside the caller's transaction.
+ */
+export async function recordPurchaseOrderAudit(
+  tx: Pick<Prisma.TransactionClient, 'auditLog'>,
+  orderId: string,
+  change: { before: object; after: object },
+): Promise<void> {
+  const user = TenantContextStorage.getUser();
+  const tenantId = user?.tenantId;
+  if (!user || !tenantId) return;
+  const data = buildAuditLogCreateData({
+    actor: {
+      tenantId,
+      user,
+      requestMeta: TenantContextStorage.getRequestMeta(),
+    },
+    model: 'PurchaseOrder',
+    entityId: orderId,
+    action: 'UPDATE',
+    ...change,
+  });
+  if (!data) return;
+  await tx.auditLog.createMany({
+    data: [data as Prisma.AuditLogCreateManyInput],
+  });
+}
+
 /** Scalar columns only: a nested relation (the order's lines) is not part of the row's history. */
 function columnsOnly(row: object): Record<string, unknown> {
   return Object.fromEntries(

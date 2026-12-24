@@ -22,7 +22,10 @@ import {
   validateDocumentBrandTheme,
 } from '../document-branding/theme-v1.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
-import { resolveAccountingAllocation } from '../finance/accounting-profile/accounting-profile.resolver.js';
+import {
+  resolveAccountingAllocation,
+  type AccountingLineResolutionInput,
+} from '../finance/accounting-profile/accounting-profile.resolver.js';
 import {
   FIXED_SOURCE_CATEGORY_KEYS,
   type AccountingTaxMode,
@@ -92,7 +95,7 @@ export type InvoiceCommitmentContext = {
   sourceIdentity: InvoiceSourceIdentity;
   authorizedSiteIds: string[];
   ownership: ResolvedInvoiceOwnership;
-  /** AUT-3314: set when the draft date lay in a locked period and the issue day replaces it. */
+  /** AUT-3315: set while issuing; this day replaces the draft date. */
   issueDate?: Date;
 };
 
@@ -107,13 +110,14 @@ const REQUIRED_CUSTOMER_FIELDS: CustomerRequiredFieldDescriptor[] = [
     isMissing: (c) =>
       c.type === CustomerType.COMPANY && !c.company_name?.trim(),
   },
+  // A company is identified by its company name; a contact person is optional (AUT-2994).
   {
     field: 'first_name',
-    isMissing: (c) => !c.first_name?.trim(),
+    isMissing: (c) => c.type !== CustomerType.COMPANY && !c.first_name?.trim(),
   },
   {
     field: 'last_name',
-    isMissing: (c) => !c.last_name?.trim(),
+    isMissing: (c) => c.type !== CustomerType.COMPANY && !c.last_name?.trim(),
   },
   {
     field: 'address_street',
@@ -762,18 +766,21 @@ export async function loadAccountingProfile(
   return profile;
 }
 
-export function resolveLineAllocation(params: {
+type LineCategoryParams = {
   invoice: Invoice;
   item: InvoiceItem;
-  profile: LegalEntityAccountingProfile;
-  seller: LegalEntity;
   catalogItem: {
     revenue_group_id: number | null;
     revenue_group: { id: number; name: string } | null;
   } | null;
   /** Type of the workshop line this invoice line was built from (AUT-2595), if any. */
   workshopLineType?: string | null;
-}): ResolvedAccountingAllocation | null {
+};
+
+/** Source category, tax mode and rate of an invoice line: what a mapping rule is looked up by. */
+export function resolveLineCategory(
+  params: LineCategoryParams,
+): AccountingLineResolutionInput {
   const taxMode: AccountingTaxMode =
     params.invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
       ? 'MARGIN_SCHEME'
@@ -781,46 +788,34 @@ export function resolveLineAllocation(params: {
   const taxRate = params.item.tax_rate.toFixed(2);
 
   if (taxMode === 'MARGIN_SCHEME') {
-    return resolveAccountingAllocation(
-      params.profile,
-      params.seller.country_iso,
-      {
-        sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
-        sourceCategoryLabel: 'Vehicle margin scheme',
-        taxMode,
-        taxRate: '0.00',
-      },
-    );
+    return {
+      sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
+      sourceCategoryLabel: 'Vehicle margin scheme',
+      taxMode,
+      taxRate: '0.00',
+    };
   }
 
   if (params.catalogItem?.revenue_group) {
-    return resolveAccountingAllocation(
-      params.profile,
-      params.seller.country_iso,
-      {
-        sourceCategoryKey: `revenue_group:${params.catalogItem.revenue_group.id}`,
-        sourceCategoryLabel: params.catalogItem.revenue_group.name,
-        taxMode,
-        taxRate,
-        revenueGroupId: params.catalogItem.revenue_group.id,
-      },
-    );
+    return {
+      sourceCategoryKey: `revenue_group:${params.catalogItem.revenue_group.id}`,
+      sourceCategoryLabel: params.catalogItem.revenue_group.name,
+      taxMode,
+      taxRate,
+      revenueGroupId: params.catalogItem.revenue_group.id,
+    };
   }
 
   // AUT-2595: a line with a configured group (default group or named group) uses that group's mapping.
   if (typeof params.item.revenue_group_id === 'number') {
-    return resolveAccountingAllocation(
-      params.profile,
-      params.seller.country_iso,
-      {
-        sourceCategoryKey: `revenue_group:${params.item.revenue_group_id}`,
-        sourceCategoryLabel:
-          params.item.revenue_group_name ?? 'Manual invoice lines',
-        taxMode,
-        taxRate,
-        revenueGroupId: params.item.revenue_group_id,
-      },
-    );
+    return {
+      sourceCategoryKey: `revenue_group:${params.item.revenue_group_id}`,
+      sourceCategoryLabel:
+        params.item.revenue_group_name ?? 'Manual invoice lines',
+      taxMode,
+      taxRate,
+      revenueGroupId: params.item.revenue_group_id,
+    };
   }
 
   // Labor is a workshop line without catalog item and group; ancillary-service (FEE) lines are manual lines.
@@ -831,29 +826,75 @@ export function resolveLineAllocation(params: {
     (params.item.revenue_group_name === null ||
       params.item.revenue_group_name === 'Labor / workshop services')
   ) {
-    return resolveAccountingAllocation(
-      params.profile,
-      params.seller.country_iso,
-      {
-        sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.LABOR,
-        sourceCategoryLabel: 'Labor / workshop services',
-        taxMode,
-        taxRate,
-      },
-    );
+    return {
+      sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.LABOR,
+      sourceCategoryLabel: 'Labor / workshop services',
+      taxMode,
+      taxRate,
+    };
   }
 
+  return {
+    sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE,
+    sourceCategoryLabel:
+      params.item.revenue_group_name ?? 'Manual invoice lines',
+    taxMode,
+    taxRate,
+  };
+}
+
+export function resolveLineAllocation(
+  params: LineCategoryParams & {
+    profile: LegalEntityAccountingProfile;
+    seller: LegalEntity;
+  },
+): ResolvedAccountingAllocation | null {
   return resolveAccountingAllocation(
     params.profile,
     params.seller.country_iso,
-    {
-      sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE,
-      sourceCategoryLabel:
-        params.item.revenue_group_name ?? 'Manual invoice lines',
-      taxMode,
-      taxRate,
-    },
+    resolveLineCategory(params),
   );
+}
+
+/** Catalog items and workshop line types that decide the category of each line. */
+export async function loadLineCategorySources(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  items: InvoiceItem[],
+) {
+  const catalogItemIds = items
+    .map((item) => item.catalog_item_id)
+    .filter((id): id is string => Boolean(id));
+  const catalogItems =
+    catalogItemIds.length > 0
+      ? await tx.catalogItem.findMany({
+          where: { tenant_id: tenantId, id: { in: catalogItemIds } },
+          include: { revenue_group: true },
+        })
+      : [];
+  const catalogItemMap = new Map(catalogItems.map((item) => [item.id, item]));
+  const workshopLineIds = items
+    .map((item) => item.workshop_task_line_item_id)
+    .filter((id): id is string => Boolean(id));
+  const workshopLines =
+    workshopLineIds.length > 0
+      ? await tx.workshopTaskLineItem.findMany({
+          where: { tenant_id: tenantId, id: { in: workshopLineIds } },
+          select: { id: true, type: true },
+        })
+      : [];
+  const workshopTypeById = new Map(
+    workshopLines.map((line) => [line.id, line.type]),
+  );
+
+  return (item: InvoiceItem) => ({
+    catalogItem: item.catalog_item_id
+      ? (catalogItemMap.get(item.catalog_item_id) ?? null)
+      : null,
+    workshopLineType: item.workshop_task_line_item_id
+      ? (workshopTypeById.get(item.workshop_task_line_item_id) ?? null)
+      : null,
+  });
 }
 
 export async function resolveInvoiceLineAllocations(
@@ -870,36 +911,14 @@ export async function resolveInvoiceLineAllocations(
     unitPrice: Prisma.Decimal;
     grossUnitPrice: Prisma.Decimal | null;
     taxRate: Prisma.Decimal;
+    taxReason: string | null;
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
   }>
 > {
-  const catalogItemIds = invoice.items
-    .map((item) => item.catalog_item_id)
-    .filter((id): id is string => Boolean(id));
-  const catalogItems =
-    catalogItemIds.length > 0
-      ? await tx.catalogItem.findMany({
-          where: { tenant_id: tenantId, id: { in: catalogItemIds } },
-          include: { revenue_group: true },
-        })
-      : [];
-  const catalogItemMap = new Map(catalogItems.map((item) => [item.id, item]));
-  const workshopLineIds = invoice.items
-    .map((item) => item.workshop_task_line_item_id)
-    .filter((id): id is string => Boolean(id));
-  const workshopLines =
-    workshopLineIds.length > 0
-      ? await tx.workshopTaskLineItem.findMany({
-          where: { tenant_id: tenantId, id: { in: workshopLineIds } },
-          select: { id: true, type: true },
-        })
-      : [];
-  const workshopTypeById = new Map(
-    workshopLines.map((line) => [line.id, line.type]),
-  );
+  const sourcesOf = await loadLineCategorySources(tx, tenantId, invoice.items);
 
   return invoice.items.map((item, index) => {
     const allocation = resolveLineAllocation({
@@ -907,12 +926,7 @@ export async function resolveInvoiceLineAllocations(
       item,
       profile,
       seller,
-      catalogItem: item.catalog_item_id
-        ? (catalogItemMap.get(item.catalog_item_id) ?? null)
-        : null,
-      workshopLineType: item.workshop_task_line_item_id
-        ? (workshopTypeById.get(item.workshop_task_line_item_id) ?? null)
-        : null,
+      ...sourcesOf(item),
     });
     if (!allocation) {
       const taxRate = item.tax_rate.toFixed(2);
@@ -933,6 +947,7 @@ export async function resolveInvoiceLineAllocations(
       unitPrice: item.unit_price,
       grossUnitPrice: item.gross_unit_price,
       taxRate: item.tax_rate,
+      taxReason: item.tax_reason,
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
       revenueGroupName: item.revenue_group_name,

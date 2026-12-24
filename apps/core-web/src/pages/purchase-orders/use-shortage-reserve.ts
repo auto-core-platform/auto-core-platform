@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useReserveShortage } from '@/api/parts-requisitions'
 import type { PartsShortage } from '@/api/types'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
-import { canCreatePartsReservation } from '@/features/actions/action-role-predicates'
-import { createPartsShortageReserveAction } from '@/features/actions/parts-shortage-actions'
+import { canCreatePartsReservation, canCreateStockTransfer } from '@/features/actions/action-role-predicates'
+import { createPartsShortageOrderAction, createPartsShortageReserveAction, createPartsShortageTransferAction } from '@/features/actions/parts-shortage-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { getErrorMessage } from '@/lib/error-utils'
 import { canReserveFromStock } from './shortage-groups'
+import { transferTargets, type StartShortageTransfer } from './use-shortage-transfer'
 
 /** Reserves the whole shortage of a line from the bin the server named, with a toast for the outcome. */
 export function useReserveShortageLine() {
@@ -35,13 +36,38 @@ export function useReserveShortageLine() {
   return { reserve, isPending }
 }
 
-/** Cmd+K on the shortage queue: "Reservieren" for every line the free stock covers (AUT-2763). */
-export function useShortageReservePalette(shortages: PartsShortage[]) {
+/** A card whose order can be submitted right now; `run` is the same handler as its button. */
+export type ShortageOrderEntry = { label: string; run: () => void }
+export type RegisterShortageOrder = (cardId: string, entry: ShortageOrderEntry | null) => void
+
+/** The ready cards of the queue, registered by the cards themselves. */
+export function useShortageOrderEntries() {
+  const [orders, setOrders] = useState<Record<string, ShortageOrderEntry>>({})
+  const register = useCallback<RegisterShortageOrder>((cardId, entry) => {
+    setOrders((previous) => {
+      const next = { ...previous }
+      if (entry) next[cardId] = entry
+      else delete next[cardId]
+      return next
+    })
+  }, [])
+  return { orders, register }
+}
+
+/**
+ * Cmd+K on the shortage queue: "Reservieren" for every line the free stock covers (AUT-2763) and
+ * "Umlagern" for every line another site has stock for (AUT-3545), "Bestellen" for every ready card (AUT-2781).
+ */
+export function useShortageReservePalette(shortages: PartsShortage[], startTransfer: StartShortageTransfer, orders: Record<string, ShortageOrderEntry>) {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const { reserve } = useReserveShortageLine()
   const reservable = useMemo(
     () => (canCreatePartsReservation(access) ? shortages.filter(canReserveFromStock) : []),
+    [access, shortages],
+  )
+  const transferable = useMemo(
+    () => (canCreateStockTransfer(access) ? transferTargets(shortages) : []),
     [access, shortages],
   )
 
@@ -54,6 +80,17 @@ export function useShortageReservePalette(shortages: PartsShortage[]) {
           label: t('shortages.reserveLine', { item: `${shortage.itemNo} ${shortage.description}` }),
         })),
       }),
+      createPartsShortageOrderAction({
+        label: t('shortages.order'),
+        entries: Object.entries(orders).map(([key, entry]) => ({ key, label: entry.label })),
+      }),
+      createPartsShortageTransferAction({
+        label: t('shortages.transfer'),
+        entries: transferable.map(({ key, shortage, site }) => ({
+          key,
+          label: t('shortages.transferLine', { item: `${shortage.itemNo} ${shortage.description}`, site: site.siteName }),
+        })),
+      }),
     ]
     const items = mapRegistryActionsToPalette(
       actions,
@@ -64,10 +101,15 @@ export function useShortageReservePalette(shortages: PartsShortage[]) {
           const shortage = reservable.find((candidate) => candidate.workshopTaskLineItemId === lineItemId)
           if (shortage) reserve(shortage)
         },
+        order: (key: string) => orders[key]?.run(),
+        transfer: (key: string) => {
+          const target = transferable.find((candidate) => candidate.key === key)
+          if (target) startTransfer(target.shortage, target.site)
+        },
       },
       () => '',
     )
     publishSelectionPaletteSection(items.length > 0 ? { heading: t('shortages.title'), items } : null)
     return () => publishSelectionPaletteSection(null)
-  }, [access, reservable, reserve, t])
+  }, [access, orders, reservable, reserve, startTransfer, transferable, t])
 }

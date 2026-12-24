@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, ArrowRightLeft, Download, Eye, Plus } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Download, Eye, Plus, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
 import type { Invoice, InvoiceListEntry } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
-import { can } from '@/access/access'
+import { can, type Access } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canCreateInvoiceDraft, canIssueInvoice, canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -17,6 +17,10 @@ const CREDIT_ELIGIBLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
 
 export function isInvoiceCreditEligible(invoice: Invoice) {
   return CREDIT_ELIGIBLE_STATUSES.has(invoice.status)
+}
+
+export function canRequestCreditNote(access: Access | null | undefined): boolean {
+  return can(access, 'credit_note.request') && !can(access, 'credit_note.create')
 }
 
 export function canCreateInvoiceCreditNote(invoice: InvoiceDetailActionRecord) {
@@ -32,6 +36,7 @@ type InvoiceDetailActionRecord = Invoice & {
 type InvoiceDetailRunContext = {
   onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>
   onCreateCreditNote: () => void
+  onRequestCreditNote: () => void
   onOpenPreview: () => void
   switchSite?: (siteId: string) => void
 }
@@ -41,6 +46,8 @@ export function invoicePdfConfig(invoice: InvoiceListEntry | undefined, t: TFunc
   return {
     postUrl: url,
     getUrl: url,
+    // AUT-3324: a download only reads; generation is requested when the PDF is missing.
+    readFirst: true,
     filename: `invoice-${invoice?.invoice_number || invoice?.id}`.replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.pdf',
     checkGenerationFailed: () => invoice ? fetchInvoicePdfGenerationError(invoice.id) : Promise.resolve(null),
     messages: {
@@ -74,6 +81,31 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
     // A draft has no PDF yet (the server refuses it): its customer document is the preview.
     isEnabled: (invoice) => invoice.status !== 'DRAFT',
     run: async (invoice, { onDownloadPdf }) => { await onDownloadPdf(invoice) },
+  }
+}
+
+export type InvoiceDraftDiscardRecord = Pick<Invoice, 'id' | 'status' | 'sales_order_id'>
+
+/** AUT-3316: removes a sales order draft; the order is free again. Issued invoices are never offered. */
+export function invoiceDiscardDraftAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<InvoiceDraftDiscardRecord, { onDiscardDraft: (invoice: InvoiceDraftDiscardRecord) => void | Promise<void> }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoiceDiscardDraft,
+    kind: 'run',
+    label: t('invoices.draft.discard'),
+    icon: Trash2,
+    destructive: true,
+    confirm: {
+      title: t('invoices.draft.discardTitle'),
+      description: t('invoices.draft.discardDescription'),
+      confirmLabel: t('invoices.draft.discard'),
+      cancelLabel: t('shared.cancel'),
+    },
+    // Mirrors backend `DELETE /invoices/:id`.
+    isAllowed: (access) => canOpenBackOfficeDetail(access) && canCreateInvoiceDraft(access),
+    isEnabled: (invoice) => invoice.status === 'DRAFT' && Boolean(invoice.sales_order_id),
+    run: (invoice, { onDiscardDraft }) => onDiscardDraft(invoice),
   }
 }
 
@@ -111,6 +143,16 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onCreateCreditNote }) => onCreateCreditNote(),
   }
+  // AUT-2952: for those who may not create one themselves; accounting and admins create directly.
+  const requestCreditNote: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceRequestCreditNote,
+    kind: 'dialog',
+    label: t('invoices.detail.requestCreditNote'),
+    icon: Plus,
+    isAllowed: canRequestCreditNote,
+    isEnabled: canCreateInvoiceCreditNote,
+    run: (_invoice, { onRequestCreditNote }) => onRequestCreditNote(),
+  }
   const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
     id: ENTITY_ACTION_IDS.invoicePreview,
     kind: 'dialog',
@@ -132,7 +174,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
       if (invoice.switchableSiteId) doSwitch?.(invoice.switchableSiteId)
     },
   }
-  return { downloadPdf, createCreditNote, preview, switchSite }
+  return { downloadPdf, createCreditNote, requestCreditNote, preview, switchSite }
 }
 
 /** Invoice list: opens the order picker that creates the draft. */

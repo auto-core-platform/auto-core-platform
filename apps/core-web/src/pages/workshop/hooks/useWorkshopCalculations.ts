@@ -1,6 +1,12 @@
 import { useMemo } from 'react'
-import { parseDiscountValue } from '@/lib/discount'
-import { lineGrossAmount, lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
+import { parseDecimalInput } from '@/lib/decimal-input'
+import {
+  centsToMoney,
+  computeMoneyTotals,
+  lineGrossAmount,
+  lineNetBeforeGlobalDiscount,
+  roundMoney,
+} from '@/lib/money'
 import type {
   DiscountType,
   WorkshopTask,
@@ -13,6 +19,7 @@ import {
   computeCheckoutInvoiceTaxTotal,
   findInvoiceItemForWorkshopLine,
   resolveCheckoutLineTaxRate,
+  type CheckoutVatRates,
 } from '@/lib/workshop-checkout-billing'
 
 // ---------------------------------------------------------------------------
@@ -64,6 +71,10 @@ interface UseWorkshopCalculationsInput {
   lineDiscountOverrides: Record<string, DiscountState>
   /** The fetched invoice (if any) used for discount seeding and tax rates. */
   fetchedInvoice: Invoice | null | undefined
+  /** Server VAT rates per line type for lines that are on no draft yet. */
+  vatRates?: CheckoutVatRates
+  /** AUT-4049: lines an earlier invoice already billed; the checkout leaves them out. */
+  billedLineItemIds?: string[]
   /** Whether the checkout view is currently active (affects which totals to surface). */
   isCheckoutView: boolean
 }
@@ -129,6 +140,12 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
   }
 }
 
+export function withoutBilledLines<T extends { lineItem: { id?: string } }>(rows: T[], billedLineItemIds?: string[]): T[] {
+  if (!billedLineItemIds?.length) return rows
+  const billed = new Set(billedLineItemIds)
+  return rows.filter((row) => !row.lineItem.id || !billed.has(row.lineItem.id))
+}
+
 export function buildDiscountSeedFromInvoice(
   checkoutLineRows: Array<{ rowKey: string; lineItem: WorkshopTaskLineItem }>,
   fetchedInvoice: Invoice,
@@ -157,6 +174,7 @@ export function createCheckoutLineSummary(
   lineDiscountOverrides: Record<string, DiscountState>,
   discountSeedFromInvoice: Record<string, DiscountState>,
   fetchedInvoice?: Invoice | null,
+  vatRates?: CheckoutVatRates,
 ): CheckoutLineSummary {
   const { rowKey, taskId, lineItem } = row
   const discount =
@@ -166,7 +184,7 @@ export function createCheckoutLineSummary(
   const invoiceItem = fetchedInvoice
     ? findInvoiceItemForWorkshopLine(fetchedInvoice.items, lineItem.id)
     : undefined
-  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem)
+  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem, lineItem.taxRate, lineItem.type, vatRates)
   const baseAmount = roundMoney(lineGrossAmount({ quantity: lineItem.qty, unitPrice: lineItem.unitPrice }))
   const lineNet = roundMoney(
     lineNetBeforeGlobalDiscount({
@@ -175,7 +193,7 @@ export function createCheckoutLineSummary(
       unitPrice: lineItem.unitPrice,
       taxRate: lineTaxRate,
       discountType: discount.type,
-      discountValue: parseDiscountValue(discount.value),
+      discountValue: parseDecimalInput(discount.value),
     }),
   )
   const discountAmount = roundMoney(baseAmount - lineNet)
@@ -213,6 +231,22 @@ export function groupCheckoutTasksByTask(
   })
 }
 
+/** Gross of the checkout as the invoice states it, including the rounding of gross-priced lines. */
+function checkoutGross(summaries: CheckoutLineSummary[]): number {
+  const totals = computeMoneyTotals(
+    summaries.map(({ rowKey, lineItem, lineTaxRate, discount }) => ({
+      id: rowKey,
+      quantity: lineItem.qty,
+      unitPrice: lineItem.unitPrice,
+      grossUnitPrice: lineItem.grossUnitPrice,
+      taxRate: lineTaxRate,
+      discountType: discount.type,
+      discountValue: parseDecimalInput(discount.value),
+    })),
+  )
+  return centsToMoney(totals.grossCents)
+}
+
 export function aggregateCheckoutSummaries(checkoutLineSummaries: CheckoutLineSummary[]) {
   const checkoutPartsTotal = checkoutLineSummaries
     .filter((l) => l.lineItem.type === 'PART')
@@ -235,7 +269,8 @@ export function aggregateCheckoutSummaries(checkoutLineSummaries: CheckoutLineSu
       taxRatePercent: line.lineTaxRate,
     })),
   )
-  const checkoutGrossTotal = roundMoney(checkoutNetTotal + checkoutTaxTotal)
+  // Unknown rate: the gross is unknown too (rounding NaN would show it as 0).
+  const checkoutGrossTotal = Number.isFinite(checkoutTaxTotal) ? checkoutGross(checkoutLineSummaries) : NaN
 
   return {
     checkoutPartsTotal,
@@ -258,6 +293,8 @@ export function useWorkshopCalculations({
   taskLineItemOverrides,
   lineDiscountOverrides,
   fetchedInvoice,
+  vatRates,
+  billedLineItemIds,
   isCheckoutView,
 }: UseWorkshopCalculationsInput) {
   // ── Normalize tasks with overrides ────────────────────────────────────
@@ -295,7 +332,10 @@ export function useWorkshopCalculations({
   }, [rawTaskTotals])
 
   // ── Flat list of checkout line rows ───────────────────────────────────
-  const checkoutLineRows = useMemo(() => buildBillableCheckoutLineRows(tasks), [tasks])
+  const checkoutLineRows = useMemo(
+    () => withoutBilledLines(buildBillableCheckoutLineRows(tasks), billedLineItemIds),
+    [tasks, billedLineItemIds],
+  )
 
   // ── Discount seed from existing invoice ───────────────────────────────
   const discountSeedFromInvoice = useMemo(
@@ -315,9 +355,10 @@ export function useWorkshopCalculations({
           lineDiscountOverrides,
           discountSeedFromInvoice,
           fetchedInvoice,
+          vatRates,
         ),
       ),
-    [checkoutLineRows, discountSeedFromInvoice, fetchedInvoice, lineDiscountOverrides],
+    [checkoutLineRows, discountSeedFromInvoice, fetchedInvoice, lineDiscountOverrides, vatRates],
   )
 
   // ── Lookup maps ───────────────────────────────────────────────────────

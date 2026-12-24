@@ -25,6 +25,7 @@ import { translateEnum } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { CampaignBulkDone, CampaignResolveDialog, CampaignRowActions, useOpenCampaignActions, type OpenCampaignActionState } from './OpenCampaignActions'
+import { CampaignContact, CampaignPlanAppointment } from './open-campaign-contact'
 import { useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
 import { OwnershipBadge, OwnershipSelect, ownershipFromSelectValue } from './open-campaign-ownership'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
@@ -176,8 +177,12 @@ function CampaignRow({ row, planning, state }: { row: OpenCampaignRow; planning:
             </Link>
           ) : null}
         </div>
+        <CampaignContact row={row} />
         <OpenOrderInfo row={row} planning={planning} state={state} />
-        {state.canResolve(row) ? <CampaignRowActions row={row} state={state} /> : null}
+        <div className='mt-2 flex flex-wrap gap-2 empty:hidden'>
+          <CampaignPlanAppointment row={row} enabled={planning.canPlan} />
+          {state.canResolve(row) ? <CampaignRowActions row={row} state={state} /> : null}
+        </div>
       </div>
     </li>
   )
@@ -411,7 +416,7 @@ type CampaignFilterState = ReturnType<typeof useCampaignFilters>
 function CampaignFilterGrid({ f }: { f: CampaignFilterState }) {
   const { t } = useTranslation('vehicles')
   return (
-    <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+    <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3' data-list-filter>
       <FilterField id='open-campaigns-search' label={t('openCampaigns.filters.search')} value={f.search} onChange={f.onSearch} />
       <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={f.code} onChange={f.onCode} />
       <MakeSelect value={f.make} onChange={f.onMake} />

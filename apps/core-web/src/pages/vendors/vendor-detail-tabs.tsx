@@ -3,7 +3,8 @@ import { Tags } from 'lucide-react'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
-import { VendorContactDetails, type VendorContactsSave } from './vendor-contact-details'
+import { VendorContactDetails } from './vendor-contact-details'
+import type { VendorContactsSave } from './vendor-contacts-draft'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -110,7 +111,12 @@ export function VendorContactCard({
         </div>
         <VendorContactDetails vendor={vendor} canEdit={canEdit} onSave={onSaveContacts} />
         <div className='pt-2 border-t'>
-          <span className='text-sm font-medium'>{t('vendors.detail.accountNumberLabel', { ns: 'finance' })}</span>
+          <div className='flex items-center gap-1'>
+            <span className='text-sm font-medium'>{t('vendors.detail.accountNumberLabel', { ns: 'finance' })}</span>
+            <InfoHint label={t('vendors.dialog.accountNumberHintLabel', { ns: 'finance' })}>
+              {t('vendors.detail.accountNumberRule', { ns: 'finance' })}
+            </InfoHint>
+          </div>
           <div className='mt-1'>
             <InlineEdit
               value={vendor.account_number}

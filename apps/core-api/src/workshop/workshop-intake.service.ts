@@ -1,3 +1,4 @@
+import { loadWorkshopOrderVatRates } from './workshop-order-vat-rates.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
@@ -9,10 +10,15 @@ import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 import type { UndoWorkshopOrderNotesDto } from './dto/undo-workshop-order-notes.dto.js';
-import type { Prisma } from '@prisma/client';
+import { ImportEntityType, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import {
+  attachLegacyIds,
+  type LegacyId,
+} from '../import/import-external-id.store.js';
+import { originalOrderNumbers } from '../import/open-workshop-order-import.types.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 import {
@@ -26,6 +32,7 @@ import {
   executeCancelWorkshopOrder,
   executeCreateWorkshopOrder,
   executeFindAllWorkshopOrders,
+  type FindAllWorkshopOrdersParams,
   executeFindOneWorkshopOrder,
   executeGetCancelPreview,
   executeRegisterIntake,
@@ -35,11 +42,15 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import {
   executePickList,
   type PickListParams,
 } from './workshop-pick-list.helpers.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -54,6 +65,8 @@ export class WorkshopIntakeService {
   private readonly positionPlan: WorkshopPositionPlanService;
   private readonly auditService?: AuditService;
   private readonly defaultLocations?: CatalogItemDefaultLocationService;
+  private readonly estimateSignatures?: WorkshopEstimateSignatureService;
+  private readonly bookingNotifications: OnlineBookingNotificationService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -65,8 +78,10 @@ export class WorkshopIntakeService {
     requestContext: RequestContextService,
     readyEmail: WorkshopOrderReadyEmailService,
     positionPlan: WorkshopPositionPlanService,
+    bookingNotifications: OnlineBookingNotificationService,
     @Optional() auditService?: AuditService,
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
+    @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -77,8 +92,10 @@ export class WorkshopIntakeService {
     this.requestContext = requestContext;
     this.readyEmail = readyEmail;
     this.positionPlan = positionPlan;
+    this.bookingNotifications = bookingNotifications;
     this.auditService = auditService;
     this.defaultLocations = defaultLocations;
+    this.estimateSignatures = estimateSignatures;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -93,6 +110,8 @@ export class WorkshopIntakeService {
       positionPlan: this.positionPlan,
       auditService: this.auditService,
       defaultLocations: this.defaultLocations,
+      estimateSignatures: this.estimateSignatures,
+      bookingNotifications: this.bookingNotifications,
     };
   }
 
@@ -148,20 +167,7 @@ export class WorkshopIntakeService {
     return normalizeWorkshopOrder(order);
   }
 
-  async findAll(params: {
-    search?: string;
-    page?: number;
-    pageSize?: number;
-    sortField?: string;
-    sortDirection?: 'asc' | 'desc';
-    customerId?: string;
-    vehicleId?: string;
-    statuses?: string;
-    scheduledFrom?: string;
-    scheduledBefore?: string;
-    estimateStates?: string;
-    waitingTasks?: string;
-  }) {
+  async findAll(params: FindAllWorkshopOrdersParams) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
@@ -188,6 +194,17 @@ export class WorkshopIntakeService {
     return findLastKnownOdometer(services.prisma, tenantId, siteId, vehicleId);
   }
 
+  async intakeChanges(id: string) {
+    return loadIntakeValueChanges(this.getServices(), id);
+  }
+
+  async vatRates(id: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    const siteId = await services.siteContext.getSiteId();
+    return loadWorkshopOrderVatRates(services.prisma, { tenantId, siteId }, id);
+  }
+
   async findOne(id: string) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
@@ -198,36 +215,46 @@ export class WorkshopIntakeService {
       siteId,
       id,
       services.defaultLocations,
+      () => services.siteContext.listAuthorizedSiteIds(),
     );
     const ready_email_notice = await this.readyEmail.loadNoticeForOrder(
       tenantId,
       siteId,
       id,
     );
-    const { tasks } = await this.withTrackedHours(order);
+    const { tasks, legacy_ids } = await this.withDetailExtras(order);
     return {
       ...order,
       tasks,
+      legacy_ids,
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
     };
   }
 
   /**
-   * AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand. Every
-   * endpoint whose response the web writes into the order detail cache adds it, so an edit
-   * never drops it.
+   * AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand. AUT-631: an imported
+   * order shows its number of the old system. Every endpoint whose response the web writes into the order
+   * detail cache adds both, so an edit never drops them.
    */
-  private async withTrackedHours<T extends { tasks?: Array<{ id: string }> }>(
+  private async withDetailExtras<
+    T extends { id: string; tasks?: Array<{ id: string }> },
+  >(
     order: T,
   ): Promise<
     Omit<T, 'tasks'> & {
+      legacy_ids: LegacyId[];
       tasks: Array<NonNullable<T['tasks']>[number] & { trackedHours: number }>;
     }
   > {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const orderTasks = order.tasks ?? [];
+    const [{ legacy_ids }] = await attachLegacyIds(
+      services.prisma,
+      { tenantId, entityType: ImportEntityType.OPEN_WORKSHOP_ORDER },
+      [{ id: order.id }],
+    );
     const trackedHours = sumTrackedHoursByTask(
       await services.prisma.laborEntry.findMany({
         where: {
@@ -240,6 +267,7 @@ export class WorkshopIntakeService {
     );
     return {
       ...order,
+      legacy_ids: originalOrderNumbers(legacy_ids),
       tasks: orderTasks.map((task) => ({
         ...task,
         trackedHours: trackedHours.get(task.id) ?? 0,
@@ -249,7 +277,7 @@ export class WorkshopIntakeService {
 
   async updateOrder(id: string, dto: UpdateWorkshopOrderDto) {
     const updated = await executeUpdateOrder(this.getServices(), id, dto);
-    return this.withTrackedHours(normalizeWorkshopOrder(updated));
+    return this.withDetailExtras(normalizeWorkshopOrder(updated));
   }
 
   async undoOrderNotes(id: string, dto: UndoWorkshopOrderNotesDto) {
@@ -258,7 +286,7 @@ export class WorkshopIntakeService {
       id,
       dto,
     );
-    return this.withTrackedHours(normalizeWorkshopOrder(updated));
+    return this.withDetailExtras(normalizeWorkshopOrder(updated));
   }
 
   async getCancelPreview(id: string) {
@@ -272,7 +300,7 @@ export class WorkshopIntakeService {
       id,
       dto,
     );
-    return this.withTrackedHours(normalizeWorkshopOrder(cancelled));
+    return this.withDetailExtras(normalizeWorkshopOrder(cancelled));
   }
 
   async search(query: string) {

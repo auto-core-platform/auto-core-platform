@@ -1,6 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
+  applySignedVehicleValues,
   requireCheckInChecklistAnswered,
   requireCheckInVehicleValues,
   type FrozenCheckInRow,
@@ -33,7 +34,9 @@ describe('requireCheckInChecklistAnswered', () => {
     const count = jest.fn().mockResolvedValue(open);
     return {
       count,
-      tx: { workshopInspectionItem: { count } } as unknown as Prisma.TransactionClient,
+      tx: {
+        workshopInspectionItem: { count },
+      } as unknown as Prisma.TransactionClient,
     };
   };
   const existing = { inspection_id: 'insp-1' } as FrozenCheckInRow;
@@ -69,5 +72,37 @@ describe('requireCheckInChecklistAnswered', () => {
       existing: { inspection_id: null } as FrozenCheckInRow,
     });
     expect(count).not.toHaveBeenCalled();
+  });
+});
+
+describe('applySignedVehicleValues', () => {
+  it('writes the signed values to the order and only raises the vehicle mileage, tenant-scoped', async () => {
+    const orderUpdate = jest.fn().mockResolvedValue({ count: 1 });
+    const vehicleUpdate = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      workshopOrder: { updateMany: orderUpdate },
+      vehicle: { updateMany: vehicleUpdate },
+    } as unknown as Prisma.TransactionClient;
+
+    await applySignedVehicleValues(tx, {
+      tenantId: 't1',
+      siteId: 's1',
+      orderId: 'o1',
+      vehicleId: 'v1',
+      signed: row(125000, 75),
+    });
+
+    expect(orderUpdate).toHaveBeenCalledWith({
+      where: { id: 'o1', tenant_id: 't1', site_id: 's1' },
+      data: { odometer: 125000, fuel_level: 75 },
+    });
+    expect(vehicleUpdate).toHaveBeenCalledWith({
+      where: {
+        id: 'v1',
+        tenant_id: 't1',
+        OR: [{ mileage: null }, { mileage: { lt: 125000 } }],
+      },
+      data: { mileage: 125000 },
+    });
   });
 });

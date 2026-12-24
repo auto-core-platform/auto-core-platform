@@ -2,15 +2,18 @@ import { ConflictException } from '@nestjs/common';
 import {
   PartsReservationStatus,
   PartsRequisitionStatus,
+  Prisma,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import {
   allocateStagedConsumption,
   deriveRequisitionStatus,
+  isLineQuantityCovered,
   isPartLineBlockingCompletion,
   isTaskBlockedByParts,
   listBlockingPartLineIds,
   recomputeRequisitionStatus,
+  sliceStatusAfterIssueChange,
   type ReservationSliceState,
   type TaskPartsGateLineState,
 } from './parts-requisition.helpers.js';
@@ -24,6 +27,52 @@ const slice = (
   quantity_returned: '0.000',
   quantity_staged: '0.000',
   ...overrides,
+});
+
+describe('sliceStatusAfterIssueChange (AUT-4077)', () => {
+  const after = (
+    consumed: string,
+    staged: string,
+    extra: { purchase_order_item_id?: string; detached_at?: Date } = {},
+  ) =>
+    sliceStatusAfterIssueChange({
+      ...slice({ quantity_consumed: consumed, quantity_staged: staged }),
+      ...extra,
+    });
+
+  it('waits for the pick while something was never staged', () => {
+    expect(after('1', '0')).toBe(PartsReservationStatus.OPEN);
+    expect(after('1', '1')).toBe(PartsReservationStatus.OPEN);
+  });
+
+  it('waits on its purchase order, unless detached from it', () => {
+    const order = { purchase_order_item_id: 'poi-1' };
+    expect(after('1', '0', order)).toBe(PartsReservationStatus.ORDERED);
+    expect(after('1', '0', { ...order, detached_at: new Date() })).toBe(
+      PartsReservationStatus.OPEN,
+    );
+  });
+
+  it('is STAGED with the whole rest in the tote and FULFILLED with all issued', () => {
+    expect(after('1', '3')).toBe(PartsReservationStatus.STAGED);
+    expect(after('4', '0')).toBe(PartsReservationStatus.FULFILLED);
+  });
+});
+
+describe('isLineQuantityCovered (AUT-4077)', () => {
+  const quantity = new Prisma.Decimal(3);
+
+  it('counts issued and staged quantity of all slices', () => {
+    expect(
+      isLineQuantityCovered(quantity, [
+        slice({ quantity_consumed: '1' }),
+        slice({ quantity_staged: '2' }),
+      ]),
+    ).toBe(true);
+    expect(
+      isLineQuantityCovered(quantity, [slice({ quantity_consumed: '1' })]),
+    ).toBe(false);
+  });
 });
 
 describe('deriveRequisitionStatus', () => {

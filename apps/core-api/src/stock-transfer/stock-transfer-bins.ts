@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { StockTransferWithSitesAndLines } from './stock-transfer-serializer.js';
+import { parseSourceBins } from './stock-transfer-source-bins.js';
 
 export type LineBinsHost = Pick<StockTransferWithSitesAndLines, 'lines'>;
 type TransferLineRow = StockTransferWithSitesAndLines['lines'][number];
@@ -10,6 +11,9 @@ function collectBinIds(lines: TransferLineRow[]): string[] {
   for (const line of lines) {
     if (line.source_location_id) binIds.add(line.source_location_id);
     if (line.dest_location_id) binIds.add(line.dest_location_id);
+    for (const share of parseSourceBins(line.source_bins)) {
+      binIds.add(share.locationId);
+    }
   }
   return [...binIds];
 }
@@ -43,6 +47,14 @@ export async function attachLineBins(
   for (const line of lines) {
     line.source_location = binAt(binById, line.source_location_id);
     line.dest_location = binAt(binById, line.dest_location_id);
+    const shares = parseSourceBins(line.source_bins);
+    if (shares.length > 0) {
+      line.source_split = shares.map((share) => ({
+        ...share,
+        code: binById.get(share.locationId)?.code ?? '',
+        name: binById.get(share.locationId)?.name ?? '',
+      }));
+    }
   }
 }
 

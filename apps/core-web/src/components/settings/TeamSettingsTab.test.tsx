@@ -227,6 +227,68 @@ describe('TeamSettingsTab', () => {
     })
   })
 
+  function openSalesSheet() {
+    const member = { ...tenantMembersResult.data.data[0], role: 'SALES', canCollectPayment: false }
+    tenantMembersResult.data.data[0].role = 'SALES'
+    updateMutateAsync.mockImplementation(({ data }) => {
+      Object.assign(member, data)
+      // As the server does: leaving SALES clears the right.
+      if (member.role !== 'SALES') member.canCollectPayment = false
+      return Promise.resolve({ ...member })
+    })
+    openSheet()
+    return screen.getByRole('checkbox', { name: deSettings.team.sheet.payments.label })
+  }
+
+  async function changeRole(optionName: string) {
+    // Radix Select opens on pointer down and needs the pointer capture API, which jsdom lacks.
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+    })
+    fireEvent.pointerDown(screen.getByLabelText(deSettings.team.sheet.roleAria), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: 'mouse',
+    })
+    fireEvent.click(await screen.findByRole('option', { name: optionName }))
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.saveRole }))
+    const confirm = await screen.findByRole('button', { name: deSettings.team.sheet.roleChange.confirm })
+    const saves = updateMutateAsync.mock.calls.length
+    fireEvent.click(confirm)
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledTimes(saves + 1))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  }
+
+  it('keeps the box ticked when a grant succeeds and the revoke then fails (AUT-3326)', async () => {
+    const checkbox = openSalesSheet()
+    fireEvent.click(checkbox)
+    await waitFor(() => expect(checkbox).toBeChecked())
+
+    updateMutateAsync.mockRejectedValueOnce(new Error('revoke failed'))
+    fireEvent.click(checkbox)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(updateMutateAsync).toHaveBeenLastCalledWith({ id: 'member-1', data: { canCollectPayment: false } })
+    expect(checkbox).toBeChecked()
+  })
+
+  it('shows an empty box after a grant and the role change SALES, TECH, SALES (AUT-3326)', async () => {
+    fireEvent.click(openSalesSheet())
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: deSettings.team.sheet.payments.label })).toBeChecked(),
+    )
+
+    await changeRole('Mechaniker')
+    await waitFor(() =>
+      expect(screen.queryByRole('checkbox', { name: deSettings.team.sheet.payments.label })).not.toBeInTheDocument(),
+    )
+    await changeRole('Verkauf')
+
+    expect(await screen.findByRole('checkbox', { name: deSettings.team.sheet.payments.label })).not.toBeChecked()
+  })
+
   async function submitInvite() {
     render(
       <MemoryRouter>

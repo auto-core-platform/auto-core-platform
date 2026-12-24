@@ -73,7 +73,7 @@ export function SitesSettingsTab() {
   const addMembership = useAddSiteMembership()
   const removeMembership = useRemoveSiteMembership()
   const [userToAdd, setUserToAdd] = React.useState('')
-  const [memberToRemove, setMemberToRemove] = React.useState<{ userId: string; name: string; role: string } | null>(null)
+  const [memberToRemove, setMemberToRemove] = React.useState<{ userId: string; email: string; name: string; role: string } | null>(null)
   const [confirmDeactivate, setConfirmDeactivate] = React.useState(false)
   const editor = useSiteEditor((site) => setSelectedSiteId(site.id))
 
@@ -195,7 +195,7 @@ export function SitesSettingsTab() {
                   role: membership.tenantMember.role,
                 }))}
                 disabled={removeMembership.isPending}
-                onRemove={(member) => setMemberToRemove({ userId: member.userId, name: memberLabel(member), role: member.role })}
+                onRemove={(member) => setMemberToRemove({ userId: member.userId, email: member.email, name: memberLabel(member), role: member.role })}
               />
               <div className="hidden md:block">
             <Table scrollCue>
@@ -221,6 +221,7 @@ export function SitesSettingsTab() {
                         onClick={() =>
                           setMemberToRemove({
                             userId: membership.user_id,
+                            email: membership.user.email,
                             name: memberLabel(membership.user),
                             role: membership.tenantMember.role,
                           })

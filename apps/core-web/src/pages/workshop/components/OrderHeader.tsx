@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { OrderTimesEditor } from './OrderTimesEditor'
+import { OrderMoveAppointment } from './OrderMoveAppointment'
 import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +12,7 @@ import { useWorkshopCheckIn } from '@/api/workshop-check-in'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
-import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
+import { formatDateShort, formatDateTime } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,8 @@ import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplet
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
+import { OrderIntakeValueField } from './OrderIntakeValueField'
+import { OrderIntakeHistory } from './OrderIntakeHistory'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderProgress } from './OrderProgress'
 import { OrderNextStep } from './OrderNextStep'
@@ -164,14 +167,19 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
 /** Statuses from which the vehicle may be in the workshop, so the check-in time is worth asking for. */
 const IN_HOUSE_STATUSES = ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']
 
-/** Facts bar under the header: in the workshop since, pickup promised, loaner car. Only the facts the order has. */
+/** Facts bar under the header: number of the old system, in the workshop since, pickup promised, loaner car. Only the facts the order has. */
 export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const mayReadCheckIn = can(useAccess(), 'workshop.check_in.read')
   const { data: checkIn } = useWorkshopCheckIn(order.id, mayReadCheckIn && IN_HOUSE_STATUSES.includes(order.status))
   const arrivedAt = checkIn?.status === 'COMPLETED' ? checkIn.completed_at : null
   const loaner = order.loanerBooking
-  const facts: DocumentFact[] = []
+  const facts: DocumentFact[] = (order.legacy_ids ?? []).map(({ source_system, external_id }) => ({
+    id: `legacy-${source_system}`,
+    label: t('orderHeader.facts.legacyNumber'),
+    value: external_id,
+    testId: 'order-legacy-number',
+  }))
   if (arrivedAt) {
     facts.push({ id: 'in-house', label: t('orderHeader.facts.inHouseSince'), value: formatDateTime(arrivedAt), testId: 'order-in-house-since' })
   }
@@ -245,6 +253,7 @@ function PromisedTimeValue({
       onSave={schedule.save}
     />
     <OrderTimesEditor times={schedule.times} />
+    {schedule.moveTarget ? <OrderMoveAppointment target={schedule.moveTarget} /> : null}
     </div>
   )
 }
@@ -300,31 +309,6 @@ function AssignedTechField({
   )
 }
 
-/** Callback number and approval limit given at intake; shown only when captured. */
-function CallbackCommitments({ order }: { order: WorkshopOrder }) {
-  const { t } = useTranslation('workshop')
-  const limitCents = order.approval_limit_cents
-  return (
-    <>
-      {order.callback_phone ? (
-        <div>
-          <div className='text-muted-foreground mb-1'>{t('orderHeader.callbackPhone')}</div>
-          <a className='font-medium flex items-center min-h-11' href={`tel:${normalizePhone(order.callback_phone)}`}>
-            <Phone className='w-4 h-4 mr-1.5 text-muted-foreground' />
-            {order.callback_phone}
-          </a>
-        </div>
-      ) : null}
-      {typeof limitCents === 'number' ? (
-        <div>
-          <div className='text-muted-foreground mb-1'>{t('orderHeader.approvalLimit')}</div>
-          <div className='font-medium'>{formatCurrency(limitCents / 100)}</div>
-        </div>
-      ) : null}
-    </>
-  )
-}
-
 export function CustomerVehicleInfo({
   order,
   assignedTechName,
@@ -353,7 +337,7 @@ export function CustomerVehicleInfo({
   const unassigned = t('orderHeader.unassigned')
   const notSet = t('orderHeader.notSet')
   const na = t('orderHeader.noPlate')
-  const missing = t('placeholders.missing', { ns: 'common' })
+  const editable = !isWorkshopOrderLockedStatus(order.status)
 
   return (
     <>
@@ -393,9 +377,10 @@ export function CustomerVehicleInfo({
             </div>
             <div>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.pickup.label')}</div>
-              <OrderPickupField order={order} canEdit={!isWorkshopOrderLockedStatus(order.status)} />
+              <OrderPickupField order={order} canEdit={editable} />
             </div>
-            <CallbackCommitments order={order} />
+            <OrderIntakeValueField order={order} field='callbackPhone' canEdit={editable} />
+            <OrderIntakeValueField order={order} field='approvalLimitCents' canEdit={editable} />
             <div>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.keyTag')}</div>
               <div className='font-medium flex items-center'>
@@ -403,6 +388,7 @@ export function CustomerVehicleInfo({
                 {notSet}
               </div>
             </div>
+            <OrderIntakeHistory orderId={order.id} />
           </div>
         </CardContent>
       </Card>
@@ -449,18 +435,8 @@ export function CustomerVehicleInfo({
               <div className='text-muted-foreground'>{t('orderHeader.plate')}</div>
               <div className='font-medium'>{order.vehicle.plate || na}</div>
             </div>
-            <div>
-              <div className='text-muted-foreground'>{t('orderHeader.mileage')}</div>
-              <div className='font-medium'>
-                {typeof order.odometer === 'number' ? formatOdometerKm(order.odometer) : missing}
-              </div>
-            </div>
-            <div>
-              <div className='text-muted-foreground'>{t('orderHeader.fuel')}</div>
-              <div className='font-medium'>
-                {typeof order.fuel_level === 'number' ? `${order.fuel_level}%` : missing}
-              </div>
-            </div>
+            <OrderIntakeValueField order={order} field='odometer' canEdit={editable} />
+            <OrderIntakeValueField order={order} field='fuelLevel' canEdit={editable} />
           </div>
         </CardContent>
       </Card>

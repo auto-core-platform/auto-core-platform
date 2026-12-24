@@ -14,6 +14,7 @@ import {
 import type { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import { assertTaskPartsComplete } from '../parts-requisition/task-parts-conflict.js';
+import { lockOrderForTaskCompletion } from '../workshop/workshop-order-completion-lock.js';
 import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-completion.gate.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
@@ -244,7 +245,6 @@ export interface CompleteLaborAndTaskParams {
   taskId: string;
   orderId: string;
   openEntryId: string | null;
-  allOtherTasksDone: boolean;
 }
 
 /**
@@ -255,14 +255,32 @@ export interface CompleteLaborAndTaskParams {
 async function assertEstimateGateForLastTask(
   tx: Prisma.TransactionClient,
   params: CompleteLaborAndTaskParams,
+  allOtherTasksDone: boolean,
 ): Promise<void> {
-  if (!params.allOtherTasksDone) {
+  if (!allOtherTasksDone) {
     return;
   }
   await assertEstimateApprovedOrAcknowledged(tx, {
     tenantId: params.tenantId,
     orderId: params.orderId,
   });
+}
+
+/** AUT-3188: read under the order completion lock, so a parallel completion cannot be missed. */
+async function lockAndCheckAllOtherTasksDone(
+  tx: Prisma.TransactionClient,
+  { tenantId, orderId, taskId }: CompleteLaborAndTaskParams,
+): Promise<boolean> {
+  await lockOrderForTaskCompletion(tx, tenantId, orderId);
+  const openOthers = await tx.workshopTask.count({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      id: { not: taskId },
+      status: { not: WorkshopTaskStatus.DONE },
+    },
+  });
+  return openOthers === 0;
 }
 
 /**
@@ -275,7 +293,7 @@ export async function completeLaborAndTask(
   domainEventStore: DomainEventStoreService,
   params: CompleteLaborAndTaskParams,
 ): Promise<void> {
-  const { tenantId, taskId, orderId, openEntryId, allOtherTasksDone } = params;
+  const { tenantId, taskId, orderId, openEntryId } = params;
 
   // Completion shares the task-first lock order with reservation mutations.
   // eslint-disable-next-line no-restricted-syntax -- task gate requires a row lock.
@@ -293,7 +311,8 @@ export async function completeLaborAndTask(
     'Task cannot be completed while part lines are still open.',
   );
   await assertPickerlChecklistComplete(tx, tenantId, taskId);
-  await assertEstimateGateForLastTask(tx, params);
+  const allOtherTasksDone = await lockAndCheckAllOtherTasksDone(tx, params);
+  await assertEstimateGateForLastTask(tx, params, allOtherTasksDone);
 
   if (openEntryId) {
     const laborEntryUpdate = await tx.laborEntry.updateMany({

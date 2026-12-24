@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -15,6 +15,9 @@ export const TYRE_SWAP_REMINDER_SKIP_REASONS = [
   'NO_CONSENT',
   'NOT_AVAILABLE',
   'SELLER_INCOMPLETE',
+  'CUSTOMER_BLOCKED',
+  'HAS_APPOINTMENT',
+  'RECENTLY_REMINDED',
 ] as const;
 export type TyreSwapReminderSkipReason =
   (typeof TYRE_SWAP_REMINDER_SKIP_REASONS)[number];
@@ -39,6 +42,13 @@ export class TyreSwapReminderSkippedDto {
 
   @ApiProperty({ enum: TYRE_SWAP_REMINDER_SKIP_REASONS })
   reason!: TyreSwapReminderSkipReason;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'The appointment (HAS_APPOINTMENT) or the last reminder (RECENTLY_REMINDED).',
+  })
+  date?: string;
 }
 
 export class TyreSwapReminderSampleDto {
@@ -53,13 +63,16 @@ export class TyreSwapReminderPreviewResponseDto {
   @ApiProperty({ type: [String], format: 'uuid' })
   sendableIds!: string[];
 
+  @ApiProperty({ description: 'One mail per customer of the sendable sets.' })
+  mailCount!: number;
+
   @ApiProperty({ type: [TyreSwapReminderSkippedDto] })
   skipped!: TyreSwapReminderSkippedDto[];
 
   @ApiProperty({
     type: TyreSwapReminderSampleDto,
     nullable: true,
-    description: 'The message of the first sendable set; null when none is.',
+    description: 'The first message to be sent; null when none is.',
   })
   sample!: TyreSwapReminderSampleDto | null;
 }
@@ -67,6 +80,9 @@ export class TyreSwapReminderPreviewResponseDto {
 export class TyreSwapReminderSendResponseDto {
   @ApiProperty({ type: [String], format: 'uuid' })
   sentIds!: string[];
+
+  @ApiProperty({ description: 'Mails written by this request.' })
+  sentCount!: number;
 
   @ApiProperty({ type: [TyreSwapReminderSkippedDto] })
   skipped!: TyreSwapReminderSkippedDto[];

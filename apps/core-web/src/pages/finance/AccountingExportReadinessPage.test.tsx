@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -105,6 +105,10 @@ function SettingsLocationProbe() {
   return <div>{`${location.pathname}${location.search}`}</div>
 }
 
+function UrlProbe() {
+  return <div data-testid="readiness-url">{useLocation().search}</div>
+}
+
 function renderPage(initialPath: string = APP_ROUTE_PATHS.accountingExportReadiness) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -116,7 +120,12 @@ function renderPage(initialPath: string = APP_ROUTE_PATHS.accountingExportReadin
         <Routes>
           <Route
             path={APP_ROUTE_PATHS.accountingExportReadiness}
-            element={<AccountingExportReadinessPage />}
+            element={
+              <>
+                <AccountingExportReadinessPage />
+                <UrlProbe />
+              </>
+            }
           />
           <Route
             path={APP_ROUTE_PATHS.salesInvoiceDetail}
@@ -163,6 +172,35 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
     ).toBeInTheDocument()
+  })
+
+  it('AUT-2888: each document shows its export status', () => {
+    const [first, second] = readinessResponse.data
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...first, exportedAt: '2026-04-05T10:00:00.000Z', changedSinceExport: true },
+          { ...second, exportedAt: null, changedSinceExport: false },
+        ],
+      },
+    })
+    renderPage()
+
+    expect(screen.getAllByText(/^Exportiert am /).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.exportStatus.changed).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.exportStatus.NOT_EXPORTED).length).toBeGreaterThan(0)
+  })
+
+  it('AUT-2888: the export status filter from the URL reaches the query', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?exportStatus=NOT_EXPORTED`)
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ exportStatus: 'NOT_EXPORTED' }),
+    )
+    expect(
+      screen.getByRole('combobox', { name: deFinance.accountingExportReadiness.exportStatus.label }),
+    ).toHaveTextContent(deFinance.accountingExportReadiness.exportStatus.NOT_EXPORTED)
   })
 
   it('AUT-1307: the page hint next to the heading explains the page', async () => {
@@ -260,15 +298,15 @@ describe('AccountingExportReadinessPage', () => {
     mockReadiness({ data: readinessResponse })
     renderPage(augustPath)
     const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
-    const createLabel = deFinance.actions.openExportSettings
-    expect(screen.getByRole('link', { name: createLabel })).toBeInTheDocument()
+    const createLabel = deFinance.actions.createExport
+    expect(screen.getByRole('button', { name: createLabel })).toBeEnabled()
 
     fireEvent.change(to, { target: { value: '31.07.2026' } })
 
     expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
     expect(to).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.queryByRole('link', { name: createLabel })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: createLabel })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.accountingExportReadiness.createReason.period)
     expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
       expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
     )
@@ -382,11 +420,103 @@ describe('AccountingExportReadinessPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('sends the default date sort to the API', () => {
+  it('sends the blocked-first status sort to the API by default', () => {
     renderPage()
 
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sortField: 'date', sortDirection: 'asc' }),
+      expect.objectContaining({ sortField: 'status', sortDirection: 'asc' }),
+    )
+  })
+
+  it.each([
+    ['blocked', 'BLOCKED'],
+    ['exportable', 'EXPORTABLE'],
+  ] as const)(
+    'AUT-2889: the %s card filters by status, drops the other list filters and toggles off again',
+    async (card, status) => {
+      renderPage(
+        `${APP_ROUTE_PATHS.accountingExportReadiness}?reason=CANCELLED_DOCUMENT&documentKind=INVOICE&search=RE-2026&page=2`,
+      )
+      const button = () => screen.getByRole('button', { name: deFinance.accountingExportReadiness[card] })
+      expect(button()).toHaveAttribute('aria-pressed', 'false')
+
+      fireEvent.click(button())
+
+      expect(button()).toHaveAttribute('aria-pressed', 'true')
+      // The search term leaves with the table's debounce.
+      await waitFor(() =>
+        expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status, reason: undefined, documentKind: undefined, search: undefined, page: 1 }),
+        ),
+      )
+
+      fireEvent.click(button())
+
+      expect(button()).toHaveAttribute('aria-pressed', 'false')
+      expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: undefined }),
+      )
+    },
+  )
+
+  it('AUT-2889: choosing a reason leaves the status filter, so an exportable filter cannot empty the list', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=EXPORTABLE`)
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: new RegExp(`^${deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY} \\d`),
+      }),
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined, reason: 'UNSUPPORTED_EXPORT_COUNTRY' }),
+    )
+  })
+
+  it('AUT-2889: the card filter is written to the URL, and a reload with it shows the card pressed', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.blocked }))
+    const search = screen.getByTestId('readiness-url').textContent ?? ''
+    expect(search).toContain('status=BLOCKED')
+
+    cleanup()
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}${search}`)
+    expect(screen.getByRole('button', { name: deFinance.accountingExportReadiness.blocked })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'BLOCKED' }),
+    )
+  })
+
+  it('AUT-2889: a status filter that matches nothing says so and can be reset', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { total: 0, page: 1, limit: 25, pageCount: 1 } } })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=BLOCKED`)
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.resetFilters }))
+
+    expect(screen.getByTestId('readiness-url').textContent).not.toContain('status=')
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined }),
+    )
+  })
+
+  it('AUT-2889: a filtered list that cannot be loaded shows the error', () => {
+    mockReadiness({ error: new Error('boom') })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=BLOCKED`)
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('RE-2026-0002')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2889: ignores an unknown status in the URL', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=NOPE`)
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined }),
     )
   })
 
@@ -547,31 +677,34 @@ describe('AccountingExportReadinessPage', () => {
       screen.getByText(deFinance.accountingExportReadiness.exportProfileMissing),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: deFinance.actions.openSettings }),
+      screen.getByRole('link', { name: deFinance.actions.exportProfile }),
     ).toBeInTheDocument()
   })
 
   it('opens the accounting export profile from the settings action instead of plain /settings (AUT-852)', async () => {
     renderPage()
 
-    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openSettings }))
+    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.exportProfile }))
 
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
 
-  it('AUT-1298: Export erstellen carries entity and period to the export panel', async () => {
-    mockReadiness({ data: readinessResponse })
+  it('AUT-2892: WHEN the Cmd+K link opens the page THEN the export dialog opens with entity and period', async () => {
     renderPage(
-      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31`,
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-08-01&dateTo=2026-08-31&action=accountingExportReadiness.createExport`,
     )
 
-    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openExportSettings }))
+    const dialog = await screen.findByRole('dialog', { name: deFinance.actions.createExport })
+    expect(dialog).toHaveTextContent('Berlin Motors GmbH · 01.08.2026 bis 31.08.2026')
+  })
 
-    expect(
-      await screen.findByText(
-        '/settings/finance?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&subtab=accounting-export&preview=1',
-      ),
-    ).toBeInTheDocument()
+  it('AUT-2892: WHEN Von holds text that is no date THEN Export erstellen opens nothing with the previous period', () => {
+    renderPage(augustPath)
+    fireEvent.change(screen.getByLabelText(deFinance.accountingExportReadiness.from), { target: { value: '31.02.' } })
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createExport }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('lists every profile gap and links to the profile of the selected legal entity (AUT-1295)', async () => {
@@ -606,12 +739,29 @@ describe('AccountingExportReadinessPage', () => {
   })
 
   it.each([
-    ['nothing is exportable', { summary: { ...readinessResponse.summary, exportableCount: 0 } }],
-    ['the profile cannot generate', { exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] } }],
-  ])('AUT-1298: Export erstellen is disabled when %s', (_label, override) => {
+    ['nothing is exportable', { summary: { ...readinessResponse.summary, exportableCount: 0 } }, 'noDocuments'],
+    ['the profile cannot generate', { exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] } }, 'profile'],
+  ] as const)('AUT-2892: WHEN %s THEN Export erstellen is disabled and says why', (_label, override, reason) => {
     mockReadiness({ data: { ...readinessResponse, ...override } })
     renderPage()
-    expect(screen.getByRole('button', { name: deFinance.actions.openExportSettings })).toBeDisabled()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.accountingExportReadiness.createReason[reason])
+  })
+
+  it('AUT-2892: WHEN the period is not closed THEN Export erstellen is disabled and says why', () => {
+    const { dateFrom, dateTo } = resolvePeriodPreset('currentMonth', new Date(Date.now() + 40 * 86_400_000))
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=${dateFrom}&dateTo=${dateTo}`)
+
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.accountingExportReadiness.createReason.period)
+  })
+
+  it('AUT-2892: WHEN ACCOUNTING sees the page THEN no Exportprofil link is offered', () => {
+    accessState.role = 'ACCOUNTING'
+    renderPage()
+
+    expect(screen.queryByRole('link', { name: deFinance.actions.exportProfile })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeEnabled()
   })
 
   it.each([
@@ -732,7 +882,9 @@ describe('AccountingExportReadinessPage', () => {
       })
       renderPage()
 
-      expect(screen.getByText(deFinance.accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE)).toBeInTheDocument()
+      const { whatToDo, profileOwnerHint } = deFinance.accountingExportReadiness
+      const suffix = expected === 0 ? ` ${profileOwnerHint}` : ''
+      expect(screen.getByText(`${whatToDo.ACCOUNTING_MAPPING_INCOMPLETE}${suffix}`)).toBeInTheDocument()
       expect(profileLinks()).toHaveLength(expected)
     })
   })
@@ -756,6 +908,7 @@ describe('AccountingExportReadinessPage', () => {
     it.each([
       ['UNSUPPORTED_EXPORT_TAX_MODE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['ROUNDING_ACCOUNT_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin#profile-rounding-account'],
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
       ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
       ['MISSING_LEGAL_ENTITY', 'actionDocument', 'Invoice detail page'],
@@ -778,8 +931,11 @@ describe('AccountingExportReadinessPage', () => {
         expect(links).toHaveLength(0)
         return
       }
-      fireEvent.click(screen.getByRole('link', { name: deFinance.accountingExportReadiness[action] }))
-      expect(await screen.findByText(landing)).toBeInTheDocument()
+      const link = screen.getByRole('link', { name: deFinance.accountingExportReadiness[action] })
+      // The landing stub shows path and query only; a hash is checked on the link itself.
+      if (landing.includes('#')) expect(link).toHaveAttribute('href', landing)
+      fireEvent.click(link)
+      expect(await screen.findByText(landing.split('#')[0])).toBeInTheDocument()
     })
 
     it('WHEN a second legal entity is selected THEN the profile link opens that entity', async () => {

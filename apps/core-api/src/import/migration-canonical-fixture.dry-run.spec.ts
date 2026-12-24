@@ -31,6 +31,7 @@ function emptyCustomerContext(): CustomerMatchContext {
     duplicateNameKeys: new Set(),
     externalIdSeenInFile: new Map(),
     emailSeenInFile: new Map(),
+    emailHoldersInFile: new Map(),
   };
 }
 
@@ -77,7 +78,8 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
       if (planned.action === 'SKIP') totals.skip += 1;
     });
 
-    expect(totals).toEqual({ rows: 8, create: 7, error: 1, skip: 0 });
+    // AUT-3476: the two "shared.dup" rows are different persons, so both are created.
+    expect(totals).toEqual({ rows: 8, create: 8, error: 0, skip: 0 });
   });
 
   it('matches expected vehicle CREATE/ERROR counts with allow_missing_vin', () => {
@@ -127,8 +129,9 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
     const context: VendorMatchContext = {
       mappingByExternalId: new Map(),
       vendorByAccountNumber: new Map(),
-      vendorByEmail: new Map(),
+      vendorsByEmail: new Map(),
       vendorById: new Map(),
+      claimedVendorIds: new Set(),
       brandByName: new Map(),
       externalIdSeenInFile: new Map(),
       accountNumberSeenInFile: new Map(),

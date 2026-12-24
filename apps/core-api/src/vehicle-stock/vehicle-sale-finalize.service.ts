@@ -22,6 +22,7 @@ import {
 } from '../common/utils/status-transition.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { daysInStock } from './vehicle-stock-reports.math.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -29,7 +30,9 @@ import { RequestContextService } from '../common/services/request-context.servic
 import {
   SALE_STATE_CHANGED_MESSAGE,
   SELLABLE_STATUSES,
+  assertBuyerNotBlockedForInvoicing,
 } from './vehicle-sale.guards.js';
+import { assertVehicleNotOnLoan } from './vehicle-sale.loaner.js';
 import {
   computeSaleWarrantySnapshot,
   finalizeWarrantyInput,
@@ -41,15 +44,25 @@ import {
   assignInvoiceNumber,
   buildFinalizeFigures,
   buildFinalizeResponse,
-  buildMarginInvoiceData,
+  buildVehicleSaleInvoiceData,
   findFinalizeLedgerEntries,
   findLockedDraftForFinalize,
   findSaleForFinalize,
   loadFinalizableTradeIn,
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import { loadSiteVatRate } from './vehicle-sale-vat.js';
+import {
+  assertNoTradeInOnStandardSale,
+  assertTaxConfirmed,
+  isStandardSale,
+  loadSalePurchaseTax,
+} from './vehicle-sale-tax.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { assertDraftAsConfirmed } from './vehicle-sale.confirmed.js';
+import type { ConfirmedVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
 
 type LockedSale = {
   sale: FinalizeSale;
@@ -98,11 +111,11 @@ export class VehicleSaleFinalizeService {
     this.autoscout24DmsPush = autoscout24DmsPush;
   }
 
-  async finalize(id: string) {
+  async finalize(id: string, confirmed?: ConfirmedVehicleSaleDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const { response, dmsSaleContext } = await this.prisma.$transaction((tx) =>
-      this.finalizeInTransaction(tx, id, tenantId, siteId),
+      this.finalizeInTransaction(tx, id, tenantId, siteId, confirmed),
     );
 
     if (dmsSaleContext) {
@@ -124,8 +137,15 @@ export class VehicleSaleFinalizeService {
     id: string,
     tenantId: string,
     siteId: string,
+    confirmed: ConfirmedVehicleSaleDto | undefined,
   ) {
-    const locked = await this.lockAndMarkInvoiced(tx, id, tenantId, siteId);
+    const locked = await this.lockAndMarkInvoiced(
+      tx,
+      id,
+      tenantId,
+      siteId,
+      confirmed,
+    );
     const written = await this.writeMarginInvoice(
       tx,
       id,
@@ -155,6 +175,7 @@ export class VehicleSaleFinalizeService {
     id: string,
     tenantId: string,
     siteId: string,
+    confirmed: ConfirmedVehicleSaleDto | undefined,
   ): Promise<LockedSale> {
     const draft = await findSaleForFinalize(tx, id, tenantId, siteId);
     const persistedSiteId = assertPersistedSiteId(
@@ -180,12 +201,21 @@ export class VehicleSaleFinalizeService {
       tenantId,
       commitmentContext.ownership.siteId,
     );
+    // First check on the locked draft, so a changed sale is reported as that and not as a follow-on refusal.
+    await assertDraftAsConfirmed(
+      tx,
+      { tenantId, siteId: persistedSiteId },
+      sale,
+      confirmed,
+    );
+    assertBuyerNotBlockedForInvoicing(sale.customer);
     await this.sales.assertSellable(
       tenantId,
       sale.vehicle_id,
       sale.customer_id,
       tx,
     );
+    await assertVehicleNotOnLoan(tx, tenantId, sale.vehicle_id);
 
     const warrantySnapshot = computeSaleWarrantySnapshot(
       finalizeWarrantyInput(sale),
@@ -197,7 +227,21 @@ export class VehicleSaleFinalizeService {
       sale,
       persistedSiteId,
     );
-    const figures = buildFinalizeFigures(sale, entries);
+    const purchase = await loadSalePurchaseTax(
+      tx,
+      tenantId,
+      sale.vehicle_id,
+      persistedSiteId,
+    );
+    assertTaxConfirmed(purchase);
+    const standard = isStandardSale(sale.vehicle, sale.margin_waived);
+    assertNoTradeInOnStandardSale(standard, sale.trade_in_purchase_id);
+    const figures = buildFinalizeFigures(
+      sale,
+      entries,
+      await loadSiteVatRate(tx, tenantId, commitmentContext.ownership.siteId),
+      { standard, basis: purchase?.facts.tax_basis ?? null },
+    );
 
     await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {
       id,
@@ -205,7 +249,14 @@ export class VehicleSaleFinalizeService {
       from: VehicleSaleStatus.DRAFT,
       to: VehicleSaleStatus.INVOICED,
       extraWhere: { site_id: persistedSiteId },
-      extraData: warrantySnapshot,
+      // The stock write clears the reservation, so the sale keeps what was paid on it (AUT-3575).
+      extraData: {
+        ...warrantySnapshot,
+        reservation_deposit_snapshot: saleReservationDeposit({
+          ...sale,
+          status: VehicleSaleStatus.DRAFT,
+        }),
+      },
       conflictMessage: SALE_STATE_CHANGED_MESSAGE,
     });
 
@@ -240,7 +291,7 @@ export class VehicleSaleFinalizeService {
       tradeIn?.purchase_price ?? null,
     );
     const invoice = await tx.invoice.create({
-      data: buildMarginInvoiceData({
+      data: buildVehicleSaleInvoiceData({
         tenantId,
         posted,
         ownership: commitmentContext.ownership,
@@ -265,6 +316,12 @@ export class VehicleSaleFinalizeService {
       commitmentContext,
       lockInvoiceRow: false,
       inKindCredit: tradeIn?.purchase_price,
+    });
+    await assertEInvoiceIssuanceAllowed(tx, {
+      tenantId,
+      legalEntityId: prepared.ownership.legalEntityId,
+      customer: posted.customer,
+      supplyDate: prepared.supplyTo,
     });
     const invoiceNumber = await assignInvoiceNumber(
       tx,
@@ -307,8 +364,10 @@ export class VehicleSaleFinalizeService {
       where: { id: posted.id },
       data: {
         cost_basis_snapshot: figures.basis,
+        purchase_price_snapshot: figures.purchasePrice,
         inventory_role_snapshot: sale.vehicle.inventory_role,
-        margin_vat_snapshot: figures.vat,
+        margin_vat_snapshot: figures.standard ? null : figures.vat,
+        input_vat_snapshot: figures.inputVat,
         days_to_sell_snapshot: daysInStock(
           sale.vehicle.stock_received_at,
           invoiceDate,
@@ -330,7 +389,7 @@ export class VehicleSaleFinalizeService {
 
     await this.releaseStockAndPostLedger(tx, tenantId, posted, {
       persistedSiteId,
-      firstRegistrationDate: sale.vehicle.first_registration_date,
+      read: sale.vehicle,
     });
 
     return stockPurchaseId
@@ -378,16 +437,19 @@ export class VehicleSaleFinalizeService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     posted: FinalizeSale,
-    guard: { persistedSiteId: string; firstRegistrationDate: Date | null },
+    guard: { persistedSiteId: string; read: FinalizeSale['vehicle'] },
   ): Promise<void> {
     const stockGuard = await tx.vehicle.updateMany({
       where: {
         id: posted.vehicle_id,
         tenant_id: tenantId,
         site_id: guard.persistedSiteId,
-        inventory_role: VehicleInventoryRole.USED,
+        inventory_role: guard.read.inventory_role,
         stock_status: { in: SELLABLE_STATUSES },
-        first_registration_date: guard.firstRegistrationDate,
+        first_registration_date: guard.read.first_registration_date,
+        // A reservation changed since it was snapshot must not be cleared unrecorded.
+        reserved_for_customer_id: guard.read.reserved_for_customer_id,
+        reservation_deposit: guard.read.reservation_deposit,
       },
       data: {
         stock_status: null,

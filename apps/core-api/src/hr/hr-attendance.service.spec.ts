@@ -21,6 +21,7 @@ describe('HrAttendanceService', () => {
   let service: HrAttendanceService;
   let prisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -49,6 +50,8 @@ describe('HrAttendanceService', () => {
   let identity: {
     resolveMe: jest.Mock;
     assertOwnerAdmin: jest.Mock;
+    assertAttendanceReportReader: jest.Mock;
+    isOwnerAdmin: jest.Mock;
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -61,6 +64,7 @@ describe('HrAttendanceService', () => {
       $transaction: jest.fn(async (cb: (tx: any) => Promise<any>) =>
         cb(prisma),
       ),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       attendanceEvent: {
         findFirst: jest.fn(),
         findMany: jest.fn(),
@@ -98,6 +102,8 @@ describe('HrAttendanceService', () => {
         annual_leave_minutes: 12875,
       }),
       assertOwnerAdmin: jest.fn(),
+      assertAttendanceReportReader: jest.fn(),
+      isOwnerAdmin: jest.fn().mockReturnValue(true),
     };
     tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -1154,16 +1160,19 @@ describe('HrAttendanceService', () => {
       prisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: null },
       });
-      prisma.employeeWorkSchedule.findFirst.mockResolvedValueOnce({
-        days: [
-          {
-            is_working: true,
-            start_time: '08:00',
-            end_time: '12:00',
-            break_minutes: 0,
-          },
-        ],
-      });
+      // First lookup: the employee's site for the timezone; then the schedule.
+      prisma.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          days: [
+            {
+              is_working: true,
+              start_time: '08:00',
+              end_time: '12:00',
+              break_minutes: 0,
+            },
+          ],
+        });
 
       expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(240);
       prisma.employeeWorkSchedule.findFirst.mockResolvedValue(null);
@@ -1176,7 +1185,9 @@ describe('HrAttendanceService', () => {
       prisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: null },
       });
+      // Site lookup, then no version effective yet, then the future one.
       prisma.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
           days: [
@@ -1261,6 +1272,7 @@ describe('HrAttendanceService', () => {
           employeeId: 'emp-1',
           day: '2026-12-08',
           workMinutes: 120,
+          breakMissing: false,
           incomplete: false,
         }),
         expect.objectContaining({
@@ -1268,6 +1280,7 @@ describe('HrAttendanceService', () => {
           day: '2026-12-09',
           workMinutes: 330,
           pauseMinutes: 30,
+          breakMissing: false,
           incomplete: false,
         }),
       ]);
@@ -1300,6 +1313,7 @@ describe('HrAttendanceService', () => {
         expect.objectContaining({
           day: '2027-01-01',
           workMinutes: 360,
+          breakMissing: false,
           incomplete: false,
         }),
       ]);
@@ -1317,6 +1331,7 @@ describe('HrAttendanceService', () => {
         expect.objectContaining({
           day: '2026-12-31',
           workMinutes: 120,
+          breakMissing: false,
           incomplete: false,
         }),
       ]);
@@ -1348,8 +1363,8 @@ describe('HrAttendanceService', () => {
       expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
     });
 
-    it('is manager-only', async () => {
-      identity.assertOwnerAdmin.mockImplementation(() => {
+    it('is limited to report readers', async () => {
+      identity.assertAttendanceReportReader.mockImplementation(() => {
         throw new ForbiddenException();
       });
       await expect(
@@ -1677,9 +1692,36 @@ describe('HrAttendanceService', () => {
         employeeId: 'emp-1',
       });
 
-      expect(identity.assertOwnerAdmin).toHaveBeenCalled();
+      expect(identity.assertAttendanceReportReader).toHaveBeenCalled();
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('evt-1');
+    });
+
+    it.each([
+      ['OWNER/ADMIN', true, 'Nachtrag'],
+      ['ACCOUNTING', false, null],
+    ])('returns the entry note to %s: %#', async (_role, admin, note) => {
+      identity.isOwnerAdmin.mockReturnValue(admin);
+      prisma.attendanceEvent.findMany.mockResolvedValue([
+        {
+          id: 'evt-1',
+          tenant_id: 'tenant-1',
+          employee_id: 'emp-1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: AttendanceEventSource.SELF,
+          occurred_at: new Date('2026-08-22T08:00:00Z'),
+          note: 'Nachtrag',
+          createdAt: new Date('2026-08-22T08:00:00Z'),
+        },
+      ]);
+
+      const [event] = await service.getAttendance({
+        from: '2026-08-01',
+        to: '2026-08-22',
+        employeeId: 'emp-1',
+      });
+
+      expect(event).toMatchObject({ id: 'evt-1', note });
     });
 
     it('throws BadRequestException if date range exceeds 31 days', async () => {
@@ -1760,6 +1802,35 @@ describe('HrAttendanceService', () => {
       note: 'Notdienst',
       createdAt: new Date(),
     };
+
+    it('WHEN clocking in THEN only vacation is looked up as a block', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.findMany.mockResolvedValue([]);
+      prisma.attendanceEvent.create.mockResolvedValue({
+        ...created,
+        employee_id: 'emp-1',
+      });
+
+      await service.punchMe(AttendanceEventType.CLOCK_IN);
+
+      expect(prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type).toBe(
+        'VACATION',
+      );
+    });
+
+    it('WHEN the day summary looks up absences THEN every type counts', async () => {
+      prisma.leaveRequest.findMany.mockResolvedValue([]);
+      prisma.attendanceEvent.findMany.mockResolvedValue([]);
+
+      await service.getAttendanceSummary({
+        employeeId: 'emp-1',
+        day: '2026-12-05',
+      });
+
+      expect(
+        prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type,
+      ).toBeUndefined();
+    });
 
     it('self CLOCK_IN on a BOOKED vacation day answers 409 ATTENDANCE_ON_LEAVE_DAY and stores nothing', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue(null);

@@ -4,7 +4,7 @@ import { expectNoPageScroll } from './utils/phone-layout'
 
 /**
  * AUT-1382: /hr/clock shows work, break and doctor time as h:mm per day, the running time while clocked in and a
- * hint when no break was recorded after 6 h. The totals come from the server (mocked here with the 05.12. example:
+ * hint when more than 6 h of work come with less than 30 minutes of break (AUT-3009). The totals come from the server (mocked here with the 05.12. example:
  * 07:20-12:00 and 12:30-17:00 = 9:10 h work, 0:30 h break).
  */
 const ZONE = 'Europe/Vienna'
@@ -74,11 +74,30 @@ for (const viewport of [
 
       await expect(page.getByTestId('summary-running').first()).toContainText('Läuft seit')
       await expect(page.getByTestId('summary-running').first()).toContainText('6:40 h')
-      await expect(page.getByTestId('summary-break-missing').first()).toContainText('Keine Pause nach 6 h erfasst.')
+      await expect(page.getByTestId('summary-break-missing').first()).toContainText('Pause zu kurz: 0:00 von 0:30 h')
       await revealCentered(page.getByTestId('attendance-day-summary').first())
       await expectNoPageScroll(page)
       await testInfo.attach(`hr-clock-day-summary-running-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+
+    for (const { name, workMinutes, pauseMinutes, breakMissing, hint } of [
+      { name: 'one-minute-break', workMinutes: 600, pauseMinutes: 1, breakMissing: true, hint: 'Pause zu kurz: 0:01 von 0:30 h' },
+      { name: 'break-29-minutes', workMinutes: 600, pauseMinutes: 29, breakMissing: true, hint: 'Pause zu kurz: 0:29 von 0:30 h' },
+      { name: 'break-30-minutes', workMinutes: 600, pauseMinutes: 30, breakMissing: false, hint: null },
+      { name: 'exactly-six-hours', workMinutes: 360, pauseMinutes: 0, breakMissing: false, hint: null },
+    ]) {
+      test(`WHEN the day has ${workMinutes} work and ${pauseMinutes} break minutes THEN ${hint ? 'the short-break hint shows' : 'no hint shows'} (AUT-3009)`, async ({ page }, testInfo) => {
+        const day: Summary = { workMinutes, pauseMinutes, doctorMinutes: 0, runningSince: null, breakMissing }
+        await mockHr(page, { own: day, manager: day })
+        await new AutoCorePage(page, '').navigate('/hr/clock')
+
+        await expect(page.getByTestId('summary-work').first()).toContainText(workMinutes === 600 ? '10:00 h' : '6:00 h')
+        if (hint) await expect(page.getByTestId('summary-break-missing').first()).toHaveText(hint)
+        else await expect(page.getByTestId('summary-break-missing')).toHaveCount(0)
+        await revealCentered(page.getByTestId('attendance-day-summary').first())
+        await testInfo.attach(`hr-clock-day-summary-${name}-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
 
     test('WHEN a day has no events THEN all totals are 0:00 h and no hint shows', async ({ page }, testInfo) => {
       await mockHr(page, { own: emptyDay, manager: emptyDay })
@@ -191,16 +210,65 @@ for (const viewport of [
       await testInfo.attach(`hr-clock-no-leave-clock-in-enabled-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN a day has leave and worked time THEN the day summary shows the conflict Urlaub + Arbeit', async ({ page }, testInfo) => {
+    test('WHEN a day has leave and worked time THEN the day summary shows the conflict Abwesenheit + Arbeit', async ({ page }, testInfo) => {
       const conflict: Summary = { ...closedDay, leaveDayPart: 'FULL', leaveConflict: true }
       await mockHr(page, { own: emptyDay, manager: conflict })
       await new AutoCorePage(page, '').navigate('/hr/clock')
 
       const manager = page.getByTestId('attendance-day-summary').last()
-      await expect(manager.getByTestId('summary-leave-conflict')).toHaveText('Urlaub + Arbeit an diesem Tag.')
+      await expect(manager.getByTestId('summary-leave-conflict')).toHaveText('Abwesenheit + Arbeit an diesem Tag.')
       await expect(manager.getByTestId('summary-work')).toContainText('9:10 h')
       await revealCentered(manager)
       await testInfo.attach(`hr-clock-leave-work-conflict-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
+
+test.describe('Zeiterfassung working time limits at 375px (AUT-3010)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN the manager opens Grenzwerte THEN the preset limits fit the phone without page scroll', async ({ page }, testInfo) => {
+    const profile = {
+      dailyMaxMinutes: 720, weeklyMaxMinutes: 3600, averageMaxMinutes: 2880, averageWeeks: 17, restMinMinutes: 660,
+      breakAfterMinutes: 360, breakMinMinutes: 30, longBreakAfterMinutes: null, longBreakMinMinutes: null,
+    }
+    await mockHr(page, { own: emptyDay, manager: emptyDay })
+    await page.route(/\/api\/hr\/attendance\/rules/, (route) =>
+      route.fulfill(json({ country: 'AT', adult: profile, youth: profile, adultDefault: profile, youthDefault: profile, youthEmployees: [] })),
+    )
+    await new AutoCorePage(page, '').navigate('/hr/clock?view=rules')
+
+    await expect(page.getByTestId('attendance-rules-adult').getByLabel('Arbeit am Tag (h)')).toHaveValue('12')
+    await expectNoPageScroll(page)
+    await testInfo.attach('hr-clock-working-time-limits-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+/** AUT-3021: without attendance rights (SALES) /hr/clock shows the own past days and the month total, read only. */
+test.describe('Zeiterfassung own days for SALES at 375px (AUT-3021)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN SALES opens /hr/clock THEN own days and the month total show and no team data is requested', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await mockHr(page, { own: emptyDay, manager: emptyDay })
+    const teamRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/hr/attendance')) teamRequests.push(request.url())
+    })
+    // The day comes from the requested range, so the test holds on any date.
+    const firstOfRange = (url: string) => new URL(url).searchParams.get('from') ?? ''
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) =>
+      route.fulfill(json([{ employeeId: EMPLOYEE_ID, day: firstOfRange(route.request().url()), ...closedDay, incomplete: false, shifts: [{ startAt: `${firstOfRange(route.request().url())}T06:00:00.000Z`, endAt: `${firstOfRange(route.request().url())}T15:40:00.000Z`, workMinutes: 550, pauseMinutes: 30, doctorMinutes: 0, running: false }] }])),
+    )
+    await new AutoCorePage(page, '').navigate('/hr/clock')
+
+    await expect(page.getByRole('heading', { name: 'Meine Tage' })).toBeVisible()
+    await expect(page.getByTestId('my-month-work')).toContainText('9:10 h')
+    await expect(page.getByTestId(/^my-day-/)).toHaveCount(1)
+    await revealCentered(page.getByTestId(/^my-day-/))
+    await expectNoPageScroll(page)
+    expect(teamRequests).toEqual([])
+    await testInfo.attach('hr-clock-own-days-sales-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

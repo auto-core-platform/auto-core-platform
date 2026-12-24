@@ -4,6 +4,7 @@ import { DE_COMMON } from './helpers/de-common'
 import { DE_CUSTOMERS } from './helpers/de-customers'
 import { createMockCustomer, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories';
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /**
@@ -39,6 +40,12 @@ async function expectOneRowFooter(page: Page) {
 test.describe('Peek sheet footer on a phone (AUT-783)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
+  // Unanswered shell requests are retried and re-render the page in the middle of the test.
+  test.beforeEach(async ({ page }) => {
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views']) await mockJson(page, path, [])
+  })
+
   test('customer: Öffnen and ⋯ share one row, delete only inside the menu', async ({ page }) => {
     await mockJson(page, '/api/customers', createMockListResponse([customer]))
     await mockJson(page, `/api/customers/${customer.id}`, customer)
@@ -60,6 +67,8 @@ test.describe('Peek sheet footer on a phone (AUT-783)', () => {
     await expect(menu).toBeVisible()
     await expect(menu.getByRole('button', { name: DE_CUSTOMERS.list.delete })).toBeVisible()
     expect(await controlsShorterThan44(menu)).toEqual([])
+    // Wait until the menu has taken over the keyboard, so Escape closes the menu and not the peek sheet below it.
+    await expect(menu.locator(':focus')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
     await expect(more).toBeFocused()

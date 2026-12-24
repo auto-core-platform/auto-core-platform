@@ -17,6 +17,12 @@ Parts staff, advisors, and admins create transfers. Mechanics consume stock thro
   <Step title="Ship and receive">
     Mark dispatched quantities when the pallet leaves. At the destination site, confirm receipt. On success the line list reflects **Stock received**; on failure ACP shows **Failed to receive stock transfer**.
   </Step>
+  <Step title="Return and accept">
+    Returning unreceived goods starts the way back (except for the reason **Not arrived**, see the next step): the goods count as in transit and are not available yet. For a wrong delivery you can record the part number or a note on what arrived. The source site then confirms arrival and picks, per line, back on the shelf (with a bin) or damaged and blocked. Transport damage is always blocked. Blocked goods are never free stock. If only some parts have arrived, untick the missing line; it stays in transit. **History** shows the announcement and the acceptance separately, each with name and time.
+  </Step>
+  <Step title="Resolve goods that did not arrive">
+    When the destination site uses **Return unreceived** with the reason **Not arrived**, nothing is booked back: the quantity stays in transit and is available at no site. The source site finds the open clarification in the **To do** list and picks **Found it, back on the shelf** or **Write off loss** (with a reason; needs the stock correction permission). The loss booking carries value, reason and a reference to the transfer. If there is no value, set a purchase price on the part first.
+  </Step>
   <Step title="Bin per line">
     On the transfer detail, each line shows **source bin** and **destination bin** (on phone, below the quantities). **Print packing slip** (approved or shipped, source site) and **Print delivery note** (once shipped) produce the PDF. **Cancel transfer** stops your own transfer before it ships: **Cancel transfer?** with **Reason (optional)**; the reason then shows as **Cancel reason** on the transfer. **Reject** opens **Reject transfer request?** with **Reason** (**Out of stock**, **Needed ourselves**, **Wrong part**).
   </Step>

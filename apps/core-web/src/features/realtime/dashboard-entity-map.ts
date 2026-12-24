@@ -4,6 +4,7 @@ import {
   SITE_ROOT,
   EMPLOYEE_ROOT,
   INVENTORY_COUNT_ROOT,
+  LEGACY_OPEN_ITEMS_ROOT,
   LOANER_ROOT,
   LOCATION_ROOT,
   RECEIVABLES_ROOT,
@@ -55,7 +56,7 @@ const entityInvalidationMap: Record<
   EntityInvalidationTarget
 > = {
   PURCHASE_ORDER: {
-    dashboardSourceKeys: ["purchase-orders"],
+    dashboardSourceKeys: ["purchase-orders", "parts-shortages"],
     domainQueryKeys: [purchaseOrderKeys.all],
   },
   PURCHASE_INVOICE: {
@@ -63,7 +64,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [purchaseInvoiceKeys.all],
   },
   WORKSHOP_ORDER: {
-    dashboardSourceKeys: ["workshop-orders"],
+    dashboardSourceKeys: ["workshop-orders", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   WORKSHOP_TASK: {
@@ -71,7 +72,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   WORKSHOP_TASK_LINE_ITEM: {
-    dashboardSourceKeys: ["workshop-task-line-items"],
+    dashboardSourceKeys: ["workshop-task-line-items", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   WORKSHOP_MEDIA: {
@@ -87,7 +88,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [salesOrderKeys.all],
   },
   STOCK_TRANSFER: {
-    dashboardSourceKeys: ["stock-transfers"],
+    dashboardSourceKeys: ["stock-transfers", "parts-shortages"],
     domainQueryKeys: [stockTransferKeys.all, inventoryKeys.all],
   },
   CATALOG_ITEM: {
@@ -112,7 +113,12 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [vendorKeys.all],
   },
   VEHICLE: {
-    dashboardSourceKeys: ["vehicles", "vehicle-stock", "pickerl-due"],
+    dashboardSourceKeys: [
+      "vehicles",
+      "vehicle-stock",
+      "pickerl-due",
+      "gewaehrleistung-due",
+    ],
     domainQueryKeys: [vehicleKeys.all, vehicleStockKeys.all],
   },
   VEHICLE_PURCHASE: {
@@ -120,7 +126,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [vehicleStockKeys.all],
   },
   VEHICLE_SALE: {
-    dashboardSourceKeys: ["vehicle-stock"],
+    dashboardSourceKeys: ["vehicle-stock", "gewaehrleistung-due"],
     domainQueryKeys: [vehicleStockKeys.all, vehicleGewaehrleistungKeys.all],
   },
   ATTENDANCE_EVENT: {
@@ -136,11 +142,11 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [hrKeys.all],
   },
   PARTS_RESERVATION: {
-    dashboardSourceKeys: ["workshop-task-line-items"],
+    dashboardSourceKeys: ["workshop-task-line-items", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   PARTS_REQUISITION: {
-    dashboardSourceKeys: ["workshop-orders"],
+    dashboardSourceKeys: ["workshop-orders", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   INVOICE: {
@@ -148,7 +154,8 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [invoiceKeys.all, RECEIVABLES_ROOT, BANK_RECONCILIATION_ROOT],
   },
   CREDIT_NOTE: {
-    dashboardSourceKeys: ["credit-notes"],
+    // A credit note changes the open and overdue state of its invoice.
+    dashboardSourceKeys: ["credit-notes", "invoices"],
     domainQueryKeys: [
       creditNoteKeys.all,
       invoiceKeys.all,
@@ -165,12 +172,17 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [bookingRequestKeys.all, workshopKeys.all],
   },
   ESTIMATE: {
-    dashboardSourceKeys: [],
+    dashboardSourceKeys: ["estimates"],
     domainQueryKeys: [
       estimateQueryRoots.estimates,
       estimateQueryRoots.communications,
       estimateQueryRoots.followUps,
     ],
+  },
+  // A new snapshot replaces the list and every customer's sum and overdue hint (AUT-2985).
+  LEGACY_OPEN_ITEM_SNAPSHOT: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [LEGACY_OPEN_ITEMS_ROOT],
   },
   FISCAL_RECEIPT: {
     dashboardSourceKeys: ["invoices"],
@@ -225,6 +237,16 @@ const entityInvalidationMap: Record<
     dashboardSourceKeys: [],
     domainQueryKeys: [SITE_ROOT, workshopKeys.all],
   },
+  // Sent for every change of available hours (absence, schedule, employee, holiday, opening hours, bay; AUT-3829).
+  WORKSHOP_CAPACITY: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [
+      [...workshopKeys.all, "capacity"],
+      [...workshopKeys.all, "free-slots"],
+      // The "no holidays for this year" hint on the capacity page reads the holiday list.
+      workshopKeys.holidaysAll(),
+    ],
+  },
 };
 
 const emptyInvalidationTarget: EntityInvalidationTarget = {
@@ -242,6 +264,15 @@ export function getDashboardSourceKeysForEntityType(
   type: RealtimeEntityType,
 ): readonly string[] {
   return getEntityInvalidationTarget(type).dashboardSourceKeys;
+}
+
+/** Every widget source that some event reloads. */
+export function getMappedDashboardSourceKeys(): ReadonlySet<string> {
+  return new Set(
+    Object.values(entityInvalidationMap).flatMap(
+      (target) => target.dashboardSourceKeys,
+    ),
+  );
 }
 
 export function getDomainQueryKeysForEntityType(

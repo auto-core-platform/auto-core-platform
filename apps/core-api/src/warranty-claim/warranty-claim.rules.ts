@@ -28,6 +28,8 @@ export const WARRANTY_CLAIM_ERROR_CODES = {
   LINE_CANCELLED: 'WARRANTY_CLAIM_LINE_CANCELLED',
   LINE_ALREADY_CLAIMED: 'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   STATE_CHANGED: 'WARRANTY_CLAIM_STATE_CHANGED',
+  NOT_DELETABLE: 'WARRANTY_CLAIM_NOT_DELETABLE',
+  IN_USE: 'WARRANTY_CLAIM_IN_USE',
 } as const;
 
 /** Claim lifecycle. CLOSED is terminal. A rejected claim is closed and re-filed as a new claim. */
@@ -126,6 +128,29 @@ export function assertWarrantyClaimDecisionDate(
     throw new UnprocessableEntityException({
       code: WARRANTY_CLAIM_ERROR_CODES.DECISION_DATE_REQUIRED,
       message: 'Approving or rejecting a claim requires a decision date.',
+    });
+  }
+}
+
+/** The decision is kept in its own field, because closing a claim overwrites its status. */
+export function decisionOutcomeData(status: WarrantyClaimStatus): {
+  decision_outcome?: WarrantyClaimStatus;
+} {
+  return status === WarrantyClaimStatus.APPROVED ||
+    status === WarrantyClaimStatus.REJECTED
+    ? { decision_outcome: status }
+    : {};
+}
+
+/** Only a draft that was never submitted may be deleted; everything else stays on record. */
+export function assertWarrantyClaimDeletable(claim: {
+  status: WarrantyClaimStatus;
+  submitted_at: Date | null;
+}): void {
+  if (claim.status !== WarrantyClaimStatus.DRAFT || claim.submitted_at) {
+    throw new ConflictException({
+      code: WARRANTY_CLAIM_ERROR_CODES.NOT_DELETABLE,
+      message: 'Only a draft that was never submitted can be deleted.',
     });
   }
 }

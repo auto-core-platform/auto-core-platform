@@ -16,6 +16,7 @@ const lastImport = (id: string, from: string, to: string) => ({
   duplicate_count: 1,
   skipped_zero_count: id === "imp-2" ? 1 : 0,
   rejected_future_count: id === "imp-2" ? 1 : 0,
+  skipped_pending_count: id === "imp-2" ? 1 : 0,
   warnings:
     id === "imp-2"
       ? [{ code: "future_date", entry: 4, bankRef: "REF-FUTURE", bookingDate: "2027-01-15" }]
@@ -75,6 +76,7 @@ async function mockApis(page: Page, state: { uploaded: boolean; fail?: boolean }
               last_import: lastImport("imp-2", "2026-12-01", "2026-12-05"),
               booked_until: "2026-12-05",
               gaps: [{ from: "2026-11-05", to: "2026-11-30" }],
+              balance_issues: [],
             },
           ]
         : [];
@@ -150,6 +152,7 @@ test.describe("Bank import history (AUT-1326)", () => {
         contentType: "image/png",
       });
       await expect(dialog).toContainText("Übersprungen: 1 mit 0 €, 1 mit Zukunftsdatum");
+      await expect(dialog).toContainText("1 Vormerkung nicht übernommen");
       await expect(dialog).toContainText("Eintrag 4 (REF-FUTURE): Datum 15.01.2027 liegt in der Zukunft");
       expect(problems).toEqual([]);
     });
@@ -158,6 +161,7 @@ test.describe("Bank import history (AUT-1326)", () => {
       // The upload in the step above left state.uploaded = true, as mockApis(page, { uploaded: true }) did.
       await page.setViewportSize({ width: 375, height: 812 });
       await page.reload();
+      await page.getByTestId("bank-import-summary").click();
       const historyButton = page.getByRole("button", {
         name: deFinance.bankReconciliation.imports.history,
       });

@@ -21,6 +21,9 @@ export type CreditNotePdfStorageCandidate = {
 export const creditNotePdfObjectKey = (creditNoteId: string): string =>
   `credit-notes/${creditNoteId}.pdf`;
 
+export const creditNoteReversalPdfObjectKey = (creditNoteId: string): string =>
+  `credit-notes/${creditNoteId}-reversal.pdf`;
+
 export const isCreditNotePdfGenerationComplete = (
   creditNote: CreditNotePdfCacheFields & {
     pdf_generation_error?: string | null;
@@ -81,7 +84,10 @@ export const readCachedCreditNotePdfMetadata = (
 export const assertCreditNotePdfGenerationAllowed = (
   status: CreditNoteStatus,
 ) => {
-  if (status !== CreditNoteStatus.FINALIZED) {
+  if (
+    status !== CreditNoteStatus.FINALIZED &&
+    status !== CreditNoteStatus.REVERSED
+  ) {
     throw new BadRequestException(
       'Credit note PDF can only be generated for FINALIZED credit notes.',
     );

@@ -113,6 +113,16 @@ describe('Tenant context on writes (AUT-3220 e2e)', () => {
     expect(await countCustomers(tenantB.tenantId)).toBe(0);
   });
 
+  it('refuses a read that shows tenant B while A is active, and names A (AUT-3221)', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/customers/capped-count')
+      .set('Authorization', `Bearer ${token()}`)
+      .set('X-ACP-Tenant-Id', tenantB.tenantId)
+      .expect(412);
+    expect(response.body.code).toBe('TENANT_CONTEXT_MISMATCH');
+    expect(response.body.params.activeTenantId).toBe(tenantA.tenantId);
+  });
+
   it('after the platform locks the active tenant B, a write creates nothing in tenant A', async () => {
     await systemPrisma.user.update({
       where: { id: userId },

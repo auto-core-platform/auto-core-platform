@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
@@ -17,6 +18,16 @@ export class RecordSettlementDto {
   @ApiProperty({ enum: ['CASH', 'CARD'] })
   @IsIn(['CASH', 'CARD'])
   method!: 'CASH' | 'CARD';
+
+  @ApiPropertyOptional({
+    example: '700.00',
+    description:
+      'EUR, up to the open amount. Omit to collect the whole open amount.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,8}(\.\d{1,2})?$/)
+  amount?: string;
 
   @ApiPropertyOptional({ maxLength: 40 })
   @IsOptional()

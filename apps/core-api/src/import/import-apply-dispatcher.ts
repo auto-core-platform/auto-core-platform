@@ -301,7 +301,7 @@ export class ImportApplyDispatcher {
     actorUserId: string,
   ): Promise<SerializedImportJob> {
     const { jobStore, audit, prisma, serialize, orchestration } = this.deps;
-    const rows = await jobStore.findPriceJumpRows(tenantId, jobId);
+    const rows = await jobStore.findRowsNeedingAcceptance(tenantId, jobId);
     await handler.prepareApply({
       tenantId,
       job,
@@ -316,6 +316,12 @@ export class ImportApplyDispatcher {
       effectiveOptions,
       dryRunTotals,
       IMPORT_ENTITY_TYPE_REGISTRY[job.entity_type].applyOrder,
+      (tx) =>
+        handler.onDryRunLocked?.(tx, {
+          tenantId,
+          jobId,
+          options: effectiveOptions,
+        }) ?? Promise.resolve(),
     );
     if (lock.count === 0) {
       const current = await jobStore.findJob(tenantId, jobId);

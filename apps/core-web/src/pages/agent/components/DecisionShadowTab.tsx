@@ -74,7 +74,7 @@ export function DecisionShadowTab() {
                   {t('decisionShadow.description')}
                 </InfoHint>
             </div>
-            <select
+            <select data-list-filter
               id="decision-shadow-use-case-select"
               value={useCaseFilter}
               onChange={(e) =>

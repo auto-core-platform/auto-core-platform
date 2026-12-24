@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
     Customer,
     NormalizedCustomer,
@@ -33,6 +33,8 @@ export const customerKeys = {
     detail: (id: string) => [...customerKeys.all, 'detail', id] as const,
     erasureStatus: (id: string) => [...customerKeys.detail(id), 'erasure-status'] as const,
     notes: (id: string) => [...customerKeys.detail(id), 'notes'] as const,
+    mergePreview: (id: string, targetId: string | undefined) =>
+        [...customerKeys.detail(id), 'merge-preview', targetId] as const,
     activity: (id: string, types?: readonly string[]) =>
         [...customerKeys.detail(id), 'activity', ...(types && types.length > 0 ? [types.join(',')] : [])] as const,
 }
@@ -105,7 +107,7 @@ export function useCustomers(
                         if (queryParams.sortField) params.append('sortField', queryParams.sortField)
                         if (queryParams.sortDirection) params.append('sortDirection', queryParams.sortDirection)
 
-                        for (const field of ['type', 'restricted', 'privacy_stale']) {
+                        for (const field of ['type', 'restricted', 'privacy_stale', 'advertising_blocked']) {
                             const value = queryParams.filters.find((f) => f.field === field)?.value
                             if (value) params.append(field, value)
                         }
@@ -202,6 +204,17 @@ const updateCustomerOptimistic = optimisticMutationOptions<unknown, UpdateCustom
     ],
 })
 
+/**
+ * Views outside the customer keys that show the address or its confirmation (AUT-2834). Written out here because
+ * importing their API modules would add them to the startup bundle; the hook's test checks them against the real keys.
+ */
+const EMAIL_CONFIRMATION_VIEW_ROOTS = [
+    ['customer-consent'], // privacy card: send link by e-mail
+    ['workshop', 'order'], // "Fertigmelden"
+    ['workshop', 'search'], // planner: send appointment confirmation
+    ['workshop', 'estimates', 'signature-options'], // estimate signature by e-mail
+]
+
 export function useUpdateCustomer() {
     const queryClient = useQueryClient()
 
@@ -218,10 +231,35 @@ export function useUpdateCustomer() {
         },
         // An optimistic edit is reconciled by the helper on settle; a server-confirmed one (e-mail, tax id, type) refetches here.
         onSuccess: (_data, variables) => {
-            if (!isCustomerUpdateOptimisticEligible(variables)) {
-                queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            if (isCustomerUpdateOptimisticEligible(variables)) return
+            const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            // The save waits for these too, so no view still shows the old confirmation.
+            if ('email' in variables.data || 'contact_email_ok' in variables.data) {
+                return Promise.all([
+                    refreshed,
+                    ...EMAIL_CONFIRMATION_VIEW_ROOTS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+                ])
             }
         },
+    })
+}
+
+/** AUT-2827: the payment terms have their own permission and route; accounting holds no other customer write. */
+export function useUpdateCustomerPaymentTerms() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...customerKeys.all, 'payment-terms'],
+        mutationFn: async ({ id, data }: { id: string; data: Pick<Customer, 'payment_terms_days' | 'payment_terms_text'> }) => {
+            const response = await fetchWithAuth(`/api/customers/${id}/payment-terms`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            })
+            if (!response.ok) await throwApiResponseError(response, 'Failed to update payment terms')
+            return response.json()
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all }),
     })
 }
 
@@ -417,14 +455,6 @@ export function useDeleteCustomerNote(customerId: string) {
     })
 }
 
-/** Detail (with everything keyed under it) and every customer list and count. */
-function invalidateCustomerViews(queryClient: QueryClient, id: string) {
-    void queryClient.invalidateQueries({ queryKey: customerKeys.detail(id) })
-    void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
-    void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
-    void queryClient.invalidateQueries({ queryKey: customerKeys.cappedCounts() })
-}
-
 export function useLiftCustomerLegacyRestriction() {
     const queryClient = useQueryClient()
     return useMutation<Customer, Error, string>({
@@ -438,115 +468,11 @@ export function useLiftCustomerLegacyRestriction() {
             }
             return response.json()
         },
-        onSuccess: (_data, id) => invalidateCustomerViews(queryClient, id),
-    })
-}
-
-export type CustomerErasureBlockerCategory =
-    | 'OPEN_INVOICE'
-    | 'OPEN_LEGACY_ITEM'
-    | 'OPEN_CREDIT'
-    | 'OPEN_WORKSHOP_ORDER'
-    | 'OPEN_SALES_ORDER'
-    | 'OPEN_WARRANTY_CLAIM'
-
-export type CustomerErasureBlockerItem = {
-    category: CustomerErasureBlockerCategory
-    id: string
-    reference: string
-    amount: string | null
-    currency: string | null
-}
-
-export type CustomerErasureWorkflowState =
-    | 'ELIGIBLE'
-    | 'BLOCKED'
-    | 'PENDING_BLOCKED'
-    | 'PENDING_REPLY'
-    | 'READY_FOR_ERASURE'
-    | 'ERASED'
-
-export type CustomerErasureTask = {
-    kind: 'REPLY_TO_CUSTOMER' | 'ERASURE_READY_FOR_CONFIRMATION'
-    dueAt: string | null
-    completedAt: string | null
-}
-
-export type CustomerErasureStatus = {
-    customerId: string
-    state: CustomerErasureWorkflowState
-    erased: boolean
-    erasureRequestedAt: string | null
-    erasureResponseDueAt: string | null
-    erasureResponseCompletedAt: string | null
-    blockers: {
-        blocked: boolean
-        totalCount: number
-        totalAmount: string
-        currency: string
-        items: CustomerErasureBlockerItem[]
-        countsByCategory: Partial<Record<CustomerErasureBlockerCategory, number>>
-    }
-    tasks: CustomerErasureTask[]
-}
-
-export function useCustomerErasureStatus(customerId: string, enabled = true) {
-    return useQuery<CustomerErasureStatus>({
-        queryKey: customerKeys.erasureStatus(customerId),
-        enabled: enabled && Boolean(customerId),
-        queryFn: async () => {
-            const response = await fetchWithAuth(`/api/customers/${customerId}/erasure-status`)
-            if (!response.ok) {
-                await throwApiResponseError(response, 'Failed to load GDPR erasure status')
-            }
-            return response.json()
+        onSuccess: (_data, id) => {
+            void queryClient.invalidateQueries({ queryKey: customerKeys.detail(id) })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.cappedCounts() })
         },
-    })
-}
-
-async function postCustomerErasure<T>(
-    customerId: string,
-    path: 'erase-request' | 'erasure-response-complete' | 'erase',
-    errorKey: 'requestFailed' | 'responseCompleteFailed' | 'eraseFailed',
-    body?: { receivedOn?: string },
-): Promise<T> {
-    const response = await fetchWithAuth(`/api/customers/${customerId}/${path}`, {
-        method: 'POST',
-        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
-    })
-    if (!response.ok) {
-        await throwApiResponseError(response, i18n.t(`customers:erasure.${errorKey}`))
-    }
-    return response.json()
-}
-
-export function useRequestCustomerErasure(customerId: string) {
-    const queryClient = useQueryClient()
-    return useMutation<CustomerErasureStatus, Error, { receivedOn?: string }>({
-        mutationKey: ['customers', 'erase-request', customerId],
-        mutationFn: (body) => postCustomerErasure(customerId, 'erase-request', 'requestFailed', body),
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
-        },
-    })
-}
-
-export function useCompleteErasureResponseTask(customerId: string) {
-    const queryClient = useQueryClient()
-    return useMutation<CustomerErasureStatus, Error, void>({
-        mutationKey: ['customers', 'erasure-response-complete', customerId],
-        mutationFn: () => postCustomerErasure(customerId, 'erasure-response-complete', 'responseCompleteFailed'),
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: customerKeys.erasureStatus(customerId) })
-        },
-    })
-}
-
-export function useEraseCustomer(customerId: string) {
-    const queryClient = useQueryClient()
-    return useMutation<{ id: string; erased: boolean; already_erased?: boolean }, Error, void>({
-        mutationKey: ['customers', 'erase', customerId],
-        mutationFn: () => postCustomerErasure(customerId, 'erase', 'eraseFailed'),
-        onSuccess: () => invalidateCustomerViews(queryClient, customerId),
     })
 }

@@ -399,11 +399,11 @@ describe('Supplier Price List Import (e2e)', () => {
       expectedDryRunTotals(FIXTURE_COUNTS_SMALL),
     );
 
-    // 2. Applying with accept_all_price_jumps: true succeeds with 200
+    // 2. Accepting the price jumps and the loss rows succeeds
     const applyRes = await request(app.getHttpServer())
       .post(`/api/imports/${sharedDryRunJobId}/apply`)
       .set('Authorization', `Bearer ${adminTokenA}`)
-      .send({ accept_all_price_jumps: true })
+      .send({ accept_all_price_jumps: true, accept_all_price_losses: true })
       .expect(202);
 
     expect(applyRes.body.status).toBe('APPLIED');
@@ -445,13 +445,14 @@ describe('Supplier Price List Import (e2e)', () => {
       expect(Number(priceHistories[0].new_retail)).toBe(15.0);
 
       // 3. Verify total price histories created corresponds to all updated items
-      const totalPriceHistories =
-        await tenantPrismaA.catalogPriceHistory.count({
+      const totalPriceHistories = await tenantPrismaA.catalogPriceHistory.count(
+        {
           where: {
             tenant_id: tenantA.tenantId,
             import_job_id: sharedDryRunJobId,
           },
-        });
+        },
+      );
       expect(totalPriceHistories).toBe(116);
     });
   });
@@ -480,7 +481,7 @@ describe('Supplier Price List Import (e2e)', () => {
     const rerunApply = await request(app.getHttpServer())
       .post(`/api/imports/${rerunDryRun.body.id}/apply`)
       .set('Authorization', `Bearer ${adminTokenA}`)
-      .send({ accept_all_price_jumps: true })
+      .send({ accept_all_price_jumps: true, accept_all_price_losses: true })
       .expect(202);
 
     expect(rerunApply.body.status).toBe('APPLIED');
@@ -565,7 +566,7 @@ describe('Supplier Price List Import (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/imports/${sharedDryRunJobId}/apply`)
       .set('Authorization', `Bearer ${adminTokenB}`)
-      .send({ accept_all_price_jumps: true })
+      .send({ accept_all_price_jumps: true, accept_all_price_losses: true })
       .expect(404);
 
     // 4. Database verification: Tenant B has 0 vendor articles
@@ -584,6 +585,57 @@ describe('Supplier Price List Import (e2e)', () => {
         where: { tenant_id: tenantB.tenantId },
       });
       expect(tenantBJobs).toBe(0);
+    });
+  });
+
+  it('asks how "1.200" is meant and stores 1200 after the choice (AUT-3475)', async () => {
+    const csv = Buffer.from(
+      [
+        Object.values(SUPPLIER_CSV_MAPPING).join(';'),
+        'AUT3475-1;;Steuergeraet;;1.200;;pcs',
+      ].join('\n'),
+    );
+    const upload = (options: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${adminTokenA}`)
+        .field('entityType', 'SUPPLIER_PRICE_LIST')
+        .field('sourceSystem', 'supplier')
+        .field('mapping', JSON.stringify(SUPPLIER_CSV_MAPPING))
+        .field(
+          'options',
+          JSON.stringify({
+            vendor_id: vendorA.id,
+            create_new_catalog_items: true,
+            ...options,
+          }),
+        )
+        .attach('file', csv, 'aut-3475.csv');
+
+    const blocked = await upload({}).expect(422);
+    expect(blocked.body).toEqual(
+      expect.objectContaining({
+        code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
+        value: '1.200',
+        column: 'Einkaufspreis',
+      }),
+    );
+
+    const job = await upload({
+      ambiguous_number_reading: 'thousands',
+    }).expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/imports/${job.body.id}/apply`)
+      .set('Authorization', `Bearer ${adminTokenA}`)
+      // No UVP and no margin rule: sales price = cost price needs a confirmation.
+      .send({ accept_all_price_losses: true })
+      .expect(202);
+
+    await runWithTenantContext(tenantA.tenantId, async () => {
+      const item = await tenantPrismaA.catalogItem.findFirstOrThrow({
+        where: { tenant_id: tenantA.tenantId, sku: 'AUT3475-1' },
+      });
+      expect(Number(item.cost_price)).toBe(1200);
     });
   });
 });

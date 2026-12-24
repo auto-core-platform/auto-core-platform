@@ -21,6 +21,7 @@ describe('PendingActionExecutorService', () => {
       }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
@@ -40,9 +41,7 @@ describe('PendingActionExecutorService', () => {
       entityId: 'order-1',
       workshop_order_id: 'order-1',
     }),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
   };
   const mockTenant = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
   const mockSite = { getSiteId: jest.fn().mockResolvedValue('site-1') };
@@ -73,9 +72,7 @@ describe('PendingActionExecutorService', () => {
       entityId: 'order-1',
       workshop_order_id: 'order-1',
     }),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
   };
   const mockInvoiceWorkshopDraftPropose = {
     applyDraft: jest.fn().mockResolvedValue({
@@ -84,9 +81,7 @@ describe('PendingActionExecutorService', () => {
       invoice_id: 'inv-1',
       status: 'DRAFT',
     }),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 120 }),
   };
   const mockWorkshopEstimateSendPropose = {
@@ -97,9 +92,7 @@ describe('PendingActionExecutorService', () => {
       estimate_number: 'KV-2026-0001',
       status: 'SENT',
     }),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 60 }),
   };
   let service: PendingActionExecutorService;
@@ -143,7 +136,9 @@ describe('PendingActionExecutorService', () => {
         },
         context,
       );
-      expect(mockPurchaseService.applyProposedPurchaseOrderDraft).toHaveBeenCalled();
+      expect(
+        mockPurchaseService.applyProposedPurchaseOrderDraft,
+      ).toHaveBeenCalled();
     });
   });
 
@@ -505,7 +500,10 @@ describe('PendingActionExecutorService', () => {
       const executor = service.resolve('decision.document_sort');
 
       await expect(
-        executor.execute({ ...documentPayload, document_sort_type: 'Mietvertrag' }),
+        executor.execute({
+          ...documentPayload,
+          document_sort_type: 'Mietvertrag',
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(mockPrisma.documentBrandAsset.updateMany).not.toHaveBeenCalled();
     });
@@ -557,7 +555,9 @@ describe('PendingActionExecutorService', () => {
       expect(lockWrite.data).toEqual({ totals_json: storedTotals });
       expect(
         mockPrisma.importJob.updateMany.mock.invocationCallOrder[0],
-      ).toBeLessThan(mockPrisma.importJobRow.groupBy.mock.invocationCallOrder[0]);
+      ).toBeLessThan(
+        mockPrisma.importJobRow.groupBy.mock.invocationCallOrder[0],
+      );
       expect(mockPrisma.importJobRow.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { tenant_id: 'tenant-1', import_job_id: 'job-1' },
@@ -609,7 +609,9 @@ describe('PendingActionExecutorService', () => {
     });
 
     it('conflicts when the type is already set or the asset is not READY', async () => {
-      mockPrisma.documentBrandAsset.updateMany.mockResolvedValueOnce({ count: 0 });
+      mockPrisma.documentBrandAsset.updateMany.mockResolvedValueOnce({
+        count: 0,
+      });
       const executor = service.resolve('decision.document_sort');
 
       await expect(executor.execute(documentPayload)).rejects.toBeInstanceOf(
@@ -618,7 +620,9 @@ describe('PendingActionExecutorService', () => {
     });
 
     it('never matches another tenant document asset', async () => {
-      mockPrisma.documentBrandAsset.updateMany.mockResolvedValueOnce({ count: 0 });
+      mockPrisma.documentBrandAsset.updateMany.mockResolvedValueOnce({
+        count: 0,
+      });
       mockTenant.getTenantId.mockResolvedValue('tenant-2');
       const executor = service.resolve('decision.document_sort');
 

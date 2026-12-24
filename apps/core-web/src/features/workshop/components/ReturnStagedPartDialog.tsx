@@ -15,13 +15,15 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { formatLocationLabel } from '@/lib/location-label'
 import { partBlockerLabel, type PartBlockerLine } from '../part-blockers'
+import { ReturnDemandChoice } from './ReturnDemandChoice'
 
 const RETURN_REASON_ID = 'return-staged-part-reason'
 const RETURN_SUMMARY_ID = 'return-staged-part-summary'
 
-export type ReturnStagedPartDialogMode = 'return' | 'remove'
+export type ReturnStagedPartDialogMode = 'return' | 'remove' | 'undo'
 
 interface ReturnStagedPartDialogProps {
   open: boolean
@@ -29,17 +31,19 @@ interface ReturnStagedPartDialogProps {
   line: PartBlockerLine | null
   isPending: boolean
   onClose: () => void
-  onConfirm: (params: { returnLocationId: string; quantity?: number }) => void | Promise<void>
+  onConfirm: (params: { returnLocationId: string; quantity?: number; stillNeeded?: boolean }) => void | Promise<void>
 }
 
 function resolveDisabledReason(
   isLocationValid: boolean,
   isQtyValid: boolean,
   maxQty: number,
+  isDemandMissing: boolean,
   t: TFunction<'workshop'>,
 ): string | null {
   if (!isLocationValid) return t('partBlockers.returnDialog.locationRequired')
   if (!isQtyValid) return t('partBlockers.returnDialog.quantityInvalid', { max: maxQty })
+  if (isDemandMissing) return t('partBlockers.returnDialog.demandRequired')
   return null
 }
 
@@ -72,8 +76,14 @@ function resolveDialogDescription(
   maxQty: number,
   line: PartBlockerLine | null,
   t: TFunction<'workshop'>,
+  quantityWithUnit: ReturnType<typeof useQuantityWithUnit>,
 ): string {
   if (mode === 'return') return line ? partBlockerLabel(line) : ''
+  if (mode === 'undo') {
+    if (!line) return ''
+    const quantity = quantityWithUnit(line.consumedQty ?? 0, line.unit)
+    return t('partBlockers.returnDialog.undoDescription', { part: partBlockerLabel(line), quantity })
+  }
   if (selectedLocationLabel) {
     return t('partBlockers.returnDialog.removeDescriptionWithLocation', {
       qty: maxQty,
@@ -84,8 +94,15 @@ function resolveDialogDescription(
 }
 
 function isReturnQtyValid(mode: ReturnStagedPartDialogMode, qty: number, maxQty: number): boolean {
-  if (mode === 'remove') return true
+  if (mode !== 'return') return true
   return Number.isFinite(qty) && qty >= 0.001 && qty <= maxQty + 1e-6
+}
+
+function dialogTitle(mode: ReturnStagedPartDialogMode, t: TFunction<'workshop'>): string {
+  if (mode === 'undo') return t('partBlockers.undoIssue')
+  return mode === 'remove'
+    ? t('partBlockers.returnDialog.removeTitle')
+    : t('partBlockers.returnDialog.returnTitle')
 }
 
 /** Bin and quantity of the form; each follows the line again when the refreshed order changes its value. */
@@ -95,6 +112,12 @@ function useReturnFields(open: boolean, line: PartBlockerLine | null) {
   const originId = line?.returnLocationId ?? ''
   const [locationId, setLocationId] = useState('')
   const [qtyText, setQtyText] = useState('')
+  // No preselection: the order line only changes on an explicit answer.
+  const [stillNeeded, setStillNeeded] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (open && lineId) setStillNeeded(null)
+  }, [open, lineId])
 
   useEffect(() => {
     if (open && lineId) setLocationId(originId)
@@ -104,7 +127,7 @@ function useReturnFields(open: boolean, line: PartBlockerLine | null) {
     if (open && lineId) setQtyText(String(maxQty))
   }, [open, lineId, maxQty])
 
-  return { maxQty, locationId, setLocationId, qtyText, setQtyText }
+  return { maxQty, locationId, setLocationId, qtyText, setQtyText, stillNeeded, setStillNeeded }
 }
 
 function RemoveOnOrderNote({ mode, qty = 0 }: { mode: ReturnStagedPartDialogMode; qty?: number }) {
@@ -151,24 +174,29 @@ export function ReturnStagedPartDialog({
   onConfirm,
 }: ReturnStagedPartDialogProps) {
   const { t } = useTranslation('workshop')
+  const quantityWithUnit = useQuantityWithUnit()
   const { data: locations = [] } = useLocations({ enabled: open })
-  const { maxQty, locationId, setLocationId, qtyText, setQtyText } = useReturnFields(open, line)
+  const { maxQty, locationId, setLocationId, qtyText, setQtyText, stillNeeded, setStillNeeded } = useReturnFields(
+    open,
+    line,
+  )
 
   const parsedQty = Number(qtyText.replace(',', '.'))
   const isQtyValid = isReturnQtyValid(mode, parsedQty, maxQty)
   const isLocationValid = locationId.trim().length > 0
 
   const selectedLocationLabel = resolveLocationLabel(locationId, locations, line)
-  const disabledReason = resolveDisabledReason(isLocationValid, isQtyValid, maxQty, t)
-  const canSubmit = !isPending && isLocationValid && isQtyValid
-  const description = resolveDialogDescription(mode, selectedLocationLabel, maxQty, line, t)
+  const isDemandMissing = mode === 'return' && stillNeeded === null
+  const disabledReason = resolveDisabledReason(isLocationValid, isQtyValid, maxQty, isDemandMissing, t)
+  const canSubmit = !isPending && disabledReason === null
+  const description = resolveDialogDescription(mode, selectedLocationLabel, maxQty, line, t, quantityWithUnit)
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!canSubmit) return
     void onConfirm({
       returnLocationId: locationId,
-      ...(mode === 'return' ? { quantity: parsedQty } : {}),
+      ...(mode === 'return' ? { quantity: parsedQty, stillNeeded: stillNeeded === true } : {}),
     })
   }
 
@@ -177,11 +205,7 @@ export function ReturnStagedPartDialog({
       <DialogContent className='w-[min(28rem,calc(100vw-2rem))]' aria-describedby={RETURN_SUMMARY_ID}>
         <form onSubmit={handleSubmit} className='space-y-4'>
           <DialogHeader>
-            <DialogTitle>
-              {mode === 'remove'
-                ? t('partBlockers.returnDialog.removeTitle')
-                : t('partBlockers.returnDialog.returnTitle')}
-            </DialogTitle>
+            <DialogTitle>{dialogTitle(mode, t)}</DialogTitle>
           </DialogHeader>
           {/* The part (return) or the confirmation question (remove) is dialog content, not a subtitle. */}
           <div id={RETURN_SUMMARY_ID} className='space-y-1 text-sm'>
@@ -190,6 +214,16 @@ export function ReturnStagedPartDialog({
           </div>
 
           <ReturnQuantityField mode={mode} value={qtyText} disabled={isPending} onChange={setQtyText} />
+
+          {mode === 'return' && line && (
+            <ReturnDemandChoice
+              line={line}
+              returnQty={isQtyValid ? parsedQty : null}
+              value={stillNeeded}
+              disabled={isPending}
+              onChange={setStillNeeded}
+            />
+          )}
 
           <div className='space-y-1.5'>
             <Label htmlFor='return-staged-bin' className={REQUIRED_LABEL_CLASS}>

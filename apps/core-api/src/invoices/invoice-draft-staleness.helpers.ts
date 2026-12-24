@@ -1,15 +1,20 @@
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { assertOrderExtraWorkConfirmed } from '../workshop/workshop-estimate-approval-gate.js';
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  CostBearer,
+  InvoiceStatus,
+  Prisma,
+  SalesOrderStatus,
+} from '@prisma/client';
 import {
   assertOrderInvoiceable,
   buildDraftInvoiceLineItem,
   calculateInvoiceTotals,
-  DEFAULT_VAT_RATE,
   loadAndLockWorkshopOrderForInvoice,
   type DraftInvoiceLineItemInput,
   type WorkshopOrderForDraftInvoice,
@@ -20,7 +25,9 @@ import {
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
+import { loadLineTaxContext } from './line-tax-rate.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
+import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
@@ -37,6 +44,7 @@ type DraftItemRow = {
   quantity: Prisma.Decimal | number | string;
   unit_price: Prisma.Decimal | number | string;
   tax_rate: Prisma.Decimal | number | string;
+  tax_reason?: string | null;
   is_shop_supplies: boolean;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
@@ -64,12 +72,17 @@ function fingerprint(row: {
   quantity: Prisma.Decimal | number | string;
   unit_price?: Prisma.Decimal | number | string;
   tax_rate?: Prisma.Decimal | number | string;
+  tax_reason?: string | null;
 }): string {
   return [
     row.description,
     new Prisma.Decimal(row.quantity).toFixed(3),
     new Prisma.Decimal(row.unit_price ?? 0).toFixed(2),
     new Prisma.Decimal(row.tax_rate ?? 0).toFixed(2),
+    // Only a 0 % line carries its reason onto the invoice.
+    new Prisma.Decimal(row.tax_rate ?? 0).isZero()
+      ? (row.tax_reason ?? '')
+      : '',
   ].join('|');
 }
 
@@ -100,7 +113,7 @@ export function diffDraftLines(
       ...line,
       id: line.id ?? null,
       unit_price: line.unit_price ?? line.unitPrice,
-      tax_rate: line.tax_rate ?? line.taxRate ?? DEFAULT_VAT_RATE,
+      tax_rate: line.tax_rate ?? line.taxRate,
     })),
   );
   const changes: DraftLineChanges = { added: [], removed: [], changed: [] };
@@ -139,17 +152,20 @@ async function loadCurrentLines(
   order: WorkshopOrderForDraftInvoice,
 ) {
   const siteId = invoice.site_id ?? order.site_id!;
-  const [splitInvoicing, shopSupplies] = await Promise.all([
+  const [splitInvoicing, shopSupplies, tax] = await Promise.all([
     isSplitInvoicingEnabled(tx, tenantId),
     loadShopSuppliesSettings(tx, tenantId, siteId),
+    loadLineTaxContext(tx, tenantId, siteId),
   ]);
   return buildCurrentDraftLines(tx, {
     order,
     tenantId,
     orderSiteId: siteId,
     shopSupplies,
+    tax,
     costBearer: invoice.cost_bearer,
     splitInvoicing,
+    draftId: invoice.id,
   });
 }
 
@@ -184,6 +200,7 @@ async function assertNoUnbilledBearer(
     tenantId,
     orderSiteId: siteId,
     shopSupplies: await loadShopSuppliesSettings(tx, tenantId, siteId),
+    tax: await loadLineTaxContext(tx, tenantId, siteId),
   });
   if (missing.length === 0) return;
   throw new ConflictException({
@@ -260,9 +277,14 @@ export async function executeRegenerateDraftInvoice(
   params: { tenantId: string; invoiceId: string },
 ) {
   const { tenantId, invoiceId } = params;
+  const unlocked = await findDraft(tx, tenantId, invoiceId);
+  const order = await loadLockedOrderForDraft(tx, tenantId, unlocked);
+  // AUT-3317: an issue or a discount change may have committed while waiting; same lock order as issue.
+  await lockInvoiceRowForUpdate(tx, tenantId, invoiceId);
   const draft = await findDraft(tx, tenantId, invoiceId);
-  const order = await loadLockedOrderForDraft(tx, tenantId, draft);
   assertOrderInvoiceable(order, { splitInvoicing: true });
+  // AUT-3871: regenerating takes over the order lines, so declined or unconfirmed extra work stops it too.
+  await assertOrderExtraWorkConfirmed(tx, tenantId, order.id);
   const lines = await loadCurrentLines(tx, tenantId, draft, order);
   if (!lines) {
     throw new ConflictException(
@@ -320,16 +342,45 @@ export async function executeRegenerateDraftInvoice(
   });
 }
 
+/** The draft to discard: it must come from an order, and a sales draft from one of the caller's sites. */
+async function findDiscardableDraft(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; invoiceId: string; authorizedSiteIds: string[] },
+) {
+  const invoice = await tx.invoice.findFirst({
+    where: { id: params.invoiceId, tenant_id: params.tenantId },
+    select: {
+      id: true,
+      status: true,
+      site_id: true,
+      workshop_order_id: true,
+      sales_order_id: true,
+    },
+  });
+  const otherSite =
+    invoice?.sales_order_id &&
+    !params.authorizedSiteIds.includes(invoice.site_id ?? '');
+  if (!invoice || otherSite) throw new NotFoundException('Invoice not found');
+  if (!invoice.workshop_order_id && !invoice.sales_order_id) {
+    throw new BadRequestException('Invoice is not linked to an order');
+  }
+  if (invoice.status !== InvoiceStatus.DRAFT) {
+    throw invoiceNotDraft();
+  }
+  return invoice;
+}
+
 /**
- * AUT-2422: discards a workshop draft (never an issued invoice). Reservations belong to the order
- * lines, not to the draft, so none is left without a line and none needs releasing here.
+ * AUT-2422 / AUT-3316: discards a workshop or sales draft (never an issued invoice). Reservations
+ * and picks belong to the order lines, not to the draft, so none needs releasing here.
+ * Creating a sales draft confirms a DRAFT order, so a CONFIRMED order goes back to DRAFT.
  */
 export async function executeDiscardDraftInvoice(
   tx: Prisma.TransactionClient,
-  params: { tenantId: string; invoiceId: string },
+  params: { tenantId: string; invoiceId: string; authorizedSiteIds: string[] },
 ) {
   const { tenantId, invoiceId } = params;
-  const draft = await findDraft(tx, tenantId, invoiceId);
+  const draft = await findDiscardableDraft(tx, params);
   const deleted = await tx.invoice.deleteMany({
     where: {
       id: invoiceId,
@@ -338,7 +389,17 @@ export async function executeDiscardDraftInvoice(
     },
   });
   if (deleted.count !== 1) {
-    throw new ConflictException('Invoice was already transitioned');
+    throw invoiceNotDraft();
+  }
+  if (draft.sales_order_id) {
+    await tx.salesOrder.updateMany({
+      where: {
+        id: draft.sales_order_id,
+        tenant_id: tenantId,
+        status: SalesOrderStatus.CONFIRMED,
+      },
+      data: { status: SalesOrderStatus.DRAFT },
+    });
   }
   return { id: draft.id, discarded: true as const };
 }

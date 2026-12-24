@@ -75,7 +75,13 @@ describe('hr-leave-minutes', () => {
 
 describe('projectedLeaveRemaining', () => {
   // 1000 allowance + 500 carryover - 1100 booked = 400 remaining
-  const base = { annualLeaveMinutes: 1000, entitledLeaveMinutes: 1000, carryoverMinutes: 500, remainingLeaveMinutes: 400 }
+  const base = {
+    annualLeaveMinutes: 1000,
+    entitledLeaveMinutes: 1000,
+    leaveEntitlementMonths: 12,
+    carryoverMinutes: 500,
+    remainingLeaveMinutes: 400,
+  }
 
   it('returns null while allowance and carryover are unchanged', () => {
     expect(projectedLeaveRemaining(base, 1000, 500)).toBeNull()
@@ -100,6 +106,42 @@ describe('projectedLeaveRemaining', () => {
   })
 
   it('scales a pro-rated entitlement with the new allowance', () => {
-    expect(projectedLeaveRemaining({ ...base, entitledLeaveMinutes: 500, remainingLeaveMinutes: 100 }, 400, null)).toBe(-200)
+    const hired = { ...base, leaveEntitlementMonths: 6, entitledLeaveMinutes: 500, remainingLeaveMinutes: 100 }
+    expect(projectedLeaveRemaining(hired, 400, null)).toBe(-200)
+  })
+
+  it('changes nothing while the entitlement starts in a later year', () => {
+    const future = { ...base, leaveEntitlementMonths: 0, entitledLeaveMinutes: 0, remainingLeaveMinutes: 0 }
+    expect(projectedLeaveRemaining(future, 400, null)).toBe(0)
+  })
+
+  // 5 x 8.5 h -> 5 x 4 h: the stored allowance also carries the leave booked at the old workday.
+  it.each([
+    { booked: 5100, entitled: 8347, allowance: 6000, expected: 3600 },
+    { booked: 5100, entitled: 8347, allowance: 5640, expected: 3240 },
+    { booked: 10200, entitled: 11047, allowance: 6000, expected: 1200 },
+    { booked: 10200, entitled: 11047, allowance: 4560, expected: -240 },
+  ])('changes by the plain difference after a schedule change ($booked booked, allowance $allowance)', ({ booked, entitled, allowance, expected }) => {
+    const converted = {
+      ...base,
+      annualLeaveMinutes: 5647,
+      entitledLeaveMinutes: entitled,
+      carryoverMinutes: 0,
+      remainingLeaveMinutes: entitled - booked,
+    }
+    expect(projectedLeaveRemaining(converted, allowance, null)).toBe(expected)
+  })
+
+  it('prorates the difference after a schedule change in the hire year', () => {
+    // Hired 1 July, 2550 booked before the switch: 4174 entitled although 6 of 12 months are 2824.
+    const converted = {
+      ...base,
+      leaveEntitlementMonths: 6,
+      annualLeaveMinutes: 5647,
+      entitledLeaveMinutes: 4174,
+      carryoverMinutes: 0,
+      remainingLeaveMinutes: 1624,
+    }
+    expect(projectedLeaveRemaining(converted, 6247, null)).toBe(1924)
   })
 })

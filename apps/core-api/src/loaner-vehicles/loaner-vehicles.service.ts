@@ -21,6 +21,7 @@ import {
 } from '@prisma/client';
 import {
   buildLoanerFeeLineItemData,
+  loadLoanerFeeVatRate,
   LOANER_FEE_DESCRIPTION,
 } from '../workshop/workshop-loaner-fee.helpers.js';
 import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
@@ -31,6 +32,7 @@ import type { CreateLoanerBookingDto } from './dto/loaner-booking.dto.js';
 import type {
   HandOverLoanerBookingDto,
   ReturnLoanerBookingDto,
+  CorrectLoanerReturnDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
 import type {
@@ -40,8 +42,11 @@ import type {
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
 import { getLoanerNow } from './loaner-clock.js';
+import { fleetListHolderFilter } from './loaner-fleet-holder.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
+  listLoanerBookingDamages,
   listLoanerVehicleDamages,
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
@@ -49,8 +54,10 @@ import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 import {
   assertHandOverOdometerPlausible,
+  assertReturnOdometerPlausible,
   findLoanerLastOdometer,
 } from './loaner-odometer.helpers.js';
+import { applyLoanerReturnCorrection } from './loaner-return-correction.helpers.js';
 import { advanceVehicleMileage } from '../workshop/workshop-odometer.helpers.js';
 import {
   computeLoanerReturnCost,
@@ -59,6 +66,8 @@ import {
 import {
   loanerAlreadyReturnedException,
   loanerFeeReasonRequiredException,
+  loanerCorrectionReasonRequiredException,
+  loanerReturnNotCorrectableException,
   loanerFleetDeleteBlockedException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
@@ -83,6 +92,7 @@ import {
   type LoanerBookingResponse,
 } from './loaner.mapper.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
+import { isCostBearerBilled } from '../workshop/workshop-billed-lines.js';
 
 const LOANER_VEHICLE_INCLUDE = {
   vehicle: {
@@ -93,6 +103,7 @@ const LOANER_VEHICLE_INCLUDE = {
       year: true,
       plate: true,
       vin: true,
+      customer_id: true,
     },
   },
 } as const;
@@ -251,7 +262,9 @@ export class LoanerVehiclesService {
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        ...(query.includeInactive ? {} : { active: true }),
+        ...(query.includeInactive
+          ? {}
+          : { active: true, ...fleetListHolderFilter(tenantId) }),
       },
       include: LOANER_VEHICLE_INCLUDE,
       orderBy: [{ display_name: 'asc' }],
@@ -429,6 +442,7 @@ export class LoanerVehiclesService {
         site_id: siteId,
         active: true,
         status: { not: LoanerVehicleStatus.RETIRED },
+        vehicle: { is: { customer_id: null } },
       },
       include: LOANER_VEHICLE_INCLUDE,
       orderBy: [{ display_name: 'asc' }],
@@ -486,7 +500,12 @@ export class LoanerVehiclesService {
     const limit = filters.limit;
     const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.loanerBooking.findMany({
-      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
+      where: buildLoanerBookingListWhere(
+        tenantId,
+        siteId,
+        filters,
+        getLoanerNow(),
+      ),
       include: bookingListInclude(canReadCustomer),
       orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
       ...(limit ? { take: limit + 1 } : {}),
@@ -517,6 +536,16 @@ export class LoanerVehiclesService {
       bookingDetailInclude(canReadCustomer),
     );
     return mapLoanerBooking(row, canReadCustomer);
+  }
+
+  async getBookingDamages(id: string) {
+    this.authorization.assertReadAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    return listLoanerBookingDamages(this.prisma, tenantId, booking);
   }
 
   async createBooking(dto: CreateLoanerBookingDto) {
@@ -611,6 +640,7 @@ export class LoanerVehiclesService {
         site_id: input.siteId,
         id: input.loanerVehicleId,
       },
+      include: { vehicle: { select: { customer_id: true } } },
     });
     if (!fleetVehicle) {
       throw new NotFoundException(
@@ -972,6 +1002,11 @@ export class LoanerVehiclesService {
     }
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        await this.lockAndAssertStillHouseVehicle(
+          tx,
+          tenantId,
+          fleetVehicle.vehicle_id,
+        );
         if (early) {
           const conflict = await this.findOverlappingPeriod(tx, {
             tenantId,
@@ -1096,6 +1131,12 @@ export class LoanerVehiclesService {
     }
 
     const now = getLoanerNow();
+    assertReturnOdometerPlausible(
+      existing,
+      dto.odometerIn,
+      now,
+      dto.confirmOdometerJump,
+    );
     const fee = await this.resolveReturnFee(
       tenantId,
       siteId,
@@ -1164,6 +1205,84 @@ export class LoanerVehiclesService {
       newDamageCount: updated.newDamageCount,
       vehicleStatus: updated.vehicleStatus,
     };
+  }
+
+  /** The newest return of a fleet vehicle, the only one that can be corrected. */
+  async getLastReturn(loanerVehicleId: string) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    await this.findFleetVehicleOrThrow(tenantId, siteId, loanerVehicleId);
+    const canReadCustomer = await this.canReadCustomer();
+    const booking = await this.prisma.loanerBooking.findFirst({
+      where: {
+        tenant_id: tenantId,
+        loaner_vehicle_id: loanerVehicleId,
+        status: LoanerBookingStatus.RETURNED,
+      },
+      orderBy: { returned_at: 'desc' },
+      include: bookingListInclude(canReadCustomer),
+    });
+    return {
+      booking: booking ? mapLoanerBooking(booking, canReadCustomer) : null,
+    };
+  }
+
+  async correctReturn(id: string, dto: CorrectLoanerReturnDto) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const existing = await this.findBookingOrThrow(tenantId, siteId, id);
+    if (
+      existing.status !== LoanerBookingStatus.RETURNED ||
+      !existing.returned_at
+    ) {
+      throw loanerReturnNotCorrectableException();
+    }
+    if (!dto.reason) {
+      throw loanerCorrectionReasonRequiredException();
+    }
+    if (
+      existing.odometer_out != null &&
+      dto.odometerIn < existing.odometer_out
+    ) {
+      throw loanerOdometerInInvalidException(existing.odometer_out);
+    }
+    if (dto.odometerIn !== existing.odometer_in) {
+      assertReturnOdometerPlausible(
+        existing,
+        dto.odometerIn,
+        existing.returned_at,
+        dto.confirmOdometerJump,
+      );
+    }
+    const fleetVehicle = await this.findFleetVehicleOrThrow(
+      tenantId,
+      siteId,
+      existing.loaner_vehicle_id,
+    );
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await applyLoanerReturnCorrection(tx, {
+        tenantId,
+        siteId,
+        booking: existing,
+        vehicleId: fleetVehicle.vehicle_id,
+        dto,
+        reason: dto.reason,
+        now: getLoanerNow(),
+      });
+      return tx.loanerBooking.findFirstOrThrow({
+        where: { tenant_id: tenantId, id },
+        include: LOANER_BOOKING_INCLUDE,
+      });
+    });
+
+    return mapLoanerBooking(updated, await this.canReadCustomer());
   }
 
   private async throwReturnNotAllowed(
@@ -1323,20 +1442,31 @@ export class LoanerVehiclesService {
       select: { status: true },
     });
     if (!order) return 'NO_ORDER';
-    if (order.status === WorkshopOrderStatus.INVOICED) return 'ORDER_INVOICED';
+    const customerSharePct =
+      costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0);
+    // AUT-4050: an issued invoice of this cost bearer takes no further line, like an invoiced order.
+    if (
+      order.status === WorkshopOrderStatus.INVOICED ||
+      (await isCostBearerBilled(tx, tenantId, orderId, {
+        cost_bearer: costBearer,
+        customer_share_pct: customerSharePct,
+      }))
+    ) {
+      return 'ORDER_INVOICED';
+    }
 
     const taskId = await this.findOrCreateFeeTaskId(tx, tenantId, orderId);
     const line = buildLoanerFeeLineItemData({
       tenantId,
       workshopTaskId: taskId,
       ...resolveLoanerFeeLineAmount(cost, feeCents),
+      vatRate: await loadLoanerFeeVatRate(tx, tenantId, params.siteId),
     });
     await tx.workshopTaskLineItem.create({
       data: {
         ...line,
         cost_bearer: costBearer,
-        customer_share_pct:
-          costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0),
+        customer_share_pct: customerSharePct,
         fitment_notes: feeReason,
       },
     });
@@ -1428,6 +1558,7 @@ export class LoanerVehiclesService {
         createdAt: true,
         planned_from: true,
         planned_to: true,
+        loaner_vehicle_id: true,
         loaner_vehicle: { select: { site_id: true } },
       },
       orderBy: [{ planned_to: 'asc' }],
@@ -1442,7 +1573,7 @@ export class LoanerVehiclesService {
         reason: notPickedUp ? 'LOANER_NOT_PICKED_UP' : 'LOANER_RETURN_OVERDUE',
         created_at: row.createdAt,
         due_at: notPickedUp ? row.planned_from : row.planned_to,
-        record_link: '/workshop/loaner-vehicles',
+        record_link: `/workshop/loaner-vehicles?vehicle=${row.loaner_vehicle_id}`,
         allowed_action: 'OPEN_RECORD' as const,
       };
     });
@@ -1620,9 +1751,32 @@ export class LoanerVehiclesService {
     return message.includes('loaner_bookings_one_handed_over_per_vehicle');
   }
 
+  /** A sale may have committed since the fleet row was read; the lock makes both wait for each other. */
+  private async lockAndAssertStillHouseVehicle(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+  ): Promise<void> {
+    await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
+    const current = await tx.vehicle.findFirst({
+      where: { tenant_id: tenantId, id: vehicleId },
+      select: { customer_id: true },
+    });
+    if (current?.customer_id) {
+      throw loanerFleetNotBookableException();
+    }
+  }
+
   private assertFleetBookable(
-    vehicle: Pick<LoanerVehicle, 'active' | 'status'>,
+    vehicle: Pick<LoanerVehicle, 'active' | 'status'> & {
+      vehicle?: { customer_id: string | null } | null;
+    },
   ): void {
+    if (vehicle.vehicle?.customer_id) {
+      throw loanerFleetNotBookableException(
+        'This vehicle now belongs to a customer and cannot be lent.',
+      );
+    }
     if (!vehicle.active) {
       throw loanerFleetNotBookableException(
         'This loaner vehicle is inactive and cannot be booked.',

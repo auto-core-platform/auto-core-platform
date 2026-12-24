@@ -1,4 +1,5 @@
 import { Page, expect, Locator } from "@playwright/test";
+import { mockDetailPageSections } from "../utils/detail-page-defaults";
 import { ensureDefaultScopeContextHandshake } from "../utils/scope-context-handshake";
 
 /**
@@ -56,6 +57,7 @@ export class AutoCorePage {
    */
   async navigate(path: string) {
     await ensureDefaultScopeContextHandshake(this.page);
+    await mockDetailPageSections(this.page, path);
     // Context routes rank below page routes: a spec's own bank-accounts mock still wins.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher(/\/api\/legal-entities\/[^/]+\/bank-accounts/),
@@ -93,6 +95,9 @@ export class AutoCorePage {
       "/api/hr/me/leave/notices",
       "/api/hr/leave/notices",
       "/api/hr/leave/pending",
+      // AUT-3010: specs that are not about working time hints get none.
+      "/api/hr/attendance/hints",
+      "/api/hr/me/attendance/hints",
     ]) {
       await this.page.context().route(
         AutoCorePage.apiRouteMatcher(emptyListPath),

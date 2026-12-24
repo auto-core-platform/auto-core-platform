@@ -74,11 +74,49 @@ function bill(
     invoice_date: new Date('2026-03-10T00:00:00.000Z'),
     total_amount: D('119.00'),
     legal_entity_id: null,
-    vendor: { name: 'Teile GmbH', account_number: '70001' },
+    vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '70001' },
     lines: [line('l-1', '19', '100.00')],
     ...overrides,
   };
 }
+
+describe('AUT-2900: booking text of a bill keeps the whole vendor number', () => {
+  const bookingText = (number: string, taxCode: PurchaseTaxCode) =>
+    buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          vendor_invoice_number: number,
+          lines: [
+            {
+              ...line('l-1', taxCode === 'DOMESTIC' ? '19' : '0', '100.00'),
+              tax_code: taxCode,
+              export_tax_rate: D('19'),
+            },
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: 'site-1',
+      },
+      RULES,
+    ).rows[0].bookingText;
+
+  it('keeps the ER prefix while the number fits next to it', () => {
+    const number = '1'.repeat(57);
+    expect(bookingText(number, PurchaseTaxCode.DOMESTIC)).toBe(`ER ${number}`);
+  });
+
+  it('drops the prefix, not the end of a 60-character number', () => {
+    const number = '1'.repeat(59) + '2';
+    expect(bookingText(number, PurchaseTaxCode.DOMESTIC)).toBe(number);
+  });
+
+  it('keeps the tax code marker within 60 characters', () => {
+    const number = '1'.repeat(56) + '2';
+    expect(bookingText(number, PurchaseTaxCode.REVERSE_CHARGE)).toBe(
+      `${number} RC`,
+    );
+  });
+});
 
 describe('AUT-1541: incoming bills in the accounting export', () => {
   it('books a bill as one credit row per VAT rate: creditor against expense account with input-tax key', () => {
@@ -139,9 +177,46 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     expect(candidate.partyName).toBe('Teile GmbH');
   });
 
+  it('books a counter-entry bill as a Soll (debit) row with positive amounts and positive grossTotal (AUT-2878)', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          vendor_invoice_number: 'STORNO-LR-2026-001',
+          total_amount: D('-119.00'),
+          lines: [
+            {
+              id: 'l-rev-1',
+              quantity: D('-1'),
+              unit_price: D('100.00'),
+              tax_rate: D('19'),
+              tax_code: PurchaseTaxCode.DOMESTIC,
+              line_total: D('-119.00'),
+              purchase_order_item: null,
+            },
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: 'site-1',
+      },
+      RULES,
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.grossTotal).toBe('119.00');
+    expect(candidate.rows).toMatchObject([
+      {
+        polarity: 'S',
+        net: '100.00',
+        tax: '19.00',
+        gross: '119.00',
+        documentNumber: 'STORNO-LR-2026-001',
+      },
+    ]);
+  });
+
   it('blocks a bill whose vendor has no numeric creditor account, with the vendor named', () => {
     const blockers = collectBlockersForPurchaseInvoice(
-      bill({ vendor: { name: 'Teile GmbH', account_number: ' ' } }),
+      bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: ' ' } }),
       RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
@@ -155,7 +230,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
   it('blocks a bill whose vendor has no creditor account at all (null)', () => {
     const blockers = collectBlockersForPurchaseInvoice(
-      bill({ vendor: { name: 'Teile GmbH', account_number: null } }),
+      bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: null } }),
       RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
@@ -229,7 +304,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       .split('\r\n')
       .slice(2)
       .map((row) => row.split(';'));
-    expect(dataRows.map((fields) => [fields[7], fields[8], fields[13]])).toEqual([
+    expect(
+      dataRows.map((fields) => [fields[7], fields[8], fields[13]]),
+    ).toEqual([
       ['3200', '19', '"ER LR-2026-001 IG"'],
       ['3200', '94', '"ER LR-2026-001 RC"'],
       ['3551', '', '"ER LR-2026-001 DL"'],
@@ -257,11 +334,36 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         {
           invoice: bill({
             lines: [
-              lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19),
-              lineWithExportRate('l-2', '50.00', PurchaseTaxCode.INTRA_COMMUNITY, 7),
-              lineWithExportRate('l-3', '80.00', PurchaseTaxCode.REVERSE_CHARGE, 19),
-              lineWithExportRate('l-4', '30.00', PurchaseTaxCode.REVERSE_CHARGE, 7),
-              lineWithExportRate('l-5', '40.00', PurchaseTaxCode.THIRD_COUNTRY, null),
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+              lineWithExportRate(
+                'l-2',
+                '50.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                7,
+              ),
+              lineWithExportRate(
+                'l-3',
+                '80.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                19,
+              ),
+              lineWithExportRate(
+                'l-4',
+                '30.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                7,
+              ),
+              lineWithExportRate(
+                'l-5',
+                '40.00',
+                PurchaseTaxCode.THIRD_COUNTRY,
+                null,
+              ),
             ],
           }),
           legalEntityId: 'le-1',
@@ -271,7 +373,12 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       );
       expect(candidate.blockers).toEqual([]);
       expect(
-        candidate.rows.map((row) => [row.taxCode, row.revenueAccount, row.buKey, row.net]),
+        candidate.rows.map((row) => [
+          row.taxCode,
+          row.revenueAccount,
+          row.buKey,
+          row.net,
+        ]),
       ).toEqual([
         ['INTRA_COMMUNITY', '3200', '19', '100.00'],
         ['INTRA_COMMUNITY', '3200', '18', '50.00'],
@@ -295,8 +402,18 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         {
           invoice: bill({
             lines: [
-              lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19),
-              lineWithExportRate('l-2', '30.00', PurchaseTaxCode.REVERSE_CHARGE, 7),
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+              lineWithExportRate(
+                'l-2',
+                '30.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                7,
+              ),
             ],
           }),
           legalEntityId: 'le-1',
@@ -309,14 +426,24 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     });
 
     it('blocks the bill in readiness and export preview (not left out) when a DATEV key is cleared or Drittland account is empty', () => {
-      const rulesWithClearedIg = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-        purchaseExpenseAccount: '3200',
-        datev: { purchaseTaxKeys: { intraCommunity19: null } },
-      });
+      const rulesWithClearedIg = allocationRulesForProfile(
+        'ACP-DATEV-DE-EUR-1',
+        {
+          purchaseExpenseAccount: '3200',
+          datev: { purchaseTaxKeys: { intraCommunity19: null } },
+        },
+      );
       const igCandidate = buildPurchaseInvoiceCandidate(
         {
           invoice: bill({
-            lines: [lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19)],
+            lines: [
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+            ],
           }),
           legalEntityId: 'le-1',
           siteId: null,
@@ -334,7 +461,14 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       const drittlandCandidate = buildPurchaseInvoiceCandidate(
         {
           invoice: bill({
-            lines: [lineWithExportRate('l-2', '40.00', PurchaseTaxCode.THIRD_COUNTRY, null)],
+            lines: [
+              lineWithExportRate(
+                'l-2',
+                '40.00',
+                PurchaseTaxCode.THIRD_COUNTRY,
+                null,
+              ),
+            ],
           }),
           legalEntityId: 'le-1',
           siteId: null,
@@ -419,7 +553,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       const rzlCandidate = buildPurchaseInvoiceCandidate(
         {
           invoice: bill({
-            lines: [line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY)],
+            lines: [
+              line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY),
+            ],
           }),
           legalEntityId: 'le-1',
           siteId: null,
@@ -617,6 +753,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       const prisma = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
         legalEntity: {
@@ -885,7 +1022,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   it('lists a bill in the readiness view with vendor, credit amount, purchase-bill link and blockers', () => {
     const blocked = buildPurchaseInvoiceCandidate(
       {
-        invoice: bill({ vendor: { name: 'Teile GmbH', account_number: '' } }),
+        invoice: bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '' } }),
         legalEntityId: 'le-1',
         siteId: null,
       },
@@ -906,6 +1043,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         kind: 'PURCHASE_INVOICE',
         number: 'LR-2026-001',
         partyName: 'Teile GmbH',
+        vendorId: 'ven-1',
         grossTotal: '-119.00',
         status: 'BLOCKED',
         href: '/purchase-bills/pi-1',
@@ -1056,7 +1194,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
     it('still blocks the run for a bill that can be fixed: missing creditor account', () => {
       const { plan } = run(RULES, [
-        bill({ vendor: { name: 'Teile GmbH', account_number: 'VEND-MAH' } }),
+        bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: 'VEND-MAH' } }),
       ]);
       expect(plan.blockers.map((entry) => entry.code)).toEqual([
         'MISSING_CREDITOR_ACCOUNT',
@@ -1091,6 +1229,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         },
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
         legalEntity: {

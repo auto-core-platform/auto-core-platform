@@ -6,7 +6,11 @@ export { canManageVehicleParties as canManageVehicleNotices } from '@/features/a
 
 export type VehicleNoticeType = VehicleNotice['type']
 
-/** Notices a user writes by hand; campaigns and recalls arrive by import or the manufacturer. */
+/** Manufacturer actions, entered with code and due date. */
+export const CAMPAIGN_NOTICE_TYPES = ['RECALL', 'CAMPAIGN'] as const
+export type CampaignNoticeType = (typeof CAMPAIGN_NOTICE_TYPES)[number]
+
+/** Free-text notices of the notice dialog. */
 export const MANUAL_NOTICE_TYPES = ['REMARK', 'WARNING'] as const
 export type ManualNoticeType = (typeof MANUAL_NOTICE_TYPES)[number]
 

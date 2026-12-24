@@ -40,6 +40,12 @@ export function usePurchaseOrderPaletteRunContext(tFinance: TFunction<'finance'>
     onReceive: (po: PurchaseOrderDetailActionRecord) => {
       openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderReceive, location.pathname)
     },
+    onReverseReceipt: (po: PurchaseOrderDetailActionRecord) => {
+      openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderReverseReceipt, location.pathname)
+    },
+    onCorrectReceipt: (po: PurchaseOrderDetailActionRecord) => {
+      openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderCorrectReceipt, location.pathname)
+    },
     onViewPdf,
     onQuickAdd: (po: PurchaseOrderDetailActionRecord) => {
       openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderQuickAdd, location.pathname)

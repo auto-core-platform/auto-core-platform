@@ -10,6 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
+import { lockCreditNoteStockReturn } from '../credit-notes/credit-note-stock-return.js';
 import {
   findSkuConflict,
   isUniqueViolation,
@@ -42,6 +43,7 @@ import {
   computeExtendedValue,
   roundUnitCost,
 } from './inventory-valuation.math.js';
+import { resolveAutomaticUnitCost } from './automatic-unit-cost.js';
 import { InventoryValuationService } from './inventory-valuation.service.js';
 import {
   LedgerService,
@@ -142,10 +144,18 @@ export class InventoryItemMutationsService {
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
     assertStockQuantityValid({ unit: item.unit, quantity: dto.quantity });
-    const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      const referenceId = dto.creditNoteId
+        ? await lockCreditNoteStockReturn(tx, {
+            tenantId,
+            creditNoteId: dto.creditNoteId,
+            itemId,
+            quantity: dto.quantity,
+            authorizedSiteIds,
+          })
+        : dto.reference || MANUAL_RECEIPT_REFERENCE;
       // Same automatic value the receive dialog previews (average, else last EK).
       let costBasis: number | null = dto.unitCost ?? null;
       if (dto.unitCost === undefined) {
@@ -646,36 +656,13 @@ export class InventoryItemMutationsService {
     unitCost: Decimal | null;
     valueSource: StockAdjustmentValueSource | null;
   }> {
-    const valuation = await tx.inventoryValuation.findFirst({
-      where: {
-        tenant_id: tenantId,
-        legal_entity_id: legalEntityId,
-        catalog_item_id: itemId,
-      },
-      select: { average_unit_cost: true },
-    });
-
-    if (valuation?.average_unit_cost != null) {
-      return {
-        unitCost: roundUnitCost(new Decimal(valuation.average_unit_cost)),
-        valueSource: StockAdjustmentValueSource.AVG,
-      };
-    }
-
-    const lastEk = await this.valuationService.resolveLastEk(
+    return resolveAutomaticUnitCost(
       tx,
+      this.valuationService,
       tenantId,
       legalEntityId,
       itemId,
     );
-    if (lastEk !== null) {
-      return {
-        unitCost: roundUnitCost(lastEk),
-        valueSource: StockAdjustmentValueSource.LAST_EK,
-      };
-    }
-
-    return { unitCost: null, valueSource: null };
   }
 
   private async resolveLegalEntityForLocation(

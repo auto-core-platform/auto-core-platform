@@ -46,9 +46,31 @@ function trackCustomerKeys(
   groups: Map<string, number[]>,
   row: ImportJobRowReconcileKeySource,
 ): void {
-  const email = normalizedString(row.normalized_json, 'email');
+  // A row planned without the shared e-mail still belongs to its holder's group.
+  const email =
+    normalizedString(row.normalized_json, 'email') ??
+    normalizedString(
+      (row.normalized_json as { email_match?: unknown } | null)?.email_match,
+      'email',
+    );
   if (email) {
     trackKey(groups, `email:${email.toLowerCase()}`, row.row_no);
+  }
+}
+
+function trackVendorKeys(
+  groups: Map<string, number[]>,
+  row: ImportJobRowReconcileKeySource,
+): void {
+  // Rows that target one stored vendor are re-planned together (e-mail-only claims).
+  const vendorId =
+    normalizedString(row.normalized_json, 'target_vendor_id') ??
+    normalizedString(
+      (row.normalized_json as { email_match?: unknown } | null)?.email_match,
+      'vendor_id',
+    );
+  if (vendorId) {
+    trackKey(groups, `vendor:${vendorId}`, row.row_no);
   }
 }
 
@@ -69,6 +91,21 @@ function trackLaborKeys(
   const code = normalizedString(row.normalized_json, 'code');
   if (code) {
     trackKey(groups, `code:${code.toLowerCase()}`, row.row_no);
+  }
+}
+
+function trackLaborStandardTimeKeys(
+  groups: Map<string, number[]>,
+  row: ImportJobRowReconcileKeySource,
+): void {
+  const code = normalizedString(row.normalized_json, 'code');
+  const model = normalizedString(row.normalized_json, 'model');
+  if (code && model) {
+    trackKey(
+      groups,
+      `time:${code.toLowerCase()}|${model.toLowerCase()}`,
+      row.row_no,
+    );
   }
 }
 
@@ -118,17 +155,37 @@ function trackSupplierKeys(
   }
 }
 
+/** Orders of one vehicle, tasks of one order and lines of one order are planned together. */
+function trackOpenOrderKeys(
+  groups: Map<string, number[]>,
+  row: ImportJobRowReconcileKeySource,
+): void {
+  const parent =
+    normalizedString(row.normalized_json, 'task_external_id') ??
+    normalizedString(row.normalized_json, 'order_external_id');
+  if (parent) {
+    trackKey(groups, `parent:${parent}`, row.row_no);
+    const orderId = normalizedString(row.normalized_json, 'order_id');
+    if (orderId) trackKey(groups, `order:${orderId}`, row.row_no);
+    return;
+  }
+  trackVehicleBoundKeys(groups, row);
+}
+
 const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
   {
     [ImportEntityType.CUSTOMER]: [trackCustomerKeys],
+    [ImportEntityType.VENDOR]: [trackVendorKeys],
     [ImportEntityType.VEHICLE]: [trackVehicleKeys],
     [ImportEntityType.LABOR_OPERATION]: [trackLaborKeys],
+    [ImportEntityType.LABOR_STANDARD_TIME]: [trackLaborStandardTimeKeys],
     [ImportEntityType.SUPPLIER_PRICE_LIST]: [trackSupplierKeys],
     [ImportEntityType.PART]: [trackPartKeys],
     [ImportEntityType.VEHICLE_PARTY]: [trackVehicleBoundKeys],
     [ImportEntityType.VEHICLE_DUE_DATE]: [trackVehicleBoundKeys],
     [ImportEntityType.VEHICLE_NOTICE]: [trackVehicleBoundKeys],
     [ImportEntityType.TYRE_SET]: [trackVehicleBoundKeys],
+    [ImportEntityType.OPEN_WORKSHOP_ORDER]: [trackOpenOrderKeys],
   };
 
 /** Reconcile grouping keys for one persisted import row (matches dry-run group cap rules). */

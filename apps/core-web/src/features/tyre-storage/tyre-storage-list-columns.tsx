@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
@@ -14,6 +15,8 @@ type ColumnOptions = {
   t: TFunction<'inventory'>
   emDash: string
   viewMode: TyreStorageListViewMode
+  /** "Gebühr verrechnen" per row; only the "Gebühr offen" list passes it. */
+  feeCell?: (tyreSet: TyreSet) => ReactNode
 }
 
 function dueContactColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
@@ -93,6 +96,18 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
   ]
 }
 
+function feeColumn(t: TFunction<'inventory'>, feeCell: NonNullable<ColumnOptions['feeCell']>): ColumnDef<TyreSet> {
+  return {
+    id: 'fee',
+    enableSorting: false,
+    meta: { mobile: 'trailing', label: t('tyreStorage.list.columns.fee') },
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.fee')} />
+    ),
+    cell: ({ row }) => feeCell(row.original),
+  }
+}
+
 /** Column definitions for the tyre storage list; due view adds phone and email. */
 export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
   const { t, emDash } = options
@@ -140,6 +155,9 @@ export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<
     columns.push(...dueContactColumns(options))
   }
   columns.push(...sharedTyreSetColumns(options))
+  if (options.feeCell) {
+    columns.push(feeColumn(options.t, options.feeCell))
+  }
   // The due view is a fixed, unpaged list: no sort arrows that would do nothing.
   return options.viewMode === 'due'
     ? columns.map((column) => ({ ...column, enableSorting: false }))

@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import {
   CostBearer,
   InvoiceStatus,
@@ -16,6 +17,15 @@ import {
   computeInvoiceCredit,
 } from '../finance/receivables/invoice-balance.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
+import {
+  assertNoLoanerOut,
+  findLoanersOut,
+} from '../loaner-vehicles/loaner-erasure.helpers.js';
+import {
+  findStoredTyreSets,
+  storedTyreSetsException,
+  type StoredTyreSetRef,
+} from './customer-erasure-tyre-sets.js';
 
 export const CUSTOMER_ERASURE_BLOCKED_CODE = 'CUSTOMER_ERASURE_BLOCKED';
 
@@ -25,7 +35,9 @@ export type ErasureBlockerCategory =
   | 'OPEN_CREDIT'
   | 'OPEN_WORKSHOP_ORDER'
   | 'OPEN_SALES_ORDER'
-  | 'OPEN_WARRANTY_CLAIM';
+  | 'OPEN_WARRANTY_CLAIM'
+  | 'STORED_TYRE_SET'
+  | 'LOANER_OUT';
 
 export interface ErasureBlockerItem {
   category: ErasureBlockerCategory;
@@ -33,6 +45,8 @@ export interface ErasureBlockerItem {
   reference: string;
   amount: string | null;
   currency: string | null;
+  /** Only for `STORED_TYRE_SET`: where the set is, so the user can open it. */
+  tyreSet?: StoredTyreSetRef;
 }
 
 export interface ErasureBlockerSummary {
@@ -53,6 +67,8 @@ export type ErasureBlockerPrismaClient = Pick<
   | 'salesOrder'
   | 'vehicleSale'
   | 'warrantyClaim'
+  | 'tyreSet'
+  | 'loanerBooking'
 >;
 
 export type ErasureBlockerCheck = (
@@ -391,9 +407,40 @@ async function checkWarrantyClaimBlockers(
   }));
 }
 
+async function checkStoredTyreSetBlockers(
+  client: ErasureBlockerPrismaClient,
+  tenantId: string,
+  customerId: string,
+): Promise<ErasureBlockerItem[]> {
+  const sets = await findStoredTyreSets(client, tenantId, customerId);
+  return sets.map((tyreSet) => ({
+    category: 'STORED_TYRE_SET',
+    id: tyreSet.id,
+    reference: tyreSet.number,
+    amount: null,
+    currency: null,
+    tyreSet,
+  }));
+}
+
+async function checkLoanerOutBlockers(
+  client: ErasureBlockerPrismaClient,
+  tenantId: string,
+  customerId: string,
+): Promise<ErasureBlockerItem[]> {
+  const loaners = await findLoanersOut(client, tenantId, customerId);
+  return loaners.map((loaner) => ({
+    category: 'LOANER_OUT',
+    id: loaner.id,
+    reference: loaner.label,
+    amount: null,
+    currency: null,
+  }));
+}
+
 /**
- * Shared GDPR erasure blocker registry (AUT-2819).
- * Follow-up tickets (AUT-3987 loaner bookings, AUT-4169 tyre storage) append their checks here.
+ * Shared GDPR erasure blocker registry (AUT-2819), with the stored tyre sets (AUT-4169) and loaners out (AUT-3987).
+ * Everything that refuses an erasure for good belongs here, so the status and the refusal name the same items.
  */
 export const ERASURE_BLOCKER_CHECKS: readonly ErasureBlockerCheck[] = [
   checkInvoiceAndCreditBlockers,
@@ -403,6 +450,8 @@ export const ERASURE_BLOCKER_CHECKS: readonly ErasureBlockerCheck[] = [
   checkSalesOrderBlockers,
   checkVehicleSaleBlockers,
   checkWarrantyClaimBlockers,
+  checkStoredTyreSetBlockers,
+  checkLoanerOutBlockers,
 ];
 
 export async function collectCustomerErasureBlockers(
@@ -436,4 +485,50 @@ export async function collectCustomerErasureBlockers(
     items,
     countsByCategory,
   };
+}
+
+export function emptyErasureBlockerSummary(): ErasureBlockerSummary {
+  return {
+    blocked: false,
+    totalCount: 0,
+    totalAmount: '0.00',
+    currency: 'EUR',
+    items: [],
+    countsByCategory: {},
+  };
+}
+
+/**
+ * Refuses the erasure while anything is open. When only tyre sets or only a loaner are left, the refusal keeps its own
+ * code, which names them; everything else, also a mix, answers `CUSTOMER_ERASURE_BLOCKED` with the count of all items.
+ */
+export async function assertNoCustomerErasureBlockers(
+  client: ErasureBlockerPrismaClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  const summary = await collectCustomerErasureBlockers(
+    client,
+    tenantId,
+    customerId,
+  );
+  if (!summary.blocked) return;
+
+  const tyreSets = summary.items.flatMap((item) => item.tyreSet ?? []);
+  if (tyreSets.length === summary.totalCount) {
+    throw storedTyreSetsException(tyreSets);
+  }
+  if (summary.countsByCategory.LOANER_OUT === summary.totalCount) {
+    await assertNoLoanerOut(client, tenantId, customerId);
+  }
+  throw new ConflictException({
+    code: CUSTOMER_ERASURE_BLOCKED_CODE,
+    message:
+      'Customer cannot be erased while receivables, credits, orders, warranty claims, stored tyre sets or loaners are open.',
+    count: summary.totalCount,
+    totalAmount: summary.totalAmount,
+    currency: summary.currency,
+    blockers: summary.items,
+    countsByCategory: summary.countsByCategory,
+  });
 }

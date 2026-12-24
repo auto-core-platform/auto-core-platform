@@ -16,6 +16,8 @@ export type AgentActionTier = AgentActionLog['tier']
 export type AgentActionFilters = {
   traceId?: string
   actionType?: string
+  actionTypes?: string
+  excludeActionTypes?: string
   agentId?: string
   status?: AgentActionStatus
   tier?: AgentActionTier
@@ -40,30 +42,33 @@ export const agentActionKeys = {
 }
 
 
+function buildAgentActionParams(filters: AgentActionFilters, cursor: string | undefined): URLSearchParams {
+  const entries = {
+    traceId: filters.traceId,
+    actionType: filters.actionType,
+    actionTypes: filters.actionTypes,
+    excludeActionTypes: filters.excludeActionTypes,
+    agentId: filters.agentId,
+    status: filters.status,
+    tier: filters.tier,
+    entityType: filters.entityType,
+    entityId: filters.entityId,
+    startDate: filters.startDate ?? filters.fromDate,
+    endDate: filters.endDate ?? filters.toDate,
+    limit: filters.limit === undefined ? undefined : String(filters.limit),
+    cursor,
+  }
+  return new URLSearchParams(
+    Object.entries(entries).flatMap(([key, value]) => (value ? [[key, value]] : [])),
+  )
+}
+
 export function useAgentActions(filters: AgentActionFilters = {}) {
   return useInfiniteQuery({
     queryKey: agentActionKeys.list(filters),
     initialPageParam: filters.cursor,
     queryFn: async ({ pageParam }) => {
-      const params = new URLSearchParams()
-
-      if (filters.traceId) params.append('traceId', filters.traceId)
-      if (filters.actionType) params.append('actionType', filters.actionType)
-      if (filters.agentId) params.append('agentId', filters.agentId)
-      if (filters.status) params.append('status', filters.status)
-      if (filters.tier) params.append('tier', filters.tier)
-      if (filters.entityType) params.append('entityType', filters.entityType)
-      if (filters.entityId) params.append('entityId', filters.entityId)
-
-      const startDate = filters.startDate ?? filters.fromDate
-      if (startDate) params.append('startDate', startDate)
-
-      const endDate = filters.endDate ?? filters.toDate
-      if (endDate) params.append('endDate', endDate)
-
-      if (filters.limit !== undefined)
-        params.append('limit', String(filters.limit))
-      if (pageParam) params.append('cursor', pageParam)
+      const params = buildAgentActionParams(filters, pageParam)
 
       const query = params.toString()
       const url = query ? `/api/agent-actions?${query}` : '/api/agent-actions'

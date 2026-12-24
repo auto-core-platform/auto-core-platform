@@ -9,6 +9,8 @@ import {
   type YearMonth,
 } from './pickerl-date.util.js';
 import {
+  ANNUAL_INTERVAL_YEARS,
+  ANNUAL_UNRECORDED_OVERDUE_MONTHS,
   intervalYearsAtIndex,
   KFG42_EFFECTIVE_DATE,
   resolvePickerlRuleSet,
@@ -32,6 +34,8 @@ export type PickerlInspectionRecordInput = {
 
 export type PickerlVehicleInput = {
   first_registration_date?: Date | string | null;
+  /** Due every year (AUT-3664): taxi, ambulance, class N, bus, trailer over 3.5 t. */
+  pickerl_annual?: boolean;
 };
 
 export type PickerlDueResult = {
@@ -48,6 +52,10 @@ export type PickerlDueResult = {
 type ResolvedTolerance = PickerlRuleSet['tolerance'] & {
   lateEndCap?: Date;
 };
+
+export const AUSTAUSCHPLAKETTE_WARNING_CODE = 'AUSTAUSCHPLAKETTE_NOT_TRACKED';
+
+const KFG42_EFFECTIVE_AT = new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`);
 
 const TRANSITION_2027_LATE_END_CAP = endOfMonthUtc({ year: 2027, month: 11 });
 
@@ -105,10 +113,12 @@ function recordDueMonth(record: PickerlInspectionRecordInput): YearMonth {
 function computeDueFromFirstRegistration(
   firstRegistration: Date,
   ruleSet: PickerlRuleSet,
-  completedInspectionCount: number,
+  annual: boolean,
 ): YearMonth {
   const anchor = toYearMonthFromDate(firstRegistration);
-  const years = intervalYearsAtIndex(ruleSet, completedInspectionCount);
+  const years = annual
+    ? ANNUAL_INTERVAL_YEARS
+    : intervalYearsAtIndex(ruleSet, 0);
   return addYears(anchor, years);
 }
 
@@ -120,7 +130,12 @@ function resolveTolerance(
   ruleSet: PickerlRuleSet,
   dueMonth: YearMonth,
   warnings: PickerlWarning[],
+  annual: boolean,
 ): ResolvedTolerance {
+  // Neither the grace nor the 2027 extension applies to annual vehicles.
+  if (annual) {
+    return ruleSet.annualTolerance;
+  }
   if (usesTransition2027Tolerance(dueMonth)) {
     warnings.push({
       code: 'TRANSITION_2027_TOLERANCE',
@@ -141,8 +156,9 @@ export function isInsideToleranceWindow(
   onDate: Date,
   dueMonth: YearMonth,
   ruleSet: PickerlRuleSet,
+  annual = false,
 ): boolean {
-  const tolerance = resolveTolerance(ruleSet, dueMonth, []);
+  const tolerance = resolveTolerance(ruleSet, dueMonth, [], annual);
   const status = computeStatus(onDate, dueMonth, tolerance);
   return status === 'DUE_SOON' || status === 'IN_GRACE';
 }
@@ -167,11 +183,12 @@ export function pickerlStatusForDueMonth(
   onDate: Date,
   dueMonth: YearMonth,
   ruleSet: PickerlRuleSet,
+  annual = false,
 ): PickerlDueStatus {
   return computeStatus(
     onDate,
     dueMonth,
-    resolveTolerance(ruleSet, dueMonth, []),
+    resolveTolerance(ruleSet, dueMonth, [], annual),
   );
 }
 
@@ -208,32 +225,79 @@ function toDateOnly(date: Date): string {
   return date.toISOString().split('T')[0];
 }
 
+/**
+ * Month an Austauschplakette would carry (§ 132 Abs 37 KFG): two years after the last inspection, at
+ * the latest ten years after first registration. Without a record it is the first 4 year plaque.
+ */
+function entitledAustauschMonth(
+  firstRegistration: Date | null,
+  latest: PickerlInspectionRecordInput | undefined,
+): YearMonth | null {
+  const tenthYear = firstRegistration
+    ? addYears(toYearMonthFromDate(firstRegistration), 10)
+    : null;
+  if (!latest) {
+    return firstRegistration
+      ? addYears(toYearMonthFromDate(firstRegistration), 4)
+      : null;
+  }
+  const twoYears = addYears(
+    toYearMonthFromDate(toDate(latest.inspected_on)),
+    2,
+  );
+  return tenthYear && formatYearMonth(tenthYear) < formatYearMonth(twoYears)
+    ? tenthYear
+    : twoYears;
+}
+
+/**
+ * The Austauschplakette month, or null when it gains nothing: the plaque was issued under the new
+ * rule already, the old one runs at least as long, or the new month is over.
+ */
 function computeAustauschplaketteMonth(
   firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
+  onDate: Date,
 ): YearMonth | null {
   const latest = records[records.length - 1];
-  if (latest) {
-    return addYears(toYearMonthFromDate(toDate(latest.inspected_on)), 2);
+  const issuedOn = latest ? toDate(latest.inspected_on) : firstRegistration;
+  const month = entitledAustauschMonth(firstRegistration, latest);
+  if (!month || !issuedOn || issuedOn >= KFG42_EFFECTIVE_AT) {
+    return null;
   }
-  return firstRegistration
-    ? addYears(toYearMonthFromDate(firstRegistration), 4)
-    : null;
+  const entitled = formatYearMonth(month);
+  const isOver = entitled < formatYearMonth(toYearMonthFromDate(onDate));
+  const gainsNothing =
+    latest !== undefined && entitled <= formatYearMonth(recordDueMonth(latest));
+  return isOver || gainsNothing ? null : month;
 }
 
 function buildAustauschWarning(
   firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
+  onDate: Date,
 ): PickerlWarning | null {
-  const month = computeAustauschplaketteMonth(firstRegistration, records);
+  const month = computeAustauschplaketteMonth(
+    firstRegistration,
+    records,
+    onDate,
+  );
   if (!month) {
     return null;
   }
   const austauschMonth = formatYearMonth(month);
   return {
-    code: 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
+    code: AUSTAUSCHPLAKETTE_WARNING_CODE,
     message: `Austauschplakette punching hint: ${austauschMonth} (WKO §4; WKO-sourced, not RIS-verified; issuance not tracked in ACP).`,
   };
+}
+
+function isRecentlyDue(onDate: Date, dueMonth: YearMonth): boolean {
+  const earliest = addMonths(
+    toYearMonthFromDate(onDate),
+    -ANNUAL_UNRECORDED_OVERDUE_MONTHS,
+  );
+  return compareUtcDates(endOfMonthUtc(dueMonth), endOfMonthUtc(earliest)) >= 0;
 }
 
 export function computePickerlDue(
@@ -242,7 +306,10 @@ export function computePickerlDue(
   onDate: Date,
   ruleSetVersion?: PickerlRuleSetId | null,
 ): PickerlDueResult {
-  const warnings: PickerlWarning[] = [ASSUMED_M1_WARNING, WKO_GUIDANCE_WARNING];
+  const annual = vehicle.pickerl_annual === true;
+  const warnings: PickerlWarning[] = annual
+    ? [WKO_GUIDANCE_WARNING]
+    : [ASSUMED_M1_WARNING, WKO_GUIDANCE_WARNING];
 
   const ruleSet = resolvePickerlRuleSet(onDate, ruleSetVersion);
   const firstRegistration = vehicle.first_registration_date
@@ -251,8 +318,12 @@ export function computePickerlDue(
   const orderedRecords = sortRecords(records);
   const latestRecord = orderedRecords[orderedRecords.length - 1];
 
-  if (onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
-    const austausch = buildAustauschWarning(firstRegistration, orderedRecords);
+  if (!annual && onDate >= KFG42_EFFECTIVE_AT) {
+    const austausch = buildAustauschWarning(
+      firstRegistration,
+      orderedRecords,
+      onDate,
+    );
     if (austausch) {
       warnings.push(austausch);
     }
@@ -264,7 +335,11 @@ export function computePickerlDue(
   if (latestRecord) {
     dueMonth = recordDueMonth(latestRecord);
   } else if (firstRegistration) {
-    dueMonth = computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
+    dueMonth = computeDueFromFirstRegistration(
+      firstRegistration,
+      ruleSet,
+      annual,
+    );
   } else {
     warnings.push(FIRST_REGISTRATION_MISSING_WARNING);
     return {
@@ -277,10 +352,14 @@ export function computePickerlDue(
     };
   }
 
-  const tolerance = resolveTolerance(ruleSet, dueMonth, warnings);
+  const tolerance = resolveTolerance(ruleSet, dueMonth, warnings, annual);
   const status = computeStatus(onDate, dueMonth, tolerance);
 
-  if (orderedRecords.length === 0 && status === 'OVERDUE') {
+  if (
+    orderedRecords.length === 0 &&
+    status === 'OVERDUE' &&
+    !(annual && isRecentlyDue(onDate, dueMonth))
+  ) {
     warnings.push(NO_INSPECTION_RECORDS_WARNING);
     return {
       due_month: null,

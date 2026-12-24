@@ -1,5 +1,6 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -20,6 +21,21 @@ import {
 import { countDbStatements } from './helpers/db-statement-counter.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { testTyreSetNumber } from './tyre-set-number-fixture.js';
+
+const FEE_LINE_MIGRATION =
+  'prisma/migrations/20261228100000_aut4159_tyre_storage_fee_line/migration.sql';
+
+/** A complete verbal consent; the date is today in any time zone west of the clock. */
+function consentedDisposal() {
+  return {
+    reason: 'Profil unter dem Minimum',
+    consentType: 'VERBAL',
+    consentDate: new Date().toISOString().slice(0, 10),
+    consentTime: '10:30',
+    personName: 'Pilot Customer',
+    staffName: 'Sam Berater',
+  };
+}
 
 describe('Tyre storage (e2e)', () => {
   let app: INestApplication;
@@ -430,6 +446,38 @@ describe('Tyre storage (e2e)', () => {
     expect(checkOutRes.body.locationId).toBeNull();
   });
 
+  it('AUT-4164: rim type stays null until someone says, then follows edit and check-in', async () => {
+    const server = app.getHttpServer();
+    const auth = `Bearer ${authToken}`;
+    const created = await request(server)
+      .post('/api/tyre-sets')
+      .set('Authorization', auth)
+      .send({ customerId, vehicleId, label: 'Rim set', season: 'WINTER' })
+      .expect(201);
+    expect(created.body.rimType).toBeNull();
+    const path = `/api/tyre-sets/${created.body.id}`;
+
+    const checkedIn = await request(server)
+      .post(`${path}/check-in`)
+      .set('Authorization', auth)
+      .send({ locationId: storageLocationId, rimType: 'ALLOY' })
+      .expect(200);
+    expect(checkedIn.body.rimType).toBe('ALLOY');
+
+    const edited = await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'NONE' })
+      .expect(200);
+    expect(edited.body.rimType).toBe('NONE');
+
+    await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'CHROME' })
+      .expect(400);
+  });
+
   it('rejects storage locations from another site', async () => {
     await request(app.getHttpServer())
       .post('/api/tyre-sets')
@@ -700,7 +748,9 @@ describe('Tyre storage (e2e)', () => {
         .send(
           path === 'check-in' || path === 'move'
             ? { locationId: storageLocationId }
-            : {},
+            : path === 'dispose'
+              ? consentedDisposal()
+              : {},
         )
         .expect(404);
     }
@@ -842,10 +892,26 @@ describe('Tyre storage (e2e)', () => {
       .expect(201);
 
     const setId = createRes.body.id;
+    const document = await tenantPrisma.tyreSetDocument.create({
+      data: {
+        tenant_id: tenantId,
+        tyre_set_id: setId,
+        kind: 'CONSENT',
+        storage_bucket: 'test-bucket',
+        storage_key: 'consent',
+        mime_type: 'application/pdf',
+        size_bytes: 1,
+        filename: 'consent.pdf',
+      },
+    });
     await request(app.getHttpServer())
       .post(`/api/tyre-sets/${setId}/dispose`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({})
+      .send({
+        ...consentedDisposal(),
+        consentType: 'WRITTEN',
+        documentId: document.id,
+      })
       .expect(200);
 
     await request(app.getHttpServer())
@@ -1288,6 +1354,8 @@ describe('Tyre storage (e2e)', () => {
     ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
     [`/api/tyre-sets/resolve?code=${randomUUID()}`, 'ACCOUNTING'],
     [`/api/tyre-sets/by-vehicle/${randomUUID()}`, 'ACCOUNTING'],
+    ['/api/tyre-sets/search?q=M-12', 'ACCOUNTING'],
+    ['/api/tyre-sets/racks', 'ACCOUNTING'],
   ] as const)('returns 403 for GET %s as %s', async (path, role) => {
     await tenantPrisma.tenantMember.updateMany({
       where: { tenant_id: tenantId, user_id: userId },
@@ -1305,6 +1373,27 @@ describe('Tyre storage (e2e)', () => {
       });
     }
   });
+
+  it.each(['check-in', 'check-out', 'move'])(
+    'returns 403 for POST %s as ACCOUNTING',
+    async (action) => {
+      const setRole = (role: 'ACCOUNTING' | 'ADMIN') =>
+        tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role },
+        });
+      await setRole('ACCOUNTING');
+      try {
+        await request(app.getHttpServer())
+          .post(`/api/tyre-sets/${randomUUID()}/${action}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({})
+          .expect(403);
+      } finally {
+        await setRole('ADMIN');
+      }
+    },
+  );
 
   it('lets TECH read the sets of a vehicle', async () => {
     await tenantPrisma.tenantMember.updateMany({
@@ -1348,27 +1437,214 @@ describe('Tyre storage (e2e)', () => {
     }
   });
 
-  it('lets TECH inspect with readings but not check sets in or out', async () => {
-    const created = await createMeasuredSet('TECH inspect', vehicleId);
-    await tenantPrisma.tenantMember.updateMany({
-      where: { tenant_id: tenantId, user_id: userId },
-      data: { role: 'TECH' },
-    });
+  async function asTech(run: () => Promise<void>): Promise<void> {
+    const setRole = (role: 'TECH' | 'ADMIN') =>
+      tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role },
+      });
+    await setRole('TECH');
     try {
-      await setAction(created.id, 'check-in', {
-        locationId: storageLocationId,
-      }).expect(403);
-      await setAction(created.id, 'check-out', {
-        wheels: [wheelAt('FL', 5)],
-      }).expect(403);
-      const inspected = await setAction(created.id, 'inspect', {
+      await run();
+    } finally {
+      await setRole('ADMIN');
+    }
+  }
+
+  const CUSTOMER_AND_FEE_KEYS = [
+    'customerId',
+    'customerName',
+    'customerPhone',
+    'customerEmail',
+    'storageFeePeriod',
+  ];
+
+  function expectFloorResponse(body: Record<string, unknown>): void {
+    for (const key of CUSTOMER_AND_FEE_KEYS) {
+      expect(body).not.toHaveProperty(key);
+    }
+  }
+
+  it('AUT-4182: TECH checks a set out, in and moves it with bin and readings, without customer data or fee', async () => {
+    const created = await createMeasuredSet('TECH floor work', vehicleId);
+    await asTech(async () => {
+      const out = await setAction(created.id, 'check-out', {
         wheels: [wheelAt('FL', 5)],
       }).expect(200);
+      expect(out.body.status).toBe('ON_VEHICLE');
+      expectFloorResponse(out.body);
+
+      const stored = await setAction(created.id, 'check-in', {
+        locationId: storageLocationId,
+        binLabel: 'm-12',
+        wheels: [wheelAt('FL', 4)],
+      }).expect(200);
+      expect(stored.body).toMatchObject({
+        status: 'IN_STORAGE',
+        binLabel: 'M-12',
+      });
+      expect(stored.body.latestMeasurement.tyreSetId).toBe(created.id);
+      expectFloorResponse(stored.body);
+
+      const moved = await setAction(created.id, 'move', {
+        locationId: storageLocation2Id,
+        binLabel: 'M-13',
+      }).expect(200);
+      expect(moved.body.locationId).toBe(storageLocation2Id);
+      expectFloorResponse(moved.body);
+
+      const inspected = await setAction(created.id, 'inspect', {
+        wheels: [wheelAt('FL', 3)],
+      }).expect(200);
       expect(inspected.body.latestMeasurement.tyreSetId).toBe(created.id);
+      expectFloorResponse(inspected.body);
+    });
+  });
+
+  it('AUT-4182: TECH cannot dispose, delete, edit, create or bill the fee', async () => {
+    const created = await createMeasuredSet('TECH no dispose', vehicleId);
+    await asTech(async () => {
+      await setAction(created.id, 'dispose', {}).expect(403);
+      const server = app.getHttpServer();
+      const auth = { Authorization: `Bearer ${authToken}` };
+      await request(server)
+        .delete(`/api/tyre-sets/${created.id}`)
+        .set(auth)
+        .expect(403);
+      await request(server)
+        .patch(`/api/tyre-sets/${created.id}`)
+        .set(auth)
+        .send({ label: 'x' })
+        .expect(403);
+      await request(server)
+        .post('/api/tyre-sets')
+        .set(auth)
+        .send({ customerId, label: 'x', season: 'WINTER' })
+        .expect(403);
+      await setAction(created.id, 'check-out', {}).expect(200);
+      await setAction(created.id, 'check-in', {
+        locationId: storageLocationId,
+        billStorageFee: true,
+      }).expect(403);
+    });
+    const after = await tenantPrisma.tyreSet.findFirstOrThrow({
+      where: { id: created.id },
+    });
+    expect(after.status).toBe('ON_VEHICLE');
+  });
+
+  it('AUT-4182: TECH searches by plate, bin and TS number on the own site only and reads the racks', async () => {
+    const created = await createMeasuredSet('TECH search', vehicleId);
+    await setAction(created.id, 'move', {
+      locationId: storageLocationId,
+      binLabel: 'SRCH-7',
+    }).expect(200);
+    const { number } = await tenantPrisma.tyreSet.findFirstOrThrow({
+      where: { id: created.id },
+    });
+    const elsewhere = await createPlateSearchSet(
+      vehicleId,
+      branchSiteId,
+      'TECH search other site',
+    );
+    await tenantPrisma.tyreSet.update({
+      where: { id: elsewhere.id },
+      data: { bin_label: 'SRCH-7' },
+    });
+    const hiddenRackIds: string[] = [];
+    for (const hidden of [{ is_active: false }, { is_system: true }]) {
+      const rack = await tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: `HIDDEN-RACK-${hiddenRackIds.length}`,
+          name: 'Hidden rack',
+          type: 'customer_storage',
+          ...hidden,
+        },
+      });
+      hiddenRackIds.push(rack.id);
+    }
+    await asTech(async () => {
+      const search = (q: string) =>
+        request(app.getHttpServer())
+          .get('/api/tyre-sets/search')
+          .query({ q })
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+      for (const q of ['srch-7', number, 'w-test-1']) {
+        const res = await search(q);
+        const ids = res.body.data.map((row: { id: string }) => row.id);
+        expect(ids).toContain(created.id);
+        expect(ids).not.toContain(elsewhere.id);
+        expect(JSON.stringify(res.body)).not.toContain('Pilot');
+        expect(JSON.stringify(res.body)).not.toContain('+43123456789');
+        res.body.data.forEach(expectFloorResponse);
+      }
+      // A customer name is not a search key, and an empty term lists nothing.
+      expect((await search('Pilot Customer')).body.data).toEqual([]);
+      expect((await search('  ')).body.data).toEqual([]);
+
+      const racks = await request(app.getHttpServer())
+        .get('/api/tyre-sets/racks')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const rackIds = racks.body.map((rack: { id: string }) => rack.id);
+      expect(rackIds).toContain(storageLocationId);
+      expect(rackIds).not.toContain(otherSiteLocationId);
+      for (const hiddenId of hiddenRackIds) {
+        expect(rackIds).not.toContain(hiddenId);
+      }
+
+      await setAction(elsewhere.id, 'check-out', {}).expect(404);
+      await setAction(created.id, 'move', {
+        locationId: otherSiteLocationId,
+      }).expect(422);
+      await request(app.getHttpServer())
+        .post(`/api/tyre-sets/${created.id}/check-out`)
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .send({})
+        .expect(404);
+
+      // Check-out keeps bin_label in the row, but the set is no longer in that Fach.
+      await setAction(created.id, 'check-out', {}).expect(200);
+      expect((await search('srch-7')).body.data).toEqual([]);
+      const gone = (await search(number)).body.data[0];
+      expect(gone).toMatchObject({
+        id: created.id,
+        locationCode: null,
+        binLabel: null,
+      });
+    });
+  });
+
+  it('AUT-4182: the search lists the exact Fach first and flags a cut-off list', async () => {
+    const ids: string[] = [];
+    const createInBin = async (binLabel: string) => {
+      const set = await createPlateSearchSet(vehicleId, siteId, 'Cut-off');
+      await tenantPrisma.tyreSet.update({
+        where: { id: set.id },
+        data: { bin_label: binLabel },
+      });
+      ids.push(set.id);
+    };
+    try {
+      // The exact Fach is the oldest row, so recency alone would cut it off.
+      await createInBin('CUT-1');
+      for (let i = 0; i < 26; i += 1) {
+        await createInBin(`CUT-1${String(i).padStart(2, '0')}`);
+      }
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets/search')
+        .query({ q: 'cut-1' })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(res.body.data).toHaveLength(25);
+      expect(res.body.data[0].id).toBe(ids[0]);
+      expect(res.body.hasMore).toBe(true);
     } finally {
-      await tenantPrisma.tenantMember.updateMany({
-        where: { tenant_id: tenantId, user_id: userId },
-        data: { role: 'ADMIN' },
+      await tenantPrisma.tyreSet.deleteMany({
+        where: { tenant_id: tenantId, id: { in: ids } },
       });
     }
   });
@@ -2719,7 +2995,8 @@ describe('Tyre storage (e2e)', () => {
         .set('Authorization', bearer())
         .send({})
         .expect(200);
-      await checkIn(true).expect(409);
+      const second = await checkIn(true).expect(409);
+      expect(second.body.code).toBe('TYRE_FEE_ALREADY_BILLED');
       expect(await feeLines()).toHaveLength(1);
       // Back in storage without a second fee: the set stays billed for this season.
       await checkIn(false).expect(200);
@@ -2730,6 +3007,270 @@ describe('Tyre storage (e2e)', () => {
         .get(TyreStorageClock)
         .setOverride(new Date(today.getTime() + 200 * 86_400_000));
       expect(await feeOpenIds()).toContain(setId);
+    });
+
+    describe('billing a stored set afterwards (AUT-4159)', () => {
+      beforeEach(async () => {
+        const saved = await putFee({
+          storageFeeCents: 4500,
+          storageFeeDescription: 'Einlagerung',
+        });
+        expect(saved.status).toBe(200);
+      });
+
+      const createOrder = () =>
+        tenantPrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            vehicle_id: vehicleId,
+            order_number: `WO-FEE-${randomUUID().slice(0, 8)}`,
+            odometer: 100,
+            fuel_level: 50,
+          },
+        });
+      const createStoredSet = async (label: string): Promise<string> =>
+        (
+          await request(app.getHttpServer())
+            .post('/api/tyre-sets')
+            .set('Authorization', bearer())
+            .send({
+              customerId,
+              vehicleId,
+              label,
+              season: 'WINTER',
+              locationId: storageLocationId,
+            })
+            .expect(201)
+        ).body.id;
+      const bill = (
+        setId: string,
+        workshopOrderId: string,
+        token = bearer(),
+      ) =>
+        request(app.getHttpServer())
+          .post(`/api/tyre-sets/${setId}/storage-fee`)
+          .set('Authorization', token)
+          .send({ workshopOrderId });
+      const feeLines = (orderId: string) =>
+        tenantPrisma.workshopTaskLineItem.findMany({
+          where: {
+            tenant_id: tenantId,
+            item_no: 'EINL',
+            workshop_task: { workshop_order_id: orderId },
+          },
+        });
+      const isFeeOpen = async (setId: string) =>
+        (
+          await request(app.getHttpServer())
+            .get('/api/tyre-sets')
+            .query({ feeOpen: 'true', pageSize: 100 })
+            .set('Authorization', bearer())
+            .expect(200)
+        ).body.data.some((row: { id: string }) => row.id === setId);
+      const billedPeriod = async (setId: string): Promise<string | null> =>
+        (
+          await request(app.getHttpServer())
+            .get(`/api/tyre-sets/${setId}`)
+            .set('Authorization', bearer())
+            .expect(200)
+        ).body.storageFeePeriod;
+
+      it('opens the fee again when the order is cancelled and bills it onto a new one', async () => {
+        const setId = await createStoredSet('Cancelled order');
+        const order = await createOrder();
+        expect(await isFeeOpen(setId)).toBe(true);
+        await bill(setId, order.id).expect(200);
+        expect(await isFeeOpen(setId)).toBe(false);
+
+        await request(app.getHttpServer())
+          .post(`/api/workshop/orders/${order.id}/cancel`)
+          .set('Authorization', bearer())
+          .send({})
+          .expect(200);
+
+        expect(await isFeeOpen(setId)).toBe(true);
+        expect(await billedPeriod(setId)).toBeNull();
+        await bill(setId, order.id).expect(422);
+        const next = await createOrder();
+        await bill(setId, next.id).expect(200);
+        expect(await feeLines(next.id)).toHaveLength(1);
+        expect(await isFeeOpen(setId)).toBe(false);
+      });
+
+      it('opens the fee again when the line or its task is deleted', async () => {
+        const setId = await createStoredSet('Deleted line');
+        const order = await createOrder();
+        await bill(setId, order.id).expect(200);
+        const [line] = await feeLines(order.id);
+
+        await request(app.getHttpServer())
+          .patch(
+            `/api/workshop/orders/${order.id}/tasks/${line.workshop_task_id}/line-items`,
+          )
+          .set('Authorization', bearer())
+          .send({ items: [], expectedLineItemsVersion: 1 })
+          .expect(200);
+        expect(await isFeeOpen(setId)).toBe(true);
+
+        await bill(setId, order.id).expect(200);
+        await request(app.getHttpServer())
+          .delete(
+            `/api/workshop/orders/${order.id}/tasks/${line.workshop_task_id}`,
+          )
+          .set('Authorization', bearer())
+          .expect(200);
+        expect(await isFeeOpen(setId)).toBe(true);
+      });
+
+      it('writes one fee line for two parallel requests (double click)', async () => {
+        const setId = await createStoredSet('Double click');
+        const order = await createOrder();
+
+        const results = await Promise.all([
+          bill(setId, order.id),
+          bill(setId, order.id),
+        ]);
+
+        expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+        expect(await feeLines(order.id)).toHaveLength(1);
+      });
+
+      it('refuses TECH (403), another tenant (404) and a set not in storage (422)', async () => {
+        const setId = await createStoredSet('Role gate');
+        const order = await createOrder();
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role: 'TECH' },
+        });
+        try {
+          await bill(setId, order.id).expect(403);
+        } finally {
+          await tenantPrisma.tenantMember.updateMany({
+            where: { tenant_id: tenantId, user_id: userId },
+            data: { role: 'ADMIN' },
+          });
+        }
+        await bill(setId, order.id, `Bearer ${otherAuthToken}`).expect(404);
+        await request(app.getHttpServer())
+          .post(`/api/tyre-sets/${setId}/check-out`)
+          .set('Authorization', bearer())
+          .send({})
+          .expect(200);
+        await bill(setId, order.id).expect(422);
+        expect(await feeLines(order.id)).toHaveLength(0);
+      });
+
+      it('links sets billed before the migration to their line and leaves lost lines open', async () => {
+        const order = await createOrder();
+        const kept = await createStoredSet('Billed before');
+        const lost = await createStoredSet('Line removed before');
+        for (const setId of [kept, lost]) {
+          await request(app.getHttpServer())
+            .post(`/api/tyre-sets/${setId}/check-out`)
+            .set('Authorization', bearer())
+            .send({})
+            .expect(200);
+        }
+        const checkInWithFee = (setId: string, workshopOrderId: string) =>
+          request(app.getHttpServer())
+            .post(`/api/tyre-sets/${setId}/check-in`)
+            .set('Authorization', bearer())
+            .send({
+              locationId: storageLocationId,
+              workshopOrderId,
+              billStorageFee: true,
+            })
+            .expect(200);
+        const lostOrder = await createOrder();
+        await checkInWithFee(kept, order.id);
+        await checkInWithFee(lost, lostOrder.id);
+        await tenantPrisma.workshopTaskLineItem.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            workshop_task: { workshop_order_id: lostOrder.id },
+          },
+        });
+        await tenantPrisma.tyreSet.updateMany({
+          where: { tenant_id: tenantId, id: { in: [kept, lost] } },
+          data: { storage_fee_line_item_id: null },
+        });
+
+        const backfill = readFileSync(FEE_LINE_MIGRATION, 'utf8');
+        await prisma.$executeRawUnsafe(
+          backfill.slice(backfill.indexOf('UPDATE "tyre_sets"')),
+        );
+
+        expect(await isFeeOpen(kept)).toBe(false);
+        expect(await isFeeOpen(lost)).toBe(true);
+      });
+    });
+
+    it('AUT-4158: a save from before the fee gets the version conflict and keeps the fee line', async () => {
+      expect(
+        (
+          await putFee({
+            storageFeeCents: 3900,
+            storageFeeDescription: 'Einlagerung',
+          })
+        ).status,
+      ).toBe(200);
+      const order = await tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: vehicleId,
+          order_number: `WO-FEE-${randomUUID().slice(0, 8)}`,
+          odometer: 100,
+          fuel_level: 50,
+          tasks: { create: { tenant_id: tenantId, title: 'Radwechsel' } },
+        },
+        include: { tasks: true },
+      });
+      const task = order.tasks[0];
+      await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', bearer())
+        .send({
+          customerId,
+          vehicleId,
+          label: 'Stale editor set',
+          season: 'WINTER',
+          locationId: storageLocationId,
+          workshopOrderId: order.id,
+          billStorageFee: true,
+        })
+        .expect(201);
+      const saveLines = (expectedLineItemsVersion: number) =>
+        request(app.getHttpServer())
+          .patch(`/api/workshop/orders/${order.id}/tasks/${task.id}/line-items`)
+          .set('Authorization', bearer())
+          .send({
+            expectedLineItemsVersion,
+            items: [
+              {
+                type: 'LABOR',
+                itemNo: 'AW',
+                description: 'Radwechsel',
+                qty: 1,
+                unitPrice: 20,
+              },
+            ],
+          });
+
+      const stale = await saveLines(0).expect(409);
+      expect(stale.body.code).toBe('WORKSHOP_LINE_ITEMS_VERSION_CONFLICT');
+      expect(
+        await tenantPrisma.workshopTaskLineItem.findMany({
+          where: { tenant_id: tenantId, workshop_task_id: task.id },
+          select: { item_no: true },
+        }),
+      ).toEqual([{ item_no: 'EINL' }]);
+      const after = await tenantPrisma.workshopTask.findFirstOrThrow({
+        where: { id: task.id, tenant_id: tenantId },
+        select: { line_items_version: true },
+      });
+      expect(after.line_items_version).toBe(1);
     });
 
     it('refuses to bill without a fee setting or an order (422) and writes nothing', async () => {
@@ -2748,6 +3289,199 @@ describe('Tyre storage (e2e)', () => {
         select: { status: true, storage_fee_period: true },
       });
       expect(stored).toEqual({ status: 'NEW', storage_fee_period: null });
+    });
+  });
+
+  describe('AUT-4160: POST /tyre-sets/swap books both steps or neither', () => {
+    const post = (body: Record<string, unknown>, key = randomUUID()) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-sets/swap')
+        .set('Authorization', `Bearer ${authToken}`)
+        .set('Idempotency-Key', key)
+        .send(body);
+
+    async function createOrder() {
+      return tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: vehicleId,
+          order_number: `WO-SWAP-${randomUUID().slice(0, 8)}`,
+          odometer: 88000,
+          fuel_level: 50,
+        },
+      });
+    }
+
+    async function createSet(label: string, locationId?: string) {
+      const res = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          vehicleId,
+          label,
+          season: 'WINTER',
+          ...(locationId ? { locationId, binLabel: 'A3' } : {}),
+        })
+        .expect(201);
+      return res.body.id as string;
+    }
+
+    it('AUT-4164: stores the rim type of the removed set, known or new', async () => {
+      const order = await createOrder();
+      const shared = {
+        workshopOrderId: order.id,
+        locationId: storageLocationId,
+      };
+      const known = await post({
+        ...shared,
+        outgoingId: await createSet('Rim out', storageLocationId),
+        incomingId: await createSet('Rim in'),
+        rimType: 'STEEL',
+      }).expect(200);
+      expect(known.body.rimType).toBe('STEEL');
+
+      const created = await post({
+        ...shared,
+        outgoingId: known.body.id,
+        newSet: { customerId, vehicleId, label: 'Rim new', season: 'SUMMER' },
+        rimType: 'ALLOY',
+      }).expect(200);
+      expect(created.body.rimType).toBe('ALLOY');
+    });
+
+    async function ledger(tyreSetId: string) {
+      const set = await tenantPrisma.tyreSet.findFirstOrThrow({
+        where: { id: tyreSetId, tenant_id: tenantId },
+        select: {
+          status: true,
+          location_id: true,
+          bin_label: true,
+          events: { orderBy: { occurred_at: 'asc' } },
+        },
+      });
+      return {
+        status: set.status,
+        locationId: set.location_id,
+        binLabel: set.bin_label,
+        events: set.events.map((event) => event.event_type),
+      };
+    }
+
+    const newSet = () => ({
+      customerId,
+      vehicleId,
+      label: `Removed ${randomUUID().slice(0, 8)}`,
+      season: 'SUMMER',
+      tyreCount: 4,
+    });
+
+    it('hands out the stored set and creates the removed one once, also on a repeat', async () => {
+      const outgoingId = await createSet('Swap out new', storageLocationId);
+      const order = await createOrder();
+      const body = {
+        workshopOrderId: order.id,
+        outgoingId,
+        locationId: storageLocationId,
+        binLabel: 'a3',
+        odometer: 88000,
+        newSet: newSet(),
+      };
+      const key = randomUUID();
+      const first = await post(body, key).expect(200);
+      const repeat = await post(body, key).expect(200);
+      expect(repeat.body.id).toBe(first.body.id);
+      expect(await ledger(outgoingId)).toMatchObject({
+        status: 'ON_VEHICLE',
+        events: ['CHECK_IN', 'CHECK_OUT'],
+      });
+      expect(await ledger(first.body.id as string)).toEqual({
+        status: 'IN_STORAGE',
+        locationId: storageLocationId,
+        binLabel: 'A3',
+        events: ['CHECK_IN'],
+      });
+      const changed = await post({ ...body, odometer: 88001 }, key).expect(409);
+      expect(changed.body.code).toBe('TYRE_SET_IDEMPOTENCY_CONFLICT');
+    });
+
+    it('checks a known removed set in, and a repeat books nothing again', async () => {
+      const outgoingId = await createSet('Swap out known', storageLocationId);
+      const incomingId = await createSet('Swap in known');
+      const order = await createOrder();
+      const body = {
+        workshopOrderId: order.id,
+        outgoingId,
+        incomingId,
+        locationId: storageLocation2Id,
+        binLabel: 'B1',
+        odometer: 88000,
+      };
+      await post(body).expect(200);
+      await post(body).expect(200);
+      expect((await ledger(outgoingId)).events).toEqual([
+        'CHECK_IN',
+        'CHECK_OUT',
+      ]);
+      expect(await ledger(incomingId)).toEqual({
+        status: 'IN_STORAGE',
+        locationId: storageLocation2Id,
+        binLabel: 'B1',
+        events: ['CHECK_IN'],
+      });
+    });
+
+    it('keeps the stored set in storage when the second step fails', async () => {
+      const outgoingId = await createSet('Swap rollback', storageLocationId);
+      const storedId = await createSet('Already stored', storageLocation2Id);
+      const order = await createOrder();
+      await post({
+        workshopOrderId: order.id,
+        outgoingId,
+        incomingId: storedId,
+        locationId: storageLocationId,
+      }).expect(409);
+      expect(await ledger(outgoingId)).toMatchObject({
+        status: 'IN_STORAGE',
+        locationId: storageLocationId,
+        events: ['CHECK_IN'],
+      });
+    });
+
+    it('refuses foreign tenants, other sites, invalid bodies and TECH without writing', async () => {
+      const outgoingId = await createSet('Swap scope', storageLocationId);
+      const order = await createOrder();
+      const body = {
+        workshopOrderId: order.id,
+        outgoingId,
+        locationId: storageLocationId,
+        newSet: newSet(),
+      };
+      await request(app.getHttpServer())
+        .post('/api/tyre-sets/swap')
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .send(body)
+        .expect(404);
+      await post({ ...body, locationId: otherSiteLocationId }).expect(422);
+      await post({ ...body, incomingId: randomUUID() }).expect(400);
+      await post({ ...body, newSet: undefined }).expect(400);
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'TECH' },
+      });
+      try {
+        await post(body).expect(403);
+      } finally {
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role: 'ADMIN' },
+        });
+      }
+      expect(await ledger(outgoingId)).toMatchObject({
+        status: 'IN_STORAGE',
+        events: ['CHECK_IN'],
+      });
     });
   });
 });

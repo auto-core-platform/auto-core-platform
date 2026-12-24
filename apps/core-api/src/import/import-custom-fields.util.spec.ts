@@ -1,4 +1,10 @@
-import { CustomFieldType } from '@prisma/client';
+import { CustomFieldType, ImportEntityType } from '@prisma/client';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import {
+  applyImportNumberFormat,
+  resolveImportNumberFormat,
+} from './import-number-format.js';
+import type { ImportJobOptions } from './import.types.js';
 import {
   extractCustomFieldMappings,
   mergeCustomFieldValuesForUpdate,
@@ -107,9 +113,12 @@ describe('import-custom-fields.util', () => {
       'custom_fields.vip',
       'custom_fields.segment',
     ]);
-    expect(issues.every((i) => i.code === 'CUSTOM_FIELD_VALUE_INVALID')).toBe(
-      true,
-    );
+    expect(issues.map((i) => i.code)).toEqual([
+      'CUSTOM_FIELD_NUMBER_INVALID',
+      'CUSTOM_FIELD_VALUE_INVALID',
+      'CUSTOM_FIELD_VALUE_INVALID',
+      'CUSTOM_FIELD_VALUE_INVALID',
+    ]);
   });
 
   it('merges custom_fields on update while respecting fill_empty_only', () => {
@@ -129,5 +138,69 @@ describe('import-custom-fields.util', () => {
         true,
       ),
     ).toEqual({ legacy_tier: 'Silver', untouched: 'keep', vip: true });
+  });
+});
+
+describe('custom number cells behind the import number question (AUT-3526)', () => {
+  const header = 'custom_fields.laenge';
+  const mapping = { [header]: header };
+  const def: CustomFieldDefinitionLike = {
+    key: 'laenge',
+    type: CustomFieldType.NUMBER,
+    options: null,
+    archived: false,
+  };
+  const prisma = {
+    customFieldDefinition: {
+      findMany: () => Promise.resolve([{ key: 'laenge' }]),
+    },
+  } as unknown as PrismaService;
+
+  async function read(cells: string[], options: ImportJobOptions = {}) {
+    const rows = cells.map((cell) => [cell]);
+    await resolveImportNumberFormat({
+      prisma,
+      tenantId: 't1',
+      entityType: ImportEntityType.CUSTOMER,
+      mapping,
+      headers: [header],
+      rows,
+      options,
+    });
+    const parsed = applyImportNumberFormat(
+      { headers: [header], rows, delimiter: ';', sha256: '' },
+      mapping,
+      options,
+    );
+    return parsed.rows.map(
+      ([cell]) =>
+        parseAndValidateCustomFieldValues(
+          { [header]: cell },
+          extractCustomFieldMappings(mapping),
+          new Map([[def.key, def]]),
+        ).values.laenge,
+    );
+  }
+
+  it('reads "1.200", "1.200,50", "12,5" and "1 200" in a German file', async () => {
+    await expect(read(['1.200', '1.200,50', '12,5', '1 200'])).resolves.toEqual(
+      [1200, 1200.5, 12.5, 1200],
+    );
+  });
+
+  it('reads "12.5" as 12.5', async () => {
+    await expect(read(['12.5'])).resolves.toEqual([12.5]);
+  });
+
+  it('asks about a lone "1.200" and follows the answer', async () => {
+    await expect(read(['1.200'])).rejects.toMatchObject({
+      response: { code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT', value: '1.200' },
+    });
+    await expect(
+      read(['1.200'], { ambiguous_number_reading: 'thousands' }),
+    ).resolves.toEqual([1200]);
+    await expect(
+      read(['1.200'], { ambiguous_number_reading: 'decimal' }),
+    ).resolves.toEqual([1.2]);
   });
 });

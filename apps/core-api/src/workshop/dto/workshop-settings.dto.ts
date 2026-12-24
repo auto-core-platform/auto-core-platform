@@ -14,6 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { HolidayLeaveRecalcDto } from './workshop-holiday.dto.js';
 import { HH_MM, SLOT_MINUTES } from '../workshop-hours.defaults.js';
 
 export class WorkshopOpeningHourDto {
@@ -65,6 +66,14 @@ export class WorkshopSettingsResponseDto {
 
   @ApiProperty({ type: [WorkshopOpeningHourDto] })
   openingHours!: WorkshopOpeningHourDto[];
+}
+
+export class SaveWorkshopSettingsResponseDto extends WorkshopSettingsResponseDto {
+  @ApiProperty({
+    type: HolidayLeaveRecalcDto,
+    description: 'Vacation re-charged because a closed weekday changed',
+  })
+  leaveRecalc!: HolidayLeaveRecalcDto;
 }
 
 export class UpdateWorkshopSettingsDto {

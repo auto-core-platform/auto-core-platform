@@ -39,6 +39,7 @@ function cell(date: string, capacityHours: number, bookedHours: number, orders: 
     bookedHours,
     freeHours: Math.max(0, capacityHours - bookedHours),
     isOverbooked: bookedHours > capacityHours,
+    overloadHours: Math.max(0, bookedHours - capacityHours),
     orders,
   }
 }
@@ -66,6 +67,15 @@ describe('capacity move helpers', () => {
       { name: 'Bay 2', hours: '9,5 h' },
       { name: 'Bay 3', hours: '3,5 h' },
     ])
+  })
+
+  it.each(['COMPLETED', 'INVOICED'] as const)('AUT-3827: a %s order blocks no move target, its hours still count', (status) => {
+    const done = order('done', '2026-12-07T07:00:00.000Z', 3, { status, occupancyKind: 'UNSCHEDULED_ON_FLOOR' })
+    const cells = {
+      ...week,
+      bays: [week.bays[0], { ...week.bays[1], days: [cell('2026-12-07', 9.5, 3, [done])] }],
+    } as WorkshopCapacityWeek
+    expect(buildMoveOptions(cells, 'b1', '2026-12-07', MOVER).bays).toEqual([{ bayId: 'b2', name: 'Bay 2' }])
   })
 
   it('offers other bays with room that day and other days with room on the same bay', () => {

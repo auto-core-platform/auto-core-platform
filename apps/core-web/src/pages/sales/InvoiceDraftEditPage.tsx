@@ -20,6 +20,7 @@ import { canEditInvoiceDraft, canIssueInvoice } from "@/features/actions/action-
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
 import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use-action-dialog-param"
 import { useAuthSession } from "@/api/auth-session"
+import { InvoiceDraftConflictGuard } from "./InvoiceDraftConflictGuard"
 import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
 import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
@@ -56,7 +57,7 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
   }
 }
 
-type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo" | "date" | "dueDate" | "dueDateManual">
+type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo" | "dueDate" | "dueDateManual">
 
 // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
 function draftPayload(editor: DraftEditor, notes: string | undefined, internalNotes: string | undefined) {
@@ -68,7 +69,7 @@ function draftPayload(editor: DraftEditor, notes: string | undefined, internalNo
       taxRate: item.tax_rate,
     })),
     ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
-    ...dueDatePayload(editor.dueDateManual, editor.date, editor.dueDate),
+    ...dueDatePayload(editor.dueDateManual, editor.dueDate),
     notes,
     ...(internalNotes ? { internalNotes } : {}),
   }
@@ -93,10 +94,10 @@ function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof 
     internalNotesRef.current = invoiceInternalNote(invoice)
   })
   // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const { customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual } = editor
+  const { customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual } = editor
   const buildPayload = React.useCallback(
-    () => draftPayload({ customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
-    [customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual],
+    () => draftPayload({ customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual],
   )
   return { draftNotesRef, buildPayload }
 }
@@ -128,12 +129,20 @@ function DraftEditorFrame({ readOnly, children }: { readOnly: boolean; children:
 }
 
 export default function InvoiceDraftEditPage() {
+  const { id: invoiceId } = useParams<{ id: string }>()
+  return (
+    <InvoiceDraftConflictGuard invoiceId={invoiceId ?? ""}>
+      <InvoiceDraftEditor invoiceId={invoiceId} />
+    </InvoiceDraftConflictGuard>
+  )
+}
+
+function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
   const { t } = useTranslation("sales")
   const activeRole = useAuthSession().data?.activeRole
   React.useEffect(() => {
     void ensureNamespaceLoaded("sales")
   }, [])
-  const { id: invoiceId } = useParams<{ id: string }>()
   const record = useInvoiceDraftRecord(invoiceId)
   useDocumentTitle(record.invoice ? formatInvoiceNumber(record.invoice) : undefined)
   const { editor, updateInvoiceMutation } = record
@@ -158,7 +167,7 @@ export default function InvoiceDraftEditPage() {
     buildPayload,
     updateInvoiceMutation,
   })
-  const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
+  const partSearch = useInvoicePartSearch(editor.updateItem, editor.items, editor.allowedTaxRates[0])
   useBeforeUnloadGuard(hasPendingUndo)
   const draft = getInvoiceDraftView({
     invoiceId,
@@ -168,7 +177,7 @@ export default function InvoiceDraftEditPage() {
   })
   const finalizeParam = useFinalizeParamOpen({
     isEditable: draft.view === "editable",
-    isValid: editor.isValid,
+    isValid: autosave.isValid,
     salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
     isFinalizeBusy: finalize.isFinalizeBusy,
     canOpenDetail: canIssueInvoice(access),
@@ -186,14 +195,15 @@ export default function InvoiceDraftEditPage() {
         saveStatus={autosave.saveStatus}
         salesOrderStatus={record.salesOrderStatus}
         salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}
-        isValid={editor.isValid}
-        blockReason={invoiceFinalizeBlockReason(editor, t)}
+        isValid={autosave.isValid}
+        blockReason={invoiceFinalizeBlockReason({ ...editor, hasInvalidDate: autosave.invalidDates.hasInvalid }, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
+        onBeforeDiscard={autosave.clearPendingSave}
       />
 
       <DraftEditorFrame readOnly={readOnly}>
-        <InvoiceDraftParties editor={editor} />
+        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
 
         <InvoiceLineItemsTable
           items={editor.items}
@@ -211,12 +221,14 @@ export default function InvoiceDraftEditPage() {
           note={invoiceCustomerNote(draft.invoice)}
           buildPayload={buildPayload}
           draftNotesRef={draftNotesRef}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <InvoiceInternalNote
           invoiceId={draft.invoice.id}
           note={invoiceInternalNote(draft.invoice)}
           buildPayload={buildPayload}
+          coverUnsaved={autosave.coverUnsaved}
         />
 
         <div className="flex justify-end border-t pt-8">
@@ -242,6 +254,7 @@ export default function InvoiceDraftEditPage() {
         onOpenChange={finalize.handleOpenChange}
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
+        errorSettingsPath={finalize.errorSettingsPath}
         onConfirm={finalize.confirm}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}

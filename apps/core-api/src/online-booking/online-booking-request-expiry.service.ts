@@ -12,6 +12,7 @@ import {
   OnlineBookingNotificationService,
   type OnlineBookingEmailResult,
 } from './online-booking-notification.service.js';
+import { OnlineBookingMailBrakes } from './online-booking-mail-brakes.js';
 import {
   ONLINE_BOOKING_REQUEST_EXPIRY_BATCH,
   ONLINE_BOOKING_REQUEST_EXPIRY_JOB,
@@ -38,6 +39,7 @@ export class OnlineBookingRequestExpiryService {
     private readonly requestContext: RequestContextService,
     private readonly notifications: OnlineBookingNotificationService,
     private readonly realtime: DashboardRealtimeService,
+    private readonly brakes: OnlineBookingMailBrakes,
   ) {}
 
   @Cron('*/5 * * * *', { name: ONLINE_BOOKING_REQUEST_EXPIRY_JOB })
@@ -53,6 +55,7 @@ export class OnlineBookingRequestExpiryService {
           select: { id: true },
         });
         const now = new Date();
+        await this.brakes.purgeExpiredCounters(now);
         for (const tenant of tenants) {
           try {
             await this.requestContext.runAsWorker(

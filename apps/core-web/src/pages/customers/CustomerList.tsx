@@ -1,3 +1,4 @@
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
@@ -11,6 +12,7 @@ import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { canCreateCustomer } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -24,6 +26,7 @@ import { CustomerPeekSheet } from '@/features/peek/CustomerPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { CustomerIconCell, CustomerNameCell } from './customer-list-cells'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
+import { CustomerAdvertisingBlockedFilter } from '@/components/customers/CustomerAdvertisingBlockedFilter'
 import { CustomerPrivacyStaleFilter } from '@/components/customers/CustomerPrivacyStaleFilter'
 import { CustomerRestrictedFilter } from '@/components/customers/CustomerRestrictedFilter'
 
@@ -100,6 +103,11 @@ export default function CustomerList() {
     const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'privacy_stale')
     tableState.setColumnFilters(next ? [...otherFilters, { id: 'privacy_stale', value: 'true' }] : otherFilters)
   }
+  const advertisingBlockedOnly = queryParams.filters.some((f) => f.field === 'advertising_blocked' && f.value === 'true')
+  const handleAdvertisingBlockedToggle = (next: boolean) => {
+    const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'advertising_blocked')
+    tableState.setColumnFilters(next ? [...otherFilters, { id: 'advertising_blocked', value: 'true' }] : otherFilters)
+  }
   const customFields = useCustomFieldList<Customer>('CUSTOMER')
   const list = useCustomerListState(queryParams, customFields.params)
 
@@ -163,6 +171,7 @@ export default function CustomerList() {
     <>
       <PageHeader
         title={t('list.title')}
+        description={<ListSiteScopeNote />}
         actions={
           <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} label={t('list.addCustomer')} />
         }
@@ -178,6 +187,7 @@ export default function CustomerList() {
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
             <CustomerRestrictedFilter restrictedOnly={restrictedOnly} onToggle={handleRestrictedToggle} />
             <CustomerPrivacyStaleFilter active={privacyStaleOnly} onToggle={handlePrivacyStaleToggle} />
+            <CustomerAdvertisingBlockedFilter active={advertisingBlockedOnly} onToggle={handleAdvertisingBlockedToggle} />
             <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
           </div>
         }
@@ -199,7 +209,7 @@ export default function CustomerList() {
       />
 
       <CustomerDialog
-        open={isDialogOpen}
+        open={isDialogOpen && canCreateCustomer(access)}
         onOpenChange={setIsDialogOpen}
         withOpen
       />

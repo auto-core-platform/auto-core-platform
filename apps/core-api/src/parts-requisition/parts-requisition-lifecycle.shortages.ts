@@ -8,11 +8,19 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { PartsShortageResponseDto } from './dto/parts-shortage-response.dto.js';
 import type { PartsShortagesQueryDto } from './dto/parts-shortages-query.dto.js';
 import { loadItemCoverage } from './parts-requisition-lifecycle.coverage.js';
-import { toShortageResponse } from './parts-requisition-lifecycle.mappers.js';
+import {
+  hasShortage,
+  toShortageResponse,
+} from './parts-requisition-lifecycle.mappers.js';
+import {
+  loadTransferCoverage,
+  transferKey,
+} from './parts-requisition-lifecycle.transfer-coverage.js';
 import {
   OPEN_WORKSHOP_ORDER_STATUSES,
   type ShortageLine,
 } from './parts-requisition-lifecycle.types.js';
+import { loadVendorHints } from './parts-requisition-lifecycle.vendor-hints.js';
 
 export async function fetchShortages(
   prisma: PrismaService | Prisma.TransactionClient,
@@ -58,6 +66,7 @@ export async function fetchShortages(
         select: {
           cost_price: true,
           brand_id: true,
+          unit: true,
           brand: { select: { name: true } },
         },
       },
@@ -95,25 +104,50 @@ export async function fetchShortages(
     orderBy: [{ workshop_task_id: 'asc' }, { id: 'asc' }],
   });
 
+  const itemIds = [
+    ...new Set(
+      lines.flatMap((line) =>
+        line.catalog_item_id ? [line.catalog_item_id] : [],
+      ),
+    ),
+  ];
   const coverage = await loadItemCoverage(prisma, atpService, {
     tenantId,
     siteId,
-    itemIds: [
-      ...new Set(
-        lines.flatMap((line) =>
-          line.catalog_item_id ? [line.catalog_item_id] : [],
-        ),
-      ),
+    itemIds,
+  });
+  const transferCoverage = await loadTransferCoverage(prisma, atpService, {
+    tenantId,
+    siteId,
+    itemIds,
+    workshopOrderIds: [
+      ...new Set(lines.map((line) => line.workshop_task.workshop_order.id)),
     ],
   });
 
+  const vendorHints = await loadVendorHints(
+    prisma,
+    tenantId,
+    siteId,
+    lines.filter((line) => hasShortage(line as ShortageLine)),
+  );
+
   const data = lines
-    .map((line) =>
-      toShortageResponse(
+    .map((line) => {
+      const itemId = line.catalog_item_id ?? '';
+      return toShortageResponse(
         line as ShortageLine,
-        line.catalog_item_id ? coverage.get(line.catalog_item_id) : undefined,
-      ),
-    )
+        coverage.get(itemId),
+        {
+          otherSites: transferCoverage.otherSites.get(itemId) ?? [],
+          openTransfers:
+            transferCoverage.transfers.get(
+              transferKey(line.workshop_task.workshop_order.id, itemId),
+            ) ?? [],
+        },
+        vendorHints(itemId, line.catalog_item?.brand_id ?? null),
+      );
+    })
     .filter(
       (shortage): shortage is PartsShortageResponseDto => shortage !== null,
     );

@@ -323,10 +323,10 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("spinbutton").fill("6");
+    await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("6");
     await dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
-    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible();
     const row = page.locator("tbody tr").first();
@@ -424,7 +424,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       const bookReceipt = async (fields: { deliveryNote: string; date: string; note: string; quantity: string }) => {
         await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
         const dialog = page.getByRole("dialog");
-        await dialog.getByRole("spinbutton").fill(fields.quantity);
+        await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill(fields.quantity);
         await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.deliveryNoteNumber).fill(fields.deliveryNote);
         await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.receivedOn).fill(fields.date);
         await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.note).fill(fields.note);
@@ -568,7 +568,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await page.goto(`/purchase-orders/${PO_ID}`);
       await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("spinbutton").fill("10");
+      await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("10");
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
       if (mode === "blocked") {
         await expect(confirm).toBeDisabled();
@@ -601,7 +601,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
         contentType: "image/png",
       });
       await confirm.click();
-      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible();
       expect(receiveBody).toMatchObject({ warehouseRootId: "wh-parts" });
       expect(flowErrors).toEqual([]);
     }

@@ -1,5 +1,6 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
@@ -14,6 +15,16 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'EmployeeController.openOrders': op(
     'employee.read',
     BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'EmployeeProductivityController.get': op(
+    'employee.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'EmployeeProductivityController.set': op(
+    'employee.update',
+    BACK_OFFICE,
     'tenant',
   ),
   'EmployeeController.create': op('employee.create', BACK_OFFICE, 'tenant'),
@@ -50,22 +61,109 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'employee_identity',
     'own_record',
   ]),
+  'HrController.myAttendance': op('hr.self.clock.read', EVERY_ROLE, 'self', [
+    'employee_identity',
+    'own_record',
+  ]),
+  'HrController.myAttendanceDayTotals': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.punch': op('hr.self.clock.punch', BACK_OFFICE_TECH, 'self', [
     'employee_identity',
     'own_record',
   ]),
-  'HrController.getAttendance': op('hr.attendance.read', ADMINS, 'tenant'),
-  'HrController.attendanceDayTotals': op(
+  'HrAttendanceRulesController.getRules': op(
     'hr.attendance.read',
     ADMINS,
+    'tenant',
+  ),
+  'HrAttendanceRulesController.updateRules': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+  ),
+  'HrAttendanceRulesController.getHints': op(
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'HrAttendanceRulesController.getMyHints': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.myAttendanceEntries': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.myAttendanceRequests': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.createAttendanceRequest': op(
+    'hr.self.clock.punch',
+    BACK_OFFICE_TECH,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.pendingAttendanceRequests': op(
+    'hr.attendance.read',
+    ADMINS,
+    'tenant',
+  ),
+  'HrController.approveAttendanceRequest': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'HrController.rejectAttendanceRequest': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  // Month report and CSV for payroll: ACCOUNTING reads them, but no other attendance route (AUT-3018).
+  'HrController.getAttendance': op(
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'HrController.attendanceDayTotals': op(
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'HrController.attendanceReportContext': op(
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'HrController.attendanceCalendarDays': op(
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'HrController.attendanceSummary': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.employeeClock': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.punchEmployee': op('hr.attendance.punch', ADMINS, 'tenant'),
+  'HrController.createBreak': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.createShift': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.cancelAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.correctAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
+  'HrController.confirmAttendanceReview': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+  ),
   'HrController.getMyLeave': op('hr.self.leave.read', EVERY_ROLE, 'self', [
     'employee_identity',
     'own_record',

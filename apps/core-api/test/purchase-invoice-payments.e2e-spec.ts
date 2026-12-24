@@ -13,6 +13,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 
 describe('PurchaseInvoice payments (e2e)', () => {
   let app: INestApplication;
@@ -119,6 +120,40 @@ describe('PurchaseInvoice payments (e2e)', () => {
     const row = list.body.data.find((r: { id: string }) => r.id === invoice.id);
     expect(row.open_amount).toBe('60.00');
     expect(row.payments).toBeUndefined();
+  });
+
+  it('lists net and VAT of a bill in offset and cursor pages (AUT-2771)', async () => {
+    const invoice = await postedInvoice(24);
+    await prisma.purchaseInvoiceLine.create({
+      data: {
+        tenant_id: tenantId,
+        purchase_invoice_id: invoice.id,
+        description: 'Bremsscheibe',
+        quantity: 2,
+        unit_price: 10,
+        tax_rate: 20,
+        line_total: 24,
+      },
+    });
+
+    const handshake = await request(app.getHttpServer())
+      .post('/auth/scope-context')
+      .set('Authorization', bearer)
+      .expect(200);
+
+    for (const query of [{}, { pagination: 'cursor' }]) {
+      const list = await request(app.getHttpServer())
+        .get('/purchase-invoices')
+        .query({ status: 'POSTED', vendorId, ...query })
+        .set('Authorization', bearer)
+        .set(SCOPE_CONTEXT_HEADER, handshake.body.scopeContext as string)
+        .expect(200);
+      const row = list.body.data.find(
+        (r: { id: string }) => r.id === invoice.id,
+      );
+      expect(row).toMatchObject({ net_amount: '20.00', tax_amount: '4.00' });
+      expect(row.lines).toBeUndefined();
+    }
   });
 
   it('marks the bill PAID when payment plus Skonto settles it', async () => {

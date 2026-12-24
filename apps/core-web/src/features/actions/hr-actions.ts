@@ -2,10 +2,11 @@ import { deductsLeave, leaveTypeLabelKey, type LeaveTypeValue } from '@/componen
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
-import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, ChevronRight, Download, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { Access } from '@/access/access'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useEmployees } from '@/api/employees'
 import { useHrMe } from '@/api/hr'
@@ -191,6 +192,57 @@ export function createHrEmployeeDeactivateAction(
     isAllowed: canUpdateEmployee,
     isEnabled: (record) => record.isActive,
     run: (record, { onDeactivate }) => onDeactivate(record.id),
+  }
+}
+
+export type HrEmployeeLeaveRecord = { raiseDays: string | null; serviceDateDirty: boolean }
+export type HrEmployeeLeaveContext = { onRaise: () => void; onSaveServiceDate: () => void }
+
+const canEditLeaveBalance = (access: Access) => can(access, 'hr.leave_balance.update')
+
+/** Leave controls of the employee detail: confirm the 25-year raise, save the service date (AUT-4241). */
+export function createHrEmployeeLeaveActions(t: TFunction<'hr'>) {
+  const raise: EntityActionDefinition<HrEmployeeLeaveRecord, HrEmployeeLeaveContext> = {
+    id: ENTITY_ACTION_IDS.hrEmployeeRaiseLeave,
+    kind: 'run',
+    label: t('employees.detailSheet.raiseAllowance', { days: '' }),
+    labelFor: (record) => t('employees.detailSheet.raiseAllowance', { days: record.raiseDays ?? '' }),
+    isAllowed: canEditLeaveBalance,
+    isEnabled: (record) => record.raiseDays !== null,
+    run: (_record, { onRaise }) => onRaise(),
+  }
+  const saveServiceDate: EntityActionDefinition<HrEmployeeLeaveRecord, HrEmployeeLeaveContext> = {
+    id: ENTITY_ACTION_IDS.hrEmployeeSaveServiceDate,
+    kind: 'run',
+    label: t('employees.detailSheet.serviceFromSave'),
+    isAllowed: canEditLeaveBalance,
+    isEnabled: (record) => record.serviceDateDirty,
+    run: (_record, { onSaveServiceDate }) => onSaveServiceDate(),
+  }
+  return { raise, saveServiceDate }
+}
+
+export type HrMonthExportRecord = { hasRecords: boolean }
+
+/** The two payroll CSVs of the month view; the page runs them, the palette opens the view with `?action=`. */
+export function createHrMonthExportActions(t: TFunction<'hr'>) {
+  const exportAction = (
+    id: string,
+    label: string,
+    run: (context: { exportDays: () => void; exportTotals: () => void }) => void,
+  ): EntityActionDefinition<HrMonthExportRecord, { exportDays: () => void; exportTotals: () => void }> => ({
+    id,
+    kind: 'run',
+    label,
+    icon: Download,
+    isAllowed: (access) => can(access, 'hr.attendance.report.read'),
+    isEnabled: (record) => record.hasRecords,
+    whenUnavailable: 'disable',
+    run: (_record, context) => run(context),
+  })
+  return {
+    days: exportAction(ENTITY_ACTION_IDS.hrAttendanceExportMonthDays, t('clock.month.export'), (context) => context.exportDays()),
+    totals: exportAction(ENTITY_ACTION_IDS.hrAttendanceExportMonthTotals, t('clock.month.exportTotals'), (context) => context.exportTotals()),
   }
 }
 

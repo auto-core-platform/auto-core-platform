@@ -1,9 +1,18 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ImportJobRow } from '@/api/imports'
+import { changeUiLanguage, i18n } from '@/lib/i18n'
+import deErrorsBundle from '../../../../../../locales/de/errors.json'
+import enErrors from '../../../../../../locales/en/errors.json'
+import deEnumsBundle from '../../../../../../locales/de/enums.json'
+import enEnums from '../../../../../../locales/en/enums.json'
+import deSettings from '../../../../../../locales/de/settings.json'
 
+import type { SameCustomerChoice } from './data-import-email-match'
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
+
+const de = deSettings.dataImport.dryRun.emailMatch
 
 function row(rowNo: number, normalized: Record<string, unknown> | null): ImportJobRow {
   return {
@@ -17,7 +26,11 @@ function row(rowNo: number, normalized: Record<string, unknown> | null): ImportJ
   } as unknown as ImportJobRow
 }
 
-function renderRows(entityType: 'LABOR_OPERATION' | 'CUSTOMER', rows: ImportJobRow[]) {
+function renderRows(
+  entityType: 'LABOR_OPERATION' | 'CUSTOMER' | 'VENDOR',
+  rows: ImportJobRow[],
+  sameCustomer?: SameCustomerChoice,
+) {
   render(
     <DataImportDryRunRows
       rows={rows}
@@ -27,6 +40,7 @@ function renderRows(entityType: 'LABOR_OPERATION' | 'CUSTOMER', rows: ImportJobR
       acceptAllPriceJumps={false}
       acceptedRowNumbers={[]}
       onToggleRowAcceptance={() => undefined}
+      sameCustomer={sameCustomer}
     />,
   )
 }
@@ -44,5 +58,128 @@ describe('DataImportDryRunRows labor codes', () => {
   it('shows no code for other entity types', () => {
     renderRows('CUSTOMER', [row(1, { make: 'Example Make', code: 'EX-A1' })])
     expect(screen.queryByTestId('dry-run-code-1')).toBeNull()
+  })
+})
+
+describe('DataImportDryRunRows after an aborted import (AUT-3479)', () => {
+  const rows = [
+    { ...row(1, null), entity_id: 'vehicle-1' },
+    row(2, null),
+    { ...row(3, null), action: 'UPDATE', entity_id: 'vehicle-3' },
+  ] as unknown as ImportJobRow[]
+
+  function renderVehicleRows(markCreated: boolean) {
+    render(
+      <DataImportDryRunRows
+        rows={rows}
+        isLoading={false}
+        entityType="VEHICLE"
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+        markCreated={markCreated}
+      />,
+    )
+  }
+
+  it('marks which planned new records were written', () => {
+    renderVehicleRows(true)
+    expect(screen.getByTestId('import-row-state-1').textContent).toBe('Angelegt')
+    expect(screen.getByTestId('import-row-state-2').textContent).toBe('Nicht angelegt')
+    expect(screen.queryByTestId('import-row-state-3')).toBeNull()
+  })
+
+  it('marks nothing outside an aborted import', () => {
+    renderVehicleRows(false)
+    expect(screen.queryByTestId('import-row-state-1')).toBeNull()
+  })
+})
+
+describe('DataImportDryRunRows shared email (AUT-3476)', () => {
+  it('shows old and new name of a renamed customer and no choice', () => {
+    renderRows('CUSTOMER', [row(1, { name_change: { from: 'Anna Mayr', to: 'Anne Mayr' } })])
+    expect(screen.getByTestId('dry-run-name-change-1').textContent).toContain('Anna Mayr → Anne Mayr')
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('shows nothing extra for a row without a shared email or rename', () => {
+    renderRows('CUSTOMER', [row(1, {})])
+    expect(screen.queryByTestId('dry-run-email-match-1')).toBeNull()
+    expect(screen.queryByTestId('dry-run-name-change-1')).toBeNull()
+  })
+})
+
+describe('DataImportDryRunRows supplier e-mail (AUT-3705)', () => {
+  const match = {
+    email_match: { name: 'Teile Müller GmbH', account_number: '70001', selectable: true },
+    name_change: { from: 'Teile Müller GmbH', to: 'Ganz andere Firma KG' },
+  }
+
+  it('names the holder with its account number and offers the supplier choice', () => {
+    const onChange = vi.fn()
+    renderRows('VENDOR', [row(1, match)], { rowNumbers: [], onChange, renames: true })
+
+    const hint = screen.getByTestId('dry-run-email-match-1')
+    expect(hint.textContent).toContain('Teile Müller GmbH (70001)')
+    expect(screen.getByRole('radio', { name: de.own_vendor })).toBeChecked()
+    expect(screen.getByTestId('dry-run-name-change-1').textContent).toContain(
+      'Teile Müller GmbH → Ganz andere Firma KG',
+    )
+    fireEvent.click(screen.getByRole('radio', { name: de.same_vendor }))
+    expect(onChange).toHaveBeenCalledWith(1, true)
+  })
+})
+
+describe('DataImportDryRunRows labor hours', () => {
+  it('shows the time of labor rows in hours, so a wrong unit is noticed', () => {
+    renderRows('LABOR_OPERATION', [
+      row(1, { standard_hours: 1.5, standard_aw: 15 }),
+      row(2, null),
+    ])
+    expect(screen.getByTestId('dry-run-hours-1').textContent).toBe('1,5 Std.')
+    expect(screen.queryByTestId('dry-run-hours-2')).toBeNull()
+  })
+})
+
+describe('DataImportDryRunRows fraction on a piece item (AUT-4305)', () => {
+  const fractionRow = {
+    ...row(3, null),
+    action: 'ERROR',
+    errors: [
+      {
+        code: 'IMPORT_QUANTITY_NOT_WHOLE',
+        field: 'quantity',
+        message: 'x',
+        params: { row: '3', sku: 'OIL-5W30', unit: 'Stk', quantity: '4.5' },
+      },
+    ],
+  } as unknown as ImportJobRow
+
+  it.each([
+    ['de', 'Zeile 3, SKU OIL-5W30: Menge 4,5 ist keine ganze Zahl, Einheit Stk wird in Stück geführt.'],
+    ['en', 'Row 3, SKU OIL-5W30: quantity 4.5 is not a whole number, unit Stk is counted in pieces.'],
+  ])('names row, SKU, unit and quantity in %s', async (language, text) => {
+    i18n.addResourceBundle('en', 'errors', enErrors, true, true)
+    await i18n.changeLanguage(language)
+    // API-only jobs are opened with the wizard's default entity type.
+    renderRows('CUSTOMER', [fractionRow])
+    expect(screen.getByText(text, { exact: false }).textContent).not.toContain('importField')
+    await i18n.changeLanguage('de')
+  })
+})
+
+describe('DataImportDryRunRows amounts above the limit', () => {
+  it.each([
+    ['de', deErrorsBundle, deEnumsBundle],
+    ['en', enErrors, enEnums],
+  ])('names reason and field of a legacy amount in %s', async (locale, errors, enums) => {
+    await changeUiLanguage(locale as 'de' | 'en')
+    const issue = { code: 'IMPORT_AMOUNT_OUT_OF_RANGE', field: 'original_amount' }
+    renderRows('CUSTOMER', [{ ...row(1, null), action: 'ERROR', errors: [issue] } as unknown as ImportJobRow])
+    const text = screen.getByRole('table').textContent
+    expect(text).toContain(errors.codes.IMPORT_AMOUNT_OUT_OF_RANGE)
+    expect(text).toContain(`(${enums.importAmountField.original_amount})`)
+    await changeUiLanguage('de')
   })
 })

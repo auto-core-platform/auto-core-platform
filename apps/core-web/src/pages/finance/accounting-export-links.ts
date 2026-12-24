@@ -1,4 +1,5 @@
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { resolvePeriodPreset } from '@/lib/period-presets'
 
 export interface AccountingExportScope {
   legalEntityId: string
@@ -29,12 +30,10 @@ function scopeQuery(scope: AccountingExportScope): URLSearchParams {
   return query
 }
 
-/** Export panel in the finance settings, pre-filled and with the preview started. */
-export function buildAccountingExportCreateLink(scope: AccountingExportScope): string {
-  const query = scopeQuery(scope)
-  query.set('subtab', 'accounting-export')
-  query.set('preview', '1')
-  return `${APP_ROUTE_PATHS.settings}/finance?${query.toString()}`
+/** A scope without any period starts with the previous month. */
+export function withDefaultPeriod(scope: AccountingExportScope, today: Date): AccountingExportScope {
+  if (scope.dateFrom || scope.dateTo) return scope
+  return { ...scope, ...resolvePeriodPreset('previousMonth', today) }
 }
 
 /** Readiness page for the same legal entity and period. */
