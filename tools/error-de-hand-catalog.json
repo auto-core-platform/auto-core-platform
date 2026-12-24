@@ -1351,6 +1351,8 @@
   "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere IG-, § 13b- oder Drittland-Rechnung mit Umsatzsteuer: nicht exportierbar. Bitte manuell buchen.",
   "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
   "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz im Land nicht zulässig.",
+  "ACCOUNTING_ALLOCATION_NOT_MISSING": "Diese Position hat bereits ein Konto. Bitte neu laden.",
+  "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": "Im Exportprofil fehlt das Standard-Debitorenkonto.",
   "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
   "BANK_DUPLICATE_MANUAL_PAYMENT": "Für diese Rechnung ist schon eine gleich hohe Überweisung erfasst. Verbinden oder bewusst doppelt buchen.",
   "BANK_UNLINK_EXPORTED": "Die verbundene Überweisung ist schon exportiert. Auf der Rechnung korrigieren.",

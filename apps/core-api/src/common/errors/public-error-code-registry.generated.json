@@ -5,6 +5,14 @@
       "public": true,
       "params": []
     },
+    "ACCOUNTING_ALLOCATION_NOT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
       "params": [

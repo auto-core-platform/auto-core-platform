@@ -264,6 +264,7 @@ export const ENTITY_ACTION_IDS = {
   accountingExportReadinessCreateExport: 'accountingExportReadiness.createExport',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
+  accountingExportReadinessBackfillAccount: 'accountingExportReadiness.backfillAccount',
   accountingExportReadinessSetCreditorAccount: 'accountingExportReadiness.setCreditorAccount',
   accountingExportReadinessCloseMonth: 'accountingExportReadiness.closeMonth',
   importJobResume: 'importJob.resume',

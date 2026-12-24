@@ -1423,6 +1423,13 @@
       "serverConfirmedReason": "The server checks that the transfer is still in follow-up under the finance settings lock before it records the required note and audit entry."
     },
     {
+      "operationId": "accountingExport.allocation.backfill",
+      "owningHook": "useBackfillAllocations",
+      "sourceFile": "api/useAccountingAllocationBackfill.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server only fills lines that still have no account and writes the audit entry; whether the invoice is exportable is known after the response."
+    },
+    {
       "operationId": "audit.integrity.runCheck",
       "owningHook": "useRunAuditIntegrityCheck",
       "sourceFile": "api/audit-integrity.ts",

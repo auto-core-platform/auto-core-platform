@@ -10287,6 +10287,74 @@
         ]
       }
     },
+    "/api/finance/accounting-export-readiness/invoices/{invoiceId}/missing-allocations": {
+      "get": {
+        "operationId": "AccountingAllocationBackfillController_missing",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingAllocationsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingAllocationBackfill"
+        ]
+      },
+      "post": {
+        "operationId": "AccountingAllocationBackfillController_backfill",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingAllocationBackfillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingAllocationsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingAllocationBackfill"
+        ]
+      }
+    },
     "/api/finance/legacy-open-items/closure": {
       "get": {
         "operationId": "LegacyOpenItemController_closurePreview",
@@ -52227,6 +52295,26 @@
           "gross"
         ]
       },
+      "AccountingExportBlockedLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "lineNumber": {
+            "type": "number",
+            "description": "1-based position on the document."
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "lineNumber",
+          "description"
+        ]
+      },
       "AccountingExportBlockerDto": {
         "type": "object",
         "properties": {
@@ -52251,6 +52339,9 @@
           "documentNumber": {
             "type": "string",
             "nullable": true
+          },
+          "line": {
+            "$ref": "#/components/schemas/AccountingExportBlockedLineDto"
           }
         },
         "required": [
@@ -52988,6 +53079,13 @@
           },
           "message": {
             "type": "string"
+          },
+          "lines": {
+            "description": "Invoice lines without a frozen account; an account can be added.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportBlockedLineDto"
+            }
           }
         },
         "required": [
@@ -53172,6 +53270,86 @@
           "tenantWideBlockers",
           "data",
           "meta"
+        ]
+      },
+      "MissingAllocationLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "lineNumber": {
+            "type": "number",
+            "description": "1-based position on the invoice."
+          },
+          "description": {
+            "type": "string"
+          },
+          "taxRate": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "suggestedRevenueAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Revenue account the current export profile maps this line to."
+          }
+        },
+        "required": [
+          "itemId",
+          "lineNumber",
+          "description",
+          "taxRate",
+          "suggestedRevenueAccount"
+        ]
+      },
+      "MissingAllocationsDto": {
+        "type": "object",
+        "properties": {
+          "debtorAccountConfigured": {
+            "type": "boolean",
+            "description": "False while the export profile has no default debtor account, which every allocation needs."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingAllocationLineDto"
+            }
+          }
+        },
+        "required": [
+          "debtorAccountConfigured",
+          "lines"
+        ]
+      },
+      "AccountingAllocationBackfillLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "revenueAccount": {
+            "type": "string",
+            "example": "8400"
+          }
+        },
+        "required": [
+          "itemId",
+          "revenueAccount"
+        ]
+      },
+      "AccountingAllocationBackfillDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingAllocationBackfillLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "LegacyOpenItemClosureCandidateDto": {
