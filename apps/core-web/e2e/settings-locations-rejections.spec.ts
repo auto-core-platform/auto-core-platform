@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { deErrorCode } from './helpers/de-errors'
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap'

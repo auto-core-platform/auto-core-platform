@@ -61,6 +61,7 @@ export const WorkshopCapacityPage = lazyWithRetry(() => import('@/pages/workshop
 export const LoanerVehiclesPage = lazyWithRetry(() => import('@/pages/workshop/LoanerVehiclesPage'))
 export const WorkshopPickToteSlipPage = lazyWithRetry(() => import('@/pages/workshop/WorkshopPickToteSlipPage'))
 export const LoanerBookingPrintPage = lazyWithRetry(() => import('@/pages/workshop/LoanerBookingPrintPage'))
+export const LoanerWhoHadPage = lazyWithRetry(() => import('@/pages/workshop/LoanerWhoHadPage'))
 export const loadTyreStorageListPage = () => import('@/pages/tyre-storage/TyreStorageListPage')
 export const TyreStorageListPage = lazyWithRetry(loadTyreStorageListPage)
 export const TyrePreparePage = lazyWithRetry(() => import('@/pages/tyre-storage/TyrePreparePage'))
