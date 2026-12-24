@@ -1123,6 +1123,7 @@
     "TYRE_FEE_NOT_CONFIGURED": "No storage fee is configured.",
     "TYRE_FEE_ORDER_NOT_OPEN": "The fee can only be added to an open workshop order.",
     "TYRE_FEE_ORDER_REQUIRED": "A workshop order is required to bill the storage fee.",
+    "TYRE_FEE_SET_NOT_STORED": "The fee can only be billed for sets in storage.",
     "TYRE_IMPORT_STATUS_MISSING": "The import is missing the status.",
     "TYRE_LOCATION_TYPE_INVALID": "Only tyre storage locations are allowed.",
     "TYRE_LOCATION_WRONG_SITE": "The storage location does not belong to the active site.",

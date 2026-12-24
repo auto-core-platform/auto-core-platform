@@ -9607,6 +9607,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/{id}/storage-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the storage fee of the current season on an open work order (AUT-4159) */
+        post: operations["TyreStorageController_billStorageFee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/{id}/check-out": {
         parameters: {
             query?: never;
@@ -24848,6 +24865,10 @@ export interface components {
             occurredAt?: string;
             /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
             billStorageFee?: boolean;
+        };
+        BillTyreStorageFeeDto: {
+            /** @description Open work order that gets the FEE line. */
+            workshopOrderId: string;
         };
         TyrePrepareTickDto: {
             workshopOrderId: string;
@@ -44898,6 +44919,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TyreSetLocationActionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_billStorageFee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillTyreStorageFeeDto"];
             };
         };
         responses: {

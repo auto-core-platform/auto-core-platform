@@ -1123,6 +1123,7 @@
     "TYRE_FEE_NOT_CONFIGURED": "Es ist keine Einlagerungsgebühr hinterlegt.",
     "TYRE_FEE_ORDER_NOT_OPEN": "Die Gebühr kann nur zu einem offenen Werkstattauftrag hinzugefügt werden.",
     "TYRE_FEE_ORDER_REQUIRED": "Für die Einlagerungsgebühr wird ein Werkstattauftrag benötigt.",
+    "TYRE_FEE_SET_NOT_STORED": "Die Gebühr kann nur für eingelagerte Sätze verrechnet werden.",
     "TYRE_IMPORT_STATUS_MISSING": "Dem Import fehlt der Status.",
     "TYRE_LOCATION_TYPE_INVALID": "Nur Reifenlager-Plätze erlaubt.",
     "TYRE_LOCATION_WRONG_SITE": "Das Lagerfach gehört nicht zum aktiven Standort.",

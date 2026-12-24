@@ -30987,6 +30987,47 @@
         ]
       }
     },
+    "/api/tyre-sets/{id}/storage-fee": {
+      "post": {
+        "operationId": "TyreStorageController_billStorageFee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillTyreStorageFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put the storage fee of the current season on an open work order (AUT-4159)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/{id}/check-out": {
       "post": {
         "operationId": "TyreStorageController_checkOut",
@@ -80180,6 +80221,18 @@
             "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
           }
         }
+      },
+      "BillTyreStorageFeeDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string",
+            "description": "Open work order that gets the FEE line."
+          }
+        },
+        "required": [
+          "workshopOrderId"
+        ]
       },
       "TyrePrepareTickDto": {
         "type": "object",

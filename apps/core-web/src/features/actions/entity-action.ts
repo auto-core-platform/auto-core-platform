@@ -173,6 +173,7 @@ export const ENTITY_ACTION_IDS = {
   tyreSetEdit: 'tyreSet.edit',
   tyreSetPrintTag: 'tyreSet.printTag',
   tyreSetCheckIn: 'tyreSet.checkIn',
+  tyreSetBillStorageFee: 'tyreSet.billStorageFee',
   tyreSetCheckOut: 'tyreSet.checkOut',
   tyreSetMove: 'tyreSet.move',
   tyreSetDispose: 'tyreSet.dispose',

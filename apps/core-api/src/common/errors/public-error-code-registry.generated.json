@@ -4784,6 +4784,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_FEE_SET_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_IMPORT_STATUS_MISSING": {
       "public": true,
       "params": []

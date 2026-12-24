@@ -30,6 +30,14 @@ function applyFeeOpenFilter(
       OR: [
         { storage_fee_period: null },
         { storage_fee_period: { not: period } },
+        { storage_fee_line_item_id: null },
+        {
+          storage_fee_line: {
+            is: {
+              workshop_task: { workshop_order: { status: 'CANCELLED' } },
+            },
+          },
+        },
       ],
     },
   ];
