@@ -36934,7 +36934,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Task cannot be deleted because the order is invoiced or already has a linked invoice. */
+            /** @description Task cannot be deleted because the order has an invoice that is no longer a draft. */
             400: {
                 headers: {
                     [name: string]: unknown;

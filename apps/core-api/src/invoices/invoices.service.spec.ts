@@ -17,7 +17,7 @@ import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.
 import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
-  loadLockedOrderForDraft: async () => ({ id: 'wo-1' }),
+  loadLockedOrderForDraft: async () => ({ id: 'wo-1', status: 'COMPLETED' }),
   assertDraftMatchesOrder: async () => undefined,
   executeRegenerateDraftInvoice: async () => undefined,
   executeDiscardDraftInvoice: async () => undefined,
