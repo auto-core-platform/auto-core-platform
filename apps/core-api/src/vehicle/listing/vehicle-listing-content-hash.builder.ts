@@ -73,6 +73,28 @@ export function vehicleRowForContentHash(
   };
 }
 
+/** The listing columns in the content hash; an absent one hashes as its database default. */
+type ListingHashFields = Partial<
+  Pick<
+    VehicleListing,
+    | 'title'
+    | 'description'
+    | 'description_language'
+    | 'price_gross_eur'
+    | 'vat_display'
+    | 'nova_included_confirmed'
+    | 'mandatory_fees_included_confirmed'
+    | 'equipment_free_text'
+    | 'portal_category'
+    | 'export_assertion_damage_free'
+    | 'export_assertion_metallic'
+    | 'export_assertion_guarantee'
+    | 'export_assertion_jahreswagen'
+    | 'export_assertion_recommendation'
+    | 'export_assertion_demo_vehicle'
+  >
+>;
+
 export async function buildVehicleListingContentHashInput(
   prisma: HashDbClient,
   params: {
@@ -81,24 +103,7 @@ export async function buildVehicleListingContentHashInput(
     vehicleId: string;
     stockPurchaseId: string;
     listingRef: string;
-    listing: Pick<
-      VehicleListing,
-      | 'title'
-      | 'description'
-      | 'description_language'
-      | 'price_gross_eur'
-      | 'vat_display'
-      | 'nova_included_confirmed'
-      | 'mandatory_fees_included_confirmed'
-      | 'equipment_free_text'
-      | 'portal_category'
-      | 'export_assertion_damage_free'
-      | 'export_assertion_metallic'
-      | 'export_assertion_guarantee'
-      | 'export_assertion_jahreswagen'
-      | 'export_assertion_recommendation'
-      | 'export_assertion_demo_vehicle'
-    > | null;
+    listing: ListingHashFields | null;
     photoMediaIds: string[];
     channels: Pick<
       VehicleListingChannel,
@@ -220,24 +225,7 @@ export async function computeListingContentSha256FromDb(
     vehicleId: string;
     stockPurchaseId: string;
     listingRef: string;
-    listing: Pick<
-      VehicleListing,
-      | 'title'
-      | 'description'
-      | 'description_language'
-      | 'price_gross_eur'
-      | 'vat_display'
-      | 'nova_included_confirmed'
-      | 'mandatory_fees_included_confirmed'
-      | 'equipment_free_text'
-      | 'portal_category'
-      | 'export_assertion_damage_free'
-      | 'export_assertion_metallic'
-      | 'export_assertion_guarantee'
-      | 'export_assertion_jahreswagen'
-      | 'export_assertion_recommendation'
-      | 'export_assertion_demo_vehicle'
-    > | null;
+    listing: ListingHashFields | null;
     photoMediaIds: string[];
     channels: Pick<
       VehicleListingChannel,

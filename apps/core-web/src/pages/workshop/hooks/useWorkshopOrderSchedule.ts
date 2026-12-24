@@ -2,11 +2,13 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
+import type { MoveAppointmentTarget } from '@/features/workshop/reschedule/move-appointment'
 import { useAccess } from '@/access/use-access'
 import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
 import { runRescheduleWorkshopOrder } from '@/features/actions/work-order-row-actions'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 import {
@@ -20,6 +22,25 @@ import {
 
 function instant(value: string | null | undefined) {
   return value ?? null
+}
+
+/** What the "Termin verschieben" dialog starts from; null without a booked bay and window. */
+function moveTargetOf(
+  order: WorkshopOrder,
+  { bayId, start, end }: { bayId: string | null; start: string | null; end: string | null },
+): MoveAppointmentTarget | null {
+  if (!bayId || !start || !end) return null
+  return {
+    orderId: order.id,
+    orderNumber: order.order_number ?? `#${order.id}`,
+    status: order.status,
+    bayId,
+    mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
+    mechanicName: null,
+    startIso: start,
+    endIso: end,
+    customerName: order.customer ? formatCustomerName(order.customer) : null,
+  }
 }
 
 /** Server-confirmed date change: the planner validates bay and mechanic availability. */
@@ -79,6 +100,7 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
 
   return {
     label,
+    moveTarget: canEdit ? moveTargetOf(order, { bayId, start, end }) : null,
     canEdit,
     pending: updateOrder.isPending,
     currentDate,

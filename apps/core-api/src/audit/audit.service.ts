@@ -52,6 +52,8 @@ export type RecordTenantAuditParams = {
   before?: unknown;
   after?: unknown;
   diff?: unknown;
+  /** Fields the history list names as changed. */
+  changedFields?: string[];
   /** Names of fields whose values were removed; never the values. */
   redactedFields?: string[];
 };
@@ -404,6 +406,9 @@ export class AuditService {
         diff: jsonOrNull(
           applyAuditFieldPolicyToDiff(params.entityType, params.diff),
         ),
+        ...(params.changedFields
+          ? { changed_fields: params.changedFields }
+          : {}),
         ...(params.redactedFields
           ? { redacted_fields: params.redactedFields }
           : {}),

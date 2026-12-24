@@ -45,6 +45,14 @@ import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
+import { PurchaseTaxSection } from './PurchaseTaxSection'
+import { usePurchaseTaxState } from './use-purchase-tax-state'
+import {
+  clearedSellerTaxAnswer,
+  emptyPurchaseTax,
+  purchaseTaxToPayload,
+  type PurchaseTaxForm,
+} from './purchase-tax'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 import { guardDateSave } from '@/components/ui/date-guard'
@@ -52,7 +60,8 @@ import { usePurchaseAutosave } from './usePurchaseAutosave'
 import { usePurchaseHydration } from './usePurchaseHydration'
 import { usePurchaseLeaveAndReceive } from './usePurchaseLeaveAndReceive'
 
-type PurchaseForm = PurchaseRegistrationForm & {
+type PurchaseForm = PurchaseRegistrationForm &
+  PurchaseTaxForm & {
   seller_type: 'VENDOR' | 'CUSTOMER'
   vendor_id: string
   customer_id: string
@@ -79,6 +88,7 @@ const emptyForm: PurchaseForm = {
   mileage: '',
   purchase_price: '',
   ...emptyRegistration,
+  ...emptyPurchaseTax,
 }
 
 function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
@@ -101,6 +111,7 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
     mileage: form.mileage ? Number(form.mileage) : undefined,
     purchase_price,
     ...registrationToPayload(form),
+    ...purchaseTaxToPayload(form),
   }
 }
 
@@ -133,6 +144,9 @@ function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): Purch
     mileage: existing.mileage != null ? String(existing.mileage) : '',
     purchase_price: String(existing.purchase_price ?? ''),
     ...registrationFromExisting(existing),
+    inventory_role: existing.inventory_role ?? 'USED',
+    tax_basis: existing.tax_basis ?? '',
+    seller_invoice_number: existing.seller_invoice_number ?? '',
   }
 }
 
@@ -146,6 +160,11 @@ function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer 
     company_name: existing.customer.company_name ?? undefined,
     email: existing.customer.email ?? '',
   }
+}
+
+/** Whether the stored draft can be booked into stock as the form shows it. */
+function isReceivable(isDraft: boolean, vinInStockId: unknown, invalidNumber: boolean, taxGap: unknown): boolean {
+  return isDraft && !vinInStockId && !invalidNumber && !taxGap
 }
 
 export default function VehiclePurchasePage() {
@@ -182,7 +201,10 @@ export default function VehiclePurchasePage() {
 
   const payload = useMemo(() => toPayload(form), [form])
   const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
-  const isDraft = !existing || existing.status === 'DRAFT'
+  // A trade-in purchase belongs to its sale; the server refuses edits here.
+  const isTradeIn = existing?.acquisition_kind === 'TRADE_IN'
+  const isDraft = !existing || (existing.status === 'DRAFT' && !isTradeIn)
+  const { business, taxGap, receiveBlockedReason } = usePurchaseTaxState(form, customer, isDraft, purchaseId)
   const invalidNumber = hasInvalidPurchaseNumber(form)
   const onCreated = useCallback(
     (createdId: string) => {
@@ -236,8 +258,8 @@ export default function VehiclePurchasePage() {
 
   const purchaseRecord = useMemo(
     // An unclear number is not saved, so receiving would book the older stored one.
-    () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId && !invalidNumber }),
-    [invalidNumber, isDraft, purchaseId, vinInStockId],
+    () => ({ id: purchaseId, isDraft: isReceivable(isDraft, vinInStockId, invalidNumber, taxGap) }),
+    [invalidNumber, isDraft, purchaseId, taxGap, vinInStockId],
   )
   const purchaseRunContext = useMemo(() => ({ navigate, receive: guardDateSave(receiveSaved) }), [navigate, receiveSaved])
   const publishedActions = useMemo(
@@ -288,6 +310,7 @@ export default function VehiclePurchasePage() {
               runContext={purchaseRunContext}
               access={access}
               missingHint={missingHint}
+              blockedReason={receiveBlockedReason}
             />
           </>
         }
@@ -305,7 +328,11 @@ export default function VehiclePurchasePage() {
             disabled={!isDraft}
             value={form.seller_type}
             onChange={(event) =>
-              setForm((current) => ({ ...current, seller_type: event.target.value as PurchaseForm['seller_type'] }))
+              setForm((current) => ({
+                ...current,
+                ...clearedSellerTaxAnswer,
+                seller_type: event.target.value as PurchaseForm['seller_type'],
+              }))
             }
           >
             <option value="VENDOR">{t('purchase.sellerVendor')}</option>
@@ -319,7 +346,9 @@ export default function VehiclePurchasePage() {
               disabled={!isDraft}
               required
               value={form.vendor_id}
-              onChange={(vendorId) => setForm((current) => ({ ...current, vendor_id: vendorId }))}
+              onChange={(vendorId) =>
+                setForm((current) => ({ ...current, ...clearedSellerTaxAnswer, vendor_id: vendorId }))
+              }
             />
           </div>
         ) : (
@@ -330,11 +359,18 @@ export default function VehiclePurchasePage() {
               value={customer}
               onChange={(next) => {
                 setCustomer(next)
-                setForm((current) => ({ ...current, customer_id: next?.id ?? '' }))
+                setForm((current) => ({ ...current, ...clearedSellerTaxAnswer, customer_id: next?.id ?? '' }))
               }}
             />
           </div>
         )}
+        <PurchaseTaxSection
+          purchase={existing}
+          form={form}
+          business={business}
+          isDraft={isDraft}
+          onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+        />
         <PurchaseVehicleLookup form={form} setForm={setForm} customer={customer} disabled={!isDraft} autofill={isNew} />
         <PurchaseVinField
           value={form.vin}

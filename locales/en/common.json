@@ -235,6 +235,15 @@
     "emptyWidgetsInfoAria": "Show note on adding widgets",
     "hiddenWidgets_one": "{{count}} widget is hidden because the Pickerl module is not active.",
     "hiddenWidgets_other": "{{count}} widgets are hidden because the Pickerl module is not active.",
+    "finance": {
+      "dueOn": "due on {{date}}",
+      "skonto_one": "Discount ends soon: {{count}} · {{amount}}",
+      "skonto_other": "Discount ends soon: {{count}} · {{amount}}",
+      "nonEur_one": "+ {{count}} in foreign currency",
+      "nonEur_other": "+ {{count}} in foreign currency",
+      "dunningInvoices_one": "{{count}} invoice",
+      "dunningInvoices_other": "{{count}} invoices"
+    },
     "sourceUnavailable": "Widget source is no longer available.",
     "unknownGroup": "Unknown",
     "sources": {
@@ -251,7 +260,9 @@
       "vendors": "Vendors",
       "vehicles": "Vehicles",
       "gewaehrleistung-due": "Warranty ending",
-      "pickerl-due": "Pickerl due"
+      "pickerl-due": "Pickerl due",
+      "parts-shortages": "Missing parts",
+      "workshop-pick-list": "Picking"
     },
     "fields": {
       "creditNoteNumber": "Credit note no.",

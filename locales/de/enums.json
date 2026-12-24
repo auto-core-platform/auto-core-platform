@@ -771,6 +771,9 @@
       "type": "Kundentyp"
     },
     "workshoporder": {
+      "part_quantity": "Teilemenge",
+      "part_returned": "Zurück ins Lager",
+      "part_still_needed": "Teil noch benötigt",
       "order_number": "Auftragsnummer",
       "purpose": "Auftragsart",
       "bill_to_customer_id": "Rechnungsempfänger",
@@ -844,6 +847,10 @@
       "package_version_id": "Paketversion",
       "package_group_id": "Paketgruppe",
       "customer_share_pct": "Kundenanteil (%)"
+    },
+    "financesettings": {
+      "unlock_reason": "Begründung der Entsperrung",
+      "legal_entity_name": "Rechtsträger"
     }
   },
   "bankStatementField": {

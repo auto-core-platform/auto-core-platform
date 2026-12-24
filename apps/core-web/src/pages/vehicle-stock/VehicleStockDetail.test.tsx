@@ -140,13 +140,11 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(table.getByText(/250,00/)).toBeInTheDocument()
   })
 
-  it.each(['NEW', 'DEMO'])('WHEN the vehicle is %s THEN "Verkaufen" is disabled with the reason', (role) => {
+  it.each(['NEW', 'DEMO'])('WHEN the vehicle is %s THEN "Verkaufen" stays enabled', (role) => {
     mockDetail({ data: { ...stockVehicle, inventory_role: role } })
     renderPage()
 
-    const sell = screen.getByRole('button', { name: deVehicleStock.stockDetail.sell, hidden: true })
-    expect(sell).toBeDisabled()
-    expect(screen.getByText(deVehicleStock.stockDetail.sellUnsupportedRole, { selector: '[hidden], *' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deVehicleStock.stockDetail.sell, hidden: true })).toBeEnabled()
   })
 
   it('WHEN the vehicle is USED THEN "Verkaufen" stays enabled', () => {

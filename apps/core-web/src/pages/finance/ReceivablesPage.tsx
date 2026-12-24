@@ -6,6 +6,7 @@ import { useReceivablesSummary } from '@/api/receivables'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ReceivablesExportButton } from '@/components/finance/receivables-export'
@@ -74,7 +75,12 @@ export default function ReceivablesPage() {
       <PageHeader
         className='mb-0'
         title={t('receivables.title')}
-        description={summary.data ? t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) }) : undefined}
+        description={
+          <>
+            {summary.data ? <p>{t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) })}</p> : null}
+            <ListSiteScopeNote />
+          </>
+        }
         actions={
           <>
             {showBankLink ? (

@@ -84,7 +84,11 @@ describe('Operational Document Retarget (e2e)', () => {
 
     // Lots for Site A and Site B
     lotSiteA = await tenantPrisma.storageLocation.findFirstOrThrow({
-      where: { tenant_id: tenant.tenantId, site_id: siteA.id, type: 'vehicle_lot' },
+      where: {
+        tenant_id: tenant.tenantId,
+        site_id: siteA.id,
+        type: 'vehicle_lot',
+      },
     });
 
     lotSiteB = await tenantPrisma.storageLocation.create({
@@ -163,8 +167,16 @@ describe('Operational Document Retarget (e2e)', () => {
         siteMemberships: {
           createMany: {
             data: [
-              { tenant_id: tenant.tenantId, site_id: siteA.id, is_active: true },
-              { tenant_id: tenant.tenantId, site_id: siteB.id, is_active: true },
+              {
+                tenant_id: tenant.tenantId,
+                site_id: siteA.id,
+                is_active: true,
+              },
+              {
+                tenant_id: tenant.tenantId,
+                site_id: siteB.id,
+                is_active: true,
+              },
             ],
           },
         },
@@ -245,7 +257,9 @@ describe('Operational Document Retarget (e2e)', () => {
 
   afterAll(async () => {
     if (tenant?.tenantId) {
-      await cleanupTestTenantGraph(prisma, tenant.tenantId).catch(() => undefined);
+      await cleanupTestTenantGraph(prisma, tenant.tenantId).catch(
+        () => undefined,
+      );
     }
     await teardownTestApp(app, prisma);
   });
@@ -266,8 +280,12 @@ describe('Operational Document Retarget (e2e)', () => {
         plate: `W-${String(1000 + slot).padStart(4, '0')}ZZ`,
       },
     });
-    const start = new Date(`2026-09-20T${String(hour).padStart(2, '0')}:00:00.000Z`);
-    const end = new Date(`2026-09-20T${String(hour).padStart(2, '0')}:30:00.000Z`);
+    const start = new Date(
+      `2026-09-20T${String(hour).padStart(2, '0')}:00:00.000Z`,
+    );
+    const end = new Date(
+      `2026-09-20T${String(hour).padStart(2, '0')}:30:00.000Z`,
+    );
 
     return await request(app.getHttpServer())
       .post('/api/workshop/orders')
@@ -505,6 +523,7 @@ describe('Operational Document Retarget (e2e)', () => {
           model: 'A6',
           year: 2021,
           purchase_price: 25000,
+          tax_basis: 'DEALER_MARGIN',
         })
         .expect(201);
 
@@ -536,6 +555,7 @@ describe('Operational Document Retarget (e2e)', () => {
           model: 'A6',
           year: 2021,
           purchase_price: 25000,
+          tax_basis: 'DEALER_MARGIN',
           location_id: lotSiteA.id,
         })
         .expect(201);
@@ -630,6 +650,7 @@ describe('Operational Document Retarget (e2e)', () => {
           model: 'A6',
           year: 2021,
           purchase_price: 25000,
+          tax_basis: 'DEALER_MARGIN',
           location_id: lotSiteA.id,
         })
         .expect(201);

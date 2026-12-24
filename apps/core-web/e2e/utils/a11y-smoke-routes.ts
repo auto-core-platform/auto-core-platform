@@ -554,6 +554,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     path: A11Y_SMOKE_PATHS_BY_NAME['legacy open items'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockApi(page, '/api/finance/legacy-open-items/closure', { legal_entities: [] });
       await mockApi(page, '/api/finance/legacy-open-items', {
         as_of: '2026-11-01',
         items: [
@@ -660,6 +661,48 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.revenue.title)(page);
       await expect(page.getByRole('link', { name: 'RE-2026-0002' })).toBeVisible();
+    },
+  },
+  {
+    name: 'payment journal',
+    path: A11Y_SMOKE_PATHS_BY_NAME['payment journal'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/payment-journal/summary', {
+        from: '2026-12-05',
+        to: '2026-12-05',
+        entryCount: 1,
+        totals: [{ currency: 'EUR', cash: '0.00', card: '50.00', bankTransfer: '0.00', payout: '0.00', total: '50.00', offset: '0.00' }],
+        sites: [],
+      });
+      await mockApi(page, '/api/finance/payment-journal', {
+        data: [
+          {
+            id: 'pj-a11y-1',
+            kind: 'PAYMENT',
+            date: '2026-12-05',
+            recordedAt: '2026-12-05T09:00:00.000Z',
+            valueDate: '2026-12-05',
+            invoiceId: 'inv-a11y-1',
+            invoiceNumber: 'RE-A11Y-1',
+            customerName: 'Muster GmbH',
+            siteName: null,
+            method: 'CARD',
+            amount: '50.00',
+            currency: 'EUR',
+            countsAsMoney: true,
+            reversed: false,
+            reference: null,
+            receiptNumber: null,
+            userName: null,
+          },
+        ],
+        meta: { nextCursor: null, hasNextPage: false, limit: 50 },
+      });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.paymentJournal.title)(page);
+      await expect(page.getByText('RE-A11Y-1').first()).toBeVisible();
     },
   },
   {
