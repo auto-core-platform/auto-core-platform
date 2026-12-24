@@ -158,7 +158,7 @@ describe('check-in completion with photos (AUT-3918)', () => {
     mocks.queue.photos.push({ clientUploadId: 'next', status: 'queued', nextRetryAt: null })
     await openCondition()
     await openReview()
-    expect(screen.getByTestId('check-in-footer-reason')).toHaveTextContent(message)
+    expect(screen.getByTestId('check-in-upload-refusal')).toHaveTextContent(message)
     expect(screen.getByTestId('check-in-complete')).toBeDisabled()
     expect(toast.error).not.toHaveBeenCalled()
 
@@ -170,8 +170,22 @@ describe('check-in completion with photos (AUT-3918)', () => {
     mocks.uploads.refusal = 401
     await openCondition()
     await openReview()
-    expect(screen.getByTestId('check-in-footer-reason')).toHaveTextContent(deWorkshop.checkIn.complete.uploadsRefused401)
+    expect(screen.getByTestId('check-in-upload-refusal')).toHaveTextContent(deWorkshop.checkIn.complete.uploadsRefused401)
     expect(screen.getByTestId('check-in-complete')).toBeEnabled()
+  })
+
+  it('names the cause before anybody signs, next to what is still missing', async () => {
+    mocks.uploads.refusal = 403
+    await openCondition()
+    fireEvent.click(screen.getByTestId('check-in-next'))
+    await screen.findByTestId('check-in-step-review')
+
+    expect(screen.getByTestId('check-in-upload-refusal')).toHaveTextContent(deWorkshop.checkIn.complete.uploadsRefused403)
+    expect(screen.getByTestId('check-in-footer-retry-uploads')).toBeEnabled()
+    expect(screen.getByTestId('check-in-footer-reason')).toHaveTextContent(deWorkshop.checkIn.complete.fields.signature)
+    expect(screen.getByTestId('check-in-complete')).toHaveAccessibleDescription(
+      expect.stringContaining(deWorkshop.checkIn.complete.uploadsRefused403),
+    )
   })
 
   it('does not complete when the final draft save fails', async () => {

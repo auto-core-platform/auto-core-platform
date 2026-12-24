@@ -138,7 +138,7 @@ export type WorkshopCheckInMediaUploadResult = {
 }
 
 /** One upload attempt, for a photo on a slow connection. Repeating is safe: the server knows the upload by its id. */
-const UPLOAD_TIMEOUT_MS = 60_000
+const UPLOAD_TIMEOUT_MS = 180_000
 
 export async function uploadWorkshopCheckInMedia(
   orderId: string,

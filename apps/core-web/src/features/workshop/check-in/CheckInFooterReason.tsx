@@ -36,25 +36,30 @@ export function checkInCompletionGate(input: GateInput) {
     online: input.online,
     photoBlock: input.photoBlock,
   })
-  // Says why photos wait or are missing. It does not block by itself: a photo that gave up may stay out of the record.
-  const showsRefusal = reviewing && (reason === null || reason.kind === 'photosWaiting')
+  // Shown from the start, next to other reasons: a photo that arrives after signing drops the signature. It does not
+  // block by itself, because a photo that gave up may stay out of the record.
+  const showsRefusal = reviewing && input.online
   const uploadRefusal = showsRefusal ? (input.uploadRefusal ?? null) : null
   return { missingFields, nextBlocked: nextBlockedByChecklist || odometerPending, reason, uploadRefusal }
 }
 
-function ReasonText({ children }: { children: string }) {
+const REASON_ID = 'check-in-footer-reason'
+const REFUSAL_ID = 'check-in-upload-refusal'
+
+/** The lines that describe the button above them. */
+export function checkInFooterDescription(reason: CheckInFooterReason | null, uploadRefusal: UploadRefusal | null) {
+  return [uploadRefusal && REFUSAL_ID, reason && REASON_ID].filter(Boolean).join(' ') || undefined
+}
+
+function ReasonText({ id, children }: { id: string; children: string }) {
   return (
-    <p
-      id="check-in-footer-reason"
-      className="text-right text-sm text-destructive"
-      data-testid="check-in-footer-reason"
-    >
+    <p id={id} className="text-right text-sm text-destructive" data-testid={id}>
       {children}
     </p>
   )
 }
 
-/** The visible reason line directly under the footer buttons. */
+/** The visible reason lines directly under the footer buttons. */
 export function CheckInFooterReasonLine({
   reason,
   uploadRefusal,
@@ -66,27 +71,45 @@ export function CheckInFooterReasonLine({
   orderId: string
   onRetryUploads: () => void
 }) {
+  return (
+    <>
+      {uploadRefusal && <UploadRefusalLine uploadRefusal={uploadRefusal} orderId={orderId} onRetryUploads={onRetryUploads} />}
+      {reason && <ReasonLine reason={reason} />}
+    </>
+  )
+}
+
+function UploadRefusalLine({
+  uploadRefusal,
+  orderId,
+  onRetryUploads,
+}: {
+  uploadRefusal: UploadRefusal
+  orderId: string
+  onRetryUploads: () => void
+}) {
   const { t } = useTranslation('workshop')
-  if (uploadRefusal) {
-    return (
-      <>
-        <ReasonText>
-          {uploadRefusal === 401 ? t('checkIn.complete.uploadsRefused401') : t('checkIn.complete.uploadsRefused403')}
-        </ReasonText>
-        <CheckInRegistryButton
-          createAction={createRetryCheckInUploadsAction}
-          recordId={orderId}
-          enabled
-          onRun={onRetryUploads}
-          variant="outline"
-          showIcon={false}
-          className="min-h-11"
-          data-testid="check-in-footer-retry-uploads"
-        />
-      </>
-    )
-  }
-  if (!reason) return null
+  return (
+    <>
+      <ReasonText id={REFUSAL_ID}>
+        {uploadRefusal === 401 ? t('checkIn.complete.uploadsRefused401') : t('checkIn.complete.uploadsRefused403')}
+      </ReasonText>
+      <CheckInRegistryButton
+        createAction={createRetryCheckInUploadsAction}
+        recordId={orderId}
+        enabled
+        onRun={onRetryUploads}
+        variant="outline"
+        showIcon={false}
+        className="min-h-11"
+        data-testid="check-in-footer-retry-uploads"
+      />
+    </>
+  )
+}
+
+function ReasonLine({ reason }: { reason: CheckInFooterReason }) {
+  const { t } = useTranslation('workshop')
   const text = () => {
     if (reason.kind === 'offline') return t('checkIn.complete.offline')
     if (reason.kind === 'odometer') return t('checkIn.odometer.nextBlocked')
@@ -97,5 +120,5 @@ export function CheckInFooterReasonLine({
       fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
     })
   }
-  return <ReasonText>{text()}</ReasonText>
+  return <ReasonText id={REASON_ID}>{text()}</ReasonText>
 }

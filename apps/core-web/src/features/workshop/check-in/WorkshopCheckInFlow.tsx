@@ -37,7 +37,7 @@ import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasur
 import { CheckInReviewStep } from './CheckInReviewStep'
 import { createSignatureInk } from './signature-ink'
 import { checkInSignatureBasis } from './check-in-signature-basis'
-import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
+import { CheckInFooterReasonLine, checkInCompletionGate, checkInFooterDescription } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 import { withChecklistAnswers } from './check-in-checklist'
@@ -58,7 +58,7 @@ import type { DraftBasis, LocalCheckInDraft } from './check-in-draft-sync'
 import { useCheckInOffline, type CheckInHydrateConflict } from './useCheckInOffline'
 import { splitQueuedPhotos } from './check-in-queued-photos'
 import { useDropRefusedPhotoLinks } from './useDropRefusedPhotoLinks'
-import { createCheckInSendTurn } from './check-in-send'
+import { createCheckInSendTurn, isUnanswered } from './check-in-send'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useAuthSession } from '@/api/auth-session'
 
@@ -263,6 +263,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const [signedByName, setSignedByName] = useState('')
   const [acknowledged, setAcknowledged] = useState(false)
   const signatureInkRef = useRef(createSignatureInk())
+  const signatureUnansweredRef = useRef(false)
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -644,9 +645,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const handleNext = () =>
     attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
-  const askToSignAgain = () => {
+  const askToSignAgain = (message = t('checkIn.complete.changed')) => {
     signaturePadRef.current?.clear()
-    toast.error(t('checkIn.complete.changed'))
+    toast.error(message)
   }
 
   /** Someone else saved while the customer signed: loads their version, or every further try fails the same way. */
@@ -658,7 +659,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
     void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.inspection(orderId) })
     void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.media(orderId) })
-    askToSignAgain()
+    // Without an answer to the signature upload, the newer version may be the own one.
+    askToSignAgain(signatureUnansweredRef.current ? t('checkIn.complete.changedUnknown') : undefined)
+    signatureUnansweredRef.current = false
   }
 
   const handleComplete = async () => {
@@ -692,6 +695,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         orderId,
         revision,
         uploadMedia: uploadCheckInMedia.mutateAsync,
+      }).catch((error: unknown) => {
+        if (isUnanswered(error)) signatureUnansweredRef.current = true
+        throw error
       })
       if (!mediaId) {
         toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
@@ -699,6 +705,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       }
 
       // The upload moved the revision one up. Not the newest one: a colleague may have saved since, unseen by the signer.
+      signatureUnansweredRef.current = false
       sendTurn.noteRevision(revision)
       const signedRevision = revision + 1
 
@@ -900,7 +907,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
                   onComplete={() => void completion.start(handleComplete)}
                   disabled={completion.running || tyreMeasurementPending || reason !== null}
                   pending={completion.running}
-                  describedBy={reason || uploadRefusal ? 'check-in-footer-reason' : undefined}
+                  describedBy={checkInFooterDescription(reason, uploadRefusal)}
                 />
               )}
             </div>

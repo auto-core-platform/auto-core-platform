@@ -64,8 +64,9 @@ function createServer() {
       server.signatures += 1
       const id = `signature-${server.signatures}`
       server.change({ signature_media_id: id })
-      server.afterSignature()
+      const { afterSignature } = server
       server.afterSignature = () => {}
+      afterSignature()
       return json(201, { id, purpose: 'CHECK_IN_SIGNATURE' })
     }
     if (url.endsWith('/check-in/complete')) {
@@ -186,6 +187,20 @@ it('does not complete with a change that comes right after the signature was upl
   expect(server.record).toMatchObject({ status: 'COMPLETED', items_left: 'Kindersitz' })
 })
 
+it('blames nobody when only the answer to the own signature upload was lost', async () => {
+  await signOnReview()
+  server.afterSignature = () => { throw new TypeError('Failed to fetch') }
+  await complete()
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.errors.generic))
+  await complete()
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.complete.changedUnknown))
+  expect(toast.error).not.toHaveBeenCalledWith(text.complete.changed)
+
+  await sign()
+  await complete()
+  await waitFor(() => expect(server.completions).toEqual(['signature-2']))
+})
+
 it('completes with the same signature when the first try failed and nobody changed anything', async () => {
   server.completeFails = true
   await signOnReview()
@@ -251,6 +266,9 @@ describe('a signature that was uploaded before the check-in could be completed',
     }
 
     await needsNewSignature()
+    // The server still names the old signature on the changed check-in.
+    expect(server.record).toMatchObject({ signature_media_id: 'signature-1', items_left: 'Kindersitz, Regenschirm' })
+    expect(server.completions).toEqual([])
   })
 
   it('does not count after a reload when the page has asked to sign again', async () => {

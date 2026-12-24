@@ -112,13 +112,28 @@ test.describe('AUT-3918: photos and statements before the signature', () => {
   })
 
   test('WHEN an upload gives up THEN the summary says the photo is missing from the record', async ({ page }, testInfo) => {
-    await openCheckIn(page, (r) => r.fulfill(json({ message: 'boom' }, 500)))
+    let uploads = 0
+    let release = () => {}
+    const signed = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await openCheckIn(page, async (r) => {
+      uploads += 1
+      // The last of the three tries ends only after the customer has signed.
+      if (uploads === 3) await signed
+      await r.fulfill(json({ message: 'boom' }, 500))
+    })
     await capturePhoto(page)
     await page.getByTestId('check-in-next').click()
     await sign(page)
+    await expect(page.getByTestId('check-in-signature-error')).toHaveCount(0)
+    await expect.poll(() => uploads, { timeout: 15_000 }).toBe(3)
+    release()
 
-    // Two automatic retries (1 s, 4 s) come first.
     await expect(page.getByTestId('check-in-review-photo-state')).toHaveText(review.photoState.missing, { timeout: 15_000 })
+    // The summary says something else than what was signed.
+    await expect(page.getByTestId('check-in-signature-error')).toBeVisible()
+    await sign(page)
     await expect(page.getByTestId('check-in-complete')).toBeEnabled()
     await testInfo.attach('aut-3918-review-photo-missing-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
@@ -128,10 +143,9 @@ test.describe('AUT-3918: photos and statements before the signature', () => {
     await openCheckIn(page, (r, accept) => (signedIn ? accept(r) : r.fulfill(json({ message: 'Unauthorized' }, 401))))
     await capturePhoto(page)
     await page.getByTestId('check-in-next').click()
-    await sign(page)
 
-    const reason = page.getByTestId('check-in-footer-reason')
-    await expect(reason).toHaveText(deWorkshop.checkIn.complete.uploadsRefused401)
+    // Before anybody signs: a photo that arrives later would drop the signature.
+    await expect(page.getByTestId('check-in-upload-refusal')).toHaveText(deWorkshop.checkIn.complete.uploadsRefused401)
     const retry = page.getByTestId('check-in-footer-retry-uploads')
     await expect(retry).toBeVisible()
     await testInfo.attach('check-in-uploads-stopped-sign-in-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -140,6 +154,8 @@ test.describe('AUT-3918: photos and statements before the signature', () => {
     await retry.click()
     await expect(page.getByTestId('check-in-review-photo-state')).toHaveCount(0)
     await expect(retry).toHaveCount(0)
+    await sign(page)
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
   })
 
   test('WHEN the photos cannot be loaded THEN the summary says so and completing is blocked', async ({ page }, testInfo) => {

@@ -3158,6 +3158,7 @@
     "complete": {
       "offline": "Offline: cannot complete check-in",
       "changed": "Someone else changed this check-in in the meantime. The changes were taken over. Please check the entries and have it signed again.",
+      "changedUnknown": "The check-in has a newer version by now. Please check the entries and have it signed again.",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
