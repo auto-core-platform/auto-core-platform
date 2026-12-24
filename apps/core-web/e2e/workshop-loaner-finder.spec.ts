@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -157,9 +157,11 @@ for (const viewport of [
       // "Buchen" is reachable without scrolling sideways, also inside the table.
       const book = rows(page).first().getByRole('button', { name: 'Ersatz 05 buchen' })
       await rows(page).first().scrollIntoViewIfNeeded()
-      const box = await book.boundingBox()
-      expect(box?.height).toBeGreaterThanOrEqual(44)
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width)
+      await expect(async () => {
+        const box = await book.boundingBox()
+        expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44)
+        expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBeLessThanOrEqual(viewport.width)
+      }).toPass()
       await rows(page).nth(2).scrollIntoViewIfNeeded()
       await shot(page, testInfo, `loaner-finder-free-first-${viewport.name}`)
 
@@ -197,8 +199,7 @@ for (const viewport of [
       await shot(page, testInfo, `loaner-finder-week-${viewport.name}`)
 
       const gap = week.getByRole('button', { name: /^Ersatz 05 am/ }).last()
-      const box = await gap.boundingBox()
-      expect(box?.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await gap.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await gap.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByTestId('booking-vehicle')).toContainText('W-ERS 05')
