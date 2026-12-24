@@ -19,10 +19,14 @@ export type DonutSlice = DonutGroup & {
   rest?: DonutGroup[]
 }
 
-/** The largest groups as slices of their own; the others are summed into one last slice named by `otherName`. */
+/**
+ * Up to six groups keep their order (a status diagram follows the server's). With more, the largest are slices of
+ * their own and the others are summed into one last slice named by `otherName`.
+ */
 export function buildDonutSlices(groups: DonutGroup[], otherName: (count: number) => string): DonutSlice[] {
-  const sorted = [...groups].sort((left, right) => right.value - left.value)
-  const own = sorted.length > MAX_SLICES ? sorted.slice(0, MAX_SLICES - 1) : sorted
+  const fits = groups.length <= MAX_SLICES
+  const sorted = fits ? groups : [...groups].sort((left, right) => right.value - left.value)
+  const own = fits ? sorted : sorted.slice(0, MAX_SLICES - 1)
   const slices: DonutSlice[] = own.map((group, index) => ({ ...group, color: SLICE_COLORS[index] }))
   const rest = sorted.slice(own.length)
   if (rest.length > 0) {

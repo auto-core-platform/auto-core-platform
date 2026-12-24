@@ -18,6 +18,10 @@ describe('donut slices (AUT-2864)', () => {
     expect(slices.some((slice) => slice.rest)).toBe(false)
   })
 
+  it('WHEN nothing has to be summed THEN the given order stays', () => {
+    expect(build(1, 14, 60, 2).map((slice) => slice.value)).toEqual([1, 14, 60, 2])
+  })
+
   it.each([1, 6, 7, 30])('WHEN there are %i values THEN no colour appears twice', (count) => {
     const colors = build(...Array.from({ length: count }, () => 1)).map((slice) => slice.color)
     expect(new Set(colors).size).toBe(colors.length)
