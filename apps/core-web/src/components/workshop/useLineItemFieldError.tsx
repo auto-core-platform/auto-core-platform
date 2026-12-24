@@ -1,6 +1,7 @@
 import {
   getRefusedLineValue,
   getTaskLineItemEdit,
+  setTaskLineItemError,
   useTaskLineItemError,
 } from '@/lib/task-line-item-errors'
 
@@ -9,6 +10,7 @@ export function useLineItemFieldError(taskId: string) {
   const serverError = useTaskLineItemError(taskId)
   const edited = getTaskLineItemEdit(taskId)
   return {
+    dismiss: () => setTaskLineItemError(taskId, null),
     fieldError: (id: string, field: string) =>
       serverError && edited?.id === id && edited.field === field ? serverError : null,
     /** What the user typed into a field whose save was refused; it stays in the field next to the reason. */

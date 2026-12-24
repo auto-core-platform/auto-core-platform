@@ -19,12 +19,14 @@ import {
 import { assertCanDeactivate } from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
+import { recordRoleChange } from './employee-productivity.js';
 import { EmployeeLeaveService } from './employee-leave.service.js';
 import {
   buildEmployeeUpdateData,
   handleEmployeeConflict,
   toDateOnly,
 } from './employee.helpers.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
 
@@ -61,7 +63,7 @@ export class EmployeeService {
     const [employees, total] = await Promise.all([
       this.prisma.employee.findMany({
         where,
-        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+        orderBy: withIdTieBreak([{ sort_order: 'asc' }, { name: 'asc' }]),
         skip,
         take: limit,
       }),
@@ -207,6 +209,8 @@ export class EmployeeService {
         ? true
         : undefined;
 
+    const roleChange = await this.roleChangeFor(tenantId, existing, dto);
+
     try {
       const updateData = buildEmployeeUpdateData(dto);
       let saved: Awaited<ReturnType<typeof this.saveEmployeeUpdate>>;
@@ -230,6 +234,7 @@ export class EmployeeService {
             tenantId,
             updateData,
             dto,
+            roleChange,
             transaction,
           );
           return { employeeResult, postCommit };
@@ -237,7 +242,13 @@ export class EmployeeService {
         saved = result.employeeResult;
         afterCommit = result.postCommit;
       } else {
-        saved = await this.saveEmployeeUpdate(id, tenantId, updateData, dto);
+        saved = await this.saveEmployeeUpdate(
+          id,
+          tenantId,
+          updateData,
+          dto,
+          roleChange,
+        );
       }
 
       if (afterCommit) {
@@ -264,6 +275,7 @@ export class EmployeeService {
     tenantId: string,
     updateData: Prisma.EmployeeUncheckedUpdateManyInput,
     dto: UpdateEmployeeDto,
+    roleChange?: Parameters<typeof recordRoleChange>[2],
     existingTx?: Prisma.TransactionClient,
   ): Promise<{
     employee: Employee;
@@ -274,7 +286,8 @@ export class EmployeeService {
     if (
       annualLeaveMinutes === undefined &&
       reassignOpenOrdersTo === undefined &&
-      !restoreOrderIds?.length
+      !restoreOrderIds?.length &&
+      !roleChange
     ) {
       return {
         employee: await this.updateEmployee(
@@ -315,6 +328,13 @@ export class EmployeeService {
         reassignedOrderIds?: string[];
         restoredOrderCount?: number;
       } = { employee: updated };
+      if (roleChange) {
+        await recordRoleChange(
+          transaction,
+          { tenantId, employeeId: id },
+          roleChange,
+        );
+      }
       if (reassignOpenOrdersTo !== undefined) {
         const siteIds = await this.listTenantSiteIds(tenantId, transaction);
         const where = {
@@ -384,6 +404,20 @@ export class EmployeeService {
       select: { id: true },
     });
     return sites.map((site) => site.id);
+  }
+
+  /** Set only when the role really changes: it then applies from today (AUT-3943). */
+  private async roleChangeFor(
+    tenantId: string,
+    existing: Employee,
+    dto: UpdateEmployeeDto,
+  ) {
+    if (!dto.role || dto.role === existing.role) return undefined;
+    return {
+      from: existing.role,
+      to: dto.role,
+      today: await this.leaveService.getCurrentLocalDate(tenantId),
+    };
   }
 
   /** Restoring orders is only the undo of a deactivation: the employee is inactive and becomes active now. */
@@ -459,6 +493,7 @@ export class EmployeeService {
   ): void {
     const includesHrFields =
       dto.hiredOn !== undefined ||
+      ('leaveServiceFrom' in dto && dto.leaveServiceFrom !== undefined) ||
       dto.annualLeaveMinutes !== undefined ||
       ('annualLeaveDays' in dto && dto.annualLeaveDays !== undefined);
     if (!includesHrFields) {

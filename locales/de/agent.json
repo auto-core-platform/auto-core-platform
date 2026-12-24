@@ -3,6 +3,13 @@
     "description": "Agentenüberwachung aktiv: Vorgeschlagene Aktionen erfordern eine Genehmigung vor der Ausführung. Aktionen der Stufe „Nur manuell“ müssen manuell durchgeführt werden.",
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
+  "summary": {
+    "waiting_one": "{{count}} Eintrag wartet auf Entscheidung",
+    "waiting_other": "{{count}} Einträge warten auf Entscheidung",
+    "none": "Keine offenen Einträge",
+    "expiresToday_one": "{{count}} läuft heute ab",
+    "expiresToday_other": "{{count}} laufen heute ab"
+  },
   "header": {
     "title": "Agentenüberwachung"
   },
@@ -35,7 +42,14 @@
       "AGENT_PROPOSAL_ORDER_INVOICED": "Auftrag schon abgerechnet – Position per Nachtrag erfassen",
       "AGENT_PROPOSAL_ORDER_CANCELLED": "Auftrag ist storniert – Vorschlag ablehnen",
       "AGENT_PROPOSAL_ORDER_LOCKED": "Lageraufbereitung abgeschlossen – Vorschlag ablehnen",
-      "AGENT_PROPOSAL_TARGET_CHANGED": "Aufgabe oder Auftrag fehlt – Vorschlag ablehnen"
+      "AGENT_PROPOSAL_TARGET_CHANGED": "Aufgabe oder Auftrag fehlt – Vorschlag ablehnen",
+      "AGENT_PROPOSAL_CUSTOMER_CHANGED": "Kundendaten inzwischen geändert – neu vorschlagen lassen",
+      "AGENT_PROPOSAL_DATA_CHANGED": "Daten inzwischen geändert – neu vorschlagen lassen",
+      "AGENT_PROPOSAL_EMAIL_TAKEN": "E-Mail oder UID vergeben – Bestandskunden ändern",
+      "AGENT_PROPOSAL_VEHICLE_EXISTS": "Fahrzeug existiert bereits – vorhandenes verwenden",
+      "AGENT_PROPOSAL_ACTION_UNAVAILABLE": "Aktion nicht ausführbar – manuell erledigen",
+      "AGENT_PROPOSAL_PAYLOAD_INVALID": "Ungültige Daten – manuell erfassen",
+      "unknown": "Grund unbekannt – manuell prüfen (Ref. {{ref}})"
     },
     "orderNumberMissing": "Auftrags-Nr. nicht gesetzt",
     "customer": "Kunde",
@@ -68,7 +82,18 @@
     "approving": "Wird genehmigt...",
     "reject": "Ablehnen",
     "rejecting": "Wird abgelehnt...",
-    "doManually": "Manuell durchführen",
+    "complete": "Als erledigt markieren",
+    "completeProposalAction": "Vorschlag als erledigt markieren",
+    "completeSuccess": "Als erledigt markiert",
+    "completeError": "Konnte nicht als erledigt markiert werden",
+    "completedBy": "Manuell erledigt von {{name}} am {{date}}",
+    "manualTarget": {
+      "invoice": "Zur Rechnung",
+      "order": "Zum Auftrag",
+      "salesOrder": "Zum Verkaufsauftrag",
+      "vehicle": "Zum Fahrzeug",
+      "customer": "Zum Kunden"
+    },
     "humanOnlyNotice": "Diese Aktion ist als „Nur manuell“ eingestuft und kann nicht automatisiert ausgeführt werden. Bitte führen Sie diesen Vorgang manuell durch.",
     "emptyState": "Keine Vorschläge in der Warteschlange",
     "emptyStateDesc": "Neue Agenten-Vorschläge erscheinen hier, sobald sie zur Freigabe eingereicht werden.",
@@ -78,12 +103,21 @@
     "triageLoadError": "Der Überwachungs-Posteingang konnte nicht geladen werden. Erneut versuchen oder Standortzugriff prüfen.",
     "proposalsLoadError": "Ausstehende Vorschlagsdetails konnten nicht geladen werden. Andere Posteingangseinträge werden weiter unten angezeigt.",
     "triagePageLoadError": "Die nächste Seite des Überwachungs-Posteingangs konnte nicht geladen werden.",
+    "impact": {
+      "sent": "KVA {{estimate}} wartet auf Kunden · neu {{next}} ({{delta}})",
+      "approved": "KVA {{estimate}} bestätigt · neu {{next}} ({{delta}})",
+      "overThreshold": "Überschreitung: Kunden informieren",
+      "duplicate": "Gleiche Position schon im Auftrag",
+      "newVersion": "Neue KVA-Version erstellen",
+      "notify": "Kunden informieren",
+      "followUp": "{{order}}: KVA anpassen"
+    },
     "openRecord": "Datensatz öffnen",
     "opensInNewTab": "öffnet in neuem Tab",
     "dueAt": "Fällig",
     "triageReason": {
-      "LOANER_RETURN_OVERDUE": "Leihfahrzeug-Rückgabe überfällig",
-      "LOANER_NOT_PICKED_UP": "Ersatzwagen nicht abgeholt",
+      "LOANER_RETURN_OVERDUE": "Rückgabe überfällig",
+      "LOANER_NOT_PICKED_UP": "Nicht abgeholt",
       "WORKSHOP_TASK_WAITING_CUSTOMER": "Werkstatt blockiert — Kunde wartet",
       "ESTIMATE_AWAITING_CUSTOMER_RESPONSE": "Kostenvoranschlag wartet auf Kundenantwort",
       "CUSTOMER_ESTIMATE_APPROVED": "Kunde hat den Kostenvoranschlag bestätigt",
@@ -105,7 +139,9 @@
       "approvedBy": "Bereits genehmigt von {{name}}",
       "reasonSuffix": " – Grund: {{reason}}",
       "expired": "Abgelaufen am {{date}}",
-      "failed": "Ausführung fehlgeschlagen"
+      "failed": "Ausführung fehlgeschlagen",
+      "completed": "Bereits manuell erledigt",
+      "completedBy": "Bereits manuell erledigt von {{name}}"
     },
     "targetUnknown": "Datensatz",
     "actionType": "Aktionstyp",
@@ -175,12 +211,42 @@
       "noticeText": "Text",
       "percent": "Rabatt",
       "reason": "Grund",
-      "becomes": "wird zu"
+      "becomes": "wird zu",
+      "customer": "Kunde",
+      "plate": "Kennzeichen",
+      "order": "Auftrag",
+      "loaner": "Ersatzwagen",
+      "none": "–",
+      "site": "Standort"
+    },
+    "openReservation": "Reservierung öffnen",
+    "openReturn": "Rückgabe öffnen",
+    "age": {
+      "overdue_one": "seit 1 Tag überfällig",
+      "overdue_other": "seit {{count}} Tagen überfällig",
+      "overdueToday": "seit heute überfällig",
+      "notPickedUp_one": "Abholung war vor 1 Tag",
+      "notPickedUp_other": "Abholung war vor {{count}} Tagen",
+      "notPickedUpToday": "Abholung war heute"
+    },
+    "seen": {
+      "action": "Hinweis als gesehen abhaken",
+      "button": "Gesehen",
+      "buttonFor": "Gesehen: {{hint}}",
+      "failed": "Hinweis konnte nicht abgehakt werden."
+    },
+    "warning": {
+      "title": "Warnung",
+      "approveAnyway": "Trotzdem übernehmen",
+      "confirmTitle": "Mit Warnung übernehmen?",
+      "cancel": "Abbrechen",
+      "skipped_one": "Mit Warnung übersprungen – einzeln prüfen:",
+      "skipped_other": "{{count}} mit Warnung übersprungen – einzeln prüfen:"
     }
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",
-    "description": "Sind Sie sicher, dass Sie diese vorgeschlagene Aktion ablehnen möchten? Der Agent wird diese Nutzlast nicht ausführen.",
+    "description": "Der Agent führt diesen Vorschlag nicht aus.",
     "reasonLabel": "Begründung (optional)",
     "reasonPlaceholder": "z.B. Preis zu niedrig, Kunde bereits informiert, manuelle Prüfung erforderlich...",
     "cancel": "Abbrechen",
@@ -193,14 +259,17 @@
       "tierLabel": "Stufe",
       "allTiers": "Alle Stufen",
       "agentPlaceholder": "Nach Agenten filtern...",
-      "actionOrTracePlaceholder": "Nach Aktion oder Trace-ID filtern...",
+      "actionOrTracePlaceholder": "Nach Trace-ID filtern...",
       "startDateLabel": "Von",
-      "endDateLabel": "Bis"
+      "endDateLabel": "Bis",
+      "actionLabel": "Aktion",
+      "allActions": "Alle Aktionen"
     },
     "columns": {
       "time": "Zeitpunkt",
       "agent": "Agent",
       "action": "Aktion",
+      "subject": "Bezug",
       "tier": "Stufe",
       "status": "Status",
       "approver": "Entschieden von",
@@ -246,17 +315,18 @@
     "infoAria": "Hinweis zum Schattenmodus anzeigen"
   },
   "traceDialog": {
-    "title": "Trace-Audit & Korrelation",
-    "description": "Übersicht aller Aktionen und ADR-0015-Audit-Einträge für Trace-ID:",
-    "actionHistory": "Aktionsprotokoll-Einträge",
-    "correlatedAudit": "Korrelierte System-Audit-Logs (ADR-0015)",
-    "noAudit": "Keine korrelierten ADR-0015-Audit-Einträge für diesen Trace gefunden.",
+    "title": "Vorgangsdetails",
+    "description": "Alle Aktionen und Änderungen dieses Vorgangs.",
+    "actionHistory": "Aktionsverlauf",
+    "correlatedAudit": "Änderungsprotokoll",
+    "noAudit": "Keine Änderungen protokolliert.",
     "close": "Schließen",
     "agentLabel": "Agent",
     "onBehalfOf": "Im Auftrag von",
     "time": "Zeit",
     "user": "Benutzer",
-    "systemActor": "System / Agent"
+    "systemActor": "System / Agent",
+    "record": "Datensatz"
   },
   "common": {
     "unknownUser": "Unbekannter Benutzer",
@@ -264,6 +334,11 @@
     "error": "Beim Laden der Daten ist ein Fehler aufgetreten.",
     "refresh": "Aktualisieren",
     "retry": "Erneut versuchen"
+  },
+  "duplicateHint": {
+    "phone": "Telefonnummer gibt es schon bei {{initials}}",
+    "vat_id": "UID gibt es schon bei {{initials}}",
+    "open": "Diesen Kunden öffnen"
   },
   "changePreview": {
     "ops": {
@@ -304,7 +379,15 @@
       "national_code": "Nationalcode"
     },
     "warnings": {
-      "mileage_decrease": "Kilometerstand ist niedriger als der aktuell erfasste Wert"
+      "mileage_decrease": "Kilometerstand ist niedriger als der aktuell erfasste Wert",
+      "vin_check": "FIN-Prüfziffer stimmt nicht",
+      "duplicate_plate": "Anderes Fahrzeug mit gleichem Kennzeichen",
+      "duplicate_owner_model": "Halter hat schon ein gleiches Fahrzeug",
+      "owner_gone": "Halter existiert nicht mehr – ohne Halter",
+      "address_incomplete": "Adresse unvollständig – für Aufträge nötig",
+      "duplicate_customer": "Mögliche Dublette: {{names}}",
+      "duplicate_customer_unnamed": "Mögliche Kunden-Dublette",
+      "other": "Weitere Warnung – Details prüfen"
     }
   },
   "actionTypes": {

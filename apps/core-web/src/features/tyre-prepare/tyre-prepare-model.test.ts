@@ -15,6 +15,8 @@ function row(overrides: Partial<TyrePrepareItem>): TyrePrepareItem {
     season: 'WINTER',
     dotWarning: false,
     setSource: 'ORDER_LINK',
+    needsSetChoice: false,
+    setAssignable: true,
     prepared: false,
     ...overrides,
   }

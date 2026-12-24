@@ -50,6 +50,7 @@ import {
 import {
   readWorkerCsvBatchFromRanges,
   byteOffsetAfterPersistedRows,
+  readImportCsvFileSlices,
 } from './import-csv-stream.util.js';
 import { mergeTechnicalRetryBatch } from './import-technical-retry.js';
 import { deleteImportJobUpload } from './import-upload-delete.util.js';
@@ -369,6 +370,11 @@ export class ImportWorkerOrchestration {
             sourceSystem: job.source_system,
             mapping,
             options,
+            fileSlices: () =>
+              readImportCsvFileSlices(
+                (start, end) => fileStorage.readByteRange(upload, start, end),
+                job.file_sha256,
+              ),
             planBudget: {
               deadlineMs: chunkDeadlineMs,
               rowNoOffset: startOffset + 1,

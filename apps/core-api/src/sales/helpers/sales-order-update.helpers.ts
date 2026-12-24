@@ -24,6 +24,11 @@ import {
   assertCatalogItemsBelongToTenant,
   type TenantScopedPrisma,
 } from './sales-tenant-validation.helpers.js';
+import {
+  SALES_ORDER_CANCELLED_CODE,
+  SALES_ORDER_CANCELLED_MESSAGE,
+  SALES_ORDER_CLOSED_STATUSES,
+} from './sales-order-cancel.helpers.js';
 import { assertSalesOrderVersionCurrent } from './sales-order-stale.helpers.js';
 
 export const SALES_ORDER_NEXT_STATUS: Record<
@@ -35,6 +40,8 @@ export const SALES_ORDER_NEXT_STATUS: Record<
   [SalesOrderStatus.IN_PROGRESS]: [SalesOrderStatus.COMPLETED],
   [SalesOrderStatus.COMPLETED]: [SalesOrderStatus.INVOICED],
   [SalesOrderStatus.INVOICED]: [],
+  // Reached only through the cancel endpoint, which needs a reason and returns the picks.
+  [SalesOrderStatus.CANCELLED]: [],
 };
 
 export type SalesOrderItemCreateData = {
@@ -89,7 +96,14 @@ export function touchesSalesOrderContent(
   );
 }
 
-/** Once invoiced (or linked to an invoice), only notes may change: items, customer and vehicle are frozen. */
+function cancelledLockedConflict(): ConflictException {
+  return new ConflictException({
+    code: SALES_ORDER_CANCELLED_CODE,
+    message: SALES_ORDER_CANCELLED_MESSAGE,
+  });
+}
+
+/** Once cancelled, invoiced or linked to an invoice, only notes may change: items, customer and vehicle are frozen. */
 export function assertSalesOrderContentEditable(
   order: {
     status: SalesOrderStatus;
@@ -103,8 +117,11 @@ export function assertSalesOrderContentEditable(
     vehicle_id?: string;
   },
 ): void {
-  const locked = order.status === SalesOrderStatus.INVOICED || !!order.invoice;
-  if (locked && touchesSalesOrderContent(order, dto)) {
+  if (!touchesSalesOrderContent(order, dto)) return;
+  if (order.status === SalesOrderStatus.CANCELLED) {
+    throw cancelledLockedConflict();
+  }
+  if (order.status === SalesOrderStatus.INVOICED || !!order.invoice) {
     throw invoicedLockedConflict();
   }
 }
@@ -257,7 +274,7 @@ export async function prepareReplacementItems(
   replacementItems: UpdateSalesOrderItemDto[],
   taxPolicy: SalesOrderTaxPolicy,
   storedRates: ReadonlyMap<string, Prisma.Decimal> = new Map(),
-): Promise<{ items: SalesOrderItemCreateData[]; totalAmount: Prisma.Decimal }> {
+): Promise<{ items: SalesOrderItemCreateData[] }> {
   const catalogItemIds = replacementItems
     .map((item) => item.catalog_item_id)
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
@@ -276,7 +293,7 @@ export async function prepareReplacementItems(
     generatedId: !item.id,
   }));
 
-  return { items, totalAmount: sumSalesOrderItemTotals(items) };
+  return { items };
 }
 
 /** A line that is deleted or whose quantity drops, so AS-5c can release its picks. */
@@ -478,6 +495,22 @@ export async function reconcileSalesOrderItems(
   }
 }
 
+/** Names why a content write found no open order: it was cancelled or invoiced meanwhile. */
+async function closedOrderConflict(
+  tx: Prisma.TransactionClient,
+  id: string,
+  tenantId: string,
+  siteId: string,
+): Promise<ConflictException> {
+  const current = await tx.salesOrder.findFirst({
+    where: { id, tenant_id: tenantId, site_id: siteId },
+    select: { status: true },
+  });
+  return current?.status === SalesOrderStatus.CANCELLED
+    ? cancelledLockedConflict()
+    : invoicedLockedConflict();
+}
+
 export async function persistSalesOrderUpdate(
   tx: Prisma.TransactionClient,
   params: {
@@ -490,20 +523,18 @@ export async function persistSalesOrderUpdate(
     isRetargeting?: boolean;
     /** The update changes items, customer or vehicle: the write re-checks that no invoice exists. */
     touchesContent?: boolean;
-    /** Version the client loaded: the write only matches that version (409 otherwise, nothing changes). */
-    expectedUpdatedAt?: string;
   },
 ): Promise<void> {
   // Re-checked on the row itself: an invoice created after the pre-check must not see its order change.
   const notInvoiced: Prisma.SalesOrderWhereInput = params.touchesContent
-    ? { status: { not: SalesOrderStatus.INVOICED }, invoice: { is: null } }
+    ? {
+        status: { notIn: SALES_ORDER_CLOSED_STATUSES },
+        invoice: { is: null },
+      }
     : {};
   const statusChanging =
     params.nextStatus !== undefined &&
     params.nextStatus !== params.currentStatus;
-  const atVersion: Prisma.SalesOrderWhereInput = params.expectedUpdatedAt
-    ? { updatedAt: new Date(params.expectedUpdatedAt) }
-    : {};
 
   if (statusChanging) {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.salesOrder), {
@@ -514,7 +545,6 @@ export async function persistSalesOrderUpdate(
       extraData: params.fieldData,
       extraWhere: {
         ...notInvoiced,
-        ...atVersion,
         ...(params.currentSiteId ? { site_id: params.currentSiteId } : {}),
       },
       conflictMessage:
@@ -527,7 +557,6 @@ export async function persistSalesOrderUpdate(
     id: params.id,
     tenant_id: params.tenantId,
     ...notInvoiced,
-    ...atVersion,
   };
   if (params.isRetargeting) {
     whereClause.status = SalesOrderStatus.DRAFT;
@@ -542,23 +571,92 @@ export async function persistSalesOrderUpdate(
   });
 
   if (updateResult.count === 0) {
-    await assertSalesOrderVersionCurrent(
-      tx,
-      {
-        tenantId: params.tenantId,
-        id: params.id,
-        siteId: params.currentSiteId,
-      },
-      params.expectedUpdatedAt,
-    );
     if (params.isRetargeting) {
       throw new ConflictException(
         'Sales order state or site changed concurrently. Please refresh.',
       );
     }
-    if (params.touchesContent) throw invoicedLockedConflict();
+    if (params.touchesContent) {
+      throw await closedOrderConflict(
+        tx,
+        params.id,
+        params.tenantId,
+        assertPersistedSiteId(
+          params.currentSiteId,
+          'Sales order site ownership is required',
+        ),
+      );
+    }
     throw new NotFoundException('Sales order not found');
   }
+}
+
+/**
+ * Locks the order row until the transaction ends (a touch of `updatedAt`, no raw SQL) and reads it
+ * fresh, so concurrent updates of one order queue up and are checked against the committed row.
+ */
+export async function lockSalesOrderForUpdate(
+  tx: Prisma.TransactionClient,
+  params: {
+    id: string;
+    tenantId: string;
+    /** Site the request was checked against; a retarget committed since then is a conflict. */
+    siteId: string;
+    authorizedSiteIds: string[];
+    /** Version the client loaded: only that version is locked (409 otherwise, nothing changes). */
+    expectedUpdatedAt?: string;
+  },
+) {
+  // The touch moves `updatedAt`, so the loaded version is compared here and by no later write.
+  const locked = await tx.salesOrder.updateMany({
+    where: {
+      id: params.id,
+      tenant_id: params.tenantId,
+      ...(params.expectedUpdatedAt
+        ? { updatedAt: new Date(params.expectedUpdatedAt) }
+        : {}),
+    },
+    data: { updatedAt: new Date() },
+  });
+  if (locked.count === 0) {
+    await assertSalesOrderVersionCurrent(tx, params, params.expectedUpdatedAt);
+  }
+  const order = await tx.salesOrder.findFirst({
+    where: {
+      id: params.id,
+      tenant_id: params.tenantId,
+      site_id: { in: params.authorizedSiteIds },
+    },
+    select: {
+      status: true,
+      site_id: true,
+      customer_id: true,
+      vehicle_id: true,
+      invoice: { select: { id: true } },
+    },
+  });
+  if (!order) throw new NotFoundException('Sales order not found');
+  if (order.site_id !== params.siteId) {
+    throw new ConflictException(
+      'Sales order site changed concurrently. Please refresh.',
+    );
+  }
+  return order;
+}
+
+/** Sets `total_amount` to the sum of the stored lines. Only for updates that change lines. */
+export async function writeSalesOrderTotalFromLines(
+  tx: Prisma.TransactionClient,
+  params: { id: string; tenantId: string },
+): Promise<void> {
+  const { _sum } = await tx.salesOrderItem.aggregate({
+    where: { sales_order_id: params.id, tenant_id: params.tenantId },
+    _sum: { total: true },
+  });
+  await tx.salesOrder.updateMany({
+    where: { id: params.id, tenant_id: params.tenantId },
+    data: { total_amount: _sum.total ?? new Prisma.Decimal(0) },
+  });
 }
 
 /** Orders the stored lines like the request so clients can map ids back to rows. */

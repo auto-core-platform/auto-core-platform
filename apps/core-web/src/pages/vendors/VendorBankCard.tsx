@@ -9,18 +9,26 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatDateTime } from '@/lib/format/display'
+import { reportInvalidDateField } from '@/components/ui/date-field'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { formatDate, formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
 import {
+  isConfirmationComplete,
+  needsIbanConfirmation,
   toBankDraft,
   toBankPayload,
   validateVendorBankChanges,
   vendorBankErrorsFromIssues,
+  type VendorBankConfirmation,
   type VendorBankErrors,
   type VendorBankField,
 } from './vendor-bank'
+import { VendorBankConfirmationFields } from './VendorBankConfirmationFields'
+
+const NO_CONFIRMATION: VendorBankConfirmation = { contactName: '', confirmedOn: '' }
 
 function BankHistory({ vendorId }: { vendorId: string }) {
   const { t } = useTranslation('finance')
@@ -34,6 +42,14 @@ function BankHistory({ vendorId }: { vendorId: string }) {
         from: change.oldValue ?? t('vendors.detail.bank.empty'),
         to: change.newValue ?? t('vendors.detail.bank.empty'),
       })}
+      {change.confirmation ? (
+        <span className='block'>
+          {t('vendors.detail.bank.confirmedBy', {
+            name: change.confirmation.contactName,
+            date: formatDate(change.confirmation.confirmedOn),
+          })}
+        </span>
+      ) : null}
     </li>
   )
   let body
@@ -57,13 +73,22 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
   const conflicts = useVendorConflict(vendor.id)
   const [errors, setErrors] = useState<VendorBankErrors>({})
 
+  const [confirmation, setConfirmation] = useState(NO_CONFIRMATION)
+  const needsConfirmation = canEdit && needsIbanConfirmation(base.iban, draft.iban)
+  const blockedReason =
+    needsConfirmation && !isConfirmationComplete(confirmation)
+      ? t('vendors.detail.bank.confirmMissing', { ns: 'finance' })
+      : null
+
   const setField = (field: VendorBankField, value: string) => {
     setErrors((previous) => ({ ...previous, [field]: undefined }))
     setDraftField(field, value)
   }
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    // A half-typed date keeps the previous value: show it at the field instead of sending that.
+    if (blockedReason || reportInvalidDateField(event.currentTarget)) return
     const changes = diffVendorFields(toBankPayload(draft), toBankPayload(base))
     const found = validateVendorBankChanges(changes.data)
     if (Object.keys(found).length > 0) {
@@ -76,8 +101,13 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
       return
     }
     try {
-      const saved = await updateVendor.mutateAsync({ id: vendor.id, data: { ...changes.data, expected: changes.expected } })
+      const saved = await updateVendor.mutateAsync({ id: vendor.id, data: {
+        ...changes.data,
+        expected: changes.expected,
+        bankConfirmation: needsConfirmation ? confirmation : undefined,
+      } })
       reset(toBankDraft(saved as Vendor))
+      setConfirmation(NO_CONFIRMATION)
       toast.success(t('vendors.detail.bank.saved', { ns: 'finance' }))
     } catch (error: unknown) {
       if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return
@@ -136,10 +166,21 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
               hint={t('vendors.detail.conflict.resaveHint', { ns: 'finance' })}
             />
           )}
-          {canEdit && (
-            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-              {t('vendors.detail.bank.save', { ns: 'finance' })}
-            </Button>
+          {needsConfirmation && <VendorBankConfirmationFields value={confirmation} onChange={setConfirmation} />}
+          {canEdit ? (
+            <div className='grid gap-1'>
+              <Button
+                type='submit'
+                className='max-sm:min-h-11'
+                disabled={updateVendor.isPending || Boolean(blockedReason)}
+                aria-describedby={disabledReasonDescribedBy('vendor-bank-reason', blockedReason)}
+              >
+                {t('vendors.detail.bank.save', { ns: 'finance' })}
+              </Button>
+              <DisabledReason id='vendor-bank-reason' reason={blockedReason} />
+            </div>
+          ) : (
+            <p className='text-sm text-muted-foreground'>{t('vendors.detail.bank.readOnlyHint', { ns: 'finance' })}</p>
           )}
         </form>
         <BankHistory vendorId={vendor.id} />

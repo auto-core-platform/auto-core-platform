@@ -53,6 +53,17 @@ function ensureRetryAfterHeader(
   response.setHeader('Retry-After', String(seconds));
 }
 
+const PRISMA_CLIENT_ERRORS = [
+  Prisma.PrismaClientValidationError,
+  Prisma.PrismaClientUnknownRequestError,
+  Prisma.PrismaClientInitializationError,
+  Prisma.PrismaClientRustPanicError,
+];
+
+function isPrismaClientError(exception: Error): boolean {
+  return PRISMA_CLIENT_ERRORS.some((type) => exception instanceof type);
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null;
 }
@@ -536,8 +547,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     };
     this.logger.error(JSON.stringify(logPayload), exception.stack);
 
+    // Prisma texts quote the query with its arguments (tenant id), so no environment returns them.
     const message =
-      process.env.NODE_ENV === 'production'
+      process.env.NODE_ENV === 'production' || isPrismaClientError(exception)
         ? this.serverErrorMessage(context.requestId)
         : exception.message;
     return {

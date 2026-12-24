@@ -73,8 +73,8 @@ const goodMeasurement: NonNullable<TyreSet['latestMeasurement']> = {
 }
 
 function renderTag(tyreSet: TyreSet, siteName?: string) {
-  const { container } = render(<TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} />)
-  const tag = container.querySelector('.tyre-set-print-label')
+  render(<TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} />)
+  const tag = document.querySelector('.tyre-set-print-label')
   if (!(tag instanceof HTMLElement)) throw new Error('print tag not rendered')
   return within(tag)
 }
@@ -96,8 +96,8 @@ describe('TyreSetPrintTag (AUT-1121)', () => {
   })
 
   it('prints the set number as text next to the label and adds no second QR code', () => {
-    const { container } = render(<TyreSetPrintTag tyreSet={baseSet} />)
-    const tag = container.querySelector('.tyre-set-print-label') as HTMLElement
+    render(<TyreSetPrintTag tyreSet={baseSet} />)
+    const tag = document.querySelector('.tyre-set-print-label') as HTMLElement
     expect(within(tag).getByText('Nr.: TS-000042')).toBeInTheDocument()
     expect(tag.querySelector('svg, canvas, img')).toBeNull()
   })
@@ -156,19 +156,24 @@ describe('TyreSetPrintTag (AUT-1121)', () => {
     expect(tag.queryByText(/^Eingelagert am:/)).not.toBeInTheDocument()
   })
 
-  it('declares an A6 page without browser margins for print', () => {
-    const { container } = render(<TyreSetPrintTag tyreSet={baseSet} />)
-    const style = container.querySelector('style')
+  it('declares a 105 x 148 mm page without browser margins for print', () => {
+    render(<TyreSetPrintTag tyreSet={baseSet} />)
+    const style = document.querySelector('.tyre-set-print-tag style')
 
-    expect(style?.textContent).toContain('@page')
-    expect(style?.textContent).toContain('size: A6')
-    expect(style?.textContent).toContain('margin: 0')
+    expect(style?.textContent).toContain('@page { size: 105mm 148mm; margin: 0; }')
+  })
+
+  it('renders the tag directly under body so the app shell cannot shift it', () => {
+    const { container } = render(<TyreSetPrintTag tyreSet={baseSet} />)
+
+    expect(container).toBeEmptyDOMElement()
+    expect(document.querySelector('.tyre-set-print-tag')?.parentElement).toBe(document.body)
   })
 })
 describe('TyreSetPrintTag per wheel (AUT-2109)', () => {
   function labels(tyreSet: TyreSet) {
-    const { container } = render(<TyreSetPrintTag tyreSet={tyreSet} qrEnabled />)
-    return [...container.querySelectorAll<HTMLElement>('.tyre-set-print-label')]
+    render(<TyreSetPrintTag tyreSet={tyreSet} qrEnabled />)
+    return [...document.querySelectorAll<HTMLElement>('.tyre-set-print-label')]
   }
 
   it('prints four labels with VL/VR/HL/HR, dimension, set number and rack on each', () => {
@@ -209,25 +214,24 @@ describe('TyreSetPrintTag QR (AUT-1136)', () => {
   const SET_ID = '3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
 
   function renderQrTag(qrEnabled: boolean) {
-    const { container } = render(<TyreSetPrintTag tyreSet={{ ...baseSet, id: SET_ID }} qrEnabled={qrEnabled} />)
-    return container
+    render(<TyreSetPrintTag tyreSet={{ ...baseSet, id: SET_ID }} qrEnabled={qrEnabled} />)
+    return document.body
   }
 
-  it('prints a QR that decodes to the set URL and the 8-character code, on an A6 page', async () => {
+  it('prints a QR that decodes to the set URL and the 8-character code', async () => {
     const container = renderQrTag(true)
 
     const svg = container.querySelector('svg[data-qr-url]')
     if (!svg) throw new Error('QR not rendered')
     const decoded = await decodeRenderedQr(svg)
     expect(decoded).toBe(`${window.location.origin}/workshop/tyre-storage/${SET_ID}`)
-    expect(within(container as HTMLElement).getAllByTestId('tyre-label-code')[0]).toHaveTextContent('3F2A9C1E')
-    expect(container.querySelector('style')?.textContent).toMatch(/@page\s*\{\s*size:\s*A6/)
+    expect(within(container).getAllByTestId('tyre-label-code')[0]).toHaveTextContent('3F2A9C1E')
   })
 
   it('shows neither QR nor code with the flag off', () => {
     const container = renderQrTag(false)
 
     expect(container.querySelector('svg')).toBeNull()
-    expect(within(container as HTMLElement).queryByTestId('tyre-label-code')).not.toBeInTheDocument()
+    expect(within(container).queryByTestId('tyre-label-code')).not.toBeInTheDocument()
   })
 })

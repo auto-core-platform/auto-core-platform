@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { getErrorMessage, normalizeApiError } from '@/api/api-error'
 import { useCreateStockTransfer, type CreateStockTransferPayload, type StockTransfer } from '@/api/stock-transfers'
 import type { StockTransferCreateDraft } from './useStockTransferCreateForm'
 import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
@@ -42,13 +43,13 @@ function buildPendingTransfer(localId: string, payload: StockTransferCreateReque
   }
 }
 
-/** Transfer create stays server-confirmed behind a pending list row (ADR-0036 R1). */
-export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataUpdatedAt: number) {
+/** The one way both entries (list and article page) send a request, confirm it and word its failure. */
+export function useStockTransferSubmit() {
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const createTransfer = useCreateStockTransfer()
-  const pending = useListPendingCreate<StockTransferCreateRequest, StockTransfer>({
-    create: (request) =>
+  return {
+    create: (request: StockTransferCreateRequest) =>
       createTransfer.mutateAsync({
         fromSiteId: request.fromSiteId,
         toSiteId: request.toSiteId,
@@ -57,18 +58,26 @@ export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataU
         neededBy: request.neededBy,
         workshopOrderId: request.workshopOrderId,
       }),
-    buildRow: buildPendingTransfer,
-    serverRows,
-    dataUpdatedAt,
-    describeError: (error) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('stockTransfers.create.createUnconfirmed'),
-        failed: t('stockTransfers.create.failed'),
-      }),
-    onCreated: (created) => {
+    describeError: (error: unknown) => {
+      const failed = t('stockTransfers.create.failed')
+      // A domain code names what to correct, e.g. a needed-by date in the past.
+      if (normalizeApiError(error)?.code) return getErrorMessage(error, failed)
+      return describePendingCreateError(error, { unconfirmed: t('stockTransfers.create.createUnconfirmed'), failed })
+    },
+    onCreated: (created: { id: string }) => {
       toast.success(t('stockTransfers.create.success'))
       navigate(`/stock-transfers/${created.id}`)
     },
+  }
+}
+
+/** Transfer create stays server-confirmed behind a pending list row (ADR-0036 R1). */
+export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataUpdatedAt: number) {
+  const pending = useListPendingCreate<StockTransferCreateRequest, StockTransfer>({
+    ...useStockTransferSubmit(),
+    buildRow: buildPendingTransfer,
+    serverRows,
+    dataUpdatedAt,
   })
   return { ...pending, ...useReopenedCreate(pending.reopen) }
 }

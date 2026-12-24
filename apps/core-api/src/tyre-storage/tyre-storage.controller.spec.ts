@@ -8,6 +8,7 @@ import type { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
+import type { TyreSwapService } from './tyre-swap.service.js';
 
 describe('TyreStorageController mechanic access', () => {
   it.each([
@@ -43,6 +44,7 @@ describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {
     {} as unknown as TyreSetResolveService,
     {} as unknown as TyrePrepareService,
     {} as unknown as TyreSwapReminderService,
+    {} as unknown as TyreSwapService,
   );
 
   function requestWithLanguage(acceptLanguage?: string): Request {

@@ -1,6 +1,6 @@
 import { i18n } from '@/lib/i18n'
 import { PublicBookingError } from '@/api/public-online-booking'
-import { ONLINE_BOOKING_SLOT_TAKEN } from './booking-codes'
+import { ONLINE_BOOKING_DAY_FULL, ONLINE_BOOKING_SLOT_TAKEN } from './booking-codes'
 import type { BookingField, ValidatedField } from './booking-validation'
 
 /** Translated inline error per field. */
@@ -51,6 +51,11 @@ export function bookingErrorMessage(error: unknown): string {
   )
 }
 
-export function isSlotTaken(error: unknown): boolean {
-  return error instanceof PublicBookingError && error.status === 409 && error.code === ONLINE_BOOKING_SLOT_TAKEN
+/** Why the chosen slot can no longer be booked: the customer picks another one, everything else stays. */
+export type SlotConflict = 'taken' | 'dayFull'
+
+export function slotConflict(error: unknown): SlotConflict | null {
+  if (!(error instanceof PublicBookingError) || error.status !== 409) return null
+  if (error.code === ONLINE_BOOKING_SLOT_TAKEN) return 'taken'
+  return error.code === ONLINE_BOOKING_DAY_FULL ? 'dayFull' : null
 }

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { DE_COMMON } from './helpers/de-common';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 

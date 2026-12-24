@@ -24,7 +24,10 @@ import { SalesService } from './sales.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
-import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
+import {
+  invoiceNumberTableMocks,
+  UNRESTRICTED_SELLER,
+} from '../finance/legal-entity-finance-settings.spec.support.js';
 
 describe('SalesService', () => {
   let service: SalesService;
@@ -66,6 +69,21 @@ describe('SalesService', () => {
     },
   };
 
+  // The transaction client reads like the root client and writes to `tx`.
+  async function runTransaction(
+    callback: (client: unknown) => unknown,
+  ): Promise<unknown> {
+    return callback({
+      ...mockPrisma,
+      ...tx,
+      financeSettings: {
+        ...mockPrisma.financeSettings,
+        ...tx.financeSettings,
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'locked' }]),
+    });
+  }
+
   const mockPrisma = {
     invoice: {
       findFirst: jest.fn(),
@@ -75,7 +93,7 @@ describe('SalesService', () => {
       findFirst: jest.fn(),
     },
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+      findFirst: jest.fn().mockResolvedValue(UNRESTRICTED_SELLER),
     },
     site: {
       findFirst: jest.fn(),
@@ -88,9 +106,19 @@ describe('SalesService', () => {
     workshopTaskLineItem: {
       findMany: jest.fn(),
     },
-    $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) =>
-      callback(tx),
+    $transaction: jest.fn(
+      (callback: (client: unknown) => unknown): Promise<unknown> =>
+        runTransaction(callback),
     ),
+  };
+
+  /** The draft as read before and, under the row lock, inside the save transaction. */
+  const mockDraft = (draft: Record<string, unknown>) => {
+    mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+    tx.invoice.findFirst
+      .mockReset()
+      .mockResolvedValueOnce(draft)
+      .mockResolvedValue({ id: draft.id, items: [] });
   };
 
   beforeEach(async () => {
@@ -153,6 +181,8 @@ describe('SalesService', () => {
               supplyTo: new Date(),
             }),
             persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
+            lockCommitmentContext: jest.fn().mockResolvedValue({}),
+            lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],
@@ -369,7 +399,7 @@ describe('SalesService', () => {
     };
 
     beforeEach(() => {
-      mockPrisma.invoice.findFirst.mockResolvedValue({
+      mockDraft({
         id: 'inv-1',
         status: InvoiceStatus.DRAFT,
         global_discount_type: null,
@@ -531,7 +561,7 @@ describe('SalesService', () => {
   });
 
   it('Scenario 6: updateDraft keeps existing item discounts and includes them in totals', async () => {
-    mockPrisma.invoice.findFirst.mockResolvedValue({
+    mockDraft({
       id: 'inv-1',
       status: InvoiceStatus.DRAFT,
       global_discount_type: null,
@@ -552,7 +582,6 @@ describe('SalesService', () => {
       { id: 'wtl-1' },
     ]);
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
-    tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
 
     await service.updateDraft('inv-1', {
       customerId: 'cust-1',
@@ -588,7 +617,7 @@ describe('SalesService', () => {
   });
 
   it('updateDraft persists the supply date range on the draft', async () => {
-    mockPrisma.invoice.findFirst.mockResolvedValue({
+    mockDraft({
       id: 'inv-1',
       status: InvoiceStatus.DRAFT,
       global_discount_type: null,
@@ -599,7 +628,6 @@ describe('SalesService', () => {
     });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
-    tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
 
     await service.updateDraft('inv-1', {
       customerId: 'cust-1',
@@ -622,7 +650,7 @@ describe('SalesService', () => {
   });
 
   it('updateDraft stores a due date set by hand and marks it manual', async () => {
-    mockPrisma.invoice.findFirst.mockResolvedValue({
+    mockDraft({
       id: 'inv-1',
       status: InvoiceStatus.DRAFT,
       date: new Date('2026-12-14T12:00:00.000Z'),
@@ -634,7 +662,6 @@ describe('SalesService', () => {
     });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
-    tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
 
     await service.updateDraft('inv-1', {
       customerId: 'cust-1',
@@ -655,7 +682,7 @@ describe('SalesService', () => {
   });
 
   it('updateDraft rejects a due date before the invoice date with 422 and its own code', async () => {
-    mockPrisma.invoice.findFirst.mockResolvedValue({
+    mockDraft({
       id: 'inv-1',
       status: InvoiceStatus.DRAFT,
       date: new Date('2026-12-14T12:00:00.000Z'),
@@ -683,7 +710,7 @@ describe('SalesService', () => {
   });
 
   it('Scenario 6: updateDraft keeps existing global discount alongside line discounts', async () => {
-    mockPrisma.invoice.findFirst.mockResolvedValue({
+    mockDraft({
       id: 'inv-2',
       status: InvoiceStatus.DRAFT,
       global_discount_type: DiscountType.FLAT_AMOUNT,
@@ -704,7 +731,6 @@ describe('SalesService', () => {
       { id: 'wtl-1' },
     ]);
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
-    tx.invoice.findFirst.mockResolvedValue({ id: 'inv-2', items: [] });
 
     await service.updateDraft('inv-2', {
       customerId: 'cust-1',

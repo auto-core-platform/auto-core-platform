@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { getLoanerBookingCustomerLabel, type LoanerBooking, type LoanerVehicle } from '@/api/loaner-vehicles'
 import { formatDateTime } from '@/lib/format'
+import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatOverdueDuration } from './components/loaner-overdue'
 import { occupancyOf, sortOverdueFirst } from './loaner-fleet-occupancy'
 import { formatLoanerDailyRate } from './loaner-return-cost'
@@ -19,6 +20,16 @@ export type FleetRow = {
   overdueDays: number
   overdueLabel: string
   nextReservation: string
+  /** Search and sort values behind the shown texts. */
+  searchFields: string[]
+  statusLabel: string
+  dailyRateCents: number | null
+  returnDueAt: number | null
+}
+
+function fleetSearchFields({ displayName, vehicle }: LoanerVehicle, customerName: string): string[] {
+  const { make = '', model = '', plate } = vehicle ?? {}
+  return [displayName, make, model, `${make} ${model}`, plate ?? '', customerName]
 }
 
 export function fleetVehicleLabel(vehicle: LoanerVehicle) {
@@ -47,6 +58,7 @@ export function buildFleetRows(
 ): FleetRow[] {
   const mapped = fleet.map((vehicle) => {
     const { current, next, overdueDays } = occupancyOf(bookings, vehicle.id, now)
+    const customerName = current ? getLoanerBookingCustomerLabel(current) : ''
     return {
       id: vehicle.id,
       displayName: vehicle.displayName,
@@ -55,11 +67,15 @@ export function buildFleetRows(
       dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, '–'),
       active: vehicle.active,
       customerId: current?.customerId ?? '',
-      customerName: current ? getLoanerBookingCustomerLabel(current) : '',
+      customerName,
       returnDue: current ? formatDateTime(current.plannedTo) : '',
       overdueDays,
       overdueLabel: current && overdueDays > 0 ? formatOverdueDuration(t, current.plannedTo, now) : '',
       nextReservation: nextReservationLabel(next, t),
+      searchFields: fleetSearchFields(vehicle, customerName),
+      statusLabel: formatStatusLabel(vehicle.status),
+      dailyRateCents: vehicle.dailyRateCents ?? null,
+      returnDueAt: current ? Date.parse(current.plannedTo) : null,
     }
   })
   return sortOverdueFirst(mapped)

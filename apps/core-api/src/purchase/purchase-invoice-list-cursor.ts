@@ -49,7 +49,7 @@ export type PurchaseInvoiceListFilters = {
   vendorId?: string;
   status?: PurchaseInvoiceStatus;
   search?: string;
-  /** AUT-1531: `overdue` or `due_soon` narrows to posted bills by due date. */
+  /** Due filter of posted bills: `overdue`, `due_soon` (AUT-1531), `skonto` or `pay_week` (all three, AUT-2768). */
   due?: PurchaseInvoiceDueFilter;
 };
 

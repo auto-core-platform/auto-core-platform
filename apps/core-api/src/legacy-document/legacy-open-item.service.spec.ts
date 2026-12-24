@@ -102,20 +102,87 @@ describe('LegacyOpenItemService.exportCsv', () => {
   });
 });
 
-describe('LegacyOpenItemService.customerOverdueFlag', () => {
-  function build(count: number) {
-    const countMock = jest.fn(() => Promise.resolve(count));
+describe('LegacyOpenItemService.exportCsv sorted', () => {
+  it('reads the sort keys and each chunk inside the tenant and keeps the chosen order', async () => {
+    const rows = ['2020-02-01', '2020-01-01'].map((due, index) => ({
+      id: `id-${index}`,
+      doc_no: `RE-${index}`,
+      doc_date: new Date('2019-12-01T00:00:00.000Z'),
+      due_date: new Date(`${due}T00:00:00.000Z`),
+      instalment_due_date: null,
+      currency: 'EUR',
+      gross_total: new Prisma.Decimal(1),
+      remaining_amount: new Prisma.Decimal(1),
+      customer: null,
+      payload_json: {},
+    }));
+    const findMany = jest.fn((args: { where: { tenant_id?: string } }) =>
+      Promise.resolve(args.where.tenant_id === 't1' ? rows : []),
+    );
     const service = new LegacyOpenItemService(
-      { legacyDocument: { count: countMock } } as never,
+      { legacyDocument: { findMany } } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
     );
-    return { service, countMock };
+    const lines: string[] = [];
+    for await (const line of service.exportCsv({ sort: 'dueDate' }, 'de')) {
+      lines.push(line);
+    }
+    expect(lines.slice(1).map((line) => line.split(';')[2])).toEqual([
+      'RE-1',
+      'RE-0',
+    ]);
+    expect(findMany.mock.calls.map(([args]) => args.where.tenant_id)).toEqual([
+      't1',
+      't1',
+    ]);
+  });
+});
+
+describe('LegacyOpenItemService.customerOverdueFlag', () => {
+  type InvoiceArgs = {
+    where: {
+      tenant_id: string;
+      customer_id: string;
+      status: { in: string[] };
+      due_date: { lt: Date };
+    };
+  };
+
+  /** An open ACP invoice of 100.00, already past due as far as the query goes. */
+  const invoice = (paid = 0) => ({
+    total_gross: new Prisma.Decimal(100),
+    credit_notes: [],
+    payments:
+      paid > 0 ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }] : [],
+  });
+
+  function build(legacyCount: number, invoices: unknown[] = []) {
+    const countMock = jest.fn(() => Promise.resolve(legacyCount));
+    const findMany = jest.fn(() => Promise.resolve(invoices));
+    const findFirst = jest.fn(() =>
+      Promise.resolve({ payload_json: { balance_as_of: '2026-07-22' } }),
+    );
+    const service = new LegacyOpenItemService(
+      {
+        legacyDocument: { count: countMock, findFirst },
+        invoice: { findMany },
+      } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    return { service, countMock, findMany };
   }
+
+  const flag = (has_overdue: boolean, as_of: string | null = null) => ({
+    customer_id: 'c1',
+    has_overdue,
+    as_of,
+  });
 
   it('flags a customer with overdue legacy items without exposing amounts, scoped to the tenant', async () => {
     const { service, countMock } = build(2);
-    const result = await service.customerOverdueFlag('c1');
-    expect(result).toEqual({ customer_id: 'c1', has_overdue: true });
+    await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
+      flag(true, '2026-07-22'),
+    );
     const [args] = countMock.mock.calls[0] as unknown as [
       { where: { tenant_id: string; customer_id: string } },
     ];
@@ -123,11 +190,30 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     expect(args.where.customer_id).toBe('c1');
   });
 
-  it('does not flag a customer without overdue legacy items', async () => {
-    const { service } = build(0);
-    await expect(service.customerOverdueFlag('c1')).resolves.toEqual({
-      customer_id: 'c1',
-      has_overdue: false,
-    });
+  it('flags an overdue ACP invoice with yes/no only, read for the tenant and customer', async () => {
+    const { service, findMany } = build(0, [invoice()]);
+    await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
+      flag(true),
+    );
+    const [args] = findMany.mock.calls[0] as unknown as [InvoiceArgs];
+    expect(args.where.tenant_id).toBe('t1');
+    expect(args.where.customer_id).toBe('c1');
+    expect(args.where.status.in).not.toContain('DRAFT');
+    expect(args.where.status.in).not.toContain('CANCELLED');
+    expect(args.where.due_date.lt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('gives one yes when legacy items and ACP invoices are both overdue', async () => {
+    const { service } = build(1, [invoice()]);
+    await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
+      flag(true, '2026-07-22'),
+    );
+  });
+
+  it('does not flag a customer without overdue legacy items or with only settled invoices', async () => {
+    const { service } = build(0, [invoice(100)]);
+    await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
+      flag(false),
+    );
   });
 });

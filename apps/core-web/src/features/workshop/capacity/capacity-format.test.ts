@@ -16,19 +16,19 @@ describe('capacity-format', () => {
 
   it('describes the free-hours state of a cell', () => {
     expect(
-      describeCellHours({ capacityHours: 9.5, bookedHours: 6.5, freeHours: 3, isOverbooked: false }),
+      describeCellHours({ capacityHours: 9.5, bookedHours: 6.5, freeHours: 3, isOverbooked: false, overloadHours: 0 }),
     ).toBe(i18n.t('capacity.cell.free', { ns: 'workshop', hours: '3 h' }))
     expect(
-      describeCellHours({ capacityHours: 9.5, bookedHours: 9.5, freeHours: 0, isOverbooked: false }),
+      describeCellHours({ capacityHours: 9.5, bookedHours: 9.5, freeHours: 0, isOverbooked: false, overloadHours: 0 }),
     ).toBe(i18n.t('capacity.cell.fullyBooked', { ns: 'workshop' }))
     expect(
-      describeCellHours({ capacityHours: 9.5, bookedHours: 10, freeHours: 0, isOverbooked: true }),
+      describeCellHours({ capacityHours: 9.5, bookedHours: 8, freeHours: 1.5, isOverbooked: true, overloadHours: 0.5 }),
     ).toBe(i18n.t('capacity.cell.overbooked', { ns: 'workshop', hours: '0,5 h' }))
     expect(
-      describeCellHours({ capacityHours: 0, bookedHours: 0, freeHours: 0, isOverbooked: false }),
+      describeCellHours({ capacityHours: 0, bookedHours: 0, freeHours: 0, isOverbooked: false, overloadHours: 0 }),
     ).toBe(i18n.t('capacity.cell.closed', { ns: 'workshop' }))
     expect(
-      describeCellHours({ capacityHours: 0, bookedHours: 2, freeHours: 0, isOverbooked: true }, 2),
+      describeCellHours({ capacityHours: 0, bookedHours: 0, freeHours: 0, isOverbooked: true, overloadHours: 2 }, 2),
     ).toBe(i18n.t('capacity.cell.closedWithOrdersMany', { ns: 'workshop', count: 2 }))
   })
 

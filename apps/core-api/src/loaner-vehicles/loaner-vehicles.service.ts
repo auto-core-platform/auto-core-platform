@@ -44,6 +44,7 @@ import { fleetListHolderFilter } from './loaner-fleet-holder.js';
 import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
+  listLoanerBookingDamages,
   listLoanerVehicleDamages,
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
@@ -492,7 +493,12 @@ export class LoanerVehiclesService {
     const limit = filters.limit;
     const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.loanerBooking.findMany({
-      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
+      where: buildLoanerBookingListWhere(
+        tenantId,
+        siteId,
+        filters,
+        getLoanerNow(),
+      ),
       include: bookingListInclude(canReadCustomer),
       orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
       ...(limit ? { take: limit + 1 } : {}),
@@ -523,6 +529,16 @@ export class LoanerVehiclesService {
       bookingDetailInclude(canReadCustomer),
     );
     return mapLoanerBooking(row, canReadCustomer);
+  }
+
+  async getBookingDamages(id: string) {
+    this.authorization.assertReadAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    return listLoanerBookingDamages(this.prisma, tenantId, booking);
   }
 
   async createBooking(dto: CreateLoanerBookingDto) {
@@ -1440,6 +1456,7 @@ export class LoanerVehiclesService {
         createdAt: true,
         planned_from: true,
         planned_to: true,
+        loaner_vehicle_id: true,
         loaner_vehicle: { select: { site_id: true } },
       },
       orderBy: [{ planned_to: 'asc' }],
@@ -1454,7 +1471,7 @@ export class LoanerVehiclesService {
         reason: notPickedUp ? 'LOANER_NOT_PICKED_UP' : 'LOANER_RETURN_OVERDUE',
         created_at: row.createdAt,
         due_at: notPickedUp ? row.planned_from : row.planned_to,
-        record_link: '/workshop/loaner-vehicles',
+        record_link: `/workshop/loaner-vehicles?vehicle=${row.loaner_vehicle_id}`,
         allowed_action: 'OPEN_RECORD' as const,
       };
     });

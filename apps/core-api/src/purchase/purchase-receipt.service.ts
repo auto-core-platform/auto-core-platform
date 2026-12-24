@@ -46,6 +46,7 @@ import {
   IncomingReceiptItem,
   ValidatedAggregatedReceiptItem,
 } from './purchase-receipt.helpers.js';
+import { isLineQuantityCovered } from '../parts-requisition/parts-requisition.helpers.js';
 import {
   lockPurchaseOrderHeader,
   lockPurchaseOrderItems,
@@ -839,7 +840,7 @@ export class PurchaseReceiptService {
     return nextStatus;
   }
 
-  /** A line whose whole quantity is in the tote is "bereitgelegt", as after a pick (AUT-2760). */
+  /** A line whose whole quantity is in the tote or issued is "bereitgelegt", as after a pick (AUT-2760). */
   private async markLinesStaged(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -861,15 +862,13 @@ export class PurchaseReceiptService {
             detached_at: null,
             status: { not: PartsReservationStatus.CANCELLED },
           },
-          select: { quantity_staged: true },
+          select: { quantity_staged: true, quantity_consumed: true },
         },
       },
     });
     const coveredIds = lines
       .filter((line) =>
-        line.parts_reservations
-          .reduce((sum, r) => sum.add(r.quantity_staged), new Decimal(0))
-          .gte(line.quantity),
+        isLineQuantityCovered(line.quantity, line.parts_reservations),
       )
       .map((line) => line.id);
     if (coveredIds.length === 0) {
