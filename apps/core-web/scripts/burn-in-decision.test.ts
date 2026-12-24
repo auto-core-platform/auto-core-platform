@@ -85,7 +85,18 @@ describe('recorded pull requests', () => {
   })
 })
 
+describe('readLimit', () => {
+  it.each(['abc', '-1', '11', '2.5', ' '])('refuses %j', (value) => {
+    expect(() => readLimit({ BURN_IN_LIMIT: value })).toThrow('whole number from 0 to 10')
+  })
+})
+
 describe('toDecisionSummary', () => {
+  it('keeps a title with line breaks in one row', () => {
+    const summary = toDecisionSummary(decideBurnIn({ tests: [testWith(9, { title: 'a\r\nb\nc' })], base: baseWith() }))
+    expect(summary).toContain('| e2e/a.spec.ts › a b c (chromium) | 9/10 |')
+  })
+
   it('shows the counts on both sides and why', () => {
     const tests = [testWith(9, { title: 'a | b' }), testWith(2, { title: 'rare' })]
     const summary = toDecisionSummary(decideBurnIn({ tests, base: baseWith(testWith(1, { title: 'a | b' })) }))

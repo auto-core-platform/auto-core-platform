@@ -149,10 +149,11 @@ spec sets itself.
 - The code of the test is right and only the app is slow: say so in the PR.
 
 **Would it block?** (report only, `scripts/burn-in-decision.mjs`) When a test fails in at least 5 of its 10 runs, the job
-`UI Burn-in Comparison (advisory)` runs that test 10 times on the base commit: main as it was when the check started, without the
-PR. "Would block" means the test is new, or it fails there in fewer than 5 runs. Everything else is a warning: it fails on the
-base commit too, it fails less often, it did not finish its 10 runs, or the comparison broke. A renamed test counts as new. The
-answer is in the job summary and in `burn-in-decision.json` (artifact `ui-burn-in-decision`, which only exists after a comparison).
+`UI Burn-in Comparison (advisory)` runs that test 10 times on the base commit: the target branch of the PR (usually main) as it
+was when the check started, without the PR. "Would block" means the test is new, or it fails there in fewer than 5 runs.
+Everything else is a warning: it fails on the base commit too, it fails less often, it did not finish its 10 runs, or the
+comparison broke. A renamed test counts as new. The answer is in the job summary and in `burn-in-decision.json` (artifact
+`ui-burn-in-decision`, which only exists after a comparison).
 
 **API requests without a mock.** The summary also lists, per test, every `/api/` request that no mock answered. No backend runs in
 the UI tests, so the proxy answers 502, and a test that ends with `expect(errors).toEqual([])` passes or fails depending on when

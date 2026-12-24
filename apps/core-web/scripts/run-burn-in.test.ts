@@ -54,6 +54,11 @@ describe('toBurnInSummary', () => {
     expect(summary).not.toContain('works')
   })
 
+  it('keeps a title with line breaks in one row', () => {
+    const summary = toBurnInSummary({ errors: [], tests: [{ ...passed, title: 'a\nb', failures: 3, error: 'x' }] }, onlyA)
+    expect(summary).toContain('| e2e/a.spec.ts › a b (chromium) | 3/10 | x |')
+  })
+
   it('is incomplete when the time limit left tests without a run', () => {
     const notStarted = { ...passed, runs: 0 }
     const tests = [passed, { ...notStarted, title: 'second' }, { ...notStarted, title: 'third' }]

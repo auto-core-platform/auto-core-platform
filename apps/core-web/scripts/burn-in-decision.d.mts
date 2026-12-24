@@ -29,3 +29,4 @@ export declare function findCandidates(tests: readonly BurnInTest[], limit?: num
 export declare function decideBurnIn(input: { tests: readonly BurnInTest[]; base?: BurnInBase | null; limit?: number }): BurnInDecision
 export declare function toDecisionSummary(decision: BurnInDecision): string
 export declare function readLimit(env: Record<string, string | undefined>): number | undefined
+export declare function cell(text: string): string
