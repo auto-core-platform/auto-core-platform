@@ -19,6 +19,28 @@ describe('InlineEdit', () => {
     expect(screen.queryByText('Click to edit')).not.toBeInTheDocument()
   })
 
+  it('puts the caret behind the value when editing starts', async () => {
+    render(<InlineEdit value='12.5' ariaLabel='Length' onSave={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '12.5' }))
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Length' })
+
+    await waitFor(() => expect(input).toHaveFocus())
+    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4])
+  })
+
+  it('keeps a selection made before the caret is placed, so typing replaces the value', async () => {
+    render(<InlineEdit value='12.5' ariaLabel='Length' onSave={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '12.5' }))
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Length' })
+    input.focus()
+    input.select()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4])
+  })
+
   it('links the validation error to the input it describes', async () => {
     const onSave = vi.fn()
     render(
@@ -53,14 +75,14 @@ describe('InlineEdit', () => {
     fireEvent.change(input, { target: { value: 'Neu' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
-    expect(document.activeElement).not.toBe(document.body)
-    expect(document.activeElement?.tagName).toBe('BUTTON')
+    // Focus returns in an effect that can run after the editor is already gone.
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('BUTTON'))
 
     fireEvent.click(screen.getByRole('button'))
     screen.getByRole('textbox', { name: 'Note' }).focus()
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
-    expect(document.activeElement?.tagName).toBe('BUTTON')
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('BUTTON'))
   })
 
   // AUT-1747: a refused save used to be sent twice, because disabling the focused input blurred it while the first save ran.

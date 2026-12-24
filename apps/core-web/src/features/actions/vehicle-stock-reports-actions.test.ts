@@ -16,7 +16,7 @@ import {
 const t = ((key: string) => key) as unknown as TFunction<'vehicleStock'>
 
 function makeContext(): VehicleStockReportsActionContext {
-  return { navigate: vi.fn(), exportCsv: vi.fn(), changeTab: vi.fn(), setBucket: vi.fn(), changePage: vi.fn(), resetFilters: vi.fn() }
+  return { navigate: vi.fn(), exportCsv: vi.fn(), exportVatCorrections: vi.fn(), changeTab: vi.fn(), setBucket: vi.fn(), changePage: vi.fn(), resetFilters: vi.fn() }
 }
 
 const record = (over: Partial<VehicleStockReportsActionRecord> = {}): VehicleStockReportsActionRecord => ({
@@ -76,7 +76,7 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
     const actions = listVehicleStockReportsActions(t)
     // The margin tab needs vehicle_stock.cost.read (AUT-1714): SALES keeps every other action, not the margin tab.
     const salesActions = filterEntityActions(actions, accessForRole('SALES'), record({ page: 2 }))
-    expect(salesActions).toHaveLength(actions.length - 1)
+    expect(salesActions).toHaveLength(actions.length - 2)
     expect(salesActions.map((action) => action.id)).not.toContain(ENTITY_ACTION_IDS.vehicleStockReportsShowMargin)
     expect(filterEntityActions(actions, accessForRole('ADMIN'), record({ page: 2 }))).toHaveLength(actions.length)
     expect(

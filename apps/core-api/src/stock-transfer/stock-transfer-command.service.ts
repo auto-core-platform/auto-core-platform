@@ -1,3 +1,4 @@
+import type { StockTransferHistoryLine } from './stock-transfer-history.mapper.js';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import {
   Prisma,
@@ -19,6 +20,11 @@ import {
   replayStoredCommand,
   serializedCommandBody,
 } from './stock-transfer-command.util.js';
+
+export interface ReturnAnnouncement {
+  actorUserId: string;
+  lines: StockTransferHistoryLine[];
+}
 
 @Injectable()
 export class StockTransferCommandService {
@@ -80,6 +86,7 @@ export class StockTransferCommandService {
     action: StockTransferCommandAction,
     idempotencyKey: string,
     requestBody: unknown,
+    announcement?: ReturnAnnouncement,
   ): Promise<StockTransferWithSitesAndLines> {
     const transfer = await this.settleTransfer(
       tx,
@@ -101,6 +108,13 @@ export class StockTransferCommandService {
         response_body: serializedCommandBody(action, requestBody, {
           transfer: serialized,
         }),
+        ...(announcement
+          ? {
+              actor_user_id: announcement.actorUserId,
+              history_lines:
+                announcement.lines as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
       },
     });
     return transfer;

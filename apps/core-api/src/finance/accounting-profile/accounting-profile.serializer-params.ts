@@ -27,6 +27,8 @@ export type RzlSerializerParams = {
 export type MarginSchemeSerializerParams = {
   enabled: boolean;
   vatAccount: string | null;
+  /** Account for the trade-in line of a margin sale (AUT-4361). Absent until set. */
+  tradeInAccount?: string | null;
 };
 
 export type BmdSerializerParams = {
@@ -169,7 +171,21 @@ function parseMarginScheme(value: unknown): MarginSchemeSerializerParams {
       'serializerParams.marginScheme.vatAccount must be 1 to 9 digits',
     );
   }
-  return { enabled, vatAccount: vatAccount || null };
+  return {
+    enabled,
+    vatAccount: vatAccount || null,
+    ...parseMarginTradeInAccount(value.tradeInAccount),
+  };
+}
+
+function parseMarginTradeInAccount(
+  raw: unknown,
+): Pick<MarginSchemeSerializerParams, 'tradeInAccount'> {
+  const tradeInAccount = parseOptionalAccountDigitParam(
+    raw,
+    'serializerParams.marginScheme.tradeInAccount',
+  );
+  return tradeInAccount ? { tradeInAccount } : {};
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -444,10 +460,14 @@ export function serializeAccountingProfileSerializerParams(
     };
   }
   // Default-off margin settings are not written, so default profiles keep their stored JSON.
-  if (value.marginScheme?.enabled || value.marginScheme?.vatAccount) {
+  const margin = value.marginScheme;
+  if (margin?.enabled || margin?.vatAccount || margin?.tradeInAccount) {
     serialized.marginScheme = {
-      enabled: value.marginScheme.enabled,
-      vatAccount: value.marginScheme.vatAccount ?? null,
+      enabled: margin.enabled,
+      vatAccount: margin.vatAccount ?? null,
+      ...(margin.tradeInAccount
+        ? { tradeInAccount: margin.tradeInAccount }
+        : {}),
     };
   }
   return serialized;
@@ -533,6 +553,10 @@ export function mergeAccountingProfileSerializerParams(
         patchMargin?.vatAccount !== undefined
           ? patchMargin.vatAccount
           : (current.marginScheme?.vatAccount ?? null),
+      tradeInAccount:
+        patchMargin?.tradeInAccount !== undefined
+          ? patchMargin.tradeInAccount
+          : current.marginScheme?.tradeInAccount,
     };
   }
   return parseAccountingProfileSerializerParams(merged);

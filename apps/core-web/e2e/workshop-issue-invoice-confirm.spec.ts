@@ -40,6 +40,19 @@ interface CheckoutMockOptions {
   discountDelayMs?: number
 }
 
+/** Like the server, the mock keeps the line discounts it was sent. */
+function storeDiscounts(
+  items: Array<{ id: string }>,
+  body: { lineItems: Array<{ id: string; discountType: string | null; discountValue: number | null }> },
+) {
+  for (const update of body.lineItems) {
+    Object.assign(items.find((item) => item.id === update.id) ?? {}, {
+      line_discount_type: update.discountType,
+      line_discount_value: update.discountValue,
+    })
+  }
+}
+
 async function mockOrderAndInvoice(
   page: Page,
   issueRequests: string[],
@@ -82,6 +95,7 @@ async function mockOrderAndInvoice(
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/discounts`), async (route) => {
     options.discountRequests?.push(route.request().postDataJSON())
+    storeDiscounts(draft.items, route.request().postDataJSON())
     if (options.discountDelayMs) await new Promise((resolve) => setTimeout(resolve, options.discountDelayMs))
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
   })

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, History } from 'lucide-react'
+import { AlertTriangle, ChevronDown, History } from 'lucide-react'
 import {
   type BankImportAccount,
   type BankStatementImportItem,
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 export function shortIban(iban: string): string {
   return iban.length > 8 ? `${iban.slice(0, 4)}…${iban.slice(-4)}` : iban
@@ -56,9 +57,9 @@ function AccountRow({ account, onOpenHistory }: { account: BankImportAccount; on
   const { t } = useTranslation('finance')
   const last = account.last_import
   return (
-    <li className="py-3 first:pt-0 last:pb-0" data-testid="bank-import-account">
+    <li className="py-3 first:pt-0 last:pb-0 lg:py-1.5" data-testid="bank-import-account">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 text-sm">
+        <div className="min-w-0 text-sm lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
           <p className="font-medium">
             {t('bankReconciliation.imports.last')}: {shortIban(account.receiving_iban)}
           </p>
@@ -73,7 +74,7 @@ function AccountRow({ account, onOpenHistory }: { account: BankImportAccount; on
             })}
           </p>
         </div>
-        <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={onOpenHistory}>
+        <Button variant="outline" size="sm" className="min-h-11 lg:min-h-9" onClick={onOpenHistory}>
           <History className="mr-2 h-4 w-4" aria-hidden="true" />
           {t('bankReconciliation.imports.history')}
         </Button>
@@ -129,6 +130,11 @@ function ImportHistorySheet({ iban, onClose }: { iban: string | null; onClose: (
                     })}
                   </p>
                 ) : null}
+                {item.skipped_pending_count > 0 ? (
+                  <p className="text-muted-foreground">
+                    {t('bankReconciliation.imports.pending', { count: item.skipped_pending_count })}
+                  </p>
+                ) : null}
                 {item.warnings.map((warning) => (
                   <p key={`${warning.entry}-${warning.bankRef}`} className="text-xs text-warning">
                     {t('bankReconciliation.imports.warningFuture', {
@@ -164,13 +170,71 @@ function ImportHistorySheet({ iban, onClose }: { iban: string | null; onClose: (
   )
 }
 
-export function BankImportStatus() {
+/** The oldest "booked until" of all accounts: up to this day every account is covered. */
+function oldestBookedUntil(accounts: readonly BankImportAccount[]): string | null {
+  return accounts.flatMap((account) => account.booked_until ?? []).sort()[0] ?? null
+}
+
+/** One line for all accounts; the account rows open below it. */
+function CollapsedAccounts({ accounts, children }: { accounts: readonly BankImportAccount[]; children: ReactNode }) {
+  const { t } = useTranslation('finance')
+  const [open, setOpen] = useState(false)
+  const bookedUntil = oldestBookedUntil(accounts)
+  return (
+    <>
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center gap-2 text-left text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        data-action-exempt="ui-state"
+        data-testid="bank-import-summary"
+        aria-expanded={open}
+        aria-controls="bank-import-accounts"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="min-w-0 flex-1 truncate">
+          {bookedUntil
+            ? t('bankReconciliation.imports.summaryUntil', { date: formatIsoDateOnly(bookedUntil) })
+            : t('bankReconciliation.imports.noEntries')}
+          {' · '}
+          {t('bankReconciliation.imports.accountCount', { count: accounts.length })}
+        </span>
+        {accounts.some((account) => account.gaps.length > 0) ? (
+          <span className="flex shrink-0 items-center gap-1 font-medium text-destructive">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            {t('bankReconciliation.imports.gapShort')}
+          </span>
+        ) : null}
+        <ChevronDown className={cn('h-4 w-4 shrink-0', open && 'rotate-180')} aria-hidden="true" />
+      </button>
+      <div id="bank-import-accounts" className="border-t py-3" hidden={!open}>
+        {children}
+      </div>
+    </>
+  )
+}
+
+export function BankImportStatus({ collapsible = false }: { collapsible?: boolean }) {
   const { t } = useTranslation('finance')
   const accounts = useBankImportAccounts()
   const [historyIban, setHistoryIban] = useState<string | null>(null)
+  const rows = accounts.data?.data ?? []
+  const list = (
+    <ul className="divide-y">
+      {rows.map((account) => (
+        <AccountRow
+          key={account.receiving_iban}
+          account={account}
+          onOpenHistory={() => setHistoryIban(account.receiving_iban)}
+        />
+      ))}
+    </ul>
+  )
 
   return (
-    <section aria-label={t('bankReconciliation.imports.title')} className="rounded-lg border p-4">
+    <section
+      aria-label={t('bankReconciliation.imports.title')}
+      className={cn('rounded-lg border', collapsible ? 'px-3' : 'p-4 lg:py-2')}
+    >
       {accounts.isLoading ? <Skeleton className="h-10 w-full" /> : null}
       {accounts.isError ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
@@ -181,18 +245,12 @@ export function BankImportStatus() {
         </div>
       ) : null}
       {accounts.isSuccess && accounts.data.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('bankReconciliation.imports.empty')}</p>
+        <p className={cn('text-sm text-muted-foreground', collapsible && 'py-3')}>
+          {t('bankReconciliation.imports.empty')}
+        </p>
       ) : null}
-      {accounts.isSuccess && accounts.data.data.length > 0 ? (
-        <ul className="divide-y">
-          {accounts.data.data.map((account) => (
-            <AccountRow
-              key={account.receiving_iban}
-              account={account}
-              onOpenHistory={() => setHistoryIban(account.receiving_iban)}
-            />
-          ))}
-        </ul>
+      {accounts.isSuccess && rows.length > 0 ? (
+        collapsible ? <CollapsedAccounts accounts={rows}>{list}</CollapsedAccounts> : list
       ) : null}
       <ImportHistorySheet iban={historyIban} onClose={() => setHistoryIban(null)} />
     </section>

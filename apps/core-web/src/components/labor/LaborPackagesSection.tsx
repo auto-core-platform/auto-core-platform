@@ -33,6 +33,7 @@ import { normalizeApiError } from '@/api/api-error'
 import { formatCurrency } from '@/lib/utils'
 import { formatDate } from '@/lib/format'
 import { PackageVersionFields } from './PackageVersionFields'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 const ITEM_REFERENCE_CODES = new Set(['LABOR_PACKAGE_OPERATION_NOT_FOUND', 'LABOR_PACKAGE_PART_NOT_FOUND'])
 
@@ -295,7 +296,7 @@ function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => 
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t('labor.packages.cancel')}
           </Button>
-          <Button type="button" className="min-h-11" disabled={pending} onClick={() => void save()}>
+          <Button type="button" className="min-h-11" disabled={pending} onClick={guardDateSave(save)}>
             {t('labor.packages.save')}
           </Button>
         </DialogFooter>

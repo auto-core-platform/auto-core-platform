@@ -14,6 +14,7 @@ describe('provenConsentsSince (AUT-4333)', () => {
     text_version: 'v1',
     text_snapshot: 'wording',
     recorded_at: later(1000),
+    occurred_at: later(1000),
     ...over,
   });
   const ids = (rows: ReturnType<typeof row>[]) =>
@@ -25,6 +26,7 @@ describe('provenConsentsSince (AUT-4333)', () => {
 
   it.each([
     ['recorded before the block', { recorded_at: later(-1000) }],
+    ['signed on paper days before it', { occurred_at: later(-172_800_000) }],
     ['without wording', { text_snapshot: '' }],
     ['not for marketing', { purpose: 'ORDER_COMMUNICATION' }],
     ['a soft opt-in', { status: 'SOFT_OPT_IN' }],

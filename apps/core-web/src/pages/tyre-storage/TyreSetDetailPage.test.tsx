@@ -179,7 +179,7 @@ describe('TyreSetDetailPage', () => {
     expect(card.getByText('2423 · 30 Monate')).toBeVisible()
     expect(card.getByText('1012 · 150 Monate')).toBeVisible()
     expect(card.getAllByText('Austausch empfohlen')).toHaveLength(1)
-    expect(card.getByText('Stahl')).toBeVisible()
+    expect(card.getByText('Stahlfelge')).toBeVisible()
     expect(card.getByText('Profil knapp, Erneuerung empfehlen')).toBeVisible()
     expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')
     expect(card.getByText(/Vorne rechts: 3,2 mm/)).toHaveAttribute('data-tread-status', 'RECOMMENDED')
@@ -534,14 +534,14 @@ describe('TyreSetDetailPage', () => {
 describe('TyreSetDetailPage label QR (AUT-1136)', () => {
   it('prints the QR and the 8-character code only with the flag on', () => {
     state.qrEnabled = true
-    const { container, unmount } = renderPage()
-    expect(container.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
+    const { unmount } = renderPage()
+    expect(document.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
     expect(screen.getAllByTestId('tyre-label-code')[0]).toHaveTextContent('SET1')
     unmount()
 
     state.qrEnabled = false
-    const off = renderPage()
-    expect(off.container.querySelector('.tyre-set-print-tag svg')).toBeNull()
+    renderPage()
+    expect(document.querySelector('.tyre-set-print-tag svg')).toBeNull()
     expect(screen.queryByTestId('tyre-label-code')).not.toBeInTheDocument()
   })
 })

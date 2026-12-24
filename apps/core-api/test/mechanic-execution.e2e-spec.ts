@@ -2,6 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import { Prisma, WorkshopMediaPurpose } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
@@ -19,6 +21,7 @@ import {
 } from './tenant-test-utils.js';
 import { REQUEST_PART_DESCRIPTION_MAX_LENGTH } from '../src/mechanic/dto/request-part.dto.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { formatLocalDate } from '../src/workshop/workshop-planner.time.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 /**
@@ -870,6 +873,44 @@ describe('Mechanic Execution Engine (e2e)', () => {
     ).toMatchObject({ reserved: '1', shortage: '1' });
   });
 
+  it('a mechanic cancels an own open free-text part request and can then complete the task (AUT-4397)', async () => {
+    const { task } = await seedStagedPartLine(1);
+    // A second task of the same order without the staged line, so only the request blocks it.
+    const free = await runWithTenantContext(tenantId, () =>
+      basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: task.workshop_order_id,
+          title: 'Free-text request',
+          sequence: 2,
+          status: 'IN_PROGRESS',
+        },
+      }),
+    );
+    const requested = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${free.id}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: '', description: 'Wiper blade', qty: 1 })
+      .expect(201);
+    const complete = () =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${free.id}/complete`)
+        .set('Authorization', `Bearer ${authToken}`);
+    await complete().expect(409);
+
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${free.id}/parts/${requested.body.id}/cancel`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(res.body.blockedByParts).toBe(false);
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: requested.body.id, tenant_id: tenantId },
+    });
+    expect(line.part_execution_status).toBe('CANCELLED');
+    await complete().expect(200);
+  });
+
   it('POST /tasks/:taskId/parts rejects non-TECH token with 403 and writes nothing', async () => {
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
     const itemNo = `ADMIN-DENIED-${Date.now()}`;
@@ -898,6 +939,75 @@ describe('Mechanic Execution Engine (e2e)', () => {
     });
     expect(line.catalog_item_id).toBeNull();
     expect(line.item_no).toBe('');
+  });
+
+  it('PATCH line-items adds, changes and deletes other lines beside an open request without a number (AUT-4399)', async () => {
+    const task = await runWithTenantContext(tenantId, async () =>
+      basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title: 'Open request replace',
+          sequence: 98,
+        },
+      }),
+    );
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const description = 'Dichtung ohne Nummer';
+    const requested = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ description, qty: 2 })
+      .expect(201);
+    const requestLine = {
+      id: requested.body.id as string,
+      type: 'PART',
+      itemNo: '',
+      description,
+      qty: 2,
+      unitPrice: 0,
+    };
+    const fee = (itemNo: string, qty = 1) => ({
+      type: 'FEE',
+      itemNo,
+      description: itemNo,
+      qty,
+      unitPrice: 5,
+    });
+    const replace = (expectedLineItemsVersion: number, items: object[]) =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}/tasks/${task.id}/line-items`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ expectedLineItemsVersion, items });
+    const lines = () =>
+      prisma.workshopTaskLineItem.findMany({
+        where: { tenant_id: tenantId, workshop_task_id: task.id },
+      });
+    const idOf = async (itemNo: string) =>
+      (await lines()).find((line) => line.item_no === itemNo)!.id;
+
+    await replace(0, [requestLine, fee('KEEP'), fee('DROP')]).expect(200);
+    const keep = { ...fee('KEEP', 3), id: await idOf('KEEP') };
+    await replace(1, [requestLine, keep]).expect(200);
+
+    expect(await lines()).toHaveLength(2);
+    expect(
+      (await lines()).find((line) => line.id === requestLine.id),
+    ).toMatchObject({
+      item_no: '',
+      description,
+      quantity: new Prisma.Decimal(2),
+      part_execution_status: 'REQUESTED',
+    });
+    expect(
+      (await lines()).find((line) => line.id === keep.id)?.quantity,
+    ).toEqual(new Prisma.Decimal(3));
+
+    // A normal part line still needs a number, new or stored.
+    const noNumber = { ...fee(''), type: 'PART', description: 'No number' };
+    await replace(2, [requestLine, keep, noNumber]).expect(400);
+    await replace(2, [requestLine, { ...keep, itemNo: '' }]).expect(400);
+    expect(await lines()).toHaveLength(2);
   });
 
   it('GET /tasks/:taskId/part-suggestions returns no prices and rejects non-TECH with 403 (AUT-1484)', async () => {
@@ -1251,6 +1361,231 @@ describe('Mechanic Execution Engine (e2e)', () => {
     });
   });
 
+  describe('partly issued reservation (AUT-4077)', () => {
+    const adminToken = () =>
+      createTestAuthToken(app.get(AuthService), fixtureTenant);
+
+    /** Line of 3 pieces with a reservation of 3 on bin stock, nothing picked yet. */
+    async function seedReservedLine() {
+      const seeded = await seedStagedPartLine(3);
+      const { task, line, reservation } = seeded;
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: task.workshop_order_id, tenant_id: tenantId },
+      });
+      const toteId = order.staging_location_id!;
+      const bin = await prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: mainSiteId,
+          code: `AUT4077-${line.id}`,
+          name: 'Source bin',
+          type: 'bin',
+        },
+      });
+      await prisma.inventoryStock.updateMany({
+        where: { tenant_id: tenantId, location_id: toteId },
+        data: { quantity_on_hand: 0 },
+      });
+      const binStock = await prisma.inventoryStock.create({
+        data: {
+          tenant_id: tenantId,
+          catalog_item_id: line.catalog_item_id!,
+          site_id: mainSiteId,
+          location_id: bin.id,
+          quantity_on_hand: 3,
+          quantity_reserved: 3,
+        },
+      });
+      await prisma.partsReservation.update({
+        where: { id: reservation.id, tenant_id: tenantId },
+        data: { quantity_staged: 0, status: 'OPEN', location_id: bin.id },
+      });
+      await prisma.workshopTaskLineItem.update({
+        where: { id: line.id, tenant_id: tenantId },
+        data: { part_execution_status: 'PENDING_PICK' },
+      });
+      const orderPath = `/api/workshop/orders/${task.workshop_order_id}`;
+      const linePath = `${orderPath}/tasks/${task.id}/line-items/${line.id}`;
+      const post = (path: string, body?: object) =>
+        request(app.getHttpServer())
+          .post(path)
+          .set('Authorization', `Bearer ${adminToken()}`)
+          .send(body);
+      return {
+        ...seeded,
+        orderPath,
+        pick: (quantity: number) =>
+          post(`${orderPath}/pick-parts`, {
+            destinationLocationId: toteId,
+            items: [{ workshopTaskLineItemId: line.id, quantity }],
+          }).expect(201),
+        issue: () => post(`${linePath}/issue`).expect(200),
+        undo: () => post(`${linePath}/undo-issue`).expect(200),
+        async state() {
+          const slice = await prisma.partsReservation.findFirstOrThrow({
+            where: { id: reservation.id, tenant_id: tenantId },
+          });
+          const row = await prisma.workshopTaskLineItem.findFirstOrThrow({
+            where: { id: line.id, tenant_id: tenantId },
+          });
+          const stock = await prisma.inventoryStock.findFirstOrThrow({
+            where: { id: binStock.id, tenant_id: tenantId },
+          });
+          return {
+            status: slice.status,
+            quantity: slice.quantity.toNumber(),
+            staged: slice.quantity_staged.toNumber(),
+            consumed: slice.quantity_consumed.toNumber(),
+            line: row.part_execution_status,
+            reserved: stock.quantity_reserved.toNumber(),
+          };
+        },
+      };
+    }
+
+    async function pickListIds(): Promise<string[]> {
+      const res = await request(app.getHttpServer())
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100 })
+        .set('Authorization', `Bearer ${adminToken()}`)
+        .expect(200);
+      return res.body.data.map((entry: { id: string }) => entry.id);
+    }
+
+    it('WHEN 1 of 3 was issued THEN the other 2 can be picked, issued and the task completed', async () => {
+      const flow = await seedReservedLine();
+
+      await flow.pick(1);
+      await flow.issue();
+      expect(await flow.state()).toEqual({
+        status: 'OPEN',
+        quantity: 3,
+        staged: 0,
+        consumed: 1,
+        line: 'PENDING_PICK',
+        reserved: 2,
+      });
+      const availability = await request(app.getHttpServer())
+        .get(`${flow.orderPath}/pick-availability`)
+        .set('Authorization', `Bearer ${adminToken()}`)
+        .expect(200);
+      expect(availability.body.lines[0]).toMatchObject({ reserved: '2' });
+      expect(await pickListIds()).toContain(flow.task.workshop_order_id);
+
+      await flow.pick(2);
+      expect(await flow.state()).toMatchObject({
+        status: 'STAGED',
+        staged: 2,
+        line: 'STAGED',
+        reserved: 0,
+      });
+      await flow.issue();
+      expect(await flow.state()).toMatchObject({
+        status: 'FULFILLED',
+        consumed: 3,
+        line: 'CONSUMED',
+      });
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${flow.task.id}/complete`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+    });
+
+    it('WHEN the issue of 1 of 3 is undone THEN 1 is staged, 2 are open and the order stays in the pick list', async () => {
+      const flow = await seedReservedLine();
+      await flow.pick(1);
+      const before = await flow.state();
+
+      await flow.issue();
+      await flow.undo();
+
+      expect(await flow.state()).toEqual(before);
+      expect(before).toMatchObject({
+        status: 'OPEN',
+        staged: 1,
+        line: 'PENDING_PICK',
+        reserved: 2,
+      });
+      expect(await pickListIds()).toContain(flow.task.workshop_order_id);
+    });
+
+    it('WHEN the line is lowered to the issued quantity THEN the reservation and its stock are released', async () => {
+      const flow = await seedReservedLine();
+      await flow.pick(1);
+      await flow.issue();
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { id: flow.task.id, tenant_id: tenantId },
+      });
+
+      await request(app.getHttpServer())
+        .patch(`${flow.orderPath}/tasks/${flow.task.id}/line-items`)
+        .set('Authorization', `Bearer ${adminToken()}`)
+        .send({
+          expectedLineItemsVersion: task.line_items_version,
+          items: [
+            {
+              id: flow.line.id,
+              type: 'PART',
+              itemNo: flow.line.item_no,
+              description: flow.line.description,
+              catalogItemId: flow.line.catalog_item_id,
+              qty: 1,
+              unitPrice: 20,
+            },
+          ],
+        })
+        .expect(200);
+
+      expect(await flow.state()).toEqual({
+        status: 'FULFILLED',
+        quantity: 1,
+        staged: 0,
+        consumed: 1,
+        line: 'CONSUMED',
+        reserved: 0,
+      });
+    });
+
+    it('WHEN the repair migration runs over a stuck reservation THEN the rest is open again and a fully staged one stays', async () => {
+      const stuck = await seedReservedLine();
+      const staged = await seedStagedPartLine(2);
+      await prisma.partsReservation.update({
+        where: { id: stuck.reservation.id, tenant_id: tenantId },
+        data: { status: 'STAGED', quantity_received: 1, quantity_consumed: 1 },
+      });
+      await prisma.workshopTaskLineItem.update({
+        where: { id: stuck.line.id, tenant_id: tenantId },
+        data: { part_execution_status: 'STAGED' },
+      });
+      const statements = readFileSync(
+        resolve(
+          process.cwd(),
+          'prisma/migrations/20261223110000_aut4077_reopen_partly_issued_reservations/migration.sql',
+        ),
+        'utf8',
+      )
+        .replace(/--.*$/gm, '')
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      await basePrisma.$transaction(async (tx) => {
+        for (const statement of statements) {
+          await tx.$executeRawUnsafe(statement);
+        }
+      });
+
+      expect(await stuck.state()).toMatchObject({
+        status: 'OPEN',
+        line: 'PENDING_PICK',
+      });
+      const untouched = await prisma.partsReservation.findFirstOrThrow({
+        where: { id: staged.reservation.id, tenant_id: tenantId },
+      });
+      expect(untouched.status).toBe('STAGED');
+    });
+  });
+
   it('POST /tasks/:taskId/parts-receive-all (AUT-2308) books all staged lines of the task; non-TECH token gets 403 and consumes nothing', async () => {
     const { task } = await seedStagedPartLine(1);
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
@@ -1549,6 +1884,139 @@ describe('Mechanic Execution Engine (e2e)', () => {
         .expect(409);
 
       expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
+    });
+  });
+
+  describe('booked vacation blocks the task clock-in (AUT-3004)', () => {
+    let leaveTaskId: string;
+    let leaveNextTaskId: string;
+    let leaveId: string;
+
+    const punch = (type: 'CLOCK_OUT' | 'PAUSE', offsetMs: number) =>
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type,
+            source: 'SELF',
+            occurred_at: new Date(Date.now() + offsetMs),
+          },
+        }),
+      );
+    const written = () =>
+      runWithTenantContext(tenantId, async () => ({
+        attendance: await basePrisma.attendanceEvent.count({
+          where: { tenant_id: tenantId, employee_id: mechanicId },
+        }),
+        openLabor: await basePrisma.laborEntry.findMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            ended_at: null,
+          },
+          select: { workshop_task_id: true },
+        }),
+      }));
+    const send = (id: string, action: 'start' | 'switch', body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${id}/${action}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    beforeAll(async () => {
+      // The day the clock-in check looks at: today in the site's zone.
+      const site = await runWithTenantContext(tenantId, () =>
+        basePrisma.site.findFirstOrThrow({
+          where: { id: mainSiteId, tenant_id: tenantId },
+        }),
+      );
+      const today = new Date(
+        `${formatLocalDate(new Date(), site.timezone)}T00:00:00Z`,
+      );
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.laborEntry.updateMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            ended_at: null,
+          },
+          data: { ended_at: new Date() },
+        });
+        const task = (title: string, sequence: number) =>
+          basePrisma.workshopTask.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: orderId,
+              title,
+              sequence,
+            },
+          });
+        leaveTaskId = (await task('Leave day check', 21)).id;
+        leaveNextTaskId = (await task('Leave day switch', 22)).id;
+        leaveId = (
+          await basePrisma.leaveRequest.create({
+            data: {
+              tenant_id: tenantId,
+              employee_id: mechanicId,
+              start_on: today,
+              end_on: today,
+              minutes_charged: 480,
+            },
+          })
+        ).id;
+      });
+    });
+
+    afterAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.laborEntry.updateMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            ended_at: null,
+          },
+          data: { ended_at: new Date() },
+        });
+        await basePrisma.leaveRequest.deleteMany({
+          where: { id: leaveId, tenant_id: tenantId },
+        });
+      });
+    });
+
+    it('refuses start with clockIn with 409 ATTENDANCE_ON_LEAVE_DAY and writes nothing', async () => {
+      await punch('CLOCK_OUT', 5_000);
+      const before = await written();
+
+      const res = await send(leaveTaskId, 'start', { clockIn: true }).expect(
+        409,
+      );
+
+      expect(res.body.code).toBe('ATTENDANCE_ON_LEAVE_DAY');
+      expect(await written()).toEqual(before);
+    });
+
+    it('lets a mechanic return from a pause with clockIn on the vacation day', async () => {
+      await punch('PAUSE', 7_000);
+
+      await send(leaveTaskId, 'start', { clockIn: true }).expect(200);
+
+      expect((await written()).openLabor).toEqual([
+        { workshop_task_id: leaveTaskId },
+      ]);
+    });
+
+    it('refuses switch with clockIn after clocking out and keeps the running time', async () => {
+      await punch('CLOCK_OUT', 10_000);
+      const before = await written();
+
+      const res = await send(leaveNextTaskId, 'switch', {
+        previousPauseReason: 'SWITCHED_TO_HIGHER_PRIORITY',
+        clockIn: true,
+      }).expect(409);
+
+      expect(res.body.code).toBe('ATTENDANCE_ON_LEAVE_DAY');
+      expect(await written()).toEqual(before);
     });
   });
 

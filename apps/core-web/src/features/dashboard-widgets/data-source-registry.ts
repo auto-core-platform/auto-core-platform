@@ -1,14 +1,15 @@
 import { viennaToday } from '@/lib/remaining-days'
+import { fetchWidgetAggregate, type WidgetAggregate } from '@/features/dashboard-widgets/widget-aggregate'
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import {
-  activeWorkshopOrderQuickFilter,
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
   WORKSHOP_ORDER_EXACT_FILTER_MAP,
+  WORKSHOP_ORDER_STATUS_SCOPE_FIELDS,
 } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
@@ -19,6 +20,7 @@ import {
 } from '@/api/purchase-invoice-filters'
 import { VENDOR_BRAND_FILTER_FIELD } from '@/api/vendor-list'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
 type WidgetSourceDefinition = {
@@ -34,6 +36,8 @@ type WidgetSourceDefinition = {
    * known to the widget: it is never matched on a row (which would drop every row) and the widget says so instead.
    */
   clientFilterFields?: readonly string[]
+  /** `filter_*` fields the client also matches against a second row field: a match in either one keeps the row. */
+  clientFilterAlsoMatch?: Readonly<Record<string, string>>
   /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
   widgetHref?: (href: string) => string
   /**
@@ -41,6 +45,8 @@ type WidgetSourceDefinition = {
    * this capped-count path, which takes the same `status` and `search` as the list request.
    */
   cappedCountPath?: string
+  /** Totals over every match (AUT-2850): takes the same `status` and `search` as the list request. */
+  aggregatePath?: string
 }
 
 /**
@@ -57,9 +63,18 @@ function withWidgetQuickFilter(queryParams: DataTableQueryParams): DataTableQuer
 function explicitWorkshopOrderHref(href: string): string {
   const url = new URL(href, 'http://localhost')
   const filters = parseDataTableQueryParams(url.searchParams).filters
-  if (activeWorkshopOrderQuickFilter(filters) !== 'open' || filters.some((filter) => filter.field === 'status')) return href
+  const saysSo = filters.some((filter) => filter.field === 'status' || WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+  if (saysSo) return href
   url.searchParams.set('filter_status', 'open')
   return `${url.pathname}${url.search}`
+}
+
+/** The payables page is the bill list fixed to posted bills, so its widget is stored as exactly that list. */
+function billListHref(href: string): string {
+  const url = new URL(href, 'http://localhost')
+  if (url.pathname !== APP_ROUTE_PATHS.payables) return href
+  url.searchParams.set('filter_status', 'POSTED')
+  return `/purchase-bills${url.search}`
 }
 
 /** The href to store for a widget created from the list the user is looking at. */
@@ -82,6 +97,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
     serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
     clientFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
+    // A "Kunde" segment carries the full customer name; widgets saved earlier carry the last name.
+    clientFilterAlsoMatch: { 'customer.last_name': 'customer_name' },
     buildApiUrl: (queryParams, _searchParams, today) =>
       buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams), today), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
@@ -99,7 +116,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'purchase-bills',
     pathPrefix: '/purchase-bills',
-    // The list's status, due (`overdue`, `due_soon`, `skonto`) and vendor filters, sent as the list sends them.
+    widgetHref: billListHref,
+    // The list's status, due (`overdue`, `due_soon`, `skonto`, `pay_week`) and vendor filters, sent as the list sends them.
     serverFilterFields: ['status', 'due', 'vendorId'],
     clientFilterFields: ['vendor_invoice_number', 'vendor.name'],
     buildApiUrl: (queryParams) => {
@@ -126,6 +144,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     serverFilterFields: ['status'],
     clientFilterFields: ['invoice_number', 'customer.last_name'],
     cappedCountPath: '/api/sales/invoices/capped-count',
+    aggregatePath: '/api/sales/invoices/aggregate',
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams({ pagination: 'cursor', limit: '25' })
       setStatusAndSearch(params, queryParams)
@@ -272,7 +291,7 @@ function extractTotal(payload: unknown, rowCount: number): number {
 }
 
 /** What one widget request returns: the fetched page of rows and the total number of matches on the server. */
-export type WidgetRowsResult = { rows: unknown[]; total: number }
+export type WidgetRowsResult = { rows: unknown[]; total: number; aggregate?: WidgetAggregate }
 
 export function resolveWidgetSourceByPath(pathname: string): WidgetSourceDefinition | null {
   return widgetSourceDefinitions.find((source) => pathname.startsWith(source.pathPrefix)) ?? null
@@ -280,6 +299,8 @@ export function resolveWidgetSourceByPath(pathname: string): WidgetSourceDefinit
 
 export type WidgetRequest = {
   apiUrl: string
+  /** The server totals of the same filter; absent when the source has none or the widget narrows rows on the client. */
+  aggregateUrl?: string
   /** Query params parsed from the widget href; they are applied on the client over the fetched rows (no search the API already applied). */
   queryParams: DataTableQueryParams
   /**
@@ -289,6 +310,8 @@ export type WidgetRequest = {
   hasClientOnlyFilters: boolean
   /** `filter_*` fields the source knows neither as API parameter nor as row field: not applied, never a silent 0. */
   unsupportedFilters: string[]
+  /** The source's `clientFilterAlsoMatch`. */
+  alsoMatch?: Readonly<Record<string, string>>
   /** The source is read under the scope context (ADR-0038): fetch only once it is ready, keyed by its digest. */
   scoped: boolean
 }
@@ -321,32 +344,53 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
   ]
 
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
+  const apiUrl = source.buildApiUrl(queryForDashboard, url.searchParams, today)
+  const hasClientFilters = clientFilters.length > 0 || hasClientOnlySearch
   return {
-    apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams, today),
+    apiUrl,
+    aggregateUrl: !hasClientFilters && unsupportedFilters.length === 0 ? aggregateUrlFor(source, apiUrl) : undefined,
     scoped: source.cappedCountPath !== undefined,
     // A search the API request carries is applied by the server only (same words/synonyms/typos as the list).
     queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },
-    hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
+    hasClientOnlyFilters: hasClientFilters,
     unsupportedFilters,
+    alsoMatch: source.clientFilterAlsoMatch,
   }
+}
+
+/** The `status` and `search` of the list request, which count and aggregate paths take as well. */
+function filterQuery(apiUrl: string): string {
+  const { searchParams } = new URL(apiUrl, 'http://localhost')
+  const params = new URLSearchParams()
+  for (const key of ['status', 'search']) {
+    const value = searchParams.get(key)
+    if (value) params.set(key, value)
+  }
+  return params.toString()
+}
+
+function aggregateUrlFor(source: WidgetSourceDefinition, apiUrl: string): string | undefined {
+  return source.aggregatePath ? `${source.aggregatePath}?${filterQuery(apiUrl)}` : undefined
 }
 
 /** One cursor page and the capped count of the same filter, both read under the active scope context. */
 async function fetchScopedWidgetRows(apiUrl: string, countPath: string, signal: AbortSignal, scopeDigest?: string): Promise<WidgetRowsResult> {
-  const { searchParams } = new URL(apiUrl, 'http://localhost')
-  const countParams = new URLSearchParams()
-  for (const key of ['status', 'search']) {
-    const value = searchParams.get(key)
-    if (value) countParams.set(key, value)
-  }
-  const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${countParams.toString()}`, signal, scopeDigest)
+  const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${filterQuery(apiUrl)}`, signal, scopeDigest)
   return { rows, total: Math.max(count, rows.length) }
 }
 
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
 export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?: { signal: AbortSignal; digest?: string }): Promise<WidgetRowsResult> {
-  const countPath = widgetSourceDefinitions.find((source) => source.key === sourceKey)?.cappedCountPath
-  if (countPath) return fetchScopedWidgetRows(apiUrl, countPath, scope?.signal ?? new AbortController().signal, scope?.digest)
+  const { cappedCountPath, aggregatePath } = widgetSourceDefinitions.find((source) => source.key === sourceKey) ?? {}
+  const signal = scope?.signal ?? new AbortController().signal
+  if (aggregatePath && apiUrl.startsWith(`${aggregatePath}?`)) {
+    const aggregate = await fetchWidgetAggregate(apiUrl, signal, scope?.digest)
+    return { rows: [], total: aggregate.count, aggregate }
+  }
+  if (cappedCountPath) {
+    const page = await fetchScopedWidgetRows(apiUrl, cappedCountPath, signal, scope?.digest)
+    return { ...page, rows: normalizeWidgetRows(sourceKey, page.rows) }
+  }
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
   const response = await fetchWithAuth(apiUrl)
   if (!response.ok) {
@@ -358,5 +402,5 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
 }
 
 export function filterWidgetRows(rows: unknown[], request: WidgetRequest | null): unknown[] {
-  return request ? applyClientFiltersAndSort(rows, request.queryParams) : rows
+  return request ? applyClientFiltersAndSort(rows, request.queryParams, request.alsoMatch) : rows
 }

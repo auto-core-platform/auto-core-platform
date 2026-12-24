@@ -15,6 +15,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from '../vendor/vendor-bank-mask.interceptor.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
@@ -71,6 +72,7 @@ function singleQueryValue(value: unknown): string | undefined {
 }
 
 @UseGuards(PermissionGuard)
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
   constructor(
@@ -189,7 +191,7 @@ export class PurchaseInvoiceController {
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_summary',
     summary:
-      'Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)',
+      'Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)',
   })
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })

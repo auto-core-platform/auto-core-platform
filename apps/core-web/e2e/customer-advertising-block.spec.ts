@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer } from './utils/mock-factories'
 import { json, mockConsentPage } from './utils/consent-page-mock'
@@ -91,10 +91,13 @@ async function open(page: Page, state: State, options: { width?: number; role?: 
     state.objection = flag({ removed_at: new Date().toISOString(), removed_by_name: 'Olga Owner' })
     return r.fulfill(json(body(), 201))
   })
-  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-events`), (r) => {
+  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/consent-texts`), (r) =>
+    r.fulfill(json({ templateVersionId: 'tv-1', textVersion: '1', texts: [{ purpose: 'NEWSLETTER', channel: 'EMAIL', text: 'Ich möchte Angebote erhalten.' }] })),
+  )
+  await route(new RegExp(`/api/customers/${CUSTOMER_ID}/consent-grants`), (r) => {
     // A new proven consent: the server now offers it as removal evidence, the block stays set.
     if (state.mailStop.active) state.mailStop = { ...state.mailStop, consent_event_id: 'consent-new' }
-    return r.fulfill(json({ id: 'consent-new', revision: 2 }, 201))
+    return r.fulfill(json({ revision: 2, recorded: 1 }, 201))
   })
   await page.goto(`/customers/${CUSTOMER_ID}${query}`)
 }
@@ -178,7 +181,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
     const state = newState({ mailStop: imported() })
     await open(page, state, { query: '?tab=consent' })
     await page.getByRole('button', { name: deCustomers.consent.recordGrant }).click()
-    await page.getByRole('dialog').getByLabel(deCustomers.consent.textShown).fill('Ich möchte Angebote erhalten.')
+    await page.getByRole('dialog').getByRole('checkbox', { name: /^Newsletter · E-Mail$/ }).check()
     await page.getByRole('dialog').getByRole('button', { name: deCustomers.consent.confirmGrant }).click()
 
     const offer = page.getByRole('dialog').filter({ hasText: B.mail_stop.stillApplies })

@@ -1513,7 +1513,7 @@ test.describe('Credit notes UI', () => {
     items: finalizedInvoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })),
   });
 
-  async function openFinalizedCreditNote(page: Page, catalogItemId: string | null) {
+  async function mockFinalizedCreditNote(page: Page, catalogItemId: string | null) {
     const problems = watchForErrors(page);
     await mockShellApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
@@ -1531,6 +1531,11 @@ test.describe('Credit notes UI', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: stockInvoice(catalogItemId) }),
     );
+    return problems;
+  }
+
+  async function openFinalizedCreditNote(page: Page, catalogItemId: string | null) {
+    const problems = await mockFinalizedCreditNote(page, catalogItemId);
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
     await expect(page.getByRole('heading', { name: /CN-2026-0001/ })).toBeVisible();
     return problems;
@@ -1586,7 +1591,8 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-2293 WHEN the prefilled ledger URL is loaded directly THEN the receive dialog opens with the quantity', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
+    // First page load of the test: leaving another page that still loads would cancel its requests.
+    const problems = await mockFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
 
     await page.goto('/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/ledger?receive=1&quantity=1');
@@ -2074,21 +2080,147 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
     await testInfo.attach('credit-note-amount-exceeds-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('WHEN the unit is percent THEN 10 percent of the remaining net is sent as 10.00 EUR', async ({ page }, testInfo) => {
-    await mockInvoice(page);
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
-      route.fulfill({ json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) }),
+  /** Answers the discount proposal the way the API does for the one-line invoice (net 100, 20 % VAT). */
+  async function mockProposal(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes/distribution`), async (route) => {
+      const { unit, value } = route.request().postDataJSON() as { unit: string; value: string };
+      if (Number(value) > (unit === 'GROSS' ? 120 : 100)) {
+        await route.fulfill({ status: 409, json: { code: 'CREDIT_LIMIT_EXCEEDED', message: 'limit' } });
+        return;
+      }
+      const net = unit === 'GROSS' ? (Number(value) / 1.2).toFixed(2) : Number(value).toFixed(2);
+      const gross = unit === 'GROSS' ? value : (Number(net) * 1.2).toFixed(2);
+      await route.fulfill({
+        json: {
+          lines: [{ originalItemId: INVOICE_ITEM_ID, netAmount: net }],
+          discountNet: net,
+          discountGross: gross,
+          eligibleNet: '100.00',
+          totalGross: gross,
+        },
+      });
+    });
+  }
+
+  const createDialog = DE_FINANCE.creditNotes.createDialog;
+
+  for (const width of [375, 1280]) {
+    test(`AUT-2950 WHEN 100 euro gross is entered at ${width}px THEN the line is filled and the preview is exactly 100,00`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 });
+      const problems = watchForErrors(page);
+      await mockInvoice(page);
+      await mockProposal(page);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+        route.fulfill({ json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) }),
+      );
+      const line = await openAmountMode(page);
+      await page.getByLabel(createDialog.totalDiscount, { exact: true }).fill('100');
+
+      await expect(line).toHaveValue('83,33');
+      await expect(page.getByTestId('credit-note-preview-gross')).toContainText('100,00');
+      expect(await pageOverflow(page)).toBeFalsy();
+      await testInfo.attach(`credit-note-total-gross-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      const posted = page.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith(`/api/invoices/${INVOICE_ID}/credit-notes`),
+      );
+      await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+      expect((await posted).postDataJSON().lines).toEqual([{ originalItemId: INVOICE_ITEM_ID, netAmount: '83.33' }]);
+      expect(problems).toEqual([]);
+    });
+  }
+
+  /** The one-line invoice plus a wiper blade (net 100) at the given VAT rate. */
+  async function mockTwoLineInvoice(page: Page, secondRate: '10' | '20') {
+    await mockShellApis(page);
+    const second = { ...finalizedInvoice.items[0], id: 'invoice-item-2', description: 'Wiper blade', tax_rate: secondRate };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: { ...finalizedInvoice, items: [...finalizedInvoice.items, second] } }),
     );
+    const context = createMockInvoiceCreditContext();
+    const secondRemaining = {
+      ...context.remainingLines[0],
+      originalItemId: second.id,
+      originalTax: `${secondRate}.00`,
+      remainingTax: `${secondRate}.00`,
+      remainingGross: `1${secondRate}.00`,
+    };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 201, json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) });
+        return;
+      }
+      await route.fulfill({ json: { ...context, remainingLines: [...context.remainingLines, secondRemaining] } });
+    });
+    return second;
+  }
+
+  test('AUT-2950 WHEN 10 percent is entered and the unit switched THEN lines are filled and the total is converted', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page);
+    const second = await mockTwoLineInvoice(page, '10');
+    // 10 % of 100,00 net on each line: 12,00 gross at 20 % VAT plus 11,00 gross at 10 % VAT.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes/distribution`), (route) =>
+      route.fulfill({
+        json: {
+          lines: [INVOICE_ITEM_ID, second.id].map((originalItemId) => ({ originalItemId, netAmount: '10.00' })),
+          discountNet: '20.00',
+          discountGross: '23.00',
+          eligibleNet: '200.00',
+          totalGross: '23.00',
+        },
+      }),
+    );
+    const line = await openAmountMode(page);
+    const secondLine = page.getByRole('dialog').locator(`#credit-line-amount-${second.id}`);
+    const total = page.getByLabel(createDialog.totalDiscount, { exact: true });
+    await page.getByRole('radio', { name: createDialog.unitPercent, exact: true }).click();
+    await total.fill('10');
+    await expect(line).toHaveValue('10,00');
+    await expect(secondLine).toHaveValue('10,00');
+    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('23,00');
+    await testInfo.attach('credit-note-total-percent-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const gross = page.getByRole('radio', { name: createDialog.unitGross });
+    await gross.click();
+    await expect(gross).toBeChecked();
+    await expect(total).toHaveValue('23,00');
+    await expect(line).toHaveValue('10,00');
+    await expect(secondLine).toHaveValue('10,00');
+    await testInfo.attach('credit-note-total-converted-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('AUT-2950 WHEN the total exceeds the remaining THEN the error shows and Create names the fix', async ({ page }, testInfo) => {
+    await mockInvoice(page);
+    await mockProposal(page);
     await openAmountMode(page);
-    await page.getByLabel(DE_FINANCE.creditNotes.createDialog.amountUnit).click();
-    await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.unitPercent }).click();
-    await page.getByRole('dialog').locator(`#credit-line-amount-${INVOICE_ITEM_ID}`).fill('10');
-    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('12,00');
-    await testInfo.attach('credit-note-amount-percent-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.getByLabel(createDialog.totalDiscount, { exact: true }).fill('500');
+
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(deErrorCode('CREDIT_LIMIT_EXCEEDED'));
+    await expect(page.getByTestId('disabled-reason')).toHaveText(createDialog.discountBlocked);
+    await expect(page.getByRole('button', { name: DE_FINANCE.actions.createDraft })).toBeDisabled();
+    await testInfo.attach('credit-note-total-exceeds-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2950 WHEN one item is returned by quantity and another line reduced THEN one draft carries both', async ({ page }, testInfo) => {
+    const second = await mockTwoLineInvoice(page, '20');
+    await openAmountMode(page);
+    const dialog = page.getByRole('dialog');
+    await dialog.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`).fill('1');
+    await dialog.locator(`#credit-line-amount-${second.id}`).fill('20');
+    // 1 of 2 oil filters (60,00) plus 20,00 net off the wiper blade (24,00)
+    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('84,00');
+    await testInfo.attach('credit-note-quantity-and-amount-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     const posted = page.waitForRequest((request) => request.method() === 'POST' && request.url().includes('/credit-notes'));
     await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
-    expect((await posted).postDataJSON().lines).toEqual([{ originalItemId: INVOICE_ITEM_ID, netAmount: '10.00' }]);
+    expect((await posted).postDataJSON().lines).toEqual([
+      { originalItemId: INVOICE_ITEM_ID, quantity: '1' },
+      { originalItemId: second.id, netAmount: '20.00' },
+    ]);
   });
 
   test('WHEN a draft has an amount line THEN it reads as price reduction and autosave keeps netAmount', async ({ page }, testInfo) => {

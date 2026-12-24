@@ -58,9 +58,24 @@ export function canLiftCustomerLegacyRestriction(access: Access | null | undefin
   return can(access, 'customer.update') && can(access, 'invoice.issue')
 }
 
-/** Mirrors list delete access: any signed-in role that can open the customer list. */
+/** Mirrors backend `customer.delete`: the list row, peek and Cmd+K delete (AUT-2826). */
 export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return can(access, 'customer.delete')
+}
+
+/** Mirrors backend `customer.create`: "new customer" button, empty state, dialog and Cmd+K (AUT-2826). */
+export function canCreateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.create')
+}
+
+/** Mirrors backend `customer.update`: without it the customer file shows its fields as text (AUT-2826). */
+export function canUpdateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.update')
+}
+
+/** Mirrors backend `CustomerMergeController`: a merge removes one record, so it needs `customer.delete`. */
+export function canMergeCustomers(access: Access | null | undefined): boolean {
+  return can(access, 'customer.delete')
 }
 
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
@@ -84,6 +99,13 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
+/** An order without an invoice can be cancelled, from the draft until the invoice (AUT-3360). */
+export function isSalesOrderCancellable(
+  order: Pick<SalesOrder, 'status' | 'invoice'>,
+): boolean {
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
+}
+
 /** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
 export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.update')
@@ -91,7 +113,7 @@ export function canUpdateSalesOrder(access: Access | null | undefined): boolean 
 
 /** True while at least one line still holds picked stock on the pick location. */
 export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
-  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
@@ -332,6 +354,11 @@ export function canLiftCustomerPrivacyObjection(access: Access | null | undefine
   return can(access, 'customer.privacy_objection.lift')
 }
 
+/** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */
+export function canManagePrivacyTemplates(access: Access | null | undefined): boolean {
+  return can(access, 'settings.integrations.autosign.manage') && canManageCustomerConsent(access)
+}
+
 /** Creating an employee follows `employee.create`, independent of leave management. */
 export function canCreateEmployee(access: Access | null | undefined): boolean {
   return can(access, 'employee.create')
@@ -408,6 +435,11 @@ export function canCreateVendor(access: Access | null | undefined): boolean {
 /** Mirrors backend `vendor.update`: inline edits, brands and price-list import on the vendor detail. */
 export function canUpdateVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.update')
+}
+
+/** Mirrors backend `vendor.bank.manage`: IBAN and BIC of a vendor, masked without it (AUT-3702). */
+export function canManageVendorBank(access: Parameters<typeof canUpdateVendor>[0]) {
+  return can(access, 'vendor.bank.manage')
 }
 
 /** Mirrors backend `vendor.delete`. */

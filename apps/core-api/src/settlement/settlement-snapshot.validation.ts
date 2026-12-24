@@ -2,8 +2,11 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import {
   InvoiceStatus,
   InvoiceTaxMode,
+  LegalEntityCountry,
   Prisma,
+  RksvMode,
   type Invoice,
+  type LegalEntity,
 } from '@prisma/client';
 import {
   computeInvoiceBalance,
@@ -11,12 +14,42 @@ import {
 } from '../finance/receivables/invoice-balance.js';
 import { isInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.validation.js';
 import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
+import { allowedInvoiceTaxRates } from '../sales/helpers/invoice-item-validation.helpers.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 
-const STANDARD_VAT = '20.00';
+/** The only rate ACP's own fiscalisation (fiskaly SIGN AT) signs today. */
+const ACP_VAT_RATE = 20;
+
+/**
+ * Workshop drafts fall back to 20% whatever the entity's country, so issued
+ * invoices of German companies carry it and must stay payable (AUT-4344).
+ */
+const FALLBACK_VAT_RATE = 20;
+
+export type SettlementFiscalEntity = Pick<
+  LegalEntity,
+  'rksv_mode' | 'country_iso'
+>;
+
+export type FiscalisationBlocker = 'ACP_COUNTRY' | 'ACP_VAT_RATE';
+
+/**
+ * Why ACP's own fiscalisation cannot take a cash or card payment for this
+ * invoice; null when it can, or when ACP does not fiscalise for the entity.
+ */
+export function fiscalisationBlocker(
+  snapshot: unknown,
+  entity: SettlementFiscalEntity,
+): FiscalisationBlocker | null {
+  if (entity.rksv_mode !== RksvMode.REQUIRED_ACP_RKSV) return null;
+  if (entity.country_iso !== LegalEntityCountry.AT) return 'ACP_COUNTRY';
+  if (!isInvoiceSnapshotV2(snapshot)) return null;
+  return hasOtherRate(snapshot, [ACP_VAT_RATE]) ? 'ACP_VAT_RATE' : null;
+}
 
 export function assertSettlementInvoiceSlice(
   invoice: Invoice,
+  entity: SettlementFiscalEntity,
 ): InvoiceSnapshotV2 {
   if (
     invoice.status !== InvoiceStatus.ISSUED &&
@@ -39,22 +72,42 @@ export function assertSettlementInvoiceSlice(
   if (!isInvoiceSnapshotV2(snapshot)) {
     throw settlementNotInSlice('Settlement requires invoice snapshot v2.');
   }
-  assertSnapshotLines(snapshot, invoice.total_gross);
+  assertSupportedVat(snapshot, entity);
+  assertSnapshotTotals(snapshot, invoice.total_gross);
   return snapshot;
 }
 
-function assertSnapshotLines(
+function hasOtherRate(
+  snapshot: InvoiceSnapshotV2,
+  rates: readonly number[],
+): boolean {
+  return snapshot.items.some((line) => !rates.includes(Number(line.tax_rate)));
+}
+
+/** An external register takes the entity's country rates and the fallback (AUT-4344). */
+function assertSupportedVat(
+  snapshot: InvoiceSnapshotV2,
+  entity: SettlementFiscalEntity,
+): void {
+  const unsupported =
+    entity.rksv_mode === RksvMode.REQUIRED_ACP_RKSV
+      ? fiscalisationBlocker(snapshot, entity) !== null
+      : hasOtherRate(snapshot, [
+          ...allowedInvoiceTaxRates(entity.country_iso),
+          FALLBACK_VAT_RATE,
+        ]);
+  if (unsupported) {
+    throw new UnprocessableEntityException({
+      code: SETTLEMENT_ERROR_CODES.VAT_CONTAINER_UNSUPPORTED,
+      message: 'The VAT rate or country is not supported for this payment.',
+    });
+  }
+}
+
+function assertSnapshotTotals(
   snapshot: InvoiceSnapshotV2,
   totalGross: Prisma.Decimal,
 ): void {
-  for (const line of snapshot.items) {
-    if (line.tax_rate !== STANDARD_VAT) {
-      throw new UnprocessableEntityException({
-        code: SETTLEMENT_ERROR_CODES.VAT_CONTAINER_UNSUPPORTED,
-        message: 'Only 20.00% STANDARD lines are supported in this slice.',
-      });
-    }
-  }
   const breakdownGross = snapshot.tax_breakdown.reduce(
     (acc, bucket) => acc.add(new Prisma.Decimal(bucket.gross)),
     new Prisma.Decimal(0),

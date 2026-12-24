@@ -16,6 +16,8 @@ import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } 
 import { ConsentSourceNote } from './privacy/ConsentSourceNote'
 import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
 import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
+import { ConsentGrantDialog } from './consent-grant-dialog'
+import { toGrantContact, type GrantContact } from './consent-grant-model'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -23,7 +25,6 @@ import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { useConsentControllerSelection } from './customer-consent-controller'
 import {
   ConsentControllerSelect,
-  ConsentGrantDialog,
   ConsentHistoryCard,
   ConsentPreferencesContent,
   ConsentRevokeDialog,
@@ -33,6 +34,7 @@ import {
 type CustomerConsentPanelProps = {
   customerId: string
   contactEmail?: string | null
+  contactPhone?: string | null
   existingControllerLegalEntityIds?: string[]
 }
 
@@ -55,9 +57,9 @@ function useConsentDialogAction(
 }
 
 /** Why granting is blocked: the registry action `grant` owns the rule (page button, Cmd+K and list rows share it). */
-function useGrantBlockedReason(customerId: string, contactEmail: string | null | undefined): string | null {
+function useGrantBlockedReason(customerId: string, contact: GrantContact): string | null {
   const { t } = useTranslation('customers')
-  return createCustomerPageActions(t).grant.unavailableReason?.({ id: customerId, email: contactEmail ?? null }) ?? null
+  return createCustomerPageActions(t).grant.unavailableReason?.({ id: customerId, ...contact }) ?? null
 }
 
 const GRANT_REASON_ID = 'consent-grant-disabled-reason'
@@ -82,16 +84,16 @@ function MarketingSourceNote({ customerId, preferences, state }: MarketingSource
 
 function ConsentRecordButtons({
   customerId,
-  email,
+  contact,
   disabled,
   canRevoke,
 }: {
   customerId: string
-  email: string | null | undefined
+  contact: GrantContact
   disabled: boolean
   canRevoke: boolean
 }) {
-  const grantBlockedReason = useGrantBlockedReason(customerId, email)
+  const grantBlockedReason = useGrantBlockedReason(customerId, contact)
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const access = useAccess()
@@ -103,7 +105,7 @@ function ConsentRecordButtons({
       <div className='flex flex-wrap gap-2 justify-end'>
         <RegistryActionButton
           action={actions.grant}
-          record={{ id: customerId, email: email ?? null }}
+          record={{ id: customerId, ...contact }}
           runContext={actionNavigation}
           access={access}
           disabled={disabled}
@@ -130,7 +132,7 @@ function ConsentRecordButtons({
       <DisabledReason id='consent-revoke-reason' reason={revokeReason} />
       {grantBlockedReason ? (
         <Button type='button' variant='link' className='min-h-11' data-action-exempt='ui-state' onClick={focusEmailField}>
-          {t('consent.goToEmail')}
+          {t('consent.goToContact')}
         </Button>
       ) : null}
     </div>
@@ -170,6 +172,7 @@ function ConsentPanelHeader({
 export function CustomerConsentPanel({
   customerId,
   contactEmail,
+  contactPhone,
   existingControllerLegalEntityIds,
 }: CustomerConsentPanelProps) {
   const { t: tCommon } = useTranslation('common')
@@ -208,17 +211,14 @@ export function CustomerConsentPanel({
     revokeTargets,
     selectedTargets,
     toggleRevokeTarget,
-    purpose,
-    setPurpose,
-    textSnapshot,
-    setTextSnapshot,
     isPending,
-    submitGrant,
     submitRevoke,
-  } = useCustomerConsentActions(customerId, contactEmail, preferences, useBlockReminder(customerId))
+  } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
+  const contact = toGrantContact(contactEmail, contactPhone)
+  const remindOfBlock = useBlockReminder(customerId)
   const ready = namespaceReady && sitesResolved && !prefsLoading
-  const grantBlockedReason = useGrantBlockedReason(customerId, contactEmail)
+  const grantBlockedReason = useGrantBlockedReason(customerId, contact)
   useConsentDialogAction(ready, isPending || !preferences, revokeTargets.length > 0, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)
 
   if (!ready) {
@@ -246,7 +246,7 @@ export function CustomerConsentPanel({
             actions={
               <ConsentRecordButtons
                 customerId={customerId}
-                email={contactEmail}
+                contact={contact}
                 disabled={isPending || !preferences}
                 canRevoke={revokeTargets.length > 0}
               />
@@ -274,12 +274,10 @@ export function CustomerConsentPanel({
       <ConsentGrantDialog
         open={grantOpen}
         onOpenChange={setGrantOpen}
-        purpose={purpose}
-        onPurposeChange={setPurpose}
-        textSnapshot={textSnapshot}
-        onTextSnapshotChange={setTextSnapshot}
-        pending={isPending}
-        onConfirm={() => void submitGrant()}
+        customerId={customerId}
+        contact={contact}
+        preferences={preferences}
+        onGranted={remindOfBlock}
       />
 
       <ConsentRevokeDialog
