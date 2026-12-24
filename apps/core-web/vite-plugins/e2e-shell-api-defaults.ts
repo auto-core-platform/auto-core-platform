@@ -13,6 +13,8 @@ const NO_REVENUE = { from: '2026-01-01', to: '2026-01-01', total: '0.00', labor:
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/dashboard-widgets/hidden-cards': { hidden: [] },
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
+  // AUT-2981: the payment hint loads with every customer hit list of the intake: nobody is overdue.
+  '/api/finance/legacy-open-items/overdue-flags': { customers: [] },
   '/api/hr/leave/pending': [],
   // AUT-3022: correction requests load with the time clock (punch sheet, queue head, /hr/clock).
   '/api/hr/attendance-requests': [],
@@ -35,6 +37,9 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
 /** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
 const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 
+/** The same hint for one picked customer (order dialog, planner, sales order). */
+const OVERDUE_FLAG_PATH = /^\/api\/finance\/legacy-open-items\/customers\/[^/]+\/overdue-flag$/
+
 /** Every customer page loads its advertising block (AUT-4333). */
 const ADVERTISING_BLOCK_PATH = /^\/api\/customers\/[^/]+\/advertising-block$/
 const NO_BLOCK = {
@@ -54,6 +59,7 @@ const BILLING_PREVIEW_PATH = /^\/api\/workshop\/orders\/[^/]+\/billing-preview$/
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
   if (ADVERTISING_BLOCK_PATH.test(path)) return { body: { mail_stop: NO_BLOCK, privacy_objection: NO_BLOCK } }
+  if (OVERDUE_FLAG_PATH.test(path)) return { body: { customer_id: '', has_overdue: false, as_of: null } }
   if (BILLING_PREVIEW_PATH.test(path)) return { body: { shop_supplies: null } }
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }

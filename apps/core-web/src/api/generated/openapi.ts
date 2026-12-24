@@ -3316,6 +3316,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/overdue-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerOverdueFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items/customers/{customerId}/summary": {
         parameters: {
             query?: never;
@@ -8346,6 +8362,23 @@ export interface paths {
         put?: never;
         /** Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only) */
         post: operations["HrController_createShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/break": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only) */
+        post: operations["HrController_createBreak"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16890,6 +16923,14 @@ export interface components {
             /** @description More customers match than are listed */
             has_more: boolean;
         };
+        LegacyOpenItemOverdueCustomerDto: {
+            customer_id: string;
+            /** @description Snapshot date, set only when legacy items are overdue */
+            as_of: string | null;
+        };
+        LegacyOpenItemOverdueFlagsDto: {
+            customers: components["schemas"]["LegacyOpenItemOverdueCustomerDto"][];
+        };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
             /** @description Oldest balance date over the legal entities */
@@ -23934,6 +23975,15 @@ export interface components {
             clockOutAt: string;
             note: string;
             breaks?: components["schemas"]["HrAttendanceShiftBreakDto"][];
+        };
+        CreateHrAttendanceBreakDto: {
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+            /** Format: uuid */
+            employeeId: string;
+            note: string;
         };
         CancelHrAttendanceDto: {
             reason: string;
@@ -34717,6 +34767,28 @@ export interface operations {
             };
         };
     };
+    LegacyOpenItemController_customerOverdueFlags: {
+        parameters: {
+            query: {
+                /** @description Comma-separated customer ids, at most 200 */
+                customerIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemOverdueFlagsDto"];
+                };
+            };
+        };
+    };
     LegacyOpenItemController_customerSummary: {
         parameters: {
             query?: never;
@@ -44336,6 +44408,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateHrAttendanceShiftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_createBreak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceBreakDto"];
             };
         };
         responses: {

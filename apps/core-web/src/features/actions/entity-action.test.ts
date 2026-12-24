@@ -1,6 +1,7 @@
 import { createTyreDisposalActions } from './tyre-disposal-actions'
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
+import { createAttendanceAddBreakAction } from './hr-attendance-break-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createPlatformTenantMemberActions } from './platform-tenant-member-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
@@ -442,6 +443,7 @@ describe('entity action registry helpers', () => {
       createVehiclePurchaseConfirmTaxAction(passthroughT as TFunction<'vehicleStock'>),
       createVehicleSaleMarginWaiverAction(passthroughT as TFunction<'vehicleStock'>),
       createAttendanceConfirmReviewAction(passthroughT as TFunction<'hr'>),
+      createAttendanceAddBreakAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createPlatformTenantMemberActions(passthroughT as TFunction<'platform'>)),
     ]
 

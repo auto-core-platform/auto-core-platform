@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   correct: vi.fn(),
   cancel: vi.fn(),
   shift: vi.fn(),
+  addBreak: vi.fn(),
 }))
 
 vi.mock('@/api/hr', () => ({
@@ -20,6 +21,7 @@ vi.mock('@/api/hr', () => ({
   useCorrectAttendanceEvent: () => ({ mutate: mocks.correct, isPending: false }),
   useCancelAttendanceEvent: () => ({ mutate: mocks.cancel, isPending: false }),
   useCreateAttendanceShift: () => ({ mutate: mocks.shift, isPending: false }),
+  useCreateAttendanceBreak: () => ({ mutate: mocks.addBreak, isPending: false }),
 }))
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -125,7 +127,7 @@ describe('AttendanceEntryDialog', () => {
   })
 
   it('AUT-2398 names the employee in the title and the success toast when adding an entry', () => {
-    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
+    mocks.addBreak.mockImplementation((_payload: unknown, options: { onSuccess: (response: unknown) => void }) => options.onSuccess({ pausedTasks: [] }))
     render(
       <AttendanceEntryDialog
         target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-08' }}
@@ -137,11 +139,47 @@ describe('AttendanceEntryDialog', () => {
 
     expect(screen.getByText('Stempelung nachtragen – Sabine Kern')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(deHr.clock.entry.type), { target: { value: 'PAUSE' } })
-    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.from), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.to), { target: { value: '12:30' } })
     fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'vergessen' } })
     fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.add.submit }))
 
-    expect(toast.success).toHaveBeenCalledWith('Sabine Kern: Pause 12:00 am 08.12. nachgetragen')
+    expect(toast.success).toHaveBeenCalledWith('Sabine Kern: Pause 12:00–12:30 am 08.12. nachgetragen')
+  })
+
+  it('AUT-3006 adds a Pause with both times and one note in one request', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-08', type: 'PAUSE' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+    expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('PAUSE')
+    expect(screen.queryByLabelText(deHr.clock.entry.time)).toBeNull()
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.from), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: ' Mittag ' } })
+    const submit = screen.getByRole('button', { name: deHr.clock.entry.add.submit })
+    expect(submit).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.to), { target: { value: '11:30' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.clock.entry.blocked.order)
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.to), { target: { value: '12:30' } })
+    fireEvent.click(submit)
+
+    expect(mocks.addBreak).toHaveBeenCalledWith(
+      { employeeId: 'emp-1', startAt: '2026-12-08T11:00:00.000Z', endAt: '2026-12-08T11:30:00.000Z', note: 'Mittag' },
+      expect.any(Object),
+    )
+    expect(mocks.punch).not.toHaveBeenCalled()
+  })
+
+  it('AUT-3006 keeps the dialog open and shows the server error when the break does not fit', () => {
+    mocks.addBreak.mockImplementation((_payload: unknown, options: { onError: (failure: unknown) => void }) => options.onError(new Error('passt nicht')))
+    const onClose = vi.fn()
+    render(<AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-08', type: 'PAUSE' }} timezone='Europe/Vienna' onClose={onClose} />)
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.from), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.to), { target: { value: '12:30' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'Mittag' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.add.submit }))
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('AUT-2398 shows the original entry and the employee when correcting', () => {
@@ -361,6 +399,28 @@ describe('AttendanceEntryDialog', () => {
         expect.any(Object),
       )
     })
+  })
+
+  it('AUT-3006 saves a shift together with its break and blocks a half or outside break', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'shift', employeeId: 'emp-1', day: '2026-12-09' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+    const shift = deHr.clock.entry.shift
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    type(shift.from, '07:20')
+    type(shift.to, '16:20')
+    type(deHr.clock.entry.note, 'Vergessen')
+    const submit = screen.getByRole('button', { name: shift.submit })
+    type(shift.breakFrom, '12:00')
+    expect(screen.getByTestId('attendance-shift-blocker')).toHaveTextContent(shift.blocker.breakPair)
+    expect(submit).toBeDisabled()
+    type(shift.breakTo, '17:00')
+    expect(screen.getByTestId('attendance-shift-blocker')).toHaveTextContent(shift.blocker.breakRange)
+    type(shift.breakTo, '12:30')
+    fireEvent.click(submit)
+
+    expect(mocks.shift).toHaveBeenCalledWith(
+      expect.objectContaining({ breaks: [{ startAt: '2026-12-09T11:00:00.000Z', endAt: '2026-12-09T11:30:00.000Z' }] }),
+      expect.any(Object),
+    )
   })
 
   it('AUT-3005: a night shift shows next day and duration before saving and sends "Gehen" on the next day', () => {

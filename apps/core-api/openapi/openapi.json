@@ -10811,6 +10811,37 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items/overdue-flags": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOverdueFlags",
+        "parameters": [
+          {
+            "name": "customerIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated customer ids, at most 200",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemOverdueFlagsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/finance/legacy-open-items/customers/{customerId}/summary": {
       "get": {
         "operationId": "LegacyOpenItemController_customerSummary",
@@ -27327,6 +27358,38 @@
           }
         },
         "summary": "Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/break": {
+      "post": {
+        "operationId": "HrController_createBreak",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHrAttendanceBreakDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -54129,6 +54192,37 @@
           "has_more"
         ]
       },
+      "LegacyOpenItemOverdueCustomerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true,
+            "description": "Snapshot date, set only when legacy items are overdue"
+          }
+        },
+        "required": [
+          "customer_id",
+          "as_of"
+        ]
+      },
+      "LegacyOpenItemOverdueFlagsDto": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemOverdueCustomerDto"
+            }
+          }
+        },
+        "required": [
+          "customers"
+        ]
+      },
       "LegacyOpenItemCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -77519,6 +77613,32 @@
           "employeeId",
           "clockInAt",
           "clockOutAt",
+          "note"
+        ]
+      },
+      "CreateHrAttendanceBreakDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "employeeId",
           "note"
         ]
       },
