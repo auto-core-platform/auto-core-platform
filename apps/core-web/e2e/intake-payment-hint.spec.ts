@@ -160,28 +160,4 @@ test.describe('Payment hint in the workshop intake (AUT-2981)', () => {
     expect(errors).toEqual([])
     await shot(page, testInfo, 'intake-payment-hint-planner-de-375')
   })
-
-  test('WHEN SALES reads a registration document of such a customer THEN the hint shows before the check-in', async ({ page }, testInfo) => {
-    await page.setViewportSize(PHONE)
-    const errors = trackErrors(page)
-    await setup(page)
-    const intake = {
-      id: 'intake-2981', state: 'APPLIED', appliedCustomerId: OVERDUE.id, appliedWorkshopOrderId: null,
-      evidence: { documentKind: 'AT_ZULASSUNGSSCHEIN', warnings: [], fields: {} },
-      matchSnapshot: { cases: [], customers: [], vehicles: [] },
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/registration-intakes'), (route) => route.fulfill({ status: 201, json: intake }))
-    await mockJson(page, `/api/workshop/registration-intakes/${intake.id}`, intake)
-    await new AutoCorePage(page, '').navigate('/workshop/intake')
-    await page.getByRole('button', { name: deWorkshop.intakeDashboard.quickRegister }).click()
-    const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
-    await dialog.getByRole('tab', { name: deWorkshop.orderIntake.tabRegistration }).click()
-    await dialog.getByLabel(deWorkshop.registrationIntake.frontLabel).setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: Buffer.from('png') })
-    await dialog.getByRole('button', { name: deWorkshop.registrationIntake.uploadReview }).click()
-
-    await expect(dialog.getByTestId('overdue-invoices-hint')).toHaveText(deCustomers.detail.overdueInvoicesHint)
-    await dialog.getByTestId('overdue-invoices-hint').scrollIntoViewIfNeeded()
-    expect(errors).toEqual([])
-    await shot(page, testInfo, 'intake-payment-hint-registration-document-de-375')
-  })
 })

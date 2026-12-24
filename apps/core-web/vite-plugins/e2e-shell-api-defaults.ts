@@ -10,6 +10,8 @@ import type { Connect, Plugin } from 'vite'
  */
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
+  // AUT-2981: the payment hint loads with every customer hit list of the intake: nobody is overdue.
+  '/api/finance/legacy-open-items/overdue-flags': { customers: [] },
   '/api/hr/leave/pending': [],
   // The customer dialog asks for duplicates before every create with a phone number or UID (AUT-2822).
   '/api/customers/duplicate-check': { data: [] },
@@ -23,8 +25,12 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
 /** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
 const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 
+/** The same hint for one picked customer (order dialog, planner, sales order). */
+const OVERDUE_FLAG_PATH = /^\/api\/finance\/legacy-open-items\/customers\/[^/]+\/overdue-flag$/
+
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (OVERDUE_FLAG_PATH.test(path)) return { body: { customer_id: '', has_overdue: false, as_of: null } }
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }
 

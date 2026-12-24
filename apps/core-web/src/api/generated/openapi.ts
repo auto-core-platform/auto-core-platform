@@ -12845,6 +12845,22 @@ export interface components {
             /** Format: uuid */
             returnLocationId?: string;
         };
+        ShortageVendorCostDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /** @example 11.90 */
+            unitCost: string;
+        };
+        ShortageVendorUseDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /** @example Teile Nord */
+            vendorName: string;
+            /** @description Brands the vendor carries. */
+            brandIds: number[];
+            /** Format: date-time */
+            lastOrderedAt: string;
+        };
         ShortageOpenOrderDto: {
             /** Format: uuid */
             purchaseOrderId: string;
@@ -12920,6 +12936,12 @@ export interface components {
             catalogItemBrandId: number | null;
             /** @description Name of the article brand, for messages. */
             catalogItemBrandName: string | null;
+            /** @description Last purchase price of the article per vendor (vendor articles). */
+            vendorCosts: components["schemas"]["ShortageVendorCostDto"][];
+            /** @description Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first. */
+            vendorHistory: components["schemas"]["ShortageVendorUseDto"][];
+            /** @description False when the article has a brand that no active vendor carries. */
+            brandHasVendor: boolean;
             /**
              * @description Sellable stock of the active site for the catalog item (staging totes and in-transit excluded); 0 without a catalog item.
              * @example 20.000
@@ -20074,10 +20096,30 @@ export interface components {
             intakeId?: string;
         };
         CreateRegistrationIntakeOrderDto: {
+            scheduledStartAt?: string;
+            scheduledEndAt?: string;
+            /** @description Pickup time promised to the customer (ISO 8601). */
+            pickupPromisedAt?: string;
+            callbackPhone?: string;
+            /** @description Extra work up to this amount (cents) needs no callback. */
+            approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
             reportedIssue?: string;
             notes?: string;
+            /** @description Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED. */
+            expectedReportedIssue?: string;
+            /** @description Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue. */
+            expectedNotes?: string;
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /**
+             * Format: uuid
+             * @description Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED.
+             */
+            scheduledOrderId?: string;
+            /** @description Intake only: create a new order and leave the scheduled appointments of the vehicle untouched. */
+            createSeparate?: boolean;
         };
         RecordFollowUpDto: {
             /** @enum {string} */
@@ -20740,6 +20782,8 @@ export interface components {
         AgentPolicyRuleResponseDto: {
             id: string;
             action_type: string;
+            /** @description True for actions a person always performs; no rule can change that. */
+            manual_only: boolean;
             /** @enum {string} */
             tier: "AUTO" | "PROPOSE" | "HUMAN_ONLY";
             conditions: components["schemas"]["AgentPolicyConditionsDto"];
@@ -30229,6 +30273,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Offset mode only. Comma-separated brand ids; suppliers carrying all of them. */
+                requiredBrandIds?: string;
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;

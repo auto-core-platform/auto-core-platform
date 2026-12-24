@@ -5004,6 +5004,15 @@
             }
           },
           {
+            "name": "requiredBrandIds",
+            "required": false,
+            "in": "query",
+            "description": "Offset mode only. Comma-separated brand ids; suppliers carrying all of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -40778,6 +40787,53 @@
           }
         }
       },
+      "ShortageVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCost": {
+            "type": "string",
+            "example": "11.90"
+          }
+        },
+        "required": [
+          "vendorId",
+          "unitCost"
+        ]
+      },
+      "ShortageVendorUseDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vendorName": {
+            "type": "string",
+            "example": "Teile Nord"
+          },
+          "brandIds": {
+            "description": "Brands the vendor carries.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "lastOrderedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "vendorName",
+          "brandIds",
+          "lastOrderedAt"
+        ]
+      },
       "ShortageOpenOrderDto": {
         "type": "object",
         "properties": {
@@ -40951,6 +41007,24 @@
             "nullable": true,
             "description": "Name of the article brand, for messages."
           },
+          "vendorCosts": {
+            "description": "Last purchase price of the article per vendor (vendor articles).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorCostDto"
+            }
+          },
+          "vendorHistory": {
+            "description": "Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorUseDto"
+            }
+          },
+          "brandHasVendor": {
+            "type": "boolean",
+            "description": "False when the article has a brand that no active vendor carries."
+          },
           "freeQuantity": {
             "type": "string",
             "example": "20.000",
@@ -41013,6 +41087,9 @@
           "suggestedVendorIds",
           "catalogItemBrandId",
           "catalogItemBrandName",
+          "vendorCosts",
+          "vendorHistory",
+          "brandHasVendor",
           "freeQuantity",
           "reserveLocationId",
           "openOrderQuantity",
@@ -65089,6 +65166,24 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "scheduledEndAt": {
+            "type": "string"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer (ISO 8601)."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "description": "Extra work up to this amount (cents) needs no callback."
+          },
           "odometer": {
             "type": "number"
           },
@@ -65100,6 +65195,30 @@
           },
           "notes": {
             "type": "string"
+          },
+          "expectedReportedIssue": {
+            "type": "string",
+            "description": "Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED."
+          },
+          "expectedNotes": {
+            "type": "string",
+            "description": "Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue."
+          },
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "scheduledOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED."
+          },
+          "createSeparate": {
+            "type": "boolean",
+            "description": "Intake only: create a new order and leave the scheduled appointments of the vehicle untouched."
           }
         }
       },
@@ -67121,6 +67240,10 @@
           "action_type": {
             "type": "string"
           },
+          "manual_only": {
+            "type": "boolean",
+            "description": "True for actions a person always performs; no rule can change that."
+          },
           "tier": {
             "type": "string",
             "enum": [
@@ -67155,6 +67278,7 @@
         "required": [
           "id",
           "action_type",
+          "manual_only",
           "tier",
           "conditions",
           "enabled",

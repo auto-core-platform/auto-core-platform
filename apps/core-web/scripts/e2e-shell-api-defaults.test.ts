@@ -29,6 +29,12 @@ describe('e2e shell API defaults', () => {
     expect(answer('GET', '/api/saved-views?listPath=%2Fcustomers')).toEqual({ data: [] })
   })
 
+  it('answers the payment hint with nobody overdue, for a list and for one customer', () => {
+    expect(answer('GET', '/api/finance/legacy-open-items/overdue-flags?customerIds=c1,c2')).toEqual({ customers: [] })
+    expect(answer('GET', '/api/finance/legacy-open-items/customers/c1/overdue-flag')).toMatchObject({ has_overdue: false })
+    expect(answer('GET', '/api/finance/legacy-open-items/customers/c1/summary')).toBeNull()
+  })
+
   it('answers on the dev server too', () => {
     expect(answer('GET', '/api/me/sites', 'configureServer')).toEqual([])
     expect(answer('GET', '/api/customers', 'configureServer')).toBeNull()
@@ -41,7 +47,7 @@ describe('e2e shell API defaults', () => {
     expect(answer('POST', '/api/auth/scope-context')).toBeNull()
   })
 
-  it.each(['/api/me/sites', '/api/saved-views'])('%s has the shape of the API contract', (path) => {
+  it.each(['/api/me/sites', '/api/saved-views', '/api/finance/legacy-open-items/overdue-flags'])('%s has the shape of the API contract', (path) => {
     const contract = JSON.parse(
       readFileSync(new URL('../../core-api/openapi/openapi.json', import.meta.url), 'utf8'),
     ) as Contract

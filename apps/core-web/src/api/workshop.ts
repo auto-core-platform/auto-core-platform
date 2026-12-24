@@ -1409,6 +1409,7 @@ export type RegistrationIntakeDetail = {
   id: string
   state: string
   appliedCustomerId?: string | null
+  appliedVehicleId?: string | null
   failureCode?: string | null
   evidence?: {
     documentKind: string
@@ -1515,35 +1516,28 @@ export function useApplyRegistrationIntake() {
 export function useRegistrationIntakeOrder() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: {
-      id: string
-      odometer: number
-      fuelLevel: number
-      notes?: string
-    }) => {
-      const response = await fetchWithAuth(
-        `${WORKSHOP_API}/registration-intakes/${payload.id}/order`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            odometer: payload.odometer,
-            fuelLevel: payload.fuelLevel,
-            notes: payload.notes,
-          }),
-        },
-      )
+    mutationFn: async ({
+      id,
+      ...values
+    }: { id: string } & Omit<CreateWorkshopOrderPayload, 'customerId' | 'vehicleId'>) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/registration-intakes/${id}/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      })
       if (!response.ok) {
         throw await parseWorkshopApiError(response, 'Failed to create workshop order')
       }
-      return response.json()
+      return response.json() as Promise<{ workshopOrderId: string }>
     },
     onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(
         registrationIntakeKeys.detail(variables.id),
         (prev: RegistrationIntakeDetail | undefined) =>
           prev
-            ? { ...prev, appliedWorkshopOrderId: data.workshopOrderId as string }
+            ? { ...prev, appliedWorkshopOrderId: data.workshopOrderId }
             : prev,
       )
       queryClient.invalidateQueries({ queryKey: registrationIntakeKeys.detail(variables.id) })
