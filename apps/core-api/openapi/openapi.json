@@ -49841,6 +49841,16 @@
           "createdByUserId": {
             "type": "string",
             "nullable": true
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the creator in this tenant, never the e-mail."
+          },
+          "profileCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "ACP-RZL-AT-EUR-1"
           }
         },
         "required": [
@@ -49856,7 +49866,45 @@
           "leftOutCount",
           "leftOutGross",
           "createdAt",
-          "createdByUserId"
+          "createdByUserId",
+          "createdByName",
+          "profileCode"
+        ]
+      },
+      "AccountingExportRunDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string"
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed gross amount; null for stock adjustments."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "date",
+          "grossTotal"
         ]
       },
       "AccountingExportDetailDto": {
@@ -49903,11 +49951,32 @@
             "type": "string",
             "nullable": true
           },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the creator in this tenant, never the e-mail."
+          },
+          "profileCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "ACP-RZL-AT-EUR-1"
+          },
           "profileSnapshot": {
             "type": "object"
           },
           "documentManifest": {
             "type": "object"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportRunDocumentDto"
+            }
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed gross sum of the documents in the file."
           },
           "leftOutDocuments": {
             "type": "array",
@@ -49936,8 +50005,12 @@
           "leftOutGross",
           "createdAt",
           "createdByUserId",
+          "createdByName",
+          "profileCode",
           "profileSnapshot",
           "documentManifest",
+          "documents",
+          "grossTotal",
           "leftOutDocuments",
           "siteIds"
         ]
