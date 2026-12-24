@@ -370,10 +370,10 @@ test.describe('Synthetic tyre reports', () => {
         await expect(treadInput(dialog, 'FL')).toBeVisible()
         await page.keyboard.press('Escape')
         if (role === 'TECH') {
-          await expect(page.getByRole('button', { name: deInventory.actions.checkOut, exact: true })).toHaveCount(0)
+          await expect(page.getByRole('button', { name: deInventory.actions.checkOut, exact: true })).toBeVisible()
           state.setHotelStatus('RETURNED')
           await navigateToPlacement(page, 'hotel')
-          await expect(page.getByRole('button', { name: deInventory.actions.checkIn, exact: true })).toHaveCount(0)
+          await expect(page.getByRole('button', { name: deInventory.actions.checkIn, exact: true })).toBeVisible()
           await expect(page.locator('[data-action-id="tyreSet.recordTyreMeasurement"]')).toBeVisible()
         }
       }

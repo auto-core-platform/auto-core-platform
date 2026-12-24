@@ -82,6 +82,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'preferred_language',
     'legacy_restricted_at',
     'payment_terms_days',
+    'mail_stop',
+    'privacy_objection',
     ...TIMESTAMPS,
   ],
   LeaveRequest: [

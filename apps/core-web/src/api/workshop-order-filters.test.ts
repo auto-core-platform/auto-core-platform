@@ -52,6 +52,7 @@ describe('the old "due today" link (AUT-2872)', () => {
       { field: 'customer_id', value: 'c1' },
       { field: 'statuses', value: OPEN },
       { field: 'workshop_day', value: 'today' },
+      { field: 'include_due', value: 'true' },
     ])
   })
 
@@ -71,11 +72,12 @@ describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
     ['no status filter: open orders', [], [{ field: 'statuses', value: OPEN }]],
     ['an unknown value: open orders', [{ field: 'status', value: 'bogus' }], [{ field: 'statuses', value: OPEN }]],
     [
-      'today: the workshop day of today, walk-ins included (AUT-2872)',
+      'today: the workshop day of today plus everything still owed (AUT-2872, AUT-4022)',
       [{ field: 'status', value: 'today' }],
       [
         { field: 'statuses', value: OPEN },
         { field: 'workshop_day', value: 'today' },
+        { field: 'include_due', value: 'true' },
       ],
     ],
     [

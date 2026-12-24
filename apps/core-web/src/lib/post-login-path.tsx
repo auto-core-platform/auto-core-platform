@@ -9,6 +9,7 @@ import { APP_ROUTE_PATHS, isKnownAppPath } from '@/lib/app-route-paths'
 import { isMechanicPath } from '@/lib/shell-paths'
 
 const MECHANIC_DETAIL_PATTERNS = [
+  APP_ROUTE_PATHS.tyreStorage,
   APP_ROUTE_PATHS.workshopOrderDetail,
   APP_ROUTE_PATHS.tyreStoragePrepare,
   APP_ROUTE_PATHS.tyreStoragePreparePrint,
