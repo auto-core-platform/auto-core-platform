@@ -193,6 +193,7 @@ const DEFINITIONS = [
     'Close period (move lock date forward)',
   ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
+  ['finance.revenue_report.read', 'Umsatz ansehen', 'View revenue'],
   [
     'finance.revenue_group.create',
     'Erlösgruppe anlegen',

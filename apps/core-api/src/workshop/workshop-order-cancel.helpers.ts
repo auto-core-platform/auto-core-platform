@@ -269,6 +269,16 @@ export async function executeCancelWorkshopOrder(
     }
     await assertNothingStarted(tx, tenantId, id);
     await releaseNoticesForCancelledOrder(tx, tenantId, id);
+    // Counted before the release below resets the staged quantities.
+    const stagedCount = await tx.partsReservation.count({
+      where: {
+        tenant_id: tenantId,
+        quantity_staged: { gt: 0 },
+        workshop_task_line_item: {
+          workshop_task: { workshop_order_id: id },
+        },
+      },
+    });
     await withdrawOpenEstimatesInTx(tx, {
       tenantId,
       orderId: id,
@@ -286,7 +296,8 @@ export async function executeCancelWorkshopOrder(
       defaultLocations: services.defaultLocations,
       partsRequisitionService: services.partsRequisitionService,
     });
-    if (existing.staging_location_id) {
+    // A filled box keeps its tote until the parts desk confirms it went back to stock (AUT-4079).
+    if (existing.staging_location_id && stagedCount === 0) {
       await tx.workshopOrder.updateMany({
         where: { id, tenant_id: tenantId, site_id: persistedSiteId },
         data: { staging_location_id: null },

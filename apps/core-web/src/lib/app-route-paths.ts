@@ -55,6 +55,7 @@ export const APP_ROUTE_PATHS = {
   accountingExportReadiness: '/finance/accounting-export-readiness',
   legacyOpenItems: '/finance/legacy-open-items',
   receivables: '/finance/receivables',
+  revenue: '/finance/revenue',
   payables: '/finance/payables',
   bankReconciliation: '/finance/bank-reconciliation',
   purchaseInvoiceNew: '/purchase-invoices/new',

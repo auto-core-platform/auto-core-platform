@@ -75,6 +75,7 @@ export type PermissionId =
   | 'finance.revenue_group.create'
   | 'finance.revenue_group.read'
   | 'finance.revenue_group.update'
+  | 'finance.revenue_report.read'
   | 'finance.settings.read'
   | 'finance.settings.update'
   | 'fiscal_receipt.cancel'

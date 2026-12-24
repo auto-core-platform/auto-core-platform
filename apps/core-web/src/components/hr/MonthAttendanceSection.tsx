@@ -71,16 +71,29 @@ function MonthSwitcher({ month, currentMonth, onChange }: { month: string; curre
   )
 }
 
+function RunningBadge({ running }: { running: boolean }) {
+  const { t } = useTranslation('hr')
+  return running ? (
+    <Badge variant='secondary' data-testid='month-running'>{t('clock.month.csv.running')}</Badge>
+  ) : null
+}
+
 function EmployeeName({ row, onOpenDay, firstDayOf }: {
   row: MonthEmployeeRow
   onOpenDay: MonthAttendanceSectionProps['onOpenDay']
   firstDayOf: (row: MonthEmployeeRow) => string
 }) {
-  if (!onOpenDay) return <span>{row.name}</span>
   return (
-    <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.employeeId, firstDayOf(row))}>
-      {row.name}
-    </Button>
+    <span className='inline-flex flex-wrap items-center gap-2'>
+      {onOpenDay ? (
+        <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.employeeId, firstDayOf(row))}>
+          {row.name}
+        </Button>
+      ) : (
+        <span>{row.name}</span>
+      )}
+      <RunningBadge running={row.running} />
+    </span>
   )
 }
 
@@ -150,7 +163,7 @@ function useMonthData(from: string, to: string) {
   }
 }
 
-/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
+/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every shift. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, knownNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)
@@ -180,6 +193,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
       header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status'), t('clock.month.csv.breakHint')],
       total: t('clock.month.csv.total'),
       incomplete: t('clock.month.csv.incomplete'),
+      running: t('clock.month.csv.running'),
       shortBreak: (pause) => t('clock.summary.breakMissing', { pause }),
     }))
     downloadCsv(csv, getMonthCsvFileName(month))
