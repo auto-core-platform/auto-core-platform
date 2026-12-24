@@ -14160,6 +14160,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/billing-preview": {
+      "get": {
+        "operationId": "WorkshopController_getBillingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopBillingPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Shop supplies surcharge the invoice of this order would carry (AUT-4048)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel-preview": {
       "get": {
         "operationId": "WorkshopController_getCancelPreview",
@@ -46783,6 +46814,10 @@
           "revenue_group_name": {
             "type": "string",
             "nullable": true
+          },
+          "is_shop_supplies": {
+            "type": "boolean",
+            "description": "The automatic shop supplies surcharge line."
           }
         },
         "required": [
@@ -60709,6 +60744,46 @@
         },
         "required": [
           "expectedUpdatedAt"
+        ]
+      },
+      "WorkshopShopSuppliesPreviewDto": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "string",
+            "example": "3"
+          },
+          "net": {
+            "type": "string",
+            "example": "6.00"
+          },
+          "tax_rate": {
+            "type": "string",
+            "example": "20.00"
+          }
+        },
+        "required": [
+          "percent",
+          "net",
+          "tax_rate"
+        ]
+      },
+      "WorkshopBillingPreviewDto": {
+        "type": "object",
+        "properties": {
+          "shop_supplies": {
+            "nullable": true,
+            "description": "Shop supplies line the invoice of this order would carry (cap applied); null when there is none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopShopSuppliesPreviewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "shop_supplies"
         ]
       },
       "CancelWorkshopOrderPreviewLocationDto": {
