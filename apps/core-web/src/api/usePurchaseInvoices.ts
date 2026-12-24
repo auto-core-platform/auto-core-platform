@@ -271,17 +271,35 @@ export function useCancelPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'cancel'],
-        mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
-            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/cancel`, {
-                method: 'PATCH',
+        ...invoiceMutationOptions(queryClient,
+        ({ id, reason }: { id: string; reason: string }) =>
+            patchInvoiceJson(
+                `/api/purchase-invoices/${id}/cancel`,
+                { reason },
+                i18n.t('finance:purchaseBills.cancel.failed'),
+            ),
+        ),
+    })
+}
+
+/** AUT-2878: counter-entry in an open fiscal period for a posted or paid bill. */
+export function useCreatePurchaseInvoiceCounterEntry() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'counter-entry'],
+        ...invoiceMutationOptions(queryClient,
+        async ({ id, invoiceDate, reason }: { id: string; invoiceDate: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/counter-entry`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason }),
+                body: JSON.stringify({ invoiceDate, reason }),
             })
-            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.cancel.failed'))
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.counterEntry.failed'))
             return response.json() as Promise<PurchaseInvoice>
-        },
-        onSuccess: (data) => {
+        }),
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(variables.id) })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     })

@@ -803,6 +803,7 @@
         "vehicle": "Fahrzeug wählen",
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
+        "windowMissing": "Beginn und Ende wählen",
         "window": "Ende muss nach dem Beginn liegen",
         "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen",
         "checking": "Prüfung läuft noch"
@@ -975,6 +976,20 @@
           "open": "Offen",
           "partial": "Teilweise"
         }
+      },
+      "when": {
+        "label": "Termintag",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "all": "Alle"
+      },
+      "stage": {
+        "planned": "Geplant",
+        "return": "Zurück ins Lager",
+        "confirmReturn": "Zurückgelegt",
+        "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
+        "returned": "Behälter ist wieder frei",
+        "returnFailed": "Bestätigen fehlgeschlagen"
       }
     },
     "drawer": {
@@ -1105,6 +1120,7 @@
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
+      "noAppointment": "Ohne Termin",
       "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
       "emptyOpenElsewhere_one": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
@@ -1267,7 +1283,8 @@
       "edit": "Ändern",
       "save": "Speichern",
       "clear": "Entfernen",
-      "saveFailed": "Abholzeit konnte nicht gespeichert werden"
+      "saveFailed": "Abholzeit konnte nicht gespeichert werden",
+      "changed": "Inzwischen geändert: {{value}}"
     },
     "callbackPhone": "Rückruf unter",
     "approvalLimit": "Freigabegrenze ohne Rückruf",
@@ -1318,6 +1335,11 @@
     "loading": "Werkstattauftrag wird geladen…",
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
+    "loadFailedTitle": "Konnte nicht geladen werden",
+    "loadFailedDescription": "Verbindung prüfen und erneut laden.",
+    "reload": "Erneut laden",
+    "otherSiteTitle": "Auftrag am Standort {{site}}",
+    "switchSite": "Zu {{site}} wechseln",
     "backToOrders": "Zurück zu Werkstattaufträgen",
     "finishOrder": {
       "title": "Auftrag {{number}} fertigmelden?",
@@ -1350,7 +1372,9 @@
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
       "notes": "Interne Notizen",
-      "reportedIssue": "Gemeldetes Problem"
+      "reportedIssue": "Gemeldetes Problem",
+      "priority": "Priorität",
+      "pickupPromisedAt": "Abholung zugesagt"
     },
     "undoNotes": {
       "action": "Rückgängig"
@@ -1388,7 +1412,19 @@
       "costBearerUpdateFailed": "Kostenträger konnte nicht geändert werden",
       "invoicesCreated": "{{count}} Rechnungen erstellt"
     },
-    "contextLabel": "Auftragsumfeld"
+    "contextLabel": "Auftragsumfeld",
+    "conflict": {
+      "title": "{{field}}: inzwischen geändert",
+      "theirs": "Neuer Stand",
+      "mine": "Ihre Fassung",
+      "empty": "Leer",
+      "keepTheirs": "Meine verwerfen",
+      "saveMine": "Meine speichern",
+      "saveBoth": "Beide übernehmen",
+      "unsaved": "{{record}}: {{field}} nicht gespeichert",
+      "open": "Öffnen",
+      "saved": "Gespeichert"
+    }
   },
   "estimateSend": {
     "title": "Version {{version}} übergeben?",
@@ -2359,6 +2395,21 @@
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
     },
+    "returnJump_one": "{{km}} km in {{count}} Tag, stimmt das?",
+    "returnJump_other": "{{km}} km in {{count}} Tagen, stimmt das?",
+    "returnJumpUnconfirmed": "Bitte bestätigen, dass der Stand stimmt",
+    "correction": {
+      "title": "Rückgabe korrigieren",
+      "loading": "Wird geladen …",
+      "loadFailed": "Letzte Rückgabe nicht ladbar",
+      "empty": "Noch keine Rückgabe vorhanden",
+      "reason": "Grund *",
+      "reasonMissing": "Grund fehlt",
+      "save": "Korrektur speichern",
+      "success": "Rückgabe korrigiert",
+      "failed": "Korrektur fehlgeschlagen",
+      "costHint": "Die Leihkosten bleiben unverändert."
+    },
     "actual": {
       "planned": "Geplant: {{from}} – {{to}}",
       "handedOver": "Übergeben: {{time}}",
@@ -2765,7 +2816,7 @@
     "lastName": "Nachname",
     "email": "E-Mail",
     "phone": "Telefon",
-    "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann Auftrag am Standort anlegen.",
+    "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann unten den Auftrag anlegen.",
     "orderIntakeSection": "Auftragsannahme",
     "odometerPlaceholder": "Kilometerstand (km)",
     "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
@@ -2850,10 +2901,7 @@
     "uploadReview": "Hochladen und prüfen",
     "toastFrontRequired": "Vorderseite des Zulassungsscheins hochladen.",
     "toastConfirmed": "Kunde und Fahrzeug bestätigt",
-    "toastOdometerRequired": "Gültigen Kilometerstand eingeben, bevor der Auftrag erstellt wird.",
-    "toastFuelRequired": "Tankfüllung (0–100 %) eingeben, bevor der Auftrag erstellt wird.",
     "toastOrderCreated": "Werkstattauftrag erstellt",
-    "toastCheckInReady": "Werkstattauftrag angelegt — Fahrzeugannahme starten",
     "extractionFailed": "Das Dokument konnte nicht gelesen werden. Bitte löschen Sie es und laden Sie es erneut hoch.",
     "unknown": "unbekannt",
     "uploadFailed": "Hochladen fehlgeschlagen",
@@ -2880,7 +2928,6 @@
     "lowConfidence": " (niedrige Konfidenz)",
     "confirmIdentity": "Kunde und Fahrzeug bestätigen",
     "createOrder": "Werkstattauftrag anlegen",
-    "startCheckIn": "Fahrzeugannahme starten",
     "continueCheckIn": "Fahrzeugannahme fortsetzen",
     "abort": "Abbrechen",
     "delete": "Löschen"
@@ -3021,7 +3068,9 @@
       "tyreSeason": "Bereifung",
       "damageZone": "Fahrzeugbereich",
       "damageType": "Schadenart",
-      "damageNote": "Notiz zum Schaden"
+      "damageNote": "Notiz zum Schaden",
+      "exteriorNotes": "Außen",
+      "interiorNotes": "Innen"
     },
     "tyreSeason": {
       "SUMMER": "Sommer",
@@ -3103,7 +3152,8 @@
       "addMarkerBlocked": "Foto wird noch verarbeitet.",
       "galleryAria": "Aufnahmen dieser Annahme",
       "selectPhoto": "Foto {{id}} auswählen",
-      "pending": "Wird verarbeitet…"
+      "pending": "Wird verarbeitet…",
+      "unassigned": "Noch keinem Schaden zugeordnet"
     },
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
@@ -3118,7 +3168,10 @@
       },
       "pending": "Wird abgeschlossen…",
       "success": "Annahme abgeschlossen",
-      "paletteAction": "Annahme abschließen"
+      "paletteAction": "Annahme abschließen",
+      "photosWaiting_one": "{{count}} Foto noch nicht hochgeladen",
+      "photosWaiting_other": "{{count}} Fotos noch nicht hochgeladen",
+      "photosUnavailable": "Fotos noch nicht geladen"
     },
     "review": {
       "errors": {
@@ -3127,7 +3180,6 @@
         "signature": "Bitte unterschreiben."
       },
       "markerPhotosAria": "Fotos zu dieser Schadensmarkierung",
-      "markerPhotoAlt": "Schadensfoto",
       "markerPhotoAttached": "Foto vorhanden",
       "none": "Keine",
       "signatureSectionAria": "Kundenunterschrift",
@@ -3141,7 +3193,14 @@
       "signatureClear": "Unterschrift löschen",
       "signatureCanvasAria": "Unterschriftsfeld",
       "signatureImageAlt": "Erfasste Unterschrift",
-      "completedAt": "Abgeschlossen am {{date}}"
+      "completedAt": "Abgeschlossen am {{date}}",
+      "noDamage": "Keine Schäden aufgenommen",
+      "photoAlt": "Foto",
+      "photosAria": "Fotos ohne Schaden",
+      "photoState": {
+        "waiting": "Noch nicht hochgeladen",
+        "missing": "Fehlt im Protokoll"
+      }
     },
     "errors": {
       "generic": "Die Annahme konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
@@ -3351,6 +3410,7 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "loanerCorrectReturn": "Rückgabe korrigieren",
     "loanerWhoHad": "Wer hatte den Wagen?",
     "loanerHistoryPrint": "Antwort drucken",
     "loanerHistoryExport": "Verlauf als CSV",
@@ -3655,11 +3715,20 @@
   },
   "dashboard": {
     "addWidget": "Widget hinzufügen",
+    "resetWidgets": "Auf Standard zurücksetzen",
+    "resetWidgetsTitle": "Auf Standard zurücksetzen?",
+    "resetWidgetsDescription": "Die Vorlagen Ihrer Rolle ersetzen alle Widgets.",
+    "resetWidgetsCancel": "Abbrechen",
+    "resetWidgetsConfirm": "Zurücksetzen",
+    "widgetOptionsAria": "Widget-Optionen",
+    "widgetsReset": "Widgets zurückgesetzt",
+    "resetWidgetsFailed": "Zurücksetzen fehlgeschlagen.",
+    "restoreWidgetsFailed": "Wiederherstellen fehlgeschlagen.",
     "pickSourceTitle": "Widget hinzufügen",
     "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
     "pickSourceEmpty": "Keine Quelle verfügbar.",
     "templates": {
-      "workshopToday": "Heute geplant",
+      "workshopToday": "Heute in der Werkstatt",
       "workshopReady": "Fertig zur Abholung",
       "workshopPickupToday": "Abholung heute zugesagt",
       "workshopEstimatePending": "KVA wartet auf Antwort",
@@ -3957,6 +4026,22 @@
       "EMAIL": "E-Mail"
     },
     "amount": "Betrag (brutto, €)",
+    "issued": {
+      "title": "Bereits entnommen",
+      "hintLabel": "Hinweis zu entnommenen Teilen",
+      "info": "Das Teil bleibt ausgebucht. Intern: Die Werkstatt trägt die Kosten, ohne Rechnung. Kulanz: Rechnung an den hinterlegten Empfänger. Sonst die Entnahme zurücknehmen und das Teil ins Lager zurücklegen.",
+      "undo": "Entnahme zurücknehmen",
+      "undoAria": "Entnahme zurücknehmen: {{part}}",
+      "bearer": "Kosten trägt",
+      "reason": "Grund",
+      "splitOff": "Kulanz/Intern: „Geteilte Rechnungen“ ist aus",
+      "noGoodwillPayer": "Kulanz: kein Empfänger hinterlegt",
+      "undoFirst": "Erst die Entnahme zurücknehmen",
+      "reasonMissing": "Grund eingeben",
+      "loading": "Entnommene Teile werden geprüft",
+      "loadFailed": "Entnommene Teile nicht geladen",
+      "retry": "Erneut laden"
+    },
     "fieldsMissing": "Name, Datum, Uhrzeit und Betrag ausfüllen",
     "cancel": "Abbrechen",
     "confirm": "Übernehmen",

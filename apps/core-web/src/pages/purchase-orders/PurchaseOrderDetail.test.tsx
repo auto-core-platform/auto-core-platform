@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
+import enFinance from '../../../../../locales/en/finance.json'
 import deEnums from '../../../../../locales/de/enums.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { changeUiLanguage } from '@/lib/i18n'
@@ -1484,6 +1485,7 @@ describe('PurchaseOrderDetail behavior', () => {
           orderId: 'po-1',
           items: [{ itemId: 'item-1', quantity: 1 }],
           receivedOn: todayInputValue(),
+          idempotencyKey: expect.any(String),
         },
         expect.any(Object),
       )
@@ -1497,6 +1499,77 @@ describe('PurchaseOrderDetail behavior', () => {
       action.onClick()
       expect(navigateMock).toHaveBeenCalledWith('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    describe('AUT-3289: one booking per opened dialog', () => {
+      const enterOne = (dialog: ReturnType<typeof openDialog>) =>
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
+      const confirmButton = (dialog: ReturnType<typeof openDialog>) =>
+        dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      const sentKey = (call: number) => receiveMutate.mock.calls[call][0].idempotencyKey as string
+
+      it('WHEN confirm is clicked twice without a pause THEN one request is sent', () => {
+        const dialog = openDialog()
+        enterOne(dialog)
+        fireEvent.click(confirmButton(dialog))
+        fireEvent.click(confirmButton(dialog))
+        expect(receiveMutate).toHaveBeenCalledTimes(1)
+      })
+
+      it('WHEN the answer is lost and confirm is clicked again THEN the same request and key are sent and success is shown', () => {
+        receiveMutate.mockImplementationOnce((_vars, options) => options.onError(new TypeError('Failed to fetch')))
+        const dialog = openDialog()
+        enterOne(dialog)
+        fireEvent.click(confirmButton(dialog))
+        succeedWith(receiveMutate)
+        fireEvent.click(confirmButton(dialog))
+
+        expect(receiveMutate.mock.calls[1][0]).toEqual(receiveMutate.mock.calls[0][0])
+        expect(toast.success).toHaveBeenCalledWith(detail.toast.received, expect.anything())
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      it('WHEN the order already shows the lost receipt THEN the repeat is still possible', () => {
+        receiveMutate.mockImplementationOnce((_vars, options) => options.onError(new TypeError('Failed to fetch')))
+        const dialog = openDialog()
+        enterOne(dialog)
+        setPo({
+          ...draftPurchaseOrder,
+          status: 'PARTIAL',
+          items: [{ ...draftPurchaseOrder.items[0], quantity_received: 1 }],
+        })
+        fireEvent.click(confirmButton(dialog))
+
+        expect(confirmButton(dialog)).toBeEnabled()
+        fireEvent.click(confirmButton(dialog))
+        expect(receiveMutate.mock.calls[1][0]).toEqual(receiveMutate.mock.calls[0][0])
+      })
+
+      it('WHEN the dialog is opened again THEN it has a new key', () => {
+        receiveMutate.mockImplementation((_vars, options) => options.onError(new TypeError('Failed to fetch')))
+        const dialog = openDialog()
+        enterOne(dialog)
+        fireEvent.click(confirmButton(dialog))
+        fireEvent.click(dialog.getByRole('button', { name: deCommon.actions.cancel }))
+        fireEvent.click(screen.getByRole('button', { name: deFinance.actions.receiveGoods }))
+        fireEvent.click(confirmButton(within(screen.getByRole('dialog'))))
+
+        expect(receiveMutate).toHaveBeenCalledTimes(2)
+        expect(sentKey(1)).not.toBe(sentKey(0))
+      })
+
+      it.each(['de', 'en'] as const)('WHEN there is no network THEN the dialog says the receipt will be sent (%s)', async (language) => {
+        asMock(purchaseOrderApi.useReceiveGoods).mockReturnValue({ mutate: receiveMutate, isPending: true, isPaused: true })
+        await changeUiLanguage(language)
+        renderPage()
+        fireEvent.click(screen.getByRole('button', { name: language === 'de' ? deFinance.actions.receiveGoods : enFinance.actions.receiveGoods }))
+        const dialog = within(screen.getByRole('dialog'))
+        fireEvent.change(dialog.getAllByRole('textbox')[0], { target: { value: '1' } })
+
+        const texts = language === 'de' ? deFinance : enFinance
+        expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(texts.purchaseOrders.detail.receiveDialog.offlineQueued)
+        await changeUiLanguage('de')
+      })
     })
 
     it('sends delivery note, delivery date and note of the receipt', () => {
@@ -1520,6 +1593,7 @@ describe('PurchaseOrderDetail behavior', () => {
         deliveryNoteNumber: 'LS-4711',
         receivedOn: '2020-01-15',
         note: 'Karton beschädigt',
+        idempotencyKey: expect.any(String),
       })
     })
 
@@ -1555,6 +1629,7 @@ describe('PurchaseOrderDetail behavior', () => {
           orderId: 'po-1',
           items: [{ itemId: 'item-1', quantity: 3, overDelivery: decision }],
           receivedOn: todayInputValue(),
+          idempotencyKey: expect.any(String),
         },
         expect.any(Object),
       )
@@ -1704,6 +1779,7 @@ describe('PurchaseOrderDetail behavior', () => {
             items: [{ itemId: 'item-1', quantity: 1 }],
             receivedOn: todayInputValue(),
             warehouseRootId: 'wh-parts',
+            idempotencyKey: expect.any(String),
           },
           expect.any(Object),
         )

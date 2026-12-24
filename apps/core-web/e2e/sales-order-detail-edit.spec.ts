@@ -9,6 +9,11 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 const PHONE = { width: 375, height: 812 }
 const ORDER_ID = 'so-detail-edit'
 

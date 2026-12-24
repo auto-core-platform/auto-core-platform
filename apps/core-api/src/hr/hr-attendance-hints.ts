@@ -51,6 +51,8 @@ export function weekStartOf(day: string): string {
 }
 
 const minutes = (ms: number) => Math.floor(ms / 60000);
+/** Event times and `now` count in whole minutes, like the day totals (AUT-3016). */
+const toMinute = (at: Date) => new Date(minutes(at.getTime()) * 60000);
 
 type Walk = {
   days: Map<string, DayTotal>;
@@ -96,9 +98,9 @@ function walkShifts(
   now: Date,
   timezone: string,
 ) {
-  const sorted = [...events].sort(
-    (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
-  );
+  const sorted = [...events]
+    .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
+    .map((e) => ({ type: e.type, occurredAt: toMinute(e.occurredAt) }));
   const walk: Walk = {
     days: new Map(),
     rests: [],
@@ -119,7 +121,7 @@ function walkShifts(
     const length = intervalMs(
       event.occurredAt,
       sorted[index + 1]?.occurredAt,
-      now,
+      toMinute(now),
     );
     if (event.type === AttendanceEventType.CLOCK_IN) {
       totalOf(walk, walk.shiftDay).work += length;

@@ -1839,6 +1839,95 @@ describe('Legal invoicing credit notes (e2e)', () => {
       expect(await storedDraft(draft.id)).toEqual(before);
     });
 
+    it('AUT-2951: changes, adds and removes price reduction lines up to the remaining net', async () => {
+      const invoice = await finalizeSalesInvoice(1, 100, 2);
+      const [first, second] = invoice.items as { id: string }[];
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Kulanz',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: first.id, netAmount: '48.00' }],
+      }).expect(201);
+
+      const added = await patchCredit(draft.body.id, {
+        expectedVersion: 1,
+        lines: [
+          { originalItemId: first.id, netAmount: '50.00' },
+          { originalItemId: second.id, netAmount: '10.00' },
+        ],
+      }).expect(200);
+      expect(added.body.totalNet).toBe('60.00');
+      expect(added.body.totalGross).toBe('72.00');
+      expect(added.body.items).toHaveLength(2);
+
+      const removed = await patchCredit(draft.body.id, {
+        expectedVersion: 2,
+        lines: [{ originalItemId: second.id, netAmount: '100.00' }],
+      }).expect(200);
+      expect(removed.body.totalNet).toBe('100.00');
+      expect(removed.body.items).toHaveLength(1);
+      const before = await storedDraft(draft.body.id);
+
+      const above = await patchCredit(draft.body.id, {
+        expectedVersion: 3,
+        lines: [{ originalItemId: second.id, netAmount: '100.01' }],
+      }).expect(409);
+      expect(above.body.code).toBe('CREDIT_LIMIT_EXCEEDED');
+
+      const stale = await patchCredit(draft.body.id, {
+        expectedVersion: 2,
+        lines: [{ originalItemId: second.id, netAmount: '1.00' }],
+      }).expect(409);
+      expect(stale.body.code).toBe('CREDIT_NOTE_STALE');
+      expect(await storedDraft(draft.body.id)).toEqual(before);
+
+      const finalized = await finalizeCredit(
+        draft.body.id,
+        `aut-2951-${draft.body.id}`,
+        `Bearer ${authToken}`,
+        3,
+      ).expect(201);
+      expect(finalized.body.totalNet).toBe('100.00');
+      expect(finalized.body.totalGross).toBe('120.00');
+    });
+
+    it('AUT-2951: a SALES member is refused a line change with 403', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      const before = await storedDraft(draft.id);
+      const salesBearer = await siteMemberBearer('SALES', 'aut2951-patch');
+
+      await request(app.getHttpServer())
+        .patch(`/api/credit-notes/${draft.id}`)
+        .set('Authorization', salesBearer)
+        .send({
+          expectedVersion: 1,
+          lines: [{ originalItemId: invoice.items[1].id, netAmount: '1.00' }],
+        })
+        .expect(403);
+
+      expect(await storedDraft(draft.id)).toEqual(before);
+    });
+
+    it('AUT-2951: another tenant cannot change the lines of a draft (404)', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      const before = await storedDraft(draft.id);
+      const other = await createTestTenant(prisma, 'aut2951-other');
+
+      await request(app.getHttpServer())
+        .patch(`/api/credit-notes/${draft.id}`)
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(authService, other)}`,
+        )
+        .send({
+          expectedVersion: 1,
+          lines: [{ originalItemId: invoice.items[1].id, netAmount: '1.00' }],
+        })
+        .expect(404);
+
+      expect(await storedDraft(draft.id)).toEqual(before);
+    });
+
     it('finalizes after PATCH with the totals of the updated draft', async () => {
       const { invoice, draft } = await createPartialDraftOnFirstLine();
       const patched = await patchCredit(draft.id, {
@@ -2182,5 +2271,210 @@ describe('Legal invoicing credit notes (e2e)', () => {
         }).expect(201),
     );
     expect(creditOnSnapshotDay.body.date).toBe('2026-12-31');
+  });
+
+  describe('audit log (AUT-4412)', () => {
+    function auditRows(creditNoteId: string) {
+      return tenantPrisma.auditLog.findMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          entity_type: 'CreditNote',
+          entity_id: creditNoteId,
+        },
+        orderBy: [{ occurred_at: 'asc' }, { id: 'asc' }],
+      });
+    }
+
+    function searchAudit(search: string, bearer = `Bearer ${authToken}`) {
+      return request(app.getHttpServer())
+        .get('/api/audit-logs')
+        .query({ search, limit: 100 })
+        .set('Authorization', bearer);
+    }
+
+    async function draftForNewInvoice() {
+      const invoice = await finalizeSalesInvoice();
+      const item = invoice.items[0] as { id: string };
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Damaged part',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: item.id, quantity: '1' }],
+      }).expect(201);
+      return { invoice, item, id: draft.body.id as string };
+    }
+
+    function changeDraft(id: string, body: Record<string, unknown>) {
+      return request(app.getHttpServer())
+        .patch(`/api/credit-notes/${id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    }
+
+    function voidDraft(id: string, expectedVersion = 1) {
+      return request(app.getHttpServer())
+        .post(`/api/credit-notes/${id}/void`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ expectedVersion });
+    }
+
+    it('records create, draft change and finalize with user, time and old and new values, found by number', async () => {
+      const generate = jest
+        .spyOn(app.get(CreditNotePdfService), 'requestGenerationAfterFinalize')
+        .mockResolvedValue(undefined);
+      try {
+        const { item, id } = await draftForNewInvoice();
+        await changeDraft(id, {
+          expectedVersion: 1,
+          reason: 'Damaged part, two pieces',
+          lines: [{ originalItemId: item.id, quantity: '2' }],
+        }).expect(200);
+        const finalized = await finalizeCredit(
+          id,
+          'aut4412-final',
+          `Bearer ${authToken}`,
+          2,
+        ).expect(201);
+        const number = finalized.body.creditNumber as string;
+
+        const rows = await auditRows(id);
+        expect(rows.map((row) => row.action)).toEqual([
+          'CREATE',
+          'UPDATE',
+          'UPDATE',
+        ]);
+        for (const row of rows) {
+          expect(row.actor_user_id).toBeTruthy();
+          expect(row.occurred_at).toBeInstanceOf(Date);
+        }
+        expect(rows[0].after).toMatchObject({
+          status: 'DRAFT',
+          reason: 'Damaged part',
+          total_gross: '60.00',
+          lines: '1 × Oil Filter (50.00 / 60.00)',
+        });
+        expect(rows[1].diff).toMatchObject({
+          reason: {
+            before: 'Damaged part',
+            after: 'Damaged part, two pieces',
+          },
+          total_gross: { before: '60.00', after: '120.00' },
+          lines: {
+            before: '1 × Oil Filter (50.00 / 60.00)',
+            after: '2 × Oil Filter (100.00 / 120.00)',
+          },
+        });
+        expect(rows[2].diff).toMatchObject({
+          status: { before: 'DRAFT', after: 'FINALIZED' },
+          credit_number: { before: null, after: number },
+        });
+        expect(rows[2].entity_label).toBe(number);
+        // The document snapshot (customer and seller data) stays out.
+        expect(Object.keys(rows[2].after as object)).not.toContain('snapshot');
+
+        // All entries, also the draft ones without a number, are found by it.
+        const found = await searchAudit(number).expect(200);
+        const own = (
+          found.body.data as { entityId: string; entityLabel: string }[]
+        ).filter((row) => row.entityId === id);
+        expect(own.map((row) => row.entityLabel)).toEqual([
+          number,
+          number,
+          number,
+        ]);
+
+        // The PDF job's technical writes do not flood the log.
+        await tenantPrisma.creditNote.updateMany({
+          where: { id, tenant_id: tenant.tenantId },
+          data: {
+            pdf_storage_key: 'key',
+            pdf_generated_at: new Date(),
+            pdf_generation_error: 'boom',
+          },
+        });
+        expect(await auditRows(id)).toHaveLength(3);
+      } finally {
+        generate.mockRestore();
+      }
+    });
+
+    it('records voiding a draft; a rejected or unchanged write records nothing', async () => {
+      const { id } = await draftForNewInvoice();
+      await changeDraft(id, { expectedVersion: 1 }).expect(200);
+      await voidDraft(id, 1).expect(409);
+      expect(await auditRows(id)).toHaveLength(1);
+
+      await voidDraft(id, 2).expect(201);
+
+      const rows = await auditRows(id);
+      expect(rows).toHaveLength(2);
+      expect(rows[1].actor_user_id).toBeTruthy();
+      expect(rows[1].diff).toEqual({
+        status: { before: 'DRAFT', after: 'VOID' },
+      });
+    });
+
+    it('writes the entry in the transaction of the change: without the entry nothing changes', async () => {
+      const { id, invoice } = await draftForNewInvoice();
+      const notesBefore = await tenantPrisma.creditNote.count({
+        where: { original_invoice_id: invoice.id },
+      });
+      await prisma.$executeRawUnsafe(`
+        CREATE FUNCTION aut4412_reject_audit() RETURNS trigger AS $$
+        BEGIN
+          IF NEW.entity_type = 'CreditNote' THEN RAISE EXCEPTION 'aut4412'; END IF;
+          RETURN NEW;
+        END $$ LANGUAGE plpgsql
+      `);
+      await prisma.$executeRawUnsafe(`
+        CREATE TRIGGER aut4412_reject_audit BEFORE INSERT ON audit_logs
+        FOR EACH ROW EXECUTE FUNCTION aut4412_reject_audit()
+      `);
+      try {
+        await createDraftCredit(invoice.id, {
+          date: '2026-09-21',
+          reason: 'Second',
+          mode: 'FULL',
+        }).expect(500);
+        await changeDraft(id, { expectedVersion: 1, reason: 'Other' }).expect(
+          500,
+        );
+        await finalizeCredit(id, 'aut4412-rollback').expect(500);
+        await voidDraft(id).expect(500);
+      } finally {
+        await prisma.$executeRawUnsafe(
+          'DROP TRIGGER aut4412_reject_audit ON audit_logs',
+        );
+        await prisma.$executeRawUnsafe('DROP FUNCTION aut4412_reject_audit()');
+      }
+
+      expect(
+        await tenantPrisma.creditNote.count({
+          where: { original_invoice_id: invoice.id },
+        }),
+      ).toBe(notesBefore);
+      expect(
+        await tenantPrisma.creditNote.findFirstOrThrow({ where: { id } }),
+      ).toMatchObject({
+        status: 'DRAFT',
+        version: 1,
+        reason: 'Damaged part',
+        credit_number: null,
+      });
+    });
+
+    it('keeps the entries inside their tenant', async () => {
+      const { id } = await draftForNewInvoice();
+      const other = await createTestTenant(prisma, 'aut4412-other');
+
+      const found = await searchAudit(
+        id,
+        `Bearer ${createTestAuthToken(authService, other)}`,
+      ).expect(200);
+
+      expect(found.body.data).toEqual([]);
+      const own = await searchAudit(id).expect(200);
+      expect(own.body.data).toHaveLength(1);
+    });
   });
 });

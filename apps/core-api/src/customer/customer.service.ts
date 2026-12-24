@@ -1,3 +1,5 @@
+import { lookupCustomerDuplicates } from './customer-duplicate-lookup.js';
+import type { CustomerDuplicateCheckQueryDto } from './dto/customer-duplicate-check.dto.js';
 import {
   BadRequestException,
   ConflictException,
@@ -46,6 +48,7 @@ import {
   assertCustomerAddressOnUpdate,
   assertCustomerZipForCountry,
 } from './customer-address.validation.js';
+import { customerCountry } from './customer-company-country.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -338,14 +341,13 @@ export class CustomerService {
       );
     }
     assertCustomerFullNamePresent(createCustomerDto);
-    assertCustomerZipForCountry(
+    const country = await customerCountry(
+      this.prisma,
+      tenantId,
       createCustomerDto.address_country,
-      createCustomerDto.address_zip,
     );
-    assertCustomerVatIdFormat(
-      createCustomerDto.address_country,
-      createCustomerDto.vat_id,
-    );
+    assertCustomerZipForCountry(country, createCustomerDto.address_zip);
+    assertCustomerVatIdFormat(country, createCustomerDto.vat_id);
     const normalizedVatId = normalizeCustomerVatId(createCustomerDto.vat_id);
     await assertDefaultBillToWrite(
       this.prisma,
@@ -376,6 +378,7 @@ export class CustomerService {
             // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
             first_name: createCustomerDto.first_name ?? '',
             last_name: createCustomerDto.last_name ?? '',
+            address_country: country,
             ...(createCustomerDto.vat_id !== undefined
               ? { vat_id: normalizedVatId }
               : {}),
@@ -393,6 +396,11 @@ export class CustomerService {
       createCustomerDto.email,
     );
     return this.maskCustomerCustomFields(created);
+  }
+
+  async findDuplicates(probe: CustomerDuplicateCheckQueryDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    return lookupCustomerDuplicates(this.prisma, tenantId, probe);
   }
 
   /** The create response for an `Idempotency-Key` replay; a deleted customer answers 404. */
@@ -560,7 +568,15 @@ export class CustomerService {
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
-    assertCustomerAddressOnUpdate(existing, updateCustomerDto);
+    assertCustomerAddressOnUpdate(
+      existing,
+      updateCustomerDto,
+      await customerCountry(
+        this.prisma,
+        tenantId,
+        updateCustomerDto.address_country ?? existing.address_country,
+      ),
+    );
 
     await assertDefaultBillToWrite(
       this.prisma,

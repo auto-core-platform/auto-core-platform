@@ -205,6 +205,23 @@ describe('working time hints (AUT-3010)', () => {
     expect(evaluate([], '2026-12-07')).toEqual({ hints: [], weeks: [] });
   });
 
+  it('counts event times in whole minutes like the day totals', () => {
+    const at = (type: AttendanceEventType, time: string): SummaryEvent => ({
+      type,
+      occurredAt: new Date(`2026-12-07T${time}+01:00`),
+    });
+    const result = evaluate(
+      [
+        at(CLOCK_IN, '08:00:50'),
+        at(PAUSE, '12:00:50'),
+        at(CLOCK_IN, '12:30:10'),
+        at(CLOCK_OUT, '16:00:00'),
+      ],
+      '2026-12-07',
+    );
+    expect(hintsOf(result, 'BREAK')).toEqual([]);
+  });
+
   it('does not count a forgotten Gehen up to now', () => {
     const result = evaluate([ev(CLOCK_IN, '2026-12-07T08:00')], '2026-12-07');
     expect(result.hints).toEqual([]);

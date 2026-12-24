@@ -26,8 +26,9 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
             id: invoice.id,
             status: invoice.status,
             activePaymentCount: (invoice.payments ?? []).filter((payment) => !payment.cancelled_at).length,
+            isSettledByCounterEntry: Boolean(invoice.reverses_invoice_id) || (invoice.reversals?.length ?? 0) > 0,
         }),
-        [invoice.id, invoice.status, invoice.payments],
+        [invoice.id, invoice.status, invoice.payments, invoice.reverses_invoice_id, invoice.reversals],
     )
     const runContext = useMemo(() => ({ open: () => setPaymentOpen(true) }), [])
     usePublishCurrentRecordActions(

@@ -7,6 +7,7 @@ const ROUTE_BY_ENTITY_TYPE: Record<string, string> = {
   Customer: APP_ROUTE_PATHS.customerDetail,
   Vehicle: APP_ROUTE_PATHS.vehicleDetail,
   Invoice: APP_ROUTE_PATHS.salesInvoiceDetail,
+  CreditNote: APP_ROUTE_PATHS.creditNoteDetail,
   WorkshopOrder: APP_ROUTE_PATHS.workshopOrderDetail,
 }
 
@@ -29,6 +30,8 @@ function labelFromSnapshot(entityType: string, snapshot: Snapshot): string {
       return text(snapshot, 'plate') || [text(snapshot, 'make'), text(snapshot, 'model')].filter(Boolean).join(' ')
     case 'Invoice':
       return text(snapshot, 'invoice_number') || text(snapshot, 'draft_number')
+    case 'CreditNote':
+      return text(snapshot, 'credit_number')
     case 'WorkshopOrder':
       return text(snapshot, 'order_number')
     default:

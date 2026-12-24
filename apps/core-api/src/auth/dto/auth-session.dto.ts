@@ -101,6 +101,9 @@ export class AuthSessionResponseDto {
   @ApiProperty({ type: EffectiveCapabilitiesDto, nullable: true })
   effectiveCapabilities!: EffectiveCapabilitiesDto | null;
 
+  @ApiPropertyOptional({ enum: ['AT', 'DE'], nullable: true })
+  companyCountryIso?: 'AT' | 'DE' | null;
+
   @ApiProperty()
   bankReconciliationEnabled!: boolean;
 

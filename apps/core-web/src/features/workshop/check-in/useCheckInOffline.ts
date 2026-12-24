@@ -226,6 +226,9 @@ export function useCheckInOffline({
         onPhotoUploadedRef.current(media)
         void refreshQueuedPhotos()
       },
+      onPassSettled: () => {
+        void refreshQueuedPhotos()
+      },
       isPaused: () => queuePausedRef.current,
       onAuthError: () => {
         setQueuePaused(true)
@@ -336,7 +339,7 @@ export function useCheckInOffline({
   )
 
   const markDraftSynced = useCallback(
-    async (syncedSnapshot: CheckInDraftSnapshot) => {
+    async (syncedSnapshot: CheckInDraftSnapshot, baseRevision?: number) => {
       if (!scope) {
         return
       }
@@ -345,7 +348,7 @@ export function useCheckInOffline({
         current != null && !snapshotsEqual(current, syncedSnapshot)
       await saveCheckInOfflineDraft({
         scope,
-        serverBaseRevision: revisionRef.current,
+        serverBaseRevision: baseRevision ?? revisionRef.current,
         draft: stillDirty && current ? current : syncedSnapshot,
         dirty: stillDirty,
         pendingServerSync: stillDirty,

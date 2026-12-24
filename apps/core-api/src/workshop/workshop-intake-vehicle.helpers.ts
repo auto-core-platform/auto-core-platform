@@ -1,4 +1,5 @@
 import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
+import { customerCountry } from '../customer/customer-company-country.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
@@ -347,7 +348,11 @@ export async function computeCustomerId(
       address_street: (dto.addressStreet ?? '').trim(),
       address_zip: (dto.addressZip ?? '').trim(),
       address_city: (dto.addressCity ?? '').trim(),
-      address_country: dto.addressCountry?.trim() || 'AT',
+      address_country: await customerCountry(
+        prisma,
+        tenantId,
+        dto.addressCountry,
+      ),
     }),
   });
   return customer.id;

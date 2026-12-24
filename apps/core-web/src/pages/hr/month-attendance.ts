@@ -2,13 +2,23 @@ import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
 import type { AttendanceEmployeeHints } from '@/api/hr-attendance-rules'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
+export type MonthShift = {
+  in: string | null
+  out: string | null
+  workMinutes: number
+  pauseMinutes: number
+  doctorMinutes: number
+  running: boolean
+}
+
 export type MonthDay = {
   day: string
   workMinutes: number
   pauseMinutes: number
   doctorMinutes: number
-  firstIn: string | null
-  lastOut: string | null
+  shifts: MonthShift[]
+  /** A shift of this day is still open: the day is marked and stays out of the month totals. */
+  running: boolean
   incomplete: boolean
   breakMissing: boolean
   /** Break and limit from the tenant's working time limits (AUT-3010); unset = the server's 30 min rule. */
@@ -23,6 +33,7 @@ export type MonthEmployeeRow = {
   doctorMinutes: number
   workDays: number
   incompleteDays: number
+  running: boolean
   /** Days (YYYY-MM-DD) whose break was too short. */
   shortBreakDays: string[]
   autoClosedCount: number
@@ -30,26 +41,31 @@ export type MonthEmployeeRow = {
   days: MonthDay[]
 }
 
-const byTime = (a: AttendanceEvent, b: AttendanceEvent) =>
-  new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()
+const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, breakMissing: false, shifts: [] }
 
-const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, breakMissing: false }
+/** A shift cut at the end of the day ends at 24:00, so that out minus in still equals its minutes. */
+function formatShiftEnd(endAt: string, day: string, timezone: string): string | null {
+  return formatLocalDateInZone(new Date(endAt), timezone) > day ? '24:00' : formatTimeInZone(endAt, timezone)
+}
 
-/** Minutes come from the server day totals (one rule for every view); the UI only adds times and review flags from the events. */
+/** Minutes and shifts come from the server day totals (one rule for every view); the UI only adds review flags from the events. */
 function summarizeDay(day: string, events: AttendanceEvent[], timezone: string, total: AttendanceDayTotals | undefined): MonthDay {
-  const sorted = [...events].sort(byTime)
-  const first = sorted.find((event) => event.type === 'CLOCK_IN')
-  const last = sorted[sorted.length - 1]
-  const lastOut = last?.type === 'CLOCK_OUT' ? last : undefined
-  const { workMinutes, pauseMinutes, doctorMinutes, incomplete, breakMissing } = total ?? NO_MINUTES
+  const { workMinutes, pauseMinutes, doctorMinutes, incomplete, breakMissing, shifts = [] } = total ?? NO_MINUTES
   return {
     day,
     workMinutes,
     pauseMinutes,
     doctorMinutes,
-    firstIn: first ? formatTimeInZone(first.occurredAt, timezone) : null,
-    lastOut: lastOut ? formatTimeInZone(lastOut.occurredAt, timezone) : null,
-    incomplete: incomplete || sorted.some((event) => event.needsReview),
+    shifts: shifts.map((shift) => ({
+      in: formatTimeInZone(shift.startAt, timezone),
+      out: shift.endAt ? formatShiftEnd(shift.endAt, day, timezone) : null,
+      workMinutes: shift.workMinutes,
+      pauseMinutes: shift.pauseMinutes,
+      doctorMinutes: shift.doctorMinutes,
+      running: shift.running,
+    })),
+    running: shifts.some((shift) => shift.running),
+    incomplete: incomplete || events.some((event) => event.needsReview),
     breakMissing,
   }
 }
@@ -84,14 +100,16 @@ export function buildMonthRows(
       const days = [...new Set([...byDay.keys(), ...ownTotals.keys()])]
         .sort((left, right) => left.localeCompare(right))
         .map((day) => summarizeDay(day, byDay.get(day) ?? [], timezone, ownTotals.get(day)))
+      const closed = days.filter((d) => !d.running)
       return {
         employeeId,
         name,
-        workMinutes: days.reduce((sum, d) => sum + d.workMinutes, 0),
-        pauseMinutes: days.reduce((sum, d) => sum + d.pauseMinutes, 0),
-        doctorMinutes: days.reduce((sum, d) => sum + d.doctorMinutes, 0),
-        workDays: days.filter((d) => d.workMinutes > 0).length,
-        incompleteDays: days.filter((d) => d.incomplete).length,
+        workMinutes: closed.reduce((sum, d) => sum + d.workMinutes, 0),
+        pauseMinutes: closed.reduce((sum, d) => sum + d.pauseMinutes, 0),
+        doctorMinutes: closed.reduce((sum, d) => sum + d.doctorMinutes, 0),
+        workDays: closed.filter((d) => d.workMinutes > 0).length,
+        incompleteDays: closed.filter((d) => d.incomplete).length,
+        running: closed.length < days.length,
         shortBreakDays: days.filter((d) => d.breakMissing).map((d) => d.day),
         autoClosedCount: own.filter((event) => event.source === 'AUTO_SHIFT_CLOSE').length,
         correctionCount: own.filter((event) => event.correctsEventId).length,
@@ -111,6 +129,7 @@ type MonthCsvLabels = {
   header: readonly string[]
   total: string
   incomplete: string
+  running: string
   shortBreak: (pause: string, limit: string) => string
 }
 
@@ -144,25 +163,31 @@ function shortBreakNote(day: MonthDay, labels: MonthCsvLabels): string {
   return labels.shortBreak(formatHoursMinutes(actualMinutes), formatHoursMinutes(limitMinutes))
 }
 
-function buildDayCsvRow(name: string, day: MonthDay, labels: MonthCsvLabels): string[] {
-  return [
-    name,
-    day.day,
-    day.firstIn ?? '',
-    day.lastOut ?? '',
-    formatHoursMinutes(day.workMinutes),
-    formatHoursMinutes(day.pauseMinutes),
-    formatHoursMinutes(day.doctorMinutes),
-    day.incomplete ? labels.incomplete : '',
-    shortBreakNote(day, labels),
-  ]
+function dayStatus(day: MonthDay, labels: MonthCsvLabels): string {
+  if (day.running) return labels.running
+  return day.incomplete ? labels.incomplete : ''
 }
 
-/** CSV rows: header, then per employee every day with times and a closing total row. */
+/** A running shift has no end and no final minutes: its cells stay empty, so two exports agree. */
+function shiftCells(shift: MonthShift): string[] {
+  const minutes = shift.running
+    ? ['', '', '']
+    : [shift.workMinutes, shift.pauseMinutes, shift.doctorMinutes].map(formatHoursMinutes)
+  return [shift.in ?? '', shift.out ?? '', ...minutes]
+}
+
+/** One row per shift; a day without shift data keeps one row with its day totals. The day's break hint stands on its last row. */
+function dayRows(name: string, day: MonthDay, labels: MonthCsvLabels): string[][] {
+  const shifts = day.shifts.length > 0 ? day.shifts : [{ ...day, in: null, out: null }]
+  const hint = shortBreakNote(day, labels)
+  return shifts.map((shift, index) => [name, day.day, ...shiftCells(shift), dayStatus(day, labels), index === shifts.length - 1 ? hint : ''])
+}
+
+/** CSV rows: header, then per employee every shift with times and a closing total row (without running days). */
 export function buildMonthCsvRows(rows: readonly MonthEmployeeRow[], labels: MonthCsvLabels): string[][] {
   const out: string[][] = [[...labels.header]]
   for (const row of rows) {
-    out.push(...row.days.map((day) => buildDayCsvRow(row.name, day, labels)))
+    out.push(...row.days.flatMap((day) => dayRows(row.name, day, labels)))
     out.push([
       row.name,
       labels.total,
