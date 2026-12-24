@@ -12907,6 +12907,18 @@
             }
           },
           {
+            "name": "includeDue",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -13061,7 +13073,7 @@
             "name": "waitingTasks",
             "required": false,
             "in": "query",
-            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "description": "AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered.",
             "schema": {
               "type": "string",
               "enum": [
@@ -13147,6 +13159,18 @@
             "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "includeDue",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -13240,7 +13264,7 @@
             "name": "waitingTasks",
             "required": false,
             "in": "query",
-            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "description": "AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered.",
             "schema": {
               "type": "string",
               "enum": [
@@ -57454,6 +57478,44 @@
           "vehicleId"
         ]
       },
+      "WorkshopOrderBlockerDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN_OPEN",
+              "AWAITING_APPROVAL",
+              "OVER_APPROVAL",
+              "WAITING_PARTS",
+              "WAITING_CUSTOMER",
+              "PARTS_MISSING",
+              "READY_FOR_BILLING",
+              "PICKUP_OVERDUE",
+              "NO_MECHANIC",
+              "NO_TASKS",
+              "WORK_RUNNING",
+              "WAITING_FOR_ARRIVAL",
+              "WAITING_TO_START"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null while the appointment is still ahead."
+          },
+          "count": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "since"
+        ]
+      },
       "WorkshopOrderPriority": {
         "type": "string",
         "enum": [
@@ -58191,6 +58253,16 @@
             ],
             "nullable": true,
             "description": "KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035)."
+          },
+          "blocker": {
+            "nullable": true,
+            "description": "AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderBlockerDto"
+              }
+            ]
           },
           "customer_id": {
             "type": "string",

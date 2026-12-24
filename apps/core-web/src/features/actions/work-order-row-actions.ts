@@ -64,6 +64,9 @@ export type WorkshopOrderListRow = {
   total?: number | null
   status: WorkshopOrder['status']
   estimateState?: WorkshopOrder['estimateState']
+  pickupPromisedAt?: string | null
+  /** What the order hangs on and since when (AUT-4022). */
+  blocker?: WorkshopOrder['blocker']
   /** Task states that block the order: shown next to the order status (AUT-2034). */
   waitingStates?: WorkshopWaitingState[]
   mechanicId?: string | null

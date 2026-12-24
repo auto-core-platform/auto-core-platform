@@ -25,6 +25,8 @@ function toWorkshopOrderListRow(order: WorkshopOrder): WorkshopOrderListRow {
     status: order.status,
     estimateState: order.estimateState ?? null,
     waitingStates: workshopWaitingStates(order),
+    pickupPromisedAt: order.pickup_promised_at ? String(order.pickup_promised_at) : null,
+    blocker: order.blocker ?? null,
   }
 }
 
