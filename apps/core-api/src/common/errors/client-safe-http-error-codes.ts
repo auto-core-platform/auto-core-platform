@@ -613,7 +613,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
-  // New and demo vehicles cannot be sold yet (margin scheme only): the sale page explains it.
+  // Only dealer stock can be sold: the sale page explains it.
   'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
   // AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it.
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
@@ -1176,6 +1176,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_THRESHOLDS_INVALID',
   'TYRE_TREAD_INVALID',
   'VEHICLE_LISTING_ID_CONFLICT',
+  'VEHICLE_LISTING_MARGIN_NOT_APPLICABLE',
   'VEHICLE_LISTING_PHOTO_INVALID',
   'VEHICLE_LISTING_PLATFORM_INVALID',
   'VEHICLE_LISTING_REVISION_CONFLICT',

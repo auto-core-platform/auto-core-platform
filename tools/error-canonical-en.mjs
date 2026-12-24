@@ -269,11 +269,13 @@ export const CANONICAL_EN_MESSAGES = {
   TRADE_IN_ACCOUNT_MISSING:
     'The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
-    "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
+    'The vehicle was not sold from dealer stock, or its cost basis is missing.',
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
-    'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+    'Only vehicles from dealer stock can be sold.',
+  VEHICLE_LISTING_MARGIN_NOT_APPLICABLE:
+    'This vehicle is sold with standard VAT, so the listing cannot show the margin scheme.',
   VEHICLE_RESERVATION_CHANGED:
     'The reservation was changed in the meantime. Check it and try again.',
   VEHICLE_SALE_CUSTOMER_BLOCKED:

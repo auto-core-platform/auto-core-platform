@@ -5053,6 +5053,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_LISTING_MARGIN_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_LISTING_NOT_FOUND": {
       "public": true,
       "params": []

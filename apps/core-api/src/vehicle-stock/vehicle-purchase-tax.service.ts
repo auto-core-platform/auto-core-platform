@@ -50,9 +50,10 @@ export class VehiclePurchaseTaxService {
 
   async confirm(id: string, dto: ConfirmVehiclePurchaseTaxDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
+    // A moved car keeps its purchase at the site that received it, so every authorized site counts.
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
     return this.prisma.$transaction(async (tx) => {
-      const purchase = await this.loadOpenPurchase(tx, id, tenantId, siteId);
+      const purchase = await this.loadOpenPurchase(tx, id, tenantId, siteIds);
       const answer = {
         ...purchase,
         tax_basis: dto.tax_basis,
@@ -67,7 +68,7 @@ export class VehiclePurchaseTaxService {
         where: {
           id,
           tenant_id: tenantId,
-          site_id: siteId,
+          site_id: purchase.site_id,
           status: purchase.status,
           tax_basis: purchase.tax_basis,
         },
@@ -99,7 +100,7 @@ export class VehiclePurchaseTaxService {
         tx,
       );
       return tx.vehiclePurchase.findFirst({
-        where: { id, tenant_id: tenantId, site_id: siteId },
+        where: { id, tenant_id: tenantId, site_id: purchase.site_id },
       });
     });
   }
@@ -108,10 +109,10 @@ export class VehiclePurchaseTaxService {
     tx: Prisma.TransactionClient,
     id: string,
     tenantId: string,
-    siteId: string,
+    siteIds: readonly string[],
   ) {
     const purchase = await tx.vehiclePurchase.findFirst({
-      where: { id, tenant_id: tenantId, site_id: siteId },
+      where: { id, tenant_id: tenantId, site_id: { in: [...siteIds] } },
       include: { customer: { select: { type: true } } },
     });
     if (!purchase) {

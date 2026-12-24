@@ -27,18 +27,19 @@ export type SalePurchaseTax = {
   facts: PurchaseTaxFacts;
 };
 
-/** Tax facts of the latest received purchase of the vehicle at the site; null for imported stock. */
+/**
+ * Tax facts of the latest received purchase of the vehicle; null for imported stock. Not filtered by site: a move to
+ * another site leaves the purchase at the site that received it.
+ */
 export async function loadSalePurchaseTax(
   db: Db,
   tenantId: string,
   vehicleId: string,
-  siteId: string,
 ): Promise<SalePurchaseTax | null> {
   const purchase = await db.vehiclePurchase.findFirst({
     where: {
       tenant_id: tenantId,
       vehicle_id: vehicleId,
-      site_id: siteId,
       status: VehiclePurchaseStatus.RECEIVED,
     },
     orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],

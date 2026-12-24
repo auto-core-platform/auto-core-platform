@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import { useSetVehicleSaleMarginWaiver, type VehicleSale } from '@/api/vehicle-s
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleMarginWaiverAction } from '@/features/actions/vehicle-tax-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -14,20 +15,30 @@ import { getErrorMessage } from '@/lib/error-utils'
 function MarginWaiverButton({ sale }: { sale: VehicleSale }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
-  const waiver = useSetVehicleSaleMarginWaiver()
+  const { mutateAsync, isPending } = useSetVehicleSaleMarginWaiver()
   const action = useMemo(() => createVehicleSaleMarginWaiverAction(t), [t])
-  const apply = async (waived: boolean) => {
-    try {
-      await waiver.mutateAsync({ id: sale.id, waived })
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('sale.waiver.failed')))
-    }
-  }
+  const apply = useCallback(
+    async (waived: boolean) => {
+      try {
+        await mutateAsync({ id: sale.id, waived })
+      } catch (error) {
+        toast.error(getErrorMessage(error, t('sale.waiver.failed')))
+      }
+    },
+    [mutateAsync, sale.id, t],
+  )
+  const record = useMemo(
+    () => ({ id: sale.id, waived: Boolean(sale.margin_waived), pending: isPending }),
+    [isPending, sale.id, sale.margin_waived],
+  )
+  const runContext = useMemo(() => ({ apply }), [apply])
+  const definitions = useMemo(() => [action], [action])
+  usePublishCurrentRecordActions('vehicle_sale', record, definitions, runContext, access, t('sale.title'))
   return (
     <RegistryActionButton
       action={action}
-      record={{ waived: Boolean(sale.margin_waived), pending: waiver.isPending }}
-      runContext={{ apply }}
+      record={record}
+      runContext={runContext}
       access={access}
       variant="outline"
       showIcon={false}

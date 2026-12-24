@@ -8,7 +8,7 @@ export type VehicleTaxConfirmContext = { save: () => Promise<void> }
 /** Saves the tax case of a stored purchase that has none yet (AUT-3579). */
 export function createVehiclePurchaseConfirmTaxAction(
   t: TFunction<'vehicleStock'>,
-): EntityActionDefinition<{ ready: boolean }, VehicleTaxConfirmContext> {
+): EntityActionDefinition<{ id: string; ready: boolean }, VehicleTaxConfirmContext> {
   return {
     id: ENTITY_ACTION_IDS.vehiclePurchaseConfirmTax,
     kind: 'run',
@@ -20,7 +20,7 @@ export function createVehiclePurchaseConfirmTaxAction(
   }
 }
 
-export type VehicleMarginWaiverRecord = { waived: boolean; pending: boolean }
+export type VehicleMarginWaiverRecord = { id: string; waived: boolean; pending: boolean }
 export type VehicleMarginWaiverContext = { apply: (waived: boolean) => Promise<void> }
 
 /** Waives the margin scheme for one sale, or takes the waiver back (AUT-3579). */

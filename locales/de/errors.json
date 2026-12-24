@@ -1186,6 +1186,7 @@
     "VEHICLE_IDENTITY_MISMATCH": "Fahrzeugidentität stimmt nicht überein.",
     "VEHICLE_LISTING_CHANNEL_NOT_FOUND": "Für diesen Bestandszyklus existiert kein Marktplatz-Inserat.",
     "VEHICLE_LISTING_ID_CONFLICT": "Dieses Inserat gehört bereits zu einem anderen Bestandszeitraum.",
+    "VEHICLE_LISTING_MARGIN_NOT_APPLICABLE": "Dieses Fahrzeug wird mit Regelbesteuerung verkauft; das Inserat kann keine Differenzbesteuerung zeigen.",
     "VEHICLE_LISTING_NOT_FOUND": "Für diesen Bestandszyklus existiert kein Marktplatz-Inserat.",
     "VEHICLE_LISTING_NOT_READY": "Das Inserat ist nicht bereit für die Aktivierung auf diesem Portal.",
     "VEHICLE_LISTING_PHOTO_INVALID": "Mindestens ein Inseratsfoto ist für dieses Fahrzeug am aktiven Standort unbekannt.",

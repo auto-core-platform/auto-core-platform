@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import {
   bookPaintCost,
@@ -245,4 +246,103 @@ describe('Vehicle sale tax type from the purchase (e2e)', () => {
       .send({ tax_basis: 'VAT_SHOWN' })
       .expect(404);
   });
+
+  const setActiveSite = async (siteId: string) => {
+    const user = await suite.basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-user-${suite.tenantId}` },
+    });
+    await suite.basePrisma.user.update({
+      where: { id: user.id },
+      data: { active_site_id: siteId },
+    });
+  };
+
+  /** Moves the car to a second site and works there; the purchase stays at the site that received it. */
+  async function moveToOtherSite(vehicleId: string, code: string) {
+    const vehicle = await suite.prisma.vehicle.findFirstOrThrow({
+      where: { id: vehicleId, tenant_id: suite.tenantId },
+    });
+    const target = await suite.createAdditionalLotSite({
+      code,
+      grantMembership: true,
+    });
+    await post(`/api/vehicle-stock/${vehicleId}/move-site`, {
+      toSiteId: target.site.id,
+      toLocationId: target.lot.id,
+      expectedLocationId: vehicle.location_id,
+    }).expect(201);
+    await setActiveSite(target.site.id);
+  }
+
+  const backToMainSite = async () => {
+    const main = await suite.prisma.site.findFirstOrThrow({
+      where: { tenant_id: suite.tenantId, code: 'MAIN' },
+    });
+    await setActiveSite(main.id);
+  };
+
+  it('still asks for the tax type of old stock that was moved to another site', async () => {
+    const { purchaseId, vehicleId } = await stock('MOVEDOLD', {
+      tax_basis: 'DEALER_MARGIN',
+    });
+    await suite.prisma.vehiclePurchase.updateMany({
+      where: { id: purchaseId, tenant_id: suite.tenantId },
+      data: { tax_basis: null },
+    });
+    await moveToOtherSite(vehicleId, 'TAX-OLD');
+    try {
+      const saleId = await draftSale(vehicleId);
+      const preview = await get(`/api/vehicle-sales/${saleId}`);
+      expect(preview.tax_unconfirmed_purchase_id).toBe(purchaseId);
+      const refused = await finalize(saleId).expect(422);
+      expect(refused.body.code).toBe('VEHICLE_SALE_TAX_BASIS_UNCONFIRMED');
+      await post(`/api/vehicle-purchases/${purchaseId}/tax-basis`, {
+        tax_basis: 'DEALER_MARGIN',
+      }).expect(201);
+      await finalize(saleId).expect(201);
+    } finally {
+      await backToMainSite();
+    }
+  });
+
+  it('deducts the shown input VAT of a car that was moved to another site', async () => {
+    const { vehicleId } = await stock('MOVEDVAT', { tax_basis: 'VAT_SHOWN' });
+    await moveToOtherSite(vehicleId, 'TAX-VAT');
+    try {
+      const saleId = await draftSale(vehicleId);
+      const preview = await get(`/api/vehicle-sales/${saleId}`);
+      expect(Number(preview.cost_basis_preview)).toBe(10000);
+      expect(Number(preview.gross_profit_preview)).toBe(5000);
+      await finalize(saleId).expect(201);
+      const sale = await suite.prisma.vehicleSale.findFirstOrThrow({
+        where: { id: saleId, tenant_id: suite.tenantId },
+      });
+      expect(sale.input_vat_snapshot?.toFixed(2)).toBe('2000.00');
+    } finally {
+      await backToMainSite();
+    }
+  });
+
+  it.each([
+    ['margin', 'LSTMRG', 'DEALER_MARGIN', 'MARGIN', 200],
+    ['standard', 'LSTSTD', 'VAT_SHOWN', 'STANDARD', 422],
+  ])(
+    'starts the listing of a %s car with its tax type and guards a margin advert',
+    async (_name, tag, tax_basis, display, marginStatus) => {
+      const { purchaseId, vehicleId } = await stock(tag, { tax_basis });
+      const created = await post(`/api/vehicle-stock/${vehicleId}/listing`, {
+        id: randomUUID(),
+        expected_stock_purchase_id: purchaseId,
+      }).expect(201);
+      expect(created.body.vat_display).toBe(display);
+      const patched = await request(http())
+        .patch(`/api/vehicle-stock/${vehicleId}/listing`)
+        .set('Authorization', auth())
+        .send({ expected_revision: 1, vat_display: 'MARGIN' })
+        .expect(marginStatus);
+      if (marginStatus === 422) {
+        expect(patched.body.code).toBe('VEHICLE_LISTING_MARGIN_NOT_APPLICABLE');
+      }
+    },
+  );
 });
