@@ -5072,6 +5072,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-vehicles/{id}/last-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerVehiclesController_lastReturn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-vehicles/{id}": {
         parameters: {
             query?: never;
@@ -5242,6 +5258,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["LoanerBookingsController_returnBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-bookings/{id}/return-correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerBookingsController_correctReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19283,25 +19315,6 @@ export interface components {
             /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
             recordedAt: string | null;
         };
-        CreateLoanerVehicleDto: {
-            vehicleId: string;
-            displayName: string;
-            /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
-            dailyRateCents?: number;
-            insuranceNote?: string;
-            active?: boolean;
-        };
-        UpdateLoanerVehicleDto: {
-            displayName?: string;
-            /** @enum {string} */
-            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
-            dailyRateCents?: number | null;
-            insuranceNote?: string | null;
-            active?: boolean;
-            /** @description After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE. */
-            prepareAfterReturn?: boolean;
-        };
         LoanerBookingCustomerSummaryDto: {
             id: string;
             firstName: string;
@@ -19394,6 +19407,28 @@ export interface components {
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
             workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
         };
+        LoanerLastReturnResponseDto: {
+            booking: components["schemas"]["LoanerBookingResponseDto"] | null;
+        };
+        CreateLoanerVehicleDto: {
+            vehicleId: string;
+            displayName: string;
+            /** @enum {string} */
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            dailyRateCents?: number;
+            insuranceNote?: string;
+            active?: boolean;
+        };
+        UpdateLoanerVehicleDto: {
+            displayName?: string;
+            /** @enum {string} */
+            status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            dailyRateCents?: number | null;
+            insuranceNote?: string | null;
+            active?: boolean;
+            /** @description After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE. */
+            prepareAfterReturn?: boolean;
+        };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];
             /** @description Cursor of the next page; null on the last page. */
@@ -19457,6 +19492,8 @@ export interface components {
         ReturnLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
             odometerIn: number;
+            /** @description Confirms an unusually long distance for the duration of the loan. */
+            confirmOdometerJump?: boolean;
             fuelIn: number;
             damageNotesIn?: string;
             /**
@@ -19468,6 +19505,16 @@ export interface components {
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;
+        };
+        CorrectLoanerReturnDto: {
+            newDamages?: components["schemas"]["LoanerDamageInputDto"][];
+            odometerIn: number;
+            fuelIn: number;
+            /** @description Omit to keep the text, send an empty string to clear it. */
+            damageNotesIn?: string;
+            /** @description Why the return is corrected. */
+            reason: string;
+            confirmOdometerJump?: boolean;
         };
         LoanerDriverRecordDto: {
             id: string;
@@ -36608,6 +36655,27 @@ export interface operations {
             };
         };
     };
+    LoanerVehiclesController_lastReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerLastReturnResponseDto"];
+                };
+            };
+        };
+    };
     LoanerVehiclesController_getOne: {
         parameters: {
             query?: never;
@@ -36958,6 +37026,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReturnLoanerBookingDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerBookingResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerBookingsController_correctReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectLoanerReturnDto"];
             };
         };
         responses: {

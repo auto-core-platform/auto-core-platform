@@ -2855,6 +2855,20 @@
         "bookedBy"
       ]
     },
+    "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
+      "public": true,
+      "params": [
+        "maxOdometer"
+      ]
+    },
+    "LOANER_CORRECTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_CORRECTION_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_DAILY_RATE_TOO_LARGE": {
       "public": true,
       "params": []
@@ -2897,6 +2911,13 @@
       "public": true,
       "params": []
     },
+    "LOANER_ODOMETER_IN_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "drivenKm",
+        "days"
+      ]
+    },
     "LOANER_ODOMETER_IN_INVALID": {
       "public": true,
       "params": [
@@ -2932,6 +2953,10 @@
       "params": []
     },
     "LOANER_RETURN_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_RETURN_NOT_CORRECTABLE": {
       "public": true,
       "params": []
     },
