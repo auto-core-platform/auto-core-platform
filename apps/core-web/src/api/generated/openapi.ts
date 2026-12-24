@@ -3316,6 +3316,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/overdue-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerOverdueFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items/customers/{customerId}/summary": {
         parameters: {
             query?: never;
@@ -16808,6 +16824,14 @@ export interface components {
             options: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
             /** @description More customers match than are listed */
             has_more: boolean;
+        };
+        LegacyOpenItemOverdueCustomerDto: {
+            customer_id: string;
+            /** @description Snapshot date, set only when legacy items are overdue */
+            as_of: string | null;
+        };
+        LegacyOpenItemOverdueFlagsDto: {
+            customers: components["schemas"]["LegacyOpenItemOverdueCustomerDto"][];
         };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
@@ -34571,6 +34595,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    LegacyOpenItemController_customerOverdueFlags: {
+        parameters: {
+            query: {
+                /** @description Comma-separated customer ids, at most 200 */
+                customerIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemOverdueFlagsDto"];
+                };
             };
         };
     };
