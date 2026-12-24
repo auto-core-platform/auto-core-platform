@@ -665,8 +665,6 @@ export class CreditNotesService {
           priorCreditTaxBuckets,
         });
 
-        // The row read inside the transaction is what gets frozen.
-        requireCreditNoteReason(creditNote.reason);
         const committedAt = new Date();
         const snapshot = buildCreditNoteSnapshot({
           originalSnapshot,

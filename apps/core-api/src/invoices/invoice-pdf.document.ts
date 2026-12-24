@@ -463,8 +463,8 @@ export function buildInvoiceDocument(
       blocks: invoiceBlocks(parts),
     },
     logoPng,
-    // A credit note copies lines and parties from its issued invoice, which nobody can change.
-    // Its own reason is checked before it is frozen.
-    ...(isCreditNoteSnapshot(snapshot) ? { substituteUnsupported: true } : {}),
+    // Only a draft can still be corrected. The text of an issued document is frozen, so it prints
+    // with a substitute instead of failing; new text is checked before it is frozen.
+    substituteUnsupported: !options.watermark,
   };
 }

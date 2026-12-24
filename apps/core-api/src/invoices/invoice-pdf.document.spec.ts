@@ -360,14 +360,27 @@ describe('InvoicePdfRenderer with Typst', () => {
     expect(runs.filter((run) => run.text.trim() && run.y < 0)).toEqual([]);
   });
 
-  it('still prints a credit note whose invoice line holds an uncovered character', async () => {
+  it.each([
+    ['issued invoice', () => localized('de')],
+    ['credit note', creditNote],
+  ])(
+    'still prints the %s whose frozen line holds an uncovered character',
+    async (_kind, document) => {
+      const items = [{ ...legacy().items[0], description: 'Tausch A → B' }];
+
+      const text = await textOf({ ...document(), items });
+
+      expect(text).toContain('Tausch A \uFFFD B');
+    },
+  );
+
+  it('refuses the same character in a draft, which can still be corrected', async () => {
     const items = [{ ...legacy().items[0], description: 'Tausch A → B' }];
 
-    const text = await textOf({ ...creditNote(), items });
-
-    expect(text).toContain('Tausch A \uFFFD B');
     await expect(
-      renderer.render(TENANT, localized('de', { items }), {}),
+      renderer.render(TENANT, localized('de', { items }), {
+        watermark: 'ENTWURF',
+      }),
     ).rejects.toMatchObject({ status: 422 });
   });
 
