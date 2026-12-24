@@ -52,6 +52,8 @@ describe('configureHttpCors', () => {
       'https://app.example.com',
     );
     expect(res.headers['access-control-allow-credentials']).toBe('true');
+    // AUT-4434: a cross-origin web app must be able to read how long to wait after a 429.
+    expect(res.headers['access-control-expose-headers']).toBe('Retry-After');
   });
 
   it('applies non-credentialed landing CORS only on the public demo route', async () => {

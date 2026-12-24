@@ -286,6 +286,7 @@ describe('PurchaseBillsPage summary tiles (AUT-1531)', () => {
     open: { count: 3, amount: '1080.00' },
     overdue: { count: 1, amount: '763.20' },
     due_soon: { count: 1, amount: '200.00' },
+    skonto: { count: 0, amount: '0.00' },
   }
   const listState = { bills: [makeBill()], tableProps: { pageCount: 1, isLoading: false } }
 

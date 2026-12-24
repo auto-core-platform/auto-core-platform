@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
 import { can } from '@/access/access'
+import { ROUNDING_ACCOUNT_FIELD_ID } from '@/components/settings/rounding-account-anchor'
 import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
@@ -19,6 +20,7 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   UNSUPPORTED_EXPORT_COUNTRY: 'settings',
   EXPORT_PROFILE_COUNTRY_MISMATCH: 'none',
   ACCOUNTING_MAPPING_INCOMPLETE: 'settings',
+  ROUNDING_ACCOUNT_MISSING: 'settings',
   MISSING_OWNERSHIP_EVIDENCE: 'document',
   CANCELLED_DOCUMENT: 'none',
   INACTIVE_SITE_BLOCKED: 'document',
@@ -34,8 +36,9 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   PURCHASE_RATED_LINE_NOT_EXPORTABLE: 'document',
 }
 
-const settingsHref = (legalEntityId: string) =>
-  `${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(legalEntityId)}`
+const settingsHref = (legalEntityId: string, code: AccountingExportBlockerCode) =>
+  `${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(legalEntityId)}` +
+  (code === 'ROUNDING_ACCOUNT_MISSING' ? `#${ROUNDING_ACCOUNT_FIELD_ID}` : '')
 
 /** "What to do?" text per blocker code (literal keys, so the i18n check sees every one). */
 export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> {
@@ -47,6 +50,7 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
     EXPORT_PROFILE_COUNTRY_MISMATCH: t('accountingExportReadiness.whatToDo.EXPORT_PROFILE_COUNTRY_MISMATCH'),
     UNSUPPORTED_EXPORT_COUNTRY: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY'),
     ACCOUNTING_MAPPING_INCOMPLETE: t('accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE'),
+    ROUNDING_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.ROUNDING_ACCOUNT_MISSING'),
     MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),
     CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
     INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
@@ -94,7 +98,7 @@ export function BlockerActionLink({
   if (target === 'none' || (target === 'settings' && !canOpenProfile)) return null
   return (
     <Link
-      to={target === 'settings' ? settingsHref(legalEntityId) : documentHref}
+      to={target === 'settings' ? settingsHref(legalEntityId, code) : documentHref}
       onClick={(event) => event.stopPropagation()}
       className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0 sm:pointer-coarse:min-h-11"
     >

@@ -2,6 +2,10 @@
 export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
+  AGENT_PROPOSAL_ALREADY_DECIDED: "This proposal was already decided.",
+  AGENT_PROPOSAL_EXPIRED: "The proposal has expired.",
+  AGENT_PROPOSAL_MANUAL_ONLY: "Perform this action manually.",
+  AGENT_PROPOSAL_NOT_EXECUTABLE: "This cannot run automatically.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   ESTIMATE_ORDER_CLOSED:
     'This estimate is no longer valid because the order is cancelled or invoiced.',
@@ -276,6 +280,8 @@ export const CANONICAL_EN_MESSAGES = {
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
   VEHICLE_RESERVATION_CHANGED:
     'The reservation was changed in the meantime. Check it and try again.',
+  VEHICLE_SALE_DRAFT_CHANGED:
+    'The sale was changed. Check the values and confirm again.',
   VEHICLE_SALE_CUSTOMER_BLOCKED:
     'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
@@ -578,6 +584,12 @@ export const CANONICAL_EN_MESSAGES = {
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
+  E_INVOICE_PROFILE_INACTIVE:
+    'E-invoice required. The format is not activated.',
+  E_INVOICE_PROFILE_UNSUPPORTED:
+    'E-invoice required. The format is not supported yet.',
+  E_INVOICE_REVIEW_REQUIRED:
+    'Please check the e-invoicing obligation first.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW:
@@ -849,6 +861,8 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
+  WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED:
+    "This part is on an issued invoice. Create a credit note first.",
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:

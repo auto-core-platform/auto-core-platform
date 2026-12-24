@@ -5,6 +5,7 @@ import type { components } from '@/api/generated/openapi'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
 import { buildAccountingExportReadinessLink, type AccountingExportScope } from '@/pages/finance/accounting-export-links'
+import { RoundingFieldLink } from './rounding-account-fields'
 import { useExportReason } from './accounting-export-reason-label'
 import { groupPreviewBlockers, type PreviewBlockerGroup } from './accounting-export-preview-blocker-groups'
 
@@ -45,20 +46,30 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
 export function ExportPreviewBlockers({
   blockers,
   scope,
+  hideProfile,
 }: {
   blockers: AccountingExportBlockerDto[]
   scope: AccountingExportScope
+  hideProfile: boolean | undefined
 }) {
   return (
     <ul className="space-y-2">
       {groupPreviewBlockers(blockers).map((group) => (
-        <BlockerGroupItem key={group.code} group={group} scope={scope} />
+        <BlockerGroupItem key={group.code} group={group} scope={scope} hideProfile={hideProfile} />
       ))}
     </ul>
   )
 }
 
-function BlockerGroupItem({ group, scope }: { group: PreviewBlockerGroup; scope: AccountingExportScope }) {
+function BlockerGroupItem({
+  group,
+  scope,
+  hideProfile,
+}: {
+  group: PreviewBlockerGroup
+  scope: AccountingExportScope
+  hideProfile: boolean | undefined
+}) {
   const { t } = useTranslation('settings')
   const settingsTab = getBlockerSettingsTab(group.code)
   const { reason, label } = useExportReason(group.code)
@@ -74,6 +85,7 @@ function BlockerGroupItem({ group, scope }: { group: PreviewBlockerGroup; scope:
         <p className="mt-1 break-words font-mono text-xs">{group.documentNumbers.join(', ')}</p>
       ) : null}
       <div className="flex flex-wrap gap-x-4">
+        <RoundingFieldLink code={group.code} hidden={hideProfile} />
         {reason && group.documentCount > 0 ? (
           <Button variant="link" asChild className="min-h-11 px-0 text-destructive">
             <Link to={buildAccountingExportReadinessLink(scope, reason)}>

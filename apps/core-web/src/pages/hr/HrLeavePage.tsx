@@ -52,14 +52,17 @@ function getMonthRange(month: string): { from: string; to: string } {
 }
 
 function MissingEmployeeState({ t }: { t: TFunction<'hr'> }) {
+  const access = useAccess()
   return (
     <Alert>
       <AlertTitle>{t('leave.missingEmployee.title')}</AlertTitle>
       <AlertDescription className='flex flex-col items-start gap-2'>
         <span>{t('leave.missingEmployee.description')}</span>
-        <Link className='font-medium underline underline-offset-4' to='/hr/employees'>
-          {t('leave.missingEmployee.link')}
-        </Link>
+        {canReadEmployees(access) ? (
+          <Link className='font-medium underline underline-offset-4' to='/hr/employees'>
+            {t('leave.missingEmployee.link')}
+          </Link>
+        ) : null}
       </AlertDescription>
     </Alert>
   )

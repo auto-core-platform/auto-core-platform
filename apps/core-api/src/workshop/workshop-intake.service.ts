@@ -202,6 +202,7 @@ export class WorkshopIntakeService {
       siteId,
       id,
       services.defaultLocations,
+      () => services.siteContext.listAuthorizedSiteIds(),
     );
     const ready_email_notice = await this.readyEmail.loadNoticeForOrder(
       tenantId,
