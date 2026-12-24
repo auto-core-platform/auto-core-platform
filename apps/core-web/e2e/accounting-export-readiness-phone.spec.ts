@@ -70,7 +70,8 @@ test.describe('Readiness summary cards on a phone (AUT-2889)', () => {
     await mockScopeContextHandshake(page);
     await mockAccountingExportReadiness(page, { documents: MIXED_PERIOD });
     await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
-    const entries = page.locator('[data-table-list] li');
+    // Only the cards carry a document number; the reason lines inside them are list items too.
+    const entries = page.locator('[data-table-list] li', { hasText: /RE-2026-\d{4}/ });
     const blockedCard = page.getByRole('button', { name: 'Blockiert', exact: true });
     // Without a filter the blocked documents lead the list; the data also gives the cards their final height.
     await expect(entries.first()).toContainText('RE-2026-0002');
