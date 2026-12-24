@@ -481,7 +481,7 @@ describe('invoice-line-items.helpers', () => {
       );
 
       expect(result.formattedItems[0].gross_unit_price).toEqual(
-        kept === undefined ? undefined : new Prisma.Decimal(kept),
+        kept === undefined ? null : new Prisma.Decimal(kept),
       );
       expect(Number(result.totalGross)).toBe(gross);
     },

@@ -307,7 +307,7 @@ export async function buildFormattedInvoiceItems(
       description: item.description,
       quantity,
       unit_price: unitPrice,
-      ...(grossUnitPrice ? { gross_unit_price: grossUnitPrice } : {}),
+      gross_unit_price: grossUnitPrice,
       tax_rate: taxRate,
       // AUT-4368: the reason stays while the line stays at 0 %.
       ...(taxReason && taxRate.isZero() ? { tax_reason: taxReason } : {}),
