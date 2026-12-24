@@ -71,8 +71,9 @@ test.describe('Check-in checklist: a note that a colleague changes too', () => {
 
     // The error toast of the refused save covers part of a phone screen until it closes.
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
-    await changed.scrollIntoViewIfNeeded()
+    // In the middle of the screen: the bars at the top and bottom would cover the line in a full page picture.
+    await changed.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     await expect(changed).toBeInViewport({ ratio: 1 })
-    await testInfo.attach('check-in-note-changed-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    await testInfo.attach('check-in-note-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
