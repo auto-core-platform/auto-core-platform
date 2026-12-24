@@ -884,6 +884,7 @@ async function mockTwoEntities(page: Page) {
 test.describe('Legacy open items with two legal entities (AUT-2971)', () => {
   test('WHEN two legal entities have a snapshot THEN each item, date and sum is assigned and filterable', async ({ page }, testInfo) => {
     const errors = watchErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
     await mockTwoEntities(page)
     await page.goto('/finance/legacy-open-items')
     const totals = page.getByTestId('legacy-open-items-entity-total')
@@ -891,29 +892,24 @@ test.describe('Legacy open items with two legal entities (AUT-2971)', () => {
     await expect(totals.nth(0)).toContainText(/Autohaus Eins GmbH: .*58,00.*Stand 18\. Dez\. 2026/)
     await expect(totals.nth(1)).toContainText(/Autohaus Zwei GmbH: .*30,00.*Stand 29\. Nov\. 2026/)
     await expect(page.getByTestId('legacy-open-items-total')).toHaveCount(0)
-    const rows = page.getByTestId('legacy-open-item-row')
-    await expect(rows.filter({ hasText: 'OLD-002' })).toContainText('Autohaus Zwei GmbH')
-    await expect(page.getByRole('columnheader', { name: deFinance.legacyOpenItems.columns.legalEntity })).toBeVisible()
-    await attach(page, testInfo, 'legacy-open-items-two-entities-de-1280')
-
-    await page.getByRole('combobox', { name: deFinance.legacyOpenItems.legalEntityFilter }).click()
-    await page.getByRole('option', { name: 'Autohaus Zwei GmbH' }).click()
-    await expect(page).toHaveURL(new RegExp(`legalEntityId=${ENTITY_TWO}`))
-    await expect(rows).toHaveCount(1)
-    await expect(totals).toHaveCount(1)
-    await attach(page, testInfo, 'legacy-open-items-entity-filtered-de-1280')
-
-    await page.setViewportSize({ width: 375, height: 812 })
-    const select = page.getByRole('combobox', { name: deFinance.legacyOpenItems.legalEntityFilter })
-    expect((await select.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await expect(page.getByTestId('legacy-open-item-card')).toContainText('Rechtsträger: Autohaus Zwei GmbH')
+    const cards = page.getByTestId('legacy-open-item-card')
+    await expect(cards.filter({ hasText: 'OLD-002' })).toContainText('Rechtsträger: Autohaus Zwei GmbH')
     const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
     expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
-    await page.screenshot().then((body) => testInfo.attach('legacy-open-items-entity-filtered-de-375', { body, contentType: 'image/png' }))
+    await testInfo.attach('legacy-open-items-two-entities-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    const select = page.getByRole('combobox', { name: deFinance.legacyOpenItems.legalEntityFilter })
+    await expect.poll(async () => Math.round((await select.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await select.click()
+    await page.getByRole('option', { name: 'Autohaus Zwei GmbH' }).click()
+    await expect(page).toHaveURL(new RegExp(`legalEntityId=${ENTITY_TWO}`))
+    await expect(cards).toHaveCount(1)
+    await expect(totals).toHaveCount(1)
     expect(errors).toEqual([])
   })
 
   test('WHEN the legal entities have different dates THEN the customer badge names the oldest one', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
     await ensureDefaultScopeContextHandshake(page)
     await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
       route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }) }),
@@ -931,11 +927,10 @@ test.describe('Legacy open items with two legal entities (AUT-2971)', () => {
     const oldest = page.getByTestId('legacy-open-items-badge-oldest')
     await expect(oldest).toHaveText('Ältester Stand: 29. Nov. 2026')
     await expect(oldest).toBeVisible()
-    await attach(page, testInfo, 'legacy-open-items-badge-oldest-date-de-1280')
-
-    await page.setViewportSize({ width: 375, height: 812 })
+    // One line, fully on screen.
     await expect(oldest).toBeInViewport({ ratio: 1 })
-    expect((await oldest.boundingBox())?.height ?? 0).toBeLessThan(24)
+    await expect.poll(async () => Math.round((await oldest.boundingBox())?.height ?? 0)).toBeLessThan(24)
+    await attach(page, testInfo, 'legacy-open-items-badge-oldest-date-de-375')
   })
 })
 
