@@ -1,0 +1,9 @@
+# Generated files that searches should skip. Read by ripgrep (agent search tools), fallow and Tailwind, not by git.
+# Search them anyway: rg --no-ignore-dot <pattern>, or pass the file itself: rg <pattern> apps/core-api/openapi/openapi.json
+# (naming a parent folder is not enough). Regenerate commands: agents.md, "Generated files".
+# File names without a path on purpose: ripgrep 14 drops path patterns from a parent folder when it searches in apps/core-web.
+# Not listed: apps/core-web/src/access/permission-ids.generated.ts, because fallow would stop analysing it.
+openapi.json
+public-error-code-registry.generated.json
+role-permissions.generated.json
+generated/
