@@ -21,6 +21,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
+import { TransferTyreSetsPrompt } from '@/features/tyre-storage/TransferTyreSetsPrompt'
 import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleInfoCard } from './VehicleInfoCard'
@@ -40,7 +41,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const actionNavigation = useRecordActionNavigation()
   const [startServiceOpen, setStartServiceOpen] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
-  const { openDialog: openCustomerDialog, dialogProps: customerDialogProps } = useChangeCustomer(vehicle)
+  const { openDialog: openCustomerDialog, dialogProps: customerDialogProps, transferProps } = useChangeCustomer(vehicle)
 
   const handleCreateServiceOrder = () => {
     if (!vehicle.customer?.id) {
@@ -123,6 +124,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
       <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
 
       <ChangeCustomerDialog {...customerDialogProps} />
+      <TransferTyreSetsPrompt {...transferProps} />
 
       <WorkshopOrderIntakeDialog
         open={startServiceOpen}

@@ -43,6 +43,11 @@ export class LegacyOpenItemQueryDto {
   @IsUUID()
   customerId?: string;
 
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  legalEntityId?: string;
+
   @ApiPropertyOptional({
     maxLength: 100,
     description:
@@ -105,6 +110,9 @@ export class LegacyOpenItemResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
   @ApiProperty() customer_name!: string;
+  @ApiProperty({ nullable: true, type: String })
+  legal_entity_id!: string | null;
+  @ApiProperty() legal_entity_name!: string;
   @ApiProperty() doc_type!: string;
   @ApiProperty() doc_no!: string;
   @ApiProperty() doc_date!: string;
@@ -141,8 +149,29 @@ export class LegacyOpenItemAgingDto {
   buckets!: LegacyOpenItemAgeGroupDto[];
 }
 
-export class LegacyOpenItemListResponseDto {
+export class LegacyOpenItemLegalEntityDto {
+  @ApiProperty() legal_entity_id!: string;
+  @ApiProperty() name!: string;
   @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty({ description: 'Items in the filtered snapshot' })
+  count!: number;
+  @ApiProperty() remaining_amount!: string;
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
+}
+
+export class LegacyOpenItemListResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Oldest balance date of the current snapshot',
+  })
+  as_of!: string | null;
+  @ApiProperty({
+    type: [LegacyOpenItemLegalEntityDto],
+    description: 'Legal entities of the current snapshot',
+  })
+  legal_entities!: LegacyOpenItemLegalEntityDto[];
   @ApiProperty({
     description: 'No current snapshot because the legacy stock was closed',
   })
@@ -168,7 +197,17 @@ export class LegacyOpenItemCustomerTotalDto {
 }
 
 export class LegacyOpenItemCustomerTotalListResponseDto {
-  @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Oldest balance date of the current snapshot',
+  })
+  as_of!: string | null;
+  @ApiProperty({
+    type: [LegacyOpenItemLegalEntityDto],
+    description: 'Legal entities of the current snapshot',
+  })
+  legal_entities!: LegacyOpenItemLegalEntityDto[];
   @ApiProperty({
     description: 'No current snapshot because the legacy stock was closed',
   })
@@ -215,7 +254,14 @@ export class LegacyOpenItemCustomerOptionsResponseDto {
 
 export class LegacyOpenItemCustomerSummaryDto {
   @ApiProperty() customer_id!: string;
-  @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Oldest balance date over the legal entities',
+  })
+  as_of!: string | null;
+  @ApiProperty({ description: 'The legal entities have different dates' })
+  mixed_as_of!: boolean;
   @ApiProperty() count!: number;
   @ApiProperty({ description: 'Items with a positive remaining amount' })
   debit_count!: number;

@@ -18,6 +18,7 @@ describe('CustomFieldsGdprService', () => {
         'creditNote',
         'payment',
         'tyreSet',
+        'tyreSetEvent',
         'vehiclePurchase',
         'vehicleSale',
         'workshopEstimate',
@@ -302,6 +303,7 @@ describe('CustomFieldsGdprService', () => {
       vehicle: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       workshopBookingRequest: {

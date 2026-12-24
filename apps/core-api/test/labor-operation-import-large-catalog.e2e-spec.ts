@@ -26,7 +26,8 @@ function rowsFor(
   row: (n: number) => Record<string, string>,
 ): Record<string, string>[] {
   return Array.from({ length: to - from + 1 }, (_, i) => ({
-    standard_aw: '1',
+    // Hours in the file: 0.1 h is the 1 AW of the seeded operations.
+    standard_aw: '0,1',
     hourly_rate: '80',
     ...row(from + i),
   }));

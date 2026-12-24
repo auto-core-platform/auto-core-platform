@@ -1,0 +1,68 @@
+import { ForbiddenException } from '@nestjs/common';
+import {
+  assertCanChangeCustomerPaymentTerms,
+  withoutUnpermittedPaymentTerms,
+} from './customer-payment-terms.access.js';
+
+const STORED = { payment_terms_days: 30, payment_terms_text: 'Netto 30' };
+
+describe('assertCanChangeCustomerPaymentTerms (AUT-2827)', () => {
+  it.each(['OWNER', 'ADMIN', 'ACCOUNTING'])('lets %s change both', (role) => {
+    expect(() =>
+      assertCanChangeCustomerPaymentTerms(
+        { payment_terms_days: 90, payment_terms_text: null },
+        STORED,
+        role,
+      ),
+    ).not.toThrow();
+  });
+
+  it.each(['SALES', 'DEMO', 'TECH', 'API_KEY', undefined])(
+    'refuses %s with CUSTOMER_PAYMENT_TERMS_FORBIDDEN',
+    (role) => {
+      for (const write of [
+        { payment_terms_days: 90 },
+        { payment_terms_days: null },
+        { payment_terms_text: 'Netto 90' },
+      ]) {
+        expect(() =>
+          assertCanChangeCustomerPaymentTerms(write, STORED, role),
+        ).toThrow(ForbiddenException);
+      }
+    },
+  );
+
+  it.each([
+    ['nothing sent', {}, STORED],
+    ['stored values sent back', STORED, STORED],
+    [
+      'untrimmed stored text',
+      { payment_terms_text: 'Netto 30' },
+      { payment_terms_text: ' Netto 30 ' },
+    ],
+    [
+      'empty terms on create',
+      { payment_terms_days: null, payment_terms_text: '' },
+      {},
+    ],
+  ])('passes without the permission: %s', (_name, write, stored) => {
+    expect(() =>
+      assertCanChangeCustomerPaymentTerms(write, stored, 'SALES'),
+    ).not.toThrow();
+  });
+});
+
+describe('withoutUnpermittedPaymentTerms', () => {
+  const write = {
+    payment_terms_days: 14,
+    payment_terms_text: 'netto',
+    phone: '1',
+  };
+
+  it('drops the terms from a SALES write and keeps them for ACCOUNTING', () => {
+    expect(withoutUnpermittedPaymentTerms(write, 'SALES')).toEqual({
+      phone: '1',
+    });
+    expect(withoutUnpermittedPaymentTerms(write, 'ACCOUNTING')).toEqual(write);
+  });
+});

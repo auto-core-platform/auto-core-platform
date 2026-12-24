@@ -117,6 +117,7 @@
     "CHECK_OUT": "Check-out",
     "INSPECTED": "Inspected",
     "IMPORT_BASELINE": "Imported",
+    "OWNER_CHANGED": "Owner change",
     "PENDING": "Pending",
     "PROPOSED": "Proposed",
     "EXECUTED": "Executed",
@@ -267,7 +268,15 @@
       "address_street": "Street",
       "address_zip": "Postal code",
       "address_city": "City",
-      "address_country": "Country"
+      "address_country": "Country",
+      "salutation": "Salutation",
+      "title": "Title",
+      "title_suffix": "Title suffix",
+      "letter_salutation": "Letter greeting",
+      "block_level": "Block level",
+      "block_reason": "Block reason",
+      "payment_terms_days": "Payment term (days)",
+      "payment_terms_text": "Payment terms"
     },
     "vehicle": {
       "external_id": "Vehicle number",
@@ -296,7 +305,7 @@
       "external_id": "Labor operation number",
       "code": "Labor code",
       "description": "Description",
-      "standard_aw": "Standard labor units",
+      "standard_aw": "Standard time (hours)",
       "hourly_rate": "Hourly rate",
       "internal_cost": "Internal cost rate",
       "category_name": "Category",

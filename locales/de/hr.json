@@ -347,7 +347,6 @@
         "PAUSED": "Pause",
         "AT_DOCTOR": "Beim Arzt",
         "CLOCKED_OUT": "Gegangen",
-        "ON_LEAVE": "Urlaub",
         "NOT_PUNCHED": "Nicht gestempelt"
       }
     },
@@ -358,7 +357,7 @@
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
       "breakMissing": "Pause zu kurz: {{pause}} von 0:30 h",
-      "leaveConflict": "Urlaub + Arbeit an diesem Tag.",
+      "leaveConflict": "Abwesenheit + Arbeit an diesem Tag.",
       "unavailable": "Tagessummen nicht verfügbar."
     },
     "view": {
@@ -392,6 +391,14 @@
       "unknownEmployee": "Ehemaliger Mitarbeiter"
     },
     "addShift": "Schicht nachtragen",
+    "myTimes": {
+      "title": "Meine Zeiten",
+      "days": "Meine Tage",
+      "total": "Monatssumme",
+      "empty": "Keine Zeiten in diesem Monat.",
+      "hintLabel": "Hinweis zu meinen Zeiten",
+      "info": "Nur zum Ansehen. Korrekturen bei der Stempeluhr beantragen."
+    },
     "request": {
       "open": "Korrektur beantragen",
       "entry": "Stempelung",

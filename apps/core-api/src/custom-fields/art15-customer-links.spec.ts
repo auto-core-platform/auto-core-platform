@@ -139,6 +139,21 @@ describe('Art. 15 export covers every customer link (AUT-4414)', () => {
     }
   });
 
+  it('names the role in an owner change of a tyre set, not the other customer (AUT-4161)', async () => {
+    const set = { number: 'TS-1', label: 'Winter' };
+    const { pkg } = await runExport({
+      tyreSetEvent: [
+        { from_customer_id: 'cust-1', tyre_set: set },
+        { from_customer_id: 'cust-9', tyre_set: set },
+      ],
+    });
+
+    expect(pkg.tyre_set_owner_changes).toEqual([
+      { customer_role: 'PREVIOUS_OWNER', tyre_set: set },
+      { customer_role: 'NEW_OWNER', tyre_set: set },
+    ]);
+  });
+
   it('hides the bank details of a collective transfer, not of a single one', async () => {
     const bank = { remitter_name: 'Max', collective_count: null };
     const { pkg } = await runExport({
