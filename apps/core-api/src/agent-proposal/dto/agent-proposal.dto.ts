@@ -337,6 +337,17 @@ export class AgentProposalSubjectContextDto {
   customer_current!: Record<string, string | null> | null;
 }
 
+export class AgentProposalSuccessorDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: AgentProposalStatus })
+  status!: AgentProposalStatus;
+
+  @ApiProperty()
+  created_at!: string;
+}
+
 export class AgentProposalResponseDto {
   @ApiProperty()
   id!: string;
@@ -355,6 +366,14 @@ export class AgentProposalResponseDto {
 
   @ApiProperty({ enum: AgentProposalStatus })
   status!: AgentProposalStatus;
+
+  @ApiPropertyOptional({
+    type: AgentProposalSuccessorDto,
+    nullable: true,
+    description:
+      'Set on list and detail reads of an expired proposal that was submitted again: the new proposal. Such a proposal cannot be submitted a second time.',
+  })
+  resubmitted_as?: AgentProposalSuccessorDto | null;
 
   @ApiProperty({ type: 'object', additionalProperties: true })
   payload_json!: Record<string, unknown>;

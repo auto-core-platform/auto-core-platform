@@ -36,6 +36,7 @@ import { isRetryableTransactionError } from '../common/prisma/is-retryable-trans
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AddWorkshopTaskLineFromCatalogDto } from './dto/add-workshop-task-line-from-catalog.dto.js';
+import { assertNewLineNotBilled } from './workshop-billed-lines.js';
 
 const MAX_CATALOG_LINE_TRANSACTION_ATTEMPTS = 2;
 
@@ -191,6 +192,7 @@ export class WorkshopCatalogLineService {
               orderId,
               added: [toCapAmounts(lineData)],
             });
+            await assertNewLineNotBilled(tx, tenantId, taskId);
             const line = await tx.workshopTaskLineItem.create({
               data: lineData,
             });

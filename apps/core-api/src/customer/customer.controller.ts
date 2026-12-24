@@ -14,6 +14,7 @@ import {
   Query,
   Res,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { EraseCustomerDto } from './dto/erase-customer.dto.js';
@@ -36,6 +37,8 @@ import { CustomerActivityService } from './activity/customer-activity.service.js
 import { CustomFieldsGdprService } from '../custom-fields/custom-fields-gdpr.service.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
+import { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   CustomersCappedCountQueryDto,
   FindAllCustomersQueryDto,
@@ -307,6 +310,21 @@ export class CustomerController {
     @Body() updateCustomerDto: UpdateCustomerDto,
   ) {
     return this.customerService.update(id, updateCustomerDto);
+  }
+
+  @Patch(':id/payment-terms')
+  @UseGuards(PermissionGuard)
+  @ApiOperation({
+    operationId: 'CustomerController_updatePaymentTerms',
+    summary:
+      'Change the payment terms of a customer (accounting, admin, owner)',
+  })
+  @ApiOkResponse({ type: CustomerResponseDto })
+  updatePaymentTerms(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerPaymentTermsDto,
+  ) {
+    return this.customerService.updatePaymentTerms(id, dto);
   }
 
   @Post(':id/lift-legacy-restriction')

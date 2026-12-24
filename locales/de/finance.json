@@ -7,7 +7,7 @@
     "backToBills": "Zurück zu Eingangsrechnungen",
     "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
-    "openSettings": "Einstellungen öffnen",
+    "exportProfile": "Exportprofil",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Zahlung erfassen",
@@ -23,7 +23,7 @@
     "send": "Per E-Mail senden",
     "cancelOrder": "Bestellung stornieren",
     "cancelRest": "Rest stornieren",
-    "openExportSettings": "Zu den Exporteinstellungen"
+    "createExport": "Export erstellen"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -187,6 +187,23 @@
       "STOCK_ADJUSTMENT": "Bestandsveränderung",
       "PURCHASE_INVOICE": "Eingangsrechnung"
     },
+    "missingAccount": {
+      "action": "Konto nachtragen",
+      "title": "Konto nachtragen: {{number}}",
+      "hintLabel": "Hinweis zum Nachtrag",
+      "invoiceUnchanged": "Die Rechnung bleibt unverändert. Der Nachtrag wird protokolliert.",
+      "whatToDo": "Ohne Konto: {{positions}}. „Konto nachtragen“ wählen, Konto prüfen und speichern.",
+      "position": "Position {{number}} „{{description}}“",
+      "account": "Erlöskonto",
+      "suggestion": "Vorschlag aus dem Exportprofil: {{account}}",
+      "noSuggestion": "Kein Vorschlag im Exportprofil. Konto eingeben.",
+      "accountRequired": "Erlöskonto je Position eingeben (1–9 Ziffern)",
+      "debtorMissing": "Debitorenkonto fehlt im Exportprofil",
+      "loading": "Positionen werden geladen …",
+      "none": "Alle Positionen haben bereits ein Konto.",
+      "noneOnPage": "Keine Rechnung ohne Konto auf dieser Seite",
+      "saved": "Konto nachgetragen"
+    },
     "whatToDoLabel": "Was tun?",
     "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
     "actionSettings": "Exportprofil öffnen",
@@ -196,7 +213,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht buchbar (z. B. Differenzbesteuerung, 0 %). Fehlt in der Datei, bitte manuell buchen.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Land des Exportprofils abgleichen (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Bei Differenzbesteuerung (DATEV) die Differenzbesteuerung im Exportprofil einschalten.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Ausgestellte Rechnung ohne Konto: „Konto nachtragen“ in der Zeile. Differenzbesteuerung (DATEV): im Exportprofil einschalten.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
@@ -243,6 +260,12 @@
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
+    "createReason": {
+      "period": "Abgeschlossenen Zeitraum wählen.",
+      "profile": "Exportprofil vervollständigen.",
+      "noDocuments": "Keine exportierbaren Belege."
+    },
+    "runPeriod": "{{from}} bis {{to}}",
     "exportStatus": {
       "column": "Export",
       "label": "Exportstatus",
@@ -1318,6 +1341,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "fällig {{date}}",
+      "overdueSince": "überfällig seit {{date}}",
+      "openInNewTab": "{{number}} in neuem Tab öffnen"
+    },
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
     "uploadFormatHint": "Kontoauszug als XML-Datei – im Online-Banking unter „Kontoauszug exportieren“",
@@ -1508,6 +1536,11 @@
     },
     "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
     "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "openSummaryForeign": "+ {{count}} in Fremdwährung",
+    "foreignCurrency": {
+      "title": "Fremdwährung, nicht zuordenbar",
+      "nextStep": "Zahlung in Euro an der Rechnung erfassen, dann hier ignorieren."
+    },
     "filter": {
       "searchLabel": "Umsätze durchsuchen",
       "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
@@ -1697,6 +1730,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "legalEntityFilter": "Rechtsträger",
+    "allLegalEntities": "Alle Rechtsträger",
+    "entityTotal": "{{name}}: {{amount}} offen · davon überfällig: {{overdue}}",
+    "asOfNoteEntities": "Zahlungen nach dem jeweiligen Stand sind nicht enthalten.",
     "search": "Suchen",
     "searchPlaceholder": "Beleg oder Kunde suchen",
     "customerSearchPlaceholder": "Kunde suchen…",
@@ -1711,6 +1748,7 @@
     "forbidden": "Kein Zugriff auf offene Posten.",
     "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
+      "legalEntity": "Rechtsträger",
       "customer": "Kunde",
       "docType": "Art",
       "docNo": "Beleg",

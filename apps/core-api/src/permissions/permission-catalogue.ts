@@ -127,6 +127,11 @@ const DEFINITIONS = [
   ],
   ['customer.note.manage', 'Kundennotizen verwalten', 'Manage customer notes'],
   ['customer.note.read', 'Kundennotizen ansehen', 'View customer notes'],
+  [
+    'customer.payment_terms.update',
+    'Zahlungsbedingungen ändern',
+    'Change payment terms',
+  ],
   ['customer.read', 'Kunden ansehen', 'View customers'],
   ['customer.update', 'Kunde ändern', 'Edit customer'],
   [

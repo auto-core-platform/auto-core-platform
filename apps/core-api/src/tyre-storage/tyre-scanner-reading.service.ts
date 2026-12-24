@@ -76,7 +76,7 @@ export class TyreScannerReadingService {
       where: {
         tenant_id: tenantId,
         tyre_set_id: id,
-        event_type: { not: 'INSPECTED' },
+        event_type: { notIn: ['INSPECTED', 'OWNER_CHANGED'] },
       },
       orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
       select: { id: true },

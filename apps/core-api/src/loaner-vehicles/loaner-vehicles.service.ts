@@ -91,6 +91,7 @@ import {
   type LoanerBookingResponse,
 } from './loaner.mapper.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
+import { isCostBearerBilled } from '../workshop/workshop-billed-lines.js';
 
 const LOANER_VEHICLE_INCLUDE = {
   vehicle: {
@@ -1440,7 +1441,18 @@ export class LoanerVehiclesService {
       select: { status: true },
     });
     if (!order) return 'NO_ORDER';
-    if (order.status === WorkshopOrderStatus.INVOICED) return 'ORDER_INVOICED';
+    const customerSharePct =
+      costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0);
+    // AUT-4050: an issued invoice of this cost bearer takes no further line, like an invoiced order.
+    if (
+      order.status === WorkshopOrderStatus.INVOICED ||
+      (await isCostBearerBilled(tx, tenantId, orderId, {
+        cost_bearer: costBearer,
+        customer_share_pct: customerSharePct,
+      }))
+    ) {
+      return 'ORDER_INVOICED';
+    }
 
     const taskId = await this.findOrCreateFeeTaskId(tx, tenantId, orderId);
     const line = buildLoanerFeeLineItemData({
@@ -1452,8 +1464,7 @@ export class LoanerVehiclesService {
       data: {
         ...line,
         cost_bearer: costBearer,
-        customer_share_pct:
-          costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0),
+        customer_share_pct: customerSharePct,
         fitment_notes: feeReason,
       },
     });

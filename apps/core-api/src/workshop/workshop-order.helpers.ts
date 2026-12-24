@@ -76,7 +76,6 @@ function toInvoiceSummary(invoice: WorkshopOrderInvoiceSummary) {
   const summary = { ...invoice, creditNotes: invoice.credit_notes ?? [] };
   delete summary.items;
   delete summary.credit_notes;
-  delete summary.billing_round;
   return summary;
 }
 

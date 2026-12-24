@@ -260,7 +260,9 @@
       "vendors": "Lieferanten",
       "vehicles": "Fahrzeuge",
       "gewaehrleistung-due": "Gewährleistung endet",
-      "pickerl-due": "Pickerl fällig"
+      "pickerl-due": "Pickerl fällig",
+      "parts-shortages": "Fehlteile",
+      "workshop-pick-list": "Kommissionierung"
     },
     "fields": {
       "creditNoteNumber": "Gutschriftnummer",

@@ -1,5 +1,10 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  AGENT_PROPOSAL_ACTION_UNAVAILABLE: "This action cannot be run again.",
+  AGENT_PROPOSAL_CUSTOMER_CHANGED: "The customer data changed in the meantime.",
+  AGENT_PROPOSAL_DATA_CHANGED: "The data changed in the meantime.",
+  AGENT_PROPOSAL_EMAIL_TAKEN: "The email address or VAT ID is already taken.",
+  AGENT_PROPOSAL_VEHICLE_EXISTS: "The vehicle already exists.",
   WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING: "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
   WORKSHOP_STOCK_PREP_PART_COST_MISSING: "Purchase cost missing for used parts: {{lines}}.",
   WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
@@ -74,6 +79,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
     "This bay is held by an online request.",
   WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
+  WORKSHOP_SCHEDULE_CHANGED: '{{orderNumber}} has since been changed.',
   INVENTORY_MUTATION_FORBIDDEN: "You do not have permission for this.",
   CREDIT_NOTE_STOCK_RETURN_EXCEEDED:
     "Only {{remaining}} left open on this credit note.",
@@ -116,6 +122,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
+  TENANT_MEMBER_ALREADY_EXISTS: "This person is already a member. Role and status are unchanged.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
   LOANER_FEE_REASON_REQUIRED: "A reason is required for changed or not customer-billed loaner cost.",
@@ -344,6 +351,7 @@ export const CANONICAL_EN_MESSAGES = {
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
+  CUSTOMER_ERASE_TYRE_SETS_STORED: 'Tyre sets in storage ({{count}}): {{numbers}}. Check out or dispose of them first.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
   REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',
@@ -395,6 +403,9 @@ export const CANONICAL_EN_MESSAGES = {
     'The import was interrupted. Restart it to continue.',
   IMPORT_ARTICLE_NOT_FOUND:
     'The item was not found. Check the item number or allow new items to be created.',
+  IMPORT_COLUMN_NOT_IMPORTED: 'Not imported: {{columns}}',
+  IMPORT_CUSTOMER_BLOCK_KEPT:
+    'The existing customer block is kept. An import never lowers it.',
   IMPORT_CONSENT_COLUMN_IGNORED:
     'Consent and marketing columns are not imported.',
   IMPORT_CORE_PART_PENDING_TAX_REVIEW:
@@ -464,7 +475,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_INVALID_RETAIL_PRICE:
     'The retail price is invalid. Enter an amount of zero or more.',
   IMPORT_INVALID_STANDARD_AW:
-    'The labor value is invalid. Enter a number of zero or more.',
+    'The standard time is invalid. Enter hours, zero or more.',
   IMPORT_INVALID_SUPPORTED_BRANDS:
     'The brand list is invalid. Check the values.',
   IMPORT_JOB_ALREADY_APPLIED:
@@ -606,6 +617,10 @@ export const CANONICAL_EN_MESSAGES = {
     'No payer is set for this cost bearer. Set one in the finance settings.',
   COST_BEARER_PAYER_AMBIGUOUS:
     'Several payers are set for this cost bearer. Clean up the finance settings.',
+  INVOICE_ORDER_HAS_UNBILLED_LINES:
+    'Lines are missing on the issued invoice. Remove them or change their cost bearer.',
+  WORKSHOP_COST_BEARER_BILLED:
+    'This cost bearer is invoiced. No new lines.',
   SPLIT_INVOICING_DISABLED:
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
@@ -626,6 +641,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
   LABOR_FITMENT_KEY_CONFLICT:
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
+  LABOR_TIME_UNLIKELY:
+    'Unusual time (under 0.05 h or over 20 h). Check the unit: hours, not AW.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
   PRIVACY_TEMPLATE_PDF_REQUIRED:
@@ -888,7 +905,7 @@ export const CANONICAL_EN_MESSAGES = {
     'This part request is no longer open.',
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED:
-    "This part is on an issued invoice. Create a credit note first.",
+    'This line is on an issued invoice. Create a credit note first.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:
@@ -1010,6 +1027,16 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
+  CHECK_IN_PROTOCOL_NOT_COMPLETED:
+    'The check-in record exists once the check-in is completed.',
+  CHECK_IN_PROTOCOL_EMAIL_MISSING:
+    'The customer has no usable e-mail address.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED:
+    'The customer e-mail address is not confirmed for order communication.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED:
+    'The check-in record could not be e-mailed. Please try again or print it.',
+  CHECK_IN_PROTOCOL_PDF_UNAVAILABLE:
+    'The check-in record PDF could not be generated. Please try again.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
     'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
   PURCHASE_ORDER_PDF_UNAVAILABLE:
@@ -1065,6 +1092,7 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_SALE_PRICE_INVALID: "Sale price must be a number.",
   TYRE_SET_LOCATION_REQUIRED: "Please choose a storage location.",
   TYRE_SET_VEHICLE_CUSTOMER_MISMATCH: "The vehicle does not belong to the selected customer.",
+  TYRE_SET_OTHER_OWNER: "The set belongs to another customer. Please confirm the hand-out explicitly.",
   TYRE_FEE_CHECK_IN_ONLY: "The storage fee can only be billed with a check-in.",
   TYRE_EVENT_IN_FUTURE: "The time cannot be in the future.",
   TYRE_EVENT_BEFORE_LATEST: "The time cannot be earlier than the latest entry.",

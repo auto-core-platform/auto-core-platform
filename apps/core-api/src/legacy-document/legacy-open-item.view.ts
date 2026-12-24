@@ -14,6 +14,8 @@ export type LegacyOpenItemRow = {
   gross_total: Prisma.Decimal;
   remaining_amount: Prisma.Decimal | null;
   customer_id: string | null;
+  legal_entity_id: string | null;
+  legal_entity: { name: string } | null;
   customer: {
     id: string;
     company_name: string | null;
@@ -34,6 +36,8 @@ export type LegacyOpenItemView = {
   id: string;
   customer_id: string | null;
   customer_name: string;
+  legal_entity_id: string | null;
+  legal_entity_name: string;
   doc_type: string;
   doc_no: string;
   doc_date: string;
@@ -48,6 +52,15 @@ export type LegacyOpenItemView = {
   next_due_date: string | null;
   instalments: LegacyOpenItemInstalmentView[];
   overdue_instalment_count: number;
+  overdue_amount: string;
+};
+
+export type LegacyOpenItemLegalEntity = {
+  legal_entity_id: string;
+  name: string;
+  as_of: string | null;
+  count: number;
+  remaining_amount: string;
   overdue_amount: string;
 };
 
@@ -164,6 +177,8 @@ export function toLegacyOpenItemView(
     id: row.id,
     customer_id: row.customer_id,
     customer_name: openItemCustomerName(row),
+    legal_entity_id: row.legal_entity_id,
+    legal_entity_name: row.legal_entity?.name ?? '',
     doc_type: payload.item_type ?? '',
     doc_no: row.doc_no,
     doc_date: day(row.doc_date) as string,

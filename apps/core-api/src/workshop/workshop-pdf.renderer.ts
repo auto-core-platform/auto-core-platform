@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/node';
 import { resolveBrandingLogoDataUrl } from '../invoices/invoice-pdf-render-inputs.helpers.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
+import type { TypstDocument } from '../pdf-typst/typst-document.js';
+import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
+import {
+  buildWorkshopCheckInProtocolDocument,
+  type WorkshopCheckInProtocolInput,
+} from './workshop-check-in-protocol.document.js';
 import {
   buildWorkshopOrderDocument,
   type WorkshopDocumentOptions,
@@ -16,17 +22,37 @@ export class WorkshopPdfRenderer {
     order: WorkshopOrderForPdf,
     options: Omit<WorkshopDocumentOptions, 'issuedAt'>,
   ): Promise<Buffer> {
-    // Fails closed (422) when the frozen logo bytes are missing or do not match.
-    if (options.branding) {
-      resolveBrandingLogoDataUrl(options.branding, options.logoPng);
-    }
+    assertFrozenLogo(options);
     const document = await buildWorkshopOrderDocument(order, {
       ...options,
       issuedAt: new Date(),
     });
+    return this.print(options.tenantId, document);
+  }
+
+  /** The customer copy of a signed check-in (AUT-3907). */
+  async renderCheckInProtocol(
+    input: WorkshopCheckInProtocolInput,
+  ): Promise<Buffer> {
+    assertFrozenLogo(input);
+    const document = await buildWorkshopCheckInProtocolDocument(input);
+    return this.print(input.tenantId, document);
+  }
+
+  private print(tenantId: string, document: TypstDocument): Promise<Buffer> {
     return Sentry.startSpan(
       { name: 'Render Workshop PDF', op: 'pdf.render' },
-      () => this.renderer.render({ tenantId: options.tenantId, ...document }),
+      () => this.renderer.render({ tenantId, ...document }),
     );
+  }
+}
+
+/** Fails closed (422) when the frozen logo bytes are missing or do not match. */
+function assertFrozenLogo(options: {
+  branding?: InvoiceSnapshot['branding'];
+  logoPng?: Buffer;
+}): void {
+  if (options.branding) {
+    resolveBrandingLogoDataUrl(options.branding, options.logoPng);
   }
 }

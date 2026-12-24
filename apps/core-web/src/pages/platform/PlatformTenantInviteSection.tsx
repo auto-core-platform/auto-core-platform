@@ -10,6 +10,9 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 
+import { type ExistingTenantMember, toExistingTenantMember } from './existing-tenant-member'
+import { PlatformTenantExistingMember } from './PlatformTenantExistingMember'
+
 type InviteRole = 'OWNER' | 'ADMIN'
 
 type Props = {
@@ -22,9 +25,11 @@ export function PlatformTenantInviteSection({ tenant, onInviteResult }: Props) {
   const inviteMutation = useInvitePlatformTenantAdmin()
   const [email, setEmail] = React.useState('')
   const [role, setRole] = React.useState<InviteRole>('ADMIN')
+  const [existing, setExisting] = React.useState<ExistingTenantMember | null>(null)
 
   const handleInvite = async (event: React.FormEvent) => {
     event.preventDefault()
+    setExisting(null)
     onInviteResult(null)
     try {
       const invite = await inviteMutation.mutateAsync({ id: tenant.id, data: { email: email.trim(), role } })
@@ -32,6 +37,11 @@ export function PlatformTenantInviteSection({ tenant, onInviteResult }: Props) {
       onInviteResult(invite)
       setEmail('')
     } catch (inviteError: unknown) {
+      const member = toExistingTenantMember(inviteError, email.trim())
+      if (member) {
+        setExisting(member)
+        return
+      }
       toast.error(getErrorMessage(inviteError, t('tenants.toast.inviteFailed')))
     }
   }
@@ -55,7 +65,10 @@ export function PlatformTenantInviteSection({ tenant, onInviteResult }: Props) {
           type='email'
           className='max-sm:min-h-11'
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setExisting(null)
+          }}
           required
         />
       </div>
@@ -74,6 +87,14 @@ export function PlatformTenantInviteSection({ tenant, onInviteResult }: Props) {
       <Button type='submit' className='max-sm:min-h-11' disabled={inviteMutation.isPending || !tenant.isActive}>
         {t('tenants.invite.submit')}
       </Button>
+      {existing ? (
+        <PlatformTenantExistingMember
+          tenantId={tenant.id}
+          member={existing}
+          onInviteResult={onInviteResult}
+          onReactivated={() => setExisting({ ...existing, isActive: true })}
+        />
+      ) : null}
     </form>
   )
 }

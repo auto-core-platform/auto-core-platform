@@ -4,12 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
 import type { Customer } from '@/api/types'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { MORE_DETAILS_FIELDS } from './customer-more-details'
+import { hasMoreDetails, MORE_DETAILS_FIELDS } from './customer-more-details'
+import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
 
 interface CustomerMoreDetailsProps {
   control: Control<Partial<Customer>>
   setFocus: UseFormSetFocus<Partial<Customer>>
-  defaultOpen: boolean
+  /** The edited customer and the company's country decide whether the section starts open. */
+  customer: Customer | undefined
+  companyCountry: string
   children: ReactNode
 }
 
@@ -17,9 +20,10 @@ interface CustomerMoreDetailsProps {
  * Collapsed "more details" section. Its fields stay mounted while closed, so their validation still runs;
  * the section opens by itself (and focuses the field) when one of them is invalid.
  */
-export function CustomerMoreDetails({ control, setFocus, defaultOpen, children }: CustomerMoreDetailsProps) {
+export function CustomerMoreDetails({ control, setFocus, customer, companyCountry, children }: CustomerMoreDetailsProps) {
   const { t } = useTranslation('customers')
-  const [open, setOpen] = useState(defaultOpen)
+  const canEditPaymentTerms = useCanEditPaymentTerms()
+  const [open, setOpen] = useState(() => hasMoreDetails(customer, companyCountry, { paymentTerms: canEditPaymentTerms }))
   const { errors, submitCount } = useFormState({ control })
   const firstError = MORE_DETAILS_FIELDS.find((name) => errors[name])
   const [focusRequest, setFocusRequest] = useState(0)

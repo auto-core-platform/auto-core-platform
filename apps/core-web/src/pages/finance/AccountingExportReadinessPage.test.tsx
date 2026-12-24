@@ -298,15 +298,15 @@ describe('AccountingExportReadinessPage', () => {
     mockReadiness({ data: readinessResponse })
     renderPage(augustPath)
     const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
-    const createLabel = deFinance.actions.openExportSettings
-    expect(screen.getByRole('link', { name: createLabel })).toBeInTheDocument()
+    const createLabel = deFinance.actions.createExport
+    expect(screen.getByRole('button', { name: createLabel })).toBeEnabled()
 
     fireEvent.change(to, { target: { value: '31.07.2026' } })
 
     expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
     expect(to).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.queryByRole('link', { name: createLabel })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: createLabel })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.accountingExportReadiness.createReason.period)
     expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
       expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
     )
@@ -677,31 +677,34 @@ describe('AccountingExportReadinessPage', () => {
       screen.getByText(deFinance.accountingExportReadiness.exportProfileMissing),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: deFinance.actions.openSettings }),
+      screen.getByRole('link', { name: deFinance.actions.exportProfile }),
     ).toBeInTheDocument()
   })
 
   it('opens the accounting export profile from the settings action instead of plain /settings (AUT-852)', async () => {
     renderPage()
 
-    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openSettings }))
+    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.exportProfile }))
 
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
 
-  it('AUT-1298: Export erstellen carries entity and period to the export panel', async () => {
-    mockReadiness({ data: readinessResponse })
+  it('AUT-2892: WHEN the Cmd+K link opens the page THEN the export dialog opens with entity and period', async () => {
     renderPage(
-      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31`,
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-08-01&dateTo=2026-08-31&action=accountingExportReadiness.createExport`,
     )
 
-    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openExportSettings }))
+    const dialog = await screen.findByRole('dialog', { name: deFinance.actions.createExport })
+    expect(dialog).toHaveTextContent('Berlin Motors GmbH · 01.08.2026 bis 31.08.2026')
+  })
 
-    expect(
-      await screen.findByText(
-        '/settings/finance?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&subtab=accounting-export&preview=1',
-      ),
-    ).toBeInTheDocument()
+  it('AUT-2892: WHEN Von holds text that is no date THEN Export erstellen opens nothing with the previous period', () => {
+    renderPage(augustPath)
+    fireEvent.change(screen.getByLabelText(deFinance.accountingExportReadiness.from), { target: { value: '31.02.' } })
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createExport }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('lists every profile gap and links to the profile of the selected legal entity (AUT-1295)', async () => {
@@ -736,12 +739,29 @@ describe('AccountingExportReadinessPage', () => {
   })
 
   it.each([
-    ['nothing is exportable', { summary: { ...readinessResponse.summary, exportableCount: 0 } }],
-    ['the profile cannot generate', { exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] } }],
-  ])('AUT-1298: Export erstellen is disabled when %s', (_label, override) => {
+    ['nothing is exportable', { summary: { ...readinessResponse.summary, exportableCount: 0 } }, 'noDocuments'],
+    ['the profile cannot generate', { exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] } }, 'profile'],
+  ] as const)('AUT-2892: WHEN %s THEN Export erstellen is disabled and says why', (_label, override, reason) => {
     mockReadiness({ data: { ...readinessResponse, ...override } })
     renderPage()
-    expect(screen.getByRole('button', { name: deFinance.actions.openExportSettings })).toBeDisabled()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.accountingExportReadiness.createReason[reason])
+  })
+
+  it('AUT-2892: WHEN the period is not closed THEN Export erstellen is disabled and says why', () => {
+    const { dateFrom, dateTo } = resolvePeriodPreset('currentMonth', new Date(Date.now() + 40 * 86_400_000))
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=${dateFrom}&dateTo=${dateTo}`)
+
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.accountingExportReadiness.createReason.period)
+  })
+
+  it('AUT-2892: WHEN ACCOUNTING sees the page THEN no Exportprofil link is offered', () => {
+    accessState.role = 'ACCOUNTING'
+    renderPage()
+
+    expect(screen.queryByRole('link', { name: deFinance.actions.exportProfile })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeEnabled()
   })
 
   it.each([

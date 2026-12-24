@@ -778,6 +778,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         status: 'APPROVED',
         decisionDate: '2026-10-10',
         decisionNote: 'Kulanz bewilligt, 80 % Anteil',
+        decisionOutcome: 'APPROVED',
       });
 
       const backwards = await patchClaim(
@@ -808,6 +809,8 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
       expect(closed.body.status).toBe('CLOSED');
       expect(closed.body.closedAt).toEqual(expect.any(String));
+      // AUT-4204: the billing check still knows the decision of a closed claim.
+      expect(closed.body.decisionOutcome).toBe('REJECTED');
 
       const frozen = await patchClaim(
         fixture.orderId,

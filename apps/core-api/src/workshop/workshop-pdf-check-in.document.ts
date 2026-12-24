@@ -14,7 +14,7 @@ const PHOTOS_PER_ROW = 4;
 
 type Copy = ReturnType<typeof getWorkshopCheckInPdfCopy>;
 
-function photoRows(names: (string | undefined)[]): TypstBlock[] {
+export function photoRows(names: (string | undefined)[]): TypstBlock[] {
   const present = names.filter((name): name is string => Boolean(name));
   const rows: TypstBlock[] = [];
   for (let start = 0; start < present.length; start += PHOTOS_PER_ROW) {
@@ -38,9 +38,12 @@ function photoRows(names: (string | undefined)[]): TypstBlock[] {
   return rows;
 }
 
-function subtitle(text: string): TypstBlock {
+export function subtitle(text: string): TypstBlock {
   return { type: 'text', text, style: 'strong' };
 }
+
+/** The frozen evidence and its pictures, wherever the check-in row comes from. */
+type CheckInEvidence = Pick<WorkshopCheckInForPdf, 'snapshot' | 'embedded'>;
 
 function conditionBlocks(
   { snapshot }: WorkshopCheckInForPdf,
@@ -80,8 +83,8 @@ function conditionBlocks(
   ];
 }
 
-function damageBlocks(
-  { snapshot }: WorkshopCheckInForPdf,
+export function damageBlocks(
+  { snapshot }: CheckInEvidence,
   photos: Record<string, string>,
   copy: Copy,
 ): TypstBlock[] {
@@ -159,6 +162,26 @@ function signatureBlocks(
   ];
 }
 
+/** The pictures of the frozen check-in, and which of them no damage marker shows. */
+export async function loadCheckInPictures({
+  snapshot,
+  embedded,
+}: CheckInEvidence) {
+  const unattached = unattachedCheckInPhotoIds(snapshot);
+  const photoIds = [
+    ...new Set([
+      ...snapshot.damage_markers.flatMap((marker) => marker.media_ids),
+      ...unattached,
+    ]),
+  ];
+  const pictures = await prepareCheckInPictures(
+    embedded.photoDataUrls,
+    embedded.signatureDataUrl,
+    photoIds,
+  );
+  return { ...pictures, unattached };
+}
+
 /** The frozen check-in evidence as a section of the job card, with its pictures. */
 export async function buildWorkshopCheckInBlocks(
   checkIn: WorkshopCheckInForPdf,
@@ -166,18 +189,8 @@ export async function buildWorkshopCheckInBlocks(
   renderMode: PdfRenderMode,
 ): Promise<{ blocks: TypstBlock[]; images: Record<string, Buffer> }> {
   const copy = getWorkshopCheckInPdfCopy(documentLocale, renderMode);
-  const unattached = unattachedCheckInPhotoIds(checkIn.snapshot);
-  const photoIds = [
-    ...new Set([
-      ...checkIn.snapshot.damage_markers.flatMap((marker) => marker.media_ids),
-      ...unattached,
-    ]),
-  ];
-  const { images, photos, signature } = await prepareCheckInPictures(
-    checkIn.embedded.photoDataUrls,
-    checkIn.embedded.signatureDataUrl,
-    photoIds,
-  );
+  const { images, photos, signature, unattached } =
+    await loadCheckInPictures(checkIn);
   const loosePhotos = photoRows(unattached.map((id) => photos[id]));
   return {
     images,
