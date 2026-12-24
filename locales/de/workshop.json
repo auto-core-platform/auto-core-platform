@@ -1318,6 +1318,11 @@
     "loading": "Werkstattauftrag wird geladen…",
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
+    "loadFailedTitle": "Konnte nicht geladen werden",
+    "loadFailedDescription": "Verbindung prüfen und erneut laden.",
+    "reload": "Erneut laden",
+    "otherSiteTitle": "Auftrag am Standort {{site}}",
+    "switchSite": "Zu {{site}} wechseln",
     "backToOrders": "Zurück zu Werkstattaufträgen",
     "finishOrder": {
       "title": "Auftrag {{number}} fertigmelden?",

@@ -1318,6 +1318,11 @@
     "loading": "Loading workshop order...",
     "notFoundTitle": "Workshop order not found",
     "notFoundDescription": "The selected workshop order does not exist.",
+    "loadFailedTitle": "Could not be loaded",
+    "loadFailedDescription": "Check the connection and reload.",
+    "reload": "Reload",
+    "otherSiteTitle": "Order at {{site}}",
+    "switchSite": "Switch to {{site}}",
     "backToOrders": "Back to workshop orders",
     "finishOrder": {
       "title": "Mark order {{number}} as finished?",
