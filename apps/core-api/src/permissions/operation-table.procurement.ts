@@ -235,6 +235,29 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  // AUT-2779 supplier credit notes: recorded like bills, offset like payments.
+  'VendorCreditNoteController.list': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'VendorCreditNoteController.create': op(
+    'purchase.invoice.create',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['fiscal_lock'],
+  ),
+  'VendorCreditNoteController.downloadDocument': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'VendorCreditNoteController.offset': op(
+    'purchase.invoice.pay',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
   'VendorController.create': op(
     'vendor.create',
     BACK_OFFICE_ACCOUNTING,

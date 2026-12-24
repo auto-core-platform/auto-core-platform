@@ -871,6 +871,7 @@ export class PurchaseInvoiceService {
         },
         payments: {
           include: {
+            vendor_credit_note: { select: { credit_number: true } },
             recorded_by_user: {
               select: {
                 id: true,

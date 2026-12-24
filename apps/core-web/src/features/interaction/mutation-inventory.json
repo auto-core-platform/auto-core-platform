@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "vendorCreditNote.create",
+      "owningHook": "useCreateVendorCreditNote",
+      "sourceFile": "api/vendor-credit-notes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A credit note is a booked supplier document with an uploaded file; number, rate and bill reference are checked by the server."
+    },
+    {
+      "operationId": "vendorCreditNote.offset",
+      "owningHook": "useOffsetVendorCreditNote",
+      "sourceFile": "api/vendor-credit-notes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Offsetting changes the open amount and status of a bill; the server checks the remaining credit under a lock."
+    },
+    {
       "operationId": "legacy-open-items.close",
       "owningHook": "useCloseLegacyOpenItems",
       "sourceFile": "api/useLegacyOpenItems.ts",

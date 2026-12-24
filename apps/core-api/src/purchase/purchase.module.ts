@@ -7,6 +7,8 @@ import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseInvoiceListService } from './purchase-invoice-list.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { PurchaseInvoiceController } from './purchase-invoice.controller.js';
+import { VendorCreditNoteController } from './vendor-credit-note.controller.js';
+import { VendorCreditNoteService } from './vendor-credit-note.service.js';
 import { VendorUnbilledController } from './vendor-unbilled.controller.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
@@ -43,6 +45,7 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseController,
     PurchaseInvoiceController,
     VendorUnbilledController,
+    VendorCreditNoteController,
   ],
   providers: [
     PurchaseService,
@@ -56,6 +59,7 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseInvoiceLifecycleService,
     PurchaseInvoiceDocumentService,
     PurchaseInvoicePaymentService,
+    VendorCreditNoteService,
     PurchaseProposeDraftService,
   ],
   exports: [

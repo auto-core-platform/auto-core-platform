@@ -79,6 +79,11 @@ export class PurchaseInvoicePaymentUserDto {
   email!: string;
 }
 
+export class PurchaseInvoicePaymentCreditNoteDto {
+  @ApiProperty()
+  credit_number!: string;
+}
+
 export class PurchaseInvoicePaymentResponseDto {
   @ApiProperty()
   id!: string;
@@ -101,6 +106,14 @@ export class PurchaseInvoicePaymentResponseDto {
     nullable: true,
   })
   recorded_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentCreditNoteDto,
+    required: false,
+    nullable: true,
+    description: 'Set when the row is a supplier credit offset (AUT-2779).',
+  })
+  vendor_credit_note?: PurchaseInvoicePaymentCreditNoteDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   cancelled_at?: Date | null;

@@ -1100,6 +1100,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendor-credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier credit notes (AUT-2779) */
+        get: operations["VendorCreditNoteController_list"];
+        put?: never;
+        /** Record a supplier credit note with its document (PDF, JPG, PNG) */
+        post: operations["VendorCreditNoteController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open the supplier credit note document */
+        get: operations["VendorCreditNoteController_downloadDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/{id}/offsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set part of the credit against a posted bill */
+        post: operations["VendorCreditNoteController_offset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -13581,6 +13633,9 @@ export interface components {
             lastName: string | null;
             email: string;
         };
+        PurchaseInvoicePaymentCreditNoteDto: {
+            credit_number: string;
+        };
         PurchaseInvoicePaymentResponseDto: {
             id: string;
             /** @example 2026-12-06T00:00:00.000Z */
@@ -13591,6 +13646,8 @@ export interface components {
             discount_amount: string;
             note?: string | null;
             recorded_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            /** @description Set when the row is a supplier credit offset (AUT-2779). */
+            vendor_credit_note?: components["schemas"]["PurchaseInvoicePaymentCreditNoteDto"] | null;
             cancelled_at?: string | null;
             cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
             cancel_reason?: string | null;
@@ -13759,6 +13816,62 @@ export interface components {
             lastUnitCost: number | null;
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
+        };
+        VendorCreditNoteResponseDto: {
+            id: string;
+            vendor_id: string;
+            vendor_name: string;
+            credit_number: string;
+            /** Format: date-time */
+            credit_date: string;
+            /** @description Decimal string */
+            total_amount: string;
+            /** @description Decimal string, not yet offset */
+            remaining_amount: string;
+            /** @description Decimal string */
+            tax_rate: string;
+            /** @enum {string} */
+            tax_code: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            purchase_invoice_id: string | null;
+            purchase_invoice_number: string | null;
+            document_filename: string;
+        };
+        VendorCreditNotePageMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
+        VendorCreditNoteListResponseDto: {
+            data: components["schemas"]["VendorCreditNoteResponseDto"][];
+            meta: components["schemas"]["VendorCreditNotePageMetaDto"];
+            /** @description Decimal string: open credit of all matching notes, not only of this page */
+            open_total: string;
+        };
+        CreateVendorCreditNoteDto: {
+            vendorId: string;
+            /** @description Bill the credit note belongs to. */
+            purchaseInvoiceId?: string;
+            /** @description Number printed by the supplier. */
+            creditNumber: string;
+            /** @example 2026-12-19 */
+            creditDate: string;
+            /** @description Gross amount, positive. */
+            amount: number;
+            taxRate: number;
+            /** @enum {string} */
+            taxCode?: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /**
+             * @description DATEV rate of intra-community and reverse-charge notes.
+             * @enum {number}
+             */
+            exportTaxRate?: 19 | 7;
+        };
+        OffsetVendorCreditNoteDto: {
+            purchaseInvoiceId: string;
+            /** @description Amount of the credit to set against the bill. */
+            amount: number;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -14561,12 +14674,14 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         VendorPayablesRowDto: {
-            /** @description Open amount of all posted bills */
+            /** @description Open amount of all posted bills minus the open supplier credit; negative = credit balance */
             open_amount: string;
             /** @description Part of the open amount past its due date */
             overdue_amount: string;
             open_count: number;
             overdue_count: number;
+            /** @description Supplier credit not yet offset, already subtracted */
+            credit_amount: string;
             vendor_id: string;
         };
         VendorDuplicateCandidateDto: {
@@ -14588,12 +14703,14 @@ export interface components {
             expected?: components["schemas"]["VendorExpectedDto"];
         };
         VendorPayablesDto: {
-            /** @description Open amount of all posted bills */
+            /** @description Open amount of all posted bills minus the open supplier credit; negative = credit balance */
             open_amount: string;
             /** @description Part of the open amount past its due date */
             overdue_amount: string;
             open_count: number;
             overdue_count: number;
+            /** @description Supplier credit not yet offset, already subtracted */
+            credit_amount: string;
         };
         VendorInvoiceRowDto: {
             id: string;
@@ -16746,7 +16863,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -16778,14 +16895,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -16880,7 +16997,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -16937,7 +17054,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -16981,7 +17098,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -31282,6 +31399,102 @@ export interface operations {
             };
         };
     };
+    VendorCreditNoteController_list: {
+        parameters: {
+            query?: {
+                forBillId?: string;
+                openOnly?: boolean;
+                page?: number;
+                pageSize?: number;
+                vendorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteListResponseDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateVendorCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_downloadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_offset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OffsetVendorCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
+                };
+            };
+        };
+    };
     PartsRequisitionController_createReservation: {
         parameters: {
             query?: never;
@@ -35051,7 +35264,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
