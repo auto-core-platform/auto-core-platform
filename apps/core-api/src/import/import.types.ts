@@ -151,7 +151,8 @@ export type NormalizedLaborOperationRow = {
   external_id: string;
   code: string;
   description: string;
-  standard_aw: number;
+  /** As in the file: decimal hours, converted to AW when planned. */
+  standard_hours: number;
   hourly_rate: number;
   internal_cost: number | null;
   category_name: string | null;

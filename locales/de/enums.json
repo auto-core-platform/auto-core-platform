@@ -296,7 +296,7 @@
       "external_id": "Arbeitswert-Nr",
       "code": "AW-Code",
       "description": "Beschreibung",
-      "standard_aw": "AW",
+      "standard_aw": "Vorgabezeit (Std.)",
       "hourly_rate": "Stundensatz",
       "internal_cost": "Interner Kostensatz",
       "category_name": "Kategorie",

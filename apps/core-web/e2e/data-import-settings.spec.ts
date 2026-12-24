@@ -2267,6 +2267,48 @@ test.describe('AUT-3483: columns the import leaves out', () => {
   })
 })
 
+test('AUT-4338: labor dry-run shows the time in hours and warns about an unlikely value (375px)', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  const laborJob = {
+    ...createMockImportJob({
+      id: 'import-job-labor-hours',
+      file_name: 'labor_operations.csv',
+      mapping: { external_id: 'external_id', standard_aw: 'standard_aw' },
+      totals: { rows: 2, create: 2, update: 0, skip: 0, error: 0 },
+    }),
+    entity_type: 'LABOR_OPERATION' as const,
+    stalled: false,
+    progress: null,
+  }
+  const laborRow = (rowNo: number, hours: number, unlikely: boolean) => ({
+    row_no: rowNo,
+    external_id: `OP-${rowNo}`,
+    action: 'CREATE',
+    entity_id: null,
+    errors: [],
+    warnings: unlikely ? [{ code: 'LABOR_TIME_UNLIKELY', field: 'standard_aw', message: 'Unlikely' }] : [],
+    normalized: { code: `OP-${rowNo}`, standard_hours: hours, standard_aw: hours * 10 },
+  })
+  await installImportMocks(page, { job: laborJob, rows: [laborRow(1, 1.5, false), laborRow(2, 120, true)] })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${laborJob.id}`), async (route) => {
+    await route.fulfill({ json: laborJob })
+  })
+
+  await page.goto(`/settings/data-import?job=${laborJob.id}`)
+
+  await expect(page.getByTestId('dry-run-hours-1')).toHaveText('1,5 Std.')
+  await expect(page.getByTestId('dry-run-hours-2')).toHaveText('120 Std.')
+  await expect(page.getByText(deErrors.codes.LABOR_TIME_UNLIKELY)).toBeVisible()
+  await page.getByTestId('dry-run-hours-2').scrollIntoViewIfNeeded()
+  await testInfo.attach('labor-import-dry-run-hours-warning-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
 /** AUT-2969: an open items file replaces the whole snapshot, so the dry run says what drops out. */
 test.describe('AUT-2969 open items replacement', () => {
   const de = DE_SETTINGS.dataImport

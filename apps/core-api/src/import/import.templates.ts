@@ -59,7 +59,7 @@ export const LABOR_OPERATION_TEMPLATE: ImportTemplateDefinition = {
     { key: 'external_id', label_de: 'Arbeitswert-Nr', required: true },
     { key: 'code', label_de: 'AW-Code', required: true },
     { key: 'description', label_de: 'Beschreibung', required: true },
-    { key: 'standard_aw', label_de: 'AW', required: true },
+    { key: 'standard_aw', label_de: 'Vorgabezeit (Std.)', required: true },
     { key: 'hourly_rate', label_de: 'Stundensatz', required: true },
     { key: 'internal_cost', label_de: 'Interner Kostensatz', required: false },
     { key: 'category_name', label_de: 'Kategorie', required: false },
@@ -70,9 +70,9 @@ export const LABOR_OPERATION_TEMPLATE: ImportTemplateDefinition = {
     { key: 'fitment_engine_code', label_de: 'Motorcode', required: false },
   ],
   csv_header:
-    'Arbeitswert-Nr;AW-Code;Beschreibung;AW;Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode',
+    'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode',
   example_row:
-    'AW-1;BR-VA;Bremsbeläge vorne erneuern;8;120,00;60,00;Bremsen;VW;Golf;2015;2020;',
+    'AW-1;BR-VA;Bremsbeläge vorne erneuern;0,8;120,00;60,00;Bremsen;VW;Golf;2015;2020;',
 };
 
 export const VEHICLE_PARTY_TEMPLATE: ImportTemplateDefinition = {
@@ -327,7 +327,7 @@ export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
     { key: 'year_from', label_de: 'Baujahr von', required: false },
     { key: 'year_to', label_de: 'Baujahr bis', required: false },
     { key: 'engine_code', label_de: 'Motorcode', required: false },
-    { key: 'standard_aw', label_de: 'Vorgabezeit', required: true },
+    { key: 'standard_aw', label_de: 'Vorgabezeit (Std.)', required: true },
   ],
   csv_header:
     'external_id;make;code;model;year_from;year_to;engine_code;standard_aw',

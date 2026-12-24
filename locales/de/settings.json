@@ -2744,6 +2744,7 @@
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
       },
+      "laborHours": "{{hours}} Std.",
       "priceLosses": {
         "accept_one": "Verlustzeile bestätigen ({{count}})",
         "accept_other": "Verlustzeilen bestätigen ({{count}})",

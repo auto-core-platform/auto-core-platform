@@ -190,7 +190,8 @@ export const LABOR_OPERATION_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'standard_aw',
     required: true,
-    headerAliases: ['aw', 'standard aw', 'standard_aw', 'arbeitswert aw'],
+    // No "AW" aliases: the file holds decimal hours, an AW column must be mapped by hand.
+    headerAliases: ['standard_aw', 'vorgabezeit', 'stunden', 'hours'],
   },
   {
     key: 'hourly_rate',

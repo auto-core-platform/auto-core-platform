@@ -13,6 +13,7 @@ import {
   loadLaborMakeLookup,
   normalizeLaborMakePrefixes,
 } from './labor-operation-make.js';
+import { loadAwMinutesByBrand } from './labor-import-hours.js';
 import {
   laborImportCode,
   normalizeLaborOperationRow,
@@ -87,12 +88,13 @@ async function loadLaborMatchContext(
   parsed: ParsedCsv,
 ): Promise<LaborMatchContext> {
   const { tenantId, mapping } = input;
-  const [categories, makeLookup] = await Promise.all([
+  const [categories, makeLookup, awMinutesFor] = await Promise.all([
     prisma.laborCategory.findMany({
       where: { tenant_id: tenantId, is_active: true },
       select: { id: true, name: true },
     }),
     loadLaborMakeLookup(prisma, tenantId),
+    loadAwMinutesByBrand(prisma, tenantId),
   ]);
   const makeContext = {
     makePrefixes: normalizeLaborMakePrefixes(input.options.labor_make_prefixes),
@@ -148,6 +150,7 @@ async function loadLaborMatchContext(
     externalIdSeenInFile: new Map<string, number>(),
     codeSeenInFile: new Map<string, number>(),
     brandIdByMake: makeLookup.brandIdByMake,
+    awMinutesFor,
   };
 }
 
