@@ -1,13 +1,17 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
+import { settledBoxes } from './utils/settled-boxes'
 import { trackErrors, type ExpectedApiError } from './utils/track-errors'
 import { deErrorCode } from './helpers/de-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 
 /** AUT-2951: price reductions of a credit note draft are editable, and lines can be added and removed. */
 const INVOICE_ID = 'inv-2951'
@@ -110,6 +114,7 @@ async function openDraft(
 }
 
 const LOCALES = { de: deFinance, en: enFinance } as const
+const COMMON = { de: deCommon, en: enCommon } as const
 const amountField = (page: Page, id: string) => page.locator(`#credit-line-amount-${id}`)
 
 for (const lang of ['de', 'en'] as const) {
@@ -118,7 +123,7 @@ for (const lang of ['de', 'en'] as const) {
       const { errors, patches } = await openDraft(page, { lang, width })
       const field = amountField(page, 'line-a')
       await expect(field).toHaveValue('48,00')
-      expect((await field.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(field)).toBeGreaterThanOrEqual(44)
 
       await field.fill('50,00')
 
@@ -141,11 +146,12 @@ for (const lang of ['de', 'en'] as const) {
       await expect(page.getByRole('alert').filter({ hasText: '480,00' })).toBeVisible()
       await expect(amountField(page, 'line-a')).toHaveAttribute('aria-invalid', 'true')
       await expect(page.getByRole('button', { name: LOCALES[lang].creditNotes.detail.actions.finalize })).toBeDisabled()
-      await page.waitForTimeout(1200)
+      // "Not saved" means the waiting save was dropped, so no request can follow.
+      await expect(page.getByText(COMMON[lang].documentSave.invalid)).toBeVisible()
       expect(patches).toEqual([])
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-      const alert = await page.getByRole('alert').filter({ hasText: '480,00' }).boundingBox()
-      expect((alert?.x ?? 0) + (alert?.width ?? 0)).toBeLessThanOrEqual(width)
+      const { alert } = await settledBoxes(page, { alert: page.getByRole('alert').filter({ hasText: '480,00' }) })
+      expect(Math.round(alert.x + alert.width)).toBeLessThanOrEqual(width)
       await testInfo.attach(`credit-note-amount-above-remaining-${lang}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
   }
@@ -169,7 +175,7 @@ for (const width of [1280, 375]) {
     ])
     // Every invoice line is used, so there is nothing left to add.
     await expect(page.getByRole('combobox', { name: text.addLine })).toHaveCount(0)
-    expect((await remove('Montage').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(remove('Montage'))).toBeGreaterThanOrEqual(44)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     // The lines card does not scroll sideways, so the field and the remove button stay in view.
     if (width >= 640) {
