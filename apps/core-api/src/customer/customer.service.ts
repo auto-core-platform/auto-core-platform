@@ -61,7 +61,7 @@ import {
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
-import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
+import { buildOffsetExtraFilters } from './customer-advertising-block-filter.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
@@ -420,6 +420,7 @@ export class CustomerService {
     search?: string,
     restricted?: CustomerRestrictedFilter,
     privacyStale = false,
+    advertisingBlocked = false,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const searchText = typeof params === 'string' ? params : search;
@@ -436,21 +437,22 @@ export class CustomerService {
       legacyEntityIds,
       restricted,
     );
-    const staleFilters = privacyStale
-      ? [await buildPrivacyStaleWhere(this.prisma, tenantId)]
-      : [];
+    const extraFilters = await buildOffsetExtraFilters(this.prisma, tenantId, {
+      privacyStale,
+      advertisingBlocked,
+    });
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
       ? {
           ...params,
-          where: { AND: [params.where ?? {}, searchWhere, ...staleFilters] },
+          where: { AND: [params.where ?? {}, searchWhere, ...extraFilters] },
           take: Math.min(
             params.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
             CUSTOMER_FIND_ALL_MAX_TAKE,
           ),
         }
       : {
-          where: privacyStale
-            ? { AND: [searchWhere, ...staleFilters] }
+          where: extraFilters.length
+            ? { AND: [searchWhere, ...extraFilters] }
             : searchWhere,
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,

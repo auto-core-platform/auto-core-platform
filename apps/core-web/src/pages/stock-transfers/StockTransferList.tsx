@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
 import { useAccess } from '@/access/use-access'
+import { DASHBOARD_WIDGET_SOURCE_STOCK_TRANSFERS } from '@/features/dashboard-widgets/sources'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
@@ -207,6 +208,7 @@ export default function StockTransferList() {
       <DataTable
         columns={columns}
         data={pending.rows}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_STOCK_TRANSFERS}
         saveViewTitle={t('stockTransfers.list.saveViewTitle')}
         pageCount={1}
         pageSizeOptions={[]}

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MigrationRunStatus, Prisma } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { nameWhere } from '../customer/customer-search-where.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { OPEN_ITEMS_CLOSURE_KIND } from '../import/legacy-open-item-closure.kind.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hasOverdueInvoice } from '../finance/receivables/receivables-items.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
@@ -194,7 +195,7 @@ export class LegacyOpenItemService {
   ) {
     const scope = await this.scope(filter);
     const { today, where } = scope;
-    const [groups, { asOf, totals, aging }] = await Promise.all([
+    const [groups, { asOf, closed, totals, aging }] = await Promise.all([
       this.prisma.legacyDocument.groupBy({
         by: ['customer_id'],
         where,
@@ -231,6 +232,7 @@ export class LegacyOpenItemService {
     ]);
     return {
       as_of: asOf,
+      closed,
       items: shown.map((group) => ({
         customer_id: group.customer_id,
         customer_name: names.get(group.customer_id ?? '') ?? '',
@@ -315,6 +317,17 @@ export class LegacyOpenItemService {
     );
   }
 
+  private async hasClosure(tenantId: string): Promise<boolean> {
+    const closures = await this.prisma.migrationRun.count({
+      where: {
+        tenant_id: tenantId,
+        status: MigrationRunStatus.APPLIED,
+        manifest_json: { path: ['kind'], equals: OPEN_ITEMS_CLOSURE_KIND },
+      },
+    });
+    return closures > 0;
+  }
+
   /** Snapshot date and the sums over all pages of the filtered snapshot, shared by both views. */
   private async summary(
     filter: LegacyOpenItemFilter,
@@ -346,6 +359,8 @@ export class LegacyOpenItemService {
     ]);
     return {
       asOf,
+      // Without a snapshot the page must tell "closed" from "never imported".
+      closed: asOf === null && (await this.hasClosure(tenantId)),
       aging,
       totals: {
         remaining_amount: sumToMoney(sum._sum.remaining_amount),
@@ -358,13 +373,14 @@ export class LegacyOpenItemService {
     const scope = await this.scope(filter);
     const { today, where } = scope;
     const read = await this.pageReader(where, filter);
-    const [rows, total, { asOf, totals, aging }] = await Promise.all([
+    const [rows, total, { asOf, closed, totals, aging }] = await Promise.all([
       read((paging.page - 1) * paging.pageSize, paging.pageSize),
       this.prisma.legacyDocument.count({ where }),
       this.summary(filter, scope),
     ]);
     return {
       as_of: asOf,
+      closed,
       items: rows.map((row) => toLegacyOpenItemView(row, today)),
       page: paging.page,
       page_size: paging.pageSize,

@@ -423,6 +423,16 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'LegacyOpenItemController.closurePreview': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemController.close': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
   'LegacyOpenItemController.list': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
@@ -598,6 +608,26 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerAdvertisingBlockController.get': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.set': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.remove': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.liftPrivacyObjection': op(
+    'customer.privacy_objection.lift',
+    ADMINS,
+    'tenant',
+  ),
   'CustomerPrivacyDeclarationController.create': op(
     'customer.privacy.signature.request',
     BACK_OFFICE,
@@ -697,6 +727,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileLegacy': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

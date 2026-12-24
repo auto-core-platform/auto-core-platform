@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   Prisma,
   VehicleLedgerEntryType,
@@ -18,6 +14,7 @@ import {
 import { FinanceService } from '../finance/finance.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { partCostMissing, resolveLaborCostRates } from './stock-prep-cost.js';
 
 const DEALER_INVENTORY_ROLES = new Set<VehicleInventoryRole>([
   VehicleInventoryRole.USED,
@@ -169,11 +166,23 @@ export class VehicleLedgerService {
           },
         },
       },
-      select: { quantity: true, cost_basis: true },
+      select: {
+        quantity: true,
+        cost_basis: true,
+        parts_reservation: {
+          select: {
+            workshop_task_line_item: { select: { description: true } },
+          },
+        },
+      },
     });
-    if (consumption.some((entry) => entry.cost_basis === null)) {
-      throw new ConflictException(
-        'Cannot complete STOCK_PREP while a consumed part has no cost basis.',
+    const unpriced = consumption.filter((entry) => entry.cost_basis === null);
+    if (unpriced.length > 0) {
+      throw partCostMissing(
+        unpriced.flatMap(
+          (entry) =>
+            entry.parts_reservation?.workshop_task_line_item.description ?? [],
+        ),
       );
     }
 
@@ -183,11 +192,7 @@ export class VehicleLedgerService {
         line.part_execution_status !==
           WorkshopPartLineExecutionStatus.CANCELLED,
     );
-    if (laborLines.some((line) => line.internal_cost_rate === null)) {
-      throw new ConflictException(
-        'Cannot complete STOCK_PREP while labor has no internal cost rate.',
-      );
-    }
+    const ratedLines = await resolveLaborCostRates(tx, tenantId, laborLines);
 
     const amount = consumption
       .reduce(
@@ -198,9 +203,9 @@ export class VehicleLedgerService {
         new Prisma.Decimal(0),
       )
       .add(
-        laborLines.reduce((sum, line) => {
+        ratedLines.reduce((sum, line) => {
           const hours = line.actual_hours ?? line.quantity;
-          return sum.add(hours.mul(line.internal_cost_rate!));
+          return sum.add(hours.mul(line.internal_cost_rate));
         }, new Prisma.Decimal(0)),
       );
 

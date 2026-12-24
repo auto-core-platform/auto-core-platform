@@ -15,7 +15,6 @@ type Options = {
   readOnly: boolean
   padRef: React.RefObject<CheckInSignaturePadHandle | null>
   onInkChange?: (hasInk: boolean) => void
-  onSignatureCanvasClear?: () => void
   /** Outlives the pad, so the signature survives leaving the step. */
   inkRef?: React.RefObject<SignatureInk>
   /** What the ink is signed against; ink signed against anything else is dropped. */
@@ -34,7 +33,6 @@ export function useSignatureCanvas({
   readOnly,
   padRef,
   onInkChange,
-  onSignatureCanvasClear,
   inkRef: keptInkRef,
   inkBasis = '',
 }: Options) {
@@ -79,8 +77,7 @@ export function useSignatureCanvas({
     inkRef.current.strokes = []
     redraw()
     onInkChange?.(false)
-    onSignatureCanvasClear?.()
-  }, [inkRef, redraw, onSignatureCanvasClear, onInkChange])
+  }, [inkRef, redraw, onInkChange])
 
   // Ink signed against other entries never counts, also when they change while the pad is open.
   useEffect(() => {

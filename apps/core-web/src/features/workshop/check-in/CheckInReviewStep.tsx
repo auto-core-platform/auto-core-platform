@@ -28,7 +28,6 @@ type Props = {
   onAcknowledgedChange: (value: boolean) => void
   signaturePadRef: RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
-  onSignatureCanvasClear?: () => void
   media: WorkshopCheckInMedia[]
   localPreviewUrls: Record<string, string>
   onInkChange?: (hasInk: boolean) => void
@@ -145,7 +144,6 @@ export function CheckInReviewStep({
   onAcknowledgedChange,
   signaturePadRef,
   signaturePreviewUrl,
-  onSignatureCanvasClear,
   media,
   localPreviewUrls,
   onInkChange,
@@ -194,7 +192,6 @@ export function CheckInReviewStep({
         onAcknowledgedChange={onAcknowledgedChange}
         padRef={signaturePadRef}
         signaturePreviewUrl={signaturePreviewUrl}
-        onSignatureCanvasClear={onSignatureCanvasClear}
         onInkChange={onInkChange}
         inkRef={signatureInkRef}
         inkBasis={signatureBasis}

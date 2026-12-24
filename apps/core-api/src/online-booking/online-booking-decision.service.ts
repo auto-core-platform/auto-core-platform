@@ -71,6 +71,7 @@ import {
   findCustomerMatch,
   findVehicleByPlate,
   splitName,
+  candidateNames,
   toMatchResponse,
 } from './online-booking-match.js';
 import {
@@ -170,6 +171,7 @@ function customerCandidates(
     id: string;
     first_name: string;
     last_name: string;
+    company_name?: string | null;
     email: string | null;
     phone: string | null;
     block_level: string;
@@ -180,8 +182,7 @@ function customerCandidates(
     message: 'Matching customers already exist.',
     candidates: candidates.map((c) => ({
       id: c.id,
-      firstName: c.first_name,
-      lastName: c.last_name,
+      ...candidateNames(c),
       email: c.email,
       phone: c.phone,
       blockLevel: c.block_level,
