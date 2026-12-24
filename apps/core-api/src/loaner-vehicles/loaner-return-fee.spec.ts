@@ -71,6 +71,11 @@ function setup(options: {
       create: jest.fn(),
     },
     workshopTaskLineItem: { create: lineCreate },
+    // The fee line's VAT rate: the site's country (AUT-4343).
+    site: {
+      findFirst: jest.fn().mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     loanerVehicleDamage: {
       createMany: jest.fn().mockImplementation(({ data }: { data: unknown[] }) =>
         Promise.resolve({ count: data.length }),
