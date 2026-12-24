@@ -172,6 +172,8 @@
     "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
+    "donutOther": "Other ({{count}})",
+    "donutNoFilter": "{{name}}: no filter available",
     "editWidgetTitle": "Edit widget",
     "editWidgetDescription": "Change the name and display of this widget.",
     "saveWidget": "Save",

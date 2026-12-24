@@ -31,6 +31,7 @@ import type { CreateLoanerBookingDto } from './dto/loaner-booking.dto.js';
 import type {
   HandOverLoanerBookingDto,
   ReturnLoanerBookingDto,
+  CorrectLoanerReturnDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
 import type {
@@ -50,8 +51,10 @@ import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 import {
   assertHandOverOdometerPlausible,
+  assertReturnOdometerPlausible,
   findLoanerLastOdometer,
 } from './loaner-odometer.helpers.js';
+import { applyLoanerReturnCorrection } from './loaner-return-correction.helpers.js';
 import { advanceVehicleMileage } from '../workshop/workshop-odometer.helpers.js';
 import {
   computeLoanerReturnCost,
@@ -60,6 +63,8 @@ import {
 import {
   loanerAlreadyReturnedException,
   loanerFeeReasonRequiredException,
+  loanerCorrectionReasonRequiredException,
+  loanerReturnNotCorrectableException,
   loanerFleetDeleteBlockedException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
@@ -1112,6 +1117,12 @@ export class LoanerVehiclesService {
     }
 
     const now = getLoanerNow();
+    assertReturnOdometerPlausible(
+      existing,
+      dto.odometerIn,
+      now,
+      dto.confirmOdometerJump,
+    );
     const fee = await this.resolveReturnFee(
       tenantId,
       siteId,
@@ -1180,6 +1191,84 @@ export class LoanerVehiclesService {
       newDamageCount: updated.newDamageCount,
       vehicleStatus: updated.vehicleStatus,
     };
+  }
+
+  /** The newest return of a fleet vehicle, the only one that can be corrected. */
+  async getLastReturn(loanerVehicleId: string) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    await this.findFleetVehicleOrThrow(tenantId, siteId, loanerVehicleId);
+    const canReadCustomer = await this.canReadCustomer();
+    const booking = await this.prisma.loanerBooking.findFirst({
+      where: {
+        tenant_id: tenantId,
+        loaner_vehicle_id: loanerVehicleId,
+        status: LoanerBookingStatus.RETURNED,
+      },
+      orderBy: { returned_at: 'desc' },
+      include: bookingListInclude(canReadCustomer),
+    });
+    return {
+      booking: booking ? mapLoanerBooking(booking, canReadCustomer) : null,
+    };
+  }
+
+  async correctReturn(id: string, dto: CorrectLoanerReturnDto) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const existing = await this.findBookingOrThrow(tenantId, siteId, id);
+    if (
+      existing.status !== LoanerBookingStatus.RETURNED ||
+      !existing.returned_at
+    ) {
+      throw loanerReturnNotCorrectableException();
+    }
+    if (!dto.reason) {
+      throw loanerCorrectionReasonRequiredException();
+    }
+    if (
+      existing.odometer_out != null &&
+      dto.odometerIn < existing.odometer_out
+    ) {
+      throw loanerOdometerInInvalidException(existing.odometer_out);
+    }
+    if (dto.odometerIn !== existing.odometer_in) {
+      assertReturnOdometerPlausible(
+        existing,
+        dto.odometerIn,
+        existing.returned_at,
+        dto.confirmOdometerJump,
+      );
+    }
+    const fleetVehicle = await this.findFleetVehicleOrThrow(
+      tenantId,
+      siteId,
+      existing.loaner_vehicle_id,
+    );
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await applyLoanerReturnCorrection(tx, {
+        tenantId,
+        siteId,
+        booking: existing,
+        vehicleId: fleetVehicle.vehicle_id,
+        dto,
+        reason: dto.reason,
+        now: getLoanerNow(),
+      });
+      return tx.loanerBooking.findFirstOrThrow({
+        where: { tenant_id: tenantId, id },
+        include: LOANER_BOOKING_INCLUDE,
+      });
+    });
+
+    return mapLoanerBooking(updated, await this.canReadCustomer());
   }
 
   private async throwReturnNotAllowed(

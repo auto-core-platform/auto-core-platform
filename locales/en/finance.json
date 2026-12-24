@@ -261,6 +261,9 @@
       "create": "Create credit note"
     },
     "detail": {
+      "remainingNetLimit": "Remaining net: {{amount}}",
+      "addLine": "Add line",
+      "removeLine": "Remove line: {{description}}",
       "priceReduction": "Price reduction: {{description}}",
       "loading": "Loading credit note…",
       "notFound": "Credit note not found",
@@ -321,7 +324,7 @@
         "resolveAutosave": "Resolve the save error before finalizing this credit note.",
         "reasonRequired": "Please enter a reason before finalizing.",
         "fixDate": "The credit date is before the invoice date. Please correct it.",
-        "fixQuantities": "Fix invalid credited quantities before finalizing.",
+        "fixQuantities": "Fix invalid lines before finalizing.",
         "finalized": "Credit note finalized",
         "finalizeFailed": "Failed to finalize credit note",
         "voided": "Draft credit note voided",
