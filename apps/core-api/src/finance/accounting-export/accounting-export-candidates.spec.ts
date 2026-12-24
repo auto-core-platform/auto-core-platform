@@ -371,10 +371,22 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       amount: '0.01',
     },
     {
+      profile: 'ACP-RZL-AT-EUR-1',
+      country: 'AT' as const,
+      serializer: 'rzl',
+      amount: '-0.01',
+    },
+    {
       profile: 'ACP-BMD-AT-EUR-1',
       country: 'AT' as const,
       serializer: 'bmd',
       amount: '0.01',
+    },
+    {
+      profile: 'ACP-BMD-AT-EUR-1',
+      country: 'AT' as const,
+      serializer: 'bmd',
+      amount: '-0.01',
     },
   ])(
     'books the full signed invoice and credit payable for $profile with $amount rounding',
@@ -399,10 +411,26 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
         rules,
       );
 
+      // A negative rounding is booked on the opposite side, without a minus sign.
+      const negative = amount.startsWith('-');
+      const invoiceSide = negative ? 'H' : 'S';
+      const creditSide = negative ? 'S' : 'H';
       expect(
         candidates.map(({ kind, blockers, rows }) => {
           const totals = computeSignedTotals(rows);
           const rounding = rows.find((row) => row.revenueAccount === '4900');
+          const field = (names: readonly string[], name: string) => {
+            if (!rounding || !serializer) return undefined;
+            const fields =
+              serializer === 'rzl'
+                ? buildRzlFibuImportBookingFields(rounding, configuredCodes)
+                : buildBmdNtcsBookingFields(rounding, configuredCodes);
+            return fields[names.indexOf(name)];
+          };
+          const columns: readonly string[] =
+            serializer === 'rzl'
+              ? RZL_BOOKING_COLUMNS
+              : BMD_MTF_PUBLIC_FIELD_NAMES;
           return {
             kind,
             blockers,
@@ -419,16 +447,15 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
               debtor: rounding.debtorAccount,
               buKey: rounding.buKey,
             },
-            code:
-              rounding && serializer === 'rzl'
-                ? buildRzlFibuImportBookingFields(rounding, configuredCodes)[
-                    RZL_BOOKING_COLUMNS.indexOf('STEUERCODE')
-                  ]
-                : rounding && serializer === 'bmd'
-                  ? buildBmdNtcsBookingFields(rounding, configuredCodes)[
-                      BMD_MTF_PUBLIC_FIELD_NAMES.indexOf('Steuercode')
-                    ]
-                  : undefined,
+            code: field(
+              columns,
+              serializer === 'rzl' ? 'STEUERCODE' : 'Steuercode',
+            ),
+            side: field(
+              columns,
+              serializer === 'rzl' ? 'SOLL_HABEN' : 'Sollhabenkennzeichen',
+            ),
+            polarity: rounding?.polarity,
           };
         }),
       ).toEqual([
@@ -445,6 +472,8 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
             buKey: null,
           },
           code: serializer ? '0' : undefined,
+          side: serializer ? creditSide : undefined,
+          polarity: creditSide,
         },
         {
           kind: 'INVOICE',
@@ -459,6 +488,8 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
             buKey: null,
           },
           code: serializer ? '0' : undefined,
+          side: serializer ? invoiceSide : undefined,
+          polarity: invoiceSide,
         },
       ]);
     },
@@ -470,11 +501,6 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       label: 'the Austrian non-VAT code is missing',
       amount: '0.01',
       params: { roundingAccount: '4900' },
-    },
-    {
-      label: 'the Austrian layout cannot encode negative rounding',
-      amount: '-0.01',
-      params: { roundingAccount: '4900', roundingSteuercode: '0' },
     },
   ])(
     'blocks both documents without writing incomplete rows when $label',
@@ -496,12 +522,16 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       expect(
         candidates.map(({ kind, blockers, rows }) => ({
           kind,
-          blocked: blockers.length > 0,
+          codes: blockers.map((blocker) => blocker.code),
           rows,
         })),
       ).toEqual([
-        { kind: 'CREDIT_NOTE', blocked: true, rows: [] },
-        { kind: 'INVOICE', blocked: true, rows: [] },
+        {
+          kind: 'CREDIT_NOTE',
+          codes: ['ROUNDING_ACCOUNT_MISSING'],
+          rows: [],
+        },
+        { kind: 'INVOICE', codes: ['ROUNDING_ACCOUNT_MISSING'], rows: [] },
       ]);
     },
   );
@@ -1097,7 +1127,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
               vendor_invoice_number: vendorInvoiceNumber,
               invoice_date: new Date('2026-03-10T00:00:00.000Z'),
               total_amount: new Prisma.Decimal('120.00'),
-              vendor: { name: 'Teile GmbH', account_number: '70001' },
+              vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '70001' },
               lines: [
                 {
                   id: 'l-1',

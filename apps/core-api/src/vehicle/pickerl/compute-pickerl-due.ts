@@ -53,6 +53,10 @@ type ResolvedTolerance = PickerlRuleSet['tolerance'] & {
   lateEndCap?: Date;
 };
 
+export const AUSTAUSCHPLAKETTE_WARNING_CODE = 'AUSTAUSCHPLAKETTE_NOT_TRACKED';
+
+const KFG42_EFFECTIVE_AT = new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`);
+
 const TRANSITION_2027_LATE_END_CAP = endOfMonthUtc({ year: 2027, month: 11 });
 
 const ASSUMED_M1_WARNING: PickerlWarning = {
@@ -221,30 +225,69 @@ function toDateOnly(date: Date): string {
   return date.toISOString().split('T')[0];
 }
 
+/**
+ * Month an Austauschplakette would carry (§ 132 Abs 37 KFG): two years after the last inspection, at
+ * the latest ten years after first registration. Without a record it is the first 4 year plaque.
+ */
+function entitledAustauschMonth(
+  firstRegistration: Date | null,
+  latest: PickerlInspectionRecordInput | undefined,
+): YearMonth | null {
+  const tenthYear = firstRegistration
+    ? addYears(toYearMonthFromDate(firstRegistration), 10)
+    : null;
+  if (!latest) {
+    return firstRegistration
+      ? addYears(toYearMonthFromDate(firstRegistration), 4)
+      : null;
+  }
+  const twoYears = addYears(
+    toYearMonthFromDate(toDate(latest.inspected_on)),
+    2,
+  );
+  return tenthYear && formatYearMonth(tenthYear) < formatYearMonth(twoYears)
+    ? tenthYear
+    : twoYears;
+}
+
+/**
+ * The Austauschplakette month, or null when it gains nothing: the plaque was issued under the new
+ * rule already, the old one runs at least as long, or the new month is over.
+ */
 function computeAustauschplaketteMonth(
   firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
+  onDate: Date,
 ): YearMonth | null {
   const latest = records[records.length - 1];
-  if (latest) {
-    return addYears(toYearMonthFromDate(toDate(latest.inspected_on)), 2);
+  const issuedOn = latest ? toDate(latest.inspected_on) : firstRegistration;
+  const month = entitledAustauschMonth(firstRegistration, latest);
+  if (!month || !issuedOn || issuedOn >= KFG42_EFFECTIVE_AT) {
+    return null;
   }
-  return firstRegistration
-    ? addYears(toYearMonthFromDate(firstRegistration), 4)
-    : null;
+  const entitled = formatYearMonth(month);
+  const isOver = entitled < formatYearMonth(toYearMonthFromDate(onDate));
+  const gainsNothing =
+    latest !== undefined && entitled <= formatYearMonth(recordDueMonth(latest));
+  return isOver || gainsNothing ? null : month;
 }
 
 function buildAustauschWarning(
   firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
+  onDate: Date,
 ): PickerlWarning | null {
-  const month = computeAustauschplaketteMonth(firstRegistration, records);
+  const month = computeAustauschplaketteMonth(
+    firstRegistration,
+    records,
+    onDate,
+  );
   if (!month) {
     return null;
   }
   const austauschMonth = formatYearMonth(month);
   return {
-    code: 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
+    code: AUSTAUSCHPLAKETTE_WARNING_CODE,
     message: `Austauschplakette punching hint: ${austauschMonth} (WKO §4; WKO-sourced, not RIS-verified; issuance not tracked in ACP).`,
   };
 }
@@ -275,8 +318,12 @@ export function computePickerlDue(
   const orderedRecords = sortRecords(records);
   const latestRecord = orderedRecords[orderedRecords.length - 1];
 
-  if (!annual && onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
-    const austausch = buildAustauschWarning(firstRegistration, orderedRecords);
+  if (!annual && onDate >= KFG42_EFFECTIVE_AT) {
+    const austausch = buildAustauschWarning(
+      firstRegistration,
+      orderedRecords,
+      onDate,
+    );
     if (austausch) {
       warnings.push(austausch);
     }
