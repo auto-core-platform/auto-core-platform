@@ -361,6 +361,12 @@
       "serverConfirmedReason": "GDPR erasure is irreversible and guarded by the server (loaner out, open reservations, roles); the client cannot predict or roll it back."
     },
     {
+      "operationId": "customer.payment-terms",
+      "owningHook": "useUpdateCustomerPaymentTerms",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",
@@ -990,6 +996,13 @@
       "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
     },
     {
+      "operationId": "agentProposal.resubmit",
+      "owningHook": "useResubmitAgentProposal",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the expired proposal's payload and simulates it against the current target before it stores a new proposal; it refuses a changed target or a second successor."
+    },
+    {
       "operationId": "agentSupervision.markSeen",
       "owningHook": "useMarkTriageSeen",
       "sourceFile": "api/agent-supervision-triage.ts",
@@ -1263,6 +1276,13 @@
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
     },
     {
+      "operationId": "platform-tenant.reactivateMember",
+      "owningHook": "useReactivatePlatformTenantMember",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",
@@ -1417,6 +1437,13 @@
       "serverConfirmedReason": "The server checks that the transfer is still in follow-up under the finance settings lock before it records the required note and audit entry."
     },
     {
+      "operationId": "accountingExport.allocation.backfill",
+      "owningHook": "useBackfillAllocations",
+      "sourceFile": "api/useAccountingAllocationBackfill.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server only fills lines that still have no account and writes the audit entry; whether the invoice is exportable is known after the response."
+    },
+    {
       "operationId": "audit.integrity.runCheck",
       "owningHook": "useRunAuditIntegrityCheck",
       "sourceFile": "api/audit-integrity.ts",
@@ -1527,6 +1554,13 @@
       "sourceFile": "api/warranty-claims.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
+    },
+    {
+      "operationId": "import.openItemSnapshot.restorePrevious",
+      "owningHook": "useRestoreOpenItemSnapshot",
+      "sourceFile": "api/import-snapshot-restore.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
     }
   ]
 }

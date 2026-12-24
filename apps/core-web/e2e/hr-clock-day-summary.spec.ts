@@ -243,3 +243,32 @@ test.describe('Zeiterfassung working time limits at 375px (AUT-3010)', () => {
     await testInfo.attach('hr-clock-working-time-limits-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
+
+/** AUT-3021: without attendance rights (SALES) /hr/clock shows the own past days and the month total, read only. */
+test.describe('Zeiterfassung own days for SALES at 375px (AUT-3021)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN SALES opens /hr/clock THEN own days and the month total show and no team data is requested', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await mockHr(page, { own: emptyDay, manager: emptyDay })
+    const teamRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/hr/attendance')) teamRequests.push(request.url())
+    })
+    // The day comes from the requested range, so the test holds on any date.
+    const firstOfRange = (url: string) => new URL(url).searchParams.get('from') ?? ''
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) =>
+      route.fulfill(json([{ employeeId: EMPLOYEE_ID, day: firstOfRange(route.request().url()), ...closedDay, incomplete: false, shifts: [{ startAt: `${firstOfRange(route.request().url())}T06:00:00.000Z`, endAt: `${firstOfRange(route.request().url())}T15:40:00.000Z`, workMinutes: 550, pauseMinutes: 30, doctorMinutes: 0, running: false }] }])),
+    )
+    await new AutoCorePage(page, '').navigate('/hr/clock')
+
+    await expect(page.getByRole('heading', { name: 'Meine Tage' })).toBeVisible()
+    await expect(page.getByTestId('my-month-work')).toContainText('9:10 h')
+    await expect(page.getByTestId(/^my-day-/)).toHaveCount(1)
+    await revealCentered(page.getByTestId(/^my-day-/))
+    await expectNoPageScroll(page)
+    expect(teamRequests).toEqual([])
+    await testInfo.attach('hr-clock-own-days-sales-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

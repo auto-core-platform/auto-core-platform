@@ -325,6 +325,17 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'ImportController.undoJob': op('import.undo', ADMINS, 'tenant', [
     'business_state',
   ]),
+  'LegacyOpenItemRestoreController.previewRestore': op(
+    'import.undo.preview',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemRestoreController.restorePrevious': op(
+    'import.undo',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
   'ImportController.apply': op('import.apply', ADMINS, 'tenant', [
     'business_state',
   ]),
@@ -605,6 +616,12 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'AgentProposalController.batchApplyProposals': op(
     'agent.proposal.apply',
+    BACK_OFFICE,
+    'tenant',
+    ['agent_policy'],
+  ),
+  'AgentProposalController.resubmitProposal': op(
+    'agent.proposal.submit',
     BACK_OFFICE,
     'tenant',
     ['agent_policy'],

@@ -56,6 +56,9 @@
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
     "punchLoading": "Zeiterfassung wird geladen …",
     "tyrePrepare": "Reifen",
+    "punchToday": "Heute {{work}} · Pause {{pause}}",
+    "punchTodaySince": "Heute {{work}} · Pause {{pause}}, seit {{time}}",
+    "myTimes": "Meine Zeiten",
     "tyreStorage": "Lager"
   },
   "install": {
@@ -357,6 +360,7 @@
     "notFound": "Seite nicht gefunden",
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub",
+    "mechanicTimes": "Meine Zeiten",
     "workshopLoanerWhoHad": "Wer hatte den Wagen?"
   },
   "tenantContextMismatch": {

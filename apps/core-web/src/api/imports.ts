@@ -76,6 +76,7 @@ export const importKeys = {
     [...importKeys.all, 'profiles', entityType, sourceSystem] as const,
   sources: () => [...importKeys.all, 'sources'] as const,
   undoPreview: (id: string) => [...importKeys.all, 'undo-preview', id] as const,
+  restorePreview: (id: string | null) => [...importKeys.all, 'restore-preview', id] as const,
 }
 
 export type ImportSource = {

@@ -202,7 +202,7 @@ export class ScannerDepotReadService {
     const ids = rows.map((row) => row.id);
     const [measurements, changes, notes, related] = await Promise.all([
       loadLatestTyreMeasurements(this.prisma, { tenantId, siteId }, ids),
-      this.latestEvents(ids, { not: 'INSPECTED' }),
+      this.latestEvents(ids, { notIn: ['INSPECTED', 'OWNER_CHANGED'] }),
       this.latestEvents(ids, 'INSPECTED'),
       withRelated
         ? this.relatedSets(tenantId, siteId, rows)

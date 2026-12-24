@@ -33,6 +33,7 @@ import {
   assertWarrantyClaimSubmittable,
   assertWarrantyClaimTransition,
   computeLineNetAmount,
+  decisionOutcomeData,
   diffWarrantyClaimSnapshots,
   isWarrantyClaimContentEditable,
   normalizeWarrantyClaimText,
@@ -302,6 +303,7 @@ export class WarrantyClaimService {
             external_reference: next.externalReference,
             decision_note: next.decisionNote,
             decision_date: next.decisionDate,
+            ...(statusChanged ? decisionOutcomeData(next.status) : {}),
             ...(statusChanged &&
             next.status === WarrantyClaimStatus.SUBMITTED_EXTERNALLY
               ? { submitted_at: now }

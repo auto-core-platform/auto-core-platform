@@ -27,4 +27,10 @@ describe('hasMoreDetails', () => {
   ])('is open for %s', (_label, values) => {
     expect(hasMoreDetails(values, 'AT')).toBe(true)
   })
+
+  it('ignores payment terms for a member who has no such fields', () => {
+    const terms = { payment_terms_days: 30, payment_terms_text: 'netto' }
+    expect(hasMoreDetails(terms, 'AT', { paymentTerms: false })).toBe(false)
+    expect(hasMoreDetails({ ...terms, title: 'Dr.' }, 'AT', { paymentTerms: false })).toBe(true)
+  })
 })

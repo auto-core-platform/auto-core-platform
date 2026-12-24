@@ -434,6 +434,14 @@
       "loadFailed": "Limits unavailable",
       "invalid": "Fix the invalid value."
     },
+    "myTimes": {
+      "title": "My times",
+      "days": "My days",
+      "total": "Month total",
+      "empty": "No times in this month.",
+      "hintLabel": "About my times",
+      "info": "Read only. Request corrections at the time clock."
+    },
     "request": {
       "open": "Request correction",
       "entry": "Entry",

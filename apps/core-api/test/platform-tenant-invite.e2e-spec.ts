@@ -109,6 +109,95 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     expect(await listedMemberCount()).toBe(countBefore + 1);
   });
 
+  // AUT-3222: the seeded member of `target` is the person invited again.
+  async function seedExisting(role: TenantMemberRole, isActive: boolean) {
+    const members = createTenantAwarePrisma(
+      prisma,
+      target.tenantId,
+    ).tenantMember;
+    const { id } = await members.findFirstOrThrow({
+      where: { user: { email: target.email } },
+    });
+    await members.update({
+      where: { id },
+      data: { role, is_active: isActive },
+    });
+    const read = () => members.findFirstOrThrow({ where: { id } });
+    return { id, read };
+  }
+
+  const platformPost = (path: string) =>
+    request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/${path}`)
+      .set('Authorization', `Bearer ${platformToken()}`);
+
+  it('keeps the only owner an owner when invited again as admin', async () => {
+    const existing = await seedExisting(TenantMemberRole.OWNER, true);
+
+    const response = await platformPost('invite')
+      .send({ email: target.email, role: TenantMemberRole.ADMIN })
+      .expect(409);
+
+    expect(response.body).toMatchObject({
+      code: 'TENANT_MEMBER_ALREADY_EXISTS',
+      memberId: existing.id,
+      role: TenantMemberRole.OWNER,
+      isActive: 'true',
+    });
+    expect(await existing.read()).toMatchObject({
+      role: TenantMemberRole.OWNER,
+      is_active: true,
+    });
+  });
+
+  it('keeps a deactivated member deactivated until the explicit reactivation, which keeps the role', async () => {
+    const firebaseAuth = getFirebaseAdminAuth();
+    jest.spyOn(firebaseAuth, 'revokeRefreshTokens').mockResolvedValue();
+    const existing = await seedExisting(TenantMemberRole.OWNER, false);
+
+    const conflict = await platformPost('invite')
+      .send({ email: target.email, role: TenantMemberRole.ADMIN })
+      .expect(409);
+    expect(conflict.body.isActive).toBe('false');
+    expect((await existing.read()).is_active).toBe(false);
+
+    await platformPost(`${existing.id}/reactivate`).expect(201);
+    expect(await existing.read()).toMatchObject({
+      role: TenantMemberRole.OWNER,
+      is_active: true,
+    });
+  });
+
+  it('rejects resend and reactivate for a tenant admin with 403', async () => {
+    const existing = await seedExisting(TenantMemberRole.ADMIN, true);
+    for (const action of ['resend-invite', 'reactivate']) {
+      await request(app.getHttpServer())
+        .post(
+          `/api/platform/tenants/${target.tenantId}/members/${existing.id}/${action}`,
+        )
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(authService, target)}`,
+        )
+        .expect(403);
+    }
+  });
+
+  it('does not reactivate a member through another tenant', async () => {
+    const other = await createTestTenant(prisma, 'platform-invite-other');
+    try {
+      const foreign = await createTenantAwarePrisma(
+        prisma,
+        other.tenantId,
+      ).tenantMember.findFirstOrThrow({
+        where: { user: { email: other.email } },
+      });
+      await platformPost(`${foreign.id}/reactivate`).expect(400);
+    } finally {
+      await cleanupE2eTenantGraph(prisma, other.tenantId);
+    }
+  });
+
   it('lists the members of the target tenant for a super admin and rejects tenant admins with 403', async () => {
     const response = await request(app.getHttpServer())
       .get(`/api/platform/tenants/${target.tenantId}/members`)

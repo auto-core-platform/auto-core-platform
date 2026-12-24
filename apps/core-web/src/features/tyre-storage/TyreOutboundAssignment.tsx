@@ -8,8 +8,10 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTyreOutboundPanel } from './use-tyre-outbound-panel'
 import type { SwapOrder } from './use-tyre-swap'
+import { TyreOwnerWarning } from './TyreOwnerWarning'
+import { tyreOwnerNotice } from './tyre-owner'
 
-type Props = { orderId: string; sets: readonly TyreSet[] }
+type Props = { orderId: string; customerId: string; sets: readonly TyreSet[] }
 
 function setLine(set: Pick<TyreSet, 'label'> & { locationCode?: string | null; binLabel?: string | null }) {
   const place = [set.locationCode, set.binLabel].filter(Boolean).join(' · ')
@@ -65,7 +67,7 @@ function OutboundProblem({ current }: { current: Panel['current'] }) {
 }
 
 /** Outgoing set of a booked order: only this explicit choice makes the set pickable on the day (AUT-2440). */
-function TyreOutboundAssignmentForOrder({ orderId, sets }: Props) {
+function TyreOutboundAssignmentForOrder({ orderId, customerId, sets }: Props) {
   const { t } = useTranslation('inventory')
   const panel = useTyreOutboundPanel(orderId)
   const stored = sets.filter((set) => set.status === 'IN_STORAGE')
@@ -84,6 +86,7 @@ function TyreOutboundAssignmentForOrder({ orderId, sets }: Props) {
       ) : (
         <OutboundChoice stored={stored} panel={panel} orderId={orderId} />
       )}
+      <TyreOwnerWarning notice={tyreOwnerNotice(sets.find((set) => set.id === panel.current?.set?.tyreSetId), customerId)} />
       <OutboundProblem current={panel.current} />
     </section>
   )
@@ -92,5 +95,5 @@ function TyreOutboundAssignmentForOrder({ orderId, sets }: Props) {
 export function TyreOutboundAssignment({ order, sets }: { order?: SwapOrder; sets: readonly TyreSet[] }) {
   const access = useAccess()
   const allowed = Boolean(order?.bookable) && can(access, 'tyre.set.update')
-  return order && allowed ? <TyreOutboundAssignmentForOrder orderId={order.id} sets={sets} /> : null
+  return order && allowed ? <TyreOutboundAssignmentForOrder orderId={order.id} customerId={order.customerId} sets={sets} /> : null
 }
