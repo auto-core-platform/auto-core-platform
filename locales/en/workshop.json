@@ -2370,6 +2370,12 @@
       },
       "previewFailed": "Cost could not be calculated."
     },
+    "discard": {
+      "title": "Discard entries?",
+      "body": "Unsaved entries will be lost.",
+      "keep": "Keep editing",
+      "confirm": "Discard"
+    },
     "damage": {
       "knownTitle": "Known damage",
       "loading": "Loading…",
@@ -2385,10 +2391,13 @@
       "noteRequired": "Enter a description",
       "photoAdd": "Take photo",
       "photoReplace": "Replace photo",
+      "photoPending": "Processing photo…",
       "photoInput": "Photo",
       "photoAlt": "Damage photo",
       "photoFailed": "Photo could not be processed",
       "add": "Add damage",
+      "clear": "Discard entry",
+      "full": "At most 4 new damages",
       "remove": "Remove damage",
       "followUpTitle": "New damage recorded: {{count}}",
       "followUpWorkshop": "Send car to workshop",

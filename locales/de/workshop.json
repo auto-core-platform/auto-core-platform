@@ -2370,6 +2370,12 @@
       },
       "previewFailed": "Kosten konnten nicht berechnet werden."
     },
+    "discard": {
+      "title": "Eingaben verwerfen?",
+      "body": "Nicht gespeicherte Eingaben gehen verloren.",
+      "keep": "Weiter bearbeiten",
+      "confirm": "Verwerfen"
+    },
     "damage": {
       "knownTitle": "Bekannte Schäden",
       "loading": "Lädt…",
@@ -2385,10 +2391,13 @@
       "noteRequired": "Beschreibung eingeben",
       "photoAdd": "Foto aufnehmen",
       "photoReplace": "Foto ersetzen",
+      "photoPending": "Foto wird verarbeitet …",
       "photoInput": "Foto",
       "photoAlt": "Schadensfoto",
       "photoFailed": "Foto konnte nicht verarbeitet werden",
       "add": "Schaden hinzufügen",
+      "clear": "Eingabe verwerfen",
+      "full": "Höchstens 4 neue Schäden",
       "remove": "Schaden entfernen",
       "followUpTitle": "Neue Schäden erfasst: {{count}}",
       "followUpWorkshop": "Wagen in Werkstatt",

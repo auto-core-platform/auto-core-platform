@@ -727,6 +727,150 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page).toHaveURL(/\/workshop\/orders\/order-77$/)
   })
 
+  async function openHandOver(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 844 })
+    const sent: Array<Record<string, unknown>> = []
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+      sent.push(route.request().postDataJSON() as Record<string, unknown>)
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], status: 'HANDED_OVER' }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByLabel('Kilometerstand').fill('15000')
+    await page.getByRole('radio', { name: '¾' }).click()
+    await page.getByLabel('Führerschein geprüft').check()
+    return sent
+  }
+
+  async function openReturn(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 900 })
+    const sent: Array<Record<string, unknown>> = []
+    await setupReturnRoutes(page, costPreview, (body) => {
+      sent.push(body)
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    return sent
+  }
+
+  async function addPhoto(page: Page) {
+    await page.getByTestId('loaner-damage-photo-input').setInputFiles({ name: 'schaden.png', mimeType: 'image/png', buffer: PIXEL_PNG })
+    await expect(page.getByTestId('loaner-damage-add').getByRole('img', { name: 'Schadensfoto' })).toBeVisible()
+  }
+
+  async function attachShot(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  }
+
+  for (const width of [390, 1440]) {
+    test(`AUT-3980: WHEN a begun damage with photo is not added THEN hand-over saves it (de, ${width}px)`, async ({ page }, testInfo) => {
+      const problems = trackBrowserErrors(page, 400)
+      const sent = await openHandOver(page, width)
+      await page.getByRole('button', { name: 'Dach' }).click()
+      await page.getByLabel('Beschreibung').fill('Delle')
+      await addPhoto(page)
+      await page.getByTestId('loaner-damage-add').scrollIntoViewIfNeeded()
+      await attachShot(page, testInfo, `loaner-handover-begun-damage-de-${width}`)
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      expect(sent[0]?.newDamages).toMatchObject([{ zone: 'ROOF', note: 'Delle' }])
+      expect((sent[0]?.newDamages as Array<{ photoDataUrl: string }>)[0].photoDataUrl).toContain('data:image/jpeg')
+      await attachShot(page, testInfo, `loaner-handover-begun-damage-saved-de-${width}`)
+      expect(problems).toEqual([])
+    })
+
+    test(`AUT-3980: WHEN a begun damage with photo is not added THEN return saves it (de, ${width}px)`, async ({ page }, testInfo) => {
+      const problems = trackBrowserErrors(page, 400)
+      const sent = await openReturn(page, width)
+      await page.getByRole('button', { name: 'Heck', exact: true }).click()
+      await page.getByLabel('Beschreibung').fill('Kratzer')
+      await addPhoto(page)
+      await page.getByTestId('loaner-damage-add').scrollIntoViewIfNeeded()
+      await attachShot(page, testInfo, `loaner-return-begun-damage-de-${width}`)
+      await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      expect(sent[0]?.newDamages).toMatchObject([{ zone: 'REAR', note: 'Kratzer' }])
+      await attachShot(page, testInfo, `loaner-return-begun-damage-saved-de-${width}`)
+      expect(problems).toEqual([])
+    })
+
+    test(`AUT-3980: WHEN only a photo is entered THEN hand-over is blocked at the field until it is discarded (de, ${width}px)`, async ({ page }, testInfo) => {
+      const problems = trackBrowserErrors(page, 400)
+      const sent = await openHandOver(page, width)
+      await addPhoto(page)
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByText('Position wählen')).toBeInViewport()
+      await expect(page.getByRole('button', { name: 'Vorne links' })).toBeFocused()
+      expect(sent).toEqual([])
+      await attachShot(page, testInfo, `loaner-handover-damage-blocked-de-${width}`)
+      const clear = page.getByRole('button', { name: 'Eingabe verwerfen' })
+      await expect.poll(async () => Math.round((await clear.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await clear.click()
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      expect(sent[0]).not.toHaveProperty('newDamages')
+      expect(problems).toEqual([])
+    })
+
+    test(`AUT-3980: WHEN a damage has a position only THEN return is blocked at the description (de, ${width}px)`, async ({ page }, testInfo) => {
+      const problems = trackBrowserErrors(page, 400)
+      const sent = await openReturn(page, width)
+      await page.getByRole('button', { name: 'Dach' }).click()
+      await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+      await expect(page.getByText('Beschreibung eingeben')).toBeInViewport()
+      await expect(page.getByLabel('Beschreibung')).toBeFocused()
+      expect(sent).toEqual([])
+      await attachShot(page, testInfo, `loaner-return-damage-blocked-de-${width}`)
+      expect(problems).toEqual([])
+    })
+
+    test(`AUT-3980: WHEN entries exist THEN outside click and Escape ask before the return is discarded (de, ${width}px)`, async ({ page }, testInfo) => {
+      const problems = trackBrowserErrors(page, 400)
+      await openReturn(page, width)
+      await page.getByRole('button', { name: 'Dach' }).click()
+      await page.getByLabel('Beschreibung').fill('Delle')
+      await page.getByRole('button', { name: 'Schaden hinzufügen' }).click()
+      const prompt = page.getByRole('alertdialog')
+
+      await page.mouse.click(2, 2)
+      await expect(prompt).toContainText('Eingaben verwerfen?')
+      await attachShot(page, testInfo, `loaner-return-discard-prompt-de-${width}`)
+      await prompt.getByRole('button', { name: 'Weiter bearbeiten' }).click()
+      await expect(prompt).toBeHidden()
+
+      await page.keyboard.press('Escape')
+      await prompt.getByRole('button', { name: 'Weiter bearbeiten' }).click()
+      await expect(page.getByLabel('Kilometerstand')).toHaveValue('15.100')
+      await expect(page.getByTestId('loaner-damage-drafts')).toContainText('Delle')
+      await attachShot(page, testInfo, `loaner-return-entries-kept-de-${width}`)
+
+      await page.keyboard.press('Escape')
+      await prompt.getByRole('button', { name: 'Verwerfen' }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      expect(problems).toEqual([])
+    })
+
+    test(`AUT-3980: WHEN nothing is entered THEN hand-over closes on Escape, else it asks (de, ${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 })
+      const problems = trackBrowserErrors(page, 400)
+      await setupLoanerRoutes(page)
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      await attachShot(page, testInfo, `loaner-handover-untouched-closed-de-${width}`)
+
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      await page.getByRole('radio', { name: '¾' }).click()
+      await page.mouse.click(2, 2)
+      await expect(page.getByRole('alertdialog')).toContainText('Eingaben verwerfen?')
+      await attachShot(page, testInfo, `loaner-handover-discard-prompt-de-${width}`)
+      expect(problems).toEqual([])
+    })
+  }
+
   test('AUT-2014: a damage without position or description is rejected (error state, de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupReturnRoutes(page, costPreview, () => ({ status: 201, body: {} }))

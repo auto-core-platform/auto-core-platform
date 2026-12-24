@@ -45,7 +45,8 @@ function CorrectionBody({ vehicleId, onClose }: { vehicleId: string; onClose: ()
 function CorrectionForm({ booking, onClose }: { booking: LoanerBooking; onClose: () => void }) {
   const { t } = useTranslation('workshop')
   const form = useLoanerReturnCorrection(booking, onClose)
-  const disabledReason = form.reason.trim() === '' ? t('loaner.correction.reasonMissing') : null
+  const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
+  const disabledReason = photoReason ?? (form.reason.trim() === '' ? t('loaner.correction.reasonMissing') : null)
   return (
     <form className='space-y-4' noValidate onSubmit={form.handleSubmit}>
       <p className='text-sm text-muted-foreground' data-testid='loaner-correction-booking'>
@@ -64,8 +65,7 @@ function CorrectionForm({ booking, onClose }: { booking: LoanerBooking; onClose:
       <LoanerFuelField id='correction-fuel' value={form.fuel} error={form.errors.fuel} onChange={form.setFuel} />
       <LoanerDamageSection
         vehicleId={booking.loanerVehicleId}
-        drafts={form.damageDrafts}
-        onDraftsChange={form.setDamageDrafts}
+        capture={form.damage}
         newTitleKey='loaner.damage.newAtReturn'
       />
       <LoanerDamageField value={form.damageNotes} onChange={form.setDamageNotes} />
