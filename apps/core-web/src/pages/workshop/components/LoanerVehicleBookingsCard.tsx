@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateTime } from '@/lib/format'
+import { LoanerActualTimes } from '../LoanerActualTimes'
 import { LoanerBookingNote } from '../LoanerBookingNote'
 import { LoanerDailyRateField } from '../LoanerDailyRateField'
 import { LoanerBookingActionButtons, type LoanerBookingButtonProps } from '../use-loaner-page-actions'
@@ -91,9 +92,13 @@ export function LoanerVehicleBookingsCard({
                     <div className='flex flex-wrap items-center gap-2'>
                       <StatusBadge status={booking.status} />
                       <span className='text-sm text-muted-foreground'>
-                        {formatDateTime(booking.plannedFrom)} – {formatDateTime(booking.plannedTo)}
+                        {t('loaner.actual.planned', {
+                          from: formatDateTime(booking.plannedFrom),
+                          to: formatDateTime(booking.plannedTo),
+                        })}
                       </span>
                     </div>
+                    <LoanerActualTimes booking={booking} />
                     <p className='font-medium'>{getLoanerBookingCustomerLabel(booking)}</p>
                     <BookingOrderLink booking={booking} />
                     <LoanerBookingNote booking={booking} />

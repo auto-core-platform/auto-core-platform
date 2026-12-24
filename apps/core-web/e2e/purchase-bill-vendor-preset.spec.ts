@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockVendor } from './utils/mock-factories'
 import { trackFlowErrors } from './helpers/flow-errors'

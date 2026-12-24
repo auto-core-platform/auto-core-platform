@@ -26,7 +26,7 @@ async function refuseLineChange(page: Page) {
   const line = { id: LINE_ID, type: 'LABOR', itemNo: 'LAB-1', description: 'Bremsen', qty: 1, unitPrice: 100 }
   await workshop.mockOrderDetails(ORDER_ID, { make: 'Audi', model: 'A4 B9' }, [line])
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items`), (route) =>
-    route.fulfill(refusal('WORKSHOP_LINE_ITEM_BILLED')),
+    route.fulfill(refusal('WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED')),
   )
   await workshop.gotoOrder(ORDER_ID)
 }
@@ -47,7 +47,7 @@ for (const { locale, width, copy, errorsCopy } of [
     await qty.fill('3')
     await qty.press('Enter')
 
-    const reason = page.getByRole('alert').filter({ hasText: errorsCopy.codes.WORKSHOP_LINE_ITEM_BILLED })
+    const reason = page.getByRole('alert').filter({ hasText: errorsCopy.codes.WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED })
     await expect(reason.first()).toBeVisible()
     await expect(qty).toHaveAttribute('aria-invalid', 'true')
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)

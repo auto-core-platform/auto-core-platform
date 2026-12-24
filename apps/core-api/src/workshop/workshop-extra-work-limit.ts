@@ -2,6 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
+import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import {
   collectEstimateSourceLines,
   type WorkshopEstimateLine,
@@ -21,7 +22,6 @@ import {
   lockReservationRows,
   lockWorkshopRows,
 } from './workshop-task.helpers.js';
-import { guardBilledLines } from './workshop-billed-lines.js';
 
 type OrderTask = ExtraWorkState['order']['tasks'][number];
 type OrderLine = OrderTask['line_items'][number];
@@ -137,6 +137,13 @@ async function limitTask(
   const restored = new Map(
     restores.map((row) => [row.line.id, row.data.quantity]),
   );
+  await assertLinesNotBilled(
+    tx,
+    tenantId,
+    lines
+      .map((line) => line.id)
+      .filter((id) => removeIds.has(id) || restored.has(id)),
+  );
   // Staged or issued parts block the removal with the same codes as editing the line by hand.
   assertLineQuantityDemand(
     lines,
@@ -193,12 +200,9 @@ export async function limitOrderToApproved(
 ): Promise<string[]> {
   const removed: string[] = [];
   for (const task of state.order.tasks) {
-    // AUT-4050: limiting must not take away or rewrite a line that is already invoiced.
-    await guardBilledLines(ctx.tx, ctx.tenantId, task.id, async () => {
-      removed.push(
-        ...(await limitTask({ ...ctx, taskId: task.id }, task, state)),
-      );
-    });
+    removed.push(
+      ...(await limitTask({ ...ctx, taskId: task.id }, task, state)),
+    );
   }
   return removed;
 }

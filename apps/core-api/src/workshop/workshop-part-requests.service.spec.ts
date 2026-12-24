@@ -8,7 +8,7 @@ import { WorkshopPartRequestsService } from './workshop-part-requests.service.js
 
 describe('WorkshopPartRequestsService', () => {
   const tx = {
-    invoice: { findMany: jest.fn().mockResolvedValue([]) },
+    invoiceItem: { findFirst: jest.fn() },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findFirstOrThrow: jest.fn(),
@@ -249,5 +249,17 @@ describe('WorkshopPartRequestsService', () => {
     await expect(
       service.assign('li-x', { catalogItemId: 'c-1' }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('AUT-4393 refuses to change the part of a line on an issued invoice', async () => {
+    tx.workshopTaskLineItem.findFirst.mockResolvedValue({ id: 'li-1' });
+    tx.invoiceItem.findFirst.mockReturnValueOnce({ id: 'item-1' });
+
+    await expect(
+      service.assign('li-1', { catalogItemId: 'c-1' }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED' },
+    });
+    expect(tx.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
   });
 });

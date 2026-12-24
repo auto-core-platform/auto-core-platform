@@ -32,7 +32,7 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
 
   type Line = {
     id?: string;
-    type: 'LABOR';
+    type: 'LABOR' | 'PART';
     itemNo: string;
     description: string;
     qty: number;
@@ -56,7 +56,7 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
     });
     return rows.map((row) => ({
       id: row.id,
-      type: 'LABOR',
+      type: row.type as Line['type'],
       itemNo: row.item_no,
       description: row.description,
       qty: Number(row.quantity),
@@ -92,7 +92,7 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
       .status;
 
   /** Customer task (100) and warranty task (60), both done; drafts created, the customer one issued. */
-  async function orderWithIssuedCustomerInvoice() {
+  async function orderWithIssuedCustomerInvoice({ withPart = false } = {}) {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
@@ -127,6 +127,21 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
       expect(
         (await replaceLines(orderId, taskId, [labor(title, price)])).status,
       ).toBe(200);
+      if (withPart && !costBearer) {
+        // An already handed-out part, without the stock steps that lead there.
+        await prisma.workshopTaskLineItem.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_task_id: taskId,
+            type: 'PART',
+            item_no: 'PART-1',
+            description: 'Brake pads',
+            quantity: 2,
+            unit_price: 40,
+            part_execution_status: 'CONSUMED',
+          },
+        });
+      }
       await patchTask(orderId, taskId, {
         status: 'DONE',
         ...(costBearer ? { costBearer } : {}),
@@ -148,10 +163,16 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
     };
   }
 
-  const expectBilled = (response: request.Response) => {
+  const expectRefused = (code: string) => (response: request.Response) => {
     expect(response.status).toBe(409);
-    expect(response.body.code).toBe('WORKSHOP_LINE_ITEM_BILLED');
+    expect(response.body.code).toBe(code);
   };
+  /** A line that is on an issued invoice stays as it is. */
+  const expectBilled = expectRefused(
+    'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED',
+  );
+  /** Nothing new joins an already invoiced cost bearer. */
+  const expectBearerBilled = expectRefused('WORKSHOP_COST_BEARER_BILLED');
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -219,18 +240,18 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
       await replaceLines(orderId, customerTask, [{ ...billed, unitPrice: 1 }]),
     );
     expectBilled(await replaceLines(orderId, customerTask, []));
-    expectBilled(
+    expectBearerBilled(
       await replaceLines(orderId, customerTask, [billed, labor('NEW', 100)]),
     );
     // A customer line in the warranty task, and goodwill with a customer share, are customer work too.
     const [warranty] = await storedLines(warrantyTask);
-    expectBilled(
+    expectBearerBilled(
       await replaceLines(orderId, warrantyTask, [
         warranty,
         { ...labor('NEW-CUSTOMER', 10), costBearer: 'CUSTOMER' },
       ]),
     );
-    expectBilled(
+    expectBearerBilled(
       await replaceLines(orderId, warrantyTask, [
         warranty,
         {
@@ -243,12 +264,30 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
     expectBilled(
       await patchTask(orderId, customerTask, { costBearer: 'WARRANTY' }),
     );
-    expectBilled(
+    expectBearerBilled(
       await patchTask(orderId, warrantyTask, { costBearer: 'CUSTOMER' }),
     );
 
     expect(await storedLines(customerTask)).toEqual([billed]);
     expect(await storedLines(warrantyTask)).toEqual([warranty]);
+  });
+
+  it('refuses to change or remove a billed part line', async () => {
+    const { orderId, customerTask } = await orderWithIssuedCustomerInvoice({
+      withPart: true,
+    });
+    const lines = await storedLines(customerTask);
+    const change = (part: Partial<Line>) =>
+      lines.map((line) => (line.type === 'PART' ? { ...line, ...part } : line));
+
+    for (const items of [
+      change({ qty: 1 }),
+      change({ description: 'Other pads' }),
+      lines.filter((line) => line.type !== 'PART'),
+    ]) {
+      expectBilled(await replaceLines(orderId, customerTask, items));
+    }
+    expect(await storedLines(customerTask)).toEqual(lines);
   });
 
   it('keeps the lines of the other cost bearer editable and invoices the order once every line is billed', async () => {

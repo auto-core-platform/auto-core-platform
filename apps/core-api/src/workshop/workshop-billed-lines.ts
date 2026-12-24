@@ -13,8 +13,12 @@ import {
   billedLineFilter,
   invoicesOfCurrentRound,
 } from '../invoices/invoice-billing-rounds.helpers.js';
+import {
+  BILLING_INVOICE_STATUS,
+  billedLineConflict,
+} from './workshop-billed-line.guard.js';
 
-export const WORKSHOP_LINE_ITEM_BILLED_CODE = 'WORKSHOP_LINE_ITEM_BILLED';
+export const WORKSHOP_COST_BEARER_BILLED_CODE = 'WORKSHOP_COST_BEARER_BILLED';
 export const INVOICE_ORDER_HAS_UNBILLED_LINES_CODE =
   'INVOICE_ORDER_HAS_UNBILLED_LINES';
 
@@ -26,7 +30,8 @@ type BearerLine = {
 type TaskBearer = { cost_bearer?: CostBearer | null };
 
 /**
- * What the issued (not draft) invoices of an order lock. A fully credited invoice locks nothing (AUT-4049).
+ * What the issued invoices of an order lock. Which invoices bill their lines is defined in
+ * `workshop-billed-line.guard.ts`.
  */
 interface BilledState {
   /** Invoiced in the current billing round: no new line for them until the order is reopened. */
@@ -36,11 +41,11 @@ interface BilledState {
   isBilled: ReturnType<typeof billedLineFilter>;
 }
 
-function billedLine(): ConflictException {
+function costBearerBilled(): ConflictException {
   return new ConflictException({
-    code: WORKSHOP_LINE_ITEM_BILLED_CODE,
+    code: WORKSHOP_COST_BEARER_BILLED_CODE,
     message:
-      'The invoice for this cost bearer is already issued: its lines cannot be added, changed or removed.',
+      'The invoice for this cost bearer is already issued: no lines can be added to it.',
   });
 }
 
@@ -52,7 +57,7 @@ async function loadBilledState(
   const invoices = await tx.invoice.findMany({
     where: {
       tenant_id: tenantId,
-      status: { not: InvoiceStatus.DRAFT },
+      status: BILLING_INVOICE_STATUS,
       workshop_order: order,
     },
     select: {
@@ -125,19 +130,8 @@ export async function assertNewLineNotBilled(
     select: { cost_bearer: true },
   });
   if (touchesBilled(billed, lineCostBearers(task ?? {}, line))) {
-    throw billedLine();
+    throw costBearerBilled();
   }
-}
-
-/** AUT-4050: refuses a change to a line that stands on an issued invoice. Call with the task row locked. */
-export async function assertLineNotBilled(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  taskId: string,
-  lineItemId: string,
-): Promise<void> {
-  const billed = await loadBilledState(tx, tenantId, orderOfTask(taskId));
-  if (billed?.lineIds.has(lineItemId)) throw billedLine();
 }
 
 async function loadTaskLines(
@@ -230,7 +224,8 @@ function assertBilledLinesUntouched(
       line.bearers.filter((bearer) => !previous.includes(bearer)),
     );
   });
-  if (changed || added) throw billedLine();
+  if (changed) throw billedLineConflict();
+  if (added) throw costBearerBilled();
 }
 
 /**

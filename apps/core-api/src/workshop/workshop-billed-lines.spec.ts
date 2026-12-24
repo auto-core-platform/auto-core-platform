@@ -1,6 +1,6 @@
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import {
-  assertLineNotBilled,
+  guardBilledLines,
   assertNewLineNotBilled,
   assertNoLineMissingOnIssuedInvoices,
 } from './workshop-billed-lines.js';
@@ -25,13 +25,15 @@ describe('workshop billed lines', () => {
 
   const code = (value: string) => ({ response: { code: value } });
 
-  it('reads only issued invoices of the tenant', async () => {
+  it('reads only the billing invoices of the tenant', async () => {
     const { tx, findMany } = fakeTx([]);
     await assertNewLineNotBilled(tx, 't-1', 'task-1');
     expect(findMany.mock.calls[0]?.[0]).toMatchObject({
       where: {
         tenant_id: 't-1',
-        status: { not: InvoiceStatus.DRAFT },
+        status: {
+          notIn: [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED],
+        },
         workshop_order: { tasks: { some: { id: 'task-1' } } },
       },
     });
@@ -42,19 +44,45 @@ describe('workshop billed lines', () => {
     await expect(
       assertNewLineNotBilled(tx, 't-1', 'task-1'),
     ).resolves.toBeUndefined();
-    await expect(
-      assertLineNotBilled(tx, 't-1', 'task-1', 'l-1'),
-    ).resolves.toBeUndefined();
   });
 
-  it('locks a line that stands on an issued invoice, not its neighbours', async () => {
-    const { tx } = fakeTx([invoice('CUSTOMER', 'l-1')]);
+  const storedPart = {
+    id: 'l-1',
+    type: 'PART',
+    item_no: 'P-1',
+    description: 'Brake pads',
+    quantity: 1,
+    unit_price: 40,
+  };
+
+  /** A guarded change of a task whose stored lines go from `before` to `after`. */
+  function change(invoices: unknown[], before: object[], after: object[]) {
+    const { tx } = fakeTx(invoices);
+    jest
+      .mocked(tx.workshopTask.findFirst)
+      .mockResolvedValueOnce({ line_items: before })
+      .mockResolvedValueOnce({ line_items: after });
+    return guardBilledLines(tx, 't-1', 'task-1', () => Promise.resolve());
+  }
+
+  it.each([
+    ['removed', []],
+    ['renamed', [{ ...storedPart, description: 'Other pads' }]],
+    ['moved to warranty', [{ ...storedPart, cost_bearer: 'WARRANTY' }]],
+  ])('refuses a billed part line that is %s', async (_name, after) => {
     await expect(
-      assertLineNotBilled(tx, 't-1', 'task-1', 'l-1'),
-    ).rejects.toMatchObject(code('WORKSHOP_LINE_ITEM_BILLED'));
+      change([invoice('CUSTOMER', 'l-1')], [storedPart], after),
+    ).rejects.toMatchObject(code('WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED'));
+  });
+
+  it('keeps an unchanged billed line and answers a new one for its bearer with its own code', async () => {
+    const billed = [invoice('CUSTOMER', 'l-1')];
     await expect(
-      assertLineNotBilled(tx, 't-1', 'task-1', 'l-2'),
+      change(billed, [storedPart], [storedPart]),
     ).resolves.toBeUndefined();
+    await expect(
+      change(billed, [storedPart], [storedPart, { ...storedPart, id: 'l-2' }]),
+    ).rejects.toMatchObject(code('WORKSHOP_COST_BEARER_BILLED'));
   });
 
   it.each([
@@ -80,7 +108,7 @@ describe('workshop billed lines', () => {
       const attempt = assertNewLineNotBilled(tx, 't-1', 'task-1', line);
       if (refused) {
         await expect(attempt).rejects.toMatchObject(
-          code('WORKSHOP_LINE_ITEM_BILLED'),
+          code('WORKSHOP_COST_BEARER_BILLED'),
         );
       } else {
         await expect(attempt).resolves.toBeUndefined();
@@ -89,31 +117,26 @@ describe('workshop billed lines', () => {
   );
 
   it('allows new lines in the next billing round, the billed ones stay locked (AUT-4049)', async () => {
-    const { tx } = fakeTx([
+    const earlier = [
       {
         ...invoice('CUSTOMER', 'l-1'),
         billing_round: 0,
         workshop_order: { billing_round: 1 },
       },
-    ]);
+    ];
     await expect(
-      assertNewLineNotBilled(tx, 't-1', 'task-1'),
+      change(earlier, [storedPart], [storedPart, { ...storedPart, id: 'l-2' }]),
     ).resolves.toBeUndefined();
-    await expect(
-      assertLineNotBilled(tx, 't-1', 'task-1', 'l-1'),
-    ).rejects.toMatchObject(code('WORKSHOP_LINE_ITEM_BILLED'));
+    await expect(change(earlier, [storedPart], [])).rejects.toMatchObject(
+      code('WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED'),
+    );
   });
 
   it('locks nothing for a fully credited invoice (AUT-4049)', async () => {
-    const { tx } = fakeTx([
+    const credited = [
       { ...invoice('CUSTOMER', 'l-1'), fully_credited_at: new Date() },
-    ]);
-    await expect(
-      assertNewLineNotBilled(tx, 't-1', 'task-1'),
-    ).resolves.toBeUndefined();
-    await expect(
-      assertLineNotBilled(tx, 't-1', 'task-1', 'l-1'),
-    ).resolves.toBeUndefined();
+    ];
+    await expect(change(credited, [storedPart], [])).resolves.toBeUndefined();
   });
 
   describe('assertNoLineMissingOnIssuedInvoices', () => {

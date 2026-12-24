@@ -17,11 +17,11 @@ import type {
   AssignWorkshopPartRequestDto,
   WorkshopPartRequestDto,
 } from './dto/workshop-part-request.dto.js';
+import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
-import { assertLineNotBilled } from './workshop-billed-lines.js';
 import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 
 const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
@@ -167,6 +167,7 @@ export class WorkshopPartRequestsService {
       if (!line) {
         throw new NotFoundException(`Part request ${lineItemId} was not found`);
       }
+      await assertLinesNotBilled(tx, tenantId, [line.id]);
       // Free-text lines of the service advisor have no execution status (null).
       if (
         (line.part_execution_status !== null &&
@@ -186,7 +187,6 @@ export class WorkshopPartRequestsService {
         );
       }
       await lockRequisitionTask(tx, tenantId, line.workshop_task_id);
-      await assertLineNotBilled(tx, tenantId, line.workshop_task_id, line.id);
       const catalogItem = await tx.catalogItem.findFirst({
         where: { id: dto.catalogItemId, tenant_id: tenantId },
         select: { id: true, sku: true, name: true, retail_price: true },

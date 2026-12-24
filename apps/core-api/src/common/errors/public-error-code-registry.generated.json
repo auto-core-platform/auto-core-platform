@@ -1445,6 +1445,18 @@
       "public": false,
       "params": []
     },
+    "E_INVOICE_PROFILE_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_REVIEW_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "E_RECEIPT_NOT_FOUND": {
       "public": false,
       "params": []
@@ -5554,6 +5566,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_COST_BEARER_BILLED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
@@ -5640,6 +5656,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
       "public": true,
       "params": []
@@ -5649,10 +5669,6 @@
       "params": []
     },
     "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": {
-      "public": true,
-      "params": []
-    },
-    "WORKSHOP_LINE_ITEM_BILLED": {
       "public": true,
       "params": []
     },
