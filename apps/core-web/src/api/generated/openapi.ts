@@ -18035,6 +18035,10 @@ export interface components {
             expectedSiteId?: string;
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            expectedReportedIssue?: string | null;
+            expectedNotes?: string | null;
+            expectedPriority?: components["schemas"]["WorkshopOrderPriority"] | null;
+            expectedPickupPromisedAt?: string | null;
         };
         UndoWorkshopOrderNotesDto: {
             /** @description Notes value before the edit being undone. Omit or null to restore an empty field. */

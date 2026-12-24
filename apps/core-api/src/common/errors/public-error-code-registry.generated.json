@@ -5789,6 +5789,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_FIELD_STALE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
       "public": true,
       "params": []

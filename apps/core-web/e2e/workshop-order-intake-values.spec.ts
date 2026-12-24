@@ -108,7 +108,7 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     )
     await page.getByRole('option', { name: deWorkshopLocale.taskList.priority.HIGH }).click()
 
-    await expect.poll(() => patches).toEqual([{ priority: 'HIGH' }])
+    await expect.poll(() => patches).toEqual([{ priority: 'HIGH', expectedPriority: null }])
     await refetch
     await expect(picker).toContainText(deWorkshopLocale.taskList.priority.HIGH)
     await picker.scrollIntoViewIfNeeded()

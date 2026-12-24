@@ -1283,7 +1283,8 @@
       "edit": "Change",
       "save": "Save",
       "clear": "Remove",
-      "saveFailed": "Could not save pickup time"
+      "saveFailed": "Could not save pickup time",
+      "changed": "Changed meanwhile: {{value}}"
     },
     "callbackPhone": "Call back at",
     "approvalLimit": "Approval limit without call",
@@ -1371,7 +1372,9 @@
     "fieldSaveFailed": "{{record}}: {{field}} not saved, previous value restored.",
     "fieldLabels": {
       "notes": "Internal notes",
-      "reportedIssue": "Reported issue"
+      "reportedIssue": "Reported issue",
+      "priority": "Priority",
+      "pickupPromisedAt": "Pickup promised"
     },
     "undoNotes": {
       "action": "Undo"
@@ -1409,7 +1412,19 @@
       "costBearerUpdateFailed": "Could not change the cost bearer",
       "invoicesCreated": "{{count}} invoices created"
     },
-    "contextLabel": "Order context"
+    "contextLabel": "Order context",
+    "conflict": {
+      "title": "{{field}}: changed meanwhile",
+      "theirs": "New version",
+      "mine": "Your version",
+      "empty": "Empty",
+      "keepTheirs": "Discard mine",
+      "saveMine": "Save mine",
+      "saveBoth": "Keep both",
+      "unsaved": "{{record}}: {{field}} not saved",
+      "open": "Open",
+      "saved": "Saved"
+    }
   },
   "estimateSend": {
     "title": "Hand over version {{version}}?",

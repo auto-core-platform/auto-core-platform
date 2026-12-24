@@ -57996,6 +57996,26 @@
           "allowPastStart": {
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
+          },
+          "expectedReportedIssue": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedPriority": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderPriority"
+              }
+            ]
+          },
+          "expectedPickupPromisedAt": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
