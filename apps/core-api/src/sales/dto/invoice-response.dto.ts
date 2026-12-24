@@ -22,9 +22,6 @@ export class InvoiceItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_task_line_item_id?: string | null;
 
-  @ApiProperty({ type: Boolean, required: false })
-  is_shop_supplies?: boolean;
-
   @ApiProperty({ type: String, required: false, nullable: true })
   sku?: string | null;
 
@@ -65,6 +62,12 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'The automatic shop supplies surcharge line.',
+  })
+  is_shop_supplies?: boolean;
 }
 
 export class InvoiceTaxBucketDto {
