@@ -2486,7 +2486,8 @@
       "previewFirst": "Create the preview first.",
       "profileInvalid": "Check the invalid value in the accounting profile.",
       "profileSaving": "Profile is still saving.",
-      "blocked": "Preview has blockers."
+      "blocked": "Preview has blockers.",
+      "overlap": "Acknowledge the overlap."
     },
     "leftOut": {
       "summary_one": "{{count}} document is missing from the file ({{amount}}), please book it manually.",

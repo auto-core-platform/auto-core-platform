@@ -7,7 +7,7 @@
     "backToBills": "Back to bills",
     "backToPayables": "Back to payables",
     "backToVendors": "Back to vendors",
-    "openSettings": "Open settings",
+    "exportProfile": "Export profile",
     "createDraft": "Create draft",
     "postBill": "Post bill",
     "markAsPaid": "Record payment",
@@ -23,7 +23,7 @@
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
     "cancelRest": "Cancel remainder",
-    "openExportSettings": "Go to export settings"
+    "createExport": "Create export"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -243,6 +243,12 @@
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
+    "createReason": {
+      "period": "Choose a closed period.",
+      "profile": "Complete the export profile.",
+      "noDocuments": "No exportable documents."
+    },
+    "runPeriod": "{{from}} to {{to}}",
     "exportStatus": {
       "column": "Export",
       "label": "Export status",

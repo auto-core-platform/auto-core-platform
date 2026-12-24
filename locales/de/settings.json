@@ -2486,7 +2486,8 @@
       "previewFirst": "Zuerst die Vorschau erstellen.",
       "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
-      "blocked": "Vorschau enthält Blocker."
+      "blocked": "Vorschau enthält Blocker.",
+      "overlap": "Überlappung bestätigen."
     },
     "leftOut": {
       "summary_one": "{{count}} Beleg fehlt in der Datei ({{amount}}), bitte manuell buchen.",
