@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import { agentProposal, openSupervision, watchErrors, type ProposalFixture } from './helpers/agent-proposals'
@@ -145,8 +145,11 @@ test('WHEN nothing has expired THEN the expired view is empty', async ({ page },
 test('WHEN Cmd+K is opened on the expired view THEN it offers to submit the proposal again', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   const errors = watchErrors(page)
-  // Opening the palette loads the workshop resources; there is no backend in this run.
+  // Opening the palette loads the workshop resources and runs the search; there is no backend in this run.
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+  )
   await openExpired(page, () => [expired('old-prop')])
   await expect(page.getByTestId('resubmit-btn-old-prop')).toBeVisible()
 
