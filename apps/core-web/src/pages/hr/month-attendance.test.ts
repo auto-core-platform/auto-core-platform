@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
-import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName, sortDaysForReview, sortMonthRows, withConfiguredShortBreaks } from './month-attendance'
+import { buildMonthRows, formatHoursMinutes, sortDaysForReview, sortMonthRows, withConfiguredShortBreaks } from './month-attendance'
+import { buildMonthDayCsvRows, type MonthExportLabels } from './month-attendance-export'
 
 const ZONE = 'Europe/Vienna'
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -26,7 +27,7 @@ const fullDay = (employeeId: string, day: string) => [
 ]
 
 const total = (employeeId: string, day: string, workMinutes: number, extra: Partial<AttendanceDayTotals> = {}): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, breakMissing: false, shifts: [], ...extra,
+  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, breakMissing: false, shifts: [], ...extra,
 })
 const shift = (startAt: string, endAt: string | null, workMinutes: number, pauseMinutes = 0, running = false) => ({
   startAt, endAt, workMinutes, pauseMinutes, doctorMinutes: 0, running,
@@ -34,8 +35,6 @@ const shift = (startAt: string, endAt: string | null, workMinutes: number, pause
 const fullDayTotals = (employeeId: string, day: string) => [
   total(employeeId, day, 510, { pauseMinutes: 30, shifts: [shift(`${day}T07:00:00Z`, `${day}T16:00:00Z`, 510, 30)] }),
 ]
-const shortBreak = (pause: string) => `Pause zu kurz: ${pause}`
-const csvLabels = { header: ['M'], total: 'Summe', incomplete: 'Unvollständig', running: 'läuft noch', shortBreak }
 
 describe('buildMonthRows', () => {
   it('sums the server day totals per employee over several days', () => {
@@ -61,8 +60,6 @@ describe('buildMonthRows', () => {
       ['2026-12-09', '5:30', false],
     ])
     expect(formatHoursMinutes(anna.workMinutes)).toBe('7:30')
-    const csv = buildMonthCsvRows([anna], csvLabels)
-    expect(csv.slice(1).map((r) => r[4])).toEqual(['2:00', '5:30', '7:30'])
   })
 
   it('flags a past day the server calls incomplete and an auto-closed day', () => {
@@ -121,61 +118,20 @@ describe('buildMonthRows', () => {
   })
 })
 
-describe('CSV', () => {
-  it('lists every day with times and a total row per employee', () => {
-    const rows = buildMonthRows(fullDay(ANNA, '2026-11-03'), names, ZONE, fullDayTotals(ANNA, '2026-11-03'))
-    const csv = buildMonthCsvRows(rows, { ...csvLabels, header: ['Mitarbeiter', 'Datum'] })
-    expect(csv[1]).toEqual(['Anna Leiter', '2026-11-03', '08:00', '17:00', '8:30', '0:30', '0:00', '', ''])
-    expect(csv.at(-1)?.slice(0, 2)).toEqual(['Bernd Mechaniker', 'Summe'])
-    expect(csv).toContainEqual(['Anna Leiter', 'Summe', '', '', '8:30', '0:30', '0:00', '', ''])
-  })
-
-  it('writes one row per shift, out minus in being work plus break (AUT-3016)', () => {
-    const totals = [total(ANNA, '2026-11-03', 930, {
-      pauseMinutes: 30,
-      shifts: [shift('2026-11-03T05:00:00Z', '2026-11-03T12:00:00Z', 390, 30), shift('2026-11-03T13:00:00Z', '2026-11-03T22:00:00Z', 540)],
-    })]
-    const csv = buildMonthCsvRows(buildMonthRows([], new Map([[ANNA, 'Anna Leiter']]), ZONE, totals), csvLabels)
-    expect(csv.slice(1)).toEqual([
-      ['Anna Leiter', '2026-11-03', '06:00', '13:00', '6:30', '0:30', '0:00', '', ''],
-      ['Anna Leiter', '2026-11-03', '14:00', '23:00', '9:00', '0:00', '0:00', '', ''],
-      ['Anna Leiter', 'Summe', '', '', '15:30', '0:30', '0:00', '', ''],
-    ])
-  })
-
-  it('puts the break hint of a two-shift day on its last row only (AUT-3016, AUT-3009)', () => {
-    const totals = [total(ANNA, '2026-11-03', 600, {
-      pauseMinutes: 1,
-      breakMissing: true,
-      shifts: [shift('2026-11-03T05:00:00Z', '2026-11-03T09:00:00Z', 240), shift('2026-11-03T10:00:00Z', '2026-11-03T16:01:00Z', 360, 1)],
-    })]
-    const csv = buildMonthCsvRows(buildMonthRows([], new Map([[ANNA, 'Anna Leiter']]), ZONE, totals), csvLabels)
-    expect(csv.slice(1, 3).map((r) => r[8])).toEqual(['', 'Pause zu kurz: 0:01'])
-  })
-
-  it('ends a shift cut at midnight at 24:00 (AUT-3016)', () => {
-    const totals = [total(ANNA, '2026-11-03', 120, { shifts: [shift('2026-11-03T21:00:00Z', '2026-11-03T23:00:00Z', 120)] })]
-    const csv = buildMonthCsvRows(buildMonthRows([], new Map([[ANNA, 'Anna Leiter']]), ZONE, totals), csvLabels)
-    expect(csv[1].slice(2, 5)).toEqual(['22:00', '24:00', '2:00'])
-  })
-
-  it('marks a running day, leaves its running cells empty and keeps the day out of the totals (AUT-3016)', () => {
-    const totals = [
-      total(ANNA, '2026-11-03', 480, { shifts: [shift('2026-11-03T07:00:00Z', '2026-11-03T15:00:00Z', 480)] }),
-      total(ANNA, '2026-11-04', 300, { shifts: [shift('2026-11-04T05:00:00Z', '2026-11-04T07:00:00Z', 120), shift('2026-11-04T08:00:00Z', null, 180, 0, true)] }),
-    ]
-    const rows = buildMonthRows([], new Map([[ANNA, 'Anna Leiter']]), ZONE, totals)
-    expect(rows[0]).toMatchObject({ running: true, workMinutes: 480, workDays: 1 })
-    expect(buildMonthCsvRows(rows, csvLabels).slice(2)).toEqual([
-      ['Anna Leiter', '2026-11-04', '06:00', '08:00', '2:00', '0:00', '0:00', 'läuft noch', ''],
-      ['Anna Leiter', '2026-11-04', '09:00', '', '', '', '', 'läuft noch', ''],
-      ['Anna Leiter', 'Summe', '', '', '8:00', '0:00', '0:00', '', ''],
-    ])
-  })
-
-  it('formats minutes and file name', () => {
+describe('month days', () => {
+  it('formats minutes', () => {
     expect(formatHoursMinutes(550)).toBe('9:10')
-    expect(getMonthCsvFileName('2026-11')).toBe('anwesenheit_monat_2026-11.csv')
+  })
+
+  it('lists every day of the month and adds a row for an absent former employee, not for a holiday alone', () => {
+    const FORMER = '33333333-3333-4333-8333-333333333333'
+    const calendar = [
+      { employeeId: FORMER, day: '2026-11-03', absences: [{ type: 'SICK' as const, minutes: 480 }], holidayName: null, expectedWork: false },
+      { employeeId: '44444444-4444-4444-8444-444444444444', day: '2026-11-03', absences: [], holidayName: 'Feiertag', expectedWork: false },
+    ]
+    const rows = buildMonthRows([], names, ZONE, [], { calendar, monthDays: ['2026-11-02', '2026-11-03'] })
+    expect(rows.map((r) => r.employeeId).sort()).toEqual([ANNA, BERND, FORMER].sort())
+    expect(rows.find((r) => r.employeeId === FORMER)?.days.map((d) => [d.day, d.absences.length])).toEqual([['2026-11-02', 0], ['2026-11-03', 1]])
   })
 })
 
@@ -191,23 +147,14 @@ describe('short breaks (AUT-3009)', () => {
     expect(anna.shortBreakDays).toEqual(['2026-11-03', '2026-11-05'])
     expect(bernd.shortBreakDays).toEqual([])
   })
-
-  it('marks each affected day in the CSV and counts them in the total row', () => {
-    const rows = buildMonthRows([], names, ZONE, totals)
-    const csv = buildMonthCsvRows(rows, csvLabels)
-    expect(csv.filter((r) => r[0] === 'Anna Leiter').map((r) => r.at(-1))).toEqual(['Pause zu kurz: 0:00', '', 'Pause zu kurz: 0:01', '2'])
-    expect(csv.at(-1)?.at(-1)).toBe('')
-  })
 })
 
 describe('former employees and sorting', () => {
   const FORMER = '33333333-3333-4333-8333-333333333333'
 
-  it('keeps events of an employee outside the roster as a row and in the CSV', () => {
+  it('keeps events of an employee outside the roster as a row', () => {
     const rows = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { known: new Map([[FORMER, 'Carl Ehemalig']]) })
     expect(rows.map((r) => r.name)).toContain('Carl Ehemalig')
-    const csv = buildMonthCsvRows(rows, csvLabels)
-    expect(csv).toContainEqual(['Carl Ehemalig', 'Summe', '', '', '8:30', '0:30', '0:00', '', ''])
     const unnamed = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { unknown: 'Ehemalig' })
     expect(unnamed.find((r) => r.employeeId === FORMER)?.name).toBe('Ehemalig')
   })
@@ -220,7 +167,7 @@ describe('former employees and sorting', () => {
 })
 
 describe('withConfiguredShortBreaks (AUT-3010)', () => {
-  const day = { day: '2026-12-07', workMinutes: 600, pauseMinutes: 30, doctorMinutes: 0, shifts: [], running: false, incomplete: false, breakMissing: false }
+  const day = { day: '2026-12-07', workMinutes: 600, pauseMinutes: 30, doctorMinutes: 0, shifts: [], running: false, incomplete: false, breakMissing: false, booked: true, nightMinutes: 0, absences: [], holidayName: null, expectedWork: true }
   const row = {
     employeeId: 'e1', name: 'Anna', workMinutes: 600, pauseMinutes: 30, doctorMinutes: 0, workDays: 1, incompleteDays: 0, running: false,
     shortBreakDays: [], autoClosedCount: 0, correctionCount: 0, days: [day],
@@ -231,8 +178,12 @@ describe('withConfiguredShortBreaks (AUT-3010)', () => {
     const [result] = withConfiguredShortBreaks([row], [{ employeeId: 'e1', hints: [hint], weeks: [] }])
 
     expect(result?.shortBreakDays).toEqual(['2026-12-07'])
-    const csv = buildMonthCsvRows([result!], { header: [], total: 'Summe', incomplete: '-', running: '', shortBreak: (pause, limit) => `${pause}/${limit}` })
-    expect(csv[1]?.[8]).toBe('0:30/0:45')
+    const labels: MonthExportLabels = {
+      locale: 'de-AT', absenceType: (type) => type, absenceAndWork: (types) => types, holidayWork: '', noBooking: '',
+      incomplete: '', running: '', shortBreak: (pause, limit) => `${pause}/${limit}`, yes: 'ja', no: 'nein',
+    }
+    const csv = buildMonthDayCsvRows([result!], [], '2026-12-20', labels)
+    expect(csv[1]?.at(-1)).toBe('0:30/0:45')
   })
 
   it('clears the fixed-rule flag when the limits raise no hint, and keeps it without hints data', () => {
@@ -245,7 +196,7 @@ describe('withConfiguredShortBreaks (AUT-3010)', () => {
 
 describe('sortDaysForReview (AUT-3017)', () => {
   it('WHEN a month has incomplete days THEN they come first, each group by date', () => {
-    const day = (date: string, incomplete: boolean) => ({ day: date, incomplete, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, shifts: [], running: false, breakMissing: false })
+    const day = (date: string, incomplete: boolean) => ({ day: date, booked: true, incomplete, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, shifts: [], running: false, breakMissing: false, absences: [], holidayName: null, expectedWork: false })
     const sorted = sortDaysForReview([day('2026-08-01', false), day('2026-08-03', true), day('2026-08-02', true)])
     expect(sorted.map((entry) => entry.day)).toEqual(['2026-08-02', '2026-08-03', '2026-08-01'])
   })
