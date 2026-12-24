@@ -27,7 +27,7 @@ type AutoClosedReviewPanelProps = {
   today: string
   timezone: string
   employeeNames: ReadonlyMap<string, string>
-  onReview: (employeeId: string, day: string) => void
+  onReview: (employeeId: string, day: string, eventId: string) => void
 }
 
 /** "Stimmt so" on the page and in Cmd+K run the same registry action. */
@@ -79,7 +79,7 @@ export function AutoClosedReviewPanel({ today, timezone, employeeNames, onReview
             <li key={event.id} className='flex flex-wrap items-center justify-between gap-2'>
               <span>{summary}</span>
               <span className='flex gap-2'>
-                <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onReview(event.employeeId, day)}>
+                <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onReview(event.employeeId, day, event.id)}>
                   {t('clock.review.open')}
                 </Button>
                 <RegistryActionByIdButton

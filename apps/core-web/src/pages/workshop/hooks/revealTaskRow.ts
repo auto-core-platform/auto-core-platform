@@ -11,3 +11,14 @@ export function revealTaskRow(taskId: string): void {
     }),
   )
 }
+
+/** AUT-4400: the same for one line of an expanded task, opened from the extra-work dialog. */
+export function revealLineRow(lineId: string): void {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(`[data-line-item-id="${CSS.escape(lineId)}"]`)
+      row?.scrollIntoView({ block: 'center' })
+      row?.focus({ preventScroll: true })
+    }),
+  )
+}

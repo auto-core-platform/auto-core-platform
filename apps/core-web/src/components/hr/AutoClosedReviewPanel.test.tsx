@@ -119,7 +119,7 @@ describe('AutoClosedReviewPanel', () => {
     expect(screen.getByText('Schichten zum Prüfen (1)')).toBeInTheDocument()
     expect(screen.getByText(/Sabine · 2026-12-04 · 23:59 · Automatisch beendet$/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: deHr.clock.review.open }))
-    expect(onReview).toHaveBeenCalledWith('emp-1', '2026-12-04')
+    expect(onReview).toHaveBeenCalledWith('emp-1', '2026-12-04', 'a')
   })
 
   it('AUT-3011: lists a self-ended long shift once, as long shift', () => {
