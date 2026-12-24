@@ -39,7 +39,7 @@ export function paymentJournalColumns(t: TFunction<'finance'>): Column[] {
     )),
     column('invoice', 'title', (row) => (
       <Link
-        className='font-medium underline-offset-2 hover:underline'
+        className='inline-flex items-center font-medium underline-offset-2 hover:underline max-sm:min-h-11'
         to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.invoiceId)}
       >
         {row.invoiceNumber ?? '–'}

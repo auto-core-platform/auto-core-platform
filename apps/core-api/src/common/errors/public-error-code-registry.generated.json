@@ -1445,6 +1445,18 @@
       "public": false,
       "params": []
     },
+    "E_INVOICE_PROFILE_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_REVIEW_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "E_RECEIPT_NOT_FOUND": {
       "public": false,
       "params": []
@@ -5637,6 +5649,10 @@
       "params": []
     },
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
       "public": true,
       "params": []
     },

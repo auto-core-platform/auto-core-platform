@@ -5,6 +5,7 @@ import { APP_ROUTE_PATHS, INVENTORY_ITEM_ALIAS_PATH, MECHANIC_ROUTE_PATHS } from
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 import { PageLoader } from '@/components/ui/PageLoader'
 import * as Lazy from './lazy-app-pages'
+import { HrIndexRedirect } from '@/pages/hr/HrIndexRedirect'
 import { AnimatedRouteTreeShell } from './AnimatedRouteTreeShell'
 import { LazyNamespaceLayout } from '@/features/i18n/LazyNamespaceLayout'
 import { WorkshopNamespaceLayout } from '@/features/workshop/WorkshopNamespaceLayout'
@@ -211,7 +212,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.settingsLegalEntitySection} element={<Lazy.SettingsPage />} />
               </Route>
               <Route path={APP_ROUTE_PATHS.hr} element={<Lazy.HrLayout />}>
-                <Route index element={<Navigate to="employees" replace />} />
+                <Route index element={<HrIndexRedirect />} />
                 <Route path="employees" element={<RequirePermission anyOf={['employee.read']}><Lazy.HrEmployeesPage /></RequirePermission>} />
                 <Route path="clock" element={<Lazy.HrClockPage />} />
                 <Route path="leave" element={<Lazy.HrLeavePage />} />

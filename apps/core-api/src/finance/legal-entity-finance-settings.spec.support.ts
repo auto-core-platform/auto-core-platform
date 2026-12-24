@@ -267,10 +267,21 @@ export const OPEN_ENTITY_SETTINGS = {
   lock_date: null,
 };
 
+/** Seller without any e-invoicing record: the issuance gate lets the document through. */
+export const UNRESTRICTED_SELLER = {
+  id: 'le-1',
+  country_iso: 'AT',
+  eInvoiceSetting: null,
+  eInvoiceApprovals: [],
+  eInvoiceRecipients: [],
+};
+
 /** Table mocks `generateInvoiceNumber` needs on a hand-written transaction client mock. */
 export function invoiceNumberTableMocks() {
   return {
-    legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue(UNRESTRICTED_SELLER),
+    },
     legalEntityFinanceSettings: {
       findFirst: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
       update: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
