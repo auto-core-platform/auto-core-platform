@@ -2,18 +2,27 @@ import { useSyncExternalStore } from 'react'
 
 import type { PaletteContextActionSection } from '@/components/global-search/global-search-context-actions'
 
-// One slot: the single list with `bulkActions` on screen owns it. Two such lists mounted at once would overwrite each other.
-let section: PaletteContextActionSection | null = null
+// One section per key. The list with `bulkActions` on screen owns the default key; a page that mounts a second
+// publisher gives each its own key, so they do not overwrite each other (AUT-4079).
+const byKey = new Map<string, PaletteContextActionSection>()
+let sections: PaletteContextActionSection[] = []
 const listeners = new Set<() => void>()
 
 /** The registry actions for the rows selected in the list on screen, for Cmd+K (ADR-0036: palette and buttons share one registry). */
-export function publishSelectionPaletteSection(next: PaletteContextActionSection | null): void {
-  section = next
+export function publishSelectionPaletteSection(next: PaletteContextActionSection | null, key = 'list'): void {
+  if (next) byKey.set(key, next)
+  else byKey.delete(key)
+  sections = [...byKey.values()]
   for (const listener of listeners) listener()
 }
 
+/** The first published section; for lists with a single publisher. */
 export function getSelectionPaletteSection(): PaletteContextActionSection | null {
-  return section
+  return sections[0] ?? null
+}
+
+export function getSelectionPaletteSections(): PaletteContextActionSection[] {
+  return sections
 }
 
 function subscribe(listener: () => void): () => void {
@@ -23,6 +32,6 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-export function useSelectionPaletteSection(): PaletteContextActionSection | null {
-  return useSyncExternalStore(subscribe, getSelectionPaletteSection, getSelectionPaletteSection)
+export function useSelectionPaletteSections(): PaletteContextActionSection[] {
+  return useSyncExternalStore(subscribe, getSelectionPaletteSections, getSelectionPaletteSections)
 }

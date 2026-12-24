@@ -70,23 +70,35 @@ function estimate(overrun: boolean) {
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-function orderWith(status: 'IN_PROGRESS' | 'COMPLETED') {
+/** AUT-4400: an extra part that left the shelf already. */
+const ISSUED_LINE = {
+  id: 'line-issued',
+  type: 'PART',
+  itemNo: 'BP-1',
+  description: 'Bremsbelagsatz vorne',
+  qty: 1,
+  unitPrice: 240,
+  catalogItemId: 'cat-1',
+  consumedQty: 1,
+}
+
+function orderWith(status: 'IN_PROGRESS' | 'COMPLETED', lineItems: unknown[] = []) {
   return createMockWorkshopOrder({
     id: ORDER_ID,
     order_number: 'WO-2026-3871',
     status,
     tasks: [
-      { id: 'TASK-1', title: 'Inspektion', done: false, status: 'IN_PROGRESS', lineItems: [], mechanicNotes: '' },
+      { id: 'TASK-1', title: 'Inspektion', done: false, status: 'IN_PROGRESS', lineItems, mechanicNotes: '' },
     ] as never,
   })
 }
 
 /** Server that refuses completion and the draft until one of the two ways was saved. */
-async function mockGate(page: Page, status: 'IN_PROGRESS' | 'COMPLETED', options: { failResolution?: boolean } = {}) {
+async function mockGate(page: Page, status: 'IN_PROGRESS' | 'COMPLETED', options: { failResolution?: boolean; issuedPart?: boolean } = {}) {
   const resolutions: Array<Record<string, unknown>> = []
   const taskBodies: Array<Record<string, unknown>> = []
   const drafts: Array<Record<string, unknown>> = []
-  const order = orderWith(status)
+  const order = orderWith(status, options.issuedPart ? [ISSUED_LINE] : [])
   await page.route(AutoCorePage.apiRouteMatcher(ORDER_API), (route) => route.fulfill(json(order)))
   await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_API}/estimates`), (route) => route.fulfill(json({ data: [estimate(true)] })))
   await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_API}/communications`), (route) => route.fulfill(json({ data: [] })))
@@ -101,6 +113,11 @@ async function mockGate(page: Page, status: 'IN_PROGRESS' | 'COMPLETED', options
     )
   })
   await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_API}/extra-work-resolution`), async (route) => {
+    if (route.request().method() === 'GET') {
+      const line = { line_id: ISSUED_LINE.id, task_id: 'TASK-1', description: ISSUED_LINE.description, movable: true }
+      await route.fulfill(json({ split_invoicing_enabled: true, goodwill_payer_configured: true, issued_lines: options.issuedPart ? [line] : [] }))
+      return
+    }
     if (options.failResolution) {
       await route.fulfill(json({ statusCode: 409, code: 'WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE', message: 'no' }, 409))
       return
@@ -171,6 +188,34 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('WHEN an extra part is issued THEN the dialog offers goodwill or internal cost and links to the line (de, 375px)', async ({ page }, testInfo) => {
+    const copy = COPY.de.extraWork
+    const server = await mockGate(page, 'IN_PROGRESS', { issuedPart: true })
+    const problems = watchConsole(page)
+    await openOrder(page, 'de', 375)
+    await finishLastTask(page, 'de')
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('radio', { name: 'Intern' })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: 'Kulanz' })).toBeVisible()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(copy.issued.reasonMissing)
+    await expectNoPageScroll(page)
+    const link = dialog.getByRole('link', { name: /Entnahme zurücknehmen/ })
+    await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await shot(page, testInfo, 'aut-4400-issued-part-dialog-de-375')
+
+    await link.click()
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const row = page.locator(`[data-line-item-id="${ISSUED_LINE.id}"]`)
+    await expect(row).toBeFocused()
+    await expect(row).toBeInViewport()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    await shot(page, testInfo, 'aut-4400-issued-line-revealed-de-375')
+    expect(server.resolutions).toEqual([])
+    expect(problems).toEqual([])
+  })
 
   test('WHEN the customer agreed THEN name, date, time, channel and amount are required and sent (de, 375px)', async ({ page }, testInfo) => {
     const copy = COPY.de.extraWork

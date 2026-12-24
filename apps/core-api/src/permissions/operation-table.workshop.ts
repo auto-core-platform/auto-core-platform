@@ -221,6 +221,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.confirmPickBoxReturned': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.releaseOrderedPickLine': op(
     'workshop.parts.pick',
     BACK_OFFICE,
@@ -436,6 +442,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopEstimateController.recordOverrunNotice': op(
+    'workshop.overrun.notify',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopEstimateController.findIssuedExtraWork': op(
     'workshop.overrun.notify',
     BACK_OFFICE,
     'site',
@@ -723,6 +735,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'LoanerBookingsController.correctReturn': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerVehiclesController.lastReturn': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'LoanerBookingsController.returnCostPreview': op(
     'loaner.booking.return',
     BACK_OFFICE,
@@ -925,6 +949,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'TyreStorageController.checkIn': op(
     'tyre.set.check_in',
     BACK_OFFICE_TECH,
+    'site',
+    ['business_state'],
+  ),
+  // Desk-only like the other keys on `tyre.set.update`: technicians hold check-in (AUT-4182).
+  'TyreStorageController.billStorageFee': op(
+    'tyre.set.update',
+    BACK_OFFICE,
     'site',
     ['business_state'],
   ),

@@ -13,6 +13,7 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 
 - `GET/POST/PATCH/DELETE /api/tyre-sets`
 - `POST /api/tyre-sets/:id/check-in|check-out|move`
+- `POST /api/tyre-sets/:id/storage-fee` bills the current season's fee for a stored set onto an open order. At most one valid fee per set and season; removing its line or cancelling its order reopens it.
 - `POST /api/tyre-sets/swap` (Räderwechsel on a work order: check-out of the stored set and check-in or create of the removed one in one transaction, both or nothing; `Idempotency-Key` makes a repeat safe)
 - `POST /api/tyre-sets/:id/inspect` (condition record without changing status/location)
 - `GET /api/tyre-sets/due-for-swap` and `GET /api/tyre-sets/due-for-swap/export` (CSV, no messaging)
@@ -27,6 +28,7 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 - **Reifenlager** list (`/workshop/tyre-storage`) with filters, due toggle, CSV export, tablet-friendly actions.
 - Vehicle and workshop order detail show linked sets (read-only chips).
 - Printable storage tag from set detail (browser print stylesheet).
+- **Gebühr verrechnen** on the set page and in the **Gebühr offen** list.
 
 ## autoscan daily picking
 
@@ -34,4 +36,4 @@ An explicitly assigned outgoing set on a booked wheel-change or tyre pickup orde
 
 ## Non-goals
 
-Storage fees, TPMS/legal profile checks, automated email/SMS, parts catalog sales.
+TPMS/legal profile checks, automated email/SMS, parts catalog sales.

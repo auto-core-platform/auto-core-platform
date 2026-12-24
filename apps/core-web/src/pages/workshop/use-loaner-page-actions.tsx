@@ -57,6 +57,14 @@ function collectKnownBookings(...lists: Array<LoanerBookingListResponse | undefi
   return lists.flatMap((list) => list?.data ?? [])
 }
 
+/** Add and book stay on the page; the correction sits on the vehicle's card, apart from the loan's "return". */
+const FLEET_ROW_HIDDEN_ACTION_IDS: (string | undefined)[] = [
+  ENTITY_ACTION_IDS.loanerVehicleAdd,
+  ENTITY_ACTION_IDS.loanerVehicleBook,
+  ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
+  ENTITY_ACTION_IDS.loanerVehicleWhoHad,
+]
+
 type UseLoanerPageActionsOptions = {
   /** All bookings and the overdue ones, to find a booking by id. */
   bookingsData: LoanerBookingListResponse | undefined
@@ -160,15 +168,10 @@ export function useLoanerPageActions({
   }
 
   return {
-    /** The "..." and right-click menu of one fleet row (manage actions only; add and book stay on the page). */
+    /** The "..." and right-click menu of one fleet row (manage actions only). */
     getFleetRowActions: <TRow extends Pick<LoanerVehicle, 'id' | 'displayName' | 'status' | 'active'>>(row: TRow) =>
       toDataTableContextActions(fleetActions, access, { vehicle: toFleetRef(row) }, runContext)
-        .filter(
-          (action) =>
-            action.id !== ENTITY_ACTION_IDS.loanerVehicleAdd &&
-            action.id !== ENTITY_ACTION_IDS.loanerVehicleBook &&
-            action.id !== ENTITY_ACTION_IDS.loanerVehicleWhoHad,
-        )
+        .filter((action) => !FLEET_ROW_HIDDEN_ACTION_IDS.includes(action.id))
         .map((action) => ({ ...action, onClick: () => action.onClick({ vehicle: toFleetRef(row) }) })),
     /** Return and extend of the vehicle's loan in progress, in its row menu: a car out is never without a way back. */
     getLoanRowActions: (vehicleId: string) => loanRowActions(vehicleId),

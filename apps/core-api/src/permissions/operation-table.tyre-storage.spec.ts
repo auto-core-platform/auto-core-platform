@@ -80,6 +80,7 @@ describe('tyre storage floor work (AUT-4182)', () => {
 
   it.each([
     'TyreStorageController.dispose',
+    'TyreStorageController.billStorageFee',
     'TyreStorageController.remove',
     'TyreStorageController.create',
     'TyreStorageController.update',

@@ -273,7 +273,13 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
     );
 
     it('findOne keeps the storage fee season for the desk only (AUT-4182)', async () => {
-      const stored = { ...row(), storage_fee_period: '2030-W' };
+      const stored = {
+        ...row(),
+        storage_fee_period: '2030-W',
+        storage_fee_line: {
+          workshop_task: { workshop_order: { status: 'IN_PROGRESS' } },
+        },
+      };
       const desk = await build('SALES', undefined, [stored], stored).findOne(
         'set-1',
       );

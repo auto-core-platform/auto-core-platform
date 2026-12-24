@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next'
-import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Ruler, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Receipt, Ruler, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 
 import type { TyreSet } from '@/api/tyre-storage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
+  canBillTyreStorageFee,
   canCreateTyreSet,
   canPrintTyreSetTag,
   canRecordTyreMeasurement,
@@ -125,6 +126,27 @@ export function createTyreSetDetailActions(
       },
     },
   ]
+}
+
+export type TyreSetBillFeeContext = { billFee: (tyreSet: TyreSet) => void }
+
+/** AUT-4159: offered for a stored set whose fee is open in the current season (a configured fee gives the season). */
+export function createTyreSetBillFeeAction(
+  t: TFunction<'inventory'>,
+  currentPeriod: string | null | undefined,
+): EntityActionDefinition<TyreSet, TyreSetBillFeeContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetBillStorageFee,
+    kind: 'dialog',
+    label: t('tyreStorage.fee.bill'),
+    icon: Receipt,
+    isAllowed: canBillTyreStorageFee,
+    isEnabled: (record) =>
+      Boolean(currentPeriod) && record.status === 'IN_STORAGE' && record.storageFeePeriod !== currentPeriod,
+    run: (record, context) => {
+      context.billFee(record)
+    },
+  }
 }
 
 export type TyreStorageListActionContext = {

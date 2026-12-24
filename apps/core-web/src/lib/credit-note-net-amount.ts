@@ -32,7 +32,7 @@ export function resolveNetAmount(value: string): number | null {
   return parsed === null || parsed <= 0 ? null : roundCents(parsed)
 }
 
-export function validateNetAmount(line: AmountCreditLine): AmountValidation | null {
+export function validateNetAmount(line: Pick<AmountCreditLine, 'value' | 'remainingNet'>): AmountValidation | null {
   const net = resolveNetAmount(line.value)
   if (net === null || net <= 0) return { key: 'creditNotes.validation.invalidAmount' }
   if (net > Number(line.remainingNet)) {
