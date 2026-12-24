@@ -9738,12 +9738,39 @@
         "operationId": "LegacyOpenItemController_list",
         "parameters": [
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9794,6 +9821,20 @@
               "maxLength": 100,
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
+            }
           }
         ],
         "responses": {
@@ -9827,12 +9868,39 @@
             }
           },
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9861,6 +9929,20 @@
             "schema": {
               "maxLength": 100,
               "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
             }
           }
         ],
@@ -10499,7 +10581,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10512,6 +10594,16 @@
             "description": "AUT-2922: only transactions of this receiving account.",
             "schema": {
               "maxLength": 42,
+              "type": "string"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -10618,7 +10710,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10653,6 +10745,16 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/BankTransactionStatus"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -25567,6 +25669,37 @@
           }
         },
         "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/confirm-review": {
+      "post": {
+        "operationId": "HrController_confirmAttendanceReview",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -50481,6 +50614,10 @@
           "overdue": {
             "type": "boolean"
           },
+          "days_overdue": {
+            "type": "number",
+            "description": "Days past due; 0 when not overdue"
+          },
           "next_due_date": {
             "type": "string",
             "nullable": true
@@ -50510,6 +50647,7 @@
           "original_amount",
           "remaining_amount",
           "overdue",
+          "days_overdue",
           "next_due_date",
           "instalments",
           "overdue_instalment_count",
@@ -50563,6 +50701,46 @@
           "by_customer"
         ]
       },
+      "LegacyOpenItemAgeGroupDto": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "DAYS_1_30",
+              "DAYS_31_60",
+              "DAYS_61_90",
+              "DAYS_91_PLUS"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Past due part; future instalments excluded"
+          }
+        },
+        "required": [
+          "bucket",
+          "count",
+          "overdue_amount"
+        ]
+      },
+      "LegacyOpenItemAgingDto": {
+        "type": "object",
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemAgeGroupDto"
+            }
+          }
+        },
+        "required": [
+          "buckets"
+        ]
+      },
       "LegacyOpenItemListResponseDto": {
         "type": "object",
         "properties": {
@@ -50594,6 +50772,9 @@
           },
           "totals": {
             "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
           }
         },
         "required": [
@@ -50603,7 +50784,8 @@
           "total",
           "customers",
           "items",
-          "totals"
+          "totals",
+          "aging"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {
@@ -81108,6 +81290,21 @@
             "nullable": true,
             "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
           },
+          "bankTransactionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bank transaction of this payment, for the deep link."
+          },
+          "bankTransactionStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "UNMATCHED",
+              "MATCHED",
+              "IGNORED"
+            ],
+            "description": "Current status of that transaction (the list tab it is in)."
+          },
           "manual": {
             "type": "boolean",
             "description": "True for a transfer recorded by hand without a statement."
@@ -81130,6 +81327,8 @@
           "currency",
           "bookingDate",
           "reference",
+          "bankTransactionId",
+          "bankTransactionStatus",
           "manual",
           "reversalReason"
         ]
