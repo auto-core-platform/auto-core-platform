@@ -21296,8 +21296,8 @@ export interface components {
             standardAw: number;
             /** @description Hourly rate (> 0) */
             hourlyRate: number;
-            /** @description Internal cost per operation (overrides category default for cost tracking) */
-            internalCost?: number;
+            /** @description Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
+            internalCost?: number | null;
             /**
              * Format: uuid
              * @description Category ID
@@ -21344,8 +21344,8 @@ export interface components {
             standardAw?: number;
             /** @description Hourly rate (> 0) */
             hourlyRate?: number;
-            /** @description Internal cost per operation (overrides category default for cost tracking) */
-            internalCost?: number;
+            /** @description Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
+            internalCost?: number | null;
             /**
              * Format: uuid
              * @description Category ID
@@ -21365,6 +21365,9 @@ export interface components {
             isActive: boolean;
         };
         LaborCategoryChildDto: {
+            default_hourly_rate?: Record<string, never> | null;
+            /** @description Omitted without vehicle_stock.cost.read */
+            default_internal_cost_rate?: number | null;
             /** Format: uuid */
             id: string;
             name: string;
@@ -21372,7 +21375,6 @@ export interface components {
             sort_order?: Record<string, never> | null;
             /** Format: uuid */
             parent_id: Record<string, never> | null;
-            default_hourly_rate?: Record<string, never> | null;
             is_active: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -21380,6 +21382,9 @@ export interface components {
             updatedAt: string;
         };
         LaborCategoryResponseDto: {
+            default_hourly_rate?: Record<string, never> | null;
+            /** @description Omitted without vehicle_stock.cost.read */
+            default_internal_cost_rate?: number | null;
             /** Format: uuid */
             id: string;
             name: string;
@@ -21387,7 +21392,6 @@ export interface components {
             sort_order?: Record<string, never> | null;
             /** Format: uuid */
             parent_id?: Record<string, never> | null;
-            default_hourly_rate?: Record<string, never> | null;
             is_active: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -21418,6 +21422,8 @@ export interface components {
             parent_id?: string | null;
             /** @description Default hourly rate for operations in this category */
             default_hourly_rate?: number | null;
+            /** @description Internal cost rate per hour; needs vehicle_stock.cost.read to set */
+            default_internal_cost_rate?: number | null;
             /** @description Whether the category is active */
             is_active?: boolean;
         };
@@ -21435,6 +21441,8 @@ export interface components {
             parent_id?: string | null;
             /** @description Default hourly rate for operations in this category */
             default_hourly_rate?: number | null;
+            /** @description Internal cost rate per hour; needs vehicle_stock.cost.read to set */
+            default_internal_cost_rate?: number | null;
             /** @description Whether the category is active */
             is_active?: boolean;
         };
