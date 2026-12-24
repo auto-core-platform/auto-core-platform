@@ -18581,6 +18581,8 @@ export interface components {
             status?: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /** @description AUT-4204: billing round of this invoice; the order field of the same name is the current round. */
+            billing_round?: number;
             /**
              * Format: date-time
              * @description AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again.
@@ -21057,6 +21059,11 @@ export interface components {
             /** @example 2026-10-10 */
             decisionDate: string | null;
             decisionNote: string | null;
+            /**
+             * @description The OEM decision; stays set after the claim is closed
+             * @enum {string|null}
+             */
+            decisionOutcome: "APPROVED" | "REJECTED" | null;
             /** Format: date-time */
             submittedAt: string | null;
             /** Format: date-time */

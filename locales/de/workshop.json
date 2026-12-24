@@ -1262,6 +1262,27 @@
       "closeTitle": "Diesen Antrag schließen?",
       "closeDescription": "Ein geschlossener Antrag kann nur gelesen werden. Legen Sie für weitere Ansprüche einen neuen Antrag an.",
       "cancel": "Abbrechen"
+    },
+    "billing": {
+      "approvedTitle": "Kostenträger anpassen",
+      "rejectedTitle": "Abgelehnt: Wer zahlt?",
+      "pays": "zahlt: {{payer}}",
+      "alsoMoves": "Nicht beantragt, wechselt mit: {{amount}}",
+      "matches": "Kostenträger passt zum Antrag.",
+      "switchTo": "Auf {{payer}} umstellen",
+      "splitOff": "Getrennte Abrechnung ist aus: Der Kunde zahlt.",
+      "billed": "Schon abgerechnet, nicht mehr änderbar.",
+      "switched": "Zahlt jetzt: {{payer}}",
+      "payerInvoiced": "{{payer}}: Rechnung schon ausgestellt.",
+      "ownBearer": "Position mit eigenem Kostenträger, nicht umstellbar.",
+      "switchFailed": "Kostenträger konnte nicht geändert werden",
+      "warningTitle": "Antrag und Kostenträger prüfen",
+      "issueOpen": "Antrag offen, zahlt: {{payer}}",
+      "issueApproved": "Genehmigt, aber zahlt: {{payer}}",
+      "issueRejected": "Abgelehnt, aber zahlt: {{payer}}",
+      "review": "Antrag prüfen",
+      "checkFailed": "Garantieanträge nicht geprüft",
+      "retry": "Erneut prüfen"
     }
   },
   "orderHeader": {
@@ -3486,6 +3507,10 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "warrantyPayCustomer": "Antrag: Kunde zahlt",
+    "warrantyPayWarranty": "Antrag: auf Garantie umstellen",
+    "warrantyPayGoodwill": "Antrag: auf Kulanz umstellen",
+    "warrantyPayInternal": "Antrag: intern verrechnen",
     "loanerCorrectReturn": "Rückgabe korrigieren",
     "loanerWhoHad": "Wer hatte den Wagen?",
     "loanerHistoryPrint": "Antwort drucken",
