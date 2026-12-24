@@ -277,27 +277,28 @@ function CreditDateField({
 function CorrectionTypeField({
   mode,
   onChange,
-  locked,
+  marginScheme,
 }: {
   mode: DialogMode
   onChange: (mode: DialogMode) => void
-  locked: boolean
+  /** Differenzbesteuerung: full credit or gross price reduction; quantities cannot be split (AUT-2947). */
+  marginScheme: boolean
 }) {
   const { t } = useTranslation('finance')
   return (
     <div className="space-y-2">
       <Label>{t('creditNotes.createDialog.correctionType')}</Label>
-      <Select value={mode} onValueChange={(value: DialogMode) => onChange(value)} disabled={locked}>
+      <Select value={mode} onValueChange={(value: DialogMode) => onChange(value)}>
         <SelectTrigger>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="FULL">{t('creditNotes.createDialog.modeFull')}</SelectItem>
-          <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>
+          {marginScheme ? null : <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>}
           <SelectItem value="AMOUNT">{t('creditNotes.createDialog.modeAmount')}</SelectItem>
         </SelectContent>
       </Select>
-      {locked && <p className="text-xs text-muted-foreground">{t('creditNotes.createDialog.marginSchemeHint')}</p>}
+      {marginScheme && <p className="text-xs text-muted-foreground">{t('creditNotes.createDialog.marginSchemeHint')}</p>}
     </div>
   )
 }
@@ -456,7 +457,7 @@ export function CreateCreditNoteDialog({
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
-  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, invoice.items)
+  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, invoice.items, isMarginScheme)
   const isAmountMode = mode === 'AMOUNT'
   const guard = useSubmitGuard(
     open,
@@ -495,7 +496,7 @@ export function CreateCreditNoteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl" fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>{t('creditNotes.createDialog.title')}</DialogTitle>
           <div className="flex items-center gap-2">
@@ -525,7 +526,7 @@ export function CreateCreditNoteDialog({
             <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={credit.date !== ''} onChange={setReason} />
           </div>
 
-          <CorrectionTypeField mode={mode} onChange={setMode} locked={isMarginScheme} />
+          <CorrectionTypeField mode={mode} onChange={setMode} marginScheme={isMarginScheme} />
 
           {mode === 'PARTIAL' ? (
             <CreateCreditNotePartialLinesTable
@@ -537,16 +538,22 @@ export function CreateCreditNoteDialog({
           ) : null}
           {isAmountMode ? (
             <>
-              <CreateCreditNoteDiscountField total={amount.total} />
+              {/* The server spreads no total discount on a margin-scheme invoice. */}
+              {isMarginScheme ? null : <CreateCreditNoteDiscountField total={amount.total} />}
               <CreateCreditNoteAmountLinesTable
                 isCreditContextLoading={isCreditContextLoading}
                 lines={amount.lines}
+                gross={isMarginScheme}
                 errors={amount.errors}
                 onLineChange={amount.editLine}
               />
             </>
           ) : null}
           <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
+        </div>
+
+        {/* Pinned below the scrolling body, so the sum stays in view (AUT-2953). */}
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
           <CreditPreview
             invoice={invoice}
             mode={mode}
@@ -555,16 +562,15 @@ export function CreateCreditNoteDialog({
             partialLineErrors={partialLineErrors}
             amountGross={amount.previewGross}
           />
-        </div>
-
-        <CreateDraftFooter
-          pending={createMutation.isPending}
-          invalid={credit.invalid}
-          creditContext={creditContext}
-          discountReason={amount.blockReason}
-          onCancel={() => onOpenChange(false)}
-          onCreate={guardDateSave(handleCreate)}
-        />
+          <CreateDraftFooter
+            pending={createMutation.isPending}
+            invalid={credit.invalid}
+            creditContext={creditContext}
+            discountReason={amount.blockReason}
+            onCancel={() => onOpenChange(false)}
+            onCreate={guardDateSave(handleCreate)}
+          />
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

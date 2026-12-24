@@ -5,16 +5,14 @@ import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
 import { formatQuantityInput } from '@/lib/format'
 import { isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
 import { isBeforeDateInput } from '@/lib/date-utils'
-import { toApiDecimalString } from '@/lib/decimal-input'
+import {
+  formatAmountInput,
+  toApiDraftLine,
+  validateDraftLine,
+  type DraftLineError,
+  type DraftLineState,
+} from '@/lib/credit-note-draft-lines'
 import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
-import { validateCreditQuantity, type CreditQuantityValidation } from '@/lib/credit-note-quantity'
-
-export type DraftLineState = {
-  originalItemId: string
-  quantity: string
-  /** Set on amount credits (price reduction): the line has no quantity to edit. */
-  netAmount?: string
-}
 
 type DraftSnapshot = { date: string; reason: string; lines: DraftLineState[]; version: number }
 
@@ -108,11 +106,14 @@ export function useCreditNoteDraft({
     setVersion(current.version)
     versionRef.current = current.version
     setLines(
-      current.items.map((item) => ({
-        originalItemId: item.originalInvoiceItemId,
-        quantity: formatQuantityInput(item.quantity),
-        netAmount: readCreditAmountNet(item.snapshot),
-      })),
+      current.items.map((item) => {
+        const net = readCreditAmountNet(item.snapshot)
+        return {
+          originalItemId: item.originalInvoiceItemId,
+          quantity: formatQuantityInput(item.quantity),
+          netAmount: net === undefined ? undefined : formatAmountInput(net),
+        }
+      }),
     )
     lastSavedRef.current = null
   }, [creditNoteId, creditNoteStatus])
@@ -123,13 +124,9 @@ export function useCreditNoteDraft({
   )
 
   const lineValidationErrors = React.useMemo(() => {
-    const errors = new Map<string, CreditQuantityValidation>()
+    const errors = new Map<string, DraftLineError>()
     for (const line of lines) {
-      if (line.netAmount) continue
-      const error = validateCreditQuantity(
-        line.quantity,
-        remainingByItemId.get(line.originalItemId)?.remainingQuantity,
-      )
+      const error = validateDraftLine(line, remainingByItemId.get(line.originalItemId))
       if (error) errors.set(line.originalItemId, error)
     }
     return errors
@@ -146,11 +143,7 @@ export function useCreditNoteDraft({
           expectedVersion: versionRef.current,
           date: snapshot.date,
           reason: snapshot.reason,
-          lines: snapshot.lines.map((line) =>
-            line.netAmount
-              ? { originalItemId: line.originalItemId, netAmount: line.netAmount }
-              : { originalItemId: line.originalItemId, quantity: toApiDecimalString(line.quantity) },
-          ),
+          lines: snapshot.lines.map(toApiDraftLine),
         },
         signal,
       })
@@ -174,22 +167,31 @@ export function useCreditNoteDraft({
     [saveDraft],
   )
 
-  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, markInvalid } = useDebouncedAutoSave({
-    enabled: canEditDraft,
-    save: persistDraft,
-    shouldSave: (snapshot) =>
+  const isSaveable = React.useCallback(
+    (snapshot: DraftSnapshot) =>
       Boolean(snapshot.reason.trim()) &&
       !isBeforeDateInput(snapshot.date, minDate) &&
       snapshot.lines.length > 0 &&
-      snapshot.lines.every(
-        (line) =>
-          Boolean(line.netAmount) ||
-          validateCreditQuantity(line.quantity, remainingByItemId.get(line.originalItemId)?.remainingQuantity) ===
-          null,
-      ),
+      snapshot.lines.every((line) => validateDraftLine(line, remainingByItemId.get(line.originalItemId)) === null),
+    [minDate, remainingByItemId],
+  )
+
+  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, markInvalid } = useDebouncedAutoSave({
+    enabled: canEditDraft,
+    save: persistDraft,
+    shouldSave: isSaveable,
   })
 
-  const held = useHeldWhileDateInvalid(creditNoteId, triggerAutoSave, markInvalid)
+  // Says "not saved" and warns on leave, instead of keeping an earlier "saved" (AUT-2951).
+  const triggerIfSaveable = React.useCallback(
+    async (snapshot: DraftSnapshot) => {
+      if (isSaveable(snapshot)) await triggerAutoSave(snapshot)
+      else markInvalid()
+    },
+    [isSaveable, markInvalid, triggerAutoSave],
+  )
+
+  const held = useHeldWhileDateInvalid(creditNoteId, triggerIfSaveable, markInvalid)
   const triggerUnlessDateInvalid = held.trigger
 
   const queueAutoSave = React.useCallback(

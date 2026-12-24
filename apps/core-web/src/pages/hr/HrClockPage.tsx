@@ -18,6 +18,7 @@ import {
   type HrClockResponse,
   type HrMeResponse,
   useHrAttendance,
+  useHrAttendanceDayTotals,
   useHrAttendanceSummary,
   useHrEmployeeClock,
   useHrMe,
@@ -26,11 +27,14 @@ import {
   usePunchEmployeeClock,
 } from '@/api/hr'
 import { useEmployees } from '@/api/employees'
+import { canReadEmployees } from '@/features/actions/action-role-predicates'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
+import { AttendanceChangeNote, OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
+import { useHistoryReveal } from '@/components/hr/useHistoryReveal'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
@@ -101,14 +105,17 @@ function compareEvents(left: AttendanceEvent, right: AttendanceEvent): number {
 }
 
 function MissingEmployeeState({ t }: { t: TFunction<'hr'> }) {
+  const access = useAccess()
   return (
     <Alert>
       <AlertTitle>{t('clock.missingEmployee.title')}</AlertTitle>
       <AlertDescription className='flex flex-col items-start gap-2'>
         <span>{t('clock.missingEmployee.description')}</span>
-        <Link className='font-medium underline underline-offset-4' to='/hr/employees'>
-          {t('clock.missingEmployee.link')}
-        </Link>
+        {canReadEmployees(access) ? (
+          <Link className='font-medium underline underline-offset-4' to='/hr/employees'>
+            {t('clock.missingEmployee.link')}
+          </Link>
+        ) : null}
       </AlertDescription>
     </Alert>
   )
@@ -137,7 +144,7 @@ function TodayTimeline({ events, timezone, t }: { events: readonly AttendanceEve
   return (
     <ol className='space-y-3'>
       {orderedEvents.map((event) => (
-        <li key={event.id} className='flex items-center gap-4 rounded-md border bg-card px-4 py-3'>
+        <li key={event.id} className='flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-card px-4 py-3'>
           <time className='w-14 font-mono text-sm text-muted-foreground' dateTime={event.occurredAt}>
             {formatEventTime(event.occurredAt, timezone)}
           </time>
@@ -145,6 +152,7 @@ function TodayTimeline({ events, timezone, t }: { events: readonly AttendanceEve
             <StatusBadge status={event.type} label={formatAttendanceEventType(event.type)} />
           </span>
           <span className='text-sm text-muted-foreground'>{formatAttendanceSource(event.source)}</span>
+          <AttendanceChangeNote event={event} timezone={timezone} t={t} withReason />
         </li>
       ))}
     </ol>
@@ -161,7 +169,7 @@ type ManagerAttendanceSectionProps = {
   onSelectEmployee: (employeeId: string) => void
 }
 
-function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) {
+function EventNote({ row, timezone, t }: { row: AttendanceTableRow; timezone: string; t: TFunction<'hr'> }) {
   const { record } = row
   return (
     <span className='flex flex-col gap-1 text-muted-foreground'>
@@ -176,6 +184,7 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
           {t('clock.autoClosedReview')}
         </span>
       ) : null}
+      <AttendanceChangeNote event={record} timezone={timezone} t={t} />
     </span>
   )
 }
@@ -339,7 +348,7 @@ function AttendanceDetailSection({
         accessorKey: 'note',
         meta: { mobile: 'details' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.note')} />,
-        cell: ({ row }) => <EventNote row={row.original} t={t} />,
+        cell: ({ row }) => <EventNote row={row.original} timezone={timezone} t={t} />,
       },
       {
         id: 'actions',
@@ -347,7 +356,7 @@ function AttendanceDetailSection({
         cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} />,
       },
     ],
-    [t, dayEvents, onAction],
+    [t, timezone, dayEvents, onAction],
   )
 
   return (
@@ -366,6 +375,13 @@ function AttendanceDetailSection({
       />
     </>
   )
+}
+
+/** The day list, the totals and the summary change the height around the history while they load. */
+function useDayLayoutLoading(day: string, employeeId: string): boolean {
+  const { isLoading: totalsLoading } = useHrAttendanceDayTotals(day, day)
+  const { isLoading: summaryLoading } = useHrAttendanceSummary(day, employeeId)
+  return totalsLoading || summaryLoading
 }
 
 function ManagerAttendanceSection({
@@ -388,6 +404,21 @@ function ManagerAttendanceSection({
     toast.error(getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed')))
   }, [attendanceError, t])
 
+  const dayLayoutLoading = useDayLayoutLoading(selectedDay, selectedEmployeeId)
+  const { headingRef, historyRef, reveal } = useHistoryReveal({
+    employeeId: selectedEmployeeId,
+    day: selectedDay,
+    ready: !isAttendanceLoading && !dayLayoutLoading,
+  })
+  const reviewEntry = (employeeId: string, day: string, eventId: string) => {
+    selectEmployeeAndDay(employeeId, day)
+    reveal({ employeeId, day, eventId })
+  }
+  const showHistory = (employeeId: string) => {
+    onSelectEmployee(employeeId)
+    reveal({ employeeId, day: selectedDay })
+  }
+
   const inactiveSuffix = t('clock.inactiveSuffix')
   const dayStaff = useMemo(
     () => buildDayStaff(employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix),
@@ -407,21 +438,13 @@ function ManagerAttendanceSection({
         today={today}
         timezone={timezone}
         employeeNames={employeeNames}
-        onReview={selectEmployeeAndDay}
+        onReview={reviewEntry}
       />
-
-      {employeeNames.get(selectedEmployeeId) ? (
-        <h3 className='text-base font-semibold' data-testid='attendance-employee-heading'>
-          {t('clock.attendanceOf', { name: employeeNames.get(selectedEmployeeId) })}
-        </h3>
-      ) : null}
 
       <div className='space-y-1'>
         <label htmlFor='attendance-day' className='text-sm font-medium'>{t('clock.attendanceDay')}</label>
         <DayStepper id='attendance-day' value={selectedDay} today={today} onChange={setSelectedDay} />
       </div>
-
-      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
 
       {attendanceError ? (
         <Alert variant='destructive'>
@@ -439,19 +462,29 @@ function ManagerAttendanceSection({
         isLoading={isAttendanceLoading}
         hasError={Boolean(attendanceError)}
         selectedEmployeeId={selectedEmployeeId}
-        onSelectEmployee={onSelectEmployee}
+        onSelectEmployee={showHistory}
       />
 
-      <AttendanceDetailSection
-        t={t}
-        employeeNames={employeeNames}
-        selectedEmployeeId={selectedEmployeeId}
-        selectedDay={selectedDay}
-        timezone={timezone}
-        dayEvents={selectedEmployeeEvents}
-        isLoading={isAttendanceLoading}
-        onAction={setEntryTarget}
-      />
+      {employeeNames.get(selectedEmployeeId) ? (
+        <h3 ref={headingRef} tabIndex={-1} className='scroll-mt-16 text-base font-semibold' data-testid='attendance-employee-heading'>
+          {t('clock.attendanceOf', { name: employeeNames.get(selectedEmployeeId) })}
+        </h3>
+      ) : null}
+
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+
+      <div ref={historyRef} className='space-y-4 [&_[data-review-target]]:scroll-mb-24 [&_[data-review-target]]:bg-primary/15'>
+        <AttendanceDetailSection
+          t={t}
+          employeeNames={employeeNames}
+          selectedEmployeeId={selectedEmployeeId}
+          selectedDay={selectedDay}
+          timezone={timezone}
+          dayEvents={selectedEmployeeEvents}
+          isLoading={isAttendanceLoading}
+          onAction={setEntryTarget}
+        />
+      </div>
 
       <AttendanceEntryDialog target={entryTarget} timezone={timezone} dayEvents={selectedEmployeeEvents} employeeNames={employeeNames} onRetarget={setEntryTarget} onClose={() => setEntryTarget(null)} />
     </section>
@@ -520,6 +553,7 @@ function useClockEmployeeOptions(me: HrMeResponse | undefined) {
   const { data: employeeResponse, isLoading: isEmployeesLoading, isError, error: employeesError } = useEmployees({
     includeInactive: true,
     fetchAll: true,
+    enabled: canReadEmployees(useAccess()),
   })
   const employees = employeeResponse?.data
   const employeeOptions = useMemo(() => buildEmployeeOptions(employees ?? [], me), [employees, me])
@@ -626,6 +660,7 @@ function useOwnClock(t: TFunction<'hr'>) {
     view: resolveClockView(canManageAttendance, isMissingEmployee, meQuery, clockQuery),
     loadError: meQuery.error ?? clockQuery.error,
     todayEvents: clockQuery.data?.todayEvents ?? [],
+    ownChanges: clockQuery.data?.ownChanges,
     todaySummary: clockQuery.data?.summary,
     hasOwnClock: Boolean(meQuery.data && clockQuery.data),
   }
@@ -739,28 +774,39 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
   if (view === 'missing') return null
   if (canManageAttendance) return <ManagerPunchControls t={t} selection={selection} punch={punch} />
 
-  return ownClock ? (
+  return ownClock ? <OwnPunchControls t={t} ownClock={ownClock} punch={punch} /> : null
+}
+
+/** Own punch bar; without the punch right (e.g. ACCOUNTING) the status shows and the buttons say why they are off. */
+function OwnPunchControls({ t, ownClock, punch }: { t: TFunction<'hr'>; ownClock: HrClockResponse; punch: ClockPunchHandlers }) {
+  const canPunch = can(useAccess(), 'hr.self.clock.punch')
+  return (
     <div className='max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11'>
       <AttendancePunchBar
         state={ownClock.state}
+        disabled={!canPunch}
         clockInBlockedByLeave={ownClock.leaveBlocksClockIn === true}
+        clockInBlockedReason={canPunch ? undefined : t('punchBar.noPunchPermission')}
         pending={punch.isSelfPunchPending}
         onPunch={punch.handleSelfPunch}
       />
     </div>
-  ) : null
+  )
 }
 
-function TodayTimelineSection({ events, summary, timezone, t }: { events: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
+function TodayTimelineSection({ events, changes, summary, timezone, t }: { events: readonly AttendanceEvent[]; changes?: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
   return (
-    <section className='space-y-3 rounded-lg border bg-card p-4' aria-labelledby='today-timeline-heading'>
-      <div>
-        <h2 id='today-timeline-heading' className='text-lg font-semibold'>{t('clock.todayTimeline')}</h2>
-        <p className='text-sm text-muted-foreground'>{t('clock.todayTimelineHint')}</p>
-      </div>
-      <AttendanceDaySummary summary={summary} timezone={timezone} t={t} />
-      <TodayTimeline events={events} timezone={timezone} t={t} />
-    </section>
+    <>
+      <section className='space-y-3 rounded-lg border bg-card p-4' aria-labelledby='today-timeline-heading'>
+        <div>
+          <h2 id='today-timeline-heading' className='text-lg font-semibold'>{t('clock.todayTimeline')}</h2>
+          <p className='text-sm text-muted-foreground'>{t('clock.todayTimelineHint')}</p>
+        </div>
+        <AttendanceDaySummary summary={summary} timezone={timezone} t={t} />
+        <TodayTimeline events={events} timezone={timezone} t={t} />
+      </section>
+      <OwnAttendanceChanges changes={changes} todayEvents={events} timezone={timezone} />
+    </>
   )
 }
 
@@ -769,6 +815,7 @@ type ClockPageContentProps = {
   hasOwnClock: boolean
   todayEvents: readonly AttendanceEvent[]
   todaySummary: HrClockResponse['summary'] | undefined
+  ownChanges?: readonly AttendanceEvent[]
   timezone: string
   isManager: boolean
   managerEmployeeId: string
@@ -802,6 +849,7 @@ function ClockPageContent({
   hasOwnClock,
   todayEvents,
   todaySummary,
+  ownChanges,
   timezone,
   isManager,
   managerEmployeeId,
@@ -815,7 +863,7 @@ function ClockPageContent({
 
   return (
     <>
-      {hasOwnClock && !isManager ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !isManager ? <TodayTimelineSection events={todayEvents} changes={ownChanges} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
       {isManager ? (
         <ManagerAttendanceView
@@ -891,6 +939,7 @@ export default function HrClockPage() {
         hasOwnClock={own.hasOwnClock}
         todayEvents={own.todayEvents}
         todaySummary={own.todaySummary}
+        ownChanges={own.ownChanges}
         timezone={resolveClockTimezone(selection.response, own.me)}
         isManager={own.canManageAttendance}
         managerEmployeeId={own.canManageAttendance ? selection.selectedEmployeeId : ''}

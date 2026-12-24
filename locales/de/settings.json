@@ -151,7 +151,11 @@
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
       "prefixPlaceholder": "RE-{YYYY}-",
-      "nextNumberTooHigh": "Höchstens 999999999."
+      "nextNumberTooHigh": "Höchstens 999999999.",
+      "creditNotePrefix": "Gutschrift-Nummernkreis",
+      "creditNotePrefixHintLabel": "Hinweis zum Gutschrift-Präfix",
+      "creditNotePrefixHint": "Eigenes Präfix je Firma. {YYYY} = laufendes Jahr; die Nummer zählt weiter.",
+      "creditNotePreview": "Nächste Gutschrift: {{number}}"
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -1208,6 +1212,7 @@
       "InventoryCount": "Inventur",
       "Invoice": "Rechnung",
       "InvoiceItem": "Rechnungsposition",
+      "CreditNote": "Gutschrift",
       "LaborCategory": "Arbeitskategorie",
       "LaborEntry": "Arbeitszeit",
       "LaborEntryCorrection": "Korrektur Arbeitszeit",
@@ -2134,6 +2139,14 @@
         "stockLabel": "Bestandskonto",
         "counterLabel": "Gegenkonto Bestandsveränderung"
       },
+      "fieldErrors": {
+        "digits": "Nur Ziffern, höchstens {{max}}.",
+        "range": "Ganze Zahl von {{min}} bis {{max}}.",
+        "rejected": "Nicht gespeichert: Wert prüfen.",
+        "chart": "Erlaubt: {{options}}.",
+        "buKey": "BU-Schlüssel fehlt.",
+        "otherField": "weitere Einstellung"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
         "label": "Aufwandskonto Eingangsrechnungen",
@@ -2232,6 +2245,13 @@
         "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
         "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
         "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      },
+      "rounding": {
+        "title": "Rundung",
+        "infoAria": "Hinweis zum Rundungskonto",
+        "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
+        "accountLabel": "Rundungskonto",
+        "steuercodeLabel": "Steuercode ohne USt"
       }
     },
     "shopSupplies": {
@@ -2340,7 +2360,8 @@
       "finance": "Finanzeinstellungen öffnen",
       "legalEntities": "Einstellungen für Rechtsträger öffnen",
       "sites": "Standorteinstellungen öffnen",
-      "default": "Einstellungen öffnen"
+      "default": "Einstellungen öffnen",
+      "roundingAccount": "Rundungskonto eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {
@@ -2378,15 +2399,14 @@
       "title": "Exportlauf-Verlauf",
       "info": "Ein Download bestätigt keinen DATEV-Import.",
       "infoAria": "Hinweis zu Export-Downloads anzeigen",
-      "searchPlaceholder": "ID, Rechtsträger, Prüfsumme",
+      "searchPlaceholder": "Dateiname suchen",
       "empty": "Noch keine autorisierten Exportläufe.",
       "columns": {
-        "legalEntity": "Rechtsträger",
+        "filename": "Dateiname",
         "period": "Zeitraum",
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "checksum": "Prüfsumme",
         "leftOut": "Ausgelassen"
       }
     },
@@ -2398,7 +2418,11 @@
       "generatedBy": "Erstellt von:",
       "sha256": "SHA-256:",
       "created": "Erstellt:",
-      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus."
+      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus.",
+      "filename": "Dateiname:",
+      "profile": "Profil:",
+      "total": "Summe (brutto):",
+      "documents": "Belege"
     },
     "toast": {
       "downloaded": "Export heruntergeladen",
@@ -2425,6 +2449,7 @@
     "generateReason": {
       "period": "Zeitraum korrigieren.",
       "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
       "blocked": "Vorschau enthält Blocker."
     },
@@ -2485,6 +2510,7 @@
       "templateRequired": "Pflichtfelder: {{fields}}",
       "templateAllowedValues": "Erlaubte Werte:",
       "allowedValues": {
+        "LEGACY_OPEN_ITEM": "Beträge: 1.234,56, 1234,56 oder 1234.56 (nicht 1.234). Belegart: Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr. Währung: EUR. Sperre: Ja/Nein, leer = Nein.",
         "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT.",
         "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
         "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",

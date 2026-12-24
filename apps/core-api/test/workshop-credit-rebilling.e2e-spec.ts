@@ -119,7 +119,56 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     await auth(api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`))
       .send({ status: 'DONE' })
       .expect(200);
-    return { orderId, taskId };
+    return {
+      orderId,
+      taskId,
+      partLineId: partLine.id,
+      reservationId: reservation.id,
+      catalogItem,
+      sourceId: source.id,
+      stagingId: staging.id,
+    };
+  }
+
+  const lineUrl = (
+    order: { orderId: string; taskId: string },
+    lineId: string,
+    action: 'undo-issue' | 'return-staged',
+  ) =>
+    `/api/workshop/orders/${order.orderId}/tasks/${order.taskId}/line-items/${lineId}/${action}`;
+
+  async function setTaskStatus(
+    order: { orderId: string; taskId: string },
+    status: 'IN_PROGRESS' | 'DONE',
+  ) {
+    await auth(
+      api().patch(
+        `/api/workshop/orders/${order.orderId}/tasks/${order.taskId}`,
+      ),
+    )
+      .send({ status })
+      .expect(200);
+  }
+
+  const onHand = async (locationId: string) =>
+    Number(
+      (
+        await prisma.inventoryStock.findFirstOrThrow({
+          where: { location_id: locationId },
+        })
+      ).quantity_on_hand,
+    );
+
+  const BILLED = 'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED';
+
+  async function expectUndoRefused(
+    order: { orderId: string; taskId: string },
+    lineId: string,
+  ) {
+    const res = await auth(
+      api().post(lineUrl(order, lineId, 'undo-issue')),
+    ).expect(409);
+    expect(res.body.code).toBe(BILLED);
   }
 
   async function issueInvoiceFor(orderId: string) {
@@ -181,6 +230,24 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     };
   }
 
+  /** The task's lines as the line editor sends them back. */
+  async function editorLines(orderId: string, taskId: string) {
+    const detail = await orderDetail(orderId);
+    const task = detail.tasks.find((t: { id: string }) => t.id === taskId);
+    const items: Array<Record<string, unknown>> = task.lineItems.map(
+      (line: Record<string, unknown>) => ({
+        id: line.id,
+        type: line.type,
+        itemNo: line.itemNo,
+        description: line.description,
+        qty: line.qty,
+        unitPrice: line.unitPrice,
+        ...(line.catalogItemId ? { catalogItemId: line.catalogItemId } : {}),
+      }),
+    );
+    return { task, items };
+  }
+
   async function changeLines(
     orderId: string,
     taskId: string,
@@ -188,17 +255,7 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
       items: Array<Record<string, unknown>>,
     ) => Array<Record<string, unknown>>,
   ) {
-    const detail = await orderDetail(orderId);
-    const task = detail.tasks.find((t: { id: string }) => t.id === taskId);
-    const items = task.lineItems.map((line: Record<string, unknown>) => ({
-      id: line.id,
-      type: line.type,
-      itemNo: line.itemNo,
-      description: line.description,
-      qty: line.qty,
-      unitPrice: line.unitPrice,
-      ...(line.catalogItemId ? { catalogItemId: line.catalogItemId } : {}),
-    }));
+    const { task, items } = await editorLines(orderId, taskId);
     await auth(
       api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`),
     )
@@ -314,5 +371,141 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     await auth(
       api().post(`/api/workshop/orders/${randomUUID()}/supplementary-billing`),
     ).expect(404);
+  });
+
+  it('AUT-4393 keeps a billed part out of stock after supplementary billing and reopening, until a full credit note', async () => {
+    const order = await createPickedAndFinishedOrder();
+    const { orderId, taskId, partLineId, reservationId, sourceId } = order;
+    const invoice = await issueInvoiceFor(orderId);
+    const booked = await stockBookings();
+
+    // The ticket's steps come first: before the fix this undo answered 200 on the reopened order.
+    await auth(
+      api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
+    ).expect(200);
+    await setTaskStatus(order, 'IN_PROGRESS');
+    expect((await orderDetail(orderId)).status).toBe('IN_PROGRESS');
+    await expectUndoRefused(order, partLineId);
+    await setTaskStatus(order, 'DONE');
+    expect((await orderDetail(orderId)).status).toBe('COMPLETED');
+    await expectUndoRefused(order, partLineId);
+    await setTaskStatus(order, 'IN_PROGRESS');
+
+    const returned = await auth(
+      api().post(lineUrl(order, partLineId, 'return-staged')),
+    )
+      .send({ returnLocationId: sourceId })
+      .expect(409);
+    expect(returned.body.code).toBe(BILLED);
+
+    const { task, items } = await editorLines(orderId, taskId);
+    type Items = typeof items;
+    const changes = [
+      (all: Items) =>
+        all.map((i) => (i.type === 'PART' ? { ...i, qty: 1 } : i)),
+      (all: Items) =>
+        all.map((i) => (i.type === 'PART' ? { ...i, unitPrice: 30 } : i)),
+      (all: Items) => all.filter((i) => i.type !== 'PART'),
+    ];
+    for (const change of changes) {
+      const res = await auth(
+        api().patch(
+          `/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`,
+        ),
+      )
+        .send({
+          expectedLineItemsVersion: task.lineItemsVersion,
+          items: change(items),
+          returnLocationId: sourceId,
+        })
+        .expect(409);
+      expect(res.body.code).toBe(BILLED);
+    }
+    await setTaskStatus(order, 'DONE');
+    expect(await stockBookings()).toEqual(booked);
+
+    await credit(invoice.id);
+    await setTaskStatus(order, 'IN_PROGRESS');
+    await auth(api().post(lineUrl(order, partLineId, 'undo-issue'))).expect(
+      200,
+    );
+    await auth(api().post(`/api/parts-reservations/${reservationId}/release`))
+      .send({ returnLocationId: sourceId })
+      .expect(201);
+    expect(await onHand(sourceId)).toBe(10);
+  });
+
+  it('AUT-4393 refuses to release a reservation that still holds parts of a billed line', async () => {
+    const order = await createPickedAndFinishedOrder();
+    const { orderId, partLineId, reservationId, sourceId } = order;
+    await issueInvoiceFor(orderId);
+    // The state an undo left behind before this fix: the billed quantity is staged again.
+    await prisma.partsReservation.update({
+      where: { id: reservationId },
+      data: { status: 'STAGED', quantity_consumed: 0, quantity_staged: 2 },
+    });
+
+    const res = await auth(
+      api().post(`/api/parts-reservations/${reservationId}/release`),
+    )
+      .send({ returnLocationId: sourceId })
+      .expect(409);
+
+    expect(res.body.code).toBe(BILLED);
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: partLineId },
+    });
+    expect(Number(line.quantity)).toBe(2);
+    expect(await onHand(sourceId)).toBe(8);
+  });
+
+  it('AUT-4393 still undoes a part that was added in the new billing round', async () => {
+    const order = await createPickedAndFinishedOrder();
+    const { orderId, taskId, catalogItem, sourceId, stagingId } = order;
+    await issueInvoiceFor(orderId);
+    // The same answer while the order is still INVOICED.
+    await expectUndoRefused(order, order.partLineId);
+    await auth(
+      api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
+    ).expect(200);
+    await changeLines(orderId, taskId, (items) => [
+      ...items,
+      {
+        type: 'PART',
+        itemNo: catalogItem.sku,
+        description: 'Second pad set',
+        qty: 1,
+        unitPrice: 40,
+        catalogItemId: catalogItem.id,
+      },
+    ]);
+    const added = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId, description: 'Second pad set' },
+    });
+    await setTaskStatus(order, 'IN_PROGRESS');
+    await auth(api().post(`/api/workshop/orders/${orderId}/pick-parts`))
+      .send({
+        destinationLocationId: stagingId,
+        items: [
+          {
+            workshopTaskLineItemId: added.id,
+            quantity: 1,
+            sourceLocationId: sourceId,
+          },
+        ],
+      })
+      .expect(201);
+    const reservation = await prisma.partsReservation.findFirstOrThrow({
+      where: { workshop_task_line_item_id: added.id },
+    });
+    await auth(api().post(`/api/parts-reservations/${reservation.id}/consume`))
+      .send({ quantity: 1 })
+      .expect(201);
+
+    await auth(api().post(lineUrl(order, added.id, 'undo-issue'))).expect(200);
+    await auth(api().post(`/api/parts-reservations/${reservation.id}/release`))
+      .send({ returnLocationId: sourceId })
+      .expect(201);
+    expect(await onHand(sourceId)).toBe(8);
   });
 });

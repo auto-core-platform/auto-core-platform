@@ -369,8 +369,23 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
     const transfer = await fixture.transfer('RE-LATE-PAGE', 123);
     const response = await listSuggestions(transfer.id).expect(200);
-    expect(response.body.data).toHaveLength(3);
+    // The named invoice does not count toward the three other suggestions (AUT-2916).
+    expect(response.body.data).toHaveLength(4);
     expect(response.body.data[0]).toMatchObject({ invoiceId: exact.id });
+  });
+
+  it('suggests every invoice named in the reference beyond the limit of three (AUT-2916)', async () => {
+    const named = [];
+    for (const number of ['RE-SUM-1', 'RE-SUM-2', 'RE-SUM-3', 'RE-SUM-4'])
+      named.push(await fixture.invoice(number));
+    const transfer = await fixture.transfer(
+      'RE-SUM-1, RE-SUM-2, RE-SUM-3, RE-SUM-4',
+      492,
+    );
+    const response = await listSuggestions(transfer.id).expect(200);
+    expect(candidateIds(response.body)).toEqual(
+      expect.arrayContaining(named.map(({ id }) => id)),
+    );
   });
 
   it('leaves the invoice untouched when importing a transfer and viewing suggestions', async () => {
@@ -500,6 +515,8 @@ describe('Bank reconciliation matching (e2e)', () => {
     expect(Object.keys(entry).sort()).toEqual(
       [
         'amount',
+        'bankTransactionId',
+        'bankTransactionStatus',
         'bookingDate',
         'currency',
         'id',
@@ -510,6 +527,11 @@ describe('Bank reconciliation matching (e2e)', () => {
         'status',
       ].sort(),
     );
+    // AUT-2931: the deep link carries an internal id and the status, no payer data.
+    expect(entry).toMatchObject({
+      bankTransactionId: transfer.id,
+      bankTransactionStatus: 'MATCHED',
+    });
     const serialized = JSON.stringify(result.body);
     for (const secret of [
       'Dritte Zahlerin',
