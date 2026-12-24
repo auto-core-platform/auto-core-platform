@@ -27172,6 +27172,61 @@
         ]
       }
     },
+    "/api/hr/attendance/calendar": {
+      "get": {
+        "operationId": "HrController_attendanceCalendarDays",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceCalendarDayDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/summary": {
       "get": {
         "operationId": "HrController_attendanceSummary",
@@ -77088,6 +77143,10 @@
             "type": "number",
             "description": "Minutes at the doctor on this local day"
           },
+          "nightMinutes": {
+            "type": "number",
+            "description": "Minutes worked between 20:00 and 06:00 local on this day"
+          },
           "breakMissing": {
             "type": "boolean",
             "description": "More than 6 h worked with less than 30 minutes break"
@@ -77104,8 +77163,76 @@
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",
+          "nightMinutes",
           "breakMissing",
           "incomplete"
+        ]
+      },
+      "LeaveType": {
+        "type": "string",
+        "enum": [
+          "VACATION",
+          "TIME_OFF_IN_LIEU",
+          "SICK",
+          "SPECIAL",
+          "VOCATIONAL_SCHOOL",
+          "OTHER"
+        ]
+      },
+      "AttendanceDayAbsenceDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveType"
+              }
+            ]
+          },
+          "minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "Absence minutes of this day; null without a work schedule"
+          }
+        },
+        "required": [
+          "type",
+          "minutes"
+        ]
+      },
+      "AttendanceCalendarDayDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-08"
+          },
+          "absences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceDayAbsenceDto"
+            }
+          },
+          "holidayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedWork": {
+            "type": "boolean",
+            "description": "Scheduled working day of an active employee (no holiday, after hiring)"
+          }
+        },
+        "required": [
+          "employeeId",
+          "day",
+          "absences",
+          "holidayName",
+          "expectedWork"
         ]
       },
       "CreateHrAttendanceDto": {

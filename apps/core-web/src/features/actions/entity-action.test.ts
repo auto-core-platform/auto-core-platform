@@ -134,6 +134,7 @@ import {
   createHrLeaveCancelAction,
   createHrLeaveEditAction,
   createHrLeavePageActions,
+  createHrMonthExportActions,
 } from './hr-actions'
 import { createAttendanceRequestAction, createAttendanceRequestDecisionActions } from './hr-attendance-request-actions'
 import { createHrLeaveApproveAction, createHrLeaveNoticeDismissAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
@@ -348,6 +349,7 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      ...Object.values(createHrMonthExportActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
       createAttendanceRequestAction(passthroughT as TFunction<'hr'>),
