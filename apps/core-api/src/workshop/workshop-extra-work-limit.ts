@@ -2,6 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
+import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
 import {
   collectEstimateSourceLines,
   type WorkshopEstimateLine,
@@ -135,6 +136,14 @@ async function limitTask(
   });
   const restored = new Map(
     restores.map((row) => [row.line.id, row.data.quantity]),
+  );
+  await assertPartLinesNotBilled(
+    tx,
+    tenantId,
+    lines
+      .filter((line) => line.type === WorkshopLineItemType.PART)
+      .map((line) => line.id)
+      .filter((id) => removeIds.has(id) || restored.has(id)),
   );
   // Staged or issued parts block the removal with the same codes as editing the line by hand.
   assertLineQuantityDemand(

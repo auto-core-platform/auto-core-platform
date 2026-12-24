@@ -1,5 +1,5 @@
 import { inventoryHistoryPage } from './helpers/inventory-history-page';
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { createMockInventoryItem } from './utils/mock-factories';
