@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { BankStatementField } from './bank-matching.errors.js';
+import { decodeCamt053 } from './camt053.encoding.js';
 
 /** The XML is well-formed camt.053 but the file contains no statement text at all. */
 export class Camt053EmptyError extends BadRequestException {}
@@ -607,8 +608,7 @@ function parsePage(node: XmlNode | undefined): ParsedCamt053Statement['page'] {
 }
 
 export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
-  const xml =
-    typeof xmlInput === 'string' ? xmlInput : xmlInput.toString('utf8');
+  const xml = typeof xmlInput === 'string' ? xmlInput : decodeCamt053(xmlInput);
   const doc = parseXmlDocument(xml);
   if (doc.name !== 'Document') {
     throw new BadRequestException(

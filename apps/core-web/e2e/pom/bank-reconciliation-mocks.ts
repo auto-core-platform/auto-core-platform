@@ -65,8 +65,16 @@ type MockOptions = {
   onSuggestions?: () => void
 }
 
+/** Match quality of the open payments (AUT-2924); every open list load requests it. */
+async function mockBankMatchOverview(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/match-overview'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+  )
+}
+
 /** Tab counts and open sum; every bank page load requests them next to the list. */
 export async function mockBankTransactionSummary(page: Page, unmatchedCount = 1, unmatchedOpenAmount = '0.00') {
+  await mockBankMatchOverview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
     route.fulfill({
       status: 200,
@@ -80,6 +88,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
   const { transaction, suggestions, referencedInvoices = [], recordedTransfers = [], onConfirm, onUndo, onLink } = options
   // A validated scope, as in production: without it the list offers "Liste aktualisieren" and shifts the rows.
   await ensureDefaultScopeContextHandshake(page)
+  await mockBankMatchOverview(page)
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
@@ -190,6 +199,7 @@ export async function mockFilterableBankList(
   { summaryStatus = 200 }: { summaryStatus?: number } = {},
 ) {
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  await mockBankMatchOverview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
     const params = new URL(route.request().url()).searchParams
     const data = (params.get('status') ?? 'UNMATCHED') === 'UNMATCHED' ? filterBankRows(rows, params) : []

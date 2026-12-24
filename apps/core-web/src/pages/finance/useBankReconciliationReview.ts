@@ -45,6 +45,7 @@ import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
 import { useBankSuggestionSelection } from './useBankSuggestionSelection'
 import { useBankReturnDebit } from './useBankReturnDebit'
+import { useBankBulkMatch } from './useBankBulkMatch'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
@@ -397,6 +398,11 @@ function useBankReconciliationPalette(params: {
   onUndoAllocation: (allocation: BankTransactionAllocation) => void
   onUpload: () => void
   onOpenAccounting: () => void
+  bulkItems: Parameters<typeof publishSelectionPaletteSection>[0] extends infer S
+    ? S extends { items: infer I }
+      ? I
+      : never
+    : never
 }) {
   const { t } = useTranslation('finance')
   const {
@@ -416,6 +422,7 @@ function useBankReconciliationPalette(params: {
     onUndoAllocation,
     onUpload,
     onOpenAccounting,
+    bulkItems,
   } = params
 
   useEffect(() => {
@@ -448,6 +455,7 @@ function useBankReconciliationPalette(params: {
         icon: Undo2,
         onSelect: () => onUndoAllocation(allocation),
       })),
+      ...bulkItems,
       { id: ENTITY_ACTION_IDS.bankStatementUpload, label: t('bankReconciliation.uploadStatement'), description: '', icon: Upload, onSelect: onUpload },
       ...(canManageReconciliation
         ? [{ id: ENTITY_ACTION_IDS.bankAccountingOpen, label: t('bankReconciliation.accounting.open'), description: '', icon: FileSpreadsheet, onSelect: onOpenAccounting }]
@@ -455,7 +463,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, bulkItems, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -691,6 +699,7 @@ function useBankStatusFilter(onResetSelection: () => void) {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
+          next.delete('tx')
           if (nextStatus === 'UNMATCHED') {
             next.delete('status')
           } else {
@@ -826,7 +835,7 @@ function useBankTransactionData(
   const hasOpenTx = isOpenBankTransaction(selectedTx)
   const suggestionsQuery = useBankTransactionSuggestions(hasOpenTx ? activeTxId : null)
   const suggestions = useMemo(
-    () => (hasOpenTx ? (suggestionsQuery.data?.data ?? []).slice(0, 3) : []),
+    () => (hasOpenTx ? (suggestionsQuery.data?.data ?? []) : []),
     [hasOpenTx, suggestionsQuery.data],
   )
   const selection = useBankSuggestionSelection(activeTxId, suggestions)
@@ -902,8 +911,10 @@ function useDetailSheetState(
   selectedId: string | undefined,
   setSelectedTxId: (id: string | null) => void,
   compact: boolean,
+  linkedTxId: string | undefined,
 ) {
-  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
+  // A deep link opens the sheet of its transaction right away.
+  const [openedTxId, setOpenedTxId] = useState<string | null>(linkedTxId ?? null)
   const selectTx = useCallback(
     (id: string | null) => {
       setSelectedTxId(id)
@@ -939,6 +950,26 @@ function useUndoDialogActions(
   return { requestUndoConfirmation, confirmUndoDialog }
 }
 
+/** The listed transactions: the match filter of the bulk matching narrows the list query. */
+function useBankListData(params: {
+  statusFilter: Parameters<typeof useBankTransactionData>[0]
+  filterState: ReturnType<typeof useBankFilteredSummary>['filterState']
+  canManage: boolean
+  selectedTxId: string | null
+  resetSelection: () => void
+}) {
+  const { statusFilter, filterState, canManage, selectedTxId, resetSelection } = params
+  const bulk = useBankBulkMatch({ filterState, statusFilter, canManage })
+  const data = useBankTransactionData(
+    statusFilter,
+    bulk.listFilters,
+    selectedTxId,
+    resetSelection,
+    !filterState.periodReversed,
+  )
+  return { bulk, data }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -948,18 +979,19 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
-  const data = useBankTransactionData(
+  const { bulk, data } = useBankListData({
     statusFilter,
-    filterState.filters,
+    filterState,
+    canManage: canManageReconciliation,
     selectedTxId,
     resetSelection,
-    !filterState.periodReversed,
-  )
+  })
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const { detailOpen, detailHidden, selectTx, closeDetail } = useDetailSheetState(
     data.selectedTx?.id,
     setSelectedTxId,
     compact,
+    filterState.filters.tx,
   )
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount, selectedSuggestionIndex } =
@@ -1024,9 +1056,11 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     onUndo: requestUndoConfirmation,
     onUpload: onTriggerUpload,
     onOpenAccounting,
+    bulkItems: bulk.paletteItems,
   })
 
   return {
+    bulk,
     statusFilter,
     setStatusFilter,
     filterState,

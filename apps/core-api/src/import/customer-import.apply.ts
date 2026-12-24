@@ -4,6 +4,7 @@ import {
   ImportRowAction,
   Prisma,
 } from '@prisma/client';
+import { customerCountry } from '../customer/customer-company-country.js';
 import { applyBillToLinks } from './customer-import.bill-to.js';
 import { resolveImportExternalId } from './import-apply.errors.js';
 import { pickCustomerAuditSnapshot } from './import-audit.util.js';
@@ -164,7 +165,11 @@ async function createCustomer(
       address_street: payload.address_street as string | null,
       address_zip: payload.address_zip as string | null,
       address_city: payload.address_city as string | null,
-      address_country: (payload.address_country as string | null) ?? 'AT',
+      address_country: await customerCountry(
+        tx,
+        ctx.tenantId,
+        payload.address_country as string | null,
+      ),
       ...(hasCustomFields
         ? { custom_fields: customFields as Prisma.InputJsonValue }
         : {}),

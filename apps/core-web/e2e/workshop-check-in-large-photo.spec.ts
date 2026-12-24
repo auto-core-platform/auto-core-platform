@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
@@ -70,6 +70,7 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
     route.fulfill(json(200, { data: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill(json(200, order)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill(json(200, order.vehicle)))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), async (route) => {
     if (route.request().method() !== 'PATCH') {
       await route.fulfill(json(200, record()))
@@ -117,8 +118,18 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
   return state
 }
 
+async function openCheckIn(page: Page, mode: UploadMode) {
+  const state = await mockCheckIn(page, mode)
+  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+  return state
+}
+
+/**
+ * Taps like a finger. A mouse pointer stays where it clicked: when the toast "Foto in Warteschlange" opens under it, the toast
+ * never closes and covers "Weiter".
+ */
 async function openConditionStep(page: Page) {
-  await page.getByTestId('check-in-next').click()
+  await page.getByTestId('check-in-next').tap()
   await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
 }
 
@@ -144,7 +155,7 @@ async function takePhoto(page: Page, width: number, height: number) {
 
 async function addDamage(page: Page, note: string) {
   await page.getByLabel(deWorkshop.checkIn.fields.damageNote).fill(note)
-  await page.getByTestId('check-in-add-marker').click()
+  await page.getByTestId('check-in-add-marker').tap()
   await expect(page.getByTestId('check-in-damage-marker').last()).toContainText(note)
 }
 
@@ -153,13 +164,8 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('AUT-3902: large phone photos on check-in', () => {
-  test.beforeEach(async ({ page }) => {
-    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
-  })
-
   test('27 MP photo is shrunk, saved with its damage and still there after reload', async ({ page }, testInfo) => {
-    const state = await mockCheckIn(page, 'accept')
-    await page.reload()
+    const state = await openCheckIn(page, 'accept')
     await openConditionStep(page)
     await takePhoto(page, 6000, 4500)
     await addDamage(page, 'Kratzer')
@@ -176,24 +182,22 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
   })
 
   test('48 MP photo is accepted and shown in the protocol', async ({ page }, testInfo) => {
-    const state = await mockCheckIn(page, 'accept')
-    await page.reload()
+    const state = await openCheckIn(page, 'accept')
     await openConditionStep(page)
     await takePhoto(page, 8064, 6048)
     await addDamage(page, 'Delle')
     await expect.poll(() => state.markers[0]?.media_ids.length).toBe(1)
 
-    await page.getByTestId('check-in-next').click()
+    await page.getByTestId('check-in-next').tap()
 
-    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.markerPhotoAlt })).toBeVisible()
+    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.photoAlt })).toBeVisible()
     expect(state.uploadedSizes).toEqual([[2048, 1536]])
     expect(state.errors).toEqual([])
     await attach(page, testInfo, 'check-in-photo-48mp-protocol-de-375')
   })
 
   test('rejected photo shows a message, does not block saving and can be removed', async ({ page }, testInfo) => {
-    const state = await mockCheckIn(page, 'reject')
-    await page.reload()
+    const state = await openCheckIn(page, 'reject')
     await openConditionStep(page)
     await takePhoto(page, 800, 600)
     await expect(page.getByTestId('check-in-rejected-photos').getByRole('alert')).toHaveText(UNREADABLE)
@@ -225,8 +229,7 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
   })
 
   test('damage and fields are saved while a photo still waits, also across reload', async ({ page }, testInfo) => {
-    const state = await mockCheckIn(page, 'offline')
-    await page.reload()
+    const state = await openCheckIn(page, 'offline')
     await page.getByLabel(deWorkshop.checkIn.fields.itemsLeft).fill('Kindersitz')
     await openConditionStep(page)
     await takePhoto(page, 800, 600)
@@ -249,23 +252,22 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
   })
 
   test('damage added during a running upload gets its photo link once the upload ends', async ({ page }, testInfo) => {
-    const state = await mockCheckIn(page, 'accept')
+    const state = await openCheckIn(page, 'accept')
     let finishUpload = () => {}
     state.uploadGate = new Promise<void>((resolve) => {
       finishUpload = resolve
     })
-    await page.reload()
     await openConditionStep(page)
     const uploadStarted = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/check-in/media'))
     await takePhoto(page, 800, 600)
     await uploadStarted
     await addDamage(page, 'Schramme')
-    await page.getByTestId('check-in-next').click()
+    await page.getByTestId('check-in-next').tap()
     finishUpload()
 
     await expect.poll(() => state.markers[0]?.media_ids).toEqual(state.media)
     expect(state.media).toHaveLength(1)
-    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.markerPhotoAlt })).toBeVisible()
+    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.photoAlt })).toBeVisible()
     expect(state.errors).toEqual([])
     await attach(page, testInfo, 'check-in-photo-linked-after-slow-upload-de-375')
   })

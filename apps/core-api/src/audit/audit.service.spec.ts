@@ -29,6 +29,7 @@ describe('AuditService', () => {
     };
     auditIntegrityCheck: { upsert: jest.Mock; findFirst: jest.Mock };
     invoice: { findMany: jest.Mock };
+    creditNote: { findMany: jest.Mock };
     workshopOrder: { findMany: jest.Mock };
     vehicle: { findMany: jest.Mock };
     customer: { findMany: jest.Mock };
@@ -87,6 +88,7 @@ describe('AuditService', () => {
       },
       auditIntegrityCheck: { upsert: jest.fn(), findFirst: jest.fn() },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findMany: jest.fn().mockResolvedValue([]) },
@@ -501,6 +503,7 @@ describe('AuditService', () => {
   it.each([
     ['workshopOrder', 'A-2026-0042', { order_number: ci('A-2026-0042') }],
     ['vehicle', 'W 12345X', { plate: ci('W 12345X') }],
+    ['creditNote', 'GS-2026-0003', { credit_number: ci('GS-2026-0003') }],
     [
       'customer',
       'Huber',

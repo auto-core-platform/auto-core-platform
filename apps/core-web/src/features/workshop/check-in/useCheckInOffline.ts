@@ -4,7 +4,7 @@ import { useOnBackOnline } from '@/hooks/useOnlineStatus'
 import type { CheckInSendTurn } from './check-in-send'
 import type { WorkshopCheckIn, WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import type { CheckInDraftSnapshot } from './check-in-draft'
-import { snapshotsEqual } from './check-in-draft'
+import { draftFromCheckIn, snapshotsEqual, withoutMedia } from './check-in-draft'
 import {
   flushPhotoQueueRetries,
   processCheckInPhotoQueue,
@@ -67,6 +67,15 @@ type Options = {
 /** An unsent draft keeps the revision it was typed on, not the latest one seen. */
 function draftBaseRevision(options: { baseRevision?: number } | undefined, latest: number): number {
   return options?.baseRevision ?? latest
+}
+
+/**
+ * The server already holds the stored draft: our own save arrived, but the page was reloaded before the answer did.
+ * Photos still in the queue are not part of what was sent.
+ */
+async function serverHoldsDraft(scope: CheckInOfflineScope, checkIn: WorkshopCheckIn, draft: CheckInDraftSnapshot) {
+  const queued = (await listQueuedPhotosForScope(scope)).map((photo) => photo.clientUploadId)
+  return snapshotsEqual(draftFromCheckIn(checkIn), withoutMedia(draft, queued))
 }
 
 export function useCheckInOffline({
@@ -217,6 +226,9 @@ export function useCheckInOffline({
         onPhotoUploadedRef.current(media)
         void refreshQueuedPhotos()
       },
+      onPassSettled: () => {
+        void refreshQueuedPhotos()
+      },
       isPaused: () => queuePausedRef.current,
       onAuthError: () => {
         setQueuePaused(true)
@@ -273,6 +285,11 @@ export function useCheckInOffline({
         return
       }
       setDraftExpiryWarning(isCheckInOfflineDraftExpired(stored))
+      if (await serverHoldsDraft(scope, checkIn, stored.draft)) {
+        onApplyLocalDraftRef.current(stored.draft, checkIn.revision)
+        setLocalSaveStatus('savedLocally')
+        return
+      }
       if (checkIn.revision > stored.serverBaseRevision) {
         onHydrateConflictRef.current?.({
           draft: stored.draft,
@@ -322,7 +339,7 @@ export function useCheckInOffline({
   )
 
   const markDraftSynced = useCallback(
-    async (syncedSnapshot: CheckInDraftSnapshot) => {
+    async (syncedSnapshot: CheckInDraftSnapshot, baseRevision?: number) => {
       if (!scope) {
         return
       }
@@ -331,7 +348,7 @@ export function useCheckInOffline({
         current != null && !snapshotsEqual(current, syncedSnapshot)
       await saveCheckInOfflineDraft({
         scope,
-        serverBaseRevision: revisionRef.current,
+        serverBaseRevision: baseRevision ?? revisionRef.current,
         draft: stillDirty && current ? current : syncedSnapshot,
         dirty: stillDirty,
         pendingServerSync: stillDirty,

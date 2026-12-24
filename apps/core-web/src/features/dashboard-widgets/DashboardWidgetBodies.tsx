@@ -1,26 +1,15 @@
-import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import type { TFunction } from 'i18next'
+import { WidgetDonutBody } from '@/features/dashboard-widgets/DashboardWidgetDonut'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { OpenOrdersByStatusBars } from '@/features/dashboard-widgets/OpenOrdersByStatusBars'
 import { isOpenOrdersByStatusWidget } from '@/features/dashboard-widgets/open-orders-by-status'
-import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
+import { aggregateSum } from '@/features/dashboard-widgets/widget-aggregate'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
-import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
-
-/** The five chart tokens of the theme (`--chart-1` … `--chart-5`); they switch with light and dark. */
-const DONUT_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
-
-/** Tooltip and legend follow the theme: Recharts paints them white by default. */
-const TOOLTIP_STYLE = {
-  backgroundColor: 'var(--popover)',
-  color: 'var(--popover-foreground)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius)',
-}
+import { formatCurrency, formatDate, formatDateTime, formatNumber, normalizeForSearch } from '@/lib/format'
 
 type WidgetBodyProps = {
   widget: DashboardWidget
@@ -43,12 +32,21 @@ function visiblePreviewFields(rows: unknown[], source: DashboardWidgetTableSourc
   })
 }
 
-function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, fieldKeys: string[], noPreviewLabel: string): string {
+function formatPreviewValue(row: unknown, source: DashboardWidgetTableSource, fieldKey: string, t: TFunction<'common'>): string {
+  const text = formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey)
+  const format = source.previewFormats?.[fieldKey]
+  if (!text || !format) return text
+  if (format === 'dateTime') return formatDateTime(text)
+  if (format === 'dueDate') return t('dashboard.dueOn', { date: formatDate(text) })
+  return t('dashboard.openAmount', { amount: formatCurrency(Number(text)) })
+}
+
+function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, fieldKeys: string[], t: TFunction<'common'>): string {
   const text = fieldKeys
-    .map((fieldKey) => formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey))
+    .map((fieldKey) => formatPreviewValue(row, source, fieldKey, t))
     .filter(Boolean)
     .join(' · ')
-  return text || noPreviewLabel
+  return text || t('dashboard.noPreviewData')
 }
 
 function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
@@ -60,19 +58,19 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
     <>
       <ul className="space-y-2">
         {shownRows.map((row, index) => {
-          const text = renderListPreviewRow(row, source, fieldKeys, t('dashboard.noPreviewData'))
+          const text = renderListPreviewRow(row, source, fieldKeys, t)
           const href = source.detailHref?.(row) ?? null
           return (
             <li key={`${widget.id}-row-${index}`} className="text-sm text-foreground border-b last:border-b-0">
               {href ? (
                 <Link
                   to={href}
-                  className="flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 items-center rounded-sm py-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {text}
                 </Link>
               ) : (
-                <span className="block pb-2">{text}</span>
+                <span className="block pb-2 [overflow-wrap:anywhere]">{text}</span>
               )}
             </li>
           )
@@ -89,6 +87,14 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
   )
 }
 
+function sumOfRows(rows: unknown[], field: string): number {
+  return rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, field)), 0)
+}
+
+function sumValue(widget: DashboardWidget, data: WidgetData): number {
+  return data.aggregate ? aggregateSum(data.aggregate, widget.metricField) : sumOfRows(data.rows, widget.metricField ?? '')
+}
+
 function formatMetric(widget: DashboardWidget, value: number, fieldType: string | undefined): string {
   if (widget.metricCalculation !== 'sum') return `${value}`
   if (fieldType !== 'currency') return formatNumber(value)
@@ -101,9 +107,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
   const navigate = useNavigate()
   const isSum = widget.metricCalculation === 'sum' && Boolean(widget.metricField)
   const count = widgetCount(data)
-  const value = isSum
-    ? data.rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, widget.metricField ?? '')), 0)
-    : count.value
+  const value = isSum ? sumValue(widget, data) : count.value
   const fieldType = source.fields.find((field) => field.key === widget.metricField)?.type
   // The stored label is a snapshot (source key or English name): always show the translated source name.
   const sourceLabel = t(source.labelKey)
@@ -127,55 +131,6 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
   )
 }
 
-function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
-  const { t } = useTranslation('common')
-  useTranslation('enums')
-  const navigate = useNavigate()
-  const donutData = useMemo(() => {
-    if (!widget.groupByField) return []
-    // Grouped by wire value; the label is for display only, the click filters with the wire value.
-    const groups = new Map<string, { name: string; value: number }>()
-    for (const row of data.rows) {
-      const raw = stringifyValue(getValueByPath(row, widget.groupByField))
-      const group = groups.get(raw) ?? {
-        name: formatFieldValue(raw, source, widget.groupByField) || t('dashboard.unknownGroup'),
-        value: 0,
-      }
-      group.value += 1
-      groups.set(raw, group)
-    }
-    return Array.from(groups.entries()).map(([raw, group]) => ({ raw, ...group }))
-  }, [data.rows, t, source, widget.groupByField])
-
-  return (
-    <div className="h-[280px]">
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={donutData}
-            dataKey="value"
-            nameKey="name"
-            outerRadius={85}
-            onClick={(entry) => {
-              if (!widget.groupByField) return
-              const raw = (entry.payload as { raw?: string } | undefined)?.raw ?? ''
-              // A segment the list cannot filter by stays inert: it must not open the unfiltered list.
-              if (!canDrillDown(source, widget.groupByField, raw)) return
-              navigate(segmentHref(widget.href, widget.groupByField, raw))
-            }}
-          >
-            {donutData.map((entry, index) => (
-              <Cell key={`${widget.id}-${entry.raw}`} fill={DONUT_COLORS[index % DONUT_COLORS.length]} stroke="var(--card)" />
-            ))}
-          </Pie>
-          <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: 'var(--popover-foreground)' }} />
-          <Legend verticalAlign="bottom" align="center" formatter={(value) => <span className="text-foreground">{value}</span>} />
-        </PieChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
 /** What a widget shows without rows: no data, or, after a truncated fetch, that only the fetched part had no match. */
 export function WidgetEmptyMessage({ data }: { data: WidgetData | undefined }) {
   const { t } = useTranslation('common')
@@ -186,6 +141,25 @@ export function WidgetEmptyMessage({ data }: { data: WidgetData | undefined }) {
         ? t('dashboard.noWidgetDataPartial', { count: data.fetchedCount, total: data.total })
         : t('dashboard.noWidgetData')}
     </p>
+  )
+}
+
+/** Instead of a partial sum or diagram: how much was loaded, and the list that has everything. */
+export function WidgetWithheldMessage({ widget, data }: { widget: DashboardWidget; data: WidgetData }) {
+  const { t } = useTranslation('common')
+  const key = widget.displayType === 'donut' ? 'dashboard.partialChartWithheld' : 'dashboard.partialSumWithheld'
+  return (
+    <>
+      <p className="text-sm font-medium text-foreground" data-testid="widget-partial-withheld">
+        {t(key, { count: data.fetchedCount, total: data.total })}
+      </p>
+      <Link
+        to={widget.href}
+        className="flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t('dashboard.openFullList')}
+      </Link>
+    </>
   )
 }
 
@@ -201,7 +175,8 @@ export function WidgetBody(props: WidgetBodyProps) {
       return isOpenOrdersByStatusWidget(props.widget) ? (
         <OpenOrdersByStatusBars href={props.widget.href} source={props.source} rows={props.data.rows} />
       ) : (
-        <WidgetDonutBody {...props} />
+        // A new grouping starts over: no hint or open list of the previous one.
+        <WidgetDonutBody key={props.widget.groupByField} {...props} />
       )
     default:
       return null

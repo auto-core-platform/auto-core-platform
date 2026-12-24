@@ -14,6 +14,11 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 /** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
 const AUTOSAVE_DEBOUNCE_MS = 750
 const PHONE = { width: 375, height: 812 }
@@ -1572,7 +1577,10 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     })
 
     await outOfStockOption.click()
-    await expect(page.locator('[data-stock-state="out-of-stock"]')).toHaveText(deSales.orders.create.stock.none)
+    // AUT-3359: the line names what is missing; the search hit keeps "nicht auf Lager".
+    await expect(page.locator('[data-stock-state="short"]')).toHaveText(
+      deSales.orders.create.stock.short_one.replace('{{available}}', '0').replace('{{missing}}', '1'),
+    )
     expect(errors).toEqual([])
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-line-out-of-stock-de-375', {

@@ -1,17 +1,18 @@
-import { useMemo } from 'react'
+import { createElement, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useAdvanceLockDate } from '@/api/useFinance'
+import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { createAccountingExportCloseMonthAction } from '@/features/actions/accounting-export-readiness-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnlyLocalized, formatIsoDatePartsLocalized } from '@/lib/format/display'
-import { previousMonthEnd } from '../settings-finance-lock-date'
+import { newlyLockedRange, previousMonthEnd } from '../settings-finance-lock-date'
 
 type Lock = { legalEntityId: string; lockDate?: string | null }
 
@@ -25,7 +26,19 @@ function CloseMonthButton({ legalEntityId, lockDate }: Lock) {
   const lockDateLabel = formatIsoDateOnlyLocalized(monthEnd, i18n.language)
 
   const action = useMemo(() => createAccountingExportCloseMonthAction(t), [t])
-  const record = useMemo(() => ({ month, lockDateLabel }), [month, lockDateLabel])
+  const storedLockDate = lockDate?.slice(0, 10) ?? ''
+  // The same draft hint as at the lock date in the settings (AUT-2894).
+  const record = useMemo(
+    () => ({
+      month,
+      lockDateLabel,
+      details: createElement(AccountingExportDraftNotice, {
+        legalEntityId,
+        ...newlyLockedRange(storedLockDate, monthEnd),
+      }),
+    }),
+    [month, lockDateLabel, legalEntityId, storedLockDate, monthEnd],
+  )
   const context = useMemo(
     () => ({
       closeMonth: () =>
@@ -36,7 +49,7 @@ function CloseMonthButton({ legalEntityId, lockDate }: Lock) {
     }),
     [mutate, monthEnd, month, t],
   )
-  const isOpen = !lockDate || lockDate.slice(0, 10) < monthEnd
+  const isOpen = !storedLockDate || storedLockDate < monthEnd
   const actions = useMemo(() => (isOpen ? [action] : []), [isOpen, action])
   usePublishPageActions(actions, record, context, access)
 

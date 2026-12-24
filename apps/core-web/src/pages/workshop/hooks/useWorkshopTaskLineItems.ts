@@ -29,6 +29,8 @@ export interface TaskLineItemInput {
   actualHours?: number | null
   internalCostRate?: number | null
   catalogItemId?: string | null
+  taxRate?: number
+  taxReason?: string | null
   partExecutionStatus?: string | null
   standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
   standardTimeFitmentId?: string | null
@@ -50,6 +52,8 @@ export function buildUiLineItems(
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    taxRate: item.taxRate,
+    taxReason: item.taxReason,
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
@@ -58,6 +62,11 @@ export function buildUiLineItems(
 
 function isClientTempLineItemId(id: string): boolean {
   return id.startsWith('tmp-') || id.startsWith('li-')
+}
+
+/** Lines without a rate (new ones) leave it to the server's prefill. */
+function lineVatFields({ taxRate, taxReason }: Pick<TaskLineItemInput, 'taxRate' | 'taxReason'>) {
+  return taxRate === undefined ? {} : { taxRate, taxReason: taxReason ?? null }
 }
 
 function newLineFields({
@@ -94,6 +103,8 @@ export function buildApiLineItemsPayload(
       catalogItemId,
       standardTimeSource,
       standardTimeFitmentId,
+      taxRate,
+      taxReason,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -105,6 +116,7 @@ export function buildApiLineItemsPayload(
         standardAw: standardAw ?? null,
         actualHours: actualHours ?? null,
         internalCostRate: internalCostRate ?? null,
+        ...lineVatFields({ taxRate, taxReason }),
       }
 
       if (id && !isClientTempLineItemId(id)) {

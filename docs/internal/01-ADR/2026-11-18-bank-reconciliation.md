@@ -41,6 +41,7 @@ He then added switch access for accountants with tenant-wide reconciliation acce
 ### Statement import
 
 - Support the single `camt.053` XML version the pilot bank exports. Verify the exact namespace and bank transaction identifiers before BR-1 implements the parser. Use a synthetic fixture that represents that version and the bank's statement structure.
+- **Character sets (AUT-2928).** The import decodes the file as its XML declaration says: UTF-8 (default, also US-ASCII), ISO-8859-1, ISO-8859-15, Windows-1252. Any other character set, or bytes that are not valid UTF-8 in a UTF-8 file, is refused with `BANK_STATEMENT_UNSUPPORTED_ENCODING` and nothing is stored.
 - Import booked credits into the review queue. Debit entries do not become allocatable transfers. Retain the booking date, credit amount and currency, bank transaction reference, and necessary remitter and reference data. Flag non-EUR credits for accounting review. Only EUR credits can be allocated to EUR invoices in V1.
 - Deduplicate exact file re-uploads and overlapping statements. Keep a file fingerprint and enforce transaction identity using the stable bank transaction reference scoped to the tenant and receiving account. If the parser cannot establish stable identity for a credit, reject the import with an actionable validation error. Importing and viewing suggestions have no effect on invoices or payments.
 - Discard the uploaded XML after processing. Retain normalized transaction data, an import summary, and the file fingerprint. Store only a keyed remitter IBAN fingerprint and its last four characters. The full receiving IBAN remains in bank account setup. Keep remitter names and fingerprint matching inside ACP.
@@ -122,6 +123,10 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 - Only EUR balances. Interim balances (`SubTp` `INTM`) are ignored. A file that holds only some pages of a paginated statement has no difference check.
 - A break is computed when reading, in one query per page, the same way for header and history: opening balance against the closing balance of the import of the same account that ends latest before it starts. There is no break when another import already covers the days before the start. The closing balance of an import ending on the start day is accepted too, but never reported as a break: it can be part of the same statement. A later upload of the missing statement clears it.
 - Files without balances, and imports from before this change, are not checked.
+
+### Amendment 2026-12-23: bulk confirmation of unambiguous matches
+
+[AUT-2924](https://linear.app/auto-core-platform/issue/AUT-2924): staff can confirm several unambiguous payments in one step. A match is unambiguous when the reference names the invoice, the amount is exactly its open amount, no other invoice matches both or scores as high (the tie rule of AUT-2917), no other open payment claims the invoice and no hand-recorded transfer of that amount waits on it. The overview shows every payment beside its invoice and nothing is booked before the user confirms it. Each payment is confirmed on its own (source `RULES`), so one refusal does not stop the others, and the booked ones can be undone together.
 
 ## Amendment (2026-12-23) — Signed amounts and manual transfers in the reconciliation CSV
 

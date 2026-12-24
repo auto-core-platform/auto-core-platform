@@ -18,6 +18,10 @@ import {
   IsCalendarDate,
   IsNotBeforeDate,
 } from '../common/validation/calendar-date.js';
+import {
+  BANK_MATCH_QUALITIES,
+  type BankMatchQuality,
+} from './bank-match-overview.js';
 
 export class BankImportWarningDto {
   @ApiProperty({ enum: ['future_date'] })
@@ -261,7 +265,7 @@ export class BankTransactionFilterQueryDto {
   @ApiPropertyOptional({
     maxLength: 200,
     description:
-      'Name, reference, bank reference or exact amount; terms are ANDed.',
+      'Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.',
   })
   @IsOptional()
   @IsString()
@@ -295,6 +299,14 @@ export class BankTransactionFilterQueryDto {
     typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : value,
   )
   receiving_iban?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'AUT-2931: only this transaction (deep link from an invoice).',
+  })
+  @IsOptional()
+  @IsUUID()
+  transaction_id?: string;
 }
 
 export class BankTransactionSummaryDto {
@@ -370,6 +382,15 @@ export class ListBankTransactionsQueryDto extends BankTransactionFilterQueryDto 
   @IsOptional()
   @IsIn(['CREDIT', 'DEBIT'])
   direction?: 'CREDIT' | 'DEBIT';
+
+  @ApiPropertyOptional({
+    enum: BANK_MATCH_QUALITIES,
+    description:
+      'AUT-2924: with status UNMATCHED, only open payments of this match quality.',
+  })
+  @IsOptional()
+  @IsIn(BANK_MATCH_QUALITIES)
+  match?: BankMatchQuality;
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()

@@ -133,6 +133,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   mechanic_name?: string | null;
 
+  @ApiProperty({
+    enum: ['PLANNED', 'RETURN'],
+    required: false,
+    nullable: true,
+    description:
+      'Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock.',
+  })
+  pick_stage?: 'PLANNED' | 'RETURN' | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   scheduled_start_at?: string | Date | null;
 
@@ -186,6 +195,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'AUT-1884: set when the order came from an accepted online booking request.',
   })
   onlineBookingRequest?: WorkshopOrderOnlineBookingRequestDto | null;
+
+  @ApiProperty({
+    type: [Number],
+    required: false,
+    description:
+      'VAT rates a line of this order may carry, by the country of its site (order detail).',
+  })
+  allowedTaxRates?: number[];
 
   @ApiProperty({ required: false, type: () => WorkshopInvoiceSummaryDto })
   invoice?: WorkshopInvoiceSummaryDto | null;

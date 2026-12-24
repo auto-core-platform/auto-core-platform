@@ -9,14 +9,17 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { useAccess } from '@/access/use-access'
+import { canSeeCostRates } from './cost-rate'
 import { buildOperationPayload, EMPTY_OPERATION_FORM, operationToForm, type OperationFormState } from './operation-form'
 
-type Invalid = 'code' | 'description' | 'aw' | 'rate' | 'duplicate'
+type Invalid = 'code' | 'description' | 'aw' | 'rate' | 'internalCost' | 'duplicate'
 
 /** Create (operation null) or edit dialog for one labor operation. */
 export function LaborOperationDialog({ operation, open, onClose }: { operation: LaborOperation | null; open: boolean; onClose: () => void }) {
   const { t } = useTranslation('settings')
   const save = useSaveLaborOperation()
+  const showCost = canSeeCostRates(useAccess())
   const { data: categories } = useLaborCategories()
   const [form, setForm] = React.useState<OperationFormState>(EMPTY_OPERATION_FORM)
   const [invalid, setInvalid] = React.useState<Invalid | null>(null)
@@ -30,7 +33,7 @@ export function LaborOperationDialog({ operation, open, onClose }: { operation: 
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    const result = buildOperationPayload(form)
+    const result = buildOperationPayload(form, typeof operation?.internalCost === 'number')
     if (!result.ok) {
       setInvalid(result.field)
       return
@@ -84,6 +87,13 @@ export function LaborOperationDialog({ operation, open, onClose }: { operation: 
               {fieldError('rate')}
             </div>
           </div>
+          {showCost ? (
+            <div className="space-y-1">
+              <Label htmlFor="labor-operation-internal-cost">{t('labor.workValues.internalCost')}</Label>
+              <Input id="labor-operation-internal-cost" inputMode="decimal" className="max-sm:h-11" value={form.internalCost ?? ''} onChange={(event) => setForm({ ...form, internalCost: event.target.value })} />
+              {fieldError('internalCost')}
+            </div>
+          ) : null}
           <div className="space-y-1">
             <Label htmlFor="labor-operation-category">{t('labor.workValues.category')}</Label>
             <select

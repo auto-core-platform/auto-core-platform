@@ -1,5 +1,6 @@
 import { ChevronRight, Plus, Search, Trash2 } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
+import { useRef } from 'react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,6 +19,7 @@ import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
+import { LineTaxRatesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
@@ -93,7 +95,8 @@ export interface TaskListProps {
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
   isDeletingTask: boolean
-  onSaveReportedIssue: (value: string) => void
+  /** `knownValue` is the text the edit started from (AUT-4018). */
+  onSaveReportedIssue: (value: string, knownValue?: string) => void
   onSavePriority: (value: WorkshopOrder['priority']) => void
   /** Main column content between the reported issue and the repair tasks (the estimate card). */
   estimate?: React.ReactNode
@@ -144,7 +147,9 @@ export function TaskList({
         onSavePriority={onSavePriority}
       />
       {estimate}
-      <RepairTasksCard {...sections} actions={actions} />
+      <LineTaxRatesContext.Provider value={sections.order.allowedTaxRates}>
+        <RepairTasksCard {...sections} actions={actions} />
+      </LineTaxRatesContext.Provider>
       {afterTasks}
     </>
   )
@@ -378,12 +383,13 @@ function TaskPartsCell({ lineItems }: { lineItems: TaskLineItem[] }) {
 export interface InternalNotesCardProps {
   order: WorkshopOrder
   isLocked: boolean
-  onSave: (value: string) => void
+  onSave: (value: string, knownValue?: string) => void
   undoNotesAction?: React.ReactNode
 }
 
 export function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: InternalNotesCardProps) {
   const { t } = useTranslation('workshop')
+  const knownNotes = useRef<string>(undefined)
 
   return (
     <Card>
@@ -400,7 +406,8 @@ export function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: 
           placeholder={t('taskList.internalNotesPlaceholder')}
           value={order.notes || ''}
           readOnly={isLocked}
-          onSave={onSave}
+          onEditStart={(value) => (knownNotes.current = value)}
+          onSave={(value) => onSave(value, knownNotes.current)}
           emptyText={t(isLocked ? 'taskList.internalNotesNone' : 'taskList.internalNotesEmpty')}
           ariaLabel={t('taskList.internalNotesAria')}
         />
@@ -412,7 +419,7 @@ export function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: 
 interface ReportedIssueCardProps {
   order: WorkshopOrderWithLegacyReportedIssue
   isLocked: boolean
-  onSave: (value: string) => void
+  onSave: (value: string, knownValue?: string) => void
   onSavePriority: (value: WorkshopOrder['priority']) => void
 }
 
@@ -420,6 +427,7 @@ const DEFAULT_PRIORITY = 'NORMAL'
 
 function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: ReportedIssueCardProps) {
   const { t } = useTranslation('workshop')
+  const knownIssue = useRef<string>(undefined)
 
   return (
     <Card>
@@ -454,7 +462,8 @@ function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: Reported
           placeholder={t('taskList.reportedIssuePlaceholder')}
           value={order.reportedIssue || order.reported_issue || ''}
           readOnly={isLocked}
-          onSave={onSave}
+          onEditStart={(value) => (knownIssue.current = value)}
+          onSave={(value) => onSave(value, knownIssue.current)}
           emptyText={t('taskList.reportedIssueEmpty')}
           ariaLabel={t('taskList.reportedIssueAria')}
         />
@@ -619,6 +628,8 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    taxRate: item.taxRate,
+    taxReason: item.taxReason,
     partExecutionStatus: item.partExecutionStatus ?? null,
     blocksCompletion: item.blocksCompletion === true,
   }))

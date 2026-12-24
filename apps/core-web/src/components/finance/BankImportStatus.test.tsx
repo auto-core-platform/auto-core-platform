@@ -53,11 +53,11 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderStatus() {
+function renderStatus(collapsible = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <BankImportStatus />
+      <BankImportStatus collapsible={collapsible} />
     </QueryClientProvider>,
   )
 }
@@ -155,6 +155,41 @@ describe('BankImportStatus (AUT-1326)', () => {
     fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.imports.history }))
     const item = await within(await screen.findByRole('dialog')).findByTestId('bank-import-history-item')
     expect(item).not.toHaveTextContent(/saldo|Differenz|fehlt/)
+  })
+
+  it('collapsed: one line with the oldest booking day and a gap marker, rows open on click', async () => {
+    const { data } = account([{ from: '2026-11-05', to: '2026-11-30' }])
+    mockFetchWithAuth.mockResolvedValue(
+      json({ data: [...data, { ...data[0], receiving_iban: 'AT022050302101023600', booked_until: '2026-11-04', gaps: [] }] }),
+    )
+    renderStatus(true)
+    const summary = await screen.findByTestId('bank-import-summary')
+    expect(summary).toHaveTextContent('Stand 04.11.2026 · 2 Konten')
+    expect(summary).toHaveTextContent(deFinance.bankReconciliation.imports.gapShort)
+    expect(summary).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getAllByTestId('bank-import-account')[0]).not.toBeVisible()
+
+    fireEvent.click(summary)
+    expect(screen.getAllByTestId('bank-import-account')[0]).toBeVisible()
+  })
+
+  it('collapsed: the line marks a balance issue while the rows are closed (AUT-2926)', async () => {
+    const data = account([]).data[0]
+    const issue = { import_id: 'imp-2', kind: 'DIFFERENCE', booking_from: '2026-12-01', booking_to: '2026-12-05', amount: '3900.00' }
+    mockFetchWithAuth.mockResolvedValue(json({ data: [{ ...data, balance_issues: [issue] }] }))
+    renderStatus(true)
+    const summary = await screen.findByTestId('bank-import-summary')
+    expect(summary).toHaveTextContent(deFinance.bankReconciliation.imports.balanceShort)
+    expect(screen.getByTestId('bank-import-balance-issue')).not.toBeVisible()
+  })
+
+  it('collapsed: without booking days and gaps the line says so', async () => {
+    const { data } = account([])
+    mockFetchWithAuth.mockResolvedValue(json({ data: [{ ...data[0], booked_until: null }] }))
+    renderStatus(true)
+    const summary = await screen.findByTestId('bank-import-summary')
+    expect(summary).toHaveTextContent(`${deFinance.bankReconciliation.imports.noEntries} · 1 Konto`)
+    expect(summary).not.toHaveTextContent(deFinance.bankReconciliation.imports.gapShort)
   })
 
   it('shortIban keeps the first and last four characters', () => {

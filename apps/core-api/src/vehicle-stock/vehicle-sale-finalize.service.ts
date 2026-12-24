@@ -32,6 +32,7 @@ import {
   SELLABLE_STATUSES,
   assertBuyerNotBlockedForInvoicing,
 } from './vehicle-sale.guards.js';
+import { assertVehicleNotOnLoan } from './vehicle-sale.loaner.js';
 import {
   computeSaleWarrantySnapshot,
   finalizeWarrantyInput,
@@ -50,9 +51,12 @@ import {
   loadFinalizableTradeIn,
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { assertDraftAsConfirmed } from './vehicle-sale.confirmed.js';
+import type { ConfirmedVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
 
 type LockedSale = {
   sale: FinalizeSale;
@@ -101,11 +105,11 @@ export class VehicleSaleFinalizeService {
     this.autoscout24DmsPush = autoscout24DmsPush;
   }
 
-  async finalize(id: string) {
+  async finalize(id: string, confirmed?: ConfirmedVehicleSaleDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const { response, dmsSaleContext } = await this.prisma.$transaction((tx) =>
-      this.finalizeInTransaction(tx, id, tenantId, siteId),
+      this.finalizeInTransaction(tx, id, tenantId, siteId, confirmed),
     );
 
     if (dmsSaleContext) {
@@ -127,8 +131,15 @@ export class VehicleSaleFinalizeService {
     id: string,
     tenantId: string,
     siteId: string,
+    confirmed: ConfirmedVehicleSaleDto | undefined,
   ) {
-    const locked = await this.lockAndMarkInvoiced(tx, id, tenantId, siteId);
+    const locked = await this.lockAndMarkInvoiced(
+      tx,
+      id,
+      tenantId,
+      siteId,
+      confirmed,
+    );
     const written = await this.writeMarginInvoice(
       tx,
       id,
@@ -158,6 +169,7 @@ export class VehicleSaleFinalizeService {
     id: string,
     tenantId: string,
     siteId: string,
+    confirmed: ConfirmedVehicleSaleDto | undefined,
   ): Promise<LockedSale> {
     const draft = await findSaleForFinalize(tx, id, tenantId, siteId);
     const persistedSiteId = assertPersistedSiteId(
@@ -183,6 +195,13 @@ export class VehicleSaleFinalizeService {
       tenantId,
       commitmentContext.ownership.siteId,
     );
+    // First check on the locked draft, so a changed sale is reported as that and not as a follow-on refusal.
+    await assertDraftAsConfirmed(
+      tx,
+      { tenantId, siteId: persistedSiteId },
+      sale,
+      confirmed,
+    );
     assertBuyerNotBlockedForInvoicing(sale.customer);
     await this.sales.assertSellable(
       tenantId,
@@ -190,6 +209,7 @@ export class VehicleSaleFinalizeService {
       sale.customer_id,
       tx,
     );
+    await assertVehicleNotOnLoan(tx, tenantId, sale.vehicle_id);
 
     const warrantySnapshot = computeSaleWarrantySnapshot(
       finalizeWarrantyInput(sale),
@@ -280,6 +300,12 @@ export class VehicleSaleFinalizeService {
       commitmentContext,
       lockInvoiceRow: false,
       inKindCredit: tradeIn?.purchase_price,
+    });
+    await assertEInvoiceIssuanceAllowed(tx, {
+      tenantId,
+      legalEntityId: prepared.ownership.legalEntityId,
+      customer: posted.customer,
+      supplyDate: prepared.supplyTo,
     });
     const invoiceNumber = await assignInvoiceNumber(
       tx,

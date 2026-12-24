@@ -140,6 +140,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'quantity',
     'unit_price',
     'gross_unit_price',
+    'tax_rate',
     'cost_price_est',
     'hourly_rate_snapshot',
     'standard_aw',
@@ -185,6 +186,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'SalesOrderItem',
   'Invoice',
   'InvoiceItem',
+  // Written by the credit note service with business columns only (no document snapshot).
+  'CreditNote',
   'WorkshopOrder',
   'WorkshopCheckIn',
   'WorkshopEstimate',

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "./fixtures/test";
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
 import {
@@ -117,6 +117,14 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
 }
 
+/** Below the inline-detail width the account rows sit behind one summary line. */
+async function showAccounts(page: Page, width: number) {
+  if (width >= 1024) return;
+  const summary = page.getByTestId("bank-import-summary");
+  await expect(summary).toContainText(deFinance.bankReconciliation.imports.balanceShort);
+  await summary.click();
+}
+
 async function openHistory(page: Page) {
   await page.getByRole("button", { name: deFinance.bankReconciliation.imports.history }).click();
   const item = page.getByRole("dialog").getByTestId("bank-import-history-item");
@@ -139,6 +147,7 @@ test.describe("Bank statement balances (AUT-2926)", () => {
       await attach(page, testInfo, `statement-balance-upload-warning-de-${width}`);
       await toast.waitFor({ state: "hidden", timeout: 15_000 });
 
+      await showAccounts(page, width);
       const issues = page.getByTestId("bank-import-balance-issue");
       await expect(issues).toContainText("Differenz");
       await expect(issues).toContainText("Auszug fehlt");
@@ -163,6 +172,7 @@ test.describe("Bank statement balances (AUT-2926)", () => {
     const toast = page.locator("[data-sonner-toast]").filter({ hasText: "1 Zahlungseingang zum Abgleich" });
     await expect(toast).toHaveAttribute("data-type", "success");
     await expect(page.getByTestId("bank-import-balance-issue")).toHaveCount(0);
+    await page.getByTestId("bank-import-summary").click();
     const item = await openHistory(page);
     await expect(item).not.toContainText("Anfangssaldo");
     await expect(item).not.toContainText("Differenz");

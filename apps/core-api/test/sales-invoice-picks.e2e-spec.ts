@@ -288,4 +288,58 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
     ).toBe(2);
     await expectCleanKom(order.orderId);
   });
+
+  const createDraft = (orderId: string) =>
+    http('post', `/sales-orders/${orderId}/create-invoice`).send().expect(201);
+
+  /** AUT-3359: a refused invoice names the part and both quantities and books nothing. */
+  async function expectStockRefusal(draftId: string, requested: string) {
+    const refused = await http('put', `/sales/invoices/${draftId}/finalize`)
+      .send()
+      .expect(409);
+    const { sku } = await tenantPrisma().catalogItem.findFirstOrThrow({
+      where: { id: itemId },
+    });
+    expect(refused.body).toMatchObject({
+      code: 'SALES_STOCK_INSUFFICIENT',
+      itemNo: sku,
+      requested,
+      available: '5',
+    });
+    const draft = await tenantPrisma().invoice.findFirstOrThrow({
+      where: { id: draftId },
+    });
+    expect(draft.status).toBe('DRAFT');
+  }
+
+  it('names part, summed need and availability when two lines of one part exceed stock (AUT-3359)', async () => {
+    const order = await createPickOrder(6, 1);
+    const draft = await createDraft(order.orderId);
+
+    await expectStockRefusal(draft.body.id, '7');
+    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+  });
+
+  it('counts the picks of the order as available in the refusal (AUT-3359)', async () => {
+    const order = await createOrder(3);
+    await pick(order.orderId, order.itemId, 3);
+    const draft = await createDraft(order.orderId);
+    await http('patch', `/sales/invoices/${draft.body.id}`)
+      .send({
+        customerId,
+        items: [
+          {
+            catalogItemId: itemId,
+            description: 'Pick part',
+            quantity: 8,
+            unitPrice: 10,
+            taxRate: 20,
+          },
+        ],
+      })
+      .expect(200);
+
+    await expectStockRefusal(draft.body.id, '8');
+    expect(await stockAt(binR12)).toEqual({ onHand: 2, reserved: 0 });
+  });
 });

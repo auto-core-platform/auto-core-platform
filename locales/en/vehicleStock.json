@@ -272,6 +272,14 @@
     "buyerBlocked": "Customer blocked",
     "buyerBlockedReason": "Customer blocked: {{reason}}",
     "buyerBlockedFinalize": "Customer blocked – no invoice possible",
+    "loan": {
+      "onLoanTitle": "Vehicle is on loan",
+      "reservedTitle": "Open loaner reservations",
+      "onLoan": "With {{name}} · return {{date}}",
+      "reservation": "Reserved for {{name}}: {{from}} – {{to}}",
+      "reservationHint": "No hand-over is possible after the sale.",
+      "finalizeBlocked": "Vehicle is on loan – take it back first"
+    },
     "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
@@ -291,6 +299,7 @@
     "kaufvertragIncomplete": "Enter sale price and buyer before generating the PDF.",
     "finalizeFailed": "Failed to finalize sale",
     "saveFailed": "Failed to save",
+    "changedNotice": "The sale was changed. Check the values and confirm again.",
     "invoicedSuccess": "Sale invoiced",
     "subtitleMargin": "Margin scheme",
     "subtitleFallback": "Sell a used stock vehicle on the margin scheme.",
@@ -368,7 +377,8 @@
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
-      "openNotice": "Warning: {{label}} “{{title}}” open."
+      "openNotice": "Warning: {{label}} “{{title}}” open.",
+      "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}."
     },
     "purchasePriceMissing": "Blocked: no purchase price recorded",
     "priceUnclear": "Check the sale price."

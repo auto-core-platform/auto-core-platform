@@ -274,6 +274,9 @@ describe('parts-requisition-lifecycle.helpers', () => {
         scheduledStartAt: new Date('2026-12-09T08:00:00.000Z'),
         catalogItemId: 'cat-1',
         suggestedUnitCost: '3.5',
+        vendorCosts: [],
+        vendorHistory: [],
+        brandHasVendor: true,
         freeQuantity: '0',
         reserveLocationId: null,
         openOrderQuantity: '0',
@@ -976,6 +979,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
       };
 
       const tx = {
+        invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
         partsReservation: {
           findFirst: jest
             .fn()

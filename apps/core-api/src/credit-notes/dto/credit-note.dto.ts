@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CreditNoteStatus } from '@prisma/client';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
@@ -18,6 +19,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { CREDIT_DISTRIBUTION_UNITS } from '../credit-note-distribution.js';
+import type { CreditDistributionUnit } from '../credit-note-distribution.js';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 
 export class CreditNotePartialLineDto {
@@ -66,6 +69,60 @@ export class CreateCreditNoteDto {
   @ValidateNested({ each: true })
   @Type(() => CreditNotePartialLineDto)
   lines?: CreditNotePartialLineDto[];
+}
+
+export class DistributeCreditDiscountDto {
+  @ApiProperty({ enum: CREDIT_DISTRIBUTION_UNITS })
+  @IsIn(CREDIT_DISTRIBUTION_UNITS)
+  unit!: CreditDistributionUnit;
+
+  @ApiProperty({
+    example: '100.00',
+    description: 'Total discount in euros (gross or net) or in percent.',
+  })
+  @IsString()
+  @MaxLength(20)
+  value!: string;
+
+  @ApiPropertyOptional({
+    type: [CreditNotePartialLineDto],
+    description:
+      'Lines credited by quantity in the same note; the discount skips them.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ArrayUnique((line: CreditNotePartialLineDto) => line.originalItemId)
+  @ValidateNested({ each: true })
+  @Type(() => CreditNotePartialLineDto)
+  quantityLines?: CreditNotePartialLineDto[];
+}
+
+export class CreditDiscountShareDto {
+  @ApiProperty()
+  originalItemId!: string;
+
+  @ApiProperty({ example: '83.33' })
+  netAmount!: string;
+}
+
+export class CreditDiscountDistributionResponseDto {
+  @ApiProperty({ type: [CreditDiscountShareDto] })
+  lines!: CreditDiscountShareDto[];
+
+  @ApiProperty({ description: 'Net the discount adds to the credit note.' })
+  discountNet!: string;
+
+  @ApiProperty({ description: 'Gross the discount adds to the credit note.' })
+  discountGross!: string;
+
+  @ApiProperty({ description: 'Remaining net the discount was spread over.' })
+  eligibleNet!: string;
+
+  @ApiProperty({
+    description: 'Gross of the whole note, quantity lines included.',
+  })
+  totalGross!: string;
 }
 
 export class UpdateCreditNoteDto {
@@ -303,4 +360,29 @@ export class InvoiceCreditContextResponseDto {
 
   @ApiProperty({ enum: ['NONE', 'PARTIALLY_CREDITED', 'FULLY_CREDITED'] })
   coverageStatus!: 'NONE' | 'PARTIALLY_CREDITED' | 'FULLY_CREDITED';
+}
+
+export class CreditNoteStockReturnLineDto {
+  @ApiProperty({ format: 'uuid', description: 'Catalog (stock) item' })
+  itemId!: string;
+
+  @ApiProperty({ type: String })
+  creditedQuantity!: string;
+
+  @ApiProperty({ type: String })
+  bookedQuantity!: string;
+
+  @ApiProperty({ type: String })
+  remainingQuantity!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  lastBookedAt!: string | null;
+}
+
+export class CreditNoteStockReturnsResponseDto {
+  @ApiProperty({ type: String, nullable: true })
+  creditNumber!: string | null;
+
+  @ApiProperty({ type: [CreditNoteStockReturnLineDto] })
+  lines!: CreditNoteStockReturnLineDto[];
 }

@@ -1,7 +1,9 @@
-import type { Plugin } from 'vite'
+import type { Connect, Plugin } from 'vite'
+
+const NO_REVENUE = { from: '2026-01-01', to: '2026-01-01', total: '0.00', labor: '0.00', parts: '0.00', vehicles: '0.00', other: '0.00' }
 
 /**
- * GET endpoints that the app shell (sidebar, header) loads on every page, with their empty answer.
+ * GET endpoints that the app shell (sidebar, header) or the dashboard's fixed cards load, with their empty answer.
  *
  * UI specs have no backend: an unmocked call ends as 502 and fails every spec that asserts "no console or network
  * errors", also specs of unrelated pages. Pull requests run only part of the UI suite, so that shows up first in the
@@ -11,6 +13,13 @@ import type { Plugin } from 'vite'
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
+  '/api/finance/receivables/summary': {
+    referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,
+    nonEurInvoiceCount: 0, totalCustomerCredit: '0.00', creditInvoiceCount: 0, buckets: [],
+  },
+  // The customer dialog asks for duplicates before every create with a phone number or UID (AUT-2822).
+  '/api/customers/duplicate-check': { data: [] },
   '/api/me/sites': [],
   // AUT-2866: cards and lists that are not per site ask how many sites the tenant has.
   '/api/sites': [],
@@ -26,23 +35,31 @@ function defaultAnswer(path: string): { body: unknown } | null {
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }
 
-/** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */
+/** True for a request that the web servers of the UI tests answer with a default, so a spec needs no mock for it. */
+export function isShellApiDefault(method: string, path: string): boolean {
+  return method === 'GET' && defaultAnswer(path) !== null
+}
+
+/** Serves {@link E2E_SHELL_API_DEFAULTS} from the dev and the preview server. Only playwright.config.ts enables it. */
 export function e2eShellApiDefaultsPlugin(enabled: boolean): Plugin {
+  const serveDefaults: Connect.NextHandleFunction = (req, res, next) => {
+    const path = (req.url ?? '').split('?')[0]
+    const answer = req.method === 'GET' ? defaultAnswer(path) : null
+    if (!answer) {
+      next()
+      return
+    }
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(answer.body))
+  }
   return {
     name: 'e2e-shell-api-defaults',
+    // Both registered in the hook body, so they run before the /api proxy.
+    configureServer(server) {
+      if (enabled) server.middlewares.use(serveDefaults)
+    },
     configurePreviewServer(server) {
-      if (!enabled) return
-      // Registered in the hook body, so it runs before the /api proxy.
-      server.middlewares.use((req, res, next) => {
-        const path = (req.url ?? '').split('?')[0]
-        const answer = req.method === 'GET' ? defaultAnswer(path) : null
-        if (!answer) {
-          next()
-          return
-        }
-        res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify(answer.body))
-      })
+      if (enabled) server.middlewares.use(serveDefaults)
     },
   }
 }

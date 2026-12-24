@@ -617,6 +617,7 @@ describe('DashboardGateway', () => {
     authenticateBearerToken: jest.Mock<
       (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
     >;
+    verifiedTokenSubject: jest.Mock<() => Promise<string | undefined>>;
   };
   let siteContext: jest.Mocked<
     Pick<SiteContextService, 'resolveSiteId' | 'listAuthorizedSiteIds'>
@@ -644,6 +645,9 @@ describe('DashboardGateway', () => {
         jest.fn<
           (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
         >(),
+      verifiedTokenSubject: jest
+        .fn<() => Promise<string | undefined>>()
+        .mockResolvedValue(undefined),
     };
     siteContext = {
       resolveSiteId: jest
@@ -1544,6 +1548,74 @@ describe('DashboardGateway', () => {
         ([eventName]) => eventName === STOCK_TRANSFER_UPDATED_EVENT,
       ),
     ).toBe(true);
+  });
+
+  describe('legacy open items snapshot events (AUT-2985)', () => {
+    const payload = {
+      type: 'LEGACY_OPEN_ITEM_SNAPSHOT' as const,
+      action: 'UPDATED' as const,
+      entityId: 'run-1',
+      asOf: '2026-12-18',
+      timestamp: 't',
+    };
+
+    /** Sockets of the tenant room; `userId` doubles as the member's role. */
+    function connect(sockets: { userId: string; tenantId: string }[]) {
+      const emits = new Map<
+        string,
+        jest.Mock<(event: string, body: Record<string, unknown>) => boolean>
+      >();
+      const rooms: string[] = [];
+      gateway.server = asFake<Server>({
+        in: (room: string) => {
+          rooms.push(room);
+          return asFake<ReturnType<Server['in']>>({
+            fetchSockets: async () =>
+              sockets.map((entry) => {
+                const emit =
+                  jest.fn<
+                    (event: string, body: Record<string, unknown>) => boolean
+                  >();
+                emits.set(entry.userId, emit);
+                return asFake<RemoteSocketFake>({ data: entry, emit });
+              }),
+          });
+        },
+        to: () => {
+          throw new Error('Snapshot events must never use a room broadcast');
+        },
+      });
+      return { emits, rooms };
+    }
+
+    it('reaches only members of the own tenant who may read the open items', async () => {
+      findMembers.mockResolvedValue([
+        transferMember('owner', 'OWNER'),
+        transferMember('admin', 'ADMIN'),
+        transferMember('accounting', 'ACCOUNTING'),
+        transferMember('sales', 'SALES'),
+        transferMember('mechanic', 'TECH'),
+      ]);
+      const users = ['owner', 'admin', 'accounting', 'sales', 'mechanic'];
+      const { emits, rooms } = connect([
+        ...users.map((userId) => ({ userId, tenantId: 'tenant-a' })),
+        { userId: 'stranger', tenantId: 'tenant-b' },
+      ]);
+
+      gateway.emitEntityUpdated('tenant-a', payload);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(rooms).toEqual(['tenant_tenant-a']);
+      for (const userId of ['owner', 'admin', 'accounting']) {
+        expect(emits.get(userId)).toHaveBeenCalledWith(
+          'entity_updated',
+          payload,
+        );
+      }
+      for (const userId of ['sales', 'mechanic', 'stranger']) {
+        expect(emits.get(userId)).not.toHaveBeenCalled();
+      }
+    });
   });
 
   describe('ESTIMATE events (AUT-2530)', () => {
