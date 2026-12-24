@@ -35,6 +35,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
+import { createCustomerGdprActions } from '@/features/actions/customer-gdpr-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import {
@@ -449,7 +450,8 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = createCustomerPageActions(input.translations.customers)
+  const customerActions = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -485,8 +487,12 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
       privacy,
+      ...createCustomerGdprActions(input.translations.customers),
       grant,
       revoke,
+      customerActions.setAdvertisingBlock,
+      customerActions.removeAdvertisingBlock,
+      customerActions.liftPrivacyObjection,
       merge,
       actions.create,
       ...noteGroups,

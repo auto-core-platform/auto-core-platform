@@ -7,6 +7,7 @@ import {
 import { WorkshopLineItemType, WorkshopOrderStatus } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
 import {
@@ -19,11 +20,13 @@ import { returnStagedLineQuantity } from './workshop-part-return-staged.js';
 import type { ReturnStagedPartLineDto } from './dto/return-staged-part-line.dto.js';
 import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
+import { releaseEmptyPlannedOrderTote } from './workshop-planned-tote-release.js';
 import {
   writePartLineAudit,
   writePartReturnOrderAudit,
 } from './workshop-part-line-audit.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
+import { isOrderPickableNow } from './workshop-pick-window.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 
 export const WORKSHOP_PART_NOT_STAGED = 'WORKSHOP_PART_NOT_STAGED';
@@ -58,6 +61,7 @@ export class WorkshopPartLineActionsService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly ledger: LedgerService,
+    private readonly atp: AtpService,
   ) {}
 
   async issue(orderId: string, taskId: string, lineItemId: string) {
@@ -195,6 +199,7 @@ export class WorkshopPartLineActionsService {
                 select: {
                   status: true,
                   purpose: true,
+                  scheduled_start_at: true,
                   staging_location_id: true,
                 },
               },
@@ -205,8 +210,12 @@ export class WorkshopPartLineActionsService {
       if (line) await assertPartLinesNotBilled(tx, tenantId, [line.id]);
       assertOpenPartLine(line, lineItemId);
       const order = line.workshop_task.workshop_order;
+      const isPlanned = order.status === WorkshopOrderStatus.SCHEDULED;
+      const appointmentMoved =
+        isPlanned && !(await isOrderPickableNow(tx, tenantId, siteId, order));
 
       const result = await returnStagedLineQuantity(tx, {
+        keepDemand: appointmentMoved ? { atp: this.atp } : undefined,
         tenantId,
         siteId,
         taskId,
@@ -220,6 +229,9 @@ export class WorkshopPartLineActionsService {
         stillNeeded: dto.stillNeeded,
         ledger: this.ledger,
       });
+      if (isPlanned) {
+        await releaseEmptyPlannedOrderTote(tx, tenantId, orderId);
+      }
 
       await writePartLineAudit(tx, {
         tenantId,

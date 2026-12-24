@@ -6,6 +6,8 @@ import {
   resolveVendorCursorSort,
   parseVendorBrandIds,
   vendorListFilterContext,
+  vendorBrandWhere,
+  vendorOffsetBrandWhere,
 } from './vendor-list-cursor.js';
 
 describe('supplier list cursor helpers', () => {
@@ -110,5 +112,27 @@ describe('supplier list cursor helpers', () => {
       brandIds: [2, 9],
       includeInactive: false,
     });
+  });
+});
+
+describe('vendorOffsetBrandWhere (AUT-2782)', () => {
+  it('requires every one of the required brands', () => {
+    expect(vendorOffsetBrandWhere(undefined, '7,5')).toEqual({
+      AND: [
+        { supportedBrands: { some: { id: 5 } } },
+        { supportedBrands: { some: { id: 7 } } },
+      ],
+    });
+  });
+
+  it('keeps the any-of restriction next to it and ignores empty values', () => {
+    expect(vendorOffsetBrandWhere('9', '5')).toEqual({
+      AND: [
+        { supportedBrands: { some: { id: { in: [9] } } } },
+        { supportedBrands: { some: { id: 5 } } },
+      ],
+    });
+    expect(vendorOffsetBrandWhere('9', '')).toEqual(vendorBrandWhere('9'));
+    expect(vendorOffsetBrandWhere(undefined, undefined)).toBeUndefined();
   });
 });

@@ -3,10 +3,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  PartsReservationKind,
   PartsReservationStatus,
   Prisma,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import type { AtpService } from '../inventory/atp.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import { lockRequisitionReservations } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 import { releaseStagedReservationStock } from '../parts-requisition/parts-requisition-lifecycle.release.js';
@@ -33,6 +35,11 @@ export interface ReturnStagedLineParams {
   quantity?: number;
   stillNeeded: boolean;
   ledger: LedgerService;
+  /**
+   * Set when the appointment of a planned order moved (AUT-4079): a part that is still needed is reserved for the
+   * line again in the return bin. Ignored when it is not needed (AUT-4402).
+   */
+  keepDemand?: { atp: AtpService };
 }
 
 type StagedReservationRow = {
@@ -252,6 +259,37 @@ async function updateLineItemAfterReturn(
   return newLineQuantity;
 }
 
+/** New open reservation on the return bin, so the stock stays held for the line until it is picked again. */
+async function reserveReturnedQuantity(
+  tx: Prisma.TransactionClient,
+  params: ReturnStagedLineParams & { catalogItemId: string },
+  atp: AtpService,
+  quantity: Prisma.Decimal,
+): Promise<void> {
+  const { tenantId, siteId, lineItemId, catalogItemId, returnLocationId } =
+    params;
+  const stock = await tx.inventoryStock.findFirstOrThrow({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      catalog_item_id: catalogItemId,
+      location_id: returnLocationId,
+    },
+    select: { id: true },
+  });
+  await atp.reserveOnHand({ stockId: stock.id, quantity, siteId }, tx);
+  await tx.partsReservation.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_task_line_item_id: lineItemId,
+      quantity,
+      kind: PartsReservationKind.ON_HAND,
+      status: PartsReservationStatus.OPEN,
+      location_id: returnLocationId,
+    },
+  });
+}
+
 /**
  * Returns full or partial staged quantity of a workshop part line from the job tote back to a storage bin.
  * Records TRANSFER_OUT / TRANSFER_IN with `partsReservationId` so the inventory ledger links to the work order.
@@ -332,6 +370,15 @@ export async function returnStagedLineQuantity(
     await recomputeRequisitionStatus(tx, tenantId, requisitionId);
   }
 
+  const keepDemand = params.stillNeeded ? params.keepDemand : undefined;
+  if (keepDemand) {
+    await reserveReturnedQuantity(
+      tx,
+      { ...params, catalogItemId },
+      keepDemand.atp,
+      requestedReturn,
+    );
+  }
   const lineQuantity = await updateLineItemAfterReturn(
     tx,
     params,

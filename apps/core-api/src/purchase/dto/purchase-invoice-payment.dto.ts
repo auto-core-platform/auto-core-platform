@@ -55,3 +55,23 @@ export class CancelPurchaseInvoiceDto {
   @MaxLength(500)
   reason!: string;
 }
+
+export class CounterEntryPurchaseInvoiceDto {
+  @ApiProperty({
+    description: 'Booking date in an open fiscal period (YYYY-MM-DD).',
+    example: '2026-12-01',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(10)
+  invoiceDate!: string;
+
+  @ApiProperty({
+    description: 'Why the counter-entry is created.',
+    example: 'Zahlendreher im gesperrten Monat',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}

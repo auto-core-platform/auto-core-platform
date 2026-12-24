@@ -283,6 +283,100 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     expect((await shortages(fixture.authToken)).otherSiteStock).toEqual([]);
   });
 
+  it('suggests the last price and the last used vendor per article, never across tenants (AUT-2782)', async () => {
+    const { prisma, tenant, catalogItemId, vendorId, siteId } = fixture;
+    await prisma.vendorArticle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        vendor_id: vendorId,
+        catalog_item_id: catalogItemId,
+        vendor_article_no: 'VA-1',
+        last_cost: 11.9,
+      },
+    });
+    const orderFrom = (status: 'DRAFT' | 'CANCELLED', orderVendorId: string) =>
+      prisma.purchaseOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          vendor_id: orderVendorId,
+          order_number: `PO-${status}-${Date.now()}`,
+          status,
+          items: {
+            create: {
+              tenant_id: tenant.tenantId,
+              catalog_item_id: catalogItemId,
+              quantity: 1,
+              unit_cost: 12,
+            },
+          },
+        },
+      });
+    await orderFrom('DRAFT', vendorId);
+    const cancelledVendor = await prisma.vendor.create({
+      data: { tenant_id: tenant.tenantId, name: 'Only cancelled' },
+    });
+    await orderFrom('CANCELLED', cancelledVendor.id);
+    const otherTenant = await createReservationFixture('parts-vendor-hints');
+    createdTenants.push(otherTenant.tenant);
+    const first = async (authToken: string) => {
+      const response = await request(app.getHttpServer())
+        .get('/api/parts-requisitions/shortages')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data[0];
+    };
+
+    expect(await first(fixture.authToken)).toEqual(
+      expect.objectContaining({
+        vendorCosts: [{ vendorId, unitCost: '11.90' }],
+        vendorHistory: [expect.objectContaining({ vendorId, brandIds: [] })],
+        brandHasVendor: true,
+      }),
+    );
+    expect(await first(otherTenant.authToken)).toEqual(
+      expect.objectContaining({ vendorCosts: [], vendorHistory: [] }),
+    );
+  });
+
+  it('finds the 101st vendor carrying a brand by server-side search (AUT-2782)', async () => {
+    const { prisma, tenant, brandId } = fixture;
+    const names = Array.from(
+      { length: 101 },
+      (_, index) => `Supplier ${String(index + 1).padStart(3, '0')}`,
+    );
+    for (const name of names) {
+      await prisma.vendor.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name,
+          supportedBrands: { connect: { id: brandId } },
+        },
+      });
+    }
+    const list = async (query: Record<string, string>) => {
+      const response = await request(app.getHttpServer())
+        .get('/api/vendors')
+        .query({ page: '1', pageSize: '20', ...query })
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+      return response.body;
+    };
+
+    const unfiltered = await list({ requiredBrandIds: String(brandId) });
+    expect(unfiltered.meta.total).toBe(101);
+    expect(unfiltered.data).toHaveLength(20);
+    const found = await list({
+      requiredBrandIds: String(brandId),
+      search: 'Supplier 101',
+    });
+    expect(found.data.map((row: { name: string }) => row.name)).toEqual([
+      'Supplier 101',
+    ]);
+    const none = await list({ requiredBrandIds: `${brandId},2147483000` });
+    expect(none.meta.total).toBe(0);
+  });
+
   it('counts only open lines of the own tenant and active site for the menu number (AUT-2783)', async () => {
     const { prisma, lineId } = fixture;
     const otherTenant = await createReservationFixture('parts-count-other');
@@ -1389,6 +1483,25 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       );
       expect(ledger.type).toBe('PURCHASE_RECEIPT');
       expect(ledger.location_id).toBe(fixture.stagingLocationId);
+    });
+
+    it('does not ask to put back ordered parts that arrive before the appointment (AUT-4079)', async () => {
+      await fixture.prisma.workshopOrder.update({
+        where: { id: fixture.orderId },
+        data: {
+          status: 'SCHEDULED',
+          scheduled_start_at: new Date(Date.now() + 30 * 24 * 3_600_000),
+        },
+      });
+      await stageAllocatedReservation(fixture);
+
+      const queue = await request(app.getHttpServer())
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100 })
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+
+      expect(queue.body.data).toEqual([]);
     });
 
     it('consumes a staged slice and records WORKSHOP_CONSUMPTION', async () => {
