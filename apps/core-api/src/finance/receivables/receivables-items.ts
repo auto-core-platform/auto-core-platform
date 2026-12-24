@@ -233,27 +233,27 @@ async function searchBalances(
 }
 
 /**
- * Yes/no only, for roles without finance access: an open invoice of the customer that fell due before
- * `today`, on any site of the tenant (the counter is asked about the customer, not about its own site).
+ * Yes/no only, for roles without finance access: which of the customers have an open invoice that fell due
+ * before `today`, on any site of the tenant (the counter is asked about the customer, not about its own site).
  */
-export async function hasOverdueInvoice(
+export async function customerIdsWithOverdueInvoice(
   prisma: PrismaService,
   tenantId: string,
-  customerId: string,
+  customerIds: readonly string[],
   today: string,
-): Promise<boolean> {
+): Promise<string[]> {
   const invoices = await prisma.invoice.findMany({
     where: {
       tenant_id: tenantId,
-      customer_id: customerId,
+      customer_id: { in: [...customerIds] },
       status: { in: OPEN_INVOICE_STATUSES },
       due_date: { lt: viennaMidnightUtc(today) },
     },
-    select: invoiceBalanceSelect(tenantId),
+    select: { customer_id: true, ...invoiceBalanceSelect(tenantId) },
   });
-  return invoices.some((invoice) =>
-    computeInvoiceBalance(invoice).outstanding.gt(0),
-  );
+  return invoices
+    .filter((invoice) => computeInvoiceBalance(invoice).outstanding.gt(0))
+    .map((invoice) => invoice.customer_id);
 }
 
 function chunks<T>(values: readonly T[]): T[][] {

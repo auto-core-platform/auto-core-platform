@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { WorkshopSearchResponse } from '@/api/types'
 import { IntakeCustomerCard } from './IntakeCustomerCard'
 import { IntakeVehicleCard } from './IntakeVehicleCard'
+import { useOverdueCustomers } from '@/components/customers/use-overdue-customers'
 import type { IntakeOwnerlessVehicle } from './IntakeAssignOwner'
 
 interface IntakeSearchResultsProps {
@@ -18,13 +19,14 @@ interface IntakeSearchResultsProps {
 /** Vehicle and customer columns of the intake search. */
 export function IntakeSearchResults({ results, canRegister, canCreateOrder, canAssignOwner, onAssignOwner, onAddVehicle, onService, activeVehicleId }: IntakeSearchResultsProps) {
   const { t } = useTranslation('workshop')
+  const overdue = useOverdueCustomers([...results.vehicles.map(vehicle => vehicle.customer?.id), ...results.customers.map(customer => customer.id)])
   return (
     <div className="grid gap-6 md:grid-cols-2">
       {results.vehicles.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t('intakeDashboard.vehicles')}</h2>
           {results.vehicles.map(vehicle => (
-            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} active={vehicle.id === activeVehicleId} />
+            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} active={vehicle.id === activeVehicleId} paymentHint={overdue.get(vehicle.customer?.id ?? '')} />
           ))}
         </div>
       )}
@@ -36,6 +38,7 @@ export function IntakeSearchResults({ results, canRegister, canCreateOrder, canA
             <IntakeCustomerCard
               key={customer.id}
               customer={customer}
+              paymentHint={overdue.get(customer.id)}
               canRegister={canRegister}
               canCreateOrder={canCreateOrder}
               onAddVehicle={onAddVehicle}

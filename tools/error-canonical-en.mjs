@@ -625,6 +625,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
+  INVOICE_ISSUE_ORDER_NOT_COMPLETED:
+    'The order is not completed. Finish all tasks, then issue the invoice.',
   E_INVOICE_PROFILE_INACTIVE:
     'E-invoice required. The format is not activated.',
   E_INVOICE_PROFILE_UNSUPPORTED:
@@ -914,6 +916,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Undo the part issue first before reducing the quantity or removing the line.',
   WORKSHOP_LINE_HAS_STAGED_PARTS:
     'Parts are staged or on order. Return or cancel them before reducing the quantity or removing the line.',
+  WORKSHOP_TASK_ORDER_INVOICED:
+    'The invoice is already issued. The task cannot be deleted.',
   WORKSHOP_TASK_HAS_CONSUMED_PARTS:
     'Undo the part issue first before deleting the task.',
   WORKSHOP_TASK_HAS_STAGED_PARTS:

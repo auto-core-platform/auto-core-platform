@@ -837,6 +837,12 @@
       "serverConfirmedReason": "Creating a saved view assigns the server UUID and initial version and enforces per-list limits and duplicate name checks."
     },
     {
+      "operationId": "dashboard.card.setHidden",
+      "owningHook": "useHiddenDashboardCards",
+      "sourceFile": "api/dashboard-cards.ts",
+      "classification": "optimistic"
+    },
+    {
       "operationId": "saved-view.rename",
       "owningHook": "useRenameSavedView",
       "sourceFile": "api/saved-views.ts",
@@ -1255,11 +1261,11 @@
       "serverConfirmedReason": "A correction of clocked task time is logged with old value, new value and reason after the server checks the entry and the range; the dialog waits for the result and shows its error."
     },
     {
-      "operationId": "hr.attendance.createShift",
-      "owningHook": "useCreateAttendanceShift",
+      "operationId": "hr.attendance.createBreakOrShift",
+      "owningHook": "useAttendanceBatchMutation",
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "A whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
+      "serverConfirmedReason": "A break or a whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
     },
     {
       "operationId": "platform-tenant.inviteAdmin",

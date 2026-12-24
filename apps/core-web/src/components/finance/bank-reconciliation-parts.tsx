@@ -44,6 +44,8 @@ import { BankAllocationList } from './bank-allocation-list'
 import { ForeignCurrencyNotice } from './bank-foreign-currency'
 import { MatchQualityIcon } from './bank-match-quality'
 import { ManualMatchSection } from './bank-manual-match'
+import { BankWriteOffChoiceSection } from './bank-write-off-choice'
+import type { BankWriteOffChoice } from '@/pages/finance/useBankWriteOffChoice'
 import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -1044,6 +1046,7 @@ type DetailPaneProps = {
   checks: BankSuggestionChecks
   availableAmount: string
   manual: BankManualMatch
+  writeOff: BankWriteOffChoice
   canConfirm: boolean
   /** Equally good top suggestions while none is picked, else 0. */
   tiedCount: number
@@ -1070,6 +1073,7 @@ function AllocationPicker({
   checks,
   availableAmount,
   manual,
+  writeOff,
   isBusy,
   onConfirm,
 }: Pick<
@@ -1084,6 +1088,7 @@ function AllocationPicker({
   | 'checks'
   | 'availableAmount'
   | 'manual'
+  | 'writeOff'
   | 'onConfirm'
 > & {
   transaction: BankTransactionItem
@@ -1107,6 +1112,7 @@ function AllocationPicker({
         isBill={isBill}
       />
       <ManualMatchSection manual={manual} isBill={isBill} disabled={isBusy} onSubmit={onConfirm} />
+      <BankWriteOffChoiceSection writeOff={writeOff} disabled={isBusy} />
     </>
   )
 }

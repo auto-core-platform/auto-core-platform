@@ -81,6 +81,38 @@ export class UpdateFinanceSettingsDto {
   @Max(10)
   estimate_overrun_threshold_pct?: number;
 
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 100,
+    description:
+      'AUT-2915: highest rest (EUR) a bank allocation may write off as Kleinbetrag.',
+  })
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.write_off_small_amount_limit !== undefined,
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  write_off_small_amount_limit?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 10,
+    description:
+      'AUT-2915: highest rest a bank allocation may write off as Skonto, percent of the invoice gross.',
+  })
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.write_off_skonto_percent_limit !== undefined,
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(10)
+  write_off_skonto_percent_limit?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

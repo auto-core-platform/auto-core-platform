@@ -5,6 +5,7 @@ import deHr from '../../../../../locales/de/hr.json'
 import enHr from '../../../../../locales/en/hr.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { AttendanceDaySummary } from './AttendanceDaySummary'
+import { configuredBreakHint } from './configured-break-hint'
 import { DayHints, MonthHints } from './AttendanceHints'
 
 registerGermanUiForTests()
@@ -78,15 +79,33 @@ describe('MonthHints (AUT-3010)', () => {
 
 describe('AttendanceDaySummary break line (AUT-3010)', () => {
   const summary = { workMinutes: 420, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: true, leaveConflict: false }
-  const view = (breakHintElsewhere: boolean) => (
-    <AttendanceDaySummary summary={summary as never} timezone='Europe/Vienna' t={((key: string) => key) as never} breakHintElsewhere={breakHintElsewhere} />
+  const view = (configuredBreakHint: boolean | undefined, breakMissing = true) => (
+    <AttendanceDaySummary summary={{ ...summary, breakMissing } as never} timezone='Europe/Vienna' t={((key: string) => key) as never} configuredBreakHint={configuredBreakHint} breakAction={<span>add-break</span>} />
   )
 
-  it('leaves the break to the hints once they are loaded, and keeps its own line otherwise', () => {
-    const { rerender } = render(view(false))
+  it('keeps its own line and the add-break action until the limits cover the day', () => {
+    render(view(undefined))
     expect(screen.getByTestId('summary-break-missing').textContent).toBe('clock.summary.breakMissing')
+    expect(screen.getByText('add-break')).toBeTruthy()
+  })
 
-    rerender(view(true))
+  it('leaves the text to the hints and keeps the action when the limits raise a break hint', () => {
+    render(view(true, false))
     expect(screen.queryByTestId('summary-break-missing')).toBeNull()
+    expect(screen.getByText('add-break')).toBeTruthy()
+  })
+
+  it('shows neither when the limits raise no break hint', () => {
+    render(view(false))
+    expect(screen.queryByTestId('summary-break-missing')).toBeNull()
+    expect(screen.queryByText('add-break')).toBeNull()
+  })
+
+  it('reads the break hint of the day and falls back while the hints are unknown or failed', () => {
+    const data = [{ employeeId: 'e1', weeks: [], hints: [{ kind: 'BREAK' as const, day: '2026-12-07', actualMinutes: 30, limitMinutes: 45, weeks: null }] }]
+    expect(configuredBreakHint({ data, error: null }, '2026-12-07')).toBe(true)
+    expect(configuredBreakHint({ data, error: null }, '2026-12-08')).toBe(false)
+    expect(configuredBreakHint({ data: [], error: null }, '2026-12-07')).toBeUndefined()
+    expect(configuredBreakHint({ data, error: new Error('x') }, '2026-12-07')).toBeUndefined()
   })
 })
