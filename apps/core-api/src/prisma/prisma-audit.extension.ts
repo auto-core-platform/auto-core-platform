@@ -161,6 +161,7 @@ export const AUDITED_MODELS = new Set([
   'VehicleMakeAlias',
   'EmployeeLeaveBalance',
   'EmployeeWorkSchedule',
+  'EmployeeProductivity',
   'LeaveRequest',
   'PartsReservation',
   'PartsRequisition',

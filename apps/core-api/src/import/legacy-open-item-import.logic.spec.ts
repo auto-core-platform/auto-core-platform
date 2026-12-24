@@ -60,6 +60,43 @@ const plan = (...records: Record<string, string>[]) =>
   );
 
 describe('planOpenItemRows', () => {
+  it('reads a German export row like its canonical form (AUT-2967)', () => {
+    const [german] = plan(
+      record({
+        doc_type: 'Rechnung',
+        doc_date: '30.09.2026',
+        due_date: '14.10.2026',
+        original_amount: '1.234,56',
+        remaining_amount: '1234,56',
+        balance_as_of: '01.11.2026',
+        instalments: '',
+        legal_hold: '',
+      }),
+    );
+    expect(german.errors).toEqual([]);
+    expect(german.normalized).toMatchObject({
+      item_type: 'INVOICE',
+      doc_date: '2026-09-30',
+      due_date: '2026-10-14',
+      balance_as_of: '2026-11-01',
+      original_amount: '1234.56',
+      remaining_amount: '1234.56',
+      instalments: [],
+      legal_hold: false,
+    });
+  });
+
+  it('rejects an ambiguous amount instead of guessing (AUT-2967)', () => {
+    const [row] = plan(
+      record({ original_amount: '1.234', remaining_amount: '1.234' }),
+    );
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors.map((issue) => issue.field)).toEqual([
+      'original_amount',
+      'remaining_amount',
+    ]);
+  });
+
   it('creates a snapshot entry with signed amounts and the sample control sum', () => {
     const rows = plan(
       record(),
@@ -190,6 +227,83 @@ describe('planOpenItemRows', () => {
     expect(rows[0].action).toBe(ImportRowAction.CREATE);
     expect(rows[1].action).toBe(ImportRowAction.ERROR);
     expect(rows[1].errors[0].code).toBe('IMPORT_LEGAL_ENTITY_MISMATCH');
+  });
+});
+
+describe('possible duplicate documents', () => {
+  const warningRows = (...records: Record<string, string>[]) =>
+    plan(...records).map((row) => row.warnings);
+  const DUPLICATE = (row: string) =>
+    expect.objectContaining({
+      code: 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
+      params: { row },
+    }) as unknown;
+
+  it('warns on every repeat and names the first row, keeping all rows importable', () => {
+    const rows = plan(
+      record(),
+      record({ external_id: 'OI002' }),
+      record({ external_id: 'OI003' }),
+    );
+    expect(rows.map((row) => row.action)).toEqual([
+      ImportRowAction.CREATE,
+      ImportRowAction.CREATE,
+      ImportRowAction.CREATE,
+    ]);
+    expect(rows.map((row) => row.warnings)).toEqual([
+      [],
+      [DUPLICATE('2')],
+      [DUPLICATE('2')],
+    ]);
+  });
+
+  it.each([
+    ['another remaining amount', { remaining_amount: '50.00' }],
+    ['another original amount', { original_amount: '130.00' }],
+    ['another due date', { due_date: '2026-10-31' }],
+    [
+      'other instalment dates',
+      {
+        instalments: '[{"due_date":"2026-12-01","remaining_amount":"70.00"}]',
+      },
+    ],
+    ['another document type', { doc_type: 'REMINDER_FEE' }],
+    ['another document number', { doc_no: 'OLD-002' }],
+    ['another document date', { doc_date: '2026-09-29' }],
+  ])('does not warn for %s', (_name, overrides) => {
+    expect(
+      warningRows(record(), record({ external_id: 'OI002', ...overrides })),
+    ).toEqual([[], []]);
+  });
+
+  it('does not warn for the same document of another customer', () => {
+    const rows = planOpenItemRows(
+      [
+        { rowNo: 2, record: record() },
+        {
+          rowNo: 3,
+          record: record({
+            external_id: 'OI002',
+            customer_external_id: 'C002',
+          }),
+        },
+      ],
+      MAPPING,
+      {
+        ...CONTEXT,
+        customerIdByExternalId: new Map([
+          ['C001', 'customer-1'],
+          ['C002', 'customer-2'],
+        ]),
+      },
+    );
+    expect(rows.map((row) => row.warnings)).toEqual([[], []]);
+  });
+
+  it('leaves a repeated external id as the error it already is', () => {
+    const rows = plan(record(), record());
+    expect(rows[1].action).toBe(ImportRowAction.ERROR);
+    expect(rows[1].warnings).toEqual([]);
   });
 });
 

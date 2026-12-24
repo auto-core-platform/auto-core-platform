@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect, type Page, type Route } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';

@@ -8,21 +8,12 @@ import { RequestContextService } from '../common/services/request-context.servic
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { runForEachTenant } from '../scheduler/run-for-each-tenant.js';
+import { stillRequired } from './evidence-retention.helpers.js';
+import { purgeExpiredPaperScans } from './paper-scan-purge.js';
 
 export const AUTOSIGN_EVIDENCE_PURGE_JOB = 'autosign-evidence-purge';
 /** At most this many requests per tenant and run; the next daily run takes the rest. */
 export const EVIDENCE_PURGE_BATCH_SIZE = 100;
-
-/** A consent or receipt that is still active (no end date), not yet expired, or on legal hold. */
-function stillRequired(now: Date) {
-  return {
-    OR: [
-      { retain_until: null },
-      { retain_until: { gte: now } },
-      { legal_hold: true },
-    ],
-  };
-}
 
 const ELIGIBLE_SELECT = {
   id: true,
@@ -42,6 +33,8 @@ const ELIGIBLE_SELECT = {
  * - Privacy evidence follows the consent proof chain: it goes when its receipt and every consent that references the
  *   request have expired and none is on `legal_hold`. A receipt is therefore kept at least as long as the newest
  *   consent that references it.
+ * - The scan of a paper signature (AUT-2833) has no request; `purgeExpiredPaperScans` applies the same proof-chain
+ *   rule to its receipt.
  * - A `legal_hold` on the request itself always wins. A request's own `retain_until`, when set, must have passed too.
  *
  * Ledger rows (consents, receipts, approvals) are never deleted here: they leave only through the consent spec's own
@@ -83,8 +76,20 @@ export class SignatureEvidenceRetentionService {
     );
   }
 
-  /** Returns the number of requests whose evidence was removed. */
+  /** Returns the number of requests and paper receipts whose evidence was removed. */
   async purgeForTenant(tenantId: string, now: Date): Promise<number> {
+    const scans = await purgeExpiredPaperScans(
+      {
+        prisma: this.prisma,
+        storage: this.storage,
+        audit: this.audit,
+        logger: this.logger,
+        source: AUTOSIGN_EVIDENCE_PURGE_JOB,
+      },
+      tenantId,
+      now,
+      EVIDENCE_PURGE_BATCH_SIZE,
+    );
     const candidates = await this.prisma.signatureRequest.findMany({
       where: this.eligible(tenantId, now),
       select: ELIGIBLE_SELECT,
@@ -105,7 +110,7 @@ export class SignatureEvidenceRetentionService {
     if (purged > 0) {
       this.logger.log(`Purged signature evidence of ${purged} requests`);
     }
-    return purged;
+    return purged + scans;
   }
 
   /**

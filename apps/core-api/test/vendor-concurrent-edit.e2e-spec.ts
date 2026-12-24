@@ -18,6 +18,13 @@ jest.setTimeout(60000);
 
 const OLD_IBAN = 'AT611904300234573201';
 const NEW_IBAN = 'DE89370400440532013000';
+/** An IBAN change needs a phone confirmation (AUT-3702). */
+const CONFIRMED = {
+  bankConfirmation: {
+    contactName: 'Frau Huber',
+    confirmedOn: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+  },
+};
 
 /** AUT-3701: two people edit the same vendor file. */
 describe('Vendor concurrent edits (AUT-3701 e2e)', () => {
@@ -28,6 +35,8 @@ describe('Vendor concurrent edits (AUT-3701 e2e)', () => {
   let other: Awaited<ReturnType<typeof createTestTenant>>;
   let accounting: string;
   let parts: string;
+  /** A second person with the right to change bank data. */
+  let admin: string;
   let foreign: string;
   let vendorId: string;
 
@@ -59,6 +68,7 @@ describe('Vendor concurrent edits (AUT-3701 e2e)', () => {
       'ACCOUNTING',
     );
     parts = await createMemberBearer(basePrisma, authService, tenant, 'SALES');
+    admin = await createMemberBearer(basePrisma, authService, tenant, 'ADMIN');
     foreign = `Bearer ${createTestAuthToken(authService, other)}`;
   });
 
@@ -88,9 +98,10 @@ describe('Vendor concurrent edits (AUT-3701 e2e)', () => {
     await put(accounting, {
       iban: NEW_IBAN,
       expected: { iban: OLD_IBAN },
+      ...CONFIRMED,
     }).expect(200);
 
-    await put(parts, { bic: 'BKAUATWW', expected: { bic: null } }).expect(200);
+    await put(admin, { bic: 'BKAUATWW', expected: { bic: null } }).expect(200);
 
     expect(await stored()).toMatchObject({
       iban: NEW_IBAN,
@@ -102,9 +113,10 @@ describe('Vendor concurrent edits (AUT-3701 e2e)', () => {
     await put(accounting, {
       iban: NEW_IBAN,
       expected: { iban: OLD_IBAN },
+      ...CONFIRMED,
     }).expect(200);
 
-    const res = await put(parts, {
+    const res = await put(admin, {
       iban: 'GB82WEST12345698765432',
       bic: 'BKAUATWW',
       expected: { iban: OLD_IBAN, bic: null },

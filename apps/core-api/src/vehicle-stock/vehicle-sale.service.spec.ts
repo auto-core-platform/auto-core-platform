@@ -639,11 +639,20 @@ describe('VehicleSaleService', () => {
     prisma.customer.findFirst.mockResolvedValue(customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('80'),
+        posting_date: stockReceivedAt,
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.site.findFirst.mockResolvedValue({
       id: 'site-1',
       legal_entity_id: 'le-1',
+      legal_entity: { country_iso: 'AT' },
     });
     prisma.invoice.create.mockResolvedValue({
       id: 'invoice-1',
@@ -709,7 +718,8 @@ describe('VehicleSaleService', () => {
     expect(prisma.vehicleLedgerEntry.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          posting_date: { gte: stockReceivedAt },
+          tenant_id: tenantId,
+          vehicle_id: vehicleId,
           vehicle: { is: { tenant_id: tenantId, site_id: 'site-1' } },
         }),
       }),
@@ -776,11 +786,20 @@ describe('VehicleSaleService', () => {
     prisma.customer.findFirst.mockResolvedValue(customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('80'),
+        posting_date: new Date(),
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.site.findFirst.mockResolvedValue({
       id: 'site-1',
       legal_entity_id: 'le-1',
+      legal_entity: { country_iso: 'AT' },
     });
     prisma.invoice.create.mockResolvedValue({
       id: 'invoice-1',

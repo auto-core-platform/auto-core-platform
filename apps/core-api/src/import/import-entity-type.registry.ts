@@ -1,4 +1,5 @@
 import { ImportEntityType } from '@prisma/client';
+import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
 import type { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
 import type { DecisionUseCaseHooksService } from '../decision/decision-use-case-hooks.service.js';
@@ -59,6 +60,7 @@ export type ImportHandlerDeps = {
   decisionLive: DecisionLiveApplyService;
   requestContext: RequestContextService;
   ledger: LedgerService;
+  dashboardRealtime: DashboardRealtimeService;
 };
 
 type ImportEntityTypeRegistration = {
@@ -175,13 +177,6 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     createHandler: (deps) =>
       new VehicleNoticeImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
-  [ImportEntityType.LEGACY_OPEN_ITEM]: {
-    template: LEGACY_OPEN_ITEM_TEMPLATE,
-    applyOrder: 'row_no',
-    wizard: false,
-    createHandler: (deps) =>
-      new LegacyOpenItemImportHandler(deps.prisma, deps.audit, deps.rowRunner),
-  },
   [ImportEntityType.VENDOR]: {
     template: VENDOR_TEMPLATE,
     applyOrder: 'row_no',
@@ -214,6 +209,18 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: true,
     createHandler: (deps) =>
       new TyreSetImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.LEGACY_OPEN_ITEM]: {
+    template: LEGACY_OPEN_ITEM_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new LegacyOpenItemImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+        deps.dashboardRealtime,
+      ),
   },
 } satisfies Partial<Record<ImportEntityType, ImportEntityTypeRegistration>>;
 

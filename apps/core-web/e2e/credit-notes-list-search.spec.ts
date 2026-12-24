@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
-import { createMockCreditNote } from './utils/mock-factories'
+import { createMockCreditNote, createMockInvoiceDraft } from './utils/mock-factories'
 
 /** AUT-1341: the credit note list shows customer and original invoice and finds a note by either. */
 const ROWS = [
@@ -146,5 +146,42 @@ test.describe('Credit note list search (AUT-1341)', () => {
     await expect(page.getByText('b87e95e0')).toHaveCount(0)
     expect(errors, 'console and network errors').toEqual([])
     await attach(testInfo, 'credit-note-draft-title-list-de-375', page)
+  })
+})
+
+test.describe('Credit note phone card tap (AUT-2770)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  const openList = async (page: Page) => {
+    await mockShell(page)
+    await mockCursorList(page, { path: '/api/credit-notes', rows: ROWS, filterRows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/cn-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ROWS[0]) }),
+    )
+    const invoice = { ...createMockInvoiceDraft({ id: 'inv-9' }), status: 'ISSUED', invoice_number: 'RE-2026-0009' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-9'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(invoice) }),
+    )
+    await new AutoCorePage(page, 'Gutschriften').navigate('/finance/credit-notes')
+    const card = page.locator('li[data-table-row="true"]').filter({ hasText: 'RE-2026-0009' })
+    await expect(card).toBeVisible()
+    return card
+  }
+
+  test('WHEN a free spot below the title is tapped THEN the credit note opens', async ({ page }, testInfo) => {
+    const card = await openList(page)
+    const box = (await card.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width - 12, box.y + box.height - 12)
+    await expect(page).toHaveURL(/\/finance\/credit-notes\/cn-1$/)
+    await expect(page.getByText('CN-2026-0001').first()).toBeVisible()
+    await attach(testInfo, 'credit-note-card-tap-de-390', page)
+  })
+
+  test('WHEN the invoice link in a card is tapped THEN only the invoice opens', async ({ page }, testInfo) => {
+    const card = await openList(page)
+    await card.getByRole('link', { name: 'RE-2026-0009' }).tap()
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-9$/)
+    await expect(page.getByText('RE-2026-0009').first()).toBeVisible()
+    await attach(testInfo, 'credit-note-card-link-de-390', page)
   })
 })

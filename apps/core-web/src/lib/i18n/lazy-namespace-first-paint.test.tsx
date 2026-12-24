@@ -62,6 +62,8 @@ vi.mock('@/api/tyre-storage', () => ({
   useCreateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTyreBinOccupancy: () => ({ data: undefined }),
+  useTyreStorageSettings: () => ({ data: undefined }),
+  useBillTyreStorageFee: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('@/api/tyre-storage-list', () => ({ useTyreSetListState: vi.fn() }))
 vi.mock('@/api/customers')

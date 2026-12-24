@@ -1,4 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
+import { fetchWithRateLimitRetry } from "./rate-limit-wait";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
@@ -70,7 +71,8 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
         : 'ADMIN'
 
   const siteOverride = window.localStorage.getItem('e2e-active-site-id')?.trim()
-  const activeSiteId = siteOverride ? siteOverride : e2eAuthSession.activeSiteId
+  // 'none' is a session without a site (AUT-3224: first sign-in).
+  const activeSiteId = siteOverride === 'none' ? null : siteOverride || e2eAuthSession.activeSiteId
   const customFieldsEnabled =
     window.localStorage.getItem('e2e-custom-fields-enabled') === 'true'
   const onlineBookingEnabled =
@@ -186,6 +188,7 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
           "/api/auth/me",
           "Failed to fetch auth session",
           { signal },
+          fetchWithRateLimitRetry,
         );
       }
       const next = await read()

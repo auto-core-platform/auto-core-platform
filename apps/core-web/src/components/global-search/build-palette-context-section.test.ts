@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
+import { WHO_HAD_ANSWER_ATTRIBUTE } from '@/features/actions/loaner-history-actions'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
@@ -851,6 +852,33 @@ describe('loaner booking protocol print in Cmd+K', () => {
   })
 })
 
+describe('who had the loaner in Cmd+K (AUT-3984)', () => {
+  function historyIds() {
+    const section = buildPaletteContextSection(
+      { entity: 'loaner_history', id: '' },
+      accessForRole('SALES'),
+      '',
+      {},
+      translations,
+      {} as never,
+    )
+    return section?.items.map((item) => item.id) ?? []
+  }
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    document.body.innerHTML = ''
+  })
+
+  it('offers print only while an answer is on screen, whatever the URL says', () => {
+    window.history.replaceState(null, '', '/workshop/loaner-vehicles/who-had?vehicle=v1&date=2026-01-01&time=10:00')
+    expect(historyIds()).toEqual([ENTITY_ACTION_IDS.loanerHistoryExport])
+
+    document.body.innerHTML = `<section ${WHO_HAD_ANSWER_ATTRIBUTE}></section>`
+    expect(historyIds()).toEqual([ENTITY_ACTION_IDS.loanerHistoryPrint, ENTITY_ACTION_IDS.loanerHistoryExport])
+  })
+})
+
 describe('tote slip print in Cmd+K (AUT-2058)', () => {
   it('prints the slip from Cmd+K on the slip page', () => {
     const navigate = vi.fn()
@@ -1376,10 +1404,10 @@ describe('vehicle palette context: VIN copy (AUT-1761)', () => {
 })
 
 describe('customer privacy palette entry (AUT-2736)', () => {
-  function customerSection(role: TestRole) {
+  function customerSection(role: TestRole, query = '') {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
-      { entity: 'customer', id: 'customer-1' }, accessForRole(role), '',
+      { entity: 'customer', id: 'customer-1' }, accessForRole(role), query,
       { customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example', vehicles: [] } as never },
       translations,
       {
@@ -1405,5 +1433,18 @@ describe('customer privacy palette entry (AUT-2736)', () => {
 
   it('offers it only to roles that may read the consent ledger', () => {
     expect(customerSection('TECH').section?.items.some((item) => item.id === 'customer.privacy.open')).toBe(false)
+  })
+
+  it('offers the three GDPR actions to administrators, found by "DSGVO" and "Auskunft" (AUT-2820)', () => {
+    expect(customerSection('OWNER', 'Auskunft').section?.items.map((item) => item.id)).toContain('customer.gdprAccess')
+    const { section, navigate } = customerSection('OWNER', 'DSGVO')
+    const items = section?.items.filter((item) => item.id.startsWith('customer.gdpr')) ?? []
+    expect(items.map((item) => item.id)).toEqual(['customer.gdprAccess', 'customer.gdprExport', 'customer.gdprErase'])
+    items[2]!.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/customers/customer-1?action=customer.gdprErase')
+  })
+
+  it.each(['SALES', 'ACCOUNTING', 'TECH'] as const)('offers no GDPR action to %s', (role) => {
+    expect(customerSection(role).section?.items.some((item) => item.id.startsWith('customer.gdpr')) ?? false).toBe(false)
   })
 })

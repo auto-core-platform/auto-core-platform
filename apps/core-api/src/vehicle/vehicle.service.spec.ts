@@ -274,6 +274,7 @@ describe('VehicleService', () => {
       order_number: 'WO-57A-1',
       site_id: 'site-1',
       site: { name: 'Graz' },
+      scheduled_start_at: new Date('2027-01-08T08:00:00.000Z'),
       tasks: [{ id: 'task-1', status: 'NOT_STARTED' }],
     });
 
@@ -285,6 +286,7 @@ describe('VehicleService', () => {
       site_id: 'site-1',
       site_name: 'Graz',
       is_active_site: true,
+      scheduled_start_at: '2027-01-08T08:00:00.000Z',
       pickerl_task_id: 'task-1',
       pickerl_task_status: 'NOT_STARTED',
     });
@@ -310,6 +312,7 @@ describe('VehicleService', () => {
         order_number: true,
         site_id: true,
         site: { select: { name: true } },
+        scheduled_start_at: true,
         tasks: {
           where: { tenant_id: tenantId, title: '§57a Begutachtung' },
           orderBy: { createdAt: 'asc' },
@@ -531,7 +534,7 @@ describe('VehicleService', () => {
       const salesArgs = prisma.salesOrder.findMany.mock.calls[0][0];
       expect(salesArgs.where).toEqual({
         ...siteScoped,
-        status: { not: 'INVOICED' },
+        status: { notIn: ['INVOICED', 'CANCELLED'] },
       });
       expect(salesArgs).not.toHaveProperty('take');
     });
@@ -1156,7 +1159,7 @@ describe('VehicleService', () => {
         },
         skip: 10,
         take: 10,
-        orderBy: { make: 'asc' },
+        orderBy: [{ make: 'asc' }, { id: 'asc' }],
       });
     });
   });

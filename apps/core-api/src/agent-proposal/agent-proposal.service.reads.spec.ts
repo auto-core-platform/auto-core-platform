@@ -1,7 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
 import { AgentProposalStatus, CustomerType } from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';
-import { createAgentProposalSpecHarness, createMockProposal, proposalId, tenantId } from './agent-proposal.spec.support.js';
+import {
+  createAgentProposalSpecHarness,
+  createMockProposal,
+  proposalId,
+  tenantId,
+} from './agent-proposal.spec.support.js';
 
 describe('AgentProposalService reads', () => {
   let service: AgentProposalService;
@@ -9,7 +14,8 @@ describe('AgentProposalService reads', () => {
   let mockSiteContext: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockSiteContext } = createAgentProposalSpecHarness());
+    ({ service, mockPrisma, mockSiteContext } =
+      createAgentProposalSpecHarness());
   });
 
   describe('listProposals', () => {
@@ -44,10 +50,8 @@ describe('AgentProposalService reads', () => {
         where: {
           tenant_id: tenantId,
         },
-        orderBy: {
-          createdAt: 'desc',
-        },
-        take: 50,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 51,
       });
 
       expect(result.data).toHaveLength(1);
@@ -113,10 +117,8 @@ describe('AgentProposalService reads', () => {
           tenant_id: tenantId,
           status: AgentProposalStatus.PENDING,
         },
-        orderBy: {
-          createdAt: 'desc',
-        },
-        take: 15,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 16,
       });
 
       expect(result.data).toHaveLength(1);
@@ -135,6 +137,8 @@ describe('AgentProposalService reads', () => {
       status: 'IN_PROGRESS',
       purpose: 'CUSTOMER_REPAIR',
       site: { name: 'Wien' },
+      tasks: [],
+      estimates: [],
       customer: {
         type: CustomerType.PRIVATE,
         company_name: null,
@@ -170,7 +174,9 @@ describe('AgentProposalService reads', () => {
       (response as Record<string, unknown>).workshop_order_summary;
 
     it('attaches order number, customer and vehicle to workshop order proposals', async () => {
-      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.agentProposal.findMany.mockResolvedValue([
+        orderLineProposal(),
+      ]);
       mockPrisma.workshopOrder.findMany.mockResolvedValue([demoOrder]);
 
       const result = await service.listProposals({});
@@ -191,7 +197,9 @@ describe('AgentProposalService reads', () => {
     });
 
     it('AUT-2221: marks the order of another authorized site with its name', async () => {
-      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.agentProposal.findMany.mockResolvedValue([
+        orderLineProposal(),
+      ]);
       mockPrisma.workshopOrder.findMany.mockResolvedValue([
         { ...demoOrder, site_id: 'site-graz', site: { name: 'Graz' } },
       ]);
@@ -206,7 +214,9 @@ describe('AgentProposalService reads', () => {
     });
 
     it('AUT-2323: marks the order of a proposal as locked when it is invoiced', async () => {
-      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.agentProposal.findMany.mockResolvedValue([
+        orderLineProposal(),
+      ]);
       mockPrisma.workshopOrder.findMany.mockResolvedValue([
         { ...demoOrder, status: 'INVOICED' },
       ]);
@@ -217,7 +227,10 @@ describe('AgentProposalService reads', () => {
     });
 
     it('looks up a page of orders in one query scoped to tenant and authorized sites', async () => {
-      mockSiteContext.listAuthorizedSiteIds.mockResolvedValue(['site-1', 'site-2']);
+      mockSiteContext.listAuthorizedSiteIds.mockResolvedValue([
+        'site-1',
+        'site-2',
+      ]);
       mockPrisma.agentProposal.findMany.mockResolvedValue([
         orderLineProposal(),
         orderLineProposal({
@@ -242,7 +255,9 @@ describe('AgentProposalService reads', () => {
     });
 
     it('uses the company name for company customers', async () => {
-      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.agentProposal.findMany.mockResolvedValue([
+        orderLineProposal(),
+      ]);
       mockPrisma.workshopOrder.findMany.mockResolvedValue([
         {
           ...demoOrder,
@@ -263,7 +278,9 @@ describe('AgentProposalService reads', () => {
     });
 
     it('returns null for fields the order does not have instead of guessing them', async () => {
-      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.agentProposal.findMany.mockResolvedValue([
+        orderLineProposal(),
+      ]);
       mockPrisma.workshopOrder.findMany.mockResolvedValue([
         {
           ...demoOrder,
@@ -291,7 +308,9 @@ describe('AgentProposalService reads', () => {
     });
 
     it('returns no summary when the order is not visible in the caller sites', async () => {
-      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.agentProposal.findMany.mockResolvedValue([
+        orderLineProposal(),
+      ]);
       mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
 
       const result = await service.listProposals({});

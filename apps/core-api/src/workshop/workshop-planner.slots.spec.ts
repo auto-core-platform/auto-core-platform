@@ -237,6 +237,31 @@ describe('workshop-planner.slots', () => {
       }
     });
 
+    it('starts the first 30-minute slot after a booking that opens the day (AUT-3828)', () => {
+      const [first] = findWorkshopSlots({
+        timeZone: TZ,
+        slotMinutes: 30,
+        durationMinutes: 30,
+        range: {
+          from: new Date('2026-08-24T00:00:00.000Z'),
+          to: new Date('2026-08-25T00:00:00.000Z'),
+        },
+        bays: [{ id: 'bay-1', sort_order: 0 }],
+        holidays: [],
+        openingHours: [...OPENINGS],
+        orders: [
+          order({
+            id: 'wo-1',
+            bay_id: 'bay-1',
+            scheduled_start_at: new Date('2026-08-24T05:30:00.000Z'),
+            scheduled_end_at: new Date('2026-08-24T08:00:00.000Z'),
+          }),
+        ],
+        now: new Date('2026-08-23T10:00:00.000Z'),
+      });
+      expect(first.startAt).toEqual(new Date('2026-08-24T08:00:00.000Z'));
+    });
+
     it('offers a slot immediately after an adjacent booking ends', () => {
       const slots = findWorkshopSlots({
         timeZone: TZ,
@@ -348,5 +373,41 @@ describe('workshop-planner.slots', () => {
       expect(last?.startAt).toEqual(new Date('2026-12-24T10:00:00.000Z'));
       expect(last?.endAt).toEqual(new Date('2026-12-24T11:00:00.000Z'));
     });
+  });
+});
+
+describe('findWorkshopSlots mechanic hours (AUT-3825)', () => {
+  const search = (mechanicFreeMinutes?: ReadonlyMap<string, number>) =>
+    findWorkshopSlots({
+      timeZone: TZ,
+      slotMinutes: 60,
+      durationMinutes: 120,
+      // Monday and Tuesday; `now` is injected before both.
+      range: {
+        from: new Date('2026-08-23T22:00:00.000Z'),
+        to: new Date('2026-08-25T22:00:00.000Z'),
+      },
+      bays: [{ id: 'bay-1', sort_order: 0 }],
+      holidays: [],
+      openingHours: [...OPENINGS],
+      orders: [],
+      mechanicFreeMinutes,
+      now: new Date('2026-08-23T10:00:00.000Z'),
+    });
+  const days = (slots: { startAt: Date }[]) => [
+    ...new Set(slots.map((slot) => slot.startAt.toISOString().slice(0, 10))),
+  ];
+
+  it('offers only days with enough free mechanic time for the duration', () => {
+    const free = new Map([
+      ['2026-08-24', 119],
+      ['2026-08-25', 120],
+    ]);
+
+    expect(days(search(free))).toEqual(['2026-08-25']);
+  });
+
+  it('offers every open day when the site has no mechanics', () => {
+    expect(days(search())).toEqual(['2026-08-24', '2026-08-25']);
   });
 });

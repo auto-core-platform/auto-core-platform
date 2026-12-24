@@ -3,7 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { useBookingRequests, useRejectBookingRequest, type BookingRequestItem } from '@/api/online-booking'
+import {
+  useBookingRequestHistory,
+  useBookingRequests,
+  useRejectBookingRequest,
+  useSetBookingRetentionHold,
+  type BookingRequestItem,
+} from '@/api/online-booking'
 import type { Access } from '@/access/access'
 import { BookingAcceptDialog } from '@/components/workshop/BookingAcceptDialog'
 import { OpenOrderNotice } from '@/components/workshop/BookingRequestOpenOrder'
@@ -40,7 +46,7 @@ import {
   useNowTick,
 } from '@/features/booking-requests/booking-request-time'
 import { BookingRequestsEmpty, BookingRequestsLoadError } from '@/components/workshop/BookingRequestsStates'
-import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
+import { BookingRequestDoneTab, decidedHoldItems, useHistoryView } from './BookingRequestHistory'
 import { contactHref } from '@/components/contact/contact-href'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
@@ -251,11 +257,45 @@ function RequestList({
   )
 }
 
-/** The search hits, soonest hold first, and the clock that keeps their remaining time true. */
-function useVisibleRequests(items: RequestItem[], q: string) {
+/** All open requests, the search hits soonest hold first, and the clock that keeps their remaining time true. */
+function useVisibleRequests(data: RequestItem[] | undefined, q: string, bookingOff: boolean) {
+  const items = useMemo(() => data ?? [], [data])
   const now = useNowTick()
   const visibleItems = useMemo(() => sortByHoldExpiry(filterBookingRequests(items, q), now), [items, q, now])
-  return { now, visibleItems }
+  // Switched off, no open list is coming, so nothing has to wait for it.
+  return { items, now, visibleItems, listSettled: bookingOff || data !== undefined }
+}
+
+/** The Sperrvermerk on decided requests: who can carry one (Cmd+K) and how it is set or lifted. */
+function useRetentionHoldActions(q: string, enabled: boolean) {
+  const { t } = useTranslation('workshop')
+  const history = useBookingRequestHistory(q, { enabled })
+  const hold = useSetBookingRetentionHold()
+  const setRetentionHold = (id: string, value: boolean) =>
+    hold.mutate(
+      { id, hold: value },
+      {
+        onSuccess: () => toast.success(t(value ? 'bookingRequests.holdSet' : 'bookingRequests.holdLifted')),
+        onError: (error) => toast.error(getErrorMessage(error, t('bookingRequests.holdFailed'))),
+      },
+    )
+  return { decided: decidedHoldItems(history.data?.pages.flatMap((page) => page.items) ?? []), setRetentionHold }
+}
+
+function RequestTabList({ bookingOff }: { bookingOff: boolean }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <TabsList>
+      {bookingOff ? null : (
+        <TabsTrigger value="open" className="max-md:min-h-11">
+          {t('bookingRequests.tabOpen')}
+        </TabsTrigger>
+      )}
+      <TabsTrigger value="done" className="max-md:min-h-11">
+        {t('bookingRequests.tabDone')}
+      </TabsTrigger>
+    </TabsList>
+  )
 }
 
 export default function BookingRequestsPage() {
@@ -263,13 +303,13 @@ export default function BookingRequestsPage() {
   const view = useHistoryView()
   const navigate = useNavigate()
   const access = useActionAccess()
-  const requests = useBookingRequests()
+  const requests = useBookingRequests({ enabled: !view.bookingOff })
   const flow = useAcceptFlow()
   const reject = useRejectBookingRequest()
+  const retention = useRetentionHoldActions(view.q, view.tab === 'done')
   const { rejectId, draft, setDraft, open: openReject, close: closeReject } = useRejectDraft()
 
-  const items = useMemo(() => requests.data ?? [], [requests.data])
-  const { now, visibleItems } = useVisibleRequests(items, view.q)
+  const { items, now, visibleItems, listSettled } = useVisibleRequests(requests.data, view.q, view.bookingOff)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
@@ -278,6 +318,7 @@ export default function BookingRequestsPage() {
       label: bookingRequestLabel(item),
       separateAllowed: item.openOrder?.separateAllowed,
     })),
+    decided: retention.decided,
   }
   const runContext: BookingRequestActionContext = {
     navigate,
@@ -286,10 +327,11 @@ export default function BookingRequestsPage() {
       acceptSeparate: flow.openSeparate,
       reschedule: flow.openReschedule,
       reject: openReject,
+      setRetentionHold: retention.setRetentionHold,
     },
   }
   // A Cmd+K link waits for the list, so the id finds its request.
-  useRegistryActionParam(actions, requests.data ? record : null, runContext, access)
+  useRegistryActionParam(actions, listSettled ? record : null, runContext, access)
 
   const acceptTarget = items.find((item) => item.id === flow.acceptId)
   const rejectTarget = items.find((item) => item.id === rejectId)
@@ -324,14 +366,7 @@ export default function BookingRequestsPage() {
       />
 
       <Tabs value={view.tab} onValueChange={view.setTab}>
-        <TabsList>
-          <TabsTrigger value="open" className="max-md:min-h-11">
-            {t('bookingRequests.tabOpen')}
-          </TabsTrigger>
-          <TabsTrigger value="done" className="max-md:min-h-11">
-            {t('bookingRequests.tabDone')}
-          </TabsTrigger>
-        </TabsList>
+        <RequestTabList bookingOff={view.bookingOff} />
         <TabsContent value="open" className="mt-4 space-y-4">
           <BookingRequestSearchField value={view.draft} onChange={view.setDraft} />
           <RequestList
@@ -344,7 +379,7 @@ export default function BookingRequestsPage() {
           />
         </TabsContent>
         <TabsContent value="done" className="mt-4 space-y-4">
-          <BookingRequestDoneTab q={view.q} draft={view.draft} onDraft={view.setDraft} />
+          <BookingRequestDoneTab q={view.q} draft={view.draft} onDraft={view.setDraft} buttonProps={buttonProps} />
         </TabsContent>
       </Tabs>
 

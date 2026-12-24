@@ -24,6 +24,12 @@ const UI_FULL_WORKFLOW_PATH = path.join(
   'workflows',
   'ui-e2e-full.yaml',
 );
+const UI_BURN_IN_WORKFLOW_PATH = path.join(
+  REPO_ROOT,
+  '.github',
+  'workflows',
+  'ui-burn-in.yaml',
+);
 const NVMRC_PATH = path.join(REPO_ROOT, '.nvmrc');
 const CURSOR_DOCKERFILE_PATH = path.join(REPO_ROOT, '.cursor', 'Dockerfile');
 const CLOUDBUILD_STAGING_PATH = path.join(REPO_ROOT, 'cloudbuild.staging.yaml');
@@ -179,6 +185,17 @@ describe('Production image version pins (AUT-167)', () => {
 
     expect(tags).toHaveLength(1);
     expect(tags[0]).toBe(readPlaywrightVersionFromLockfile());
+  });
+
+  it('pins the UI burn-in container to the lockfile version', () => {
+    const workflow = fs.readFileSync(UI_BURN_IN_WORKFLOW_PATH, 'utf8');
+    const tags = [
+      ...workflow.matchAll(
+        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-noble\s*$/gm,
+      ),
+    ].map((match) => match[1]);
+
+    expect(tags).toEqual([readPlaywrightVersionFromLockfile()]);
   });
 
   it('pins the nightly full-stack Playwright harness container to the lockfile version', () => {

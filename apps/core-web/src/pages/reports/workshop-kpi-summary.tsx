@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Badge } from '@/components/ui/badge'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
+import { KpiPersonBadges } from './workshop-kpi-person-badges'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { KpiRowTargetBadge } from './workshop-kpi-targets'
 import { ClockedRatioValue } from './workshop-kpi-thin-value'
@@ -171,6 +171,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     utilisation: t('workshopKpi.laborPerformance.columns.utilisation'),
     productivity: t('workshopKpi.laborPerformance.columns.productivity'),
     sold: t('workshopKpi.laborPerformance.columns.sold'),
+    clocked: t('workshopKpi.laborPerformance.columns.clocked'),
     laborNet: t('workshopKpi.laborPerformance.columns.laborNet'),
     partsNet: t('workshopKpi.laborPerformance.columns.partsNet'),
     feesNet: t('workshopKpi.laborPerformance.columns.feesNet'),
@@ -210,13 +211,14 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
           <li key={row.key} className="rounded-lg border p-3" data-testid="kpi-mechanic-card">
             <div className="font-medium">
               {unassigned ? <UnassignedRowName orders={report.meta.unassigned_orders} /> : title}
-              {row.mechanic_inactive && <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>}
+              <KpiPersonBadges row={row} />
             </div>
             {!periodGrouped && !unassigned && <p className="text-xs text-muted-foreground">{period}</p>}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
               <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} delta={<>{delta('utilisation')}<KpiRowTargetBadge metric="utilisation" value={row.utilisation_percent} /></>} />
               <CardValue label={label.productivity} value={<ClockedRatioValue value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />} delta={<>{delta('productivity')}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} /></>} />
               <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} delta={delta('sold')} />
+              <CardValue label={label.clocked} value={number(row.clocked_hours, ' h', missing)} />
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />

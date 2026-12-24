@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { UseFormReturn } from 'react-hook-form'
 import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
@@ -150,6 +150,14 @@ async function saveLiveDraft(
   if (sent !== payload) await saveLiveDraft(form, toPayload, refs, mutations)
 }
 
+/** The serialized form content the autosave is keyed on. */
+function contentKeyOf({ customer_id, vehicle_id, notes, items }: SalesOrderForm): string {
+  return JSON.stringify({ customer_id, vehicle_id, notes, items })
+}
+
+/** Where the autosave counts changes from: the content at mount, or the last content taken from the server. */
+type AutoSaveBaseline = { key: string; changed: boolean }
+
 /**
  * Schedules an autosave when the form content changes. `watch` returns new references on every render, so the
  * effect is keyed on the serialized content: otherwise each save (which re-renders) would schedule the next one.
@@ -159,14 +167,17 @@ function useAutoSaveOnChange(
   triggerAutoSave: FlushDeps['triggerAutoSave'],
   markInvalid: () => void,
   contentKey: string,
+  baselineRef: { current: AutoSaveBaseline | null },
 ) {
-  const isDirty = form.formState.isDirty
+  // Not `isDirty`: it compares with the values at mount, so undoing an already saved edit would never be sent.
   useEffect(() => {
-    if (!isDirty) return
+    const baseline = (baselineRef.current ??= { key: contentKey, changed: false })
+    baseline.changed ||= contentKey !== baseline.key
+    if (!baseline.changed) return
     const values = form.getValues()
     if (hasInvalidLines(values.items)) markInvalid()
     else void triggerAutoSave(values)
-  }, [contentKey, isDirty, form, triggerAutoSave, markInvalid])
+  }, [contentKey, form, triggerAutoSave, markInvalid, baselineRef])
 }
 
 /** The current create and update mutations, readable from callbacks without re-creating them. */
@@ -180,6 +191,23 @@ function useLatestMutations() {
   return ref
 }
 
+/**
+ * The stored order (its id, set by the first save) and whether the autosave may send the form. `shouldSave` is stable
+ * between renders: `triggerAutoSave` changes with it, and the autosave effect would then send a failed save again after
+ * every status change, about once a second. It changes once, when the new order is stored: lines that were removed
+ * while the create was running are sent then.
+ */
+function useStoredOrder(existingOrderId: string | undefined, isHeld?: () => boolean) {
+  const orderIdRef = useRef<string | null>(existingOrderId ?? null)
+  const [isStored, setIsStored] = useState(Boolean(existingOrderId))
+  const shouldSave = useCallback(
+    (snapshot: SalesOrderForm) => !isHeld?.() && canSave(snapshot, isStored),
+    [isHeld, isStored],
+  )
+  const noteStored = useCallback(() => setIsStored(orderIdRef.current !== null), [])
+  return { orderIdRef, shouldSave, noteStored }
+}
+
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
 export function useSalesOrderDraft(
   form: UseFormReturn<SalesOrderForm>,
@@ -191,12 +219,13 @@ export function useSalesOrderDraft(
   isHeld?: () => boolean,
 ) {
   const navigate = useNavigate()
-  const orderIdRef = useRef<string | null>(existingOrderId ?? null)
+  const { orderIdRef, shouldSave, noteStored } = useStoredOrder(existingOrderId, isHeld)
   const pendingCreateRef = useRef<PendingCreate | null>(null)
   const lastSavedRef = useRef<string | null>(initialSaved(form, toPayload, existingOrderId))
   const mutationsRef = useLatestMutations()
 
   const { customer_id: customerId, vehicle_id: vehicleId, notes, items } = form.watch()
+  const baselineRef = useRef<AutoSaveBaseline | null>(null)
 
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
   // request halfway, a new line is not sent twice and a new order is created exactly once, however slow the line.
@@ -207,8 +236,8 @@ export function useSalesOrderDraft(
         toPayload,
         { orderIdRef, pendingCreateRef, lastSavedRef },
         guardedMutations(mutationsRef.current, wrapUpdate),
-      ),
-    [toPayload, form, mutationsRef, wrapUpdate],
+      ).finally(noteStored),
+    [toPayload, form, mutationsRef, wrapUpdate, orderIdRef, noteStored],
   )
 
   const saveDraft = useSerializedSave(saveDraftNow)
@@ -216,14 +245,18 @@ export function useSalesOrderDraft(
 
   const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
-    shouldSave: (snapshot) => !isHeld?.() && canSave(snapshot, orderIdRef.current !== null),
+    shouldSave,
     // useSaveOnLeave saves a stored order; a new one is only created or discarded by the user.
     saveOnLeave: false,
   })
 
-  useAutoSaveOnChange(form, triggerAutoSave, markInvalid, JSON.stringify({ customerId, vehicleId, notes, items }))
+  const contentKey = contentKeyOf({ customer_id: customerId, vehicle_id: vehicleId, notes, items })
+  useAutoSaveOnChange(form, triggerAutoSave, markInvalid, contentKey, baselineRef)
 
-  const hasUnsavedEntries = () => hasUnsaved(form.getValues(), lastSavedRef.current, toPayload)
+  // An invalid entry can leave the payload unchanged (an unreadable discount is left out): it is unsaved too.
+  const hasUnsavedEntries = () =>
+    hasUnsaved(form.getValues(), lastSavedRef.current, toPayload) ||
+    (Boolean(baselineRef.current?.changed) && hasInvalidLines(form.getValues('items')))
 
   const finish = () =>
     finishDraft(
@@ -243,5 +276,10 @@ export function useSalesOrderDraft(
     [toPayload],
   )
 
-  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved }
+  /** Call after putting server lines into the form: they must not be sent back on their own. */
+  const adoptContent = useCallback(() => {
+    baselineRef.current = { key: contentKeyOf(form.getValues()), changed: false }
+  }, [form])
+
+  return { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft, discardOnLeave, flush, markSaved, adoptContent }
 }

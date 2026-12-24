@@ -18,6 +18,7 @@ import {
   type WorkshopOrderCursorQuery,
 } from './workshop-order-list-cursor.js';
 import { type WorkshopOrderWithRelations } from './workshop-order.helpers.js';
+import { resolveWorkshopDayWindow } from './workshop-order-day-filter.js';
 
 /**
  * Cursor list and capped count of the workshop order list (ADR-0035), both behind the Scope Context
@@ -34,11 +35,17 @@ export class WorkshopOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.findAll' },
-      ({ tx, siteId, tenantId, scopeContextDigest }) => {
+      async ({ tx, siteId, tenantId, scopeContextDigest }) => {
         assertNoOffsetParams(query);
         const { field, direction, config } = resolveWorkshopOrderCursorSort(
           query.sortField,
           query.sortDirection,
+        );
+        const dayWindow = await resolveWorkshopDayWindow(
+          tx,
+          tenantId,
+          siteId,
+          query.workshopDay,
         );
         return fetchKeysetListPage(
           {
@@ -46,13 +53,22 @@ export class WorkshopOrderListService {
             tenantId,
             siteId,
             scopeContextDigest,
-            filterHashInput: workshopOrderListFilterContext(query),
+            // The resolved day: a cursor from before site midnight must not continue on the new day of `today`.
+            filterHashInput: workshopOrderListFilterContext({
+              ...query,
+              workshopDay: dayWindow?.gte.toISOString(),
+            }),
             sortField: field,
             sortDirection: direction,
             sortConfig: config,
             cursor: query.cursor,
             limit: resolveWorkshopOrderCursorLimit(query.limit),
-            baseWhere: buildWorkshopOrderListWhere(tenantId, siteId, query),
+            baseWhere: buildWorkshopOrderListWhere(
+              tenantId,
+              siteId,
+              query,
+              dayWindow,
+            ),
           },
           {
             findMany: (where, orderBy, take) =>
@@ -84,19 +100,34 @@ export class WorkshopOrderListService {
       | 'statuses'
       | 'scheduledFrom'
       | 'scheduledBefore'
+      | 'pickupFrom'
+      | 'pickupBefore'
       | 'estimateStates'
       | 'waitingTasks'
+      | 'readyForPickup'
+      | 'matchExactNumber'
+      | 'workshopDay'
     >,
     scopeContextHeader: string | undefined,
   ) {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.cappedCount' },
-      ({ tx, siteId, tenantId }) =>
+      async ({ tx, siteId, tenantId }) =>
         cappedWorkshopOrderListCount(
           tx,
           { tenantId, siteId },
-          buildWorkshopOrderListWhere(tenantId, siteId, query),
+          buildWorkshopOrderListWhere(
+            tenantId,
+            siteId,
+            query,
+            await resolveWorkshopDayWindow(
+              tx,
+              tenantId,
+              siteId,
+              query.workshopDay,
+            ),
+          ),
         ),
     );
   }
