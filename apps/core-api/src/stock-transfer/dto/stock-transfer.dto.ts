@@ -328,6 +328,50 @@ export class AcceptReturnStockTransferDto {
   lines!: AcceptReturnStockTransferLineDto[];
 }
 
+export class ClarificationStockTransferLineDto {
+  @ApiProperty()
+  @IsUUID()
+  id!: string;
+
+  @ApiProperty()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(STOCK_TRANSFER_MAX_QTY)
+  qty!: number;
+}
+
+/** AUT-3542: resolves "not arrived" quantities as found (back on the source bin). */
+export class FoundStockTransferDto {
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  expectedVersion!: number;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(128)
+  idempotencyKey!: string;
+
+  @ApiProperty({ type: [ClarificationStockTransferLineDto], minItems: 1 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ArrayUnique((line: ClarificationStockTransferLineDto) => line.id)
+  @ValidateNested({ each: true })
+  @Type(() => ClarificationStockTransferLineDto)
+  lines!: ClarificationStockTransferLineDto[];
+}
+
+/** AUT-3542: writes "not arrived" quantities off as lost. */
+export class WriteOffStockTransferDto extends FoundStockTransferDto {
+  @ApiProperty({ maxLength: 500 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(500)
+  note!: string;
+}
+
 export class StockTransferOpenStepsQueryDto {
   @ApiProperty()
   @IsUUID()

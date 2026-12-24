@@ -4,6 +4,8 @@ import { CommonModule } from '../common/index.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
 import { HrAttendanceSchedulerService } from './hr-attendance-scheduler.service.js';
+import { HrAttendanceRulesController } from './hr-attendance-rules.controller.js';
+import { HrAttendanceRulesService } from './hr-attendance-rules.service.js';
 import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceRequestService } from './hr-attendance-request.service.js';
@@ -22,12 +24,13 @@ import { HrController } from './hr.controller.js';
 
 @Module({
   imports: [PrismaModule, CommonModule, WorkshopModule, AuditModule],
-  controllers: [HrController],
+  controllers: [HrController, HrAttendanceRulesController],
   providers: [
     HrIdentityService,
     HrAttendanceService,
     HrAttendanceCalendarService,
     HrAttendanceCorrectionService,
+    HrAttendanceRulesService,
     HrAttendanceRequestService,
     HrAttendanceShiftService,
     HrAttendanceSchedulerService,

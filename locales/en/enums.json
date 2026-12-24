@@ -157,7 +157,8 @@
     "OPEN": "Open",
     "COUNTING": "Counting",
     "ALL": "All",
-    "PURCHASE_DRAFT": "Purchase draft"
+    "PURCHASE_DRAFT": "Purchase draft",
+    "DISPOSAL_REVERTED": "Put back"
   },
   "tyreSetStatus": {
     "NEW": "Not stored"

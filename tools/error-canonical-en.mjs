@@ -755,6 +755,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The destination bin is not an active bin at the receiving site.',
   STOCK_TRANSFER_LINE_NOT_IN_TRANSFER:
     'This position does not belong to the transfer.',
+  STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING:
+    "{{sku}}: only {{missing}} pcs are under clarification.",
+  STOCK_TRANSFER_LOSS_VALUE_MISSING:
+    "{{sku}}: set a purchase price on the part first.",
   STOCK_TRANSFER_NOTHING_SHIPPED:
     '{{sku}}: nothing has been shipped yet.',
   STOCK_TRANSFER_APPROVED_QTY_INVALID:

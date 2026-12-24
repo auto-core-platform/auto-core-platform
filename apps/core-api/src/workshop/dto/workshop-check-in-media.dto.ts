@@ -43,3 +43,10 @@ export class UploadWorkshopCheckInMediaBodyDto {
   @ApiProperty({ type: 'integer' })
   expected_revision!: number;
 }
+
+export class WorkshopCheckInMediaDeleteResponseDto {
+  @ApiProperty({
+    description: 'Check-in revision after the photo was removed.',
+  })
+  revision!: number;
+}

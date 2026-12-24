@@ -108,7 +108,7 @@ function makeInvoice(overrides: Partial<Invoice> = {}): Invoice {
 function makeCreditContext(
   creditNotes: import('@/api/useCreditNotes').InvoiceCreditContextResponseDto['creditNotes'],
 ): import('@/api/useCreditNotes').InvoiceCreditContextResponseDto {
-  return { creditNotes, remainingLines: [], coverageStatus: 'NONE' }
+  return { creditNotes, remainingLines: [], coverageStatus: 'NONE', requests: [] }
 }
 
 function makeCreditNote(

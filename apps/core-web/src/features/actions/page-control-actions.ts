@@ -322,6 +322,16 @@ export function createSalesOrderRemoveLineAction(t: TFunction<'sales'>) {
   )
 }
 
+/** `workOrder.removeCheckInPhoto`: the "x" of each photo of an unsigned check-in. */
+export function createCheckInPhotoRemoveAction(t: TFunction<'workshop'>) {
+  return createLineRemoveAction(
+    ENTITY_ACTION_IDS.workOrderRemoveCheckInPhoto,
+    t('checkIn.media.removeAction'),
+    (_line, index) => t('checkIn.media.removeOption', { index: index + 1 }),
+    (access) => can(access, 'workshop.check_in.edit'),
+  )
+}
+
 export function createDashboardWidgetRemoveAction(t: TFunction<'common'>) {
   return createLineRemoveAction(
     ENTITY_ACTION_IDS.dashboardWidgetRemove,

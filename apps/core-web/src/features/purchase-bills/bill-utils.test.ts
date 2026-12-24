@@ -360,7 +360,7 @@ describe('applyBillLineUpdates', () => {
 
 describe('appendFreeTextLine', () => {
   it('adds a manual line without article ids (qty 1, default VAT)', () => {
-    const next = appendFreeTextLine([manualLine], '  Fracht ')
+    const next = appendFreeTextLine([manualLine], '  Fracht ', taxDefaultsForVendor(null))
     expect(next).toHaveLength(2)
     expect(next[1]).toMatchObject({
       source: 'manual',
@@ -376,7 +376,7 @@ describe('appendFreeTextLine', () => {
 
   it('ignores blank text', () => {
     const lines = [manualLine]
-    expect(appendFreeTextLine(lines, '   ')).toBe(lines)
+    expect(appendFreeTextLine(lines, '   ', taxDefaultsForVendor(null))).toBe(lines)
   })
 })
 

@@ -760,6 +760,8 @@ export const createMockStockTransfer = (
       shippedQty: '0.000',
       receivedQty: '0.000',
       returnedQty: '0.000',
+      missingQty: '0.000',
+      lostQty: '0.000',
       returningQty: '0.000',
       blockedQty: '0.000',
       wrongItemNote: null,
@@ -1033,6 +1035,7 @@ export const createMockInvoiceCreditContext = (
     },
   ],
   coverageStatus: overrides.coverageStatus ?? 'NONE',
+  requests: [],
 });
 
 export const createMockListResponse = <T>(items: T[], total = items.length) => {

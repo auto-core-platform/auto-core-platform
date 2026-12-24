@@ -74,6 +74,27 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'employee_identity',
     'own_record',
   ]),
+  'HrAttendanceRulesController.getRules': op(
+    'hr.attendance.read',
+    ADMINS,
+    'tenant',
+  ),
+  'HrAttendanceRulesController.updateRules': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+  ),
+  'HrAttendanceRulesController.getHints': op(
+    'hr.attendance.read',
+    ADMINS,
+    'tenant',
+  ),
+  'HrAttendanceRulesController.getMyHints': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.myAttendanceEntries': op(
     'hr.self.clock.read',
     EVERY_ROLE,

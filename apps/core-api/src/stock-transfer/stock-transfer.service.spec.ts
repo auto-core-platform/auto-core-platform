@@ -63,6 +63,8 @@ function buildLine(overrides: Record<string, unknown> = {}) {
     blocked_qty: decimal('0'),
     wrong_item_note: null,
     returned_qty: decimal('0'),
+    missing_qty: decimal('0'),
+    lost_qty: decimal('0'),
     ...overrides,
   };
 }
@@ -113,7 +115,7 @@ function buildTransactionClient() {
       create: jest.fn(),
       updateMany: jest.fn(),
       count: jest.fn(),
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     stockTransferLine: {
       findMany: jest.fn(),
@@ -653,7 +655,7 @@ describe('StockTransferService', () => {
         return: () =>
           service.returnTransfer(transferId, {
             ...version,
-            reason: 'NOT_ARRIVED' as const,
+            reason: 'WRONG_DELIVERY' as const,
             lines: lines.map((line) => ({ id: line.id, returnQty: 1 })),
           }),
         accept: () =>
@@ -1949,6 +1951,8 @@ describe('StockTransferService', () => {
               buildLine({
                 shipped_qty: decimal('5'),
                 returned_qty: decimal('2'),
+                missing_qty: decimal('0'),
+                lost_qty: decimal('0'),
                 source_location_id: sourceBinId,
               }),
             ],
@@ -2023,6 +2027,8 @@ describe('StockTransferService', () => {
             buildLine({
               shipped_qty: decimal('5'),
               returned_qty: decimal('1'),
+              missing_qty: decimal('0'),
+              lost_qty: decimal('0'),
               source_location_id: sourceBinId,
             }),
           ],
@@ -2049,6 +2055,8 @@ describe('StockTransferService', () => {
             buildLine({
               shipped_qty: decimal('5'),
               returned_qty: decimal('1'),
+              missing_qty: decimal('0'),
+              lost_qty: decimal('0'),
               source_location_id: sourceBinId,
             }),
           ],
@@ -2564,11 +2572,14 @@ describe('StockTransferService', () => {
       received: number,
       returned: number,
       returning: number,
+      missing = 0,
     ) => ({
       shipped_qty: new Prisma.Decimal(shipped),
       received_qty: new Prisma.Decimal(received),
       returned_qty: new Prisma.Decimal(returned),
       returning_qty: new Prisma.Decimal(returning),
+      missing_qty: new Prisma.Decimal(missing),
+      lost_qty: new Prisma.Decimal(0),
     });
 
     it('counts approve and ship steps at the source and receive steps at the destination for an admin', async () => {
@@ -2579,6 +2590,8 @@ describe('StockTransferService', () => {
         { lines: [inboundLine(4, 4, 0, 0), inboundLine(2, 0, 0, 0)] },
         // Nothing left to receive: all received or on the way back.
         { lines: [inboundLine(4, 2, 0, 2)] },
+        // AUT-3542: the rest is under clarification.
+        { lines: [inboundLine(4, 2, 0, 0, 2)] },
       ]);
 
       await expect(service.countOpenSteps(fromSiteId)).resolves.toEqual({
@@ -2596,7 +2609,14 @@ describe('StockTransferService', () => {
             {
               from_site_id: fromSiteId,
               status: 'SHIPPED',
-              lines: { some: { returning_qty: { gt: 0 } } },
+              lines: {
+                some: {
+                  OR: [
+                    { returning_qty: { gt: 0 } },
+                    { missing_qty: { gt: 0 } },
+                  ],
+                },
+              },
             },
           ],
         },

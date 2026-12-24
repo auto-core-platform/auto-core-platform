@@ -1,3 +1,4 @@
+import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
@@ -25,10 +26,7 @@ import {
   pinCustomerEstimateRecipientEmail,
   resolveCustomerEstimateRecipientEmail,
 } from './workshop-estimate-customer-email.js';
-import {
-  loadShopSuppliesSettings,
-  type ShopSuppliesSettings,
-} from '../invoices/shop-supplies.helpers.js';
+import { type ShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { assertBackOfficeRole } from './workshop-estimate-scope.js';
 import {
@@ -480,16 +478,8 @@ export class WorkshopEstimateSendProposeService {
         blockers: sendBlockers,
       });
     }
-    const shopSupplies = await loadShopSuppliesSettings(
-      this.prisma,
-      tenantId,
-      siteId,
-    );
-    const pricedLines = buildWorkshopEstimateLines(
-      sourceLines,
-      undefined,
-      shopSupplies,
-    );
+    const pricing = await loadEstimatePricing(this.prisma, tenantId, siteId);
+    const pricedLines = buildWorkshopEstimateLines(sourceLines, pricing);
     if (pricedLines.length === 0) {
       throw new UnprocessableEntityException({
         code: 'ESTIMATE_NO_LINES',
@@ -497,7 +487,11 @@ export class WorkshopEstimateSendProposeService {
       });
     }
 
-    const digest = this.digestSourceLines(sourceLines, shopSupplies);
+    const digest = this.digestSourceLines(
+      sourceLines,
+      pricing.shopSupplies,
+      pricedLines.map((line) => line.tax_rate),
+    );
     const totals = buildWorkshopEstimateTotals(pricedLines);
     const validUntilIso = parsed.valid_until ?? null;
 
@@ -638,6 +632,7 @@ export class WorkshopEstimateSendProposeService {
       tax_rate?: Prisma.Decimal | null;
     }>,
     shopSupplies: ShopSuppliesSettings | null,
+    taxRates: string[],
   ): string {
     const payload = lines.map((line) => ({
       id: line.id,
@@ -656,7 +651,13 @@ export class WorkshopEstimateSendProposeService {
       revenue_group: shopSupplies.revenue_group,
     };
     return createHash('sha256')
-      .update(JSON.stringify({ lines: payload, shop_supplies: supplies }))
+      .update(
+        JSON.stringify({
+          lines: payload,
+          shop_supplies: supplies,
+          tax_rates: taxRates,
+        }),
+      )
       .digest('hex');
   }
 }

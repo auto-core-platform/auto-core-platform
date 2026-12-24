@@ -1,3 +1,7 @@
+import {
+  AT_LINE_TAX,
+  atEstimatePricing,
+} from '../../invoices/line-tax-rate.spec.support.js';
 import { LaborPackageItemType, Prisma } from '@prisma/client';
 import { buildDraftInvoiceLinesFromOrder } from '../../invoices/invoice-creation.helpers.js';
 import {
@@ -66,6 +70,8 @@ describe('fixed-price package totals on documents', () => {
     const { totals } = buildDraftInvoiceLinesFromOrder(
       orderWithPackage() as never,
       'tenant-1',
+      null,
+      AT_LINE_TAX,
     );
     expect(totals.totalNet.toFixed(2)).toBe(FIXED);
   });
@@ -76,7 +82,10 @@ describe('fixed-price package totals on documents', () => {
       fitment_notes: null,
       part_execution_status: null,
     }));
-    const lines = buildWorkshopEstimateLines(sources as EstimateSourceLine[]);
+    const lines = buildWorkshopEstimateLines(
+      sources as EstimateSourceLine[],
+      atEstimatePricing(),
+    );
     expect(buildWorkshopEstimateTotals(lines).total_net).toBe(FIXED);
   });
 
@@ -91,6 +100,7 @@ describe('fixed-price package totals on documents', () => {
       orderWithPackage() as never,
       'tenant-1',
       settings as never,
+      AT_LINE_TAX,
     );
     expect(totals.totalNet.toFixed(2)).toBe('164.99');
   });
@@ -100,6 +110,7 @@ describe('fixed-price package totals on documents', () => {
       orderWithPackage() as never,
       'tenant-1',
       null,
+      AT_LINE_TAX,
     );
     expect(lineItems.some((line) => line.is_shop_supplies)).toBe(false);
   });

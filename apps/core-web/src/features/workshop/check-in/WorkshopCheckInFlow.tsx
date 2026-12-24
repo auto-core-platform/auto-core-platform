@@ -56,6 +56,8 @@ import {
 import type { CheckInChecklistAnswers } from './check-in-offline-store'
 import type { DraftBasis, LocalCheckInDraft } from './check-in-draft-sync'
 import { useCheckInOffline, type CheckInHydrateConflict } from './useCheckInOffline'
+import { useCheckInPhotoRemoval } from './useCheckInPhotoRemoval'
+import { useCheckInQueuedMedia } from './useCheckInQueuedMedia'
 import { splitQueuedPhotos } from './check-in-queued-photos'
 import { useDropRefusedPhotoLinks } from './useDropRefusedPhotoLinks'
 import { createCheckInSendTurn, isUnanswered } from './check-in-send'
@@ -98,6 +100,7 @@ type CheckInTyreStepProps = {
   localPreviewUrls: Record<string, string>
   queuedUploadIds: string[]
   onEnqueuePhoto: (file: File) => Promise<string>
+  removedMediaIds: string[]
 }
 
 function CheckInTyreStep({
@@ -110,6 +113,7 @@ function CheckInTyreStep({
   localPreviewUrls,
   queuedUploadIds,
   onEnqueuePhoto,
+  removedMediaIds,
 }: CheckInTyreStepProps) {
   const serverPreviews = Object.fromEntries(
     (mediaList ?? [])
@@ -128,6 +132,7 @@ function CheckInTyreStep({
         mediaUrls={mediaUrls}
         pendingMediaIds={queuedUploadIds}
         onPhoto={onEnqueuePhoto}
+        removedMediaIds={removedMediaIds}
       />
     </div>
   )
@@ -367,6 +372,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     patchCondition,
     saveStatus,
     flushBeforeNavigate,
+    forgetMedia,
   } = useCheckInDraftAutosave({
     orderId,
     record: checkInQuery.data,
@@ -557,6 +563,26 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, liveSessionMedia(sessionMedia, offline.queuedPhotos)),
     [mediaQuery.isError, mediaQuery.data, sessionMedia, offline.queuedPhotos],
   )
+
+  const waitingPhotos = useMemo(
+    () => offline.queuedPhotos.filter((photo) => photo.status !== 'rejected'),
+    [offline.queuedPhotos],
+  )
+  const gallery = useCheckInQueuedMedia(waitingPhotos, checkInMedia, localPreviewUrls)
+  const photoRemoval = useCheckInPhotoRemoval({
+    orderId,
+    queuedUploadIds: offline.queuedPhotos.map((photo) => photo.clientUploadId),
+    serverMedia: mediaQuery.data,
+    removeQueuedPhoto: offline.removeQueuedPhoto,
+    flushDraft: flushBeforeNavigate,
+    sendTurn,
+    refetchRevision: onRefreshRevision,
+    onDeleted: forgetMedia,
+    onRemoved: async (mediaId) => {
+      setSessionMedia((previous) => previous.filter((entry) => entry.id !== mediaId))
+      await mediaQuery.refetch()
+    },
+  })
 
   if (checkInQuery.isError) {
     return (
@@ -820,8 +846,10 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             draft={draft}
             readOnly={readOnly}
             expectedRevision={checkInQuery.data.revision}
-            media={checkInMedia}
-            localPreviewUrls={localPreviewUrls}
+            media={gallery.media}
+            localPreviewUrls={gallery.previewUrls}
+            onRemovePhoto={photoRemoval.remove}
+            removingPhotoIds={photoRemoval.removingIds}
             onRegisterPreview={registerPreview}
             onMediaUploaded={(item) =>
               setSessionMedia((previous) =>
@@ -852,6 +880,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           localPreviewUrls={localPreviewUrls}
           queuedUploadIds={waitingPhotoIds}
           onEnqueuePhoto={handleEnqueueTyrePhoto}
+          removedMediaIds={photoRemoval.removedIds}
         />
         {step === 'review' && (
           <CheckInReviewStep
@@ -872,7 +901,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             signatureInkRef={signatureInkRef}
             signatureBasis={checkInSignatureBasis(draft, answeredInspection(inspectionQuery.data, checklist.answers), [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
             media={checkInMedia}
-            localPreviewUrls={localPreviewUrls}
+            localPreviewUrls={gallery.previewUrls}
             {...photos.summary}
           />
         )}

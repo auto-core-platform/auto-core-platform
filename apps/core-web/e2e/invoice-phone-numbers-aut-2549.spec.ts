@@ -23,6 +23,7 @@ const invoice = {
   total_tax: '28.80',
   total_gross: '172.80',
   tax_mode: 'STANDARD',
+  allowed_tax_rates: [20, 13, 10, 0],
   customer_id: customer.id,
   customer,
   vehicle: { id: 'veh-2549', make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345A' },

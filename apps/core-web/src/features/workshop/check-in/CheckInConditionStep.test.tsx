@@ -21,6 +21,7 @@ function show(pendingUploadIds: string[]) {
       onRegisterPreview={vi.fn()} onPatch={vi.fn()} onRevisionBump={vi.fn()} onMediaUploaded={vi.fn()}
       onQueuePhoto={vi.fn()} pendingUploadIds={pendingUploadIds} onRetryUploads={onRetryUploads}
       rejected={{ photos: [], onRemove: vi.fn() }}
+      onRemovePhoto={vi.fn()} removingPhotoIds={[]}
     />,
   )
   return onRetryUploads

@@ -1,6 +1,12 @@
 import type { Invoice } from '@/api/types'
 import { centsToMoney, computeMoneyTotals, roundCents } from '@/lib/money'
+import { formatCurrency } from '@/lib/utils'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
+
+/** A checkout amount that depends on the VAT rate; a dash while the rate is unknown. */
+export function formatCheckoutAmount(amount: number): string {
+  return Number.isFinite(amount) ? formatCurrency(amount) : '—'
+}
 
 export interface CheckoutVatBucket {
   rate: number
@@ -44,7 +50,8 @@ export function checkoutVatBuckets(
 /** What gross differs from net + VAT by (gross-priced lines); null when they add up. */
 export function checkoutRounding(net: number, tax: number, gross: number): number | null {
   const cents = roundCents(gross - net - tax)
-  return cents === 0 ? null : centsToMoney(cents)
+  // Without a VAT rate (AUT-4343) there is no gross to differ from.
+  return !Number.isFinite(gross - net - tax) || cents === 0 ? null : centsToMoney(cents)
 }
 
 /** The invoice's own net, VAT and gross as the server computed them; null when it carries none. */

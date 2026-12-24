@@ -5,14 +5,12 @@ import {
   WorkshopEstimateStatus,
   type AgentProposal,
 } from '@prisma/client';
-import {
-  loadShopSuppliesSettings,
-  type ShopSuppliesSettings,
-} from '../invoices/shop-supplies.helpers.js';
+import { loadEstimatePricing } from '../workshop/workshop-estimate-pricing.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildCurrentEstimateForBaseline,
   collectEstimateSourceLines,
+  type EstimatePricing,
   type EstimateSourceLine,
 } from '../workshop/workshop-estimate-lines.helpers.js';
 import {
@@ -196,14 +194,14 @@ function estimateImpact(
   order: OrderImpactSource,
   lines: readonly ProposedLine[],
   version: CustomerVersion,
-  shopSupplies: ShopSuppliesSettings | null,
+  pricing: EstimatePricing,
   thresholdPct: string | null,
 ): AgentProposalEstimateImpactDto {
   const snapshot = version.snapshot as unknown as WorkshopEstimateSnapshot;
   const current = buildCurrentEstimateForBaseline(
     collectEstimateSourceLines(tasksWithProposedLines(order, lines)),
     snapshot,
-    shopSupplies,
+    pricing,
   );
   const approved = version.status === WorkshopEstimateStatus.APPROVED;
   const overrun =
@@ -233,7 +231,7 @@ type ImpactCandidate = {
   siteId: string;
 };
 
-/** The tenant threshold is read once, the shop supplies settings once per site, however many orders there are. */
+/** The tenant threshold is read once, the pricing settings once per site, however many orders there are. */
 async function estimateImpacts(
   prisma: PrismaService,
   tenantId: string,
@@ -244,11 +242,11 @@ async function estimateImpacts(
   )
     ? await readOverrunThresholdPct(prisma, tenantId)
     : null;
-  const suppliesBySite = new Map<string, ShopSuppliesSettings | null>();
+  const pricingBySite = new Map<string, EstimatePricing>();
   for (const siteId of new Set(candidates.map(({ siteId }) => siteId))) {
-    suppliesBySite.set(
+    pricingBySite.set(
       siteId,
-      await loadShopSuppliesSettings(prisma, tenantId, siteId),
+      await loadEstimatePricing(prisma, tenantId, siteId),
     );
   }
   return new Map(
@@ -258,7 +256,7 @@ async function estimateImpacts(
         order,
         lines,
         version,
-        suppliesBySite.get(siteId) ?? null,
+        pricingBySite.get(siteId)!,
         thresholdPct,
       ),
     ]),

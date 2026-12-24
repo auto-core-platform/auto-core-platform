@@ -37,13 +37,18 @@ type AttendanceDaySummaryProps = {
   timezone: string
   t: TFunction<'hr'>
   /**
+   * Set once the working time limits cover the day (AUT-3010): they show the break with actual and limit
+   * themselves, and `true` means they raise a break hint. Unset: the server's fixed rule and its own line.
+   */
+  configuredBreakHint?: boolean
+  /**
    * Shown next to the missing-break hint (AUT-3006). A slot, not an import: the phone punch sheet loads this
    * module at startup, so the action registry behind the button must stay with the page that passes it.
    */
   breakAction?: ReactNode
 }
 
-export function AttendanceDaySummary({ summary, timezone, t, breakAction }: AttendanceDaySummaryProps) {
+export function AttendanceDaySummary({ summary, timezone, t, configuredBreakHint, breakAction }: AttendanceDaySummaryProps) {
   const runningSince = summary?.runningSince ?? null
   const now = useNow(runningSince !== null)
 
@@ -73,11 +78,13 @@ export function AttendanceDaySummary({ summary, timezone, t, breakAction }: Atte
           {t('clock.summary.leaveConflict')}
         </p>
       ) : null}
-      {summary.breakMissing ? (
+      {configuredBreakHint ?? summary.breakMissing ? (
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-          <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
-            {t('clock.summary.breakMissing', { pause: formatDayMinutes(summary.pauseMinutes).replace(' h', '') })}
-          </p>
+          {configuredBreakHint === undefined ? (
+            <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
+              {t('clock.summary.breakMissing', { pause: formatDayMinutes(summary.pauseMinutes).replace(' h', ''), limit: '0:30' })}
+            </p>
+          ) : null}
           {breakAction}
         </div>
       ) : null}

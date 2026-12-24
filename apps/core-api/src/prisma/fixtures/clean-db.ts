@@ -142,6 +142,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inventory_valuations',
     clean: (p) => p.inventoryValuation.deleteMany(),
   },
+  {
+    table: 'credit_note_requests',
+    clean: (p) => p.creditNoteRequest.deleteMany(),
+  },
   { table: 'credit_note_items', clean: (p) => p.creditNoteItem.deleteMany() },
   { table: 'invoice_items', clean: (p) => p.invoiceItem.deleteMany() },
   { table: 'credit_notes', clean: (p) => p.creditNote.deleteMany() },
@@ -404,6 +408,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'tyre_set_preparations',
     clean: (p) => p.tyreSetPreparation.deleteMany(),
+  },
+  {
+    table: 'tyre_set_disposals',
+    clean: (p) => p.tyreSetDisposal.deleteMany(),
+  },
+  {
+    table: 'tyre_set_documents',
+    clean: (p) => p.tyreSetDocument.deleteMany(),
   },
   { table: 'tyre_set_events', clean: (p) => p.tyreSetEvent.deleteMany() },
   { table: 'tyre_sets', clean: (p) => p.tyreSet.deleteMany() },

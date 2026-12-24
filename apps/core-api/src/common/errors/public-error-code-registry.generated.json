@@ -787,6 +787,14 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_MEDIA_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_MEDIA_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_MEDIA_UPLOADER_REQUIRED": {
       "public": true,
       "params": []
@@ -912,6 +920,14 @@
       "params": []
     },
     "CREDIT_NOTE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REQUEST_NOT_OPEN": {
       "public": true,
       "params": []
     },
@@ -4721,6 +4737,14 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "missing"
+      ]
+    },
     "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": {
       "public": true,
       "params": []
@@ -4764,6 +4788,13 @@
       "public": true,
       "params": [
         "lineId"
+      ]
+    },
+    "STOCK_TRANSFER_LOSS_VALUE_MISSING": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
       ]
     },
     "STOCK_TRANSFER_NEEDED_BY_IN_PAST": {
@@ -4954,6 +4985,46 @@
     },
     "TRANSITION_2027_TOLERANCE": {
       "public": false,
+      "params": []
+    },
+    "TYRE_DISPOSAL_ALREADY_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_CONFIRMATION_NOT_SENT": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_CONFIRMATION_UNREACHABLE": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_CONSENT_DATE_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_DOCUMENT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_REVERT_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSE_ON_VEHICLE": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DOCUMENT_INVALID": {
+      "public": true,
       "params": []
     },
     "TYRE_DOT_FUTURE_DATE": {

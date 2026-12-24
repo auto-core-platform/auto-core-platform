@@ -30,10 +30,8 @@ import {
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   serverBillTotals,
-  DEFAULT_TAX_CODE,
   taxDefaultsForVendor,
   type LineTaxDefaults,
-  DEFAULT_TAX_RATE,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   calculateTotalDifference,
@@ -177,7 +175,7 @@ export function addReceiptLines(
     lastUnitCost: number | null
     unit: string
   }>,
-  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+  taxDefaults: LineTaxDefaults,
 ): BillLine[] {
   const newLinesFromReceipt = unbilledItems
     .filter((item) => item.purchaseOrderId === receiptId)
@@ -223,7 +221,7 @@ export function addOrMergeStagedItem(
   currentLines: BillLine[],
   stagedItem: StagedBillItem,
   qty: number,
-  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+  taxDefaults: LineTaxDefaults,
 ): BillLine[] {
   const existingManualLineIndex = currentLines.findIndex(
     (line) =>

@@ -19,42 +19,44 @@ vi.mock('@/api/purchase-invoice-document', () => ({ uploadNewPurchaseInvoiceDocu
 
 const staged = (unitCost: number) => ({ id: 'cat-oil', sku: 'OF-1007-MAH', name: 'Oil Filter', unitCost })
 
+const AT_DEFAULTS = { taxRate: 20, taxCode: 'DOMESTIC' } as const
+
 describe('addOrMergeStagedItem (AUT-1523)', () => {
   it('starts a new manual line at the staged purchase cost', () => {
-    const [line] = addOrMergeStagedItem([], staged(17), 1)
+    const [line] = addOrMergeStagedItem([], staged(17), 1, AT_DEFAULTS)
     expect(line).toMatchObject({ source: 'manual', catalogItemId: 'cat-oil', quantity: 1, unitCost: 17 })
   })
 
   it('leaves the cost at 0 (empty) when the purchase cost is unknown', () => {
-    const [line] = addOrMergeStagedItem([], staged(0), 1)
+    const [line] = addOrMergeStagedItem([], staged(0), 1, AT_DEFAULTS)
     expect(line.unitCost).toBe(0)
   })
 
   it('keeps an already entered cost when the same item is added again', () => {
-    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const [first] = addOrMergeStagedItem([], staged(17), 1, AT_DEFAULTS)
     const typed: BillLine[] = [{ ...first, unitCost: 15.5 }]
-    const [merged] = addOrMergeStagedItem(typed, staged(17), 2)
+    const [merged] = addOrMergeStagedItem(typed, staged(17), 2, AT_DEFAULTS)
     expect(merged).toMatchObject({ quantity: 3, unitCost: 15.5 })
   })
 
   it('fills in a still-missing cost when the same item is added again', () => {
-    const [first] = addOrMergeStagedItem([], staged(0), 1)
-    const [merged] = addOrMergeStagedItem([first], staged(17), 1)
+    const [first] = addOrMergeStagedItem([], staged(0), 1, AT_DEFAULTS)
+    const [merged] = addOrMergeStagedItem([first], staged(17), 1, AT_DEFAULTS)
     expect(merged.unitCost).toBe(17)
   })
 
   it('shows the filled-in cost after the price field was cleared (AUT-3252)', () => {
-    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const [first] = addOrMergeStagedItem([], staged(17), 1, AT_DEFAULTS)
     const cleared: BillLine[] = [{ ...first, ...unitCostUpdates('') }]
-    const [merged] = addOrMergeStagedItem(cleared, staged(17), 1)
+    const [merged] = addOrMergeStagedItem(cleared, staged(17), 1, AT_DEFAULTS)
     expect(merged.unitCost).toBe(17)
     expect(unitCostInputValue(merged)).toBe('17')
   })
 
   it('keeps unreadable cost text so it still has to be corrected (AUT-3252)', () => {
-    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const [first] = addOrMergeStagedItem([], staged(17), 1, AT_DEFAULTS)
     const unreadable: BillLine[] = [{ ...first, ...unitCostUpdates('12,3x') }]
-    const [merged] = addOrMergeStagedItem(unreadable, staged(17), 1)
+    const [merged] = addOrMergeStagedItem(unreadable, staged(17), 1, AT_DEFAULTS)
     expect(merged).toMatchObject({ quantity: 2, unitCost: 0, unitCostText: '12,3x' })
   })
 })
@@ -165,7 +167,7 @@ describe('addReceiptLines order price (AUT-1535)', () => {
         lastUnitCost: 17,
         unit: 'pcs',
       },
-    ])
+    ], AT_DEFAULTS)
     expect(line).toMatchObject({ unitCost: 17, orderUnitCost: 17 })
   })
 
@@ -181,7 +183,7 @@ describe('addReceiptLines order price (AUT-1535)', () => {
         lastUnitCost: null,
         unit: 'l',
       },
-    ])
+    ], AT_DEFAULTS)
     expect(line.orderUnitCost).toBeUndefined()
     expect(isUnitCostRequired(line)).toBe(true)
     expect(hasMissingUnitCost([line])).toBe(true)

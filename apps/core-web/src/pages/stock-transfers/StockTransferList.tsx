@@ -16,7 +16,7 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { receiptProgress, TransferStatusBadge } from './stock-transfer-progress'
+import { receiptProgress, RECEIPT_PROGRESS_LABEL_KEYS, TransferStatusBadge } from './stock-transfer-progress'
 import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
@@ -140,7 +140,7 @@ export default function StockTransferList() {
         enableSorting: false,
         cell: ({ row }) => {
           const progress = receiptProgress(row.original)
-          return progress ? t(`stockTransfers.progress.${progress === 'PARTIAL' ? 'partial' : 'difference'}`) : ''
+          return progress ? t(RECEIPT_PROGRESS_LABEL_KEYS[progress]) : ''
         },
         meta: {
           defaultHidden: true,
@@ -149,6 +149,7 @@ export default function StockTransferList() {
             type: 'faceted' as const,
             title: t('stockTransfers.list.columns.receiptProgress'),
             options: [
+              { value: 'CLARIFICATION', label: t('stockTransfers.progress.clarification') },
               { value: 'PARTIAL', label: t('stockTransfers.progress.partial') },
               { value: 'DIFFERENCE', label: t('stockTransfers.progress.difference') },
             ],

@@ -14,6 +14,7 @@ import {
   StockTransferWithSitesAndLines,
 } from './stock-transfer-serializer.js';
 import { attachLineAvailability } from './stock-transfer-availability.js';
+import { unreceivedQty } from './stock-transfer-outstanding.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 
 @Injectable()
@@ -72,11 +73,18 @@ export class StockTransferQueryService {
           tenant_id: access.tenantId,
           OR: [
             { from_site_id: siteId, status: { in: sourceStatuses } },
-            // AUT-3543: an announced return waits for the source site to accept it.
+            // AUT-3543/AUT-3542: an announced return or a "not arrived" clarification waits for the source site.
             {
               from_site_id: siteId,
               status: StockTransferStatus.SHIPPED,
-              lines: { some: { returning_qty: { gt: 0 } } },
+              lines: {
+                some: {
+                  OR: [
+                    { returning_qty: { gt: 0 } },
+                    { missing_qty: { gt: 0 } },
+                  ],
+                },
+              },
             },
           ],
         },
@@ -95,19 +103,15 @@ export class StockTransferQueryService {
               received_qty: true,
               returned_qty: true,
               returning_qty: true,
+              missing_qty: true,
+              lost_qty: true,
             },
           },
         },
       }),
     ]);
     const receiveSteps = inbound.filter((transfer) =>
-      transfer.lines.some((line) =>
-        line.shipped_qty
-          .minus(line.received_qty)
-          .minus(line.returned_qty)
-          .minus(line.returning_qty)
-          .gt(0),
-      ),
+      transfer.lines.some((line) => unreceivedQty(line).gt(0)),
     ).length;
     return { count: sourceSteps + receiveSteps };
   }

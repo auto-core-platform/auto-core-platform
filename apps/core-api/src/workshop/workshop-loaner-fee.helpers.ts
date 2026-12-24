@@ -1,6 +1,9 @@
 import { Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { Prisma as PrismaNamespace } from '@prisma/client';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
+import {
+  loadLineTaxContext,
+  resolveLineTaxRate,
+} from '../invoices/line-tax-rate.js';
 import { convertGrossUnitPriceToNet } from '../invoices/invoice-snapshot-v2.js';
 
 export const LOANER_FEE_ITEM_NO = 'LEIH';
@@ -30,12 +33,23 @@ export function resolveLoanerFeeQuantityDays(
   return Math.max(1, rawDays);
 }
 
+/** VAT of a loaner fee line at the site: the fee revenue group, else the country's standard rate (AUT-4343). */
+export async function loadLoanerFeeVatRate(
+  db: PrismaNamespace.TransactionClient,
+  tenantId: string,
+  siteId: string,
+): Promise<Prisma.Decimal> {
+  const tax = await loadLineTaxContext(db, tenantId, siteId);
+  return resolveLineTaxRate({ type: WorkshopLineItemType.FEE }, tax);
+}
+
 /** AUT-3986: the daily rate and entered fee include VAT; the invoice shows the VAT inside that amount. */
 export function buildLoanerFeeLineItemData(params: {
   tenantId: string;
   workshopTaskId: string;
   unitPriceCents: number;
   quantityDays: number;
+  vatRate: Prisma.Decimal;
 }): PrismaNamespace.WorkshopTaskLineItemUncheckedCreateInput {
   const grossUnitPrice = new Prisma.Decimal(params.unitPriceCents).div(100);
   return {
@@ -46,7 +60,7 @@ export function buildLoanerFeeLineItemData(params: {
     item_no: LOANER_FEE_ITEM_NO,
     description: LOANER_FEE_DESCRIPTION,
     quantity: new Prisma.Decimal(params.quantityDays),
-    unit_price: convertGrossUnitPriceToNet(grossUnitPrice, DEFAULT_VAT_RATE),
+    unit_price: convertGrossUnitPriceToNet(grossUnitPrice, params.vatRate),
     gross_unit_price: grossUnitPrice,
     labor_operation_id: null,
   };

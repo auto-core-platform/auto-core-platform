@@ -9,7 +9,10 @@ import {
   splitGoodwillLine,
 } from '../invoices/invoice-split.helpers.js';
 import { PACKAGE_TEXT_ITEM_NO } from '../labor/package/labor-package-expand.js';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
+import {
+  resolveLineTaxRate,
+  type LineTaxContext,
+} from '../invoices/line-tax-rate.js';
 import {
   halfUpTax,
   moneyString,
@@ -123,6 +126,8 @@ function withEstimateShopSupplies(
           description: line.description,
           quantity: toMoney(line.quantity),
           unit_price: toMoney(line.unit_price ?? 0),
+          revenue_group_name:
+            'revenue_group_name' in line ? line.revenue_group_name : null,
           tax_rate: line.tax_rate == null ? null : toMoney(line.tax_rate),
           part_execution_status: null,
           package_version_id: null,
@@ -130,20 +135,28 @@ function withEstimateShopSupplies(
   );
 }
 
+/** Everything an estimate is priced with besides the order lines, per legal entity. */
+export type EstimatePricing = {
+  shopSupplies: ShopSuppliesSettings | null;
+  tax: LineTaxContext;
+};
+
 /** AUT-2528: same calculation as the invoice (`computeDocumentAmounts`); gross price wins. */
 export function buildWorkshopEstimateLines(
   sources: EstimateSourceLine[],
-  taxRate: Prisma.Decimal = DEFAULT_VAT_RATE,
-  shopSupplies: ShopSuppliesSettings | null = null,
+  pricing: EstimatePricing,
 ): WorkshopEstimateLine[] {
-  const all = withEstimateShopSupplies(sources, shopSupplies);
+  const all = withEstimateShopSupplies(sources, pricing.shopSupplies);
+  const rates = new Map(
+    all.map((line) => [line.id, resolveLineTaxRate(line, pricing.tax)]),
+  );
   const amounts = computeDocumentAmounts(
     all.map((line) => ({
       id: line.id,
       quantity: toMoney(line.quantity),
       unitPrice: toMoney(line.unit_price),
       grossUnitPrice: line.gross_unit_price ?? null,
-      taxRate: line.tax_rate ?? taxRate,
+      taxRate: rates.get(line.id)!,
     })),
   );
   return all.map((line) => {
@@ -159,7 +172,7 @@ export function buildWorkshopEstimateLines(
       ...(line.gross_unit_price != null
         ? { gross_unit_price: moneyString(toMoney(line.gross_unit_price)) }
         : {}),
-      tax_rate: moneyString(line.tax_rate ?? taxRate),
+      tax_rate: moneyString(rates.get(line.id)!),
       net: moneyString(lineAmounts?.net ?? ZERO),
       tax: moneyString(lineAmounts?.tax ?? ZERO),
       gross: moneyString(lineAmounts?.gross ?? ZERO),
@@ -183,14 +196,14 @@ export type EstimateBaseline = {
 export function buildCurrentEstimateForBaseline(
   sources: EstimateSourceLine[],
   baseline: EstimateBaseline,
-  shopSupplies: ShopSuppliesSettings | null,
+  pricing: EstimatePricing,
 ): { lines: WorkshopEstimateLine[]; totalGross: string } {
   if (!baseline.totals.document_amounts) {
     const lines = sources.map((line) => ({
       ...line,
       gross_unit_price: null,
     }));
-    const legacyLines = legacyEstimateLines(lines);
+    const legacyLines = legacyEstimateLines(lines, pricing.tax);
     return {
       lines: legacyLines,
       totalGross: moneyString(
@@ -201,15 +214,14 @@ export function buildCurrentEstimateForBaseline(
       ),
     };
   }
-  const lines = buildWorkshopEstimateLines(
-    sources,
-    undefined,
-    baseline.lines.some(
+  const lines = buildWorkshopEstimateLines(sources, {
+    tax: pricing.tax,
+    shopSupplies: baseline.lines.some(
       (line) => line.source_line_id === ESTIMATE_SHOP_SUPPLIES_LINE_ID,
     )
-      ? shopSupplies
+      ? pricing.shopSupplies
       : null,
-  );
+  });
   return {
     lines,
     totalGross: buildWorkshopEstimateTotals(lines).total_gross,
@@ -219,12 +231,14 @@ export function buildCurrentEstimateForBaseline(
 /** The pre-AUT-2528 line calculation: net = quantity × unit price, VAT half-up per line. */
 function legacyEstimateLines(
   sources: EstimateSourceLine[],
+  taxContext: LineTaxContext,
 ): WorkshopEstimateLine[] {
   return sources.map((line) => {
     const quantity = toMoney(line.quantity);
     const unitPrice = toMoney(line.unit_price);
     const net = quantity.mul(unitPrice);
-    const tax = halfUpTax(net, DEFAULT_VAT_RATE);
+    const rate = resolveLineTaxRate(line, taxContext);
+    const tax = halfUpTax(net, rate);
     return {
       source_line_id: line.id,
       type: line.type,
@@ -232,7 +246,7 @@ function legacyEstimateLines(
       description: line.description,
       quantity: quantityString(quantity),
       unit_price: moneyString(unitPrice),
-      tax_rate: moneyString(DEFAULT_VAT_RATE),
+      tax_rate: moneyString(rate),
       net: moneyString(net),
       tax: moneyString(tax),
       gross: moneyString(net.add(tax)),

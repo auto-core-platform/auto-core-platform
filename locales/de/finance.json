@@ -453,6 +453,40 @@
       "draftForInvoice": "Gutschrift-Entwurf zu {{invoice}}",
       "draftPlain": "Gutschrift-Entwurf",
       "voided": "{{title}} (ungültig)"
+    },
+    "requests": {
+      "cardTitle": "Gutschrift-Anforderungen",
+      "palette": "Gutschriftanfrage",
+      "queueTitle": "Angefordert ({{total}})",
+      "convert": "Entwurf erstellen",
+      "reject": "Ablehnen",
+      "fullInvoice": "Ganze Rechnung (offene Positionen)",
+      "quantity": "Menge {{quantity}}",
+      "netAmount": "{{amount}} netto",
+      "grossAmount": "{{amount}} brutto",
+      "rejectedBecause": "Abgelehnt: {{reason}}",
+      "openCreditNote": "Entwurf ansehen",
+      "loadFailed": "Anforderungen nicht geladen.",
+      "retry": "Erneut laden",
+      "status": {
+        "open": "Angefordert",
+        "rejected": "Abgelehnt",
+        "draft": "Im Entwurf",
+        "issued": "Ausgestellt",
+        "voided": "Storniert"
+      },
+      "dialog": {
+        "title": "Anfordern zu {{invoiceNumber}}",
+        "submit": "Anfordern",
+        "created": "Gutschrift angefordert",
+        "failed": "Anforderung fehlgeschlagen"
+      },
+      "rejectDialog": {
+        "title": "Anforderung ablehnen",
+        "reasonMissing": "Grund eingeben",
+        "done": "Anforderung abgelehnt",
+        "failed": "Ablehnen fehlgeschlagen"
+      }
     }
   },
   "settlement": {
