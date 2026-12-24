@@ -53,6 +53,7 @@ export function createAgentProposalSpecHarness() {
     agentProposal: {
       updateMany: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),

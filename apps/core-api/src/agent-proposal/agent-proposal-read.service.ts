@@ -4,7 +4,6 @@ import {
   WorkshopTaskStatus,
   WorkshopEstimateStatus,
   type AgentProposal,
-  type Prisma,
 } from '@prisma/client';
 import { loadTenantUserContacts } from '../common/services/tenant-user-contact.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -36,6 +35,16 @@ import {
   buildOrderSearchWhere,
   buildProposalFilterWhere,
 } from './agent-proposal-list-filter.js';
+import {
+  decodeProposalCursor,
+  toProposalPage,
+  type ProposalPosition,
+} from './agent-proposal-page.js';
+import {
+  filterSource,
+  orderSearchSource,
+  type ProposalSource,
+} from './agent-proposal-source.js';
 import { findSubjectSearchWhere } from './agent-proposal-subject-search.js';
 import { loadSuccessors } from './agent-proposal-successor.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
@@ -76,8 +85,6 @@ function resolveTriageSiteId(
     : null;
 }
 
-const MAX_SEARCH_ORDER_MATCHES = 50;
-
 /** Distinct workshop order ids referenced by the given proposals. */
 function collectOrderIds(
   proposals: ReadonlyArray<Pick<AgentProposal, 'action_type' | 'payload_json'>>,
@@ -97,6 +104,7 @@ function collectOrderIds(
 
 const SCOPED_FETCH_FACTOR = 4;
 const SCOPED_MAX_ROUNDS = 25;
+const SCOPED_COUNT_BATCH = 500;
 
 /** Read paths for proposals: list and detail, with lazy expiry and display context. */
 @Injectable()
@@ -134,33 +142,23 @@ export class AgentProposalReadService {
       },
     });
 
-    const [matchedOrderIds, subjectMatches] = query.q
-      ? await Promise.all([
-          this.findOrderIdsMatching(tenantId, query.q),
-          findSubjectSearchWhere(
-            this.prisma,
-            tenantId,
-            query.q,
-            buildProposalFilterWhere({ ...query, q: undefined }, []),
-          ),
-        ])
-      : [[], []];
-
+    const after = decodeProposalCursor(query.cursor);
     const limit = query.ids?.length
       ? Math.min(query.ids.length, query.limit ?? query.ids.length)
       : (query.limit ?? 50);
     const scoped = isSiteScopedSupervisor(role);
-    const where = {
-      tenant_id: tenantId,
-      ...buildProposalFilterWhere(query, matchedOrderIds, subjectMatches),
-    };
-    const proposals = scoped
-      ? await this.listInScope(tenantId, where, limit)
-      : await this.prisma.agentProposal.findMany({
-          where,
-          orderBy: { createdAt: 'desc' },
-          take: limit,
-        });
+    const source = await this.proposalSource(tenantId, query);
+    const { page: proposals, next_cursor } = await this.readPage(
+      tenantId,
+      source,
+      after,
+      limit,
+      scoped,
+    );
+    // Only the first page counts: later pages belong to the same total.
+    const total = query.cursor
+      ? null
+      : await this.countMatches(tenantId, source, scoped);
 
     const { summaries: workshopOrderSummaries, duplicates } =
       await this.loadWorkshopOrderContext(tenantId, proposals);
@@ -188,34 +186,104 @@ export class AgentProposalReadService {
         resubmitted_as: successors.get(proposal.id) ?? null,
         duplicates_order_line: duplicates.has(proposal.id),
       })),
+      total,
+      next_cursor,
     };
+  }
+
+  private async proposalSource(
+    tenantId: string,
+    query: QueryAgentProposalsDto,
+  ): Promise<ProposalSource> {
+    const [orderIds, subjectMatches] = query.q
+      ? await Promise.all([
+          this.findOrderIdsMatching(tenantId, query.q),
+          findSubjectSearchWhere(
+            this.prisma,
+            tenantId,
+            query.q,
+            buildProposalFilterWhere({ ...query, q: undefined }),
+          ),
+        ])
+      : [[], []];
+    return orderIds.length > 0
+      ? orderSearchSource(
+          this.prisma,
+          tenantId,
+          query,
+          orderIds,
+          subjectMatches,
+        )
+      : filterSource(this.prisma, {
+          tenant_id: tenantId,
+          ...buildProposalFilterWhere(query, subjectMatches),
+        });
+  }
+
+  private async readPage(
+    tenantId: string,
+    source: ProposalSource,
+    after: ProposalPosition | null,
+    limit: number,
+    scoped: boolean,
+  ): Promise<ReturnType<typeof toProposalPage>> {
+    if (scoped) {
+      // One row more than the page tells whether older rows exist.
+      const { visible, resumeAfter } = await this.scanInScope(
+        tenantId,
+        source,
+        after,
+        Math.max(limit * SCOPED_FETCH_FACTOR, 100),
+        limit + 1,
+      );
+      return toProposalPage(visible, limit, resumeAfter);
+    }
+    return toProposalPage(await source.read(after, limit + 1), limit);
+  }
+
+  /** All matches the caller may see; `null` when the bounded scan cannot tell. */
+  private async countMatches(
+    tenantId: string,
+    source: ProposalSource,
+    scoped: boolean,
+  ): Promise<number | null> {
+    if (!scoped) {
+      return source.count();
+    }
+    const { visible, resumeAfter } = await this.scanInScope(
+      tenantId,
+      source,
+      null,
+      SCOPED_COUNT_BATCH,
+      Number.POSITIVE_INFINITY,
+    );
+    return resumeAfter ? null : visible.length;
   }
 
   /**
    * Newest-first proposals a site-scoped supervisor may see. Reads batches
-   * (keyset by position) until `limit` rows are in scope, so rows of foreign
-   * sites never hide older in-scope ones. Bounded by SCOPED_MAX_ROUNDS.
+   * (keyset by position) until `wanted` rows are in scope, so rows of foreign
+   * sites never hide older in-scope ones. Bounded by SCOPED_MAX_ROUNDS;
+   * `resumeAfter` is set when the bound stopped the scan early.
    */
-  private async listInScope(
+  private async scanInScope(
     tenantId: string,
-    where: Prisma.AgentProposalWhereInput,
-    limit: number,
-  ): Promise<AgentProposal[]> {
-    const batchSize = Math.max(limit * SCOPED_FETCH_FACTOR, 100);
+    source: ProposalSource,
+    after: ProposalPosition | null,
+    batchSize: number,
+    wanted: number,
+  ): Promise<{ visible: AgentProposal[]; resumeAfter: AgentProposal | null }> {
     const visible: AgentProposal[] = [];
-    let cursorId: string | undefined;
+    let last: AgentProposal | undefined;
     for (let round = 0; round < SCOPED_MAX_ROUNDS; round += 1) {
-      const batch = await this.prisma.agentProposal.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: batchSize,
-        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
-      });
+      const batch = await source.read(last ?? after, batchSize);
       visible.push(...(await this.filterToScope(tenantId, batch)));
-      if (visible.length >= limit || batch.length < batchSize) break;
-      cursorId = batch[batch.length - 1]?.id;
+      if (visible.length >= wanted || batch.length < batchSize) {
+        return { visible, resumeAfter: null };
+      }
+      last = batch[batch.length - 1];
     }
-    return visible.slice(0, limit);
+    return { visible, resumeAfter: last ?? null };
   }
 
   /** Keeps what a site-scoped supervisor (SALES) may see: own sites and own submissions. */
@@ -256,8 +324,6 @@ export class AgentProposalReadService {
         OR: buildOrderSearchWhere(q),
       },
       select: { id: true },
-      orderBy: { createdAt: 'desc' },
-      take: MAX_SEARCH_ORDER_MATCHES,
     });
     return orders.map((order) => order.id);
   }

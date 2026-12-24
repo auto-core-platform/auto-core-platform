@@ -116,6 +116,10 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
 
+### Amendment 2026-12-23: bulk confirmation of unambiguous matches
+
+[AUT-2924](https://linear.app/auto-core-platform/issue/AUT-2924): staff can confirm several unambiguous payments in one step. A match is unambiguous when the reference names the invoice, the amount is exactly its open amount, no other invoice matches both or scores as high (the tie rule of AUT-2917), no other open payment claims the invoice and no hand-recorded transfer of that amount waits on it. The overview shows every payment beside its invoice and nothing is booked before the user confirms it. Each payment is confirmed on its own (source `RULES`), so one refusal does not stop the others, and the booked ones can be undone together.
+
 ## Amendment (2026-12-23) — Signed amounts and manual transfers in the reconciliation CSV
 
 [AUT-2930](https://linear.app/auto-core-platform/issue/AUT-2930): the column Betrag must add up to the active payments. This changes the CSV format of AUT-2597; batches exported earlier stay byte for byte as they were.

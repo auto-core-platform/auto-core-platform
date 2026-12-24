@@ -48,6 +48,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'LaborEntryCorrection',
   'BankExportBatch',
   'BankTransaction',
+  'CreditNote',
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerDunningBlock',

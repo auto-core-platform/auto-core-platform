@@ -66,6 +66,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'Offer the role-template widgets once per user and tenant, in template order (tenant and user scoped).',
     BACK_OFFICE_TECH_ACCOUNTING,
   ),
+  'DashboardWidgetsController.replace': classified(
+    'session',
+    "Replace the caller's own dashboard widgets (reset to role templates and undo; tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
   'DashboardWidgetsController.create': classified(
     'session',
     "Create one of the caller's own dashboard widgets (tenant and user scoped).",

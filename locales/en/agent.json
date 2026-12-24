@@ -205,7 +205,9 @@
       "noResults": "No matches",
       "noResultsDesc": "Adjust search or filters.",
       "rejectionReason": "Rejection reason",
-      "statusFailed": "Failed"
+      "statusFailed": "Failed",
+      "count": "{{loaded}} of {{total}}",
+      "countLoaded": "{{loaded}} loaded"
     },
     "finding": {
       "photoAlt": "Finding photo {{index}}",
@@ -351,6 +353,11 @@
     "error": "An error occurred while loading data.",
     "refresh": "Refresh",
     "retry": "Retry"
+  },
+  "duplicateHint": {
+    "phone": "Phone number already used by {{initials}}",
+    "vat_id": "UID already used by {{initials}}",
+    "open": "Open this customer"
   },
   "changePreview": {
     "ops": {

@@ -23,6 +23,7 @@ import {
 import { hasProposalWarnings } from '../agent-proposal-warnings'
 import { expiringSoonFirst } from '../proposal-expiry'
 import { useReasonLocalizer, type ReasonLocalizer } from '../proposal-reason'
+import { loadSettledProposalMessage } from '../settled-proposal'
 import { useEstimateFollowUp } from './use-estimate-follow-up'
 
 function failureReason(
@@ -32,6 +33,7 @@ function failureReason(
 ): string {
   const known = localize(result.error_code, result.error)
   if (known) return known
+  if (result.error_code === 'AGENT_PROPOSAL_MANUAL_ONLY') return t('approvals.batch.reasonHumanOnly')
   if (result.error && /cannot be approved/i.test(result.error)) return t('approvals.batch.reasonNotPending')
   if (result.error && /HUMAN_ONLY/.test(result.error)) return t('approvals.batch.reasonHumanOnly')
   return t('approvals.batch.unknownError')
@@ -44,17 +46,24 @@ const orderLabel = (group: ProposalGroup) =>
 
 type BatchResult = Awaited<ReturnType<ReturnType<typeof useBatchApplyAgentProposals>['mutateAsync']>>
 
-/** Splits a batch answer into applied ids, per-card reasons and the failed cards (shown as FAILED, like the server stores them). */
+/**
+ * Splits a batch answer into applied ids, ids someone else had already decided, per-card
+ * reasons and the failed cards (shown as FAILED, like the server stores them). A decided
+ * proposal did not fail: the server keeps its real status, so its card is not retained.
+ */
 function settleBatch(
   results: BatchResult,
   proposals: AgentProposal[],
   t: TFunction<'agent'>,
   localize: ReasonLocalizer,
 ) {
-  const failed = results.filter((result) => result.status === 'failed')
+  const refused = results.filter((result) => result.status === 'failed')
+  const isDecided = (result: BatchResult[number]) => result.error_code === 'AGENT_PROPOSAL_ALREADY_DECIDED'
+  const failed = refused.filter((result) => !isDecided(result))
   const failedIds = new Set(failed.map((result) => result.id))
   return {
     appliedIds: results.filter((result) => result.status === 'applied').map((result) => result.id),
+    decidedIds: refused.filter(isDecided).map((result) => result.id),
     failures: new Map(failed.map((result) => [result.id, failureReason(result, t, localize)])),
     retained: new Map(
       proposals
@@ -64,21 +73,37 @@ function settleBatch(
   }
 }
 
-/** The result toast of a bulk approval, then the estimate follow-up of each order that got lines. */
+/** Names who decided first and how ("Bereits genehmigt von …"); equal answers share one toast. */
+async function announceDecided(ids: string[], t: TFunction<'agent'>, localize: ReasonLocalizer) {
+  const messages = await Promise.all(ids.map((id) => loadSettledProposalMessage(id, t, localize)))
+  for (const message of new Set(messages.map((entry) => entry ?? t('approvals.batch.reasonNotPending')))) {
+    toast.error(message)
+  }
+}
+
+/** The count toast; nothing to count when every id had already been decided. */
+function announceResult(applied: number, failed: number, t: TFunction<'agent'>) {
+  if (applied === 0 && failed === 0) return
+  const message = t('approvals.batch.result', { applied, failed })
+  if (failed > 0) toast.error(message)
+  else toast.success(message)
+}
+
+/**
+ * The result toast of a bulk approval, then the estimate follow-up of each order that got
+ * lines, then who was faster for the proposals someone else had decided.
+ */
 function useBatchAnnouncement() {
   const { t } = useTranslation('agent')
+  const localize = useReasonLocalizer()
   const { announceBatch } = useEstimateFollowUp()
   return useCallback(
     (settled: ReturnType<typeof settleBatch>, proposals: AgentProposal[]) => {
-      const message = t('approvals.batch.result', {
-        applied: settled.appliedIds.length,
-        failed: settled.failures.size,
-      })
-      if (settled.failures.size > 0) toast.error(message)
-      else toast.success(message)
+      announceResult(settled.appliedIds.length, settled.failures.size, t)
       announceBatch(settled.appliedIds, proposals)
+      void announceDecided(settled.decidedIds, t, localize)
     },
-    [t, announceBatch],
+    [t, localize, announceBatch],
   )
 }
 
@@ -228,7 +253,8 @@ export function useBatchApproval(
         const results = await mutateAsync(sendable)
         const settled = settleBatch(results, proposals, t, localize)
         setFailureState(settled)
-        setPicked((current) => new Set([...current].filter((id) => !settled.appliedIds.includes(id))))
+        const done = new Set([...settled.appliedIds, ...settled.decidedIds])
+        setPicked((current) => new Set([...current].filter((id) => !done.has(id))))
         announce(settled, proposals)
       } catch (err: unknown) {
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))

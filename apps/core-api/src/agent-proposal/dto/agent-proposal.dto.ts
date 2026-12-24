@@ -42,6 +42,14 @@ export class QueryAgentProposalsDto {
   limit?: number;
 
   @ApiPropertyOptional({
+    description: 'next_cursor of the previous page; returns older proposals',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  cursor?: string;
+
+  @ApiPropertyOptional({
     type: [String],
     format: 'uuid',
     description:
@@ -459,4 +467,19 @@ export class AgentProposalResponseDto {
 export class AgentProposalListResponseDto {
   @ApiProperty({ type: [AgentProposalResponseDto] })
   data!: AgentProposalResponseDto[];
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'All proposals matching the filters. Set on the first page only; null on later pages or when a site-scoped count is too large.',
+  })
+  total!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Cursor of the next (older) page; null on the last page',
+  })
+  next_cursor!: string | null;
 }
