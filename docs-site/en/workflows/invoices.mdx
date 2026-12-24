@@ -56,6 +56,8 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
 
     **Split payment:** In **Record settlement**, **Amount (EUR)** is prefilled with the open amount. A smaller amount books a part payment; bank transfer, **Cash** and **Card** can be combined until nothing is open. Each cash or card payment needs its own receipt and is listed under **Payments**. More than the open amount is refused. While a fiscal receipt cancellation is open, no further payment is booked: reconcile it first.
 
+    Wrong cash or card payment with an external receipt: **OWNER** and **ADMIN** choose **Reverse** in the **Payments** card and enter a **Reason**. The invoice is open again and can be settled anew; the reversed payment stays visible with reason and person. Also reverse it in the cash register. A locked period blocks the reversal; payments through the ACP cash register are not covered.
+
     A link with a status filter opens the list on that filter. Unknown values: **Unknown status filter ignored:** If the order already has a draft, **Open invoice draft** opens it; the toast is **Order already has an invoice**.
   </Accordion>
 </AccordionGroup>

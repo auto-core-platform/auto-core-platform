@@ -40,6 +40,30 @@ export class WorkshopOrderStatusScheduleFilterDto {
   scheduledBefore?: string;
 
   @ApiPropertyOptional({
+    description:
+      'AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED).',
+  })
+  @IsOptional()
+  @Matches(/^(today|\d{4}-\d{2}-\d{2})$/)
+  workshopDay?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).',
+  })
+  @IsOptional()
+  @IsISO8601()
+  pickupFrom?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).',
+  })
+  @IsOptional()
+  @IsISO8601()
+  pickupBefore?: string;
+
+  @ApiPropertyOptional({
     description: `Comma-separated KVA states (${WORKSHOP_ORDER_ESTIMATE_STATES.join(', ')}): only orders whose newest estimate version is in one of them.`,
   })
   @IsOptional()
@@ -54,6 +78,24 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @IsOptional()
   @IsIn(['true'])
   waitingTasks?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  readyForPickup?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  matchExactNumber?: 'true';
 }
 
 export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFilterDto {

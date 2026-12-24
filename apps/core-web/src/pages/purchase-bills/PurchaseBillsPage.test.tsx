@@ -271,13 +271,13 @@ describe('PurchaseBillsPage actions follow the role (AUT-1521)', () => {
     expect(screen.getByRole('link', { name: deFinance.purchaseBills.list.create })).toHaveAttribute('href', '/purchase-bills/new')
   })
 
-  it('WHEN ACCOUNTING opens the list THEN no Rechnung button and no draft Delete are offered', () => {
+  it('WHEN ACCOUNTING opens the list THEN the Rechnung button and draft Delete are offered (AUT-3257)', () => {
     role = 'ACCOUNTING'
     renderPage()
     expect(screen.getByText('VB-001')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: deFinance.purchaseBills.list.create })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deFinance.purchaseBills.list.create })).toHaveAttribute('href', '/purchase-bills/new')
     fireEvent.contextMenu(screen.getByText('VB-001'))
-    expect(screen.queryByRole('button', { name: deFinance.actions.delete })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.actions.delete })).toBeInTheDocument()
   })
 })
 
@@ -286,6 +286,7 @@ describe('PurchaseBillsPage summary tiles (AUT-1531)', () => {
     open: { count: 3, amount: '1080.00' },
     overdue: { count: 1, amount: '763.20' },
     due_soon: { count: 1, amount: '200.00' },
+    skonto: { count: 0, amount: '0.00' },
   }
   const listState = { bills: [makeBill()], tableProps: { pageCount: 1, isLoading: false } }
 

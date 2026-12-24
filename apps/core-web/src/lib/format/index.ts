@@ -21,6 +21,7 @@ export {
   formatQuantityLocalized,
   formatQuantityInput,
   formatOdometerKm,
+  formatMileageKm,
   formatPercent,
   formatTaxRatePercent,
   formatTimeInZone,

@@ -37,6 +37,7 @@ const ALLOWED_PARENT_TYPES: Readonly<
   [LocationType.staging_tote]: [LocationType.warehouse],
   [LocationType.vehicle_lot]: [LocationType.warehouse],
   [LocationType.in_transit]: [],
+  [LocationType.blocked]: [],
 };
 
 /** Stock can only leave an inactive or deleted bin, never enter it. */

@@ -11,6 +11,7 @@ import type {
 } from './import-job.worker-state.js';
 import { fillImportJobApplySequences } from './import-apply-sequence-fill.js';
 import type { ImportApplySequenceOrderKey } from './import-apply-sequence-order.js';
+import { priceLossTotals } from './import-totals.util.js';
 import type { ImportJobTotals } from './import.types.js';
 
 type LockTxClient = {
@@ -125,6 +126,7 @@ export async function lockForBackgroundApply(
         update: 0,
         skip: 0,
         error: 0,
+        ...priceLossTotals(dryRunTotals),
         ...(dryRunTotals.custom_field_counts
           ? { custom_field_counts: dryRunTotals.custom_field_counts }
           : {}),

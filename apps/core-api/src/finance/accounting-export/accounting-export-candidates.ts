@@ -27,7 +27,11 @@ import {
   marginLineIssue,
   marginSchemeAvailability,
 } from './accounting-export-margin.js';
-import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import {
+  buildExportDocumentDateFilter,
+  buildExportInstantFilter,
+} from './accounting-export-period.js';
+import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
 import type {
   AccountingExportBlocker,
@@ -261,6 +265,7 @@ export function collectBlockersForInvoice(
       'Margin-scheme invoices are not supported by the active export profile.',
     margin: snapshot.margin,
     lineGrosses: snapshot.items.map((line) => line.gross),
+    tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {
     blockers.push({
@@ -380,6 +385,7 @@ export function collectBlockersForCreditNote(
       'Margin-scheme credits are not supported by the active export profile.',
     margin: snapshot.margin,
     lineGrosses: snapshot.items.map((line) => line.gross),
+    tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {
     blockers.push({
@@ -581,19 +587,12 @@ function readRoundingFacts(snapshot: unknown) {
 
 function roundingPostingSetup(
   rules: AccountingExportAllocationRules,
-  isNegative: boolean,
 ): { account: string; steuercode?: string } | AccountingExportRuleIssue {
   const { roundingAccount, roundingSteuercode, countryIso } = rules;
   if (!roundingAccount || (countryIso === 'AT' && !roundingSteuercode)) {
     return {
-      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      code: 'ROUNDING_ACCOUNT_MISSING',
       message: 'The export profile is missing a non-VAT rounding mapping.',
-    };
-  }
-  if (countryIso === 'AT' && isNegative) {
-    return {
-      code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-      message: 'This export format cannot post a negative rounding adjustment.',
     };
   }
   return { account: roundingAccount, steuercode: roundingSteuercode };
@@ -629,9 +628,12 @@ function buildRoundingPosting(
 ): AccountingExportBookingRow {
   return {
     ...base,
-    polarity: rounding.isNegative()
-      ? REVERSE_BOOKING_POLARITY[base.polarity]
-      : base.polarity,
+    ...(rounding.isNegative()
+      ? {
+          polarity: REVERSE_BOOKING_POLARITY[base.polarity],
+          lineReversed: true,
+        }
+      : {}),
     net: '0.00',
     tax: '0.00',
     taxRate: '0.00',
@@ -660,7 +662,7 @@ function withDocumentRounding(
     );
   }
   const rounding = new Prisma.Decimal(amount);
-  const setup = roundingPostingSetup(rules, rounding.isNegative());
+  const setup = roundingPostingSetup(rules);
   if ('code' in setup) {
     return blockRoundedCandidate(candidate, setup.code, setup.message);
   }
@@ -728,7 +730,7 @@ export async function loadAccountingExportCandidates(
             : { not: '' },
           type: TransactionType.ADJUSTMENT,
           cost_basis: { not: null },
-          createdAt: dateFilter,
+          createdAt: buildExportInstantFilter(dateFrom, dateTo),
           location: {
             site: {
               legal_entity_id: legalEntityId,
@@ -816,7 +818,7 @@ export async function loadAccountingExportCandidates(
   const stockAdjustmentCandidates = stockAdjustments
     .filter((tx) => tx.cost_basis !== null)
     .map((tx) => {
-      const documentDate = tx.createdAt.toISOString().slice(0, 10);
+      const documentDate = calendarDateInTimeZone(tx.createdAt);
       const costBasis = tx.cost_basis!;
       const rows = buildStockAdjustmentRows(
         {

@@ -13,7 +13,7 @@ describe('tallyImportApplyTotalsFromRows', () => {
       'tenant-1',
       'job-1',
       3,
-      4,
+      { flagged_jumps: 4, price_below_cost: 2, price_no_markup: 1 },
     );
     expect(groupBy).toHaveBeenCalledWith({
       by: ['action'],
@@ -27,6 +27,8 @@ describe('tallyImportApplyTotalsFromRows', () => {
       skip: 0,
       error: 1,
       flagged_jumps: 4,
+      price_below_cost: 2,
+      price_no_markup: 1,
     });
   });
 });

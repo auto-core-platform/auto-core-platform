@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import {
+  FilePlus2,
   FileText,
   ListPlus,
   PackagePlus,
@@ -54,6 +55,7 @@ export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   requestCancel?: () => void
   createDraftInvoice?: () => void
+  requestSupplementaryBilling?: () => void
   issueInvoice?: () => void
   regenerateDraftInvoice?: () => void
   discardDraftInvoice?: () => void
@@ -100,6 +102,11 @@ export function isWorkOrderInvoiceOpenable(record: WorkOrderDetailRecord): boole
 
 export function canCreateWorkOrderDraftInvoice(record: WorkOrderDetailRecord): boolean {
   return record.status === 'COMPLETED' && !linkedInvoiceId(record)
+}
+
+/** AUT-4049: an invoiced customer order can be reopened for an additional invoice. */
+export function canBillWorkOrderExtras(record: WorkOrderDetailRecord): boolean {
+  return record.status === 'INVOICED' && record.purpose !== 'STOCK_PREP'
 }
 
 /** The page knows the invoice status; the palette offers it for any linked invoice and the page checks again. */
@@ -201,6 +208,15 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       isAllowed: canInvoiceWorkshopOrder,
       isEnabled: canCreateWorkOrderDraftInvoice,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice, (page) => page.createDraftInvoice),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderSupplementaryBilling,
+      kind: 'dialog',
+      label: t('billingNotice.supplementary'),
+      icon: FilePlus2,
+      isAllowed: canInvoiceWorkshopOrder,
+      isEnabled: canBillWorkOrderExtras,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderSupplementaryBilling, (page) => page.requestSupplementaryBilling),
     },
     {
       id: ENTITY_ACTION_IDS.workOrderIssueInvoice,

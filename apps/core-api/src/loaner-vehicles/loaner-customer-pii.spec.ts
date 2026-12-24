@@ -243,7 +243,7 @@ describe('loaner customer and commercial data needs customer.read (AUT-2493)', (
           id,
         ) && 'legacy' in entry,
     );
-    expect(reads).toHaveLength(10);
+    expect(reads).toHaveLength(11);
     for (const [id, entry] of reads) {
       expect({
         id,

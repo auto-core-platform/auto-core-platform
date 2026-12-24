@@ -102,6 +102,8 @@ Use when a dealer's autosign moves to a new server or a different API user.
 
 Job `autosign-evidence-purge` (daily, 03:41) follows the retention-purge pattern of notes and consent proof. It never downloads or renders anything again.
 
+Paper signatures (AUT-2833) have no request: the job also deletes the scan of a `PAPER` privacy notice receipt once its `retain_until` passed, no consent written from it is still required and there is no `legal_hold`. The receipt keeps hash and recording person, gets `paper_purged_at`, and the audit row has `entity_type` `CustomerPrivacyNoticeReceipt`.
+
 What goes: the stored `signed.pdf` and `evidence.json` objects, and on the request the signed-file columns (`signed_pdf_*`, `evidence_*`) and the signee columns (name, email, location, client name and time zone). What stays: the request row, its status and history, the estimate approval, consent events and receipts. The audit row (`entity_type` `SignatureRequest`, source `autosign-evidence-purge`) records each purge.
 
 | Kind | Evidence goes when |

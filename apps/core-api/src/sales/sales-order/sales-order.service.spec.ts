@@ -18,6 +18,7 @@ import { FinanceService } from '../../finance/finance.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { SalesPickService } from './sales-pick.service.js';
+import { AuditService } from '../../audit/audit.service.js';
 
 type FoundSalesOrder = Awaited<ReturnType<SalesOrderService['findOne']>>;
 
@@ -35,6 +36,8 @@ function foundSalesOrder(
     status: SalesOrderStatus.DRAFT,
     total_amount: new Prisma.Decimal(20),
     notes: null,
+    cancel_reason: null,
+    cancelled_at: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     customer: {
@@ -148,6 +151,21 @@ describe('SalesOrderService', () => {
     customer: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
+    invoice: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+  };
+
+  // Inside the transaction the order is read again, under the row lock.
+  const readLockedOrder = async () => ({
+    ...(await service.findOne('so-1')),
+    status: SalesOrderStatus.DRAFT,
+  });
+  const revenueGroupDb = {
+    $queryRaw: jest.fn(async () => [{ id: 'site-1', is_active: true }]),
+    financeSettings: mockPrisma.financeSettings,
+    revenueGroup: mockPrisma.revenueGroup,
+    catalogItem: mockPrisma.catalogItem,
   };
 
   const mockSalesPicks = {
@@ -173,6 +191,8 @@ describe('SalesOrderService', () => {
     getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
   };
 
+  const mockAudit = { recordTenantMutation: jest.fn() };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -180,6 +200,7 @@ describe('SalesOrderService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: FinanceService, useValue: mockFinance },
         { provide: SalesPickService, useValue: mockSalesPicks },
+        { provide: AuditService, useValue: mockAudit },
         {
           provide: TenantContextService,
           useValue: mockTenantContext,
@@ -193,6 +214,10 @@ describe('SalesOrderService', () => {
 
     service = module.get<SalesOrderService>(SalesOrderService);
     jest.clearAllMocks();
+    // Row locks: one active site row, or the one locked order row.
+    transactionContext.$queryRaw.mockResolvedValue([
+      { id: 'site-1', is_active: true },
+    ]);
   });
 
   it('does not expose identity resolution state from created sales order vehicles', async () => {
@@ -635,10 +660,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -697,10 +721,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -754,10 +777,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -833,10 +855,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -894,10 +915,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -970,10 +990,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -1046,10 +1065,9 @@ describe('SalesOrderService', () => {
             .fn()
             .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
         },
+        ...revenueGroupDb,
         salesOrder: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+          findFirst: jest.fn().mockImplementation(readLockedOrder),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         invoice: {
@@ -1221,6 +1239,36 @@ describe('SalesOrderService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('AUT-3357: a notes edit locks the site before it touches the order row', async () => {
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      site_id: 'site-1',
+      status: SalesOrderStatus.DRAFT,
+      total_amount: new Prisma.Decimal(20),
+      items: [],
+    });
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+    transactionContext.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      site_id: 'site-1',
+      status: SalesOrderStatus.DRAFT,
+      items: [],
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
+
+    await service.update('so-1', { notes: 'Call customer' });
+
+    const [siteLock] = transactionContext.$queryRaw.mock.calls;
+    expect((siteLock[0] as string[]).join('')).toContain('FROM sites');
+    expect(
+      transactionContext.$queryRaw.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      transactionContext.salesOrder.updateMany.mock.invocationCallOrder[0],
+    );
+  });
+
   it('does not write status on field-only sales order updates', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
@@ -1374,7 +1422,7 @@ describe('SalesOrderService', () => {
       mockPrisma.tenantMember.findFirst.mockResolvedValue({ id: 'tm-1' });
       mockPrisma.siteMembership.findFirst.mockResolvedValue({ id: 'sm-2' });
 
-      transactionContext.$queryRaw.mockResolvedValue([
+      transactionContext.$queryRaw.mockResolvedValueOnce([
         { id: 'site-1', is_active: true },
         { id: 'site-2', is_active: true },
       ]);
@@ -1470,6 +1518,107 @@ describe('SalesOrderService', () => {
           expectedSiteId: 'site-other',
         }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('customer block (AUT-3361)', () => {
+    const blocked = (block_level: 'ALL' | 'INVOICING') => ({
+      id: 'cust-2',
+      block_level,
+      block_reason: 'Zahlungsverzug',
+    });
+
+    beforeEach(() => {
+      transactionContext.$queryRaw.mockResolvedValue([
+        { id: 'site-1', is_active: true },
+      ]);
+      transactionContext.financeSettings.update.mockResolvedValue({
+        sales_order_prefix: 'SO-',
+        next_sales_order_number: 1002,
+      });
+      transactionContext.salesOrder.create.mockResolvedValue({
+        id: 'so-new',
+        items: [],
+      });
+      mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(transactionContext),
+      );
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'user-1',
+        role: 'ADVISOR',
+      });
+    });
+
+    const create = (extra: object = {}) =>
+      service.create({ customer_id: 'cust-2', items: [], ...extra });
+
+    it('rejects a new order for a fully blocked customer with CUSTOMER_BLOCKED_ORDERS', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+
+      await expect(create()).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BLOCKED_ORDERS' },
+      });
+      expect(transactionContext.salesOrder.create).not.toHaveBeenCalled();
+      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cust-2', tenant_id: 'tenant-1' },
+        }),
+      );
+    });
+
+    it('creates the order for a customer blocked for invoicing only', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('INVOICING'));
+
+      await expect(create()).resolves.toMatchObject({ id: 'so-new' });
+      expect(mockAudit.recordTenantMutation).not.toHaveBeenCalled();
+    });
+
+    it('refuses an override by anyone but an OWNER', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+
+      await expect(
+        create({ overrideCustomerBlock: true, blockOverrideReason: 'Kulanz' }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN' },
+      });
+    });
+
+    it('lets an OWNER override with a reason and audits it in the order transaction', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'owner-1',
+        role: 'OWNER',
+      });
+
+      await create({
+        overrideCustomerBlock: true,
+        blockOverrideReason: 'Kulanz',
+      });
+
+      expect(mockAudit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'SalesOrder',
+          entityId: 'so-new',
+          action: 'CREATE',
+          actorUserId: 'owner-1',
+          after: expect.objectContaining({ override_reason: 'Kulanz' }),
+        }),
+        transactionContext,
+      );
+    });
+
+    it('rejects moving an order to a fully blocked customer', async () => {
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue(foundSalesOrder({ customer_id: 'cust-1' }));
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+
+      await expect(
+        service.update('so-1', { customer_id: 'cust-2' }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BLOCKED_ORDERS' },
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });

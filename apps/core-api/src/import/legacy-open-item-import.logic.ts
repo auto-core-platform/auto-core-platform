@@ -3,15 +3,17 @@ import {
   cell,
   errorRow,
   invalidIssue,
-  parseIsoDay,
   requiredIssue,
 } from './canonical-csv-cell.util.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type { DryRunRowResult, ImportRowIssue } from './import.types.js';
 import {
-  formatMoneyFromCents,
-  tryParseMoneyToCents,
-} from './migration-money.util.js';
+  normalizeOpenItemDocType,
+  parseOpenItemCents,
+  parseOpenItemDay,
+  parseOpenItemHold,
+} from './legacy-open-item-values.js';
+import { formatMoneyFromCents } from './migration-money.util.js';
 
 export const OPEN_ITEM_DOC_TYPES = [
   'INVOICE',
@@ -29,6 +31,7 @@ export const OPEN_ITEM_ISSUE_CODES = {
   LEGAL_ENTITY_MISMATCH: 'IMPORT_LEGAL_ENTITY_MISMATCH',
   SNAPSHOT_DATE_IN_FUTURE: 'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
   SNAPSHOT_OLDER_THAN_CURRENT: 'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT',
+  POSSIBLE_DUPLICATE: 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
 } as const;
 
 export type OpenItemInstalment = { due_date: string; remaining_amount: string };
@@ -78,7 +81,7 @@ function parseSigned(
     issues.push(requiredIssue(field));
     return null;
   }
-  const cents = tryParseMoneyToCents(raw);
+  const cents = parseOpenItemCents(raw);
   if (cents === null) {
     issues.push(invalidIssue(field, `${field} must be a signed amount`));
   }
@@ -101,8 +104,8 @@ function parseInstalmentEntry(
   entry: unknown,
 ): { day: string; cents: bigint } | null {
   const record = (entry ?? {}) as Record<string, unknown>;
-  const day = parseIsoDay(asText(record.due_date));
-  const cents = tryParseMoneyToCents(asText(record.remaining_amount));
+  const day = parseOpenItemDay(asText(record.due_date));
+  const cents = parseOpenItemCents(asText(record.remaining_amount));
   return day === null || cents === null ? null : { day, cents };
 }
 
@@ -167,15 +170,13 @@ function checkDays(
   issues: ImportRowIssue[],
 ): void {
   if (dueRaw !== '' && dueDate === null) {
-    issues.push(invalidIssue('due_date', 'due_date must be a YYYY-MM-DD date'));
+    issues.push(invalidIssue('due_date', 'due_date must be a date'));
   }
   if (docDate === null) {
-    issues.push(invalidIssue('doc_date', 'doc_date must be a YYYY-MM-DD date'));
+    issues.push(invalidIssue('doc_date', 'doc_date must be a date'));
   }
   if (balanceAsOf === null) {
-    issues.push(
-      invalidIssue('balance_as_of', 'balance_as_of must be a YYYY-MM-DD date'),
-    );
+    issues.push(invalidIssue('balance_as_of', 'balance_as_of must be a date'));
     return;
   }
   if (docDate && docDate > balanceAsOf) {
@@ -225,7 +226,8 @@ function checkTextFields(get: Getter, issues: ImportRowIssue[]): void {
       issues.push(requiredIssue(field));
     }
   }
-  if (!OPEN_ITEM_DOC_TYPES.includes(get('doc_type') as OpenItemDocType)) {
+  const docType = normalizeOpenItemDocType(get('doc_type'));
+  if (!OPEN_ITEM_DOC_TYPES.includes(docType as OpenItemDocType)) {
     issues.push(
       invalidIssue(
         'doc_type',
@@ -236,8 +238,10 @@ function checkTextFields(get: Getter, issues: ImportRowIssue[]): void {
   if (get('currency') !== 'EUR') {
     issues.push(invalidIssue('currency', 'currency must be EUR'));
   }
-  if (!['true', 'false'].includes(get('legal_hold'))) {
-    issues.push(invalidIssue('legal_hold', 'legal_hold must be true or false'));
+  if (parseOpenItemHold(get('legal_hold')) === null) {
+    issues.push(
+      invalidIssue('legal_hold', 'legal_hold must be true, false, ja or nein'),
+    );
   }
 }
 
@@ -287,9 +291,9 @@ export function normalizeOpenItemRow(
     issues,
   );
   checkAmounts(original, remaining, issues);
-  const docDate = parseIsoDay(get('doc_date'));
-  const dueDate = parseIsoDay(get('due_date'));
-  const balanceAsOf = parseIsoDay(get('balance_as_of'));
+  const docDate = parseOpenItemDay(get('doc_date'));
+  const dueDate = parseOpenItemDay(get('due_date'));
+  const balanceAsOf = parseOpenItemDay(get('balance_as_of'));
   checkDays(docDate, get('due_date'), dueDate, balanceAsOf, ctx, issues);
   const instalments = parseInstalments(get('instalments'), remaining, issues);
   const { customerId, legalEntityId } = resolveReferences(get, ctx, issues);
@@ -304,7 +308,7 @@ export function normalizeOpenItemRow(
     legal_entity_code: get('legal_entity_code'),
     legal_entity_id: legalEntityId,
     site_code: get('site_code') || null,
-    item_type: get('doc_type') as OpenItemDocType,
+    item_type: normalizeOpenItemDocType(get('doc_type')) as OpenItemDocType,
     doc_no: get('doc_no'),
     doc_date: docDate as string,
     due_date: dueDate,
@@ -313,8 +317,41 @@ export function normalizeOpenItemRow(
     remaining_amount: formatMoneyFromCents(remaining),
     balance_as_of: balanceAsOf as string,
     instalments,
-    legal_hold: get('legal_hold') === 'true',
+    legal_hold: parseOpenItemHold(get('legal_hold')) === true,
   };
+}
+
+/**
+ * Same customer, document and amounts under another external id is probably the same item twice.
+ * Partial items differ in an amount or a due date. Only a warning, so the import stays possible.
+ */
+function possibleDuplicateWarnings(
+  seenDocuments: Map<string, number>,
+  rowNo: number,
+  row: NormalizedOpenItemRow,
+): ImportRowIssue[] {
+  const key = JSON.stringify([
+    row.customer_external_id,
+    row.item_type,
+    row.doc_no,
+    row.doc_date,
+    row.due_date,
+    row.original_amount,
+    row.remaining_amount,
+    row.instalments.map((entry) => entry.due_date).sort(),
+  ]);
+  const first = seenDocuments.get(key);
+  if (first === undefined) {
+    seenDocuments.set(key, rowNo);
+    return [];
+  }
+  return [
+    {
+      code: OPEN_ITEM_ISSUE_CODES.POSSIBLE_DUPLICATE,
+      message: `Possible duplicate document, see row ${first}`,
+      params: { row: String(first) },
+    },
+  ];
 }
 
 /**
@@ -327,6 +364,7 @@ export function planOpenItemRows(
   ctx: OpenItemPlanContext,
 ): DryRunRowResult[] {
   const seen = new Map<string, number>();
+  const seenDocuments = new Map<string, number>();
   const planned = rows.map(({ rowNo, record }) => {
     const issues: ImportRowIssue[] = [];
     const row = normalizeOpenItemRow(record, mapping, ctx, issues);
@@ -372,18 +410,26 @@ export function planOpenItemRows(
       action: ImportRowAction.CREATE,
       entity_id: null,
       errors: [],
-      warnings: current
-        ? [
-            {
-              code: OPEN_ITEM_ISSUE_CODES.SNAPSHOT_OLDER_THAN_CURRENT,
-              message: `Current snapshot is as of ${current}; this file is older`,
-              field: 'balance_as_of',
-            },
-          ]
-        : [],
+      warnings: [
+        ...possibleDuplicateWarnings(seenDocuments, rowNo, row),
+        ...olderSnapshotWarnings(current),
+      ],
       normalized: current ? { ...row, current_as_of: current } : row,
     };
   });
+}
+
+function olderSnapshotWarnings(current: string | null): ImportRowIssue[] {
+  if (!current) {
+    return [];
+  }
+  return [
+    {
+      code: OPEN_ITEM_ISSUE_CODES.SNAPSHOT_OLDER_THAN_CURRENT,
+      message: `Current snapshot is as of ${current}; this file is older`,
+      field: 'balance_as_of',
+    },
+  ];
 }
 
 /** The current snapshot's day when it is newer than the row's, else null. */

@@ -8,6 +8,7 @@ import { CheckInChecklistSummary } from './CheckInChecklistSummary'
 import { CheckInSignatureSlot } from './CheckInSignatureSlot'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { SignatureInk } from './signature-ink'
 import type { CheckInMissingField } from './check-in-complete-blocker'
 import type { CheckInZoneId } from './check-in-zones'
 import type { RefObject } from 'react'
@@ -30,6 +31,8 @@ type Props = {
   localPreviewUrls: Record<string, string>
   onInkChange?: (hasInk: boolean) => void
   missing: CheckInMissingField[]
+  signatureInkRef: RefObject<SignatureInk>
+  signatureBasis: string
 }
 
 function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
@@ -133,6 +136,8 @@ export function CheckInReviewStep({
   localPreviewUrls,
   onInkChange,
   missing,
+  signatureInkRef,
+  signatureBasis,
 }: Props) {
   const { t } = useTranslation('workshop')
 
@@ -169,6 +174,8 @@ export function CheckInReviewStep({
         signaturePreviewUrl={signaturePreviewUrl}
         onSignatureCanvasClear={onSignatureCanvasClear}
         onInkChange={onInkChange}
+        inkRef={signatureInkRef}
+        inkBasis={signatureBasis}
         missing={
           readOnly
             ? undefined

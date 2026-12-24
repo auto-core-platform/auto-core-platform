@@ -7,4 +7,9 @@ describe('workshopKpiReportPath', () => {
       '/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=s1&groupBy=mechanic',
     )
   })
+  it('carries the comparison mode when given', () => {
+    expect(workshopKpiReportPath({ from: '2026-12-01', to: '2026-12-06', compare: 'month' })).toBe(
+      '/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&compare=month',
+    )
+  })
 })

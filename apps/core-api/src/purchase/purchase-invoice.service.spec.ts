@@ -14,6 +14,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 
 describe('PurchaseInvoiceService', () => {
   let service: PurchaseInvoiceService;
@@ -875,9 +876,37 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('WHEN sorted by Skonto deadline THEN every group is counted and read with the tenant scope', async () => {
+      mockPrisma.purchaseInvoice.findMany.mockClear();
+      mockPrisma.purchaseInvoice.count.mockClear();
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
+
+      const result = await service.findAll(
+        undefined,
+        PurchaseInvoiceStatus.POSTED,
+        1,
+        25,
+        'skonto_deadline',
+        'asc',
+      );
+
+      expect(result.meta.total).toBe(3);
+      const calls = [
+        ...mockPrisma.purchaseInvoice.count.mock.calls,
+        ...mockPrisma.purchaseInvoice.findMany.mock.calls,
+      ];
+      expect(calls).toHaveLength(6);
+      for (const [args] of calls) {
+        expect(args).toMatchObject({
+          where: { AND: [{ tenant_id: expect.any(String) }, {}] },
+        });
+      }
+    });
+
     it('should paginate and sort correctly', async () => {
       mockPrisma.purchaseInvoice.findMany.mockResolvedValue([
-        { id: 'inv-1', total_amount: '10.00', payments: [] },
+        { id: 'inv-1', total_amount: '10.00', payments: [], lines: [] },
       ]);
       mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
 
@@ -934,6 +963,8 @@ describe('PurchaseInvoiceService', () => {
         {
           total_amount: '100.00',
           due_date: new Date('2000-01-01T00:00:00Z'),
+          // "Now" is the service's own clock, so today's deadline counts on every day.
+          skonto_deadline: new Date(`${viennaIsoDay(new Date())}T00:00:00Z`),
           payments: [{ amount: '40.00', discount_amount: '0' }],
         },
       ]);
@@ -952,6 +983,7 @@ describe('PurchaseInvoiceService', () => {
       expect(result.open).toEqual({ count: 1, amount: '60.00' });
       expect(result.overdue).toEqual({ count: 1, amount: '60.00' });
       expect(result.due_soon).toEqual({ count: 0, amount: '0.00' });
+      expect(result.skonto).toEqual({ count: 1, amount: '60.00' });
     });
 
     it('WHEN the due filter of the list is invalid THEN findAll rejects it', async () => {

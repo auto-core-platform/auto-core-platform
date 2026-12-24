@@ -42,13 +42,23 @@ Löschen schlägt fehl, wenn der Kunde noch einen Kundenauftrag, eine Rechnung, 
 
 Weiter: [Fahrzeuge](/workflows/vehicles), wenn ein Auto auf der Zufahrt steht, oder [Kundenaufträge](/workflows/sales-orders) für Thekenverkauf.
 
+## Datenschutz
+
+Nur **OWNER** und **ADMIN** sehen in der Kundenakte die Karte **Datenschutz**: **Auskunft herunterladen** (Art. 15), **Daten exportieren** (Art. 20) und **Daten löschen**. Die drei Aktionen finden Sie auch über **Strg+K** (z. B. **DSGVO** oder **Auskunft**). Vor dem Löschen zeigt der Dialog offene Rechnungen und Aufträge und verlangt den Namen des Kunden. Das Löschen anonymisiert die Kundendaten und lässt sich nicht rückgängig machen; Belege bleiben erhalten. Andere Rollen sehen beim Löschen eines Kunden mit Historie: **Bitte Administrator fragen.**
+
+## Doppelte Kunden zusammenführen
+
+Auf der Karte der doppelten Akte klicken Sie **Zusammenführen** (auch über Strg+K) und wählen den **Zielkunden**. Abweichende Stammdaten stehen nebeneinander, darunter die Anzahl der Fahrzeuge, Aufträge und Rechnungen. **Endgültig zusammenführen** hängt alles an die Zielakte und löst die andere auf. Ausgestellte Belege bleiben unverändert, ein Widerruf gilt weiter, alte Links führen zur Zielakte. Nicht rückgängig zu machen. Erlaubt für **OWNER**, **ADMIN** und **SALES**.
+
+Nicht möglich, wenn beide eine Rechnung zum selben Auftrag haben, beide eine offene Datenschutz-Unterschrift haben oder eine Akte per DSGVO gelöscht wurde.
+
 ## Name, Anrede und Rechnung
 
 Ohne Namen speichert das Formular nicht: **Bitte Nachnamen oder Vornamen eingeben.** bzw. **Bitte Firmennamen eingeben.** Der Hinweis lautet *** Pflichtfeld**.
 
 **Anrede**, **Titel** und **Briefanrede** (Platzhalter **Automatisch**) stehen im Formular. **Zahlungsbedingungen** mit **Zahlungsziel (Tage)**; leer gilt der Standard der Firma und überschreibt ihn, sobald Tage eingetragen sind. **Preisgruppe** wählt den Stundensatz, siehe [Arbeit](/settings/labor).
 
-**Rechnungsempfänger (abweichend)** setzt einen anderen Kunden als Zahlenden. **Sperrstatus**: **Keine Sperre**, **Rechnungssperre** oder **Vollsperre**. **Sperre als Inhaber übersteuern** hebt die Sperre für diese Aktion auf. Badges: **Rechnungssperre**, **Vollsperre**. Nach einem eingeschränkten Import: **Eingeschränkt** und **Einschränkung aufheben**.
+**Rechnungsempfänger (abweichend)** setzt einen anderen Kunden als Zahlenden. **Sperrstatus**: **Keine Sperre**, **Rechnungssperre** oder **Vollsperre**. **Sperre als Inhaber übersteuern** hebt die Sperre für diese Aktion auf. Badges: **Rechnungssperre**, **Vollsperre**. Kundenauftrag: Sperre und Grund stehen unter dem gewählten Kunden und in der Karte **Kunde**. Bei **Vollsperre** entsteht kein neuer Auftrag, außer der Inhaber übersteuert mit **Grund für Aufhebung** und klickt **Fertig**. Bei **Rechnungssperre** bleibt der Auftrag möglich, die Seite warnt vor **Rechnung erstellen**. Nach einem eingeschränkten Import: **Eingeschränkt** und **Einschränkung aufheben**.
 
 Auf der Karte zeigt **Offen** den Saldo aus [Offene Posten](/workflows/receivables), mit **davon überfällig**, wenn etwas überfällig ist.
 

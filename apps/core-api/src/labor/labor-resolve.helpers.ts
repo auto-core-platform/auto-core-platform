@@ -7,15 +7,44 @@ import {
   validRateSelect,
 } from './labor-price-group-rate.helpers.js';
 
-export type LaborTimeSource = 'FITMENT' | 'OPERATION';
+export const LABOR_TIME_SOURCES = [
+  'FITMENT',
+  'OPERATION',
+  'AMBIGUOUS',
+] as const;
+export type LaborTimeSource = (typeof LABOR_TIME_SOURCES)[number];
+export const LABOR_TIME_AMBIGUITIES = [
+  'SEVERAL_TIMES',
+  'ENGINE_CODE_MISSING',
+] as const;
+export type LaborTimeAmbiguity = (typeof LABOR_TIME_AMBIGUITIES)[number];
 export type LaborRateSource = 'PRICE_GROUP' | 'OPERATION';
 
-export interface ResolvedLaborValues {
+/** One time the user can pick. `fitmentId` null = the operation's general time. */
+export interface LaborTimeCandidate {
+  fitmentId: string | null;
   standardAw: number;
-  hourlyRate: number;
-  timeSource: LaborTimeSource;
-  rateSource: LaborRateSource;
+  make: string | null;
+  model: string | null;
+  yearFrom: number | null;
+  yearTo: number | null;
+  engineCode: string | null;
 }
+
+/** A time ACP is sure of, or no time and the candidates the user decides between. */
+export type LaborTimeResolution =
+  | { standardAw: number; timeSource: 'FITMENT' | 'OPERATION' }
+  | {
+      standardAw: null;
+      timeSource: 'AMBIGUOUS';
+      ambiguityReason: LaborTimeAmbiguity;
+      candidates: LaborTimeCandidate[];
+    };
+
+export type ResolvedLaborValues = LaborTimeResolution & {
+  hourlyRate: number;
+  rateSource: LaborRateSource;
+};
 
 export interface LaborResolveVehicle {
   make: string;
@@ -80,29 +109,117 @@ function specificity(fitment: LaborResolveFitment): number {
   );
 }
 
-function isBetter(a: LaborResolveFitment, b: LaborResolveFitment): boolean {
-  const diff = specificity(a) - specificity(b);
-  return diff > 0 || (diff === 0 && a.id < b.id);
-}
-
-/**
- * The most specific matching fitment that carries a standard time: more set
- * fields win, ties go to the lowest id.
- */
-export function pickFitmentStandardAw(
+/** The matching fitments with a time that set the most fields. */
+function mostSpecificMatches(
   fitments: LaborResolveFitment[],
   vehicle: LaborResolveVehicle,
-): number | null {
-  const candidates = fitments.filter(
+): LaborResolveFitment[] {
+  const matches = fitments.filter(
     (fitment) =>
       fitment.standard_aw !== null && fitmentMatches(fitment, vehicle),
   );
-  const best = candidates.reduce<LaborResolveFitment | undefined>(
-    (winner, fitment) =>
-      winner && !isBetter(fitment, winner) ? winner : fitment,
-    undefined,
+  const top = Math.max(0, ...matches.map(specificity));
+  return matches.filter((fitment) => specificity(fitment) === top);
+}
+
+/**
+ * The vehicle as it is and, without an engine code, as it would be with each
+ * engine code the fitments know.
+ */
+function possibleVehicles(
+  fitments: LaborResolveFitment[],
+  vehicle: LaborResolveVehicle,
+): LaborResolveVehicle[] {
+  if (vehicle.engine_code?.trim()) return [vehicle];
+  const engineCodes = fitments.flatMap((fitment) =>
+    fitment.engine_code === null ? [] : [lower(fitment.engine_code)],
   );
-  return best?.standard_aw == null ? null : Number(best.standard_aw);
+  return [
+    vehicle,
+    ...[...new Set(engineCodes)].map((engine_code) => ({
+      ...vehicle,
+      engine_code,
+    })),
+  ];
+}
+
+function toCandidate(fitment: LaborResolveFitment): LaborTimeCandidate {
+  return {
+    fitmentId: fitment.id,
+    standardAw: Number(fitment.standard_aw),
+    make: fitment.make,
+    model: fitment.model,
+    yearFrom: fitment.year_from,
+    yearTo: fitment.year_to,
+    engineCode: fitment.engine_code,
+  };
+}
+
+function generalCandidate(operationAw: number): LaborTimeCandidate {
+  return {
+    fitmentId: null,
+    standardAw: operationAw,
+    make: null,
+    model: null,
+    yearFrom: null,
+    yearTo: null,
+    engineCode: null,
+  };
+}
+
+const compareCandidates = (a: LaborTimeCandidate, b: LaborTimeCandidate) =>
+  a.standardAw - b.standardAw ||
+  (a.engineCode ?? '').localeCompare(b.engineCode ?? '') ||
+  (a.yearFrom ?? 0) - (b.yearFrom ?? 0) ||
+  (a.fitmentId ?? '').localeCompare(b.fitmentId ?? '');
+
+/** The candidates of one vehicle: its most specific fitments, else the general time. */
+function outcomeOf(
+  operationAw: number,
+  fitments: LaborResolveFitment[],
+  vehicle: LaborResolveVehicle,
+): LaborTimeCandidate[] {
+  const matches = mostSpecificMatches(fitments, vehicle);
+  return matches.length > 0
+    ? matches.map(toCandidate)
+    : [generalCandidate(operationAw)];
+}
+
+const distinctTimes = (candidates: LaborTimeCandidate[]) =>
+  new Set(candidates.map((candidate) => candidate.standardAw)).size;
+
+/**
+ * The standard time for this vehicle: the most specific matching fitments, else
+ * the operation's general time. ACP never guesses: if these (or, without an
+ * engine code, those of a possible engine) differ, the result is ambiguous.
+ */
+export function pickLaborTime(
+  operationStandardAw: Prisma.Decimal | number,
+  fitments: LaborResolveFitment[],
+  vehicle: LaborResolveVehicle | null,
+): LaborTimeResolution {
+  const operationAw = Number(operationStandardAw);
+  if (!vehicle) return { standardAw: operationAw, timeSource: 'OPERATION' };
+  const outcomes = possibleVehicles(fitments, vehicle).map((possible) =>
+    outcomeOf(operationAw, fitments, possible),
+  );
+  const [own] = outcomes;
+  const all = [
+    ...new Map(outcomes.flat().map((c) => [c.fitmentId, c])).values(),
+  ];
+  if (distinctTimes(all) > 1) {
+    return {
+      standardAw: null,
+      timeSource: 'AMBIGUOUS',
+      ambiguityReason:
+        distinctTimes(own) > 1 ? 'SEVERAL_TIMES' : 'ENGINE_CODE_MISSING',
+      candidates: all.sort(compareCandidates),
+    };
+  }
+  return {
+    standardAw: own[0].standardAw,
+    timeSource: own[0].fitmentId === null ? 'OPERATION' : 'FITMENT',
+  };
 }
 
 export function resolveLaborValues(
@@ -110,16 +227,12 @@ export function resolveLaborValues(
   fitments: LaborResolveFitment[],
   context: LaborResolveContext,
 ): ResolvedLaborValues {
-  const fitmentAw = context.vehicle
-    ? pickFitmentStandardAw(fitments, context.vehicle)
-    : null;
   return {
-    standardAw: fitmentAw ?? Number(operation.standard_aw),
+    ...pickLaborTime(operation.standard_aw, fitments, context.vehicle),
     hourlyRate:
       context.priceGroupRate !== null
         ? Number(context.priceGroupRate)
         : Number(operation.hourly_rate),
-    timeSource: fitmentAw !== null ? 'FITMENT' : 'OPERATION',
     rateSource: context.priceGroupRate !== null ? 'PRICE_GROUP' : 'OPERATION',
   };
 }

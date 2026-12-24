@@ -15,6 +15,12 @@ export type PickerlRuleSet = {
   tolerance: PickerlTolerance;
   /** Window of vehicles due every year (AUT-3664): no grace after the due month. */
   annualTolerance: PickerlTolerance;
+  /**
+   * AUT-4238, § 57a Abs 3 and § 132 Abs 37 KFG from 19.05.2027: every inspection is followed by
+   * `intervalYears`, at the latest up to `annualFromAgeYears` after first registration, then yearly.
+   * The number of recorded inspections does not matter. Without it, `intervalYears` above is counted.
+   */
+  afterInspection?: { intervalYears: number; annualFromAgeYears: number };
   sourceUrl: string;
   retrievedOn: string;
 };
@@ -40,6 +46,7 @@ export const PICKERL_RULE_SETS: readonly PickerlRuleSet[] = [
     intervalYears: [4, 2, 2, 2, 1],
     tolerance: { monthsBefore: 4, monthsAfter: 0 },
     annualTolerance: { monthsBefore: 4, monthsAfter: 0 },
+    afterInspection: { intervalYears: 2, annualFromAgeYears: 10 },
     sourceUrl: 'https://www.wko.at/paragraph-57a/begutachtungstermine',
     retrievedOn: '2026-10-02',
   },

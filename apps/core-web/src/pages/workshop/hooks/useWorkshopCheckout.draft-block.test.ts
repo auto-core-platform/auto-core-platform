@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getDraftBlockReason, getIssueBlockReason } from './useWorkshopCheckout.logic'
+import { getCheckoutCapabilities, getDraftBlockReason, getIssueBlockReason } from './useWorkshopCheckout.logic'
 
 const tasks = [
   { id: 'a', title: 'A', status: 'DONE' },
@@ -52,5 +52,22 @@ describe('getIssueBlockReason (AUT-4051)', () => {
     ['IN_PROGRESS', null],
   ])('has no reason for a %s order with invoice status %s', (orderStatus, invoiceStatus) => {
     expect(getIssueBlockReason({ orderStatus, invoiceStatus, tasks })).toBeNull()
+  })
+})
+
+describe('getCheckoutCapabilities: task deletion (AUT-4051)', () => {
+  const base = { orderStatus: 'COMPLETED', isLocked: false, isCreateDraftPending: false, isIssuePending: false }
+
+  it.each([
+    [[{ status: 'DRAFT' }], false],
+    [[{ status: 'DRAFT' }, { status: 'ISSUED' }], true],
+  ])('with order invoices %j locks tasks: %s', (orderInvoices, locked) => {
+    const capabilities = getCheckoutCapabilities({ ...base, activeInvoiceId: 'inv', invoiceStatus: 'DRAFT', orderInvoices })
+    expect(capabilities.hasIssuedInvoice).toBe(locked)
+  })
+
+  it('keeps tasks locked after a full credit note, when no invoice is active', () => {
+    const capabilities = getCheckoutCapabilities({ ...base, activeInvoiceId: null, invoiceStatus: null, orderInvoices: [{ status: 'ISSUED' }] })
+    expect(capabilities.hasIssuedInvoice).toBe(true)
   })
 })

@@ -116,6 +116,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   status!: InvoiceStatus;
 
   @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    description: 'Send back as `expectedUpdatedAt` when saving a draft.',
+  })
+  updatedAt?: string;
+
+  @ApiProperty({
     type: [Number],
     required: false,
     example: [20, 13, 10, 0],

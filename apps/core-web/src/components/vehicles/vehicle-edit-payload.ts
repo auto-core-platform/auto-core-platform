@@ -29,7 +29,8 @@ export function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
     return {
         make: vehicle.make,
         model: vehicle.model,
-        year: String(vehicle.year),
+        // 0 is "unknown" (AUT-1882): the field opens empty, never with a made-up year.
+        year: vehicle.year > 0 ? String(vehicle.year) : '',
         engine_code: vehicle.engine_code || '',
         vin: vehicle.vin || '',
         plate: vehicle.plate || '',
@@ -42,7 +43,16 @@ export function buildVehiclePayload(
     regulatory: VehicleRegulatoryValues,
     customer: Customer | null,
 ): CreateVehicleDto {
-    return { ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatory, year: Number(data.year), customer_id: customer?.id || null }
+    const { year, ...rest } = data
+    return {
+        ...rest,
+        make: data.make.trim(),
+        model: data.model.trim(),
+        vin: normalizeVin(data.vin),
+        ...regulatory,
+        ...(year.trim() ? { year: Number(year) } : {}),
+        customer_id: customer?.id || null,
+    }
 }
 
 /** Custom fields are read-only in an edit. */
