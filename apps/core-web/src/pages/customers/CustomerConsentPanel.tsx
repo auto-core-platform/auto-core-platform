@@ -15,6 +15,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
 import { ConsentSourceNote } from './privacy/ConsentSourceNote'
 import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
+import { CustomerGdprErasureCard } from './privacy/CustomerGdprErasureCard'
 import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
 import { ConsentGrantDialog } from './consent-grant-dialog'
 import { toGrantContact, type GrantContact } from './consent-grant-model'
@@ -270,6 +271,8 @@ export function CustomerConsentPanel({
         error={historyError}
         onRetry={() => void refetchHistory()}
       />
+
+      <CustomerGdprErasureCard customerId={customerId} />
 
       <ConsentGrantDialog
         open={grantOpen}

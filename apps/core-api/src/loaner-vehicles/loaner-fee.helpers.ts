@@ -66,14 +66,15 @@ export function toLoanerFeeColumns(
 /**
  * "Noch zu verrechnen": a returned loan with an amount that is neither waived, on a live workshop order
  * nor on an invoice. A removed order line, a cancelled order or a discarded draft brings it back.
+ * `siteId` null reads every site of the tenant (the erasure of a customer).
  */
 export function buildOpenLoanerFeeWhere(
   tenantId: string,
-  siteId: string,
+  siteId: string | null,
 ): Prisma.LoanerBookingWhereInput {
   return {
     tenant_id: tenantId,
-    loaner_vehicle: { site_id: siteId },
+    ...(siteId !== null && { loaner_vehicle: { site_id: siteId } }),
     status: LoanerBookingStatus.RETURNED,
     fee_unit_price_cents: { gt: 0 },
     fee_waived_at: null,

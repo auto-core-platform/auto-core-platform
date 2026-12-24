@@ -39,6 +39,8 @@ export const ENTITY_ACTION_IDS = {
   customerGdprAccess: 'customer.gdprAccess',
   customerGdprExport: 'customer.gdprExport',
   customerGdprErase: 'customer.gdprErase',
+  customerGdprRequestErasure: 'customer.gdprRequestErasure',
+  customerGdprCompleteResponse: 'customer.gdprCompleteResponse',
   vehicleCreate: 'vehicle.create',
   vehicleEdit: 'vehicle.edit',
   vehicleStartService: 'vehicle.startService',

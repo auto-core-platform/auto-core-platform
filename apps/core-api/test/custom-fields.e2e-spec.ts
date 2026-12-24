@@ -595,6 +595,11 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       where: { id: vehicleId, tenant_id: tenantAId },
       data: { reserved_for_customer_id: null },
     });
+    // An open order blocks the GDPR erasure that a later scenario runs for this customer (AUT-2819).
+    await prismaA.workshopOrder.updateMany({
+      where: { tenant_id: tenantAId, customer_id: customerId },
+      data: { status: 'CANCELLED' },
+    });
   });
 
   describe('AUT-1476: custom_fields updates are serialised per row', () => {

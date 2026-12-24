@@ -1,5 +1,6 @@
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
 import { useCustomer, useCustomerNotes } from '@/api/customers'
+import { useCustomerErasureStatus } from '@/api/customer-gdpr'
 import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
@@ -7,7 +8,7 @@ import { useCreditNote } from '@/api/useCreditNotes'
 import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
 import { can, type Access } from '@/access/access'
-import { canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canEraseCustomerData, canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
 import { latestDownloadableEstimateVersion, latestEstimateVersion } from '@/features/actions/work-order-estimate-actions'
@@ -83,6 +84,19 @@ function useVehicleManagementPaletteData(vehicleId: string, access: Access | nul
   return {
     parties: useVehicleParties(managedId).data?.data,
     notices: useVehicleNotices(managedId, 'OPEN').data?.data,
+  }
+}
+
+/** The customer with its notes, and for administrators the recorded erasure request (AUT-2819). */
+function useCustomerPaletteData(customerId: string, access: Access | null | undefined) {
+  const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
+  const notes = useCustomerNotes(customerId, canManageCustomerNotes(access))
+  const erasure = useCustomerErasureStatus(customerId, customerId !== '' && canEraseCustomerData(access))
+  return {
+    customer: customerQuery.data,
+    notes: notes.data?.data,
+    erasure: erasure.data,
+    isLoading: customerQuery.isLoading,
   }
 }
 
@@ -174,9 +188,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled), access)
   const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled, access)
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
-  const customerId = idOfEntity(recordRef, 'customer', enabled)
-  const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
-  const customerNotes = useCustomerNotes(customerId, canManageCustomerNotes(access))
+  const customerData = useCustomerPaletteData(idOfEntity(recordRef, 'customer', enabled), access)
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
   const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, inspection } = useVehiclePaletteData(vehicleId, access, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
@@ -190,7 +202,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
     workshop_order: orderData.isLoading,
-    customer: customerQuery.isLoading,
+    customer: customerData.isLoading,
     vehicle: vehicleQuery.isLoading,
     estimate: estimateQuery.isLoading,
     tyre_set: tyreSetQuery.isLoading,
@@ -226,8 +238,9 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     workOrderSignature: orderData.workOrderSignature,
     ...actionLists,
     loanerBooking: loanerBookingQuery.data,
-    customer: customerQuery.data,
-    customerNotes: customerNotes.data?.data,
+    customer: customerData.customer,
+    customerNotes: customerData.notes,
+    customerErasure: customerData.erasure,
     vehicle: vehicleQuery.data,
     vehicleParties,
     vehicleNotices,

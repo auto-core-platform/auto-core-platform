@@ -141,6 +141,54 @@ describe('GDPR erasure with tyre sets in storage (AUT-4169, e2e)', () => {
     ).resolves.toBe(0);
   });
 
+  it('WHEN an order is open and a set is stored THEN one refusal counts both and the status lists both (AUT-2819)', async () => {
+    const stored = await seedSet('TS-000009', mainSiteId, 'IN_STORAGE');
+    const order = await prismaT.salesOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        // Unique per attempt: a Jest retry gets a new customer but keeps the old order.
+        order_number: `SO-${customerId}`,
+        total_amount: 0,
+        customer_id: customerId,
+        status: 'CONFIRMED',
+      },
+    });
+
+    const refused = await erase().expect(409);
+    expect(refused.body).toMatchObject({
+      code: 'CUSTOMER_ERASURE_BLOCKED',
+      count: '2',
+    });
+    const status = await request(app.getHttpServer())
+      .get(`/api/customers/${customerId}/erasure-status`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(status.body.state).toBe('BLOCKED');
+    expect(status.body.blockers.items).toEqual([
+      expect.objectContaining({
+        category: 'OPEN_SALES_ORDER',
+        reference: order.order_number,
+      }),
+      expect.objectContaining({
+        category: 'STORED_TYRE_SET',
+        reference: 'TS-000009',
+        tyreSet: expect.objectContaining({
+          href: `/workshop/tyre-storage/${stored.id}`,
+          siteName: mainSiteName,
+        }),
+      }),
+    ]);
+
+    // With the order gone the set alone still refuses, with its own message.
+    await prismaT.salesOrder.updateMany({
+      where: { tenant_id: tenantId, id: order.id },
+      data: { status: 'CANCELLED' },
+    });
+    const onlySet = await erase().expect(409);
+    expect(onlySet.body.code).toBe('CUSTOMER_ERASE_TYRE_SETS_STORED');
+  });
+
   it('WHEN no set is in storage any more THEN the erasure goes through', async () => {
     await seedSet('TS-000004', mainSiteId, 'RETURNED');
     await seedSet('TS-000005', branchSiteId, 'DISPOSED');

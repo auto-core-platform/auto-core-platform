@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "customer.erasure.request",
+      "owningHook": "useRequestCustomerErasure",
+      "sourceFile": "api/customer-gdpr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stamps the request date and reply deadline and locks marketing; the client must not claim the lock before it is committed."
+    },
+    {
+      "operationId": "customer.erasure.completeResponse",
+      "owningHook": "useCompleteErasureResponse",
+      "sourceFile": "api/customer-gdpr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Records that the GDPR reply was sent; this is audit evidence and only counts once the server has stored it."
+    },
+    {
       "operationId": "vendorCreditNote.create",
       "owningHook": "useCreateVendorCreditNote",
       "sourceFile": "api/vendor-credit-notes.ts",

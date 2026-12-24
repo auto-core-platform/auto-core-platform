@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from '../pom/AutoCorePage'
+import { mockErasureStatus } from './mock-erasure-status'
 import { createMockCustomerDetailResponse } from './mock-factories'
 
 /** Shared mock of the customer consent tab (`/customers/:id?tab=consent`); the backend contract lives in apps/core-api. */
@@ -48,6 +49,7 @@ export async function mockConsentPage(page: Page, mock: ConsentPageMock) {
     communication_controller_legal_entity_ids: [legalEntityId],
   }
   await route('/api/me/sites', (r) => r.fulfill(json([{ id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId, legalEntityName: 'Demo GmbH' }])))
+  await mockErasureStatus(page, customerId)
   await route(/\/api\/tyre-sets\/by-customer\/.*/, (r) => r.fulfill(json([])))
   await route(`/api/customers/${customerId}`, (r) => r.fulfill(json(detail)))
   await route(new RegExp(`/api/customers/${customerId}/(activity|notes)`), (r) => r.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })))

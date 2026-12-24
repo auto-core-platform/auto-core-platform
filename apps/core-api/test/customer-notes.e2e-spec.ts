@@ -120,6 +120,8 @@ describe('Customer notes & GDPR (e2e)', () => {
   });
 
   afterAll(async () => {
+    // The shared cleanup does not remove payments, and they keep the invoice from being deleted.
+    await prismaA.payment.deleteMany({ where: { tenant_id: tenantAId } });
     await cleanupTestTenantGraph(basePrisma, tenantAId);
     await cleanupTestTenantGraph(basePrisma, tenantBId);
     await teardownTestApp(app);
@@ -469,6 +471,31 @@ describe('Customer notes & GDPR (e2e)', () => {
     const beforeErase = await prismaA.customer.findFirstOrThrow({
       where: { id: customerAId, tenant_id: tenantAId },
       select: { first_name: true, last_name: true, email: true, phone: true },
+    });
+
+    // The unpaid invoice blocks the erasure (AUT-2819); it succeeds once the invoice is settled.
+    const blockedErase = await request(app.getHttpServer())
+      .post(`/api/customers/${customerAId}/erase`)
+      .set('Authorization', `Bearer ${ownerTokenA}`)
+      .expect(409);
+    expect(blockedErase.body.code).toBe('CUSTOMER_ERASURE_BLOCKED');
+    const legalEntity = await prismaA.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantAId },
+      select: { id: true },
+    });
+    await prismaA.payment.create({
+      data: {
+        tenant_id: tenantAId,
+        legal_entity_id: legalEntity.id,
+        site_id: tenantASiteId,
+        invoice_id: finalizedInvoice!.id,
+        status: 'SETTLED',
+        method: 'CASH',
+        currency: 'EUR',
+        amount: 120,
+        idempotency_key: `erase-${finalizedInvoice!.id}`,
+        request_hash: `erase-${finalizedInvoice!.id}`,
+      },
     });
 
     await request(app.getHttpServer())

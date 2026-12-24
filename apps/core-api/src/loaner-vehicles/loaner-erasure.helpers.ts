@@ -4,6 +4,7 @@ import {
   CUSTOMER_ERASE_LOANER_OUT,
   CUSTOMER_ERASE_OPEN_RESERVATIONS,
 } from './loaner.constants.js';
+import { buildOpenLoanerFeeWhere } from './loaner-fee.helpers.js';
 import { formatLoanerPeriodBound } from './loaner.errors.js';
 import {
   LOANER_RETENTION_SELECT,
@@ -39,7 +40,7 @@ export interface LoanerErasureInput {
 }
 
 function findOpenBookings(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, 'loanerBooking'>,
   tenantId: string,
   customerId: string,
 ) {
@@ -52,6 +53,7 @@ function findOpenBookings(
       },
     },
     select: {
+      id: true,
       status: true,
       planned_from: true,
       loaner_vehicle: {
@@ -62,25 +64,101 @@ function findOpenBookings(
   });
 }
 
+type OpenBooking = Awaited<ReturnType<typeof findOpenBookings>>[number];
+
+const bookingLabel = (b: Pick<OpenBooking, 'loaner_vehicle'>) =>
+  b.loaner_vehicle.vehicle.plate ?? b.loaner_vehicle.display_name;
+
+/** Loaners the customer still has; they always refuse the erasure (AUT-3987). */
+export async function findLoanersOut(
+  client: Pick<Prisma.TransactionClient, 'loanerBooking'>,
+  tenantId: string,
+  customerId: string,
+): Promise<{ id: string; label: string }[]> {
+  const bookings = await findOpenBookings(client, tenantId, customerId);
+  return bookings
+    .filter((b) => b.status === LoanerBookingStatus.HANDED_OVER)
+    .map((b) => ({ id: b.id, label: bookingLabel(b) }));
+}
+
+/**
+ * Returned loans whose cost is still "Noch zu verrechnen" (AUT-3985), at every site of the tenant. `countedOrder`
+ * names the sales orders that block on their own: a cost on one of them is not listed a second time.
+ */
+export async function findOpenLoanerFees(
+  client: Pick<Prisma.TransactionClient, 'loanerBooking'>,
+  tenantId: string,
+  customerId: string,
+  countedOrder: Prisma.SalesOrderWhereInput,
+) {
+  // site-scope-exempt: erasure blockers are tenant-wide (AUT-2819)
+  const bookings = await client.loanerBooking.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      AND: [
+        buildOpenLoanerFeeWhere(tenantId, null),
+        {
+          OR: [
+            { fee_sales_order_id: null },
+            { fee_sales_order: { isNot: countedOrder } },
+          ],
+        },
+      ],
+    },
+    select: {
+      id: true,
+      loaner_vehicle: {
+        select: {
+          display_name: true,
+          site_id: true,
+          site: { select: { name: true } },
+          vehicle: { select: { plate: true } },
+        },
+      },
+    },
+    orderBy: { returned_at: 'asc' },
+  });
+  return bookings.map((booking) => ({
+    id: booking.id,
+    number: bookingLabel(booking),
+    href: '/workshop/loaner-vehicles',
+    siteId: booking.loaner_vehicle.site_id,
+    siteName: booking.loaner_vehicle.site.name,
+  }));
+}
+
+/** Refuses while a loaner is out; open reservations do not refuse here, they need a confirmation. */
+export async function assertNoLoanerOut(
+  client: Pick<Prisma.TransactionClient, 'loanerBooking'>,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  assertNoBlockingBooking(
+    await findOpenBookings(client, tenantId, customerId),
+    true,
+  );
+}
+
 /** A loaner still with the customer always refuses; reservations refuse until the caller confirms them. */
 function assertNoBlockingBooking(
-  bookings: Awaited<ReturnType<typeof findOpenBookings>>,
+  bookings: OpenBooking[],
   confirmOpenReservations: boolean,
 ): void {
-  const label = (b: (typeof bookings)[number]) =>
-    b.loaner_vehicle.vehicle.plate ?? b.loaner_vehicle.display_name;
   const out = bookings.filter(
     (b) => b.status === LoanerBookingStatus.HANDED_OVER,
   );
   const reservations = bookings
     .filter((b) => b.status === LoanerBookingStatus.RESERVED)
-    .map((b) => `${label(b)} (${formatLoanerPeriodBound(b.planned_from)})`)
+    .map(
+      (b) => `${bookingLabel(b)} (${formatLoanerPeriodBound(b.planned_from)})`,
+    )
     .join(', ');
   if (out.length > 0) {
     throw new ConflictException({
       code: CUSTOMER_ERASE_LOANER_OUT,
       message: 'A loaner vehicle is still with the customer.',
-      plates: out.map(label).join(', '),
+      plates: out.map(bookingLabel).join(', '),
       ...(reservations && { reservations }),
     });
   }

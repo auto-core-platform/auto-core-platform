@@ -13,12 +13,15 @@ import type { CustomerDetailResponse } from '../customer-detail-model'
 import { CustomerEraseDialog } from './CustomerEraseDialog'
 import { useCustomerDataDownload } from './use-customer-data-download'
 
+/** Steps inside the erase dialog; they are not buttons of this card. */
+const DIALOG_STEP_IDS: readonly string[] = [ids.customerGdprRequestErasure, ids.customerGdprCompleteResponse]
+
 /** "Datenschutz" of a customer record: access report, data export and erasure (AUT-2820). Admins only. */
 export function CustomerGdprCard({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const access = useAccess()
   const navigate = useNavigate()
-  const [eraseOpen, setEraseOpen] = useState(false)
+  const [eraseDialog, setEraseDialog] = useState<'erase' | 'request' | null>(null)
   const { download, pending } = useCustomerDataDownload(customer.id)
   const actions = useMemo(() => createCustomerGdprActions(t), [t])
   const context = useMemo<CustomerGdprContext>(
@@ -26,7 +29,8 @@ export function CustomerGdprCard({ customer }: { customer: CustomerDetailRespons
       gdpr: {
         downloadAccess: () => void download('art15-export'),
         exportData: () => void download('art20-export'),
-        openErase: () => setEraseOpen(true),
+        openErase: () => setEraseDialog('erase'),
+        openEraseRequest: () => setEraseDialog('request'),
       },
       navigate: (href) => void navigate(href),
     }),
@@ -57,7 +61,7 @@ export function CustomerGdprCard({ customer }: { customer: CustomerDetailRespons
         </div>
       </CardHeader>
       <CardContent className='flex flex-col gap-2'>
-        {allowed.map((action) => (
+        {allowed.filter((action) => !DIALOG_STEP_IDS.includes(action.id)).map((action) => (
           <RegistryActionButton
             key={action.id}
             action={action}
@@ -70,7 +74,9 @@ export function CustomerGdprCard({ customer }: { customer: CustomerDetailRespons
           />
         ))}
       </CardContent>
-      {eraseOpen ? <CustomerEraseDialog customer={customer} onClose={() => setEraseOpen(false)} /> : null}
+      {eraseDialog ? (
+        <CustomerEraseDialog customer={customer} startWithRequest={eraseDialog === 'request'} onClose={() => setEraseDialog(null)} />
+      ) : null}
     </Card>
   )
 }

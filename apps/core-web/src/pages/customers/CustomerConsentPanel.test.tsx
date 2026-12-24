@@ -17,6 +17,8 @@ const access = vi.hoisted(() => ({ role: null as 'OWNER' | null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 vi.mock('@/api/sites')
 vi.mock('@/api/customer-privacy-declarations')
+// The GDPR erasure card has its own tests and needs a QueryClient that these tests do not provide.
+vi.mock('./privacy/CustomerGdprErasureCard', () => ({ CustomerGdprErasureCard: () => null }))
 vi.mock('@/api/customer-advertising-block', () => ({ useAdvertisingBlock: () => ({ data: undefined }) }))
 vi.mock('./advertising-block/use-block-reminder', () => ({ useBlockReminder: () => vi.fn() }))
 

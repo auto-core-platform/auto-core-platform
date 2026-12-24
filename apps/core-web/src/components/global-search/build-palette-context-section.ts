@@ -21,6 +21,7 @@ import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
 import type { CustomerNote } from '@/api/customers'
+import type { CustomerErasureStatus } from '@/api/customer-gdpr'
 import { createCustomerNoteActions, type useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
 import type { EntityActionChild, EntityActionDefinition } from '@/features/actions/entity-action'
 import type { VehiclePartyResponse } from '@/api/vehicles'
@@ -121,6 +122,7 @@ type PaletteRecords = {
   loanerBooking?: LoanerBooking
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
+  customerErasure?: CustomerErasureStatus
   vehicle?: Vehicle
   vehicleParties?: VehiclePartyResponse[]
   vehicleNotices?: VehicleNotice[]
@@ -494,6 +496,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     }),
   })) : []
 
+  const record = { ...customer, erasure: input.records.customerErasure ?? null }
   return buildCustomerPaletteContextActions(
     [
       ...createCustomerRowActions(input.translations.customers),
@@ -512,7 +515,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       ...noteGroups,
     ],
     input.access,
-    customer,
+    record,
     context,
     input.translations.nav,
   )

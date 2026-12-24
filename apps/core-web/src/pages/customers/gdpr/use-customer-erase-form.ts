@@ -6,10 +6,10 @@ import { getApiErrorBody } from '@/api/api-error'
 import { useEraseCustomer } from '@/api/customer-gdpr'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { matchesCustomerName } from './erase-confirmation'
-import type { StoredTyreSet } from './StoredTyreSetLinks'
+import type { BlockerPage } from './BlockerPageLinks'
 
 /** The sets a `CUSTOMER_ERASE_TYRE_SETS_STORED` refusal names; empty for any other failure. */
-const storedTyreSets = (failure: unknown) => (getApiErrorBody(failure)?.tyreSets ?? []) as StoredTyreSet[]
+const storedTyreSets = (failure: unknown) => (getApiErrorBody(failure)?.tyreSets ?? []) as BlockerPage[]
 
 /** Name confirmation, the request and the API's refusals (loaner out, open reservations, stored tyre sets). */
 export function useCustomerEraseForm(customerId: string, name: string, onErased: () => void) {
@@ -17,7 +17,7 @@ export function useCustomerEraseForm(customerId: string, name: string, onErased:
   const erase = useEraseCustomer(customerId)
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [tyreSets, setTyreSets] = useState<StoredTyreSet[]>([])
+  const [tyreSets, setTyreSets] = useState<BlockerPage[]>([])
   const [reservationsOpen, setReservationsOpen] = useState(false)
   const [cancelReservations, setCancelReservations] = useState(false)
 
