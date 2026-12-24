@@ -59,7 +59,7 @@ export function useChecklistNotes(save: (itemId: string, notes: string) => Promi
         setLocalNotes((current) =>
           text === server && text !== current[id]?.sent
             ? without(current, id)
-            : { ...current, [id]: { base: server, ...current[id], text } },
+            : { ...current, [id]: { ...(current[id] ?? { base: server }), text } },
         );
       },
       onBlur: () => {

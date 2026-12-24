@@ -17,7 +17,7 @@ function createAnswerOutcome() {
     },
     wait: (id: string, open: CheckInChecklistAnswers): Promise<boolean> =>
       open[id]
-        ? new Promise((resolve) => waiting.push({ id, resolve }))
+        ? new Promise<boolean>((resolve) => waiting.push({ id, resolve }))
         : Promise.resolve(!refused.has(id)),
   }
 }
