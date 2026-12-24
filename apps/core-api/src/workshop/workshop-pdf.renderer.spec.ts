@@ -345,7 +345,7 @@ describe('WorkshopPdfRenderer', () => {
 
   it('prints signed check-in text that no font covers with a substitute', async () => {
     const order = await checkInOrder();
-    order.check_in!.snapshot.damage_markers[0]!.note = 'Links → rechts';
+    order.check_in!.snapshot.damage_markers[0].note = 'Links → rechts';
 
     expect(await printedText(order)).toContain('Links \uFFFD rechts');
   });
