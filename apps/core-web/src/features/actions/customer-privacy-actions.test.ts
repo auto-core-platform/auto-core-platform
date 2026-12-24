@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { PrivacyControllerState, PrivacyRequest } from '@/api/customer-privacy-declarations'
 import type { SignatureOptions } from '@/api/estimate-signature'
-import { createCustomerPrivacyActions, type CustomerPrivacyRecord } from './customer-privacy-actions'
+import { createCustomerPrivacyActions, lastUnsuccessfulPrivacyRequest, type CustomerPrivacyRecord } from './customer-privacy-actions'
 import { ENTITY_ACTION_IDS as ids } from './entity-action'
 
 const t = ((key: string) => key) as unknown as TFunction<'customers'>
@@ -226,6 +226,22 @@ describe('resend of an unsuccessful request (AUT-2829)', () => {
     expect(shown('2026-12-02T12:00:00.000Z')).toBe(false)
     expect(shown('2026-12-03T12:00:00.000Z')).toBe(false)
     expect(shown('2026-12-01T12:00:00.000Z')).toBe(true)
+  })
+
+  it('WHEN a paper signature of an earlier day replaced the open request THEN there is no hint and no "Neu senden"', () => {
+    const paper = {
+      id: 'rec-3', templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: 'v1', language: 'de',
+      suppliedAt: '2026-12-01T12:00:00.000Z', source: 'PAPER' as const, deliveryChannel: null, signatureRequestId: null,
+      recordedByName: 'Demo', fields: [],
+    }
+    const replaced = record({
+      requests: [{ ...REQUEST, status: 'CANCELLED', cancelReason: 'REPLACED', createdAt: '2026-12-02T15:00:00.000Z' }],
+      receipts: [paper],
+    })
+
+    expect(lastUnsuccessfulPrivacyRequest(replaced.state)).toBeUndefined()
+    expect(resend.isEnabled(replaced)).toBe(false)
+    expect(typeof resend.whenUnavailable === 'function' && resend.whenUnavailable(replaced)).toBe('hide')
   })
 
   it('WHEN the role may only read THEN "Neu senden" is not allowed', () => {

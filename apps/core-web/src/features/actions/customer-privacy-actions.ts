@@ -58,11 +58,12 @@ function signedAfter(receipt: PrivacyControllerState['receipts'][number], attemp
 
 /**
  * The newest request when it failed, expired or was cancelled and no signature came after it; requests and receipts
- * are listed newest first.
+ * are listed newest first. A newest request that is `REPLACED` was settled by a paper signature, whatever its day:
+ * a replacing request would be listed above it.
  */
 export function lastUnsuccessfulPrivacyRequest(state: PrivacyControllerState): PrivacyRequest | undefined {
   const latest = state.requests[0]
-  if (!latest || !UNSUCCESSFUL_STATUSES.has(latest.status)) return undefined
+  if (!latest || !UNSUCCESSFUL_STATUSES.has(latest.status) || latest.cancelReason === 'REPLACED') return undefined
   const signedSince = state.receipts.some((receipt) => signedAfter(receipt, latest))
   return signedSince ? undefined : latest
 }
