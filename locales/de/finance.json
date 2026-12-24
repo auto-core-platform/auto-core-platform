@@ -109,6 +109,12 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "drafts": {
+      "title_one": "{{count}} Entwurf im Zeitraum ist noch nicht gebucht",
+      "title_other": "{{count}} Entwürfe im Zeitraum sind noch nicht gebucht",
+      "purchaseInvoices": "Eingangsrechnungen: {{count}}",
+      "creditNotes": "Gutschriften: {{count}}"
+    },
     "title": "Buchhaltungsexport-Bereitschaft",
     "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
@@ -353,13 +359,21 @@
       "previewGross": "Gutschrift ca. {{amount}} brutto",
       "lineItem": "Position",
       "modeAmount": "Preisnachlass (Betrag oder %)",
-      "amountUnit": "Eingabe",
-      "unitEur": "Betrag (€ netto)",
-      "unitPercent": "Prozent (vom Rest netto)",
+      "unitPercent": "%",
       "noAmountLines": "Keine Position mit offenem Betrag.",
       "remainingNet": "Rest netto",
       "discountAmount": "Nachlass netto",
-      "discountPercent": "Nachlass in %"
+      "totalDiscount": "Nachlass gesamt",
+      "discountUnit": "Eingabeart",
+      "unitGross": "€ brutto",
+      "unitNet": "€ netto",
+      "discountInfoLabel": "Hinweis zum Nachlass gesamt",
+      "discountInfoText": "Wird anteilig auf alle Positionen ohne Rückgabemenge verteilt. Einzelne Zeilen bleiben änderbar.",
+      "discountCleared": "Eingabe geleert. Bitte neu eingeben.",
+      "discountInexact": "Exakt nicht möglich: {{amount}} brutto",
+      "discountPending": "Nachlass wird verteilt …",
+      "discountBlocked": "Bitte Nachlass gesamt korrigieren",
+      "returnQuantity": "Menge zurück"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
@@ -1541,6 +1555,10 @@
     "title": "Offene Posten Vorsystem",
     "readOnly": "Nur Ansicht",
     "asOf": "Stand {{date}}",
+    "asOfAge_one": "vor {{count}} Tag",
+    "asOfAge_other": "vor {{count}} Tagen",
+    "asOfToday": "heute",
+    "asOfNote": "Zahlungen nach diesem Tag sind nicht enthalten.",
     "export": "CSV exportieren",
     "showSettled": "Ausgeglichene anzeigen",
     "settled": "Ausgeglichen",
@@ -1559,6 +1577,7 @@
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
+    "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
       "customer": "Kunde",
       "docType": "Art",
@@ -1581,7 +1600,8 @@
       "no": "Nein",
       "nextDue": "Nächste Fälligkeit",
       "overdueInstalments": "Überfällige Raten",
-      "overdueAmount": "Überfälliger Betrag"
+      "overdueAmount": "Überfälliger Betrag",
+      "daysOverdue": "Tage überfällig"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
@@ -1590,6 +1610,23 @@
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
+    },
+    "overdueSince_one": "Überfällig seit {{count}} Tag",
+    "overdueSince_other": "Überfällig seit {{count}} Tagen",
+    "firstPage": "Erste Seite",
+    "lastPage": "Letzte Seite",
+    "aging": {
+      "region": "Altersgruppen"
+    },
+    "sort": {
+      "label": "Sortierung",
+      "default": "Standard",
+      "customerAsc": "Kunde A–Z",
+      "customerDesc": "Kunde Z–A",
+      "dueDateAsc": "Älteste zuerst",
+      "dueDateDesc": "Neueste zuerst",
+      "remainingDesc": "Größter Rest",
+      "remainingAsc": "Kleinster Rest"
     }
   },
   "payables": {
