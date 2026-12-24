@@ -4621,7 +4621,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["WorkshopEstimateController_findIssuedExtraWork"];
         put?: never;
         post: operations["WorkshopEstimateController_resolveExtraWork"];
         delete?: never;
@@ -18858,9 +18858,30 @@ export interface components {
             customer_reaction: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             note: string;
         };
+        WorkshopExtraWorkIssuedLineDto: {
+            line_id: string;
+            task_id: string;
+            description: string;
+            /** @description True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone. */
+            movable: boolean;
+        };
+        WorkshopExtraWorkIssuedDto: {
+            /** @description Goodwill and internal can only be chosen with split invoicing. */
+            split_invoicing_enabled: boolean;
+            /** @description Goodwill is invoiced to a payer: false when none is set for the vehicle brand. */
+            goodwill_payer_configured: boolean;
+            issued_lines: components["schemas"]["WorkshopExtraWorkIssuedLineDto"][];
+        };
         ResolveWorkshopExtraWorkDto: {
             /** @enum {string} */
             mode: "LIMIT_TO_APPROVED" | "CUSTOMER_AGREED";
+            /**
+             * @description LIMIT_TO_APPROVED only: moves issued extra parts to this cost bearer instead of removing them.
+             * @enum {string}
+             */
+            issued_lines_bearer?: "GOODWILL" | "INTERNAL";
+            /** @description Required with issued_lines_bearer. */
+            reason?: string;
             /** @description Who agreed. Required for CUSTOMER_AGREED, like the fields below. */
             agreed_by_name?: string;
             /** Format: date-time */
@@ -35656,6 +35677,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOverrunNoticeDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_findIssuedExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopExtraWorkIssuedDto"];
                 };
             };
         };

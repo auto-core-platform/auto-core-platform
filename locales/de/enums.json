@@ -766,7 +766,10 @@
       "agreed_at": "Zugestimmt am",
       "channel": "Kanal",
       "amount_gross": "Zugestimmter Betrag",
-      "removed_lines": "Entfernte Positionen"
+      "removed_lines": "Entfernte Positionen",
+      "moved_lines": "Umgebuchte Positionen",
+      "moved_to_cost_bearer": "Kosten trägt jetzt",
+      "move_reason": "Grund der Umbuchung"
     },
     "workshoptask": {
       "mechanic_id": "Mechaniker",
@@ -822,6 +825,10 @@
     "DIRECTION": "Soll/Haben"
   },
   "auditValueByField": {
+    "moved_to_cost_bearer": {
+      "GOODWILL": "Kulanz",
+      "INTERNAL": "Intern"
+    },
     "extra_work_answer": {
       "LIMIT_TO_APPROVED": "Auf den freigegebenen Betrag begrenzt",
       "CUSTOMER_AGREED": "Kunde hat zugestimmt"
