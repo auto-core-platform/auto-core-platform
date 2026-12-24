@@ -245,6 +245,10 @@
       }
     },
     "detail": {
+      "shortage": {
+        "title": "Teile fehlen",
+        "line": "{{part}}: {{required}} benötigt, {{available}} verfügbar"
+      },
       "loading": "Auftrag wird geladen…",
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
@@ -384,6 +388,8 @@
       "stock": {
         "available": "verfügbar {{count}}",
         "none": "nicht auf Lager",
+        "short_one": "verfügbar {{available}}, {{missing}} fehlt",
+        "short_other": "verfügbar {{available}}, {{missing}} fehlen",
         "location": "Lagerplatz {{location}}"
       },
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",

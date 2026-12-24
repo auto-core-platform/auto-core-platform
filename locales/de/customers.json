@@ -95,7 +95,8 @@
       "restricted": "Altbestand (DSGVO-eingeschränkt)",
       "hidden": "{{count}} ausgeblendet",
       "privacyStale": "DSGVO veraltet"
-    }
+    },
+    "deleteBlockedAskAdmin": "Verknüpfte Aufträge oder Rechnungen. Bitte Administrator fragen."
   },
   "peek": {
     "titleFallback": "Kunde",
@@ -317,6 +318,11 @@
     "updated": "Kunde aktualisiert",
     "created": "Kunde angelegt",
     "saveFailed": "Kunde konnte nicht gespeichert werden",
+    "duplicate": {
+      "exists": "{{customer}} gibt es schon",
+      "open": "Diesen Kunden öffnen",
+      "createAnyway": "Trotzdem neu anlegen"
+    },
     "openExisting": "Kunden öffnen",
     "moreDetails": "Weitere Angaben",
     "requiredHint": "* Pflichtfeld",
@@ -491,7 +497,8 @@
       "signedPdf": "Nachweis-PDF",
       "printTemplate": "Vorlage drucken",
       "paper": "Papierunterschrift erfassen",
-      "paperProof": "Nachweis Papier"
+      "paperProof": "Nachweis Papier",
+      "resend": "Neu senden"
     },
     "template": {
       "setUp": "Vorlage einrichten",
@@ -571,6 +578,70 @@
         "file": "Datei fehlt",
         "fileTooLarge": "Datei größer als 10 MB"
       }
+    },
+    "attempt": {
+      "failed": "Senden am {{date}} fehlgeschlagen ({{channel}}): {{reason}}",
+      "rejected": "Anfrage vom {{date}} abgelehnt ({{channel}}): {{reason}}",
+      "expired": "Anfrage vom {{date}} abgelaufen ({{channel}}): nicht rechtzeitig unterschrieben",
+      "cancelled": "Anfrage vom {{date}} abgebrochen ({{channel}}): {{reason}}",
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link per E-Mail",
+        "LINK_HANDOUT": "Link übergeben"
+      },
+      "failureReason": {
+        "PROVIDER_REJECTED": "von autosign nicht angenommen",
+        "CLIENT_UNKNOWN": "Tablet nicht mehr registriert",
+        "DOCUMENT_TOO_LARGE": "Dokument zu groß",
+        "EXTERNAL_LINKS_DISABLED": "Links in autosign ausgeschaltet",
+        "PROVIDER_EMAIL_FAILED": "E-Mail über autosign fehlgeschlagen",
+        "PROVIDER_UNAVAILABLE": "autosign nicht erreichbar",
+        "CONNECTION_UNAVAILABLE": "autosign-Verbindung nicht verfügbar",
+        "TEMPLATE_MISSING": "Vorlage nicht mehr verfügbar",
+        "OTHER": "technischer Fehler"
+      },
+      "cancelReason": {
+        "WITHDRAWN": "zurückgezogen",
+        "TEMPLATE_SUPERSEDED": "neue Vorlagenfassung",
+        "CUSTOMER_ERASED": "Kunde gelöscht",
+        "OTHER": "nicht abgeschlossen"
+      }
+    }
+  },
+  "gdpr": {
+    "title": "Datenschutz",
+    "infoLabel": "Hinweis zum Datenschutz",
+    "infoText": "Auskunft (Art. 15) und Datenexport (Art. 20) werden als JSON-Datei heruntergeladen. „Daten löschen“ anonymisiert die Kundendaten; Belege bleiben wegen gesetzlicher Aufbewahrungspflichten erhalten. Frist für Anfragen: ein Monat.",
+    "access": "Auskunft herunterladen",
+    "export": "Daten exportieren",
+    "erase": "Daten löschen",
+    "searchKeywords": "DSGVO GDPR Datenschutz Auskunft Export Löschung löschen Art. 15 17 20",
+    "files": {
+      "access": "auskunft",
+      "export": "datenexport"
+    },
+    "downloaded": "Datei heruntergeladen",
+    "downloadFailed": "Download fehlgeschlagen",
+    "erased": "Kundendaten gelöscht",
+    "alreadyErased": "Daten waren bereits gelöscht",
+    "eraseFailed": "Löschen fehlgeschlagen",
+    "dialog": {
+      "title": "Daten unwiderruflich löschen",
+      "loadingInvoices": "Offene Rechnungen werden geladen …",
+      "invoicesFailed": "Offene Rechnungen nicht geladen",
+      "retry": "Erneut laden",
+      "noInvoices": "Keine offenen Rechnungen",
+      "invoices_one": "{{count}} offene Rechnung ({{amount}})",
+      "invoices_other": "{{count}} offene Rechnungen ({{amount}})",
+      "noOrders": "Keine offenen Aufträge",
+      "orders_one": "{{count}} offener Auftrag",
+      "orders_other": "{{count}} offene Aufträge",
+      "nameLabel": "Zur Bestätigung „{{name}}“ eingeben",
+      "typeNameReason": "Name des Kunden eingeben",
+      "invoicesReason": "Offene Rechnungen müssen geladen sein",
+      "cancelReservations": "Reservierungen stornieren",
+      "confirmReservationsReason": "Stornierung der Reservierungen bestätigen",
+      "cancel": "Abbrechen"
     }
   },
   "merge": {

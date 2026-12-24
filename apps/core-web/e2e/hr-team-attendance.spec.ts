@@ -29,9 +29,9 @@ const event = (id: string, employeeId: string, type: string, time: string) => ({
   correctsEventId: null, voided: false, voidReason: null, voidedAt: null, needsReview: false,
 })
 
-type Mock = { events?: ReturnType<typeof event>[]; leave?: unknown[]; failAttendance?: boolean; dayTotals?: unknown[]; summary?: unknown }
+type Mock = { team?: { id: string; name: string }[]; events?: ReturnType<typeof event>[]; leave?: unknown[]; failAttendance?: boolean; dayTotals?: unknown[]; summary?: unknown }
 
-async function mockHr(page: Page, { events = [], leave = [], failAttendance = false, dayTotals = [], summary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false } }: Mock = {}) {
+async function mockHr(page: Page, { team = TEAM, events = [], leave = [], failAttendance = false, dayTotals = [], summary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false } }: Mock = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
@@ -45,7 +45,7 @@ async function mockHr(page: Page, { events = [], leave = [], failAttendance = fa
     return route.fulfill(json({ timezone: ZONE, state: own ? 'CLOCKED_IN' : 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: TEAM.map((member) => ({ ...member, role: 'MECHANIC', isActive: true })), meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
+    route.fulfill(json({ data: team.map((member) => ({ ...member, role: 'MECHANIC', isActive: true })), meta: { total: team.length, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json(leave)))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(summary)))
@@ -150,3 +150,35 @@ test('WHEN a night shift ended on the shown day THEN tile and team row both show
   await row.scrollIntoViewIfNeeded()
   await attach(page, testInfo, 'team-attendance-night-shift-tile-and-row-de-1280')
 })
+
+/** Enough people that the history of the selected one starts far below the fold (AUT-3013). */
+const BIG_TEAM = [
+  ...TEAM,
+  ...Array.from({ length: 12 }, (_, index) => ({ id: `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`, name: `Mitarbeiter ${index + 1}` })),
+]
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]) {
+  const w = viewport.width
+  test(`WHEN the manager clicks Prüfen or a name at ${w}px THEN the history is in view and focused (AUT-3013)`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    const flagged = { ...event('auto', BERND.id, 'CLOCK_OUT', '00:02'), source: 'AUTO_SHIFT_CLOSE', needsReview: true }
+    await mockHr(page, { team: BIG_TEAM, events: [event('in', BERND.id, 'CLOCK_IN', '00:01'), flagged] })
+    await open(page)
+    const heading = page.getByTestId('attendance-employee-heading')
+    const row = page.locator('[data-row-id="auto"]')
+
+    await page.getByTestId('auto-closed-review').getByRole('button', { name: 'Prüfen' }).click()
+
+    await expect(heading).toBeFocused()
+    await expect(heading).toHaveText(`Verlauf – ${BERND.name}`)
+    await expect(row).toHaveAttribute('data-review-target', '')
+    await expect(row.getByText('00:02')).toBeInViewport({ ratio: 1 })
+    await attach(page, testInfo, `team-attendance-review-jump-de-${w}`)
+
+    await page.getByTestId(`team-attendance-row-${ANNA.id}`).click()
+
+    await expect(heading).toHaveText(`Verlauf – ${ANNA.name}`)
+    await expect(heading).toBeFocused()
+    await expect(heading).toBeInViewport({ ratio: 1 })
+  })
+}
