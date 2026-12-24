@@ -148,6 +148,16 @@
       "scopeInfo": "Gilt nur für diesen Mandanten und wirkt sofort für alle seine Nutzer.",
       "srDescription": "Bestätigung für die Änderung der Mandanten-Funktion."
     },
+    "existingMember": {
+      "active": "Diese Person ist bereits {{role}}.",
+      "inactive": "Diese Person ist bereits {{role}}, aber deaktiviert.",
+      "resend": "Einladung erneut senden",
+      "reactivate": "Freischalten",
+      "confirmTitle": "Mitglied freischalten?",
+      "confirmDescription": "{{email}} erhält wieder Zugriff als {{role}}.",
+      "reactivated": "Mitglied freigeschaltet",
+      "reactivateFailed": "Mitglied konnte nicht freigeschaltet werden."
+    },
     "members": {
       "title": "Mitglieder",
       "empty": "Noch keine Mitglieder.",

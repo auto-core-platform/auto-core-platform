@@ -195,6 +195,7 @@ export async function createPipelineDryRunFixture(options?: {
     },
     $queryRaw: jest.fn().mockResolvedValue([]),
     $executeRaw: jest.fn().mockResolvedValue(1),
+    invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({

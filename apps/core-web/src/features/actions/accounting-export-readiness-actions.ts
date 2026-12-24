@@ -1,4 +1,4 @@
-import { CalendarDays, FileDown, FilterX, Hash, Lock } from 'lucide-react'
+import { CalendarDays, FileDown, FilterX, Hash, ListPlus, Lock } from 'lucide-react'
 import { canUpdateVendor } from './action-role-predicates'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
@@ -29,6 +29,21 @@ export function createAccountingExportReadinessEmptyActions(t: TFunction<'financ
       isEnabled: () => true,
       run: (_record, { resetFilters }) => resetFilters(),
     },
+  }
+}
+
+/** Adds the missing revenue account of an issued invoice; the row and Cmd+K open the same dialog (AUT-2899). */
+export function createAccountingAllocationBackfillAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<object, { openBackfill: () => void }> {
+  return {
+    id: ids.accountingExportReadinessBackfillAccount,
+    kind: 'run',
+    label: t('accountingExportReadiness.missingAccount.action'),
+    icon: ListPlus,
+    isAllowed: (access) => can(access, 'accounting_export.create'),
+    isEnabled: () => true,
+    run: (_record, { openBackfill }) => openBackfill(),
   }
 }
 

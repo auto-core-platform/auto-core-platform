@@ -427,6 +427,19 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'AccountingAllocationBackfillController.missing': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  // No fiscal_lock: an export needs a locked period, and the invoice is not changed.
+  'AccountingAllocationBackfillController.backfill': op(
+    'accounting_export.create',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'AccountingExportReadinessController.drafts': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,

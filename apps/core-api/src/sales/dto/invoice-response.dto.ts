@@ -62,6 +62,12 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'The automatic shop supplies surcharge line.',
+  })
+  is_shop_supplies?: boolean;
 }
 
 export class InvoiceTaxBucketDto {

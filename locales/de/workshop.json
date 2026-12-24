@@ -1920,6 +1920,10 @@
     }
   },
   "checkoutSummary": {
+    "shopSupplies": "Kleinmaterial",
+    "shopSuppliesPercent": "Kleinmaterial {{percent}}",
+    "shopSuppliesError": "Kleinmaterial nicht geladen: Summe evtl. zu niedrig",
+    "shopSuppliesRetry": "Erneut laden",
     "title": "Abrechnung",
     "titleDraft": "Rechnungsentwurf {{number}}",
     "titleIssued": "Rechnung {{number}}",
