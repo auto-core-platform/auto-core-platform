@@ -105,6 +105,10 @@ function SettingsLocationProbe() {
   return <div>{`${location.pathname}${location.search}`}</div>
 }
 
+function UrlProbe() {
+  return <div data-testid="readiness-url">{useLocation().search}</div>
+}
+
 function renderPage(initialPath: string = APP_ROUTE_PATHS.accountingExportReadiness) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -116,7 +120,12 @@ function renderPage(initialPath: string = APP_ROUTE_PATHS.accountingExportReadin
         <Routes>
           <Route
             path={APP_ROUTE_PATHS.accountingExportReadiness}
-            element={<AccountingExportReadinessPage />}
+            element={
+              <>
+                <AccountingExportReadinessPage />
+                <UrlProbe />
+              </>
+            }
           />
           <Route
             path={APP_ROUTE_PATHS.salesInvoiceDetail}
@@ -433,6 +442,45 @@ describe('AccountingExportReadinessPage', () => {
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: undefined, reason: 'UNSUPPORTED_EXPORT_COUNTRY' }),
     )
+  })
+
+  it('AUT-2889: the card filter is written to the URL, and a reload with it shows the card pressed', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.blocked }))
+    const search = screen.getByTestId('readiness-url').textContent ?? ''
+    expect(search).toContain('status=BLOCKED')
+
+    cleanup()
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}${search}`)
+    expect(screen.getByRole('button', { name: deFinance.accountingExportReadiness.blocked })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'BLOCKED' }),
+    )
+  })
+
+  it('AUT-2889: a status filter that matches nothing says so and can be reset', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { total: 0, page: 1, limit: 25, pageCount: 1 } } })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=BLOCKED`)
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.resetFilters }))
+
+    expect(screen.getByTestId('readiness-url').textContent).not.toContain('status=')
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined }),
+    )
+  })
+
+  it('AUT-2889: a filtered list that cannot be loaded shows the error', () => {
+    mockReadiness({ error: new Error('boom') })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=BLOCKED`)
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('RE-2026-0002')).not.toBeInTheDocument()
   })
 
   it('AUT-2889: ignores an unknown status in the URL', () => {

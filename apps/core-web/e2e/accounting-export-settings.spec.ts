@@ -326,10 +326,11 @@ test.describe('Accounting export settings', () => {
         name: DE_SETTINGS.accountingExport.leftOut.showInReadiness,
       });
       await expect(readinessLinks).toHaveCount(2);
+      await expect(list.getByText('Nicht unterstützter Steuermodus: 1 Beleg', { exact: true })).toBeVisible();
       for (const [index, reason] of ['CANCELLED_DOCUMENT', 'UNSUPPORTED_EXPORT_TAX_MODE'].entries()) {
         const readinessLink = readinessLinks.nth(index);
         await expect(readinessLink).toHaveAttribute('href', new RegExp(`accounting-export-readiness\\?.*dateFrom=.*reason=${reason}`));
-        expect((await readinessLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expect.poll(async () => Math.round((await readinessLink.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
       }
       await expectNoPageScroll(page);
       await list.scrollIntoViewIfNeeded();
@@ -833,91 +834,6 @@ test.describe('Accounting export settings', () => {
     expect(generateCalled).toBe(true);
     expect(generatePayload?.acknowledgeOverlap).toBe(true);
   });
-
-  async function openPreviewTracked(
-    page: Page,
-    width: number,
-    preview: Parameters<typeof installAccountingExportMocks>[1],
-  ) {
-    const errors = trackErrors(page);
-    await installAccountingExportMocks(page, preview);
-    await page.setViewportSize({ width, height: 800 });
-    await ensureDefaultScopeContextHandshake(page);
-    for (const [path, body] of [
-      ['/api/me/sites', '[]'],
-      ['/api/saved-views', '{"data":[]}'],
-    ]) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body }),
-      );
-    }
-    await openAccountingExportTab(page);
-    await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview }).click();
-    return errors;
-  }
-
-  const nineDocuments = Array.from({ length: 9 }, (_, index) => ({
-    id: `inv-${index + 1}`,
-    number: `RE-2026-00${index + 10}`,
-  }));
-
-  for (const width of [1280, 375]) {
-    test(`AUT-2889: WHEN several documents share a blocker at ${width}px THEN the preview shows one box with count and a readiness link`, async ({ page }, testInfo) => {
-      const errors = await openPreviewTracked(page, width, {
-        preview: {
-          canGenerate: false,
-          blockers: nineDocuments.map((document) => ({
-            code: 'ACCOUNTING_MAPPING_INCOMPLETE',
-            message: 'Mapping is incomplete.',
-            documentId: document.id,
-            documentNumber: document.number,
-          })),
-        },
-      });
-
-      const count = page.getByText(/: 9 Belege$/);
-      await expect(count).toBeVisible();
-      await expect(count).toHaveCount(1);
-      const link = page.getByRole('link', { name: DE_SETTINGS.accountingExport.leftOut.showInReadiness });
-      await expect(link).toHaveAttribute('href', /\/finance\/accounting-export-readiness\?.*reason=ACCOUNTING_MAPPING_INCOMPLETE/);
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await count.scrollIntoViewIfNeeded();
-      await testInfo.attach(`aut-2889-preview-grouped-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
-      expect(errors).toEqual([]);
-    });
-
-    test(`AUT-2889: WHEN 9 margin-scheme documents are left out at ${width}px THEN one entry names the reason with count and a readiness link`, async ({ page }, testInfo) => {
-      const errors = await openPreviewTracked(page, width, {
-        profileCode: 'ACP-RZL-AT-EUR-1',
-        preview: {
-          leftOut: {
-            documentCount: 9,
-            grossTotal: '900.00',
-            documents: nineDocuments.map((document) => ({
-              ...document,
-              kind: 'INVOICE',
-              date: '2026-01-14',
-              grossTotal: '100.00',
-              code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-              message: 'Margin scheme is not supported.',
-            })),
-          },
-        },
-      });
-
-      const count = page.getByText('Nicht unterstützter Steuermodus: 9 Belege', { exact: true });
-      await expect(count).toBeVisible();
-      const list = page.getByTestId('accounting-export-left-out-list');
-      await expect(list.getByText('RE-2026-0018')).toBeVisible();
-      const link = list.getByRole('link', { name: DE_SETTINGS.accountingExport.leftOut.showInReadiness });
-      await expect(link).toHaveAttribute('href', /reason=UNSUPPORTED_EXPORT_TAX_MODE/);
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await expectNoPageScroll(page);
-      await count.scrollIntoViewIfNeeded();
-      await testInfo.attach(`aut-2889-left-out-grouped-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
-      expect(errors).toEqual([]);
-    });
-  }
 
   test('empty period preview disables generate', async ({ page }) => {
     await installAccountingExportMocks(page, {

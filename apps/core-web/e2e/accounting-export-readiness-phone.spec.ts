@@ -1,6 +1,9 @@
 import { test, expect } from './fixtures/test';
 import { DE_COMMON } from './helpers/de-common';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
+import { mockAccountingExportReadiness, type MockReadinessDocument } from './utils/accounting-export-readiness-mocks';
+import { mockScopeContextHandshake } from './utils/scope-context-handshake';
+import { trackErrors } from './utils/track-errors';
 
 test.describe('Accounting export readiness on a phone (AUT-1301)', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true });
@@ -49,5 +52,46 @@ test.describe('Accounting export readiness on a phone (AUT-1301)', () => {
       body: await card.screenshot(),
       contentType: 'image/png',
     });
+  });
+});
+
+// 44 documents, 13 of them blocked; every third position, so the date order mixes both.
+const MIXED_PERIOD: MockReadinessDocument[] = Array.from({ length: 44 }, (_, index) => ({
+  id: `inv-${index + 1}`,
+  number: `RE-2026-${String(index + 1).padStart(4, '0')}`,
+  status: index % 3 === 1 && index < 39 ? 'BLOCKED' : 'EXPORTABLE',
+}));
+
+test.describe('Readiness summary cards on a phone (AUT-2889)', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test('WHEN the Blockiert card is used by keyboard and tapped near its edge THEN exactly the 13 blocked documents show', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockScopeContextHandshake(page);
+    await mockAccountingExportReadiness(page, { documents: MIXED_PERIOD });
+    await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
+    const entries = page.locator('[data-table-list] li');
+    const blockedCard = page.getByRole('button', { name: 'Blockiert', exact: true });
+    // Without a filter the blocked documents lead the list; the data also gives the cards their final height.
+    await expect(entries.first()).toContainText('RE-2026-0002');
+
+    await page.getByRole('button', { name: 'Exportierbar', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(blockedCard).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(blockedCard).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    await expect(page).not.toHaveURL(/status=/);
+
+    // The gross sum at the bottom of the card, far from the label: the whole card is the target.
+    const box = (await blockedCard.boundingBox())!;
+    await blockedCard.tap({ position: { x: box.width / 2, y: box.height - 8 } });
+
+    await expect(page).toHaveURL(/[?&]status=BLOCKED/);
+    await expect(entries).toHaveCount(13);
+    await expect(entries.filter({ hasText: 'Blockiert' })).toHaveCount(13);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut-2889-blocked-card-filter-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
