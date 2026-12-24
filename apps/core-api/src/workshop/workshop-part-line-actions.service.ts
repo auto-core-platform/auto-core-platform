@@ -21,7 +21,10 @@ import type { ReturnStagedPartLineDto } from './dto/return-staged-part-line.dto.
 import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
 import { releaseEmptyPlannedOrderTote } from './workshop-planned-tote-release.js';
-import { writePartLineAudit } from './workshop-part-line-audit.js';
+import {
+  writePartLineAudit,
+  writePartReturnOrderAudit,
+} from './workshop-part-line-audit.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
 import { isOrderPickableNow } from './workshop-pick-window.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
@@ -223,6 +226,7 @@ export class WorkshopPartLineActionsService {
         lineStatus: line.part_execution_status,
         returnLocationId: dto.returnLocationId,
         quantity: dto.quantity,
+        stillNeeded: dto.stillNeeded,
         ledger: this.ledger,
       });
       if (isPlanned) {
@@ -239,10 +243,22 @@ export class WorkshopPartLineActionsService {
           quantity: line.quantity.toNumber(),
         },
         after: {
+          quantity: result.lineQuantity.toNumber(),
+          still_needed: dto.stillNeeded,
           returned: result.returned.toNumber(),
           remaining_staged: result.remainingStaged.toNumber(),
           return_location_id: dto.returnLocationId,
         },
+      });
+
+      await writePartReturnOrderAudit(tx, {
+        tenantId,
+        orderId,
+        lineId: line.id,
+        quantityBefore: line.quantity.toNumber(),
+        quantityAfter: result.lineQuantity.toNumber(),
+        returned: result.returned.toNumber(),
+        stillNeeded: dto.stillNeeded,
       });
 
       return {

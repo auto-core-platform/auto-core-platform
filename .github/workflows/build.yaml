@@ -596,7 +596,9 @@ jobs:
 
       - name: Run E2E tests
         # Each shard clones 2 isolated databases inside its own Postgres service to run 2 E2E batches in parallel.
-        timeout-minutes: 15
+        # A shard takes 9 to 16 minutes depending on the runner. The limit is only for a hang: with 15 minutes
+        # it removed a PR from the merge queue although every test had passed.
+        timeout-minutes: 25
         env:
           DATABASE_URL: postgresql://postgres:postgres@postgres:5432/auto_core_test
           INVOICE_BRANDING_WRITER_ENABLED: 'true'

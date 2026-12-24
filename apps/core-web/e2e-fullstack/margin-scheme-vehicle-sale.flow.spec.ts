@@ -41,6 +41,10 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
       .getByPlaceholder(DE_FULLSTACK_VEHICLE_STOCK.purchase.vendorSearch)
       .fill(fixture.vendorName)
     await page.getByRole('option', { name: fixture.vendorName }).click()
+    // A business seller states the tax case before receiving (AUT-3579).
+    await page
+      .getByRole('combobox', { name: DE_FULLSTACK_VEHICLE_STOCK.purchase.tax.basis })
+      .selectOption('DEALER_MARGIN')
 
     await expect(page.getByText(DE_FULLSTACK_VEHICLE_STOCK.shared.saved)).toBeVisible({
       timeout: 30_000,
@@ -97,7 +101,8 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
       .click()
     await expect(page).toHaveURL(/\/sales\/invoices\/[0-9a-f-]+$/)
 
-    await expect(page.getByText(/Differenzbesteuerung/i)).toBeVisible()
+    // The invoice's legal line: the sale page, still in the DOM while this one loads, names the scheme without it.
+    await expect(page.getByText(/Differenzbesteuerung gemäß/)).toBeVisible()
     await scanA11y(page, 'margin-scheme-invoice-detail')
   })
 })

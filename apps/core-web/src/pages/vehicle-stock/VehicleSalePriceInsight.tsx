@@ -38,13 +38,16 @@ export function VehicleSalePriceNotes({
   form,
   listingPrice,
   vehicle,
+  hideMargin,
 }: {
+  /** Standard-taxed sales compare net amounts in the tax preview, so the gross margin is left out here. */
+  hideMargin: boolean
   form: VehicleSaleForm
   listingPrice: number | null
   vehicle: { cost_basis?: number | string } | undefined
 }) {
   const { t } = useTranslation('vehicleStock')
-  const insight = computeSalePriceInsight(form.priceNumber, listingPrice, vehicle?.cost_basis)
+  const insight = computeSalePriceInsight(form.priceNumber, listingPrice, hideMargin ? undefined : vehicle?.cost_basis)
   return (
     <>
       {form.priceFromListing && (

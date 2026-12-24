@@ -4,6 +4,7 @@ import {
   processCheckInPhotoQueue,
   resetCheckInPhotoQueueProcessorLocks,
 } from './check-in-offline-photo-queue'
+import { RequestTimeoutError } from '@/api/request-timeout'
 import type { CheckInOfflineScope } from './check-in-offline-scope'
 import { splitQueuedPhotos } from './check-in-queued-photos'
 import { createCheckInSendTurn } from './check-in-send'
@@ -348,6 +349,42 @@ describe('processCheckInPhotoQueue', () => {
       uploadWorkshopCheckInMedia.mockResolvedValue({ media: { id: 'photo-a' }, httpStatus: 201 })
       await flushPhotoQueueRetries(scope, context)
       expect(rows.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives up on a photo whose uploads get no answer in time, by the same rule', async () => {
+    vi.useFakeTimers()
+    try {
+      const { rows, context } = openQueue(['photo-a'], () => Promise.reject(new RequestTimeoutError()))
+      await processCheckInPhotoQueue(context)
+      expect(rows.get('photo-a')).toMatchObject({ status: 'failed', nextRetryAt: expect.any(Number) })
+      await vi.advanceTimersByTimeAsync(600_000)
+
+      expect(uploadWorkshopCheckInMedia).toHaveBeenCalledTimes(3)
+      expect(rows.get('photo-a')).toMatchObject({ status: 'failed', nextRetryAt: null })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('still retries a photo that falls due while the last try of another one is running', async () => {
+    vi.useFakeTimers()
+    try {
+      const { rows, context } = openQueue(['photo-a', 'photo-b'], () => undefined)
+      // The last try of photo-a runs from 5.2 s to 5.8 s, photo-b is due at 5.7 s.
+      const durations: Record<string, number[]> = { 'photo-a': [100, 100, 600], 'photo-b': [300, 300, 300] }
+      uploadWorkshopCheckInMedia.mockImplementation(async (_order, { clientUploadId }) => {
+        await new Promise((resolve) => setTimeout(resolve, durations[clientUploadId].shift()))
+        throw Object.assign(new Error('boom'), { status: 500 })
+      })
+      void processCheckInPhotoQueue(context)
+      await vi.advanceTimersByTimeAsync(600_000)
+
+      const triesOfB = uploadWorkshopCheckInMedia.mock.calls.filter((call) => call[1].clientUploadId === 'photo-b')
+      expect(triesOfB).toHaveLength(3)
+      expect([...rows.values()].map((row) => row.nextRetryAt)).toEqual([null, null])
     } finally {
       vi.useRealTimers()
     }

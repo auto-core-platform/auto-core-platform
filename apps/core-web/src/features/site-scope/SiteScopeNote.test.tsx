@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('siteReachOfHref (AUT-2866)', () => {
-  it.each(['/purchase-bills?filter_due=overdue', '/customers', '/vendors', '/vehicles', '/vehicles/pickerl-due?filter_window=30', '/hr/leave'])(
+  it.each(['/purchase-bills?filter_due=overdue', '/customers', '/vendors', '/vehicles', '/vehicles/pickerl-due?filter_window=30', '/hr/leave', '/finance/payables?filter_due=pay_week', '/finance/bank-reconciliation'])(
     '%s reads the whole tenant',
     (href) => expect(siteReachOfHref(href, false)).toBe('tenant'),
   )
@@ -44,6 +44,10 @@ describe('siteReachOfHref (AUT-2866)', () => {
   it.each(['/workshop/orders', '/purchase-orders', '/sales-orders', '/inventory', '/vehicles/gewaehrleistung-due?days=30'])(
     '%s is not marked',
     (href) => expect(siteReachOfHref(href, true)).toBeNull(),
+  )
+
+  it.each(['/finance/receivables', '/finance/receivables?overdueOnly=true'])('%s reads every site of the user', (href) =>
+    expect(siteReachOfHref(href, true)).toBe('own-sites'),
   )
 
   it('reads invoices tenant-wide only with invoice.read.all_sites, and stock vehicles per own sites', () => {
@@ -87,6 +91,16 @@ describe('SiteScopeNote (AUT-2866)', () => {
     mocks.role = 'SALES'
     mocks.ownSites = sites(1)
     expect(note('/sales/invoices')).toBeNull()
+  })
+
+  it.each(['/finance/receivables?overdueOnly=true', '/finance/payables?filter_due=pay_week', '/finance/bank-reconciliation'])(
+    'WHEN a finance card links to %s and the user has every site THEN it says "Alle Standorte" (AUT-2857)',
+    (href) => expect(note(href)).toBe('Alle Standorte'),
+  )
+
+  it('WHEN the user has some of the sites THEN the open items say "Meine Standorte"', () => {
+    mocks.tenantSites = sites(3)
+    expect(note('/finance/receivables')).toBe('Meine Standorte')
   })
 
   it('WHEN the target list is open THEN it carries the same note as its card', () => {

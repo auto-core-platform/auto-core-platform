@@ -101,9 +101,29 @@ test.describe('Loaner handover protocol (AUT-2010)', () => {
     await expect(page.getByText('Ja, geprüft von Sabine Berater')).toBeVisible()
     await expect(page.getByTestId('loaner-print-terms')).toContainText('Selbstbehalt 500 €')
     await expect(page.getByText('Datum, Ort').first()).toBeVisible()
+    // AUT-3986: the signed amount is what the customer pays per day.
+    await expect(page.getByTestId('loaner-print-terms')).toContainText(/Tagessatz inkl\. USt\s*€\s*45,00/)
     expect(problems).toEqual([])
     await testInfo.attach('loaner-protocol-complete-de-1280', {
       body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-3986: protocol names the daily rate as incl. VAT in English at 375px', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await setup(page, handedOverBooking)
+    await page.goto('/workshop/loaner-bookings/booking-print-1/print')
+    const terms = page.getByTestId('loaner-print-terms')
+    await expect(terms).toContainText('Daily rate incl. VAT')
+    await expect(terms).toContainText('€ 45,00')
+    // The fixed bottom navigation must not cover the rate in the screenshot.
+    await terms.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    expect(problems).toEqual([])
+    await testInfo.attach('loaner-protocol-rate-incl-vat-en-375', {
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
   })

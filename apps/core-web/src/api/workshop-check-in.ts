@@ -137,6 +137,9 @@ export type WorkshopCheckInMediaUploadResult = {
   httpStatus: number
 }
 
+/** One upload attempt, for a photo on a slow connection. Repeating is safe: the server knows the upload by its id. */
+const UPLOAD_TIMEOUT_MS = 180_000
+
 export async function uploadWorkshopCheckInMedia(
   orderId: string,
   input: {
@@ -157,6 +160,7 @@ export async function uploadWorkshopCheckInMedia(
     {
       method: 'POST',
       body: form,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
     },
   )
   if (!response.ok) {
@@ -330,6 +334,33 @@ export function useUpdateWorkshopCheckInInspection() {
         workshopCheckInKeys.inspection(payload.orderId),
         data,
       )
+    },
+  })
+}
+
+export async function fetchCheckInProtocolPdf(orderId: string): Promise<Blob> {
+  const response = await fetchWithAuth(
+    `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/pdf`,
+    { headers: { Accept: 'application/pdf' }, cache: 'no-store' },
+  )
+  if (!response.ok) {
+    return parseCheckInErrorResponse(response)
+  }
+  return response.blob()
+}
+
+export function useSendCheckInProtocolEmail() {
+  return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'protocol', 'email'],
+    mutationFn: async (orderId: string): Promise<{ sentTo: string }> => {
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/email`,
+        { method: 'POST' },
+      )
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return response.json()
     },
   })
 }

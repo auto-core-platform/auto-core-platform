@@ -136,7 +136,7 @@ describe('resolveWidgetRequest search (AUT-2845)', () => {
   })
 
   it('WHEN the source sends no search to the API THEN the client keeps the search', () => {
-    const request = resolveWidgetRequest('/vehicles/pickerl-due?search=golf')
+    const request = resolveWidgetRequest('/stock-transfers?search=golf')
     expect(request?.queryParams.search).toBe('golf')
     expect(request?.hasClientOnlyFilters).toBe(true)
   })

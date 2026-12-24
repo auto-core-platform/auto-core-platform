@@ -391,6 +391,11 @@ const DEFINITIONS = [
   ],
   ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],
   [
+    'legacy_open_item.close',
+    'Altbestand offener Posten abschließen',
+    'Close legacy open items',
+  ],
+  [
     'legacy_open_item.export',
     'Offene Posten Vorsystem exportieren',
     'Export legacy open items',
