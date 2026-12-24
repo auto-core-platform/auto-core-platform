@@ -103,7 +103,7 @@ function pickAllowedParams(
 }
 
 /** Odometer limits arrive as plain digit strings; show them with the UI thousand separator. */
-const NUMBER_PARAMS = ['minOdometer']
+const NUMBER_PARAMS = ['minOdometer', 'maxOdometer', 'drivenKm']
 
 /** Numeric limits: whole numbers stay plain ("max. 99999"), decimals follow the UI language ("99.999,99" / "99,999.99"). */
 const LIMIT_PARAMS = ['min', 'max', 'maxMiB', 'quantity']

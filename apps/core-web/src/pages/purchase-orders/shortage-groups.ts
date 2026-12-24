@@ -1,4 +1,4 @@
-import type { PartsShortage, Vendor } from '@/api/types'
+import type { PartsShortage } from '@/api/types'
 import { parseEuroInput } from '@/lib/euro-input'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n'
@@ -67,11 +67,9 @@ export function parseUnitCost(raw: string): number | null {
   return value === null || value > MAX_UNIT_COST ? null : value
 }
 
-const carriesBrand = (vendor: Vendor, brandId: number) => (vendor.supportedBrands ?? []).some((brand) => brand.id === brandId)
-
 /** AUT-2757: the backend checks the brand of the article, not of the vehicle; an article without a brand fits every vendor. */
-export function vendorsForBrands(vendors: Vendor[], brandIds: number[]): Vendor[] {
-  return vendors.filter((vendor) => brandIds.every((id) => carriesBrand(vendor, id)))
+export function carriesAllBrands(vendorBrandIds: number[], requiredBrandIds: number[]) {
+  return requiredBrandIds.every((id) => vendorBrandIds.includes(id))
 }
 
 export function articleBrandIds(shortages: PartsShortage[]): number[] {
@@ -79,10 +77,33 @@ export function articleBrandIds(shortages: PartsShortage[]): number[] {
 }
 
 /** Parts to name when no vendor carries them all: those no vendor carries, else every part with a brand. */
-export function blockingShortages(vendors: Vendor[], shortages: PartsShortage[]): PartsShortage[] {
+export function blockingShortages(shortages: PartsShortage[]): PartsShortage[] {
   const branded = shortages.filter((shortage) => shortage.catalogItemBrandId != null)
-  const unserved = branded.filter((shortage) => !vendors.some((vendor) => carriesBrand(vendor, shortage.catalogItemBrandId ?? -1)))
+  const unserved = branded.filter((shortage) => !shortage.brandHasVendor)
   return unserved.length > 0 ? unserved : branded
+}
+
+export type VendorChoice = { id: string; name: string; brandIds: number[] }
+
+/** The vendors known to the queue, each once: the listed page plus the ones only an order history or a search named (AUT-2782). */
+export function vendorPool(listed: VendorChoice[], shortages: PartsShortage[], picked: VendorChoice[]): VendorChoice[] {
+  const history = shortages.flatMap((shortage) => shortage.vendorHistory).map((use) => ({ id: use.vendorId, name: use.vendorName, brandIds: use.brandIds }))
+  return [...new Map([...history, ...picked, ...listed].map((vendor) => [vendor.id, vendor])).values()]
+}
+
+/** AUT-2782: of the fitting vendors, the one the selected parts were last ordered from. */
+export function lastUsedVendor(shortages: PartsShortage[], requiredBrandIds: number[]): VendorChoice | null {
+  const uses = shortages
+    .flatMap((shortage) => shortage.vendorHistory)
+    .filter((use) => carriesAllBrands(use.brandIds, requiredBrandIds))
+    .sort((a, b) => Date.parse(b.lastOrderedAt) - Date.parse(a.lastOrderedAt))
+  return uses.length > 0 ? { id: uses[0].vendorId, name: uses[0].vendorName, brandIds: uses[0].brandIds } : null
+}
+
+/** AUT-2782: the vendor's last price for the part, else the article's cost price. */
+export function suggestedCost(shortage: PartsShortage, vendorId: string): string {
+  const last = shortage.vendorCosts.find((cost) => cost.vendorId === vendorId)
+  return last?.unitCost ?? shortage.suggestedUnitCost ?? ''
 }
 
 export type VendorShortageGroup = {
@@ -91,27 +112,27 @@ export type VendorShortageGroup = {
   shortages: PartsShortage[]
 }
 
-const fits = (vendor: Vendor, shortage: PartsShortage) => shortage.catalogItemBrandId == null || carriesBrand(vendor, shortage.catalogItemBrandId)
+const fits = (vendor: VendorChoice, shortage: PartsShortage) => shortage.catalogItemBrandId == null || vendor.brandIds.includes(shortage.catalogItemBrandId)
 
 type Proposals = { byLine: Map<string, string>; lineCounts: Map<string, number> }
 
-const assignedCount = (proposals: Proposals, vendor: Vendor) => proposals.lineCounts.get(vendor.id) ?? 0
+const assignedCount = (proposals: Proposals, vendor: VendorChoice) => proposals.lineCounts.get(vendor.id) ?? 0
 
-function assign(proposals: Proposals, shortages: PartsShortage[], vendor: Vendor) {
+function assign(proposals: Proposals, shortages: PartsShortage[], vendor: VendorChoice) {
   for (const shortage of shortages) proposals.byLine.set(shortage.workshopTaskLineItemId, vendor.id)
   proposals.lineCounts.set(vendor.id, assignedCount(proposals, vendor) + shortages.length)
 }
 
-/** The server's first candidate that is offered here and carries the article brand. */
-function knownVendor(shortage: PartsShortage, vendors: Vendor[]): Vendor | undefined {
-  return (shortage.suggestedVendorIds ?? []).map((id) => vendors.find((vendor) => vendor.id === id && fits(vendor, shortage))).find(Boolean)
+/** The first candidate that is offered here and carries the article brand: last ordered from (AUT-2782), then the server's. */
+function knownVendor(shortage: PartsShortage, vendors: VendorChoice[]): VendorChoice | undefined {
+  return [...shortage.vendorHistory.map((use) => use.vendorId), ...(shortage.suggestedVendorIds ?? [])].map((id) => vendors.find((vendor) => vendor.id === id && fits(vendor, shortage))).find(Boolean)
 }
 
 /** Greedy: the vendor that carries most of the remaining branded lines takes them, until no vendor fits any. */
-function assignByBrand(proposals: Proposals, lines: PartsShortage[], vendors: Vendor[]) {
+function assignByBrand(proposals: Proposals, lines: PartsShortage[], vendors: VendorChoice[]) {
   let remaining = lines
   while (remaining.length > 0) {
-    const covered = (vendor: Vendor) => remaining.filter((shortage) => fits(vendor, shortage)).length
+    const covered = (vendor: VendorChoice) => remaining.filter((shortage) => fits(vendor, shortage)).length
     const best = [...vendors].sort((a, b) => covered(b) - covered(a) || assignedCount(proposals, b) - assignedCount(proposals, a))[0]
     if (!best || covered(best) === 0) return
     assign(proposals, remaining.filter((shortage) => fits(best, shortage)), best)
@@ -120,7 +141,7 @@ function assignByBrand(proposals: Proposals, lines: PartsShortage[], vendors: Ve
 }
 
 /** A part without a brand joins the vendor with most lines; it is never given to one of several vendors at random. */
-function assignUnbranded(proposals: Proposals, lines: PartsShortage[], vendors: Vendor[]) {
+function assignUnbranded(proposals: Proposals, lines: PartsShortage[], vendors: VendorChoice[]) {
   const main = [...vendors].sort((a, b) => assignedCount(proposals, b) - assignedCount(proposals, a))[0]
   if (!main) return
   if (assignedCount(proposals, main) > 0 || vendors.length === 1) assign(proposals, lines, main)
@@ -130,8 +151,8 @@ function assignUnbranded(proposals: Proposals, lines: PartsShortage[], vendors: 
  * One vendor per orderable line (AUT-2781), so that as few orders as possible arise: the server's candidates first
  * (last ordered from, article listing), then the article brand.
  */
-export function suggestVendors(shortages: PartsShortage[], vendors: Vendor[]): Map<string, string> {
-  const active = vendors.filter((vendor) => vendor.is_active !== false).sort((a, b) => a.name.localeCompare(b.name))
+export function suggestVendors(shortages: PartsShortage[], vendors: VendorChoice[]): Map<string, string> {
+  const active = [...vendors].sort((a, b) => a.name.localeCompare(b.name))
   const proposals: Proposals = { byLine: new Map(), lineCounts: new Map() }
   const open: PartsShortage[] = []
   for (const shortage of shortages.filter(isOrderable)) {

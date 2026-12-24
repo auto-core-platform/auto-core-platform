@@ -113,6 +113,7 @@ async function findAllCustomersOffset(
     search,
     query.restricted,
     query.privacy_stale === 'true',
+    query.advertising_blocked === 'true',
   );
 
   return {
@@ -226,6 +227,13 @@ export class CustomerController {
     required: false,
     description:
       'Only customers whose latest privacy declaration needs a new signature (computed).',
+    schema: { type: 'string', enum: ['true'] },
+  })
+  @ApiQuery({
+    name: 'advertising_blocked',
+    required: false,
+    description:
+      'Only customers with an advertising block or a privacy objection.',
     schema: { type: 'string', enum: ['true'] },
   })
   @ApiQuery({

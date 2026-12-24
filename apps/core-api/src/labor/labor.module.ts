@@ -9,6 +9,8 @@ import { LaborPackageController } from './labor-package.controller.js';
 import { LaborPackageService } from './package/labor-package.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
 import { LaborPriceGroupService } from './labor-price-group.service.js';
+import { LaborCostRateAccess } from './labor-cost-rate-access.js';
+import { VehicleCostVisibility } from '../vehicle-stock/vehicle-cost-visibility.js';
 
 @Module({
   imports: [PrismaModule, InventoryModule],
@@ -23,6 +25,8 @@ import { LaborPriceGroupService } from './labor-price-group.service.js';
     LaborPackageService,
     WorkshopPackageLineService,
     LaborPriceGroupService,
+    VehicleCostVisibility,
+    LaborCostRateAccess,
   ],
 })
 export class LaborModule {}

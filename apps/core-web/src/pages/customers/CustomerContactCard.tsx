@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Phone, Mail, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useCompanyCountry } from '@/components/customers/use-company-country'
 import { useAccess } from '@/access/use-access'
 import { canUpdateCustomer } from '@/features/actions/action-role-predicates'
 import { formatCountryName } from './customer-country'
@@ -60,6 +61,7 @@ const describeFieldError = (field: CustomerField) => (error: unknown) =>
 export function CustomerContactCard({ customer }: { customer: CustomerDetailResponse }) {
   const { t, i18n } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
+  const companyCountry = useCompanyCountry()
   const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
   const [expanded, setExpanded] = useState(false)
   const moreId = useId()
@@ -79,6 +81,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const describeAddressError = (field: 'address_zip' | 'address_country') => (error: unknown) =>
     describeAddressFieldError(error, field, t, {
       country: field === 'address_zip' ? (customer.address_country ?? '') : null,
+      companyCountry,
       zip: customer.address_zip ?? '',
       language: i18n.language,
     }) ?? describeFieldError(field)(error)

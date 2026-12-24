@@ -94,7 +94,8 @@
     "filters": {
       "restricted": "Altbestand (DSGVO-eingeschränkt)",
       "hidden": "{{count}} ausgeblendet",
-      "privacyStale": "DSGVO veraltet"
+      "privacyStale": "DSGVO veraltet",
+      "advertisingBlocked": "Werbung gesperrt"
     },
     "deleteBlockedAskAdmin": "Verknüpfte Aufträge oder Rechnungen. Bitte Administrator fragen."
   },
@@ -299,7 +300,9 @@
       "default_bill_to_customer_id": "Standard-Rechnungsempfänger",
       "labor_price_group_id": "Preisgruppe Arbeit",
       "custom_fields": "Zusatzfelder",
-      "dunning_block": "Mahnsperre"
+      "dunning_block": "Mahnsperre",
+      "mail_stop": "Werbesperre",
+      "privacy_objection": "DSGVO-Widerspruch"
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
@@ -499,7 +502,8 @@
       "signedPdf": "Nachweis-PDF",
       "printTemplate": "Vorlage drucken",
       "paper": "Papierunterschrift erfassen",
-      "paperProof": "Nachweis Papier"
+      "paperProof": "Nachweis Papier",
+      "resend": "Neu senden"
     },
     "template": {
       "setUp": "Vorlage einrichten",
@@ -579,6 +583,79 @@
         "file": "Datei fehlt",
         "fileTooLarge": "Datei größer als 10 MB"
       }
+    },
+    "attempt": {
+      "failed": "Senden am {{date}} fehlgeschlagen ({{channel}}): {{reason}}",
+      "rejected": "Anfrage vom {{date}} abgelehnt ({{channel}}): {{reason}}",
+      "expired": "Anfrage vom {{date}} abgelaufen ({{channel}}): nicht rechtzeitig unterschrieben",
+      "cancelled": "Anfrage vom {{date}} abgebrochen ({{channel}}): {{reason}}",
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link per E-Mail",
+        "LINK_HANDOUT": "Link übergeben"
+      },
+      "failureReason": {
+        "PROVIDER_REJECTED": "von autosign nicht angenommen",
+        "CLIENT_UNKNOWN": "Tablet nicht mehr registriert",
+        "DOCUMENT_TOO_LARGE": "Dokument zu groß",
+        "EXTERNAL_LINKS_DISABLED": "Links in autosign ausgeschaltet",
+        "PROVIDER_EMAIL_FAILED": "E-Mail über autosign fehlgeschlagen",
+        "PROVIDER_UNAVAILABLE": "autosign nicht erreichbar",
+        "CONNECTION_UNAVAILABLE": "autosign-Verbindung nicht verfügbar",
+        "TEMPLATE_MISSING": "Vorlage nicht mehr verfügbar",
+        "OTHER": "technischer Fehler"
+      },
+      "cancelReason": {
+        "WITHDRAWN": "zurückgezogen",
+        "TEMPLATE_SUPERSEDED": "neue Vorlagenfassung",
+        "CUSTOMER_ERASED": "Kunde gelöscht",
+        "OTHER": "nicht abgeschlossen"
+      }
+    }
+  },
+  "advertisingBlock": {
+    "blockedTitle": "Werbung gesperrt",
+    "historyTitle": "Frühere Werbesperre",
+    "hintLabel": "Hinweis zur Werbesperre",
+    "scope": "Sperrt Werbung und Erinnerungen. Nachrichten zu Aufträgen und Rechnungen bleiben erlaubt.",
+    "origin": "Herkunft: {{source}} · {{date}}",
+    "originImport": "Import",
+    "originStaff": "Mitarbeiter",
+    "dateUnknown": "Datum unbekannt",
+    "removed": "aufgehoben am {{date}} von {{name}}",
+    "newConsent": "Neue Einwilligung vorhanden. Die Sperre gilt weiter.",
+    "adminOnly": "Aufheben nur durch Inhaber oder Admin",
+    "set": "Werbesperre setzen",
+    "setTitle": "Werbesperre setzen",
+    "setText": "Der Kunde will keine Werbung.",
+    "cancel": "Abbrechen",
+    "keep": "Sperre behalten",
+    "saved": "Werbesperre gesetzt",
+    "failed": "Sperre konnte nicht gespeichert werden",
+    "useConsent": "Neue Einwilligung als Nachweis",
+    "reason": "Grund",
+    "reasonRequired": "Grund *",
+    "missingEither": "Grund oder neue Einwilligung fehlt",
+    "missingConsent": "Neue Einwilligung fehlt",
+    "missingReason": "Grund fehlt",
+    "objectionStillApplies": "DSGVO-Widerspruch gilt weiter (Aufheben: Inhaber/Admin)",
+    "mail_stop": {
+      "title": "Werbesperre",
+      "remove": "Sperre aufheben",
+      "removeTitle": "Werbesperre aufheben",
+      "rule": "Grund oder neue Einwilligung nötig.",
+      "stillApplies": "Neue Einwilligung erfasst. Die Werbesperre gilt weiter.",
+      "removedToast": "Werbesperre aufgehoben",
+      "notActive": "Keine Werbesperre aktiv"
+    },
+    "privacy_objection": {
+      "title": "DSGVO-Widerspruch",
+      "remove": "Widerspruch aufheben",
+      "removeTitle": "Widerspruch aufheben",
+      "rule": "Neue Einwilligung und Grund nötig.",
+      "stillApplies": "Neue Einwilligung erfasst. Der Widerspruch gilt weiter.",
+      "removedToast": "Widerspruch aufgehoben",
+      "notActive": "Kein Widerspruch aktiv"
     }
   },
   "gdpr": {

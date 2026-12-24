@@ -11,7 +11,8 @@
     "expiresToday_other": "{{count}} laufen heute ab"
   },
   "header": {
-    "title": "Agentenüberwachung"
+    "title": "Agentenüberwachung",
+    "rulesLink": "Was darf der Assistent?"
   },
   "tabs": {
     "approvals": "Genehmigungen",

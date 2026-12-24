@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useCompanyCountry } from '@/components/customers/use-company-country'
 import { toast } from 'sonner'
 import { useUpdateCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,7 @@ const toDraft = (customer: CustomerDetailResponse): Draft => ({
 export function CustomerAddressBlockEditor({ customer }: { customer: CustomerDetailResponse }) {
   const { t, i18n } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
+  const companyCountry = useCompanyCountry()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>(() => toDraft(customer))
   const [errors, setErrors] = useState<Errors>({})
@@ -42,7 +44,7 @@ export function CustomerAddressBlockEditor({ customer }: { customer: CustomerDet
   }
 
   const reasonsFor = (error: unknown): Errors => {
-    const context = { country: draft.address_country, zip: draft.address_zip, language: i18n.language }
+    const context = { country: draft.address_country, companyCountry, zip: draft.address_zip, language: i18n.language }
     const next: Errors = {}
     for (const field of fields) {
       const zipOrCountry = field === 'address_zip' || field === 'address_country'

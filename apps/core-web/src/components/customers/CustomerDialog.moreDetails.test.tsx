@@ -8,12 +8,12 @@ import type { Customer } from '@/api/types'
 import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
 
-const session = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' }))
+const session = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES', companyCountryIso: 'AT' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
 vi.mock('@/api/customers')
 vi.mock('@/api/labor', () => ({ useLaborPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/auth-session', () => ({
-  useAuthSession: vi.fn(() => ({ data: { activeRole: 'OWNER' } })),
+  useAuthSession: vi.fn(() => ({ data: { activeRole: 'OWNER', companyCountryIso: session.companyCountryIso } })),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -45,8 +45,48 @@ describe('CustomerDialog core fields and "more details"', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     session.role = 'ADMIN'
+    session.companyCountryIso = 'AT'
   })
   afterEach(cleanup)
+
+  it.each([
+    ['AT', '1010'],
+    ['DE', '10115'],
+  ])('starts a new customer with the company country %s and creates with it (AUT-4404)', async (country, zip) => {
+    session.companyCountryIso = country
+    const createCustomer = mockApi()
+    renderDialog()
+
+    expect((screen.getByLabelText(dialog.country) as HTMLInputElement).value).toBe(country)
+    fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
+    fillRequiredCustomerFields()
+    fireEvent.change(screen.getByLabelText(dialog.zip), { target: { value: zip } })
+    fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
+
+    await waitFor(() => expect(createCustomer).toHaveBeenCalled())
+    expect(createCustomer.mock.calls[0][0]).toMatchObject({ address_country: country, address_zip: zip })
+  })
+
+  it('sends the country the user typed instead of the company country (AUT-4404)', async () => {
+    session.companyCountryIso = 'DE'
+    const createCustomer = mockApi()
+    renderDialog()
+
+    fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
+    fillRequiredCustomerFields()
+    fireEvent.change(screen.getByLabelText(dialog.country), { target: { value: 'AT' } })
+    fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
+
+    await waitFor(() => expect(createCustomer).toHaveBeenCalled())
+    expect(createCustomer.mock.calls[0][0]).toMatchObject({ address_country: 'AT' })
+  })
+
+  it('keeps the stored country of an existing customer of a German company (AUT-4404)', () => {
+    session.companyCountryIso = 'DE'
+    mockApi()
+    renderDialog({ id: 'c-1', type: 'PRIVATE', last_name: 'Muster', address_country: 'AT' })
+    expect((screen.getByLabelText(dialog.country) as HTMLInputElement).value).toBe('AT')
+  })
 
   it('creates with the extra section collapsed, the first name focused and names marked required and the address hinted as needed for orders', async () => {
     mockApi()

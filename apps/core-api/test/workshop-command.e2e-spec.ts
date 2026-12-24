@@ -133,7 +133,6 @@ describe('Workshop command (e2e)', () => {
     const fleetVehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenant.tenantId,
-        customer_id: customerId,
         make: 'Seat',
         model: 'Ibiza',
         year: 2022,
