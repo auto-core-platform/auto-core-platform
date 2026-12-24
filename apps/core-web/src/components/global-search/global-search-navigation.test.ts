@@ -139,6 +139,18 @@ describe('global search navigation targets', () => {
   })
 })
 
+describe('palette "Personal" entry (AUT-3019)', () => {
+  it('opens the time clock for ACCOUNTING and the employee list for ADMIN', () => {
+    const hrTargets = (role: 'ACCOUNTING' | 'ADMIN') =>
+      getNavigationSection({ access: accessForRole(role), platformRole: null })
+        .items.map((item) => item.href)
+        .filter((href) => href?.startsWith('/hr'))
+
+    expect(hrTargets('ACCOUNTING')).toEqual(['/hr/clock'])
+    expect(hrTargets('ADMIN')).toEqual(['/hr/employees'])
+  })
+})
+
 describe('palette create entries (shared with the phone Create button)', () => {
   const createHrefs = (role: NonNullable<Role>) =>
     getPaletteSections(context(role), '')
