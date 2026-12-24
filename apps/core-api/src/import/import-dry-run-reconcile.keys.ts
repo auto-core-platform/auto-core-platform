@@ -155,6 +155,23 @@ function trackSupplierKeys(
   }
 }
 
+/** Orders of one vehicle, tasks of one order and lines of one order are planned together. */
+function trackOpenOrderKeys(
+  groups: Map<string, number[]>,
+  row: ImportJobRowReconcileKeySource,
+): void {
+  const parent =
+    normalizedString(row.normalized_json, 'task_external_id') ??
+    normalizedString(row.normalized_json, 'order_external_id');
+  if (parent) {
+    trackKey(groups, `parent:${parent}`, row.row_no);
+    const orderId = normalizedString(row.normalized_json, 'order_id');
+    if (orderId) trackKey(groups, `order:${orderId}`, row.row_no);
+    return;
+  }
+  trackVehicleBoundKeys(groups, row);
+}
+
 const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
   {
     [ImportEntityType.CUSTOMER]: [trackCustomerKeys],
@@ -168,6 +185,7 @@ const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
     [ImportEntityType.VEHICLE_DUE_DATE]: [trackVehicleBoundKeys],
     [ImportEntityType.VEHICLE_NOTICE]: [trackVehicleBoundKeys],
     [ImportEntityType.TYRE_SET]: [trackVehicleBoundKeys],
+    [ImportEntityType.OPEN_WORKSHOP_ORDER]: [trackOpenOrderKeys],
   };
 
 /** Reconcile grouping keys for one persisted import row (matches dry-run group cap rules). */

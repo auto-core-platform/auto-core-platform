@@ -55,6 +55,24 @@ export async function attachLegacyIds<T extends { id: string }>(
   }));
 }
 
+/** Records new external ids. A taken id means the plan is stale, so the row is refused. */
+export async function createExternalMappings(
+  tx: Prisma.TransactionClient,
+  data: Prisma.ExternalIdMappingCreateManyInput[],
+): Promise<void> {
+  try {
+    await tx.externalIdMapping.createMany({ data });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw new ApplyRowStaleError();
+    }
+    throw error;
+  }
+}
+
 /** Records a new external id. A taken id means the plan is stale, so the row is refused. */
 export async function createExternalMapping(
   tx: Prisma.TransactionClient,

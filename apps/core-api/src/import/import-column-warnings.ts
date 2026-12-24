@@ -28,6 +28,37 @@ const LEGACY_LINE_FIELDS = [
   'cost_bearer_label',
 ];
 
+/** Columns of open_order_tasks.csv and open_order_lines.csv; the template lists the order columns. */
+const OPEN_ORDER_CHILD_FIELDS = [
+  'order_external_id',
+  'task_no',
+  'title',
+  'complaint_text',
+  'work_instruction',
+  'cost_bearer',
+  'payer_customer_external_id',
+  'task_external_id',
+  'line_no',
+  'line_kind',
+  'labor_operation_external_id',
+  'part_external_id',
+  'description',
+  'quantity',
+  'unit',
+  'unit_price_net',
+  'discount_pct',
+  'net_amount',
+  'vat_code',
+  'allocation_group_external_id',
+  'allocation_basis_points',
+  'customer_share_pct',
+  'stock_state',
+  'issued_quantity',
+  'external_service_reference',
+  'allocated_order_discount_net',
+  'payer_metadata_json',
+];
+
 /** Fields an importer reads in addition to the ones its wizard template lists. */
 const FIELDS_BEYOND_TEMPLATE: Partial<
   Record<ImportEntityType, readonly string[]>
@@ -56,6 +87,7 @@ const FIELDS_BEYOND_TEMPLATE: Partial<
   ],
   [ImportEntityType.LEGACY_INVOICE]: LEGACY_LINE_FIELDS,
   [ImportEntityType.LEGACY_SERVICE_ORDER]: LEGACY_LINE_FIELDS,
+  [ImportEntityType.OPEN_WORKSHOP_ORDER]: OPEN_ORDER_CHILD_FIELDS,
 };
 
 const CUSTOM_FIELD_TYPES = new Set<ImportEntityType>([

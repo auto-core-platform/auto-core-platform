@@ -124,6 +124,26 @@ A `LEGACY_INVOICE` dry-run that carries the manifest (`options.migration_manifes
 
 The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** tab with the label *Altbeleg aus Vorsystem, nicht in ACP erstellt*. **Korrektur als neues ACP-Dokument** opens a new draft sales order that references the legacy number in its notes; the legacy record is not changed.
 
+### Open workshop orders (`OPEN_WORKSHOP_ORDER`)
+
+[AUT-631](https://linear.app/auto-core-platform/issue/AUT-631) imports canonical `open_orders.csv`, `open_order_tasks.csv` and `open_order_lines.csv` as new ACP orders with an ACP order number. Columns, codes and the differences from the CSV contract are in [open orders](migration-csv-open-orders.md#implemented-behaviour-aut-631).
+
+1. Import customers, vehicles, labor operations and parts first, and take the opening stock.
+2. Finish partly invoiced orders in the old system. They are left out and reported.
+3. Run three jobs with the same source: orders, then tasks, then lines. Read the preview before each apply. The file kind is recognised by its columns (`task_external_id` = lines, `order_external_id` = tasks).
+4. Check `totals.open_orders` of the lines job (`GET /imports/:id`). It lists imported orders without lines or with another net total than the order file, with the reason where the file shows it. An order without lines stays on the list until somebody adds lines or cancels it, and keeps its vehicle busy while it is open. Do not invoice them before that is explained.
+5. Fix refused rows and run the same file again. One refused line holds back all lines of its order. Rows already imported are skipped. Finish all three files before the workshop starts on the orders: once work on an order has begun, its remaining rows are refused (`IMPORT_ORDER_NOT_OPEN`).
+6. Give appointments a bay and a mechanic in the planner, and reserve parts that were reserved in the old system.
+
+Good to know:
+
+- The payer comes from `bill_to_external_id` only. ACP does not take it from a leasing or bill-to party of the vehicle here; the file must name it.
+- Shop supplies are added on the invoice when they are switched on for the company. If the old order already has such a line, remove one of them, or the customer pays twice.
+- There is no undo. Cancel a wrong order in ACP; to import it again, run the orders job with `open_order_reimport_cancelled`.
+- A part issued before the cutover goes back to stock with "Entnahme zurücknehmen" and a bin.
+
+The import never writes stock movements, invoices, approvals or notifications.
+
 ## API (`/api/imports`)
 
 | Method | Path | Notes |
@@ -148,6 +168,7 @@ The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** 
 - `update_existing` (default `false`)
 - `fill_empty_only` (default `false`)
 - `allow_missing_vin` (vehicles)
+- `open_order_quotes`, `open_order_quotes_from`, `open_order_reimport_cancelled`, `open_order_tax_codes` (open workshop orders)
 - `invalid_vat_as_error` (customers)
 - Supplier price list options (`vendor_id`, price-jump acceptance) apply only to `SUPPLIER_PRICE_LIST`.
 

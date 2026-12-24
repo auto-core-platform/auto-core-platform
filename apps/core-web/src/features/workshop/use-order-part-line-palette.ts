@@ -16,7 +16,7 @@ import {
   createWorkshopPartLineUndoIssueAction,
   createWorkshopPartRequestCancelAction,
 } from '@/features/actions/workshop-part-request-actions'
-import { runPartLineAction } from './run-part-line-action'
+import { runPartLineAction, runUndoIssue } from './run-part-line-action'
 import { blockingPartLines, partBlockerAction, partBlockerLabel, type PartBlockerLine } from './part-blockers'
 
 type PaletteEntry = { lineItemId: string; taskId: string; label: string }
@@ -38,13 +38,13 @@ function blockerEntries(
   )
 }
 
-function consumedEntries(order: Pick<WorkshopOrder, 'tasks'>): PaletteEntry[] {
+function consumedEntries(order: Pick<WorkshopOrder, 'tasks'>): StagedEntry[] {
   return (order.tasks ?? []).flatMap((task) =>
-    (task.lineItems ?? []).flatMap((line) =>
-      line.type === 'PART' && line.id && (line.consumedQty ?? 0) > 0
-        ? [{ lineItemId: line.id, taskId: task.id, label: partBlockerLabel({ ...line, id: line.id, qty: line.qty ?? 0 }) }]
-        : [],
-    ),
+    (task.lineItems ?? []).flatMap((item) => {
+      if (item.type !== 'PART' || !item.id || (item.consumedQty ?? 0) <= 0) return []
+      const line = { ...item, id: item.id, qty: item.qty ?? 0 }
+      return [{ lineItemId: line.id, taskId: task.id, label: partBlockerLabel(line), line }]
+    }),
   )
 }
 
@@ -56,6 +56,7 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
   const issueMutation = useIssueWorkshopPartLine()
   const undoMutation = useUndoIssueWorkshopPartLine()
   const [returnTarget, setReturnTarget] = useState<StagedEntry | null>(null)
+  const [undoBinTarget, setUndoBinTarget] = useState<StagedEntry | null>(null)
   const cancelMutation = useCancelWorkshopPartRequest()
   const { mutateAsync: undoMutate } = undoMutation
   const { mutateAsync: issueMutate } = issueMutation
@@ -121,10 +122,10 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
         undoIssue: (lineItemId: string) => {
           const entry = undoEntries.find((candidate) => candidate.lineItemId === lineItemId)
           if (!entry) return
-          void runPartLineAction(
+          void runUndoIssue(
             () => undoMutate({ orderId, taskId: entry.taskId, lineItemId }),
-            t('partBlockers.undone'),
-            t('partBlockers.undoFailed'),
+            { done: t('partBlockers.undone'), failed: t('partBlockers.undoFailed') },
+            () => setUndoBinTarget(entry),
           )
         },
         cancel: (lineItemId: string) =>
@@ -140,5 +141,10 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
     return () => publishSelectionPaletteSection(null)
   }, [access, cancelEntries, cancelMutate, issueEntries, issueMutate, orderId, returnEntries, t, undoEntries, undoMutate])
 
-  return { returnTarget, closeReturn: () => setReturnTarget(null) }
+  return {
+    returnTarget,
+    closeReturn: () => setReturnTarget(null),
+    undoBinTarget,
+    closeUndoBin: () => setUndoBinTarget(null),
+  }
 }

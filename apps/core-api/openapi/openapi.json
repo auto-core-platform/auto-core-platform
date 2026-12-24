@@ -14709,9 +14709,19 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoIssuePartLineDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "The issued quantity is staged again."
+            "description": "The issued quantity is staged again, or back in the given bin when it was issued before the cutover."
           }
         },
         "summary": "Undo the latest issue of a part line (counter-booking)",
@@ -31639,6 +31649,7 @@
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VEHICLE_NOTICE",
+                      "OPEN_WORKSHOP_ORDER",
                       "VENDOR",
                       "PART",
                       "STOCK_OPENING_BALANCE",
@@ -31701,6 +31712,7 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
+                "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
@@ -31866,6 +31878,7 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
+                "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
@@ -61347,6 +61360,13 @@
               }
             ]
           },
+          "legacy_ids": {
+            "description": "Order numbers of the system the order was imported from (AUT-631); empty for an order created in ACP. Order detail only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyIdDto"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -62129,6 +62149,16 @@
         "required": [
           "catalogItemId"
         ]
+      },
+      "UndoIssuePartLineDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bin the part goes back into. Only read, and then required, when the part was issued before the cutover (open order import): it has no booking to reverse. Any other issue goes back to the job tote."
+          }
+        }
       },
       "ReturnStagedPartLineDto": {
         "type": "object",
@@ -83237,6 +83267,87 @@
           "difference"
         ]
       },
+      "ImportOpenOrderReason": {
+        "type": "string",
+        "enum": [
+          "LINE_REFUSED",
+          "NO_LINES",
+          "ROUNDING"
+        ],
+        "description": "LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason."
+      },
+      "ImportOpenOrderDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "description": "External id of the order in the import file."
+          },
+          "order_number": {
+            "type": "string",
+            "description": "ACP order number."
+          },
+          "expected_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net total the order file announced (two decimals); null when its rows are no longer stored."
+          },
+          "planned_net": {
+            "type": "string",
+            "description": "Net total of the lines at the prices ACP will bill, internal work included."
+          },
+          "task_count": {
+            "type": "number"
+          },
+          "line_count": {
+            "type": "number",
+            "description": "Lines with a price, in ACP and in this file."
+          },
+          "reason": {
+            "nullable": true,
+            "description": "LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportOpenOrderReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "external_id",
+          "order_number",
+          "expected_net",
+          "planned_net",
+          "task_count",
+          "line_count",
+          "reason"
+        ]
+      },
+      "ImportOpenOrderCheckDto": {
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "number",
+            "description": "Imported orders that are still open, and those without lines that are not cancelled."
+          },
+          "differing": {
+            "type": "number",
+            "description": "Orders without a priced line or with another net total. An order without any amount counts only when a row of it was refused."
+          },
+          "orders": {
+            "description": "At most 200 of them, orders without lines first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportOpenOrderDifferenceDto"
+            }
+          }
+        },
+        "required": [
+          "checked",
+          "differing",
+          "orders"
+        ]
+      },
       "ImportOpenItemsComparisonDto": {
         "type": "object",
         "properties": {
@@ -83327,6 +83438,14 @@
             "items": {
               "$ref": "#/components/schemas/ImportDocumentTotalsBucketDto"
             }
+          },
+          "open_orders": {
+            "description": "Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportOpenOrderCheckDto"
+              }
+            ]
           },
           "custom_field_counts": {
             "type": "object",
@@ -83834,6 +83953,7 @@
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VEHICLE_NOTICE",
+          "OPEN_WORKSHOP_ORDER",
           "VENDOR",
           "PART",
           "STOCK_OPENING_BALANCE",
@@ -83985,6 +84105,24 @@
                   "type",
                   "title",
                   "status"
+                ]
+              },
+              {
+                "entity_type": "OPEN_WORKSHOP_ORDER",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "original_order_no",
+                  "original_order_date",
+                  "kind",
+                  "source_status",
+                  "partially_invoiced",
+                  "site_code",
+                  "customer_external_id",
+                  "vehicle_external_id",
+                  "currency",
+                  "expected_net_total",
+                  "order_discount_net"
                 ]
               },
               {

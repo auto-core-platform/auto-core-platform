@@ -49,7 +49,8 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
 import { partBlockerLabel } from '@/features/workshop/part-blockers'
-import { runPartLineAction } from '@/features/workshop/run-part-line-action'
+import { runUndoIssue } from '@/features/workshop/run-part-line-action'
+import { UndoIssueBinDialog } from '@/features/workshop/components/UndoIssueBinDialog'
 import { Badge } from '@/components/ui/badge'
 import {
   Command,
@@ -98,6 +99,8 @@ export interface TaskLineItem {
   blocksCompletion?: boolean
   stagedQty?: number
   consumedQty?: number
+  /** Unit of the catalog item, from the server. */
+  unit?: string
   returnLocationId?: string | null
   returnLocationLabel?: string | null
   onOrderQty?: number
@@ -168,6 +171,7 @@ function getEfficiencyBadgeClass(ratio: number) {
 function ConsumedPartUndoButton({ item, orderId, taskId }: { item: TaskLineItem; orderId: string; taskId: string }) {
   const { t } = useTranslation('workshop')
   const undoIssue = useUndoIssueWorkshopPartLine()
+  const [needsBin, setNeedsBin] = useState(false)
   const label = partBlockerLabel(item)
   return (
     <div className='mt-1'>
@@ -179,15 +183,18 @@ function ConsumedPartUndoButton({ item, orderId, taskId }: { item: TaskLineItem;
         data-action-id={ENTITY_ACTION_IDS.workshopPartLineUndoIssue}
         aria-label={t('partBlockers.undoIssueAria', { label })}
         onClick={() =>
-          void runPartLineAction(
+          void runUndoIssue(
             () => undoIssue.mutateAsync({ orderId, taskId, lineItemId: item.id }),
-            t('partBlockers.undone'),
-            t('partBlockers.undoFailed'),
+            { done: t('partBlockers.undone'), failed: t('partBlockers.undoFailed') },
+            () => setNeedsBin(true),
           )
         }
       >
         {t('partBlockers.undoIssue')}
       </Button>
+      {needsBin && (
+        <UndoIssueBinDialog orderId={orderId} taskId={taskId} line={item} onClose={() => setNeedsBin(false)} />
+      )}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { parseIsoDay } from './canonical-csv-cell.util.js';
 import type { ImportJobOptions } from './import.types.js';
 import { normalizeLaborMakePrefixes } from './labor-operation-make.js';
 
@@ -23,6 +24,42 @@ export function isIncadeaSource(sourceSystem?: string): boolean {
     typeof sourceSystem === 'string' &&
     sourceSystem.trim().toLowerCase().startsWith('incadea')
   );
+}
+
+/** A cut-off that is no day keeps every quote out, so a typing error never lets old quotes in. */
+function openOrderOptions(options: ImportJobOptions): ImportJobOptions {
+  const taxCodes = openOrderTaxCodes(options.open_order_tax_codes);
+  return {
+    ...openOrderQuoteOptions(options),
+    ...(options.open_order_reimport_cancelled === true
+      ? { open_order_reimport_cancelled: true }
+      : {}),
+    ...(taxCodes ? { open_order_tax_codes: taxCodes } : {}),
+  };
+}
+
+const isPercentage = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  value >= 0 &&
+  value <= 100 &&
+  Number(value.toFixed(2)) === value;
+
+/** An entry without a usable rate is dropped, so the preview still reports its code. */
+function openOrderTaxCodes(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const entries = Object.entries(raw).flatMap(([code, rate]) =>
+    code.trim() && isPercentage(rate) ? [[code.trim(), rate] as const] : [],
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+function openOrderQuoteOptions(options: ImportJobOptions): ImportJobOptions {
+  if (options.open_order_quotes !== 'draft_estimate') return {};
+  const from = options.open_order_quotes_from;
+  if (from === undefined) return { open_order_quotes: 'draft_estimate' };
+  return typeof from === 'string' && parseIsoDay(from)
+    ? { open_order_quotes: 'draft_estimate', open_order_quotes_from: from }
+    : {};
 }
 
 /** Keeps only known option keys, with flags as strict booleans and invalid numbers dropped. */
@@ -86,6 +123,7 @@ export function normalizeImportOptions(
           ),
         }
       : {}),
+    ...openOrderOptions(options),
     ...(gdprFilter !== undefined ? { gdpr_activity_filter: gdprFilter } : {}),
   };
 }

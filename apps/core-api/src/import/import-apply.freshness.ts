@@ -83,7 +83,7 @@ async function assertTargetExists(
 
 /**
  * Refuses a row whose plan no longer matches the database. A CREATE fails if its external id
- * was mapped since the preview. An UPDATE fails if its target was removed since the preview.
+ * was mapped since the preview, unless the row names that record as the one it replaces. An UPDATE fails if its target was removed since the preview.
  */
 export async function assertApplyRowIsFresh(
   tx: Prisma.TransactionClient,
@@ -111,7 +111,8 @@ export async function assertApplyRowIsFresh(
         external_id: externalId,
       },
     });
-    if (mapping) {
+    const replaced = payload.replaces_entity_id;
+    if (mapping && (!replaced || mapping.entity_id !== replaced)) {
       throw new ApplyRowStaleError();
     }
     return;
