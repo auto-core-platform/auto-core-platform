@@ -659,6 +659,7 @@
       "tyreSets": "Tyre sets",
       "notes": "Notes"
     },
+    "paymentTermsKept": "The target keeps its values.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
   }

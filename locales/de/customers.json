@@ -659,6 +659,7 @@
       "tyreSets": "Reifensätze",
       "notes": "Notizen"
     },
+    "paymentTermsKept": "Die Zielakte behält ihre Werte.",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage"
   }

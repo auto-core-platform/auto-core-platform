@@ -166,7 +166,7 @@ test.describe('Payment terms without the permission at 375px (AUT-2827)', () => 
     await page.goto(`/customers/${ID}`);
     await openContactMore(page);
     const section = page.getByTestId('customer-payment-terms-readonly');
-    await section.scrollIntoViewIfNeeded();
+    await section.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await expect(section.getByText('30', { exact: true })).toBeVisible();
     await expect(section.getByText('Netto 30 Tage')).toBeVisible();
     await expect(section.getByRole('button', { name: TERMS.save })).toHaveCount(0);

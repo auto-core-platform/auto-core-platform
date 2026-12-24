@@ -1,5 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
-import { assertCanChangeCustomerPaymentTerms } from './customer-payment-terms.access.js';
+import {
+  assertCanChangeCustomerPaymentTerms,
+  withoutUnpermittedPaymentTerms,
+} from './customer-payment-terms.access.js';
 
 const STORED = { payment_terms_days: 30, payment_terms_text: 'Netto 30' };
 
@@ -46,5 +49,20 @@ describe('assertCanChangeCustomerPaymentTerms (AUT-2827)', () => {
     expect(() =>
       assertCanChangeCustomerPaymentTerms(write, stored, 'SALES'),
     ).not.toThrow();
+  });
+});
+
+describe('withoutUnpermittedPaymentTerms', () => {
+  const write = {
+    payment_terms_days: 14,
+    payment_terms_text: 'netto',
+    phone: '1',
+  };
+
+  it('drops the terms from a SALES write and keeps them for ACCOUNTING', () => {
+    expect(withoutUnpermittedPaymentTerms(write, 'SALES')).toEqual({
+      phone: '1',
+    });
+    expect(withoutUnpermittedPaymentTerms(write, 'ACCOUNTING')).toEqual(write);
   });
 });

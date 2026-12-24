@@ -49,7 +49,10 @@ import {
   assertCustomerZipForCountry,
 } from './customer-address.validation.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
-import { assertCanChangeCustomerPaymentTerms } from './customer-payment-terms.access.js';
+import {
+  assertCanChangeCustomerPaymentTerms,
+  withoutUnpermittedPaymentTerms,
+} from './customer-payment-terms.access.js';
 import type { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
 import {
   assertCanEditCustomerBlock,
@@ -572,11 +575,9 @@ export class CustomerService {
       throw customerNotFound();
     }
 
-    assertCanChangeCustomerPaymentTerms(
-      updateCustomerDto,
-      existing,
-      this.tenantContext.getAuthenticatedUser?.()?.role,
-    );
+    const role = this.tenantContext.getAuthenticatedUser?.()?.role;
+    assertCanChangeCustomerPaymentTerms(updateCustomerDto, existing, role);
+    const write = withoutUnpermittedPaymentTerms(updateCustomerDto, role);
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
@@ -609,7 +610,7 @@ export class CustomerService {
       withPhoneDigits(
         buildCustomerUpdateData(
           existing,
-          updateCustomerDto,
+          write,
           blockUpdate,
           validatedCustomFields,
         ),

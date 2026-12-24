@@ -77,6 +77,22 @@ describe('customer merge (AUT-2821)', () => {
     });
   });
 
+  it('keeps the target payment terms by default without the permission', () => {
+    const source = customer({
+      id: 's',
+      payment_terms_days: 30,
+      phone: '+43 1',
+    });
+    const target = customer({ id: 't' });
+    const sources = (canChangePaymentTerms: boolean) =>
+      resolveFieldSources(source, target, {}, { canChangePaymentTerms });
+    expect(sources(false)).toMatchObject({
+      paymentTerms: 'target',
+      phone: 'source',
+    });
+    expect(sources(true)).toMatchObject({ paymentTerms: 'source' });
+  });
+
   it('takes a requested side and keeps every restriction and objection', () => {
     const source = customer({
       id: 's',

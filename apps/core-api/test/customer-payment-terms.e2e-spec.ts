@@ -26,7 +26,6 @@ describe('Customer payment terms (e2e)', () => {
   let tenantBId: string;
   let tokenA: string;
   let tokenB: string;
-  let salesBearerA: string;
   let tenantA: Awaited<ReturnType<typeof createTestTenant>>;
   let authService: AuthService;
 
@@ -48,12 +47,6 @@ describe('Customer payment terms (e2e)', () => {
     tenantBId = tenantB.tenantId;
     tokenA = createTestAuthToken(authService, tenantA);
     tokenB = createTestAuthToken(authService, tenantB);
-    salesBearerA = await createMemberBearer(
-      basePrisma,
-      authService,
-      tenantA,
-      'SALES',
-    );
     prismaA = createTenantAwarePrisma(basePrisma, tenantAId);
     prismaB = createTenantAwarePrisma(basePrisma, tenantBId);
   });
@@ -117,7 +110,7 @@ describe('Customer payment terms (e2e)', () => {
     await create(tokenA, body).expect(400);
   });
 
-  // CustomerController has no PermissionGuard yet: only mechanic-mode (TECH) sessions are refused on PATCH.
+  // PATCH on the customer has no PermissionGuard: only mechanic-mode (TECH) sessions are refused there.
   it.each(['TECH'] as const)(
     'refuses %s editing the terms with 403 and keeps the stored value',
     async (role) => {

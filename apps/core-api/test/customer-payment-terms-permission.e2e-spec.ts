@@ -175,6 +175,37 @@ describe('Customer payment terms permission (e2e)', () => {
     expect(await storedDays()).toBe(14);
   });
 
+  it('keeps the target terms when SALES merges without choosing a side', async () => {
+    const createRecord = (name: string, days: number | null) =>
+      suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          first_name: 'Default',
+          last_name: name,
+          payment_terms_days: days,
+        },
+      });
+    const source = await createRecord('Source', 30);
+    const target = await createRecord('Target', null);
+
+    const preview = await http()
+      .get(`/api/customers/${source.id}/merge/preview`)
+      .query({ targetCustomerId: target.id })
+      .set('Authorization', bearers.SALES)
+      .expect(200);
+    expect(preview.body.defaultFieldSources.paymentTerms).toBe('target');
+
+    await http()
+      .post(`/api/customers/${source.id}/merge`)
+      .set('Authorization', bearers.SALES)
+      .send({ targetCustomerId: target.id })
+      .expect(200);
+    const merged = await suite.prisma.customer.findFirstOrThrow({
+      where: { id: target.id, tenant_id: suite.tenantId },
+    });
+    expect(merged.payment_terms_days).toBeNull();
+  });
+
   it('gives ACCOUNTING no other customer write', async () => {
     const before = await storedBuyer();
     await patchCustomer('ACCOUNTING', { phone: '+43 1 999' }).expect(403);
