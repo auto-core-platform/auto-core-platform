@@ -47,9 +47,20 @@ export type ParsedCamt053Statement = {
   /** Period the statement covers (`FrToDt`), ISO dates; null when the file omits it. */
   periodFrom: string | null;
   periodTo: string | null;
+  /** AUT-2926: booked balances (`OPBD`/`PRCD`, `CLBD`); null when the file has none we can use. */
+  openingBalance: ParsedCamt053Balance | null;
+  closingBalance: ParsedCamt053Balance | null;
+  /** Page of a paginated statement (`StmtPgntn`, else `MsgPgntn`); null when not paginated. */
+  page: { isFirst: boolean; isLast: boolean } | null;
   entries: ParsedCamt053Entry[];
   /** Pending entries (`PDNG`): not booked yet, so never imported (AUT-2927). */
   pendingCount: number;
+};
+
+export type ParsedCamt053Balance = {
+  /** Signed decimal: a debit balance is negative. */
+  amount: string;
+  currency: string;
 };
 
 export type ParsedCamt053File = {
@@ -564,6 +575,38 @@ function isoDatePart(value: string | null): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
 }
 
+/** Intermediate balances of a page (`SubTp` INTM) are not the statement's balances. */
+function findBalance(
+  stmt: XmlNode,
+  code: 'OPBD' | 'PRCD' | 'CLBD',
+): ParsedCamt053Balance | null {
+  const bal = children(stmt, 'Bal').find(
+    (node) =>
+      pathText(node, 'Tp', 'CdOrPrtry', 'Cd') === code &&
+      pathText(node, 'Tp', 'SubTp', 'Cd') !== 'INTM',
+  );
+  const amt = child(bal, 'Amt');
+  const raw = textOf(amt);
+  const currency = amt?.attrs.Ccy?.trim().toUpperCase();
+  const direction = pathText(bal, 'CdtDbtInd')?.toUpperCase();
+  // An unreadable balance never rejects the file: it imports like one without balances.
+  if (!raw || !/^\d{1,11}(?:\.\d{1,2})?$/.test(raw) || !currency) return null;
+  if (direction !== 'CRDT' && direction !== 'DBIT') return null;
+  const value = new Prisma.Decimal(raw);
+  return {
+    amount: (direction === 'DBIT' ? value.negated() : value).toFixed(2),
+    currency,
+  };
+}
+
+function parsePage(node: XmlNode | undefined): ParsedCamt053Statement['page'] {
+  if (!node) return null;
+  return {
+    isFirst: Number(pathText(node, 'PgNb')) === 1,
+    isLast: isTrueFlag(pathText(node, 'LastPgInd')),
+  };
+}
+
 export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
   const xml = typeof xmlInput === 'string' ? xmlInput : decodeCamt053(xmlInput);
   const doc = parseXmlDocument(xml);
@@ -591,6 +634,7 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
     );
   }
 
+  const messagePage = child(child(bkToCstmrStmt, 'GrpHdr'), 'MsgPgntn');
   const statements: ParsedCamt053Statement[] = stmtNodes.map((stmt, idx) => {
     const rawIban = pathText(stmt, 'Acct', 'Id', 'IBAN');
     if (!rawIban) {
@@ -609,6 +653,9 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
       receivingIban: normalizeIban(rawIban),
       periodFrom: isoDatePart(pathText(stmt, 'FrToDt', 'FrDtTm')),
       periodTo: isoDatePart(pathText(stmt, 'FrToDt', 'ToDtTm')),
+      openingBalance: findBalance(stmt, 'OPBD') ?? findBalance(stmt, 'PRCD'),
+      closingBalance: findBalance(stmt, 'CLBD'),
+      page: parsePage(child(stmt, 'StmtPgntn') ?? messagePage),
       entries,
       pendingCount: ntries.filter((entry) => entryStatus(entry) === 'PDNG')
         .length,

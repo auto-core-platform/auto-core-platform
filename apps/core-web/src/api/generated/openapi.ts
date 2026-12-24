@@ -3123,6 +3123,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_closurePreview"];
+        put?: never;
+        post: operations["LegacyOpenItemController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items": {
         parameters: {
             query?: never;
@@ -3357,6 +3373,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BankReconciliationController_ignore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/file-legacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_fileLegacy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9718,6 +9750,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workshop-floor search by plate, rack or bin and TS number, without customer data */
+        get: operations["TyreStorageController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/racks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer tyre racks of the active site */
+        get: operations["TyreStorageController_racks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/bin-occupancy": {
         parameters: {
             query?: never;
@@ -15863,6 +15929,19 @@ export interface components {
             documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
         };
+        AccountingExportDocumentRefDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            /** @example 2026-01-15 */
+            date: string;
+        };
+        AccountingExportChangesDto: {
+            added: components["schemas"]["AccountingExportDocumentRefDto"][];
+            changed: components["schemas"]["AccountingExportDocumentRefDto"][];
+            cancelled: components["schemas"]["AccountingExportDocumentRefDto"][];
+        };
         AccountingExportOverlapSummaryDto: {
             id: string;
             dateFrom: string;
@@ -15870,6 +15949,8 @@ export interface components {
             createdAt: string;
             fileSha256: string;
             documentCount: number;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun?: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportPreviewResponseDto: {
             legalEntityId: string;
@@ -15940,6 +16021,8 @@ export interface components {
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportRunDocumentDto: {
             id: string;
@@ -15969,6 +16052,8 @@ export interface components {
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
             documents: components["schemas"]["AccountingExportRunDocumentDto"][];
@@ -16062,6 +16147,10 @@ export interface components {
              * @example /sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d
              */
             href: string;
+            /** @description Time of the latest export run that wrote this document; null if none did. */
+            exportedAt: string | null;
+            /** @description The document content differs from what that run wrote. */
+            changedSinceExport: boolean;
         };
         AccountingExportReadinessMetaDto: {
             total: number;
@@ -16086,6 +16175,25 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        LegacyOpenItemClosureCandidateDto: {
+            legal_entity_id: string;
+            legal_entity_name: string;
+            count: number;
+            remaining_amount: string;
+            as_of: string;
+        };
+        LegacyOpenItemClosurePreviewDto: {
+            legal_entities: components["schemas"]["LegacyOpenItemClosureCandidateDto"][];
+        };
+        CloseLegacyOpenItemsDto: {
+            legal_entity_id: string;
+            /** @description Open items shown in the confirmation */
+            expected_count: number;
+            /** @description Sum shown in the confirmation, two decimals */
+            expected_remaining_amount: string;
+            /** @description Snapshot day shown in the confirmation */
+            expected_as_of: string;
         };
         LegacyOpenItemInstalmentDto: {
             due_date: string;
@@ -16128,6 +16236,8 @@ export interface components {
         };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             page: number;
             page_size: number;
             /** @description Items in the filtered snapshot */
@@ -16145,6 +16255,8 @@ export interface components {
         };
         LegacyOpenItemCustomerTotalListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             items: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
             page: number;
             page_size: number;
@@ -16221,11 +16333,20 @@ export interface components {
             reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
             creditNoteNumbers: string[];
         };
+        BankLegacyOpenItemDto: {
+            /** Format: uuid */
+            id: string;
+            docNo: string;
+            customerName: string;
+            remainingAmount: string;
+        };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
             /** @description AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again. */
             recordedTransfers: components["schemas"]["BankRecordedTransferDto"][];
             referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
+            /** @description AUT-2978: open items of the previous system named in the reference; only with legacy_open_item.read. */
+            legacyOpenItems: components["schemas"]["BankLegacyOpenItemDto"][];
         };
         BankReturnSuggestionDto: {
             /** Format: uuid */
@@ -16348,6 +16469,20 @@ export interface components {
             transactionVersion?: number;
             reason: string;
         };
+        FileBankLegacyItemDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description Open item of the previous system to file this credit under; nothing is booked.
+             */
+            legacyDocumentId: string;
+        };
         HandleBankFollowUpDto: {
             /** @description Required accounting note. */
             note: string;
@@ -16412,6 +16547,11 @@ export interface components {
             /** @description Entries booked later than today + 1 day, skipped on import. */
             rejectedFutureCount: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
+            /**
+             * @description Closing balance minus opening balance plus entries; null without both balances.
+             * @example 3900.00
+             */
+            balanceDifference: string | null;
             /** @description Pending entries (PDNG), not imported. */
             skippedPendingCount: number;
             deduplicated: boolean;
@@ -16526,6 +16666,8 @@ export interface components {
             ignored_by: string | null;
             /** @description When the credit was ignored (ISO timestamp). */
             ignored_at: string | null;
+            /** @description AUT-2978: document number when filed under an open item of the previous system. */
+            ignored_legacy_doc_no: string | null;
             /**
              * Format: uuid
              * @description The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.
@@ -16560,6 +16702,17 @@ export interface components {
             booking_from: string | null;
             /** @example 2026-12-05 */
             booking_to: string | null;
+            /** @example 1000.00 */
+            opening_balance: string | null;
+            /** @example 5000.00 */
+            closing_balance: string | null;
+            /**
+             * @description Closing balance minus opening balance plus entries.
+             * @example 3900.00
+             */
+            balance_difference: string | null;
+            /** @description Opening balance minus the previous closing balance when they differ: a statement is missing. */
+            balance_break: string | null;
             createdAt: string;
         };
         ListBankStatementImportsResponseDto: {
@@ -16572,6 +16725,19 @@ export interface components {
             /** @example 2026-12-05 */
             to: string;
         };
+        BankImportBalanceIssueDto: {
+            /** Format: uuid */
+            import_id: string;
+            /**
+             * @description Balances and entries of one statement differ, or it does not continue the previous one.
+             * @enum {string}
+             */
+            kind: "DIFFERENCE" | "MISSING_STATEMENT";
+            booking_from: string | null;
+            booking_to: string | null;
+            /** @example 3900.00 */
+            amount: string;
+        };
         BankImportAccountDto: {
             /** Format: uuid */
             legal_entity_id: string;
@@ -16583,6 +16749,7 @@ export interface components {
              */
             booked_until: string | null;
             gaps: components["schemas"]["BookingPeriodDto"][];
+            balance_issues: components["schemas"]["BankImportBalanceIssueDto"][];
         };
         BankImportAccountsResponseDto: {
             data: components["schemas"]["BankImportAccountDto"][];
@@ -17884,6 +18051,14 @@ export interface components {
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };
+        WorkshopOrderBlockerDto: {
+            /** @enum {string} */
+            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START";
+            /** @description Null while the appointment is still ahead. */
+            since: string | null;
+            count?: number;
+            total?: number;
+        };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopCustomerSummaryDto: {
@@ -18096,6 +18271,8 @@ export interface components {
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
+            /** @description AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders. */
+            blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -24493,6 +24670,19 @@ export interface components {
             control: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
             difference: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
         };
+        ImportOpenItemsComparisonDto: {
+            current_count: number;
+            current_sum: string;
+            current_as_of: string | null;
+            current_sources: string[];
+            incoming_count: number;
+            incoming_sum: string;
+            removed: number;
+            added: number;
+            changed: number;
+            large_drop: boolean;
+            source_changed: boolean;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -24507,6 +24697,7 @@ export interface components {
             custom_field_counts?: {
                 [key: string]: number;
             };
+            open_items_comparison?: components["schemas"]["ImportOpenItemsComparisonDto"];
         };
         ImportWrittenCountsDto: {
             create: number;
@@ -24981,6 +25172,11 @@ export interface components {
              * @example true
              */
             accept_older_snapshot?: boolean;
+            /**
+             * @description Confirm that an open items file replaces the current snapshot although more than half of its items drop out or the source system changes
+             * @example true
+             */
+            accept_snapshot_replacement?: boolean;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {
@@ -25271,6 +25467,28 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreSetSearchHitDto: {
+            id: string;
+            /** @example TS-000042 */
+            number: string;
+            season: components["schemas"]["TyreSeason"];
+            status: components["schemas"]["TyreSetStatus"];
+            vehiclePlate: string | null;
+            locationCode: string | null;
+            binLabel: string | null;
+        };
+        TyreSetSearchResponseDto: {
+            data: components["schemas"]["TyreSetSearchHitDto"][];
+            /** @description More sets match than are listed. */
+            hasMore: boolean;
+        };
+        TyreRackDto: {
+            id: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "customer_storage";
         };
         TyreBinOccupantDto: {
             /** Format: uuid */
@@ -33195,6 +33413,7 @@ export interface operations {
                 dateFrom: string;
                 dateTo: string;
                 documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+                exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
@@ -33217,6 +33436,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
                 };
+            };
+        };
+    };
+    LegacyOpenItemController_closurePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemClosurePreviewDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseLegacyOpenItemsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -33586,6 +33845,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["IgnoreBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_fileLegacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileBankLegacyItemDto"];
             };
         };
         responses: {
@@ -34913,6 +35197,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
+                /** @description AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day. */
+                includeDue?: "true";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
@@ -34943,7 +35229,7 @@ export interface operations {
                 statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
-                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
                 /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
                 workshopDay?: string;
@@ -35005,6 +35291,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
+                /** @description AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day. */
+                includeDue?: "true";
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
                 matchExactNumber?: "true";
                 /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
@@ -35023,7 +35311,7 @@ export interface operations {
                 statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
-                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
                 /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
                 workshopDay?: string;
@@ -45615,6 +45903,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_search: {
+        parameters: {
+            query?: {
+                /** @description Licence plate, rack or bin, or TS number. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetSearchResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_racks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreRackDto"][];
                 };
             };
         };

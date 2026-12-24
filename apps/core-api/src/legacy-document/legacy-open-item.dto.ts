@@ -143,6 +143,10 @@ export class LegacyOpenItemAgingDto {
 
 export class LegacyOpenItemListResponseDto {
   @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty({
+    description: 'No current snapshot because the legacy stock was closed',
+  })
+  closed!: boolean;
   @ApiProperty() page!: number;
   @ApiProperty() page_size!: number;
   @ApiProperty({ description: 'Items in the filtered snapshot' })
@@ -165,6 +169,10 @@ export class LegacyOpenItemCustomerTotalDto {
 
 export class LegacyOpenItemCustomerTotalListResponseDto {
   @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty({
+    description: 'No current snapshot because the legacy stock was closed',
+  })
+  closed!: boolean;
   @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
   items!: LegacyOpenItemCustomerTotalDto[];
   @ApiProperty() page!: number;

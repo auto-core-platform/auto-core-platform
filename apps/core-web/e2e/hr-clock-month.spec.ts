@@ -151,6 +151,19 @@ test('WHEN exporting THEN the CSV has employee, date, times and totals', async (
   await testInfo.attach('hr-clock-month-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
+test('AUT-3011 WHEN a complete day is longer than 12 h THEN the month does not count it as incomplete', async ({ page }, testInfo) => {
+  const errors = collectErrors(page)
+  const flag = { needsReview: true }
+  const long = [event('l1', ANNA.id, 'CLOCK_IN', 10, '06:00', flag), event('l2', ANNA.id, 'CLOCK_OUT', 10, '21:00', flag)]
+  await mockHr(page, { events: long, totals: [total(ANNA.id, 10, 900)] })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+  await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('15:00').first()).toBeVisible()
+  await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
+  expect(errors).toEqual([])
+  await testInfo.attach('hr-clock-month-long-shift-complete-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
 test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV show 2:00 h, 5:30 h and 7:30 h (AUT-2997)', async ({ page }, testInfo) => {
   const errors = collectErrors(page)
   const night = [
@@ -220,6 +233,41 @@ test('WHEN a shift crosses the month change THEN each month shows its own share 
   await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
   await testInfo.attach('hr-clock-month-month-change-second-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   expect(errors).toEqual([])
+})
+
+test.describe('Zeiterfassung month days at 375px (AUT-3017)', () => {
+  test.use({ viewport: { width: 375, height: 800 } })
+
+  test('WHEN an employee with three incomplete days is expanded and a day opened THEN Back returns to the same month', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockHr(page, {
+      events: [event('d1', ANNA.id, 'CLOCK_IN', 10, '08:00')],
+      totals: [
+        total(ANNA.id, 9, 480, 30, [shift(9, '07:30', '16:00', 480, 30)]),
+        ...[10, 11, 12].map((day) => ({ ...total(ANNA.id, day, 0), incomplete: true })),
+      ],
+    })
+    await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+    const region = page.getByRole('region', { name: 'Monatsauswertung' })
+    await region.getByRole('button', { name: 'Anna Leiter' }).click()
+
+    const days = region.getByTestId('month-day')
+    await expect(days).toHaveCount(4)
+    await expect(days.filter({ hasText: 'Unvollständig' })).toHaveCount(3)
+    await expect(days.last()).not.toContainText('Unvollständig')
+    await expectNoPageScroll(page)
+    await testInfo.attach('hr-clock-month-days-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    await days.nth(1).click()
+    await expect(page).toHaveURL(new RegExp(`day=${prevMonth}-11`))
+    await expect(page).toHaveURL(new RegExp(`employee=${ANNA.id}`))
+
+    await page.goBack()
+    await expect(page.getByTestId('month-attendance-label')).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`view=month&month=${prevMonth}`))
+    await expect(days).toHaveCount(4)
+    expect(errors).toEqual([])
+  })
 })
 
 for (const width of [1280, 375]) {

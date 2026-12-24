@@ -413,6 +413,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
     const result = await service.customerTotals({}, { page: 2, pageSize: 1 });
     expect(result).toEqual({
       as_of: '2000-01-31',
+      closed: false,
       items: [
         {
           customer_id: null,
@@ -491,6 +492,7 @@ describe('LegacyOpenItemService.list', () => {
           aggregate: () => Promise.resolve({ _sum: {} }),
           groupBy: () => Promise.resolve([]),
         },
+        migrationRun: { count: () => Promise.resolve(0) },
         customer: {
           findMany: () =>
             Promise.resolve([{ id: 'c1', company_name: 'Taxi Pölzl KG' }]),

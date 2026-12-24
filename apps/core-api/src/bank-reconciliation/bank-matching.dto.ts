@@ -161,6 +161,16 @@ export class UndoBankTransactionDto extends BankTransactionVersionDto {
   allocationId?: string;
 }
 
+export class FileBankLegacyItemDto extends BankTransactionVersionDto {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Open item of the previous system to file this credit under; nothing is booked.',
+  })
+  @IsUUID()
+  legacyDocumentId!: string;
+}
+
 export class ConfirmBankReturnDto extends BankTransactionVersionDto {
   @ApiProperty({
     format: 'uuid',
@@ -293,6 +303,20 @@ export class BankRecordedTransferDto {
   transferDate!: string | null;
 }
 
+export class BankLegacyOpenItemDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  docNo!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  remainingAmount!: string;
+}
+
 export class BankSuggestionsDto {
   @ApiProperty({ type: [BankSuggestionDto] })
   data!: BankSuggestionDto[];
@@ -306,6 +330,13 @@ export class BankSuggestionsDto {
 
   @ApiProperty({ type: [BankReferencedInvoiceDto] })
   referencedInvoices!: BankReferencedInvoiceDto[];
+
+  @ApiProperty({
+    type: [BankLegacyOpenItemDto],
+    description:
+      'AUT-2978: open items of the previous system named in the reference; only with legacy_open_item.read.',
+  })
+  legacyOpenItems!: BankLegacyOpenItemDto[];
 }
 
 class BankAllocationDto {

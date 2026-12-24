@@ -423,6 +423,16 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'LegacyOpenItemController.closurePreview': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemController.close': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
   'LegacyOpenItemController.list': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
@@ -722,6 +732,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileLegacy': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

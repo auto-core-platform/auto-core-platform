@@ -104,6 +104,8 @@
     "notFound": "Customer not found."
   },
   "detail": {
+    "noContactPerson": "No contact person",
+    "addContactPerson": "Add",
     "loading": "Loading customer details...",
     "loadFailed": "Failed to load customer: {{message}}",
     "notFound": "Customer not found.",

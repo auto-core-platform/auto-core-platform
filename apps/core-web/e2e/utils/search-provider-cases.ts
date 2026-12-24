@@ -174,6 +174,7 @@ export const PROVIDER_CASES: Case[] = [
   {
     type: 'legacy_open_item', title: 'RE-A-1001', id: uid(14), href: '/finance/legacy-open-items?search=RE-A-1001', path: '/finance/legacy-open-items', query: 'search=RE-A-1001',
     mocks: [
+      ['/api/finance/legacy-open-items/closure', { legal_entities: [] }],
       [
         '/api/finance/legacy-open-items',
         {

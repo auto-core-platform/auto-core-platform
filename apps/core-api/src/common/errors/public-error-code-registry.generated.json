@@ -1708,6 +1708,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMOUNT_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_APPLY_FAILED": {
       "public": true,
       "params": []
@@ -2064,6 +2068,10 @@
       "params": []
     },
     "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
     },
@@ -2644,6 +2652,14 @@
       "params": []
     },
     "LEGACY_DOCUMENT_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "LEGACY_OPEN_ITEM_CLOSURE_OUTDATED": {
+      "public": true,
+      "params": []
+    },
+    "LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE": {
       "public": true,
       "params": []
     },
