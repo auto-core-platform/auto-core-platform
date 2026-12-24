@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { buildActiveStaff, buildDayStaff } from './clock-staff'
 import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -186,9 +186,10 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
 
 function SelectedDaySummary({ day, employeeId, timezone, t, onAction }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'>; onAction: (target: AttendanceEntryTarget) => void }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
+  const addBreak = useCallback(() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' }), [onAction, employeeId, day])
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} onAddBreak={() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' })} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} onAddBreak={addBreak} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { TFunction } from 'i18next'
 
 import type { AttendanceDaySummary as AttendanceDaySummaryData } from '@/api/hr'
-import { Button } from '@/components/ui/button'
+import { AddBreakButton } from './AddBreakButton'
 import { formatTimeInZone } from '@/lib/format'
 
 const TICK_MS = 30_000
@@ -76,11 +76,7 @@ export function AttendanceDaySummary({ summary, timezone, t, onAddBreak }: Atten
           <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
             {t('clock.summary.breakMissing', { pause: formatDayMinutes(summary.pauseMinutes).replace(' h', '') })}
           </p>
-          {onAddBreak ? (
-            <Button type='button' variant='outline' size='sm' className='min-h-11' data-testid='summary-add-break' onClick={onAddBreak}>
-              {t('clock.summary.addBreak')}
-            </Button>
-          ) : null}
+          {onAddBreak ? <AddBreakButton onAddBreak={onAddBreak} /> : null}
         </div>
       ) : null}
     </div>

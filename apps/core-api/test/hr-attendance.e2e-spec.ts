@@ -1017,7 +1017,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       const day = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
         .toISOString()
         .slice(0, 10);
-      // UTC hours inside one Vienna day: 07:00-16:00 UTC is a 9 h shift.
+      // UTC hours inside one Vienna day: 06:00-15:00 UTC is a 9 h shift.
       const at = (time: string) => `${day}T${time}:00.000Z`;
       await post(ownerAuthToken, '/api/hr/attendance/shift', {
         employeeId,

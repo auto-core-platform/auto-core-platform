@@ -399,11 +399,14 @@ export function usePunchEmployeeClock() {
   })
 }
 
-/** Manager entries written as several events at once; also refetch on failure, the day may have changed. */
+/** Manager entries written as several events at once; a server refusal refetches, the day may have changed. */
 function useAttendanceBatchMutation<TPayload>(path: 'break' | 'shift') {
   const queryClient = useQueryClient()
 
+  // AUT-2999: offline must fail at once; a paused write would be booked later, even after "Abbrechen".
   return useMutation<PunchResponse, HrApiError, TPayload>({
+    networkMode: 'always',
+    retry: false,
     mutationKey: ['hr', `attendance-${path}`],
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/attendance/${path}`, {
@@ -414,7 +417,7 @@ function useAttendanceBatchMutation<TPayload>(path: 'break' | 'shift') {
       return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
-    onError: () => invalidateHrQueries(queryClient),
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
 }
 

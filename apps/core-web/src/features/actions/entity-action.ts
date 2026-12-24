@@ -337,6 +337,7 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveReject: 'hrLeave.reject',
   hrLeaveNoticeDismiss: 'hrLeave.noticeDismiss',
   hrAttendanceConfirmReview: 'hrAttendance.confirmReview',
+  hrAttendanceAddBreak: 'hrAttendance.addBreak',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
