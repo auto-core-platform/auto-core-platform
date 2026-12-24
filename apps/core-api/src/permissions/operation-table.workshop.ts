@@ -917,6 +917,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'TyreStorageController.billStorageFee': op(
+    'tyre.set.check_in',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.checkOut': op(
     'tyre.set.check_out',
     BACK_OFFICE,

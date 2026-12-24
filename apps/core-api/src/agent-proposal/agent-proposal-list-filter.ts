@@ -42,15 +42,28 @@ export function buildOrderSearchWhere(
   ];
 }
 
+/** Whether the payload names one of the orders, under any key the executor reads. */
+export function isProposalOfOrders(
+  payload: Prisma.JsonValue,
+  orderIds: ReadonlySet<string>,
+): boolean {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return false;
+  }
+  return ORDER_ID_PATHS.some((key) => {
+    const value = payload[key];
+    return typeof value === 'string' && orderIds.has(value);
+  });
+}
+
 /**
  * Tenant-independent part of the list filter: status, created range and the
- * text search. `matchedOrderIds` are orders (already tenant/site scoped) whose
- * number, customer or plate matched the search; `subjectMatches` are the
- * customer, vehicle and invoice conditions of `findSubjectSearchWhere`.
+ * search in the proposal's own text. `subjectMatches` are the customer, vehicle
+ * and invoice conditions of `findSubjectSearchWhere`; order matches are added by
+ * the caller.
  */
 export function buildProposalFilterWhere(
   query: QueryAgentProposalsDto,
-  matchedOrderIds: readonly string[],
   subjectMatches: readonly Prisma.AgentProposalWhereInput[] = [],
 ): Prisma.AgentProposalWhereInput {
   const where: Prisma.AgentProposalWhereInput = {};
@@ -77,11 +90,6 @@ export function buildProposalFilterWhere(
       ...TEXT_PATHS.map((path) => ({
         payload_json: { path, string_contains: query.q },
       })),
-      ...matchedOrderIds.flatMap((orderId) =>
-        ORDER_ID_PATHS.map((key) => ({
-          payload_json: { path: [key], equals: orderId },
-        })),
-      ),
       ...subjectMatches,
     ];
   }
