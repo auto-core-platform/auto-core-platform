@@ -286,7 +286,8 @@ test.describe('AUT-4161 Räder des Vorbesitzers', () => {
     const history = page.getByText('Josef Muster → Peter Neu')
     await history.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     await expect(history).toBeVisible()
-    // The toaster slides in past the right edge; measure once it has left.
+    // The toaster slides in past the right edge; measure once it has left. A pointer resting on it keeps it open.
+    await page.mouse.move(0, 0)
     await expect(page.getByText(deInventory.tyreStorage.form.success)).toBeHidden({ timeout: 10_000 })
     await expectNoPageScroll(page)
     expect(errors).toEqual([])
