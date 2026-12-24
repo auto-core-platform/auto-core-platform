@@ -16,6 +16,7 @@ registerGermanUiForTests()
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   fetchCursorPageWithCount: vi.fn(),
+  fetchCursorListCount: vi.fn(),
   scope: { ready: true, quarantined: false, blocking: false, refreshRequired: false, digest: 'digest-a' as string | undefined },
   retryScopeHandshake: vi.fn(),
   widgets: [] as DashboardWidget[],
@@ -33,7 +34,10 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
     : { data: { effectiveCapabilities: mocks.capabilities }, isPending: false }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null, ListSiteScopeNote: () => null }))
 vi.mock('@/api/cursor-list', () => ({ fetchCursorPageWithCount: mocks.fetchCursorPageWithCount }))
+vi.mock('@/api/cursor-list-fetch', () => ({ fetchCursorListCount: mocks.fetchCursorListCount }))
 vi.mock('@/auth/use-scope-context-digest', () => ({
   useScopeContextReady: () => mocks.scope.ready,
   useScopeContextQuarantined: () => mocks.scope.quarantined,
@@ -75,11 +79,11 @@ const VEHICLES = [
   { id: 'v2', make: 'Audi', model: 'A4', plate: 'W-2' },
 ]
 
-function renderGrid() {
+function renderGrid(entry = '/dashboard') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <DashboardWidgetsGrid sourcesByKey={dashboardWidgetSourcesByKey} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -122,6 +126,7 @@ afterEach(() => {
   cleanup()
   mocks.fetchWithAuth.mockReset()
   mocks.fetchCursorPageWithCount.mockReset()
+  mocks.fetchCursorListCount.mockReset()
 })
 
 describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
@@ -402,16 +407,16 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByTestId('widget-partial-empty')).not.toBeInTheDocument()
   })
 
-  it('shows 50+ for a Pickerl search the API request does not carry, although every fetched row matches it', async () => {
+  it('sends the Pickerl search to the API as the list does and shows the server total', async () => {
     const vehicles = Array.from({ length: 50 }, (_, index) => ({ id: `p${index}`, plate: `W-${index}`, make: 'VW', model: 'Golf' }))
     mocks.widgets = [widget('pickerl', '/vehicles/pickerl-due?search=W-', { sourceKey: 'pickerl-due' })]
     respondWithPage(vehicles, 75)
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('50+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
-    expect(requestedUrls()[0]).not.toContain('search=')
+    await waitFor(() => expect(screen.getByText('75')).toBeInTheDocument())
+    expect(requestedUrls()[0]).toContain('search=W-')
+    expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
   it('still trusts the server total for a search the API request carries', async () => {
@@ -425,37 +430,19 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
-  it('says that a grouped widget is calculated from the first 50 of 75 entries', async () => {
-    mocks.widgets = [widget('donut', '/vehicles', { displayType: 'donut', groupByField: 'make' })]
-    respondWithPage(manyVehicles(50), 75)
-
-    renderGrid()
-
-    await waitFor(() => expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75'))
-  })
-
-  it('WHEN a donut is computed from the first 50 of 320 THEN the hint is one short labelled line', async () => {
-    mocks.widgets = [widget('donut', '/vehicles', { displayType: 'donut', groupByField: 'make' })]
+  it.each([
+    ['donut', { displayType: 'donut' as const, groupByField: 'make' }, 'Kein Diagramm: nur 50 von 320 geladen'],
+    ['sum', { displayType: 'metric' as const, metricCalculation: 'sum' as const, metricField: 'year' }, 'Keine Summe: nur 50 von 320 geladen'],
+  ])('WHEN a %s has only the first 50 of 320 rows and no server totals THEN it shows no partial result and says why (AUT-2850)', async (_kind, overrides, message) => {
+    mocks.widgets = [widget('w', '/vehicles', overrides)]
     respondWithPage(manyVehicles(50), 320)
 
     renderGrid()
 
-    const hint = await screen.findByTestId('widget-partial-hint')
-    const text = hint.textContent ?? ''
-    expect(text).toBe('Erste 50 von 320')
-    expect(text.length).toBeLessThanOrEqual(40)
-    expect(text).not.toMatch(/Berechnet aus/)
-    expect(text).toMatch(/50/)
-    expect(text).toMatch(/320/)
-  })
-
-  it('says that a sum is calculated from the fetched rows only', async () => {
-    mocks.widgets = [widget('sum', '/vehicles', { displayType: 'metric', metricCalculation: 'sum', metricField: 'year' })]
-    respondWithPage(manyVehicles(50), 75)
-
-    renderGrid()
-
-    await waitFor(() => expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75'))
+    expect(await screen.findByTestId('widget-partial-withheld')).toHaveTextContent(message)
+    expect(screen.getByRole('link', { name: 'Alle anzeigen' })).toHaveAttribute('href', '/vehicles')
+    expect(document.querySelector('.recharts-responsive-container')).toBeNull()
+    expect(screen.queryByText('101.200')).not.toBeInTheDocument()
   })
 
   it('shows no hint when the whole result fits the page', async () => {
@@ -582,6 +569,22 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('WHEN the dashboard already has the list of a source THEN the picker shows the duplicate hint for it (AUT-2855)', () => {
+    mocks.access = accessWith('customer.read', 'vehicle.read')
+    mocks.widgets = [widget('c1', '/customers', { sourceKey: 'customers', displayType: 'list' })]
+    renderGrid('/dashboard?action=dashboard.addWidget')
+    expect(screen.getAllByText('Dieses Widget ist schon auf dem Dashboard')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Kunden' }).closest('li')?.textContent).toContain('Zum Dashboard')
+  })
+
+  it('WHEN two widgets share a name THEN their remove buttons name the position (AUT-2855)', () => {
+    mocks.access = accessWith('vehicle.read')
+    mocks.widgets = [widget('a', '/vehicles', { name: 'Fuhrpark' }), widget('b', '/vehicles', { name: 'Werkstatt' }), widget('c', '/vehicles', { name: 'Fuhrpark' })]
+    renderGrid()
+    const names = screen.getAllByRole('button', { name: /entfernen$/ }).map((button) => button.getAttribute('aria-label'))
+    expect(names).toEqual(['Widget Fuhrpark (Position 1) entfernen', 'Widget Werkstatt entfernen', 'Widget Fuhrpark (Position 3) entfernen'])
+  })
+
   it('WHEN a role may not read a source THEN the picker does not offer it (role matrix)', () => {
     mocks.access = accessWith('workshop.order.read', 'customer.read')
     renderGrid()
@@ -596,7 +599,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget appends, so the defaults go in in template order.
-    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting'])
     expect(window.localStorage.getItem(MARKER)).toBe('1')
   })
 
@@ -622,7 +625,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     expect(mocks.addWidget).not.toHaveBeenCalled()
   })
 
-  it('WHEN the shipped "Heute geplant" default loads THEN it shows the server total as a number with a translated title', async () => {
+  it('WHEN the shipped "Heute fällig" default loads THEN it shows the server total as a number with a translated title', async () => {
     const today = defaultWidgetsForAccess(accessWith('workshop.order.read', 'workshop.order.update')).find((entry) => entry.templateKey === 'workshopToday')
     expect(today?.displayType).toBe('metric')
     mocks.widgets = [{ ...(today as Omit<DashboardWidget, 'id' | 'createdAt'>), id: 'w1', createdAt: '2026-12-07T00:00:00.000Z' }]
@@ -631,11 +634,12 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
       json: async () => ({ data: [{ id: 'o1', status: 'SCHEDULED' }, { id: 'o2', status: 'IN_PROGRESS' }], meta: { total: 2 } }),
     })
     renderGrid()
-    expect(await screen.findByText('Heute geplant')).toBeInTheDocument()
+    expect(await screen.findByText('Heute fällig')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
     const url = new URL(requestedUrls()[0], 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
-    expect(url.searchParams.get('scheduledFrom')).toMatch(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+    expect(url.searchParams.get('workshopDay')).toBe('today')
+    expect(url.searchParams.get('includeDue')).toBe('true')
   })
 })
 
@@ -651,11 +655,11 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
   function scheduledParams() {
     return requestedUrls().map((url) => {
       const params = new URL(url, 'http://localhost').searchParams
-      return `${params.get('scheduledFrom') ?? ''}|${params.get('scheduledBefore') ?? ''}`
+      return params.get('workshopDay') ?? `${params.get('scheduledFrom') ?? ''}|${params.get('scheduledBefore') ?? ''}`
     })
   }
 
-  it('WHEN the app stays open past Vienna midnight THEN "Heute geplant" and "Überfällig" ask again with the new day', async () => {
+  it('WHEN the app stays open past Vienna midnight THEN "Heute fällig" and "Überfällig" ask again with the new day', async () => {
     // 19.12. 22:30 Vienna (21:30 UTC), still the 19th.
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-19T21:30:00Z') })
     mocks.widgets = [
@@ -664,7 +668,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     ]
     renderGrid()
     await waitFor(() => expect(requestedUrls().length).toBe(2))
-    expect(scheduledParams()).toEqual(expect.arrayContaining(['2026-12-18T23:00:00.000Z|2026-12-19T23:00:00.000Z', '|2026-12-18T23:00:00.000Z']))
+    expect(scheduledParams()).toEqual(expect.arrayContaining(['today', '|2026-12-18T23:00:00.000Z']))
 
     // 20.12. 07:45 Vienna (06:45 UTC): the interval tick finds the new site day.
     await act(async () => {
@@ -672,7 +676,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
       vi.advanceTimersByTime(60_000)
     })
     await waitFor(() => expect(requestedUrls().length).toBe(4))
-    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['2026-12-19T23:00:00.000Z|2026-12-20T23:00:00.000Z', '|2026-12-19T23:00:00.000Z']))
+    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['today', '|2026-12-19T23:00:00.000Z']))
   })
 
   it.each([
@@ -691,6 +695,20 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     })
     await waitFor(() => expect(requestedUrls().length).toBe(2))
     expect(scheduledParams()[1]).toBe('|2026-12-19T23:00:00.000Z')
+  })
+
+  it('WHEN a new day begins THEN "Heute zu kommissionieren" reads again, although its URL stays the same (AUT-2861)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [widget('picking', '/workshop/pick-list?when=today', { sourceKey: 'workshop-pick-list' })]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(1))
+
+    vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(requestedUrls().length).toBe(2))
+    expect(new Set(requestedUrls())).toEqual(new Set(['/api/workshop/pick-list?page=1&pageSize=100&when=today']))
   })
 
   it('WHEN the day stays the same THEN no further request goes out', async () => {
@@ -739,6 +757,53 @@ describe('DashboardWidgetsGrid list rows link to the record (AUT-1255)', () => {
 
     await waitFor(() => expect(screen.getByText('BMW')).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /BMW/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('DashboardWidgetsGrid invoice totals over every match (AUT-2850)', () => {
+  const TOTALS = {
+    count: 45,
+    total_gross: '120000.00',
+    outstanding_amount: '105224.16',
+    groups: [{ status: 'ISSUED', count: 45, total_gross: '120000.00', outstanding_amount: '105224.16' }],
+  }
+  const invoiceSum = (href: string) =>
+    widget('sum', href, { sourceKey: 'invoices', displayType: 'metric', metricCalculation: 'sum', metricField: 'outstanding_amount' })
+
+  it('WHEN more than 25 invoices are overdue THEN the sum is the server total and no rows are read', async () => {
+    mocks.widgets = [invoiceSum('/sales/invoices?filter_status=OVERDUE')]
+    mocks.fetchCursorListCount.mockResolvedValue(TOTALS)
+
+    renderGrid()
+
+    expect(await screen.findByText(/105\.224,16/)).toBeInTheDocument()
+    expect(mocks.fetchCursorListCount.mock.calls[0][0]).toBe('/api/sales/invoices/aggregate?status=OVERDUE')
+    expect(mocks.fetchCursorListCount.mock.calls[0][2]).toEqual({ expectedScopeDigest: 'digest-a' })
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a widget filters invoices on the client THEN the server total is not used and no partial sum is shown', async () => {
+    mocks.widgets = [invoiceSum('/sales/invoices?filter_customer.last_name=Huber')]
+    mocks.fetchCursorPageWithCount.mockResolvedValue({
+      rows: Array.from({ length: 25 }, (_, index) => ({ id: `i${index}`, outstanding_amount: '1.00', customer: { last_name: 'Huber' } })),
+      count: 78,
+    })
+
+    renderGrid()
+
+    expect(await screen.findByTestId('widget-partial-withheld')).toHaveTextContent('Keine Summe: nur 25 von 78 geladen')
+    expect(mocks.fetchCursorListCount).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the totals cannot be loaded THEN the card shows the load error, never a number', async () => {
+    mocks.widgets = [invoiceSum('/sales/invoices')]
+    mocks.fetchCursorListCount.mockRejectedValue(new Error('boom'))
+
+    renderGrid()
+
+    expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
+    expect(screen.queryByText(/€/)).not.toBeInTheDocument()
   })
 })
 
@@ -804,5 +869,35 @@ describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () 
     rerender()
     await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(2))
     expect(mocks.fetchCursorPageWithCount.mock.calls[1][3]).toBe('digest-b')
+  })
+})
+
+describe('DashboardWidgetsGrid day card place (AUT-2851)', () => {
+  /** Stored widgets as the API returns them: no `templateKey`, the name of a role default is its key. */
+  const stored = (names: string[]) => names.map((name, index) => widget(`w${index}`, '/workshop/orders', { name, metricCalculation: 'count' }))
+  const cardOrder = async (names: string[]) => {
+    mocks.widgets = stored(names)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <DashboardWidgetsGrid sourcesByKey={dashboardWidgetSourcesByKey} dayCard={<div data-widget-id="day-card" />} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(container.querySelector('.dashboard-widgets-grid')).not.toBeNull())
+    return [...container.querySelectorAll('.dashboard-widgets-grid > *')].map((card) => card.getAttribute('data-widget-id'))
+  }
+
+  it.each([
+    ['the default order', ['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopWaiting'], ['w0', 'w1', 'w2', 'day-card', 'w3']],
+    [
+      'the earlier six-card order, with overdue last',
+      ['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'],
+      ['w0', 'w1', 'day-card', 'w2', 'w3', 'w4', 'w5'],
+    ],
+    ['no day widgets', ['Vehicles Total'], ['day-card', 'w0']],
+  ])('WHEN the stored widgets have %s THEN the day card takes its place among them', async (_label, names, expected) => {
+    expect(await cardOrder(names)).toEqual(expected)
   })
 })

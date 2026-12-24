@@ -13,6 +13,8 @@ import {
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatCurrency } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
+import { fieldInvalidProps } from "@/components/ui/field-error";
+import { QuantityErrorMessage } from "./QuantityError";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { OtherBrandSuggestion } from "./usePartSuggestions";
 import type { InventoryItem, OnOrderSource, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
@@ -180,6 +182,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
     debouncedSearchQuery,
     newQty,
     setNewQty,
+    qtyError,
     stagedItem,
     showSuggestions,
     setShowSuggestions,
@@ -229,6 +232,9 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
           placeholder={t("purchaseOrders.detail.qtyPlaceholder")}
           className="h-8 text-xs text-right"
           disabled={!stagedItem}
+          inputMode="decimal"
+          aria-label={t("purchaseOrders.detail.qtyPlaceholder")}
+          {...fieldInvalidProps("po-quick-add-qty-error", qtyError)}
         />
         <Button
           type="button"
@@ -241,6 +247,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
           {isAdding ? "..." : t("purchaseOrders.detail.addButton")}
         </Button>
       </div>
+      <QuantityErrorMessage id="po-quick-add-qty-error" error={qtyError} className="text-right" />
       {stagedItem && <AlreadyOrderedHint sources={stagedItem.onOrderSources} />}
     </div>
   );

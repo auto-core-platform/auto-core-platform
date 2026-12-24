@@ -21,14 +21,17 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  AcceptReturnStockTransferDto,
   ApproveStockTransferDto,
   CancelStockTransferDto,
   CreateStockTransferDto,
+  FoundStockTransferDto,
   ReceiveStockTransferDto,
   RejectStockTransferDto,
   StockTransferOpenStepsQueryDto,
   ReturnStockTransferDto,
   ShipStockTransferDto,
+  WriteOffStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import {
   StockTransferHistoryEventDto,
@@ -188,7 +191,7 @@ export class StockTransferController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Return unreceived stock to the source bin (to-site membership or from OWNER/ADMIN)',
+      'Send unreceived stock back; it stays in transit until the source site accepts it (to-site membership or from OWNER/ADMIN)',
   })
   @ApiOkResponse({ type: StockTransferResponseDto })
   returnTransfer(
@@ -196,5 +199,47 @@ export class StockTransferController {
     @Body() dto: ReturnStockTransferDto,
   ) {
     return this.stockTransferService.returnTransfer(id, dto);
+  }
+
+  @Post(':id/found')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Book "not arrived" quantities back to the source bin as found (from-site membership)',
+  })
+  @ApiOkResponse({ type: StockTransferResponseDto })
+  found(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: FoundStockTransferDto,
+  ) {
+    return this.stockTransferService.found(id, dto);
+  }
+
+  @Post(':id/write-off')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Write "not arrived" quantities off as lost (from-site membership and stock.adjust)',
+  })
+  @ApiOkResponse({ type: StockTransferResponseDto })
+  writeOff(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: WriteOffStockTransferDto,
+  ) {
+    return this.stockTransferService.writeOff(id, dto);
+  }
+
+  @Post(':id/accept-return')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Accept returned stock into a bin or the blocked location (from-site membership)',
+  })
+  @ApiOkResponse({ type: StockTransferResponseDto })
+  acceptReturn(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: AcceptReturnStockTransferDto,
+  ) {
+    return this.stockTransferService.acceptReturn(id, dto);
   }
 }

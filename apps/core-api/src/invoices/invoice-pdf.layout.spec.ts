@@ -591,7 +591,8 @@ describe('invoice-pdf.layout', () => {
     it.each([
       [
         'standard layout',
-        (snapshot: InvoiceSnapshot) => buildInvoiceItemsTable(snapshot, escapeHtml),
+        (snapshot: InvoiceSnapshot) =>
+          buildInvoiceItemsTable(snapshot, escapeHtml),
       ],
       [
         'localized layout',
@@ -614,16 +615,19 @@ describe('invoice-pdf.layout', () => {
           return /<table>[\s\S]*?<\/table>/.exec(html)?.[0] ?? '';
         },
       ],
-    ])('shows no VAT rate or USt column on MARGIN_SCHEME lines (%s)', (_name, render) => {
-      const snapshot = createV2Snapshot();
-      snapshot.tax_mode = 'MARGIN_SCHEME';
-      snapshot.items[0].tax_rate = '20.00';
+    ])(
+      'shows no VAT rate or USt column on MARGIN_SCHEME lines (%s)',
+      (_name, render) => {
+        const snapshot = createV2Snapshot();
+        snapshot.tax_mode = 'MARGIN_SCHEME';
+        snapshot.items[0].tax_rate = '20.00';
 
-      const table = render(snapshot);
-      expect(table).toContain('Inspektion inkl. Ölwechsel');
-      expect(table).not.toMatch(/20([.,]00)?\s?%/);
-      expect(table).not.toContain('USt');
-    });
+        const table = render(snapshot);
+        expect(table).toContain('Inspektion inkl. Ölwechsel');
+        expect(table).not.toMatch(/20([.,]00)?\s?%/);
+        expect(table).not.toContain('USt');
+      },
+    );
 
     it('does not add German discount copy to legacy v1 snapshots', () => {
       const snapshot = createSnapshot();
@@ -709,6 +713,8 @@ describe('invoice-pdf.layout', () => {
           date_day: new Date('2026-09-20T00:00:00.000Z'),
           due_date: new Date('2026-10-04T10:00:00.000Z'),
           due_date_manual: false,
+          billing_round: 0,
+          fully_credited_at: null,
           supply_date_from: new Date('2026-09-20T00:00:00.000Z'),
           supply_date_to: new Date('2026-09-20T00:00:00.000Z'),
           currency: 'EUR',
@@ -749,6 +755,7 @@ describe('invoice-pdf.layout', () => {
           shop_supplies_base: 'BOTH' as const,
           shop_supplies_cap_net: null,
           shop_supplies_revenue_group: null,
+          loaner_driver_retention_months: null,
         },
         siteId: 'site-1',
         legalEntityId: 'le-1',
@@ -1063,4 +1070,49 @@ describe('invoice-pdf.layout', () => {
       expect(html).not.toContain('Internal Group');
     });
   });
+
+  // AUT-2954: older documents keep the legacy layout; both must name the two references.
+  it.each([
+    ['legacy', undefined],
+    ['localized', I18N_TRANSLATION_BUNDLE_VERSION],
+  ])(
+    'names credit note and invoice on a reversal document (%s layout)',
+    (_layout, bundleVersion) => {
+      const snapshot: InvoiceSnapshot = {
+        ...createV2Snapshot(),
+        document_kind: 'CREDIT_NOTE',
+        credit_title: 'Storno der Gutschrift',
+        original_document: {
+          id: 'invoice-1',
+          number: 'RE-2026-0042',
+          date: '2026-09-20',
+          reason: 'Irrtum',
+          snapshot_version: 2,
+        },
+        reversed_credit_note: { number: 'GS-2026-0007', date: '2026-09-21' },
+        ...(bundleVersion
+          ? {
+              display_language: 'de' as const,
+              document_locale: 'de' as const,
+              format_locale: 'de-AT' as const,
+              translation_bundle_version: bundleVersion,
+            }
+          : {}),
+      };
+      const ctx = resolveInvoicePdfLayoutContext(snapshot);
+      expect(ctx === null).toBe(!bundleVersion);
+
+      const html = buildInvoiceHtmlDocumentForSnapshot(
+        snapshot,
+        'ST-GS-2026-0001',
+        escapeHtml,
+        createInvoicePdfDateFormatter(snapshot),
+        ctx,
+      );
+
+      expect(html).toContain('Storno der Gutschrift');
+      expect(html).toContain('GS-2026-0007');
+      expect(html).toContain('RE-2026-0042');
+    },
+  );
 });

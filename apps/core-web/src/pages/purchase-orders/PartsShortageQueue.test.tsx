@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -6,21 +6,58 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
+import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import type { PartsShortage } from '@/api/types'
+import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import PartsShortageQueue from './PartsShortageQueue'
+import type { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
 
 registerGermanUiForTests()
 
 const navigateMock = vi.hoisted(() => vi.fn())
+const currentRole = vi.hoisted(() => ({ value: 'ADMIN' as 'ADMIN' | 'TECH' }))
+const createTransfer = vi.hoisted(() => vi.fn())
+const invalidateQueries = vi.hoisted(() => vi.fn())
 vi.mock('@/api/parts-requisitions', async () => {
   const actual = await vi.importActual<typeof import('@/api/parts-requisitions')>('@/api/parts-requisitions')
   return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn(), useReserveShortage: vi.fn() }
 })
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  return { useAccess: () => accessForRole('ADMIN') }
+  return { useAccess: () => accessForRole(currentRole.value) }
 })
+vi.mock('@/api/stock-transfers', async () => ({
+  ...(await vi.importActual<typeof import('@/api/stock-transfers')>('@/api/stock-transfers')),
+  useCreateStockTransfer: () => ({ mutateAsync: createTransfer }),
+}))
+vi.mock('@tanstack/react-query', async () => ({
+  ...(await vi.importActual<typeof import('@tanstack/react-query')>('@tanstack/react-query')),
+  useQueryClient: () => ({ invalidateQueries }),
+}))
+// The dialog has its own tests; here it matters what the queue hands to it and does with the request.
+vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
+  StockTransferCreateDialog: ({ prefill, notice, onCreate, onOpenChange }: Parameters<typeof StockTransferCreateDialog>[0]) => (
+    <div role="dialog">
+      {notice}
+      <pre data-testid="prefill">{JSON.stringify(prefill)}</pre>
+      <button
+        type="button"
+        onClick={() => {
+          onCreate({ draft: { fromSiteId: '', toSiteId: '', lines: [], context: { note: '', neededBy: '', workshopOrderId: '' } }, fromSiteId: 'site-vie', toSiteId: 'site-grz', lines: [{ catalogItemId: 'cat-1', requestedQty: 2 }], workshopOrderId: 'wo-3', fromSiteName: 'Wien', toSiteName: 'Graz' })
+          onOpenChange(false)
+        }}
+      >
+        submit
+      </button>
+    </div>
+  ),
+}))
 vi.mock('@/api/vendors')
+const draftOrders = vi.hoisted(() => ({ value: [] as { id: string; order_number: string; vendor_id: string }[] }))
+vi.mock('@/api/purchase-orders', async () => ({
+  ...(await vi.importActual<typeof import('@/api/purchase-orders')>('@/api/purchase-orders')),
+  usePurchaseOrders: () => ({ data: { data: draftOrders.value } }),
+}))
 vi.mock('react-router-dom', async () => ({
   ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => navigateMock,
@@ -54,6 +91,13 @@ const brakePads: PartsShortage = {
   openOrders: [],
   catalogItemBrandId: 7,
   catalogItemBrandName: 'VW',
+  catalogItemUnit: 'pcs',
+  otherSiteStock: [],
+  openTransfers: [],
+  vendorCosts: [],
+  vendorHistory: [],
+  brandHasVendor: true,
+  suggestedVendorIds: [],
 }
 const freeText: PartsShortage = {
   ...brakePads,
@@ -63,30 +107,48 @@ const freeText: PartsShortage = {
   catalogItemId: null,
 }
 
+type ListedVendor = { id: string; name: string; supportedBrands: { id: number; name: string }[] }
+
+/** Answers like the server: `requiredBrandIds` (all of them), name search and one page (AUT-2782). */
+function mockVendorList(...vendors: ListedVendor[]) {
+  asMock(vendorApi.useVendors).mockImplementation(((params: DataTableQueryParams) => {
+    const required = params.filters.find((filter) => filter.field === 'requiredBrandIds')?.value?.toString().split(',').map(Number) ?? []
+    const rows = vendors
+      .filter((vendor) => required.every((id) => vendor.supportedBrands.some((brand) => brand.id === id)))
+      .filter((vendor) => vendor.name.toLowerCase().includes((params.search ?? '').toLowerCase()))
+    return { data: { data: rows.slice(0, params.pageSize), meta: { total: rows.length } }, isError: false, isPlaceholderData: false }
+  }) as never)
+}
+
+const vw = [{ id: 7, name: 'VW' }]
+const teileNord: ListedVendor = { id: 'v-1', name: 'Teile Nord', supportedBrands: vw }
+const audiOnly: ListedVendor = { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }
+const teileSued: ListedVendor = { id: 'v-3', name: 'Teile Süd', supportedBrands: vw }
+
 describe('PartsShortageQueue', () => {
   let mutate: ReturnType<typeof vi.fn>
   let reserveMutate: ReturnType<typeof vi.fn>
 
   const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
-    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, ...value })
+    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, isLoadingError: Boolean(value.error) && !value.data, ...value })
 
-  const renderPage = () =>
+  /** The per-make view (AUT-1575); the vendor view has its own block below. */
+  const renderPage = (entry = '/?view=make') =>
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <PartsShortageQueue />
       </MemoryRouter>,
     )
 
   beforeEach(() => {
     vi.clearAllMocks()
+    currentRole.value = 'ADMIN'
+    draftOrders.value = []
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     reserveMutate = vi.fn()
     asMock(requisitionApi.useReserveShortage).mockReturnValue({ mutate: reserveMutate, isPending: false })
-    asMock(vendorApi.useVendors).mockReturnValue({
-      isSuccess: true,
-      data: { data: [{ id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] }, { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }] },
-    })
+    mockVendorList(teileNord, audiOnly, teileSued)
   })
   afterEach(cleanup)
 
@@ -110,11 +172,10 @@ describe('PartsShortageQueue', () => {
       catalogItemBrandId: 7,
       catalogItemBrandName: 'Volkswagen',
     }
-    const setVendors = (...vendors: unknown[]) =>
-      asMock(vendorApi.useVendors).mockReturnValue({ isSuccess: true, data: { data: vendors } })
-
-    it('offers the Bosch vendor, not the vehicle-make vendor, for a Bosch part on a Skoda, and orders for the make sheet', async () => {
-      setVendors(skodaVendor, boschVendor)
+    const bosch2 = { id: 'v-bosch2', name: 'Bosch Zentrale', supportedBrands: [{ id: 5, name: 'Bosch' }] }
+    const all2 = { ...allVendor, id: 'v-all2', name: 'Alle Teile' }
+    it('offers the Bosch vendor, not the vehicle-make vendor, for a Bosch part on a Skoda, and orders from it', async () => {
+      mockVendorList(skodaVendor, boschVendor, bosch2)
       setShortages({ data: [skodaBosch] })
       renderPage()
       fireEvent.click(screen.getByRole('combobox'))
@@ -122,13 +183,13 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(await screen.findByRole('option', { name: 'Bosch Dienst' }))
       fireEvent.click(screen.getByRole('button', { name: text.order }))
       expect(mutate).toHaveBeenCalledWith(
-        expect.objectContaining({ vehicleMakeBrandId: 11, vendorId: 'v-bosch' }),
+        expect.objectContaining({ vendorId: 'v-bosch' }),
         expect.any(Object),
       )
     })
 
     it('offers only vendors that carry every selected part', async () => {
-      setVendors(boschVendor, allVendor)
+      mockVendorList(boschVendor, allVendor, all2)
       setShortages({ data: [skodaBosch, skodaVw] })
       renderPage()
       fireEvent.click(screen.getByRole('combobox'))
@@ -137,8 +198,8 @@ describe('PartsShortageQueue', () => {
     })
 
     it('names the parts no vendor carries, and offers a vendor again once the selection is split', () => {
-      setVendors(boschVendor, skodaVendor)
-      setShortages({ data: [skodaBosch, skodaVw] })
+      mockVendorList(boschVendor, bosch2, skodaVendor)
+      setShortages({ data: [skodaBosch, { ...skodaVw, brandHasVendor: false }] })
       renderPage()
       expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent('SP-1029-VOL (Volkswagen)')
       expect(screen.getByTestId('no-vendor-hint')).not.toHaveTextContent('BP-1020-BOS')
@@ -149,7 +210,7 @@ describe('PartsShortageQueue', () => {
     })
 
     it('names every branded part when each has a vendor but none carries all', () => {
-      setVendors(boschVendor, { id: 'v-vw', name: 'VW Dienst', supportedBrands: [{ id: 7, name: 'VW' }] })
+      mockVendorList(boschVendor, { id: 'v-vw', name: 'VW Dienst', supportedBrands: [{ id: 7, name: 'VW' }] })
       setShortages({ data: [skodaBosch, skodaVw] })
       renderPage()
       const hint = screen.getByTestId('no-vendor-hint')
@@ -165,6 +226,49 @@ describe('PartsShortageQueue', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: 'abc' } })
     expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+  })
+
+  describe('unit cost limits at the field (AUT-2785)', () => {
+    const second: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-7', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }
+    const field = (itemNo: string) => screen.getByRole('textbox', { name: `Stückkosten ${itemNo}` })
+    const chooseVendor = async () => {
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    }
+
+    it.each(['', 'abc', '-3', '12,345', '100000', '99999999999'])('marks only the field holding %j and blocks the order without a call', async (value) => {
+      setShortages({ data: [brakePads, second] })
+      renderPage()
+      await chooseVendor()
+      fireEvent.change(field('AF-1030-AUD'), { target: { value } })
+      expect(field('AF-1030-AUD')).toHaveAttribute('aria-invalid', 'true')
+      expect(field('AF-1030-AUD')).toHaveAccessibleDescription(text.unitCostError)
+      expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
+      const order = screen.getByRole('button', { name: text.order })
+      expect(order).toBeDisabled()
+      fireEvent.click(order)
+      expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it.each([['0', 0], ['99.999,99', 99999.99]])('accepts %j', async (value, unitCost) => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      await chooseVendor()
+      fireEvent.change(field('BP-1'), { target: { value } })
+      expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
+      expect(screen.queryByTestId('field-error')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ shortage: brakePads, unitCost }] }), expect.any(Object))
+    })
+
+    it('does not mark the field of a line that is not selected for ordering', () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.change(field('BP-1'), { target: { value: 'abc' } })
+      fireEvent.click(screen.getByRole('checkbox'))
+      expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
+      expect(field('BP-1')).toHaveAttribute('aria-required', 'false')
+    })
   })
 
   it('says "Lieferant wählen" under the disabled order button, and drops the line once a vendor is chosen', async () => {
@@ -213,7 +317,7 @@ describe('PartsShortageQueue', () => {
       expect(screen.getByRole('option', { name: 'Audi only' })).toBeInTheDocument()
     })
 
-    it('orders without a brand id, keeping the link to the workshop order', async () => {
+    it('orders the line, keeping the link to the workshop order', async () => {
       setShortages({ data: [renault] })
       renderPage()
       expect(screen.getByRole('link', { name: 'WO-2026-0003' })).toBeInTheDocument()
@@ -221,7 +325,7 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
       fireEvent.click(screen.getByRole('button', { name: text.order }))
       expect(mutate).toHaveBeenCalledWith(
-        expect.objectContaining({ vehicleMakeBrandId: null, vendorId: 'v-1' }),
+        expect.objectContaining({ vendorId: 'v-1' }),
         expect.anything(),
       )
     })
@@ -241,9 +345,108 @@ describe('PartsShortageQueue', () => {
 
   it('does not claim a missing vendor while the vendors are still loading', () => {
     setShortages({ data: [brakePads] })
-    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isSuccess: false })
+    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isError: false })
     renderPage()
     expect(screen.queryByText(text.noVendors)).not.toBeInTheDocument()
+  })
+
+  describe('vendor preselection and price (AUT-2782)', () => {
+    const price = () => screen.getByLabelText(deFinance.columns.unitCost)
+    const picker = () => screen.getByRole('combobox', { name: deFinance.columns.vendor })
+    const used = (vendor: ListedVendor, lastOrderedAt: string) => ({ vendorId: vendor.id, vendorName: vendor.name, brandIds: vendor.supportedBrands.map((brand) => brand.id), lastOrderedAt })
+    const known: PartsShortage = {
+      ...brakePads,
+      vendorCosts: [{ vendorId: 'v-1', unitCost: '39.9' }, { vendorId: 'v-3', unitCost: '37.5' }],
+      vendorHistory: [used(audiOnly, '2030-03-03T00:00:00.000Z'), used(teileSued, '2030-03-02T00:00:00.000Z'), used(teileNord, '2030-03-01T00:00:00.000Z')],
+    }
+    const pick = async (name: string) => {
+      fireEvent.click(picker())
+      fireEvent.click(await screen.findByRole('option', { name }))
+    }
+
+    it('preselects the only fitting vendor, so one click orders with the article price', () => {
+      mockVendorList(teileNord, audiOnly)
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(picker()).toHaveTextContent('Teile Nord')
+      expect(price()).toHaveValue('42.50')
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1' }), expect.anything())
+    })
+
+    it('preselects the fitting vendor last used for the part and suggests that vendor’s last price', () => {
+      setShortages({ data: [known] })
+      renderPage()
+      expect(picker()).toHaveTextContent('Teile Süd')
+      expect(price()).toHaveValue('37.5')
+      expect(screen.getByRole('button', { name: text.order })).toBeEnabled()
+    })
+
+    it('follows the vendor with the suggested price, falls back to the article price and keeps a typed price', async () => {
+      mockVendorList(teileNord, teileSued, { id: 'v-4', name: 'Teile West', supportedBrands: vw })
+      setShortages({ data: [known] })
+      renderPage()
+      await pick('Teile Nord')
+      expect(price()).toHaveValue('39.9')
+      await pick('Teile West')
+      expect(price()).toHaveValue('42.50')
+      fireEvent.change(price(), { target: { value: '41' } })
+      await pick('Teile Süd')
+      expect(price()).toHaveValue('41')
+    })
+
+    it('finds the 101st vendor by searching on the server', async () => {
+      const many = Array.from({ length: 101 }, (_, index) => ({ id: `v-${index}`, name: `Lieferant ${String(index + 1).padStart(3, '0')}`, supportedBrands: vw }))
+      mockVendorList(...many)
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.click(picker())
+      expect(screen.queryByRole('option', { name: 'Lieferant 101' })).not.toBeInTheDocument()
+      fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'Lieferant 101' } })
+      fireEvent.click(await screen.findByRole('option', { name: 'Lieferant 101' }))
+      expect(picker()).toHaveTextContent('Lieferant 101')
+      expect(asMock(vendorApi.useVendors)).toHaveBeenCalledWith(expect.objectContaining({ search: 'Lieferant 101' }))
+    })
+
+    it('says so when the search matches nothing', async () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.click(picker())
+      fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'xyz' } })
+      expect(await screen.findByText(text.vendorNoMatch)).toBeInTheDocument()
+    })
+
+    it('says in the list that a search failed', async () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.click(picker())
+      asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isError: true })
+      fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'Teile' } })
+      expect(await screen.findByText(text.vendorLoadFailed)).toBeInTheDocument()
+    })
+
+    it('keeps the picker when a later refresh of the loaded list fails', () => {
+      asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [teileNord, teileSued], meta: { total: 2 } }, isError: true })
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(picker()).toBeInTheDocument()
+      expect(screen.queryByText(text.vendorLoadFailed)).not.toBeInTheDocument()
+    })
+
+    it('says so when there is no vendor at all', () => {
+      mockVendorList()
+      setShortages({ data: [{ ...brakePads, catalogItemBrandId: null }] })
+      renderPage()
+      expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent(text.noVendors)
+      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+    })
+
+    it('says so when the vendors cannot be loaded', () => {
+      asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isError: true })
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(screen.getByText(text.vendorLoadFailed)).toBeInTheDocument()
+    })
   })
 
   it('keeps the row, vendor and price after a rejected order so both can be changed (AUT-2758)', async () => {
@@ -252,18 +455,44 @@ describe('PartsShortageQueue', () => {
     renderPage()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '99999999999' } })
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '99999' } })
     fireEvent.click(screen.getByRole('button', { name: text.order }))
     expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
     expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
-    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('99999999999')
+    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('99999')
 
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: text.order }))
     expect(mutate).toHaveBeenLastCalledWith(
-      { vehicleMakeBrandId: 7, vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 45 }] },
+      { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 45 }] },
       expect.any(Object),
     )
+  })
+
+  it('keeps the rows, the vendor and the edited cost when a re-read fails (AUT-2783)', async () => {
+    setShortages({ data: [brakePads] })
+    const view = renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
+
+    setShortages({ data: [brakePads], error: new Error('502') })
+    view.rerender(
+      <MemoryRouter>
+        <PartsShortageQueue />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument()
+    expect(screen.getByTestId('shortage-row')).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveTextContent('Teile Nord')
+    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('45')
+  })
+
+  it('shows the load error when nothing is loaded', () => {
+    setShortages({ error: new Error('502') })
+    renderPage()
+    expect(screen.getByText(text.loadFailed)).toBeInTheDocument()
   })
 
   describe('free stock and open orders (AUT-2763)', () => {
@@ -359,6 +588,223 @@ describe('PartsShortageQueue', () => {
       setShortages({ data: [freeText] })
       renderPage()
       expect(screen.queryByTestId('shortage-stock')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('other sites and open transfers (AUT-3545)', () => {
+    const inWien: PartsShortage = {
+      ...brakePads,
+      shortageQuantity: '2.000',
+      scheduledStartAt: null,
+      otherSiteStock: [{ siteId: 'site-vie', siteName: 'Wien', freeQuantity: '5' }],
+    }
+    const onTheWay: PartsShortage = {
+      ...inWien,
+      openTransfers: [{ transferId: 'tr-18', transferNumber: 'TR-2026-0018', fromSiteName: 'Wien', status: 'SHIPPED', quantity: '2' }],
+    }
+    const transferButton = () => screen.getByRole('button', { name: /BP-1.*aus Wien umlagern/ })
+
+    it('shows the free stock of the other site and opens the prefilled request in one click', () => {
+      setShortages({ data: [inWien] })
+      renderPage()
+      expect(screen.getByTestId('shortage-other-site')).toHaveTextContent('Wien: 5 frei')
+      fireEvent.click(transferButton())
+      expect(JSON.parse(screen.getByTestId('prefill').textContent ?? '')).toEqual({
+        fromSiteId: 'site-vie',
+        part: { id: 'cat-1', sku: 'BP-1', name: 'Bremsbeläge vorne', unit: 'pcs' },
+        quantity: '2',
+        context: { note: '', neededBy: '', workshopOrderId: 'wo-3' },
+        workshopOrder: { id: 'wo-3', number: 'WO-2026-0003' },
+      })
+      expect(screen.queryByTestId('transfer-already-open')).not.toBeInTheDocument()
+    })
+
+    it('counts the open transfer as expected, links it and no longer preselects the line for ordering', () => {
+      setShortages({ data: [onTheWay] })
+      renderPage()
+      expect(screen.getByTestId('shortage-transfer')).toHaveTextContent('2 unterwegs aus Wien · TR-2026-0018')
+      expect(screen.getByRole('link', { name: 'TR-2026-0018' })).toHaveAttribute('href', '/stock-transfers/tr-18')
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+    })
+
+    const refetch = (view: ReturnType<typeof renderPage>, data: PartsShortage[]) => {
+      setShortages({ data })
+      view.rerender(
+        <MemoryRouter>
+          <PartsShortageQueue />
+        </MemoryRouter>,
+      )
+    }
+
+    it('keeps a line the user unticked unticked when the refetch brings a covering transfer', () => {
+      setShortages({ data: [inWien] })
+      const view = renderPage()
+      fireEvent.click(screen.getByRole('checkbox'))
+      refetch(view, [onTheWay])
+      expect(screen.getByTestId('shortage-transfer')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox')).not.toBeChecked()
+    })
+
+    it('keeps a covered line the user ticked ticked when its transfer disappears and comes back', () => {
+      setShortages({ data: [onTheWay] })
+      const view = renderPage()
+      fireEvent.click(screen.getByRole('checkbox'))
+      refetch(view, [inWien])
+      expect(screen.getByRole('checkbox')).toBeChecked()
+      refetch(view, [onTheWay])
+      expect(screen.getByRole('checkbox')).toBeChecked()
+    })
+
+    it('hints at the open transfer when the same part is requested a second time', () => {
+      setShortages({ data: [onTheWay] })
+      renderPage()
+      fireEvent.click(transferButton())
+      const hint = screen.getByTestId('transfer-already-open')
+      expect(hint).toHaveTextContent(text.transferAlreadyOpen)
+      expect(hint).toHaveTextContent('TR-2026-0018')
+    })
+
+    it('shows neither stock of other sites nor transfers when there are none', () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(screen.queryByTestId('shortage-other-site')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('shortage-transfer')).not.toBeInTheDocument()
+    })
+
+    it('sends the request with the workshop order, stays on the queue and reloads it', async () => {
+      createTransfer.mockResolvedValue({ transferNumber: 'TR-2026-0031' })
+      setShortages({ data: [inWien] })
+      renderPage()
+      fireEvent.click(transferButton())
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith('Umlagerung TR-2026-0031 angefordert'))
+      expect(createTransfer).toHaveBeenCalledWith(expect.objectContaining({ fromSiteId: 'site-vie', toSiteId: 'site-grz', workshopOrderId: 'wo-3' }))
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['parts-requisitions', 'shortages'] })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(navigateMock).not.toHaveBeenCalled()
+    })
+
+    it('reports a refused request with the transfer error message', async () => {
+      createTransfer.mockRejectedValue(new Error('x'))
+      setShortages({ data: [inWien] })
+      renderPage()
+      fireEvent.click(transferButton())
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.transferFailed))
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('offers no transfer button to a mechanic profile', () => {
+      currentRole.value = 'TECH'
+      setShortages({ data: [inWien] })
+      renderPage()
+      expect(screen.getByTestId('shortage-other-site')).toHaveTextContent('Wien: 5 frei')
+      expect(screen.queryByRole('button', { name: /umlagern/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('by vendor (AUT-2781)', () => {
+    const audiLine: PartsShortage = {
+      ...brakePads,
+      workshopTaskLineItemId: 'line-audi',
+      workshopOrderId: 'wo-4',
+      workshopOrderNumber: 'WO-2026-0004',
+      vehicleMake: 'Audi',
+      vehicleMakeBrandId: 9,
+      plate: 'W-9000A',
+    }
+
+    it('is the default and orders the lines of two makes in one request', () => {
+      setShortages({ data: [brakePads, audiLine] })
+      renderPage('/')
+      expect(screen.getByRole('radio', { name: text.byVendor })).toBeChecked()
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(1)
+      expect(screen.getByRole('heading', { name: 'Teile Nord' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledTimes(1)
+      expect(mutate).toHaveBeenCalledWith(
+        { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 42.5 }, { shortage: audiLine, unitCost: 42.5 }] },
+        expect.any(Object),
+      )
+    })
+
+    it('switches to one card per make and back', () => {
+      setShortages({ data: [brakePads, audiLine] })
+      renderPage('/')
+      fireEvent.click(screen.getByRole('radio', { name: text.byMake }))
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(2)
+      fireEvent.click(screen.getByRole('radio', { name: text.byVendor }))
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(1)
+    })
+
+    it('offers the open draft of the vendor and appends to it', async () => {
+      draftOrders.value = [
+        { id: 'po-7', order_number: 'PO-2026-0007', vendor_id: 'v-1' },
+        { id: 'po-8', order_number: 'PO-2026-0008', vendor_id: 'v-2' },
+      ]
+      mutate.mockImplementationOnce((_vars, options) => options.onSuccess({ id: 'po-7', order_number: 'PO-2026-0007' }))
+      setShortages({ data: [brakePads] })
+      renderPage('/')
+      fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
+      expect(screen.queryByRole('option', { name: /PO-2026-0008/ })).not.toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
+      fireEvent.click(screen.getByRole('button', { name: text.appendDraft }))
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
+      expect(toast.success).toHaveBeenCalledWith('Bestellung PO-2026-0007 ergänzt')
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-orders/po-7')
+    })
+
+    it('offers the order of a ready card in Cmd+K and appends to the chosen draft (ADR-0036)', async () => {
+      draftOrders.value = [{ id: 'po-7', order_number: 'PO-2026-0007', vendor_id: 'v-1' }]
+      setShortages({ data: [{ ...brakePads, suggestedVendorIds: ['v-1'] }, freeText] })
+      renderPage('/')
+      const orderChildren = () => getSelectionPaletteSection()?.items.find((entry) => entry.id === 'partsShortage.order')?.children ?? []
+      // The card without a vendor is not ready, so only one order is offered.
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.order}: Teile Nord`])
+
+      fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
+      fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.appendDraft}: Teile Nord`])
+      act(() => orderChildren()[0]!.onSelect?.())
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
+    })
+
+    it('offers no draft choice without an open draft of that vendor', () => {
+      draftOrders.value = [{ id: 'po-8', order_number: 'PO-2026-0008', vendor_id: 'v-2' }]
+      setShortages({ data: [brakePads] })
+      renderPage('/')
+      expect(screen.queryByRole('combobox', { name: text.draftLabel })).not.toBeInTheDocument()
+    })
+
+    it('moves the selected lines to the chosen vendor, so both cards can become one', async () => {
+      asMock(vendorApi.useVendors).mockReturnValue({
+        isSuccess: true,
+        data: { data: [{ id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] }, { id: 'v-3', name: 'Teile Süd', supportedBrands: [{ id: 7, name: 'VW' }] }] },
+      })
+      setShortages({ data: [{ ...brakePads, suggestedVendorIds: ['v-1'] }, { ...audiLine, suggestedVendorIds: ['v-3'] }] })
+      renderPage('/')
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(2)
+      fireEvent.click(screen.getAllByRole('combobox', { name: deFinance.columns.vendor })[1]!)
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(1)
+      expect(screen.getAllByTestId('shortage-row')).toHaveLength(2)
+    })
+
+    it('lists lines without a proposal in their own card with a reason', () => {
+      setShortages({ data: [freeText] })
+      renderPage('/')
+      expect(screen.getByRole('heading', { name: text.noVendorGroup })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.vendor)
+    })
+
+    it('keeps the card and names the error when appending is refused', () => {
+      mutate.mockImplementationOnce((_vars, options) => options.onError(new Error('x')))
+      setShortages({ data: [brakePads] })
+      renderPage('/')
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
+      expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
     })
   })
 })

@@ -1,5 +1,6 @@
 import type { BoardOrder } from '@/api/workshop'
-import { getBoardScheduleDelay } from './workshop-board-schedule'
+import { isWaitingOnParts } from './workshop-board-model'
+import { isBoardOrderOverdue } from './workshop-board-schedule'
 
 export type WorkshopBoardFilters = {
   query: string
@@ -16,13 +17,18 @@ export function normalizeBoardSearchText(value: string | null | undefined): stri
     .replace(/[^a-z0-9]+/g, '')
 }
 
-function customerSearchTexts(order: BoardOrder): string[] {
+/** The fields the board search reads: open cards and "ready for pickup" cards share them. */
+type SearchableBoardOrder = Pick<BoardOrder, 'orderNumber' | 'customer'> & {
+  vehicle: Pick<BoardOrder['vehicle'], 'plate'>
+}
+
+function customerSearchTexts(order: SearchableBoardOrder): string[] {
   const customer = order.customer
   if (!customer) return []
   return [customer.companyName ?? '', `${customer.firstName} ${customer.lastName}`]
 }
 
-function matchesQuery(order: BoardOrder, query: string): boolean {
+export function matchesBoardQuery(order: SearchableBoardOrder, query: string): boolean {
   const needle = normalizeBoardSearchText(query)
   if (!needle) return true
   return [order.vehicle.plate, order.orderNumber, ...customerSearchTexts(order)].some((text) =>
@@ -43,11 +49,24 @@ export function findMatchingBoardOrderIds(
   if (!isBoardFilterActive(filters)) return null
   return new Set(
     orders
-      .filter((order) => matchesQuery(order, filters.query))
-      .filter((order) => !filters.partsWaiting || order.partsStatus === 'WAITING')
-      .filter((order) => !filters.overdue || getBoardScheduleDelay(order, nowMs)?.kind === 'overdue')
+      .filter((order) => matchesBoardQuery(order, filters.query))
+      .filter((order) => !filters.partsWaiting || isWaitingOnParts(order))
+      .filter((order) => !filters.overdue || isBoardOrderOverdue(order, nowMs))
       .map((order) => order.id),
   )
+}
+
+/**
+ * "Ready for pickup" orders under the active filters. They are done and carry no parts state, so "parts waiting" and
+ * "overdue" never match them.
+ */
+export function filterCompletedBoardOrders<T extends SearchableBoardOrder>(
+  orders: T[],
+  filters: WorkshopBoardFilters,
+): T[] {
+  if (!isBoardFilterActive(filters)) return orders
+  if (filters.partsWaiting || filters.overdue) return []
+  return orders.filter((order) => matchesBoardQuery(order, filters.query))
 }
 
 /** Card state for the board search: `undefined` = no filter active (nothing highlighted or dimmed). */

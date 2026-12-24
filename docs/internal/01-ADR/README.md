@@ -4,6 +4,8 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 
 **Numbering note (2026-08-18):** The workshop planner kanban board was originally titled ADR-0013, colliding with row-level multi-tenancy. It is now **ADR-0018**. **ADR-0013** is only [Row-Level Multi-Tenancy](2026-04-15-row-level-multi-tenancy.md).
 
+**Numbering note (2026-12-21):** Three ADRs from 2026-12-14 were all titled ADR-0048. **ADR-0048** stays the audit hash chain (cited by code and ADR-0049). *SALES Issues Invoices but Does Not Record Payments* is now **ADR-0050**; *Invoice Number Series and Fiscal Lock Date per Legal Entity* is now **ADR-0051**.
+
 **Status column:** *Accepted* here means the ADR is merged repository documentation, not deployed behavior, implementation authorization or explicit owner acceptance of every concrete mechanism, risk limit or still-open item in the ADR body (those are recorded per ADR).
 
 | Number   | Title                                                                  | Status   | Date                            | File                                                                                                               |
@@ -55,7 +57,13 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0045 | Pure Date Values (Document Dates) Are Calendar Days, Never Instants    | Accepted | 2026-12-13                      | [2026-12-13-pure-date-values.md](2026-12-13-pure-date-values.md)                                                   |
 | ADR-0046 | Workshop Board Columns Stay Without CSS Containment                    | Accepted | 2026-12-13                      | [2026-12-13-workshop-board-column-containment-no-ship.md](2026-12-13-workshop-board-column-containment-no-ship.md) |
 | ADR-0047 | Credit-Note Writes Are Open to ACCOUNTING | Accepted | 2026-12-14 | [2026-12-14-credit-note-write-roles.md](2026-12-14-credit-note-write-roles.md) |
-| ADR-0048 | SALES Issues Invoices but Does Not Record Payments | Accepted | 2026-12-14 | [2026-12-14-sales-no-settlement-record.md](2026-12-14-sales-no-settlement-record.md) |
+| ADR-0048 | Audit Log Is Append-Only and Hash-Chained | Proposed | 2026-12-14 | [2026-12-14-audit-log-append-only-hash-chain.md](2026-12-14-audit-log-append-only-hash-chain.md) |
 | ADR-0049 | Electronic Signatures via autosign for Estimates and Privacy Declarations | Proposed | 2026-12-18 | [2026-12-18-autosign-e-signature-integration.md](2026-12-18-autosign-e-signature-integration.md) |
+| ADR-0050 | SALES Issues Invoices but Does Not Record Payments | Accepted | 2026-12-14 | [2026-12-14-sales-no-settlement-record.md](2026-12-14-sales-no-settlement-record.md) |
+| ADR-0051 | Invoice Number Series and Fiscal Lock Date per Legal Entity | Accepted | 2026-12-14 | [2026-12-14-invoice-series-per-legal-entity.md](2026-12-14-invoice-series-per-legal-entity.md) |
+| ADR-0052 | Controlling Dimensions Are Frozen Codes in the Accounting Snapshot | Accepted | 2026-12-21 | [2026-12-21-controlling-dimensions.md](2026-12-21-controlling-dimensions.md) |
+| ADR-0053 | Extension Architecture | Proposed | 2026-12-22 | [2026-12-22-extension-architecture.md](2026-12-22-extension-architecture.md) |
+| ADR-0054 | Structured E-Invoicing (EN 16931) | Proposed | 2026-12-22 | [2026-12-22-structured-e-invoicing.md](2026-12-22-structured-e-invoicing.md) |
+| ADR-0055 | Unified Typst PDF Rendering Pipeline | Accepted | 2026-12-22 | [2026-12-22-unified-typst-pdf-pipeline.md](2026-12-22-unified-typst-pdf-pipeline.md) |
 
-Next free number: **ADR-0050**.
+Next free number: **ADR-0056**.

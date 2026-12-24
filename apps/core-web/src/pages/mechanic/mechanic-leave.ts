@@ -1,8 +1,8 @@
 import type { LeaveRequest } from '@/api/hr'
 
-/** A mechanic may cancel an own booking that is still booked and has not started yet (same rule as self-service). */
+/** A mechanic may cancel an own booking or open request that has not started yet (same rule as self-service). */
 export function canCancelOwnLeave(booking: Pick<LeaveRequest, 'status' | 'startOn'>, today: string): boolean {
-  return booking.status === 'BOOKED' && booking.startOn >= today
+  return (booking.status === 'BOOKED' || booking.status === 'REQUESTED') && booking.startOn >= today
 }
 
 /** Bookings of several leave years in one list, each booking once. */

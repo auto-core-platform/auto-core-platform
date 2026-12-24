@@ -138,6 +138,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inventory_valuations',
     clean: (p) => p.inventoryValuation.deleteMany(),
   },
+  {
+    table: 'credit_note_requests',
+    clean: (p) => p.creditNoteRequest.deleteMany(),
+  },
   { table: 'credit_note_items', clean: (p) => p.creditNoteItem.deleteMany() },
   { table: 'invoice_items', clean: (p) => p.invoiceItem.deleteMany() },
   { table: 'credit_notes', clean: (p) => p.creditNote.deleteMany() },
@@ -188,6 +192,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.customerContactPoint.deleteMany(),
   },
   {
+    table: 'loaner_driver_records',
+    clean: (p) => p.loanerDriverRecord.deleteMany(),
+  },
+  {
     table: 'loaner_vehicle_damages',
     clean: (p) => p.loanerVehicleDamage.deleteMany(),
   },
@@ -201,6 +209,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       p.agentPolicyRule.deleteMany({ where: { tenant_id: { not: null } } }),
   },
   { table: 'agent_proposals', clean: (p) => p.agentProposal.deleteMany() },
+  {
+    table: 'attendance_correction_requests',
+    clean: (p) => p.attendanceCorrectionRequest.deleteMany(),
+  },
   { table: 'attendance_events', clean: (p) => p.attendanceEvent.deleteMany() },
   {
     table: 'audit_integrity_checks',
@@ -244,6 +256,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.employeeWorkScheduleDay.deleteMany(),
   },
   {
+    table: 'employee_productivity',
+    clean: (p) => p.employeeProductivity.deleteMany(),
+  },
+  {
     table: 'employee_work_schedules',
     clean: (p) => p.employeeWorkSchedule.deleteMany(),
   },
@@ -252,7 +268,15 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.externalIdMapping.deleteMany(),
   },
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
+  {
+    table: 'invoice_write_offs',
+    clean: (p) => p.invoiceWriteOff.deleteMany(),
+  },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
+  {
+    table: 'bank_legacy_filings',
+    clean: (p) => p.bankLegacyFiling.deleteMany(),
+  },
   {
     table: 'bank_export_batches',
     clean: (p) => p.bankExportBatch.deleteMany(),
@@ -282,6 +306,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       });
       await p.invoice.deleteMany();
     },
+  },
+  {
+    table: 'vendor_bank_confirmations',
+    clean: (p) => p.vendorBankConfirmation.deleteMany(),
   },
   { table: 'vendor_articles', clean: (p) => p.vendorArticle.deleteMany() },
   {
@@ -337,6 +365,11 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'invoice_sequences', clean: (p) => p.invoiceSequence.deleteMany() },
   { table: 'labor_entries', clean: (p) => p.laborEntry.deleteMany() },
+  {
+    table: 'supervision_triage_acks',
+    clean: (p) => p.supervisionTriageAck.deleteMany(),
+  },
+  { table: 'leave_notices', clean: (p) => p.leaveNotice.deleteMany() },
   { table: 'leave_requests', clean: (p) => p.leaveRequest.deleteMany() },
   {
     table: 'mcp_write_command_receipts',
@@ -371,6 +404,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'tyre_set_preparations',
     clean: (p) => p.tyreSetPreparation.deleteMany(),
+  },
+  {
+    table: 'tyre_set_disposals',
+    clean: (p) => p.tyreSetDisposal.deleteMany(),
+  },
+  {
+    table: 'tyre_set_documents',
+    clean: (p) => p.tyreSetDocument.deleteMany(),
   },
   { table: 'tyre_set_events', clean: (p) => p.tyreSetEvent.deleteMany() },
   { table: 'tyre_sets', clean: (p) => p.tyreSet.deleteMany() },
@@ -435,6 +476,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
   {
+    table: 'e_invoice_recipient_requirements',
+    clean: (p) => p.eInvoiceRecipientRequirement.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_approvals',
+    clean: (p) => p.legalEntityEInvoiceApproval.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_settings',
+    clean: (p) => p.legalEntityEInvoiceSetting.deleteMany(),
+  },
+  {
     table: 'legal_entity_finance_settings',
     clean: (p) => p.legalEntityFinanceSettings.deleteMany(),
   },
@@ -481,6 +534,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'pickerl_hidden_vehicles',
     clean: (p) => p.pickerlHiddenVehicle.deleteMany(),
+  },
+  {
+    table: 'customer_merges',
+    clean: (p) => p.customerMerge.deleteMany(),
   },
   {
     table: 'customer_dunning_blocks',
@@ -588,6 +645,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'dashboard_widget_defaults_offers',
     clean: (p) => p.dashboardWidgetDefaultsOffer.deleteMany(),
+  },
+  {
+    table: 'dashboard_hidden_cards',
+    clean: (p) => p.dashboardHiddenCards.deleteMany(),
   },
   { table: 'dashboard_widgets', clean: (p) => p.dashboardWidget.deleteMany() },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },

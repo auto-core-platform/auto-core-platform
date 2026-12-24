@@ -13,6 +13,8 @@ tags: [feature-spec, migration, workshop]
 
 Specification baseline requested for `main` by Dejan on 2026-10-19; [AUT-649](https://linear.app/auto-core-platform/issue/AUT-649) defines the files implemented by [AUT-631](https://linear.app/auto-core-platform/issue/AUT-631). It follows the [AUT-646 multi-payer specification](../Finance/split-invoicing-multi-payer.md) and is a normative part of [CSV 1.1](migration-csv-format.md). As an advisor I need to continue genuinely open work with the correct payer, prices and original reference, without replaying source invoices or stock movements.
 
+AUT-631 ships the importer. Where its first version differs from this contract, [Implemented behaviour](#implemented-behaviour-aut-631) below is the truth.
+
 Acceptance defines the contract, not a shipped importer. AUT-624/638/637, the multi-payer implementation AUT-640, explicit site mappings, and ADR-0031 cutover gates must be ready before production apply. The CSV dictionaries are complete; missing target storage/behavior must block the affected capability rather than silently dropping data.
 
 ## Types and common rules
@@ -85,13 +87,14 @@ At least one task per non-skipped order, at least one non-TEXT line per applied 
 | unit_price_net | R money | Net price per unit/hour; TEXT 0.00. |
 | discount_pct | R pct | Whole-line percentage before VAT; TEXT 0.00. |
 | net_amount | R money | Exact allocated post-discount net; TEXT 0.00. |
-| vat_code | O code | Required for financial line; approved tax-profile mapping for the legal entity, never source numeric VAT enum. |
+| vat_code | O code | Required for financial line; approved tax-profile mapping for the legal entity, never source numeric VAT enum. The codes ACP reads are listed under [VAT rate of a line](#implemented-behaviour-aut-631). |
 | cost_bearer | O enum | Same four values; blank inherits task. |
 | payer_customer_external_id | O id | Required resolved allocated payer for every non-INTERNAL financial row; INTERNAL/TEXT blank. No importer inference. |
 | allocation_group_external_id | O id | Shared original line identity when several allocated rows split one original line. |
 | allocation_basis_points | R integer | Financial rows 1–10000, TEXT 0. Ungrouped financial row exactly 10000; grouped positive shares sum exactly 10000. |
 | customer_share_pct | O pct | Original goodwill annotation only, required consistently across grouped goodwill/customer rows when known; never applied again. |
 | stock_state | R enum | NOT_RESERVED, RESERVED_NOT_ISSUED, ISSUED_BEFORE_CUTOVER; non-PART must be NOT_RESERVED. |
+| issued_quantity | O qty | Only with ISSUED_BEFORE_CUTOVER: how much of quantity had left the shelf before the opening stock was counted, > 0 and at most quantity. Blank means all of it. Group members repeat it. |
 | external_service_reference | O text | Source supplier/approval reference for FEE; no purchasing/payment creation. |
 | allocated_order_discount_net | R money | Fixed net order-discount amount assigned to the original operational line, repeated identically across group members, zero for TEXT. |
 | payer_metadata_json | R json | Strict object described below; {} means no per-row override, not a fabricated approval. |
@@ -137,12 +140,78 @@ T001,O001,1,Service,,Carry out service,CUSTOMER,
 ```
 
 ```csv
-external_id,task_external_id,line_no,line_kind,labor_operation_external_id,part_external_id,description,quantity,unit,unit_price_net,discount_pct,net_amount,vat_code,cost_bearer,payer_customer_external_id,allocation_group_external_id,allocation_basis_points,customer_share_pct,stock_state,external_service_reference,allocated_order_discount_net,payer_metadata_json
-OL001,T001,1,LABOR,OP001,,Customer share,1.000,h,100.00,0.00,50.00,VAT20,CUSTOMER,C001,G001,5000,50.00,NOT_RESERVED,,0.00,{}
-OL002,T001,2,LABOR,OP001,,Goodwill share,1.000,h,100.00,0.00,50.00,VAT20,GOODWILL,C002,G001,5000,50.00,NOT_RESERVED,,0.00,{}
+external_id,task_external_id,line_no,line_kind,labor_operation_external_id,part_external_id,description,quantity,unit,unit_price_net,discount_pct,net_amount,vat_code,cost_bearer,payer_customer_external_id,allocation_group_external_id,allocation_basis_points,customer_share_pct,stock_state,issued_quantity,external_service_reference,allocated_order_discount_net,payer_metadata_json
+OL001,T001,1,LABOR,OP001,,Customer share,1.000,h,100.00,0.00,50.00,VAT20,CUSTOMER,C001,G001,5000,50.00,NOT_RESERVED,,,0.00,{}
+OL002,T001,2,LABOR,OP001,,Goodwill share,1.000,h,100.00,0.00,50.00,VAT20,GOODWILL,C002,G001,5000,50.00,NOT_RESERVED,,,0.00,{}
 ```
 
 Expected supplied counts 1/1/2, kinds ORDER=1, LABOR=2 and all other keys zero, open_orders_net=100.00. It creates one INTAKE order/one operational labor line with two financial allocations, no invoices, payments or inventory effects. Later native issuance produces two 50.00-net invoices under AUT-646, not four 25.00 shares.
+
+## Implemented behaviour (AUT-631)
+
+Entity type `OPEN_WORKSHOP_ORDER`, API only (no wizard tile). No schema change: the original number lives in `external_id_mappings`, everything else in existing order fields. Runbook: [legacy-import.md](legacy-import.md#open-workshop-orders-open_workshop_order).
+
+**Differences from the contract above**
+
+| Topic | Contract | First version |
+|---|---|---|
+| Transaction | Whole order with tasks and lines at once | Three jobs in this order: orders, tasks, lines. An order or a task is its own transaction; all lines of one order in the file are written together or not at all (below). A child of a missing parent is an error and can be imported again after the parent was fixed: `IMPORT_ORDER_PARENT_REFUSED` when the last file refused the parent, else `IMPORT_ORDER_PARENT_NOT_IMPORTED`. |
+| Changed input | Update before work starts | An imported order is never updated. A repeated row is SKIP; with `update_existing` it also carries `IMPORT_ORDER_NOT_UPDATED`. It warns when the order was partly invoiced in the old system since (`IMPORT_ORDER_INVOICED_AFTER_IMPORT`) or cancelled in ACP (`IMPORT_ORDER_CANCELLED_IN_ACP`). A task or line that was deleted in ACP since stays deleted; its row is SKIP with `IMPORT_ORDER_DELETED_IN_ACP`. |
+| Quotes | Always SKIP | SKIP by default. Option `open_order_quotes: "draft_estimate"` creates an INTAKE order with a draft estimate; `open_order_quotes_from` (ISO day) leaves out quotes dated earlier. A value that is no day leaves all quotes out. A draft estimate is never sent or approved by the import. |
+| Unknown labor or part number | Blocks the order | The line stays as a free line with its number, quantity and price, and the preview warns (`IMPORT_ORDER_LINE_FREE_TEXT`). No amount is lost, but a free PART line has no stock behaviour. |
+| Missing odometer / fuel | 0 as unknown placeholder, blocks completion | See the rule below. ACP can store "not captured", so no 0 is written. There is no completion guard. |
+| Splits | Up to three payers | One CUSTOMER and one GOODWILL share become one line with bearer GOODWILL and `customer_share_pct`. Any other split is an error on every row (`IMPORT_ORDER_SPLIT_UNSUPPORTED`). ACP rounds the customer share half up; when the file gives the odd cent to the other side, the row warns with both amounts (`IMPORT_ORDER_SPLIT_ROUNDING`). |
+| `customer_share_pct` | Annotation | Checked, never applied. In a split it must equal the basis points of the customer row; on a line without a split only the share that line really has is accepted (blank is always fine). Anything else is `IMPORT_VALUE_INVALID`. |
+| Payer | Stored per line | ACP derives the payer from order and finance settings. The file must name the same one, else `IMPORT_ORDER_PAYER_MISMATCH`. If no payer is configured yet, the row warns with `COST_BEARER_PAYER_MISSING`. |
+| Payer references (`payer_metadata_json`) | Stored | Not stored; the preview warns. |
+| Discounts | Kept as amounts | Folded into the unit price. If that loses cents, the preview states the difference (`IMPORT_ORDER_LINE_ROUNDING`). More than 0.10 EUR per line, or a line that would become 0.00, is refused (`IMPORT_ORDER_LINE_ROUNDING_TOO_LARGE`): 1000 x 0.05 less 10 % has no unit price in cents. `order_discount_net` is not used on its own, because it is already in `allocated_order_discount_net` of the lines; a wrong allocation shows in the order check. |
+
+**Missing odometer and fuel level.** Only for kind ORDER: the odometer falls back to the mileage of the vehicle record, else it stays empty; the fuel level stays empty. The preview warns with `IMPORT_ORDER_INTAKE_VALUES_MISSING`. SCHEDULED and QUOTE keep empty values without a warning, because the real intake records them. The vehicle mileage is only ever raised, and only by a reading from the file.
+
+**Orders billed in ACP.** ACP bills an order in rounds and can reopen an invoiced one (AUT-4049). An imported order that has an invoice in ACP, even a fully credited one, counts as begun: a further file adds nothing to it (`IMPORT_ORDER_NOT_OPEN`), and it cannot be cancelled and imported again. Orders partly invoiced in the old system stay left out, because the rounds only know invoices of ACP and would bill the old part again.
+
+**Rows left out (SKIP with a reason).** `partially_invoiced = true` (`IMPORT_ORDER_PARTIALLY_INVOICED`) and quotes (`IMPORT_ORDER_QUOTE_SKIPPED`), together with their tasks and lines (`IMPORT_ORDER_PARENT_EXCLUDED`).
+
+**All lines of an order or none.** An order without one of its lines would be invoiced too low. If one row of an order is refused, its other rows are refused with `IMPORT_ORDER_SIBLING_REFUSED`, which names the first refused row. This holds in the preview across batches, and in apply: the first line of an order writes all of them in one transaction, so a line that fails only then takes the others back. Correct the row and run the lines file again. A row that names a task no file ever contained cannot be assigned to an order; it does not hold back other lines, and the order check shows the missing amount.
+
+**Limits per order.** An order can have at most 1000 rows in one lines file, over all its tasks. Rows ACP already has do not count. A larger order is refused in the preview with `IMPORT_ORDER_TOO_MANY_LINES`, which names both numbers; the other orders of the file are taken over. If the lines of one order cannot be written within 10 seconds, somebody keeps the order locked for more than 5 seconds, or its lines keep colliding with other changes until the last attempt, its rows are refused with `IMPORT_ORDER_WRITE_TIMEOUT` and the job goes on with the next order. Nothing of that order was written, so the same file can be imported again.
+
+**Order check.** The lines job compares every imported order that is still open (INTAKE or SCHEDULED, and never billed in ACP) with its `expected_net_total`. An order without lines stays in the check whatever became of it in ACP, until it gets a line or is cancelled, because somebody has to finish it by hand. The job returns the result as `totals.open_orders`: number checked, number differing, and up to 200 orders with expected and planned net, task count, line count and `reason`. The reason is `LINE_REFUSED` (a row of the order was refused), `NO_LINES` (this file has no lines for it) or `ROUNDING` (the difference is exactly the one the rounding warnings name), else null. Earlier files count too: the reason stays when the same or another file is imported again. An order with 0.00 expected and planned is left out unless a row of it was refused. Orders without tasks or lines come first. The planned net is what ACP will bill, with the split rounding and the payer's labor rate, internal work included, shop supplies not. The check runs after the preview and again after apply. `expected_net` is null once the rows of the orders job were purged; such an order is listed only when it has no lines.
+
+**Payer's labor rate.** ACP bills warranty and goodwill labor at the hourly rate of the payer's active labor price group, whatever the order line says. If that changes the amount, the line warns with both amounts (`IMPORT_ORDER_LINE_PAYER_RATE`). The rate is the one valid on the day of the preview. Internal lines keep their own price. Payers are checked again at apply.
+
+**Cancelled orders and undo.** There is no undo for this type: cancel a wrong order in ACP. Its number stays with the cancelled order, so a further import skips it. Option `open_order_reimport_cancelled: true` (default off) imports such an order as a new one: the external ids of the order, its tasks and its lines move to the new order, the cancelled order stays as it is, and both are audited. Send the option with the orders job, then run tasks and lines again. Tasks and lines that were deleted in ACP before the order was cancelled come back too; ACP finds them through the stored rows of the earlier jobs, so this ends when those rows are purged (180 days after an applied job, one day after a failed one). A part that was taken back into stock before the order was cancelled is not issued again: the returned quantity goes to the pick list, and the preview warns with `IMPORT_ORDER_LINE_ALREADY_RETURNED`. If ACP issued it again after that, it counts as issued.
+
+**Rows refused in the preview.** No (`IMPORT_ORDER_CUSTOMER_MISSING`, `IMPORT_ORDER_VEHICLE_MISSING`) or unknown customer or vehicle, blocked customer, VIN that differs from the vehicle, unknown or closed site, negative line (`IMPORT_ORDER_LINE_NEGATIVE`; ACP order lines cannot be negative), net amount that does not follow from quantity, price and discounts, and a second live order for one vehicle at one site: `IMPORT_ORDER_SECOND_FOR_VEHICLE` when both are in the file, `VEHICLE_HAS_ACTIVE_ORDER` when ACP has one, or `IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER` when that one was imported and has no lines. All three name the order. Orders are planned before quotes of the same vehicle, wherever they are in the file, so a quote never keeps an order out. The rules are those of a new order: a job in the workshop ignores later appointments, and two appointments only clash on the same day.
+
+**Warnings about later invoicing.** Incomplete name or address of customer or bill-to, a bill-to blocked for invoicing, and the tax warnings below.
+
+**VAT rate of a line.** The import sets the rate of each line (AUT-4368) from `vat_code`. It never changes an amount: prices, `net_amount` and `expected_net_total` are net.
+
+| `vat_code` | Rate | Preview |
+|---|---|---|
+| `VAT<rate>` or `<country>_VAT<rate>`, for example `VAT20`, `DE_VAT7` | The number in the code. The country in front is not compared; the rate is. | – |
+| `CORE_VAT<rate>` or `<country>_CORE_VAT<rate>` (exchange part) | The number in the code | `IMPORT_ORDER_LINE_CORE_TAX`: ACP does not add the VAT on the value of the old part (AUT-644) |
+| A code named in the option `open_order_tax_codes` | The rate from the option | – |
+| Anything else | ACP chooses the rate as for a new line: revenue group, else the standard rate | `IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN` |
+
+- A rate from the file is stored as it is, whatever revenue group the part or labor has.
+- Option `open_order_tax_codes: {"EXEMPT": 0, "REDUCED": 7}` gives a code its rate in percent. It wins over the codes ACP reads itself. An entry without a usable rate (a number from 0 to 100 with at most two decimals) is ignored.
+- A rate the country of the site's company does not have (AT 20, 13, 10, 0; DE 19, 7, 0) refuses the line with `IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED`, and with it the order. Decide which rate applies today and name it in the option. Apply checks this again.
+- A line with 0 % and an amount warns with `IMPORT_ORDER_LINE_ZERO_RATE`. The file has no column for the reason and the import never makes one up. Until somebody enters it on the line, ACP does not invoice the order (`WORKSHOP_ZERO_RATE_REASON_REQUIRED`).
+- The accounting profile of the company needs a mapping rule for every rate in the file, 0 % included. Without one the invoice stays a draft (`ACCOUNTING_MAPPING_INCOMPLETE`).
+- Internal lines are never invoiced; their code is not used. Both rows of a split need the same code.
+- A second import does not change the rate of a line that is already there.
+
+**Appointments.** SCHEDULED keeps start and end, without bay and mechanic, so the planner lists it as unassigned. A missing end becomes one hour after the start, with a warning.
+
+**Parts issued before the cutover.** The line gets a fulfilled reservation slice over the issued quantity and **no stock ledger row**, because the opening stock was counted afterwards. If everything was issued the line is CONSUMED. If only a part was issued, the rest goes to the pick list and moves stock normally. An old reservation is not recreated; the preview warns. A fraction that is still to be picked in a whole-number unit warns with `IMPORT_ORDER_LINE_FRACTION_NOT_PICKABLE`, by the rule of the pick list.
+
+**Taking such a part back.** "Entnahme zurücknehmen" asks for a bin (`returnLocationId`), because there is no booking to reverse. ACP then receives exactly the issued quantity there as one stock adjustment at the current average cost, else the last purchase price, and audits line, quantity and bin. After that the line can be reduced or removed. A fraction of a unit that is counted in whole numbers (1.5 pcs) cannot be taken back, because stock of such a unit holds whole numbers only; the preview warns with `IMPORT_ORDER_LINE_ISSUE_NOT_RETURNABLE`. Such a line can no longer be reduced or removed in ACP, so check quantity and unit before the import. Parts issued in ACP on the same line are taken back first, the normal way. Cancelling the order does not return issued parts, as with any other order: take them back first if they came back.
+
+Known limit: do not reverse that stock adjustment by hand. ACP does not see such a reversal. If the order is cancelled and imported again, the line still counts as returned (`IMPORT_ORDER_LINE_ALREADY_RETURNED`) and goes to the pick list, although the part is not in stock. If this happened and the part is in the vehicle, first book the quantity into the bin again with a stock adjustment, then pick and issue the line. The stock is then the same as before, and the line counts as issued.
+
+**Where the rest is kept.** Original date, status, PO number, cost centre and driver reference are in the order notes. Complaint, work instruction and TEXT lines are in the mechanic notes of the task. Do not edit the mechanic notes of an imported order until the lines job has finished: an editor opened before that can overwrite the imported text lines (AUT-4382). Reload the order first. The order detail returns the original number in `legacy_ids` and shows it as "Alte Auftragsnr.".
 
 ## Database, API, UX and testing
 

@@ -13,7 +13,11 @@ export async function loadPartyAndDueSections(
   deps: VehicleContextSectionDeps,
   wanted: McpVehicleContextSection[],
   tenantId: string,
-  vehicle: { id: string; first_registration_date: Date | null },
+  vehicle: {
+    id: string;
+    first_registration_date: Date | null;
+    pickerl_annual: boolean;
+  },
   asOf: Date,
 ): Promise<VehicleContextSections> {
   const sections: VehicleContextSections = {};

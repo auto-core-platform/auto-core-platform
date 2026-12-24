@@ -26,6 +26,14 @@ The shipped five-step wizard is available to users who can manage team settings:
 
 The wizard can download entity templates and error-row CSVs. Marketing-consent columns are ignored by the import engine and reported as warnings.
 
+**German export files (AUT-3481).** The wizard templates (customer, vehicle, price list, labor operation, supplier, part, tyre set, legacy open items) have German headers and example rows; delete or overwrite them before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
+
+- Part amounts: `12,50`, `1.234,56`, at most 2 decimals. A value like `1.200` is read by the column or file format, or the user is asked (AUT-3475); it is never read as thousands on its own.
+- Units: `Stk`, `Liter`, `Meter`, `kg`, `Satz`; a stored `Stk` counts as `pcs` and is not rewritten on re-import. Countries (customer, supplier): `Österreich`, `Deutschland`, `Schweiz` and other European names.
+- Legacy open items (AUT-2967): amounts `1.234,56`, `1234,56` or `1234.56` (`1.234` is rejected), days `TT.MM.JJJJ`, types Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr, hold ja/nein (blank = no), instalments optional. See [open items](migration-csv-history.md#open-items-implementation-aut-630).
+- Supplier brands: `VW, Audi` (a JSON array is still read).
+- Tyre sets: season, rim type and status as German words; days as `TT.MM.JJJJ`; tread depth and DOT per wheel in the columns `tread_depth_fl…rr` and `dot_code_fl…rr`, as an alternative to `positions_json` (not both).
+
 ### Dry-run mapping lookups
 
 Vehicle party and vehicle due date imports load external ID mappings for the current planning slice. They trim and deduplicate IDs per entity type and query up to 1,000 keys at a time within the tenant and import source. Vehicle party imports also look up mappings by stored party ID for vehicles in the slice so an owner mapped under another external ID cannot be adopted again. This applies to synchronous dry runs and background replanning and preserves row results and order.
@@ -69,7 +77,8 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 
 ### Labor operations (`LABOR_OPERATION`)
 
-- Template columns (German headers): Arbeitswert-Nr, AW-Code, Beschreibung, AW, Stundensatz, optional internal cost, category name, and optional vehicle fitment (make, model, year from/to, engine code).
+- Template columns (German headers): Arbeitswert-Nr, AW-Code, Beschreibung, Vorgabezeit (Std.), Stundensatz, optional internal cost, category name, and optional vehicle fitment (make, model, year from/to, engine code).
+- "Vorgabezeit (Std.)" holds decimal hours; the import converts them to AW with the minutes per AW of the make (`make`, else the existing operation, else the fitment make "Marke"), else the tenant value (AUT-4338).
 - Unknown category names import with `category_id = null` and a dry-run warning.
 - Duplicate **code** within the file is an error; duplicate **code** in the tenant follows `update_existing` (update vs skip) like other entity types.
 - Apply writes `LaborOperation` rows and optional `LaborFitment` rows; external IDs map through `external_id_mappings`.
@@ -115,6 +124,26 @@ A `LEGACY_INVOICE` dry-run that carries the manifest (`options.migration_manifes
 
 The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** tab with the label *Altbeleg aus Vorsystem, nicht in ACP erstellt*. **Korrektur als neues ACP-Dokument** opens a new draft sales order that references the legacy number in its notes; the legacy record is not changed.
 
+### Open workshop orders (`OPEN_WORKSHOP_ORDER`)
+
+[AUT-631](https://linear.app/auto-core-platform/issue/AUT-631) imports canonical `open_orders.csv`, `open_order_tasks.csv` and `open_order_lines.csv` as new ACP orders with an ACP order number. Columns, codes and the differences from the CSV contract are in [open orders](migration-csv-open-orders.md#implemented-behaviour-aut-631).
+
+1. Import customers, vehicles, labor operations and parts first, and take the opening stock.
+2. Finish partly invoiced orders in the old system. They are left out and reported.
+3. Run three jobs with the same source: orders, then tasks, then lines. Read the preview before each apply. The file kind is recognised by its columns (`task_external_id` = lines, `order_external_id` = tasks).
+4. Check `totals.open_orders` of the lines job (`GET /imports/:id`). It lists imported orders without lines or with another net total than the order file, with the reason where the file shows it. An order without lines stays on the list until somebody adds lines or cancels it, and keeps its vehicle busy while it is open. Do not invoice them before that is explained.
+5. Fix refused rows and run the same file again. One refused line holds back all lines of its order. Rows already imported are skipped. Finish all three files before the workshop starts on the orders: once work on an order has begun, its remaining rows are refused (`IMPORT_ORDER_NOT_OPEN`).
+6. Give appointments a bay and a mechanic in the planner, and reserve parts that were reserved in the old system.
+
+Good to know:
+
+- The payer comes from `bill_to_external_id` only. ACP does not take it from a leasing or bill-to party of the vehicle here; the file must name it.
+- Shop supplies are added on the invoice when they are switched on for the company. If the old order already has such a line, remove one of them, or the customer pays twice.
+- There is no undo. Cancel a wrong order in ACP; to import it again, run the orders job with `open_order_reimport_cancelled`.
+- A part issued before the cutover goes back to stock with "Entnahme zurücknehmen" and a bin.
+
+The import never writes stock movements, invoices, approvals or notifications.
+
 ## API (`/api/imports`)
 
 | Method | Path | Notes |
@@ -139,6 +168,7 @@ The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** 
 - `update_existing` (default `false`)
 - `fill_empty_only` (default `false`)
 - `allow_missing_vin` (vehicles)
+- `open_order_quotes`, `open_order_quotes_from`, `open_order_reimport_cancelled`, `open_order_tax_codes` (open workshop orders)
 - `invalid_vat_as_error` (customers)
 - Supplier price list options (`vendor_id`, price-jump acceptance) apply only to `SUPPLIER_PRICE_LIST`.
 

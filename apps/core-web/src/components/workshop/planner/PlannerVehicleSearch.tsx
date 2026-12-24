@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { useTranslation } from 'react-i18next'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { PlannerOpenOrders } from '@/components/workshop/planner/PlannerOpenOrders'
 import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
@@ -32,7 +34,7 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
   return (
     <div className="space-y-2">
       <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
-      <Input
+      <Input data-list-filter
         id="planner-search"
         aria-required
         value={search}
@@ -44,6 +46,8 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
         placeholder={t('planner.createSheet.searchPlaceholder')}
       />
       {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
+      <IntakePaymentHint customer={selectedVehicle?.customer} />
+      {selectedVehicle && <PlannerOpenOrders vehicleId={selectedVehicle.id} />}
       {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
       {showResults && !picked && (
         <PlannerSearchResultList

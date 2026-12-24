@@ -108,7 +108,7 @@ function makeInvoice(overrides: Partial<Invoice> = {}): Invoice {
 function makeCreditContext(
   creditNotes: import('@/api/useCreditNotes').InvoiceCreditContextResponseDto['creditNotes'],
 ): import('@/api/useCreditNotes').InvoiceCreditContextResponseDto {
-  return { creditNotes, remainingLines: [], coverageStatus: 'NONE' }
+  return { creditNotes, remainingLines: [], coverageStatus: 'NONE', requests: [] }
 }
 
 function makeCreditNote(
@@ -299,7 +299,7 @@ describe('InvoiceDetailPage credit notes read scope (AUT-911)', () => {
     if (shown) {
       expect(screen.getByTestId('audit-history-link')).toHaveAttribute(
         'href',
-        '/settings/audit-logs?auditEntityType=Invoice&auditEntityId=inv-1',
+        '/settings/audit-logs?filter_entityType=Invoice&filter_entityId=inv-1',
       )
     }
   })

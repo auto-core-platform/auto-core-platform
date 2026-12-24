@@ -42,6 +42,14 @@ export class QueryAgentProposalsDto {
   limit?: number;
 
   @ApiPropertyOptional({
+    description: 'next_cursor of the previous page; returns older proposals',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  cursor?: string;
+
+  @ApiPropertyOptional({
     type: [String],
     format: 'uuid',
     description:
@@ -197,6 +205,36 @@ export class AgentProposalEffectiveSummaryDto {
   amount_eur!: number | null;
 }
 
+export class AgentProposalEstimateImpactDto {
+  @ApiProperty({
+    enum: ['SENT', 'APPROVED'],
+    description:
+      'SENT: the customer has not answered yet. APPROVED: the customer confirmed this estimate.',
+  })
+  status!: 'SENT' | 'APPROVED';
+
+  @ApiProperty({
+    type: String,
+    example: '502.08',
+    description: 'Gross total of the estimate the customer has.',
+  })
+  estimate_gross!: string;
+
+  @ApiProperty({
+    type: String,
+    example: '723.24',
+    description:
+      'Gross total once the open line proposals of this order in the response are approved (HUMAN_ONLY left out).',
+  })
+  new_gross!: string;
+
+  @ApiProperty({
+    description:
+      'True when the new total exceeds an approved estimate by the overrun threshold.',
+  })
+  over_threshold!: boolean;
+}
+
 export class AgentProposalWorkshopOrderSummaryDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -248,6 +286,14 @@ export class AgentProposalWorkshopOrderSummaryDto {
       'True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected.',
   })
   is_locked!: boolean;
+
+  @ApiPropertyOptional({
+    type: AgentProposalEstimateImpactDto,
+    nullable: true,
+    description:
+      'Set on list and detail reads with open line proposals when the customer has a sent or approved estimate.',
+  })
+  estimate_impact?: AgentProposalEstimateImpactDto | null;
 }
 
 export class AgentProposalSubjectRefDto {
@@ -291,6 +337,17 @@ export class AgentProposalSubjectContextDto {
   customer_current!: Record<string, string | null> | null;
 }
 
+export class AgentProposalSuccessorDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: AgentProposalStatus })
+  status!: AgentProposalStatus;
+
+  @ApiProperty()
+  created_at!: string;
+}
+
 export class AgentProposalResponseDto {
   @ApiProperty()
   id!: string;
@@ -310,6 +367,14 @@ export class AgentProposalResponseDto {
   @ApiProperty({ enum: AgentProposalStatus })
   status!: AgentProposalStatus;
 
+  @ApiPropertyOptional({
+    type: AgentProposalSuccessorDto,
+    nullable: true,
+    description:
+      'Set on list and detail reads of an expired proposal that was submitted again: the new proposal. Such a proposal cannot be submitted a second time.',
+  })
+  resubmitted_as?: AgentProposalSuccessorDto | null;
+
   @ApiProperty({ type: 'object', additionalProperties: true })
   payload_json!: Record<string, unknown>;
 
@@ -323,6 +388,12 @@ export class AgentProposalResponseDto {
       'Readable workshop order context (order number, customer, vehicle). Filled on list and detail reads; null for other proposals, on write responses, and when the order is not visible to the caller.',
   })
   workshop_order_summary!: AgentProposalWorkshopOrderSummaryDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'True on list and detail reads when the order already holds a line with the same description or item number.',
+  })
+  duplicates_order_line?: boolean;
 
   @ApiProperty({
     type: AgentProposalSubjectContextDto,
@@ -396,4 +467,19 @@ export class AgentProposalResponseDto {
 export class AgentProposalListResponseDto {
   @ApiProperty({ type: [AgentProposalResponseDto] })
   data!: AgentProposalResponseDto[];
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'All proposals matching the filters. Set on the first page only; null on later pages or when a site-scoped count is too large.',
+  })
+  total!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Cursor of the next (older) page; null on the last page',
+  })
+  next_cursor!: string | null;
 }

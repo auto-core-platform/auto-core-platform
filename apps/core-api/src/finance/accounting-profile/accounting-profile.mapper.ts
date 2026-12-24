@@ -6,7 +6,11 @@ import {
 } from './accounting-profile-readiness.js';
 import { isAccountingExportReleased } from './accounting-export-release.js';
 import { computeExportGapFields } from './accounting-profile-export-gaps.js';
-import { parseAccountingProfileSerializerParams } from './accounting-profile.serializer-params.js';
+import { isDatevProfileCode } from './accounting-profile.codes.js';
+import {
+  parseAccountingProfileSerializerParams,
+  resolveDatevPurchaseTaxKeys,
+} from './accounting-profile.serializer-params.js';
 import {
   type AccountingMappingRule,
   type SourceCategoryDefinition,
@@ -70,9 +74,19 @@ export function toAccountingProfileResponse(
     mappingRules,
     requiredSourceCategories,
   });
-  const serializerParams = parseAccountingProfileSerializerParams(
+  const parsedParams = parseAccountingProfileSerializerParams(
     profile.serializer_params,
   );
+  const serializerParams =
+    countryIso === 'DE' && isDatevProfileCode(profile.profile_code)
+      ? {
+          ...parsedParams,
+          datev: {
+            ...parsedParams.datev,
+            purchaseTaxKeys: resolveDatevPurchaseTaxKeys(parsedParams),
+          },
+        }
+      : parsedParams;
   const exportMissingFields = computeExportGapFields({
     profileCode: profile.profile_code,
     formatVersion: profile.format_version,

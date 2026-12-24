@@ -122,6 +122,7 @@ export type HarnessTx = {
   tenant: { findFirst: jest.Mock };
   documentBrandProfile: { findFirst: jest.Mock };
   financeSettings: { findFirst: jest.Mock };
+  revenueGroup: { findMany: jest.Mock };
   notificationOutbox: { findMany: jest.Mock };
   auditLog: { findMany: jest.Mock };
   workshopEstimateApproval: { findMany: jest.Mock };
@@ -153,6 +154,7 @@ export function createHarnessTx(): HarnessTx {
     tenant: { findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }) },
     documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     workshopEstimateApproval: { findMany: jest.fn().mockResolvedValue([]) },
@@ -173,6 +175,8 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     workshopEstimateVersion: tx.workshopEstimateVersion,
     workshopEstimateSequence: tx.workshopEstimateSequence,
     financeSettings: tx.financeSettings,
+    revenueGroup: tx.revenueGroup,
+    site: tx.site,
     notificationOutbox: tx.notificationOutbox,
     auditLog: tx.auditLog,
     workshopEstimateApproval: tx.workshopEstimateApproval,

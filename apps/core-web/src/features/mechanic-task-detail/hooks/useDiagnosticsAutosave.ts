@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSaveDiagnostics } from '@/api/mechanic'
 import { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS } from '../constants'
 import type { SaveState } from '../types'
 import { NO_MECHANIC_NOTES_DRAFT, type MechanicNotesDraft } from './useMechanicNotesDraft'
 import { useNotesDraftSync } from './useNotesDraftSync'
+import { useNotesAutoFlush } from './useNotesAutoFlush'
+import { useNotesSaveQueue } from './useNotesSaveQueue'
 
 export { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS }
 
@@ -44,7 +45,6 @@ export function useDiagnosticsAutosave({
   initialNotes,
   draft = NO_MECHANIC_NOTES_DRAFT,
 }: UseDiagnosticsAutosaveOptions) {
-  const saveDiagnostics = useSaveDiagnostics()
   const [notesValue, setNotesValue] = useState('')
   const [notesInitialized, setNotesInitialized] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -54,17 +54,16 @@ export function useDiagnosticsAutosave({
   const syncDraftRef = useRef<(value: string) => void>(() => undefined)
 
   useEffect(() => {
-    notesValueRef.current = notesValue
-  }, [notesValue])
-
-  useEffect(() => {
     setNotesInitialized(false)
+    notesValueRef.current = ''
     setNotesValue('')
   }, [taskId])
 
   useEffect(() => {
     if (initialNotes === undefined || notesInitialized) return
     const serverNotes = initialNotes ?? ''
+    // Ref first: a flush before the next render must not read an empty field and wipe the server notes.
+    notesValueRef.current = serverNotes
     setNotesValue(serverNotes)
     setNotesInitialized(true)
     serverNotesRef.current = serverNotes
@@ -79,36 +78,39 @@ export function useDiagnosticsAutosave({
     }
   }, [])
 
-  useEffect(() => {
-    return () => {
-      cancelPendingSave()
-    }
-  }, [cancelPendingSave])
+  const { persist, flushAndSaveNotes: saveCurrentNotes, flushPendingNotes } = useNotesSaveQueue({
+    taskId,
+    notesValueRef,
+    serverNotesRef,
+    markSaved,
+    cancelPendingSave,
+    setSaveState,
+  })
+  // Also saves on unmount, which cancels the pending debounce timer first.
+  useNotesAutoFlush(flushPendingNotes.run, saveState === 'error' && flushPendingNotes.retryable)
 
-  const flushAndSaveNotes = useCallback(async (): Promise<void> => {
-    cancelPendingSave()
-    const value = notesValueRef.current
-    await saveDiagnostics.mutateAsync({ taskId, payload: { mechanicNotes: value } })
-    setSaveState('saved')
-    markSaved(value)
-  }, [cancelPendingSave, saveDiagnostics, taskId, markSaved])
+  /** Saves the notes now; `replacement` puts that text into the field first. */
+  const flushAndSaveNotes = useCallback(async (replacement?: string): Promise<void> => {
+    if (replacement !== undefined) {
+      setNotesValue(replacement)
+      notesValueRef.current = replacement
+      draft.save(replacement, serverNotesRef.current)
+    }
+    await saveCurrentNotes()
+  }, [saveCurrentNotes, draft, serverNotesRef])
 
   const handleNotesChange = (value: string) => {
+    // Set at once: a flush right after the last keystroke must see it.
+    notesValueRef.current = value
     setNotesValue(value)
     setSaveState('saving')
     draft.save(value, serverNotesRef.current)
     cancelPendingSave()
     autoSaveTimerRef.current = setTimeout(() => {
-      void saveDiagnostics
-        .mutateAsync({ taskId, payload: { mechanicNotes: value } })
-        .then(() => {
-          setSaveState('saved')
-          markSaved(value)
-        })
-        .catch((err: unknown) => {
-          console.error('[MechanicTaskDetail] Auto-save diagnostics failed:', err)
-          setSaveState('error')
-        })
+      autoSaveTimerRef.current = null
+      void persist(value).catch((err: unknown) => {
+        console.error('[MechanicTaskDetail] Auto-save diagnostics failed:', err)
+      })
     }, DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
   }
 
@@ -122,5 +124,6 @@ export function useDiagnosticsAutosave({
     handleNotesChange,
     cancelPendingSave,
     flushAndSaveNotes,
+    flushPendingNotes: flushPendingNotes.run,
   }
 }

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toAccess, type Access } from '@/access/access'
 import type { FixtureRole } from '@/access/role-permissions'
 import * as purchaseInvoicesApi from '@/api/usePurchaseInvoices'
 import { toast } from 'sonner'
@@ -14,9 +15,13 @@ vi.mock('@/features/purchase-bills/components/PurchaseBillLegalEntityField', () 
 }))
 vi.mock('@/api/usePurchaseInvoices')
 let role: FixtureRole = 'ADMIN'
+/** Overrides the role: no legacy role posts without editing since AUT-3257, the permission alone still decides. */
+let custom: Access | null = null
+const POST_ONLY = () =>
+  toAccess({ permissions: ['purchase.invoice.read', 'purchase.invoice.post'], uiProfile: 'STANDARD', permissionsVersion: 'post-only' })
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  return { useAccess: () => accessForRole(role) }
+  return { useAccess: () => custom ?? accessForRole(role) }
 })
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -64,6 +69,7 @@ const payMutate = vi.fn()
 const cancelMutate = vi.fn()
 const cancelBillMutate = vi.fn()
 const copyMutate = vi.fn()
+const counterEntryMutate = vi.fn()
 const CANCEL = deFinance.purchaseBills.cancel
 const activePayment = {
   id: 'pay-1', paid_at: '2026-12-01T00:00:00.000Z', amount: '100.00', discount_amount: '0.00', note: null,
@@ -84,12 +90,16 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     vi.mocked(purchaseInvoicesApi.useCancelPurchaseInvoice).mockReturnValue(
       { mutateAsync: cancelBillMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCancelPurchaseInvoice>,
     )
+    vi.mocked(purchaseInvoicesApi.useCreatePurchaseInvoiceCounterEntry).mockReturnValue(
+      { mutateAsync: counterEntryMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCreatePurchaseInvoiceCounterEntry>,
+    )
     vi.mocked(purchaseInvoicesApi.useCopyPurchaseInvoiceAsDraft).mockReturnValue(
       { mutateAsync: copyMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCopyPurchaseInvoiceAsDraft>,
     )
   })
   afterEach(() => {
     role = 'ADMIN'
+    custom = null
     cleanup()
     vi.clearAllMocks()
   })
@@ -305,6 +315,56 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     await waitFor(() => expect(cancelBillMutate).toHaveBeenCalledWith({ id: 'pb-1', reason: 'Zahlendreher' }))
   })
 
+  // AUT-2878: the counter-entry step of the cancel dialog after a locked month.
+  describe('counter-entry in the cancel dialog', () => {
+    const openLockedDialog = async () => {
+      cancelBillMutate.mockRejectedValue({ response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' } } })
+      mockQuery({ data: postedBill, isLoading: false, error: null })
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: CANCEL.action }))
+      const dialog = screen.getByRole('dialog')
+      fireEvent.change(within(dialog).getByLabelText(CANCEL.reason), { target: { value: 'Zahlendreher' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: CANCEL.confirm }))
+      await within(dialog).findByRole('button', { name: deFinance.purchaseBills.counterEntry.confirm })
+      return dialog
+    }
+
+    it('WHEN the date is valid THEN the counter-entry is created with the open-month date', async () => {
+      counterEntryMutate.mockResolvedValue({ id: 'pb-rev' })
+      const dialog = await openLockedDialog()
+      expect(within(dialog).getByLabelText(deFinance.purchaseBills.counterEntry.dateLabel)).toHaveValue('01.12.2026')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: deFinance.purchaseBills.counterEntry.confirm }))
+
+      await waitFor(() =>
+        expect(counterEntryMutate).toHaveBeenCalledWith({ id: 'pb-1', invoiceDate: '2026-12-01', reason: 'Zahlendreher' }),
+      )
+    })
+
+    it('WHEN the typed date is no real date THEN nothing is sent, not even with Enter', async () => {
+      const dialog = await openLockedDialog()
+      const date = within(dialog).getByLabelText(deFinance.purchaseBills.counterEntry.dateLabel)
+      fireEvent.change(date, { target: { value: '31.11.2026' } })
+
+      fireEvent.click(within(dialog).getByRole('button', { name: deFinance.purchaseBills.counterEntry.confirm }))
+      fireEvent.submit(date.closest('form') as HTMLFormElement)
+
+      expect(counterEntryMutate).not.toHaveBeenCalled()
+      expect(cancelBillMutate).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it.each([
+    ['a bill with a counter-entry', { reversals: [{ id: 'pb-rev' }] }],
+    ['a counter-entry', { reverses_invoice_id: 'pb-0', reverses_invoice: { id: 'pb-0' } }],
+  ])('WHEN the bill is %s THEN there is no cancel and no payment button', (_name, overrides) => {
+    mockQuery({ data: { ...postedBill, ...overrides }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: CANCEL.action })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.markAsPaid })).not.toBeInTheDocument()
+  })
+
   it.each([
     ['posted with an active payment', { status: 'POSTED', payments: [activePayment], paid_amount: '40.00' }],
     ['paid', { status: 'PAID', payments: [activePayment], paid_amount: '270.00', open_amount: '0.00' }],
@@ -339,8 +399,17 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(screen.queryByRole('button', { name: CANCEL.copyAsDraft })).not.toBeInTheDocument()
   })
 
-  it('WHEN ACCOUNTING opens a draft THEN it is read-only with Rechnung buchen and no edit form', () => {
-    role = 'ACCOUNTING'
+  it('WHEN SALES opens a posted bill with a payment THEN neither record nor cancel payment is offered', () => {
+    role = 'SALES'
+    mockQuery({ data: { ...postedBill, paid_amount: '100.00', open_amount: '224.00', payments: [activePayment] } })
+    renderPage()
+    expect(screen.getByTestId('purchase-payment-pay-1')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.markAsPaid })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.purchaseBills.payment.cancel })).not.toBeInTheDocument()
+  })
+
+  it('WHEN a member may post but not edit THEN the draft is read-only with Rechnung buchen', () => {
+    custom = POST_ONLY()
     mockQuery({ data: { ...postedBill, status: 'DRAFT' } })
     renderPage()
     expect(screen.getByRole('button', { name: deFinance.actions.postBill })).toBeInTheDocument()
@@ -360,7 +429,7 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     const postMutate = vi.fn()
 
     async function confirmPost(label: string) {
-      role = 'ACCOUNTING'
+      custom = POST_ONLY()
       vi.mocked(purchaseInvoicesApi.usePostPurchaseInvoice).mockReturnValue(
         { mutateAsync: postMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePostPurchaseInvoice>,
       )

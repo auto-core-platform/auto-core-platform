@@ -56,6 +56,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     "List the caller's own dashboard widgets in the active tenant.",
     EVERY_ROLE,
   ),
+  'DashboardWidgetsController.hiddenCards': classified(
+    'session',
+    'List the fixed dashboard cards the caller has hidden in the active tenant.',
+    EVERY_ROLE,
+  ),
+  'DashboardWidgetsController.setCardHidden': classified(
+    'session',
+    'Hide or show one fixed dashboard card for the caller (tenant and user scoped).',
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
   'DashboardWidgetsController.importWidgets': classified(
     'session',
     'Import local dashboard widgets (additive, duplicates skipped, limit 30).',
@@ -64,6 +74,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'DashboardWidgetsController.offerDefaults': classified(
     'session',
     'Offer the role-template widgets once per user and tenant, in template order (tenant and user scoped).',
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.replace': classified(
+    'session',
+    "Replace the caller's own dashboard widgets (reset to role templates and undo; tenant and user scoped).",
     BACK_OFFICE_TECH_ACCOUNTING,
   ),
   'DashboardWidgetsController.create': classified(
@@ -92,6 +107,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'CustomFieldsController.exportCatalogue': op(
+    'custom_field.definition.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'CustomFieldsController.getUsage': op(
     'custom_field.definition.manage',
     ADMINS,
     'tenant',
@@ -315,6 +335,17 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'ImportController.undoJob': op('import.undo', ADMINS, 'tenant', [
     'business_state',
   ]),
+  'LegacyOpenItemRestoreController.previewRestore': op(
+    'import.undo.preview',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemRestoreController.restorePrevious': op(
+    'import.undo',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
   'ImportController.apply': op('import.apply', ADMINS, 'tenant', [
     'business_state',
   ]),
@@ -386,6 +417,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'ScannerIntegrationController.removeUserLink': op(
     'api_key.create',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.setInstallationBlocked': op(
+    'api_key.revoke',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.setUserLinkBlocked': op(
+    'api_key.revoke',
     ADMINS,
     'tenant',
   ),
@@ -589,8 +630,19 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
     ['agent_policy'],
   ),
+  'AgentProposalController.resubmitProposal': op(
+    'agent.proposal.submit',
+    BACK_OFFICE,
+    'tenant',
+    ['agent_policy'],
+  ),
   'AgentProposalController.rejectProposal': op(
     'agent.proposal.reject',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'AgentProposalController.completeProposalManually': op(
+    'agent.proposal.apply',
     BACK_OFFICE,
     'tenant',
   ),
@@ -613,6 +665,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'AgentSupervisionController.listTriage': op(
+    'agent.supervision.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'AgentSupervisionController.markTriageSeen': op(
+    'agent.supervision.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'AgentSupervisionController.getSummary': op(
     'agent.supervision.read',
     BACK_OFFICE,
     'tenant',
@@ -707,6 +769,21 @@ export const ADMIN_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  'OnlineBookingRequestsController.setRetentionHold': op(
+    'online_booking.request.decide',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRetentionController.status': op(
+    'online_booking.settings.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OnlineBookingRetentionController.approve': op(
+    'online_booking.settings.manage',
+    ADMINS,
+    'tenant',
   ),
   'SearchController.search': op('search.global', EVERY_ROLE, 'site'),
   'SearchController.stream': op('search.global', EVERY_ROLE, 'site'),

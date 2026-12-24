@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import { toAccess } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
 import { filterQuickActionSections } from './global-search-quick-actions'
@@ -139,6 +140,18 @@ describe('global search navigation targets', () => {
   })
 })
 
+describe('palette "Personal" entry (AUT-3019)', () => {
+  it('opens the time clock for ACCOUNTING and the employee list for ADMIN', () => {
+    const hrTargets = (role: 'ACCOUNTING' | 'ADMIN') =>
+      getNavigationSection({ access: accessForRole(role), platformRole: null })
+        .items.map((item) => item.href)
+        .filter((href) => href?.startsWith('/hr'))
+
+    expect(hrTargets('ACCOUNTING')).toEqual(['/hr/clock'])
+    expect(hrTargets('ADMIN')).toEqual(['/hr/employees'])
+  })
+})
+
 describe('palette create entries (shared with the phone Create button)', () => {
   const createHrefs = (role: NonNullable<Role>) =>
     getPaletteSections(context(role), '')
@@ -156,10 +169,10 @@ describe('palette create entries (shared with the phone Create button)', () => {
   it.each([
     ['OWNER', true],
     ['SALES', true],
-    ['ACCOUNTING', false],
+    ['ACCOUNTING', true],
     ['DEMO', false],
     ['TECH', false],
-  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521)', (role, offered) => {
+  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521, AUT-3257)', (role, offered) => {
     const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
     expect(items.includes('/purchase-bills/new')).toBe(offered)
   })
@@ -237,8 +250,11 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(found).not.toContain('/workshop/capacity?hours=3&action=find-slot')
   })
 
-  it('gives mechanics no navigation or create entries', () => {
-    expect(getPaletteSections(context('TECH'), '')).toEqual([])
+  it('gives mechanics only the tyre storage search, no navigation or create entries (AUT-4182)', () => {
+    expect(getPaletteSections(context('TECH'), '').flatMap((section) => hrefs(section))).toEqual(['/workshop/tyre-storage'])
+    expect(getPaletteSections(context('TECH'), 'kennzeichen').flatMap((section) => hrefs(section))).toEqual(['/workshop/tyre-storage'])
+    expect(getPaletteSections(context('TECH'), 'k:abc')).toEqual([])
+    expect(getPaletteSections(context('TECH'), 'rechnung')).toEqual([])
     const sectionItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
     expect(sectionItems).not.toContain('/workshop/intake')
     expect(sectionItems).not.toContain('/workshop/planner?action=create')
@@ -263,6 +279,19 @@ describe('palette create entries (shared with the phone Create button)', () => {
     for (const role of ['TECH', 'DEMO', 'ACCOUNTING'] as const) {
       const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
       expect(items).not.toContain(href)
+    }
+  })
+
+  it.each(['Fehlteile', 'Fehlmenge', 'missing parts'])('WHEN %s is typed THEN Teilebedarf is found for purchasers only (AUT-2783)', async (query) => {
+    await ensureNamespaceLoaded('nav')
+    await changeUiLanguage(query === 'missing parts' ? 'en' : 'de')
+    try {
+      const found = (role: 'SALES' | 'ACCOUNTING') =>
+        getPaletteSections(context(role), query).flatMap((section) => hrefs(section))
+      expect(found('SALES')).toContain('/purchase-orders/shortages')
+      expect(found('ACCOUNTING')).not.toContain('/purchase-orders/shortages')
+    } finally {
+      await changeUiLanguage('de')
     }
   })
 
@@ -309,9 +338,9 @@ describe('permission parity with the former role rules', () => {
     expect(managers).toEqual(['OWNER', 'ADMIN'])
   })
 
-  it('offers palette sections to every role but TECH', () => {
+  it('offers palette sections to every role with access', () => {
     const offered = ROLES.filter((role) => getPaletteSections(context(role), '').length > 0)
-    expect(offered).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])
+    expect(offered).toEqual(['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO', 'ACCOUNTING'])
     expect(getPaletteSections({ access: accessForRole(null), platformRole: null }, '')).toEqual([])
   })
 })
@@ -429,5 +458,58 @@ describe('palette planner entries keep the shown date (AUT-2081)', () => {
       search: '?date=2026-09-15',
     }).flatMap((section) => hrefs(section))
     expect(found).toContain('/workshop/planner?action=planner.next')
+  })
+})
+
+describe('palette time clock links (AUT-3020)', () => {
+  const MONTH = '/hr/clock?view=month'
+  const found = (query: string, role: NonNullable<Role> = 'ADMIN') =>
+    getPaletteSections(context(role), query).flatMap((section) => hrefs(section))
+  const terms = ['Zeiterfassung', 'Stempeluhr', 'stempeln', 'Anwesenheit', 'Kommen', 'Gehen', 'Pause', 'time clock', 'attendance']
+
+  afterEach(() => changeUiLanguage('de'))
+
+  it.each(['de', 'en'] as const)('WHEN a time clock term is searched in %s THEN the time clock is the first hit', async (language) => {
+    await changeUiLanguage(language)
+
+    for (const term of terms) {
+      for (const role of ['ADMIN', 'SALES'] as const) expect(found(term, role)[0], `${role} ${term}`).toBe('/hr/clock')
+    }
+  })
+
+  it.each(['de', 'en'] as const)('WHEN payroll terms are searched in %s THEN the month evaluation is the first hit', async (language) => {
+    await changeUiLanguage(language)
+
+    for (const term of ['Lohn', 'Monatsauswertung', 'payroll']) expect(found(term)[0], term).toBe(MONTH)
+  })
+
+  it('WHEN ACCOUNTING searches payroll terms THEN the month evaluation is the first hit (AUT-3018)', () => {
+    expect(found('Lohn', 'ACCOUNTING')[0]).toBe(MONTH)
+  })
+
+  it.each(['de', 'en'] as const)('WHEN a working time limit term is searched in %s THEN the limits are offered to team readers only', async (language) => {
+    await changeUiLanguage(language)
+
+    const term = language === 'de' ? 'Ruhezeit' : 'rest period'
+    expect(found(term)).toContain('/hr/clock?view=rules')
+    expect(found(term, 'SALES')).not.toContain('/hr/clock?view=rules')
+    expect(found(term, 'ACCOUNTING')).not.toContain('/hr/clock?view=rules')
+  })
+
+  it('WHEN a member may not read team attendance THEN no month evaluation is offered', () => {
+    for (const term of ['Lohn', 'Monatsauswertung', 'Zeiterfassung']) expect(found(term, 'SALES'), term).not.toContain(MONTH)
+  })
+
+  it('WHEN a member holds no time clock permission THEN no time clock hit is offered', () => {
+    const access = toAccess({ permissions: ['workshop.order.read'], uiProfile: 'STANDARD', permissionsVersion: 'test-no-clock' })
+    const links = getPaletteSections({ access, platformRole: null }, 'Zeiterfassung').flatMap((section) => hrefs(section))
+
+    expect(links).not.toContain('/hr/clock')
+    expect(links).not.toContain(MONTH)
+  })
+
+  it('WHEN nothing is typed THEN the palette stays without the extra links', () => {
+    expect(found('')).not.toContain('/hr/clock')
+    expect(found('')).not.toContain(MONTH)
   })
 })

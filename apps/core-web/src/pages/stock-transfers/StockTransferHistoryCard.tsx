@@ -17,8 +17,14 @@ function stepLabel(t: ReturnType<typeof useTranslation<'inventory'[]>>['t'], kin
       return t('inventory:stockTransfers.detail.history.steps.SHIPPED')
     case 'RECEIVED':
       return t('inventory:stockTransfers.detail.history.steps.RECEIVED')
+    case 'RETURN_ANNOUNCED':
+      return t('inventory:stockTransfers.detail.history.steps.RETURN_ANNOUNCED')
+    case 'RETURN_BLOCKED':
+      return t('inventory:stockTransfers.detail.history.steps.RETURN_BLOCKED')
     case 'RETURNED':
       return t('inventory:stockTransfers.detail.history.steps.RETURNED')
+    case 'LOST':
+      return t('inventory:stockTransfers.detail.history.steps.LOST')
     default:
       return t('inventory:stockTransfers.detail.history.steps.REQUESTED')
   }
@@ -42,13 +48,14 @@ function HistoryEntry({ event }: { event: StockTransferHistoryEvent }) {
           ? formatDateTime(event.occurredAt)
           : t('inventory:stockTransfers.detail.history.timeUnknown')}
       </p>
+      {event.kind === 'LOST' && event.reason ? <p className="break-words text-sm">{event.reason}</p> : null}
       {event.lines.length > 0 ? (
         <ul className="text-sm text-muted-foreground">
           {event.lines.map((line, index) => (
-            <li key={`${lineLabel(line)}-${index}`}>
+            <li key={`${lineLabel(line)}-${line.binCode}-${index}`}>
               {t('inventory:stockTransfers.detail.history.lineQty', {
                 qty: formatQuantity(line.quantity),
-                label: lineLabel(line),
+                label: [lineLabel(line), line.binCode].filter(Boolean).join(' · '),
               })}
             </li>
           ))}

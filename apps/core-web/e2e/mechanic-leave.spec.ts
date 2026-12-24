@@ -10,7 +10,11 @@ const FUTURE = `${YEAR + 1}-03-02`
 
 type Booking = { id: string; employeeId: string; startOn: string; endOn: string; status: string; minutesCharged: number; note: string | null }
 
-async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?: number; averageWorkdayMinutes?: number } = {}) {
+async function mockApis(
+  page: Page,
+  bookings: Booking[],
+  options: { leaveStatus?: number; averageWorkdayMinutes?: number; deductFromRemaining?: boolean } = {},
+) {
   const requests: string[] = []
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
@@ -39,7 +43,10 @@ async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?
     // Like the backend: only the bookings that start in the requested year.
     const year = Number(new URL(request.url()).searchParams.get('year') ?? YEAR)
     const inYear = bookings.filter((booking) => Number(booking.startOn.slice(0, 4)) === year)
-    return route.fulfill(json({ year, allowanceMinutes: 12000, carryoverMinutes: 0, remainingMinutes: 12000, bookings: inYear }))
+    const charged = options.deductFromRemaining
+      ? inYear.filter((b) => b.status === 'BOOKED' || b.status === 'REQUESTED').reduce((sum, b) => sum + b.minutesCharged, 0)
+      : 0
+    return route.fulfill(json({ year, allowanceMinutes: 12000, carryoverMinutes: 0, remainingMinutes: 12000 - charged, bookings: inYear }))
   })
   await page.route(/\/api\/hr\/leave\/[^/]+\/cancel$/, async (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-2)
@@ -172,6 +179,43 @@ for (const viewport of [
       })
       expect(await note.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
       await testInfo.attach(`shared-textarea-long-text-scrolls-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}
+
+/** AUT-3084: a mechanic can cancel an open (REQUESTED) leave request in 2 taps and the balance updates immediately. */
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 768, height: 1024 },
+]) {
+  test.describe(`AUT-3084 Mechanic leave cancel requested ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('shows cancel button on REQUESTED card, cancels in 2 taps, and restores balance', async ({ page }, testInfo) => {
+      const problems = watchErrors(page)
+      const bookings: Booking[] = [
+        { id: 'req-1', employeeId: EMPLOYEE_ID, startOn: FUTURE, endOn: FUTURE, status: 'REQUESTED', minutesCharged: 510, note: 'Arzttermin' },
+      ]
+      const requests = await mockApis(page, bookings, { deductFromRemaining: true })
+      await new AutoCorePage(page, '').navigate('/mechanic/leave')
+
+      const card = page.getByTestId('mechanic-leave-booking').first()
+      await expect(card).toBeVisible()
+      await expect(card).toContainText('Angefragt')
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR + 1}`)).toContainText(`Rest ${YEAR + 1}: ≈ 22,5 Tage`)
+      await expect(card.getByRole('button', { name: deHr.leave.cancel })).toBeVisible()
+      await expectTouchTargets(page)
+      await testInfo.attach(`mechanic-leave-requested-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await card.getByRole('button', { name: deHr.leave.cancel }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: deHr.leave.cancel }).click()
+
+      await expect(page.getByText(deHr.leave.mechanic.cancelled).first()).toBeVisible()
+      expect(requests).toContain('POST cancel req-1')
+      await expect(card.getByRole('button', { name: deHr.leave.cancel })).toHaveCount(0)
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR + 1}`)).toContainText(`Rest ${YEAR + 1}: ≈ 23,5 Tage`)
+      await testInfo.attach(`mechanic-leave-requested-cancelled-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
     })
   })
 }

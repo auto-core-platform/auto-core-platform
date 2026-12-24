@@ -214,7 +214,21 @@ export class VehicleStockMarginReportRowDto {
   inventory_role!: VehicleInventoryRole | null;
   @ApiProperty() invoice_id!: string;
   @ApiProperty({ type: String, nullable: true }) invoice_number!: string | null;
-  @ApiProperty() invoice_date!: string;
+  @ApiProperty({
+    description: 'Invoice date; on a credit note row the credit note date.',
+  })
+  invoice_date!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Set on a credit note minus row (negative amounts).',
+  })
+  credit_note_id!: string | null;
+  @ApiProperty({ type: String, nullable: true }) credit_note_number!:
+    string | null;
+  /** AUT-2954: the plus row of a "Storno der Gutschrift"; credit_note_number is its number. */
+  @ApiProperty({ type: Boolean, required: false })
+  credit_note_reversal?: boolean;
   @ApiProperty() sale_price!: string;
   @ApiProperty({ type: String, nullable: true }) cost_basis_snapshot!:
     string | null;
@@ -292,6 +306,14 @@ export class VehicleStockMarginRoleTotalsDto {
     string | null;
 }
 
+/** AUT-3579: margin-scheme and standard-VAT sales are recorded separately. */
+export class VehicleStockMarginTaxSchemeTotalsDto {
+  @ApiProperty({ type: VehicleStockMarginRoleTotalsDto })
+  MARGIN!: VehicleStockMarginRoleTotalsDto;
+  @ApiProperty({ type: VehicleStockMarginRoleTotalsDto })
+  STANDARD!: VehicleStockMarginRoleTotalsDto;
+}
+
 export class VehicleStockMarginReportTotalsDto {
   @ApiProperty() count!: number;
   @ApiProperty() gross_margin_known_count!: number;
@@ -314,6 +336,8 @@ export class VehicleStockMarginReportTotalsDto {
   by_inventory_role!: Record<string, VehicleStockMarginRoleTotalsDto>;
   @ApiProperty({ type: [VehicleStockMarginSellerTotalsDto] })
   by_seller!: VehicleStockMarginSellerTotalsDto[];
+  @ApiProperty({ type: VehicleStockMarginTaxSchemeTotalsDto })
+  by_tax_scheme!: VehicleStockMarginTaxSchemeTotalsDto;
 }
 
 export class VehicleStockMarginReportResponseDto {

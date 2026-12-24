@@ -1,13 +1,22 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsEnum,
+  IsInt,
   IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
 } from 'class-validator';
 import { WorkshopOrderPriority } from '@prisma/client';
+
+/** The stored texts have no own limit; this is about what the JSON body limit lets through. */
+const EXPECTED_TEXT_MAX_LENGTH = 100_000;
 
 export class UpdateWorkshopOrderDto {
   @ApiPropertyOptional()
@@ -40,6 +49,52 @@ export class UpdateWorkshopOrderDto {
   @IsOptional()
   pickupPromisedAt?: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    maxLength: 40,
+    description: 'Callback number for this order; null or blank clears it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  callbackPhone?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description:
+      'Extra work up to this amount (cents) needs no callback; null clears it.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  approvalLimitCents?: number | null;
+
+  @ApiPropertyOptional({ description: 'Odometer in km; cannot be cleared.' })
+  @ValidateIf((dto: UpdateWorkshopOrderDto) => dto.odometer !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(9_999_999)
+  odometer?: number;
+
+  @ApiPropertyOptional({
+    description: 'Fuel level in percent; cannot be cleared.',
+  })
+  @ValidateIf((dto: UpdateWorkshopOrderDto) => dto.fuelLevel !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  fuelLevel?: number;
+
+  @ApiPropertyOptional({
+    description: 'Saves an odometer below the last known reading.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLowerOdometer?: boolean;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
@@ -59,6 +114,33 @@ export class UpdateWorkshopOrderDto {
   @IsOptional()
   @IsISO8601({ strict: true })
   scheduledEndAt?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Bay the caller saw before a move; the move answers 409 when it changed.',
+  })
+  @IsOptional()
+  @IsUUID()
+  expectedBayId?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Start the caller saw before a move; null when it saw none.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  expectedScheduledStartAt?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'End the caller saw before a move; null when it saw none.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  expectedScheduledEndAt?: string | null;
 
   @ApiPropertyOptional({
     format: 'uuid',
@@ -82,4 +164,31 @@ export class UpdateWorkshopOrderDto {
 
   @AllowPastStartField()
   allowPastStart?: boolean;
+
+  // AUT-4018: last known value per field; a different stored value answers 409 WORKSHOP_ORDER_FIELD_STALE.
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
+  expectedReportedIssue?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
+  expectedNotes?: string | null;
+
+  @ApiPropertyOptional({
+    enum: WorkshopOrderPriority,
+    enumName: 'WorkshopOrderPriority',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(WorkshopOrderPriority)
+  expectedPriority?: WorkshopOrderPriority | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsISO8601()
+  expectedPickupPromisedAt?: string | null;
 }

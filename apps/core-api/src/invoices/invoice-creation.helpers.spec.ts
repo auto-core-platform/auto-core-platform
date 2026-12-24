@@ -1,3 +1,4 @@
+import { AT_LINE_TAX } from './line-tax-rate.spec.support.js';
 import {
   BadRequestException,
   ConflictException,
@@ -21,7 +22,6 @@ import {
   loadAndLockWorkshopOrderForInvoice,
   persistDraftInvoice,
   validateCustomerAddress,
-  DEFAULT_VAT_RATE,
 } from './invoice-creation.helpers.js';
 import { executeCreateDraftInvoice } from './invoice-split-creation.helpers.js';
 
@@ -188,6 +188,7 @@ describe('invoice-creation.helpers', () => {
           description: 'Labor',
           quantity: 1,
           unit_price: 90,
+          tax_rate: 20,
         },
         0,
         'tenant-123',
@@ -229,6 +230,7 @@ describe('invoice-creation.helpers', () => {
           description: 'Brake Inspection Labor',
           quantity: 1.5,
           unit_price: 80,
+          tax_rate: 20,
           type: 'LABOR',
         },
         0,
@@ -236,7 +238,13 @@ describe('invoice-creation.helpers', () => {
         defaults,
       );
       const fee = buildDraftInvoiceLineItem(
-        { description: 'Leihwagen', quantity: 2, unit_price: 35, type: 'FEE' },
+        {
+          description: 'Leihwagen',
+          quantity: 2,
+          unit_price: 35,
+          type: 'FEE',
+          tax_rate: 20,
+        },
         1,
         'tenant-1',
         defaults,
@@ -258,6 +266,7 @@ describe('invoice-creation.helpers', () => {
           description: 'Kleinmaterial',
           quantity: 1,
           unit_price: 5,
+          tax_rate: 20,
           type: 'FEE',
           is_shop_supplies: true,
           revenue_group_name: 'Kleinmaterial 20%',
@@ -283,6 +292,7 @@ describe('invoice-creation.helpers', () => {
         description: 'Brake Inspection Labor',
         quantity: 1,
         unit_price: 80,
+        tax_rate: 20,
         type: 'LABOR',
       });
 
@@ -295,6 +305,7 @@ describe('invoice-creation.helpers', () => {
         description: 'Parts line',
         quantity: 1,
         unit_price: 50,
+        tax_rate: 20,
         type: 'PART',
         revenue_group_name: 'Custom Parts Revenue',
       });
@@ -307,6 +318,7 @@ describe('invoice-creation.helpers', () => {
         description: 'Discounted service',
         quantity: 1,
         unit_price: 100,
+        tax_rate: 20,
         line_discount_type: DiscountType.FLAT_AMOUNT,
         line_discount_value: 15,
       });
@@ -322,6 +334,7 @@ describe('invoice-creation.helpers', () => {
             description: 'Invalid discount',
             quantity: 1,
             unit_price: 100,
+            tax_rate: 20,
             line_discount_type: DiscountType.PERCENTAGE,
             line_discount_value: null,
           },
@@ -368,7 +381,8 @@ describe('invoice-creation.helpers', () => {
         },
         {
           quantity: 1,
-          unit_price: 100, // default VAT rate: 20% -> net: 100, tax: 20
+          unit_price: 100,
+          tax_rate: 20, // net: 100, tax: 20
         },
       ];
 
@@ -634,6 +648,8 @@ describe('invoice-creation.helpers', () => {
             tasks: [{ id: 'task-1', line_items: [line('a'), line('b')] }],
           },
           'tenant-1',
+          null,
+          AT_LINE_TAX,
         ),
       ).toThrow(
         expect.objectContaining({
@@ -670,6 +686,8 @@ describe('invoice-creation.helpers', () => {
           ],
         },
         'tenant-1',
+        null,
+        AT_LINE_TAX,
       );
 
       expect(
@@ -708,6 +726,8 @@ describe('invoice-creation.helpers', () => {
           ],
         },
         'tenant-1',
+        null,
+        AT_LINE_TAX,
       );
 
       expect(result.lineItems.map((item) => item.description)).toEqual([
@@ -742,6 +762,8 @@ describe('invoice-creation.helpers', () => {
           ],
         },
         'tenant-1',
+        null,
+        AT_LINE_TAX,
       );
 
       expect(result.lineItems.map((item) => item.description)).toEqual([
@@ -753,13 +775,20 @@ describe('invoice-creation.helpers', () => {
 
     it('throws BadRequestException when order has no line items', () => {
       expect(() =>
-        buildDraftInvoiceLinesFromOrder({ tasks: [] }, 'tenant-1'),
+        buildDraftInvoiceLinesFromOrder(
+          { tasks: [] },
+          'tenant-1',
+          null,
+          AT_LINE_TAX,
+        ),
       ).toThrow(BadRequestException);
 
       expect(() =>
         buildDraftInvoiceLinesFromOrder(
           { tasks: [{ id: 'task-1', line_items: [] }] },
           'tenant-1',
+          null,
+          AT_LINE_TAX,
         ),
       ).toThrow(BadRequestException);
     });
@@ -785,6 +814,8 @@ describe('invoice-creation.helpers', () => {
             ],
           },
           'tenant-1',
+          null,
+          AT_LINE_TAX,
         ),
       ).toThrow(BadRequestException);
     });
@@ -818,6 +849,8 @@ describe('invoice-creation.helpers', () => {
           ],
         },
         'tenant-1',
+        null,
+        AT_LINE_TAX,
       );
 
       expect(result.lineItems).toHaveLength(1);
@@ -848,6 +881,8 @@ describe('invoice-creation.helpers', () => {
           ],
         },
         'tenant-1',
+        null,
+        AT_LINE_TAX,
       );
 
       expect(result.lineItems).toHaveLength(1);
@@ -1226,27 +1261,5 @@ describe('invoice-creation.helpers', () => {
         response: { code: 'WORKSHOP_ORDER_ALREADY_INVOICED' },
       });
     });
-  });
-
-  describe('DEFAULT_VAT_RATE env wiring', () => {
-    it.each(['', '   '])(
-      'imports with DEFAULT_VAT_RATE=%j and falls back to 20',
-      async (raw) => {
-        const previous = process.env.DEFAULT_VAT_RATE;
-        process.env.DEFAULT_VAT_RATE = raw;
-        try {
-          await jest.isolateModulesAsync(async () => {
-            const loaded = await import('./invoice-creation.helpers.js');
-            expect(loaded.DEFAULT_VAT_RATE.equals(20)).toBe(true);
-          });
-        } finally {
-          if (previous === undefined) {
-            delete process.env.DEFAULT_VAT_RATE;
-          } else {
-            process.env.DEFAULT_VAT_RATE = previous;
-          }
-        }
-      },
-    );
   });
 });

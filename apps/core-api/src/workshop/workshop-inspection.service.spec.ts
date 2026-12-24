@@ -11,11 +11,9 @@ describe('WorkshopInspectionService', () => {
         .fn()
         .mockReturnValue({ role, tenantId: 'tenant-1', userId: 'user-1' }),
     } as any;
-    const service = new WorkshopInspectionService(
-      prisma,
-      tenantContext,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as any,
-    );
+    const service = new WorkshopInspectionService(prisma, tenantContext, {
+      getSiteId: jest.fn().mockResolvedValue('site-1'),
+    } as any);
     return { service, prisma };
   };
 
@@ -36,9 +34,12 @@ describe('WorkshopInspectionService', () => {
     const { service, prisma } = buildRoleGuardedService('DEMO');
 
     await expect(
-      service.updateTaskChecklistForMechanic('order-1', 'task-1', {
-        items: [{ id: 'item-1', passed: true }],
-      }),
+      service.updateTaskChecklistForMechanic(
+        'order-1',
+        'task-1',
+        { items: [{ id: 'item-1', passed: true }] },
+        'site-1',
+      ),
     ).rejects.toMatchObject({
       response: { code: 'WORKSHOP_ROLE_FORBIDDEN' },
     });
@@ -170,11 +171,22 @@ describe('WorkshopInspectionService', () => {
     const expected = {
       id: 'inspection-order',
       title: 'Annahme-Check',
-      items: [{ id: 'item-1', label_snapshot: 'Warndreieck', passed: null, notes: null, is_required: true, unit: null }],
+      items: [
+        {
+          id: 'item-1',
+          label_snapshot: 'Warndreieck',
+          passed: null,
+          notes: null,
+          is_required: true,
+          unit: null,
+        },
+      ],
     };
     const prisma = {
       workshopCheckIn: {
-        findFirst: jest.fn().mockResolvedValue({ inspection_id: 'inspection-order' }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ inspection_id: 'inspection-order' }),
       },
       workshopInspection: {
         findFirst: jest.fn().mockResolvedValue({

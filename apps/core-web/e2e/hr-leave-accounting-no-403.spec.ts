@@ -1,6 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
+import { DE_SHELL } from './helpers/de-shell'
 import { ME_ID, isoDaysFromNow, json, mockHrLeave, trackErrors } from './fixtures/hr-leave'
 
 /** AUT-2388: ACCOUNTING opens /hr/leave without any 403 (no employee list, no work schedule request). */
@@ -8,7 +9,7 @@ async function open(page: Page) {
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
   await mockHrLeave(page, { cancelled: false, cancelStatus: 200, from: '' }, 'own')
   const forbidden: string[] = []
-  const deny = (route: import('@playwright/test').Route) => {
+  const deny = (route: import('./fixtures/test').Route) => {
     forbidden.push(route.request().url())
     return route.fulfill({ ...json({ message: 'Missing permission for this operation.' }), status: 403 })
   }
@@ -33,3 +34,34 @@ for (const width of [375, 1280]) {
     expect(errors).toEqual([])
   })
 }
+
+test('AUT-3019: WHEN ACCOUNTING clicks Personal in the menu THEN the time clock opens without a forbidden request', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+  await mockHrLeave(page, { cancelled: false, cancelStatus: 200, from: '' }, 'own')
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+    route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+  )
+  // AUT-3021: the time clock also loads the own past days.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) => route.fulfill(json([])))
+  const forbidden: string[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
+    forbidden.push(route.request().url())
+    return route.fulfill({ ...json({ message: 'Missing permission for this operation.' }), status: 403 })
+  })
+  const errors = trackErrors(page)
+
+  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await page.locator('[data-sidebar="trigger"]').click()
+  await page.getByRole('link', { name: DE_SHELL.modules.hr, exact: true }).click()
+
+  await expect(page).toHaveURL(/\/hr\/clock$/)
+  await expect(page.getByRole('button', { name: deHr.punchBar.clockIn })).toBeDisabled()
+  await expect(page.getByText(deHr.punchBar.noPunchPermission)).toBeVisible()
+  await expect(page.getByText(deHr.clock.myTimes.empty)).toBeVisible()
+  await expect(page.getByRole('link', { name: deHr.layout.tabs.employees })).toHaveCount(0)
+  await testInfo.attach('hr-clock-accounting-from-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(forbidden).toEqual([])
+  expect(errors).toEqual([])
+})

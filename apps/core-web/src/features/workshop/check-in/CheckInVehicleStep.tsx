@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { CheckInOdometerField } from './CheckInOdometerField'
 import { WorkshopCheckInInspectionChecklist } from './WorkshopCheckInInspectionChecklist'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 import { CHECK_IN_TYRE_SEASONS } from './check-in-zones'
@@ -16,10 +17,13 @@ import { Textarea } from '@/components/ui/textarea'
 
 type Props = {
   orderId: string
+  vehicleId: string | null | undefined
   draft: CheckInDraftSnapshot
   readOnly: boolean
   showChecklistErrors: boolean
   onPatch: (patch: Partial<CheckInDraftSnapshot>) => void
+  /** True while the typed km are not saved: invalid text or an unconfirmed lower value. */
+  onOdometerPendingChange: (pending: boolean) => void
   onPatchCondition: (patch: Partial<CheckInDraftSnapshot['condition']>) => void
 }
 
@@ -31,10 +35,12 @@ function parseOptionalInt(raw: string): number | null {
 
 export function CheckInVehicleStep({
   orderId,
+  vehicleId,
   draft,
   readOnly,
   showChecklistErrors,
   onPatch,
+  onOdometerPendingChange,
   onPatchCondition,
 }: Props) {
   const { t } = useTranslation('workshop')
@@ -61,19 +67,14 @@ export function CheckInVehicleStep({
           {t('checkIn.steps.vehicle.mileageTitle')}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="check-in-odometer">{t('checkIn.fields.odometer')}</Label>
-            <Input
-              id="check-in-odometer"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              className="min-h-11"
-              disabled={readOnly}
-              value={draft.odometer ?? ''}
-              onChange={(event) => onPatch({ odometer: parseOptionalInt(event.target.value) })}
-            />
-          </div>
+          <CheckInOdometerField
+            orderId={orderId}
+            vehicleId={vehicleId}
+            value={draft.odometer}
+            readOnly={readOnly}
+            onChange={(odometer) => onPatch({ odometer })}
+            onPendingChange={onOdometerPendingChange}
+          />
           <div className="space-y-2">
             <Label htmlFor="check-in-fuel">{t('checkIn.fields.fuelLevel')}</Label>
             <Input

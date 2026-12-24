@@ -56,15 +56,13 @@ function createService(role: string) {
     resolveScheduleForDate: jest.fn().mockResolvedValue({ days: [] }),
   };
   const workshopSettings = {
-    getSettingsForSite: jest
-      .fn()
-      .mockResolvedValue({
-        timezone: 'Europe/Vienna',
-        openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
-          weekday,
-          is_closed: false,
-        })),
-      }),
+    getSettingsForSite: jest.fn().mockResolvedValue({
+      timezone: 'Europe/Vienna',
+      openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        weekday,
+        is_closed: false,
+      })),
+    }),
   };
   const service = new HrStaffAvailabilityService(
     prisma as never,
@@ -93,8 +91,25 @@ describe('HrStaffAvailabilityService', () => {
           present_now: false,
           scheduled_hours: '0.00',
           on_leave: false,
+          leave_day_part: null,
         },
       ],
+    });
+  });
+
+  it('reports leave_day_part for half-day leave', async () => {
+    const { service, prisma } = createService('ADMIN');
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      { employee_id: EMPLOYEE_ID, day_part: 'MORNING' },
+    ]);
+
+    const result = await service.getStaffAvailability({
+      date: AVAILABILITY_DATE,
+    });
+
+    expect(result.employees[0]).toMatchObject({
+      on_leave: true,
+      leave_day_part: 'MORNING',
     });
   });
 
@@ -278,8 +293,16 @@ describe('HrStaffAvailabilityService', () => {
     }
 
     it.each([
-      ['closed holiday of the requested site', [holidayRow(SITE_ID, true)], '0.00'],
-      ['half holiday of the requested site', [holidayRow(SITE_ID, false)], '8.00'],
+      [
+        'closed holiday of the requested site',
+        [holidayRow(SITE_ID, true)],
+        '0.00',
+      ],
+      [
+        'half holiday of the requested site',
+        [holidayRow(SITE_ID, false)],
+        '8.00',
+      ],
       ['normal working day', [], '8.00'],
       [
         'closed holiday of another site only',
@@ -331,9 +354,12 @@ describe('HrStaffAvailabilityService', () => {
         const workday = new HrWorkdayService(
           prisma as never,
           {
-            getOrCreateSettings: jest.fn().mockResolvedValue({
+            readSettings: jest.fn().mockResolvedValue({
               id: SITE_ID,
-              ...(await workshopSettings.getSettingsForSite(TENANT_ID, SITE_ID)),
+              ...(await workshopSettings.getSettingsForSite(
+                TENANT_ID,
+                SITE_ID,
+              )),
             }),
           } as never,
           {} as never,

@@ -72,10 +72,11 @@ test.describe('Tax rate and tax code selection (AUT-1536)', () => {
       const code = row.getByRole('combobox', { name: deFinance.columns.taxCode })
       await expect(rate).toBeVisible()
       await expect(rate.locator('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
-      await expect(row.getByRole('spinbutton')).toHaveCount(2)
+      const numberFields = row.getByRole('textbox', { name: deFinance.columns.qty }).or(row.getByRole('textbox', { name: deFinance.columns.unitCost }))
+      await expect(numberFields).toHaveCount(2)
 
       await expect(page.getByText(deFinance.purchaseBills.form.toast.itemAdded)).toBeHidden({ timeout: 15_000 })
-      for (const input of await row.getByRole('spinbutton').all()) {
+      for (const input of await numberFields.all()) {
         await input.scrollIntoViewIfNeeded()
         expect((await input.boundingBox())?.width).toBeGreaterThanOrEqual(60)
       }
@@ -121,7 +122,8 @@ test.describe('Tax rate and tax code selection (AUT-1536)', () => {
     await expect(code.locator('option')).toHaveText(Object.values(enFinance.purchaseBills.taxCode))
     await code.scrollIntoViewIfNeeded()
     await expect(page.getByText(enFinance.purchaseBills.form.toast.itemAdded)).toBeHidden({ timeout: 15_000 })
-    expect((await page.getByRole('spinbutton').first().boundingBox())?.width).toBeGreaterThanOrEqual(60)
+    const quantity = page.locator('tbody').getByRole('textbox', { name: enFinance.columns.qty }).first()
+    await expect.poll(async () => Math.round((await quantity.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(60)
     await testInfo.attach('tax-code-options-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors.consoleErrors).toEqual([])
   })

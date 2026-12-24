@@ -156,7 +156,7 @@ test.describe("Free text line on purchase bill (AUT-1527)", () => {
         .getByRole("row")
         .filter({ has: page.locator('input[value="Fracht"]') });
       await expect(row).toBeVisible();
-      await row.getByRole("spinbutton").nth(1).fill("9.9");
+      await row.getByRole("textbox", { name: DE_FINANCE.columns.unitCost }).fill("9.9");
       await expect.poll(() => state.items[0]?.unitPrice).toBe(9.9);
       expect(state.items[0]).toMatchObject({
         description: "Fracht",
@@ -169,8 +169,8 @@ test.describe("Free text line on purchase bill (AUT-1527)", () => {
       await expect(page.getByText(/11,88/).first()).toBeVisible();
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      await row.getByRole("spinbutton").nth(1).scrollIntoViewIfNeeded();
-      await expectUncovered(row.getByRole("spinbutton").nth(1));
+      await row.getByRole("textbox", { name: DE_FINANCE.columns.unitCost }).scrollIntoViewIfNeeded();
+      await expectUncovered(row.getByRole("textbox", { name: DE_FINANCE.columns.unitCost }));
       await shot(page, testInfo, `free-line-added-de-${width}`);
 
       await page
@@ -252,7 +252,7 @@ test.describe("Free text line on purchase bill (AUT-1527)", () => {
         await expect(
           page.getByText(enFinance.purchaseBills.form.noMatchingItems),
         ).toBeVisible();
-        const button = page.getByRole("button", { name: label });
+        const button = page.getByRole("button", { name: label, exact: true });
         const box = (await button.boundingBox())!;
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
         await expect.poll(() => state.items[0]?.description).toBe(label);
@@ -266,4 +266,33 @@ test.describe("Free text line on purchase bill (AUT-1527)", () => {
       });
     }
   }
+});
+
+test("AUT-3263 375px DE: 100,00 with 5 % discount and 20 % VAT is saved as 114,00", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const errors = trackFlowErrors(page);
+  const state = await openDraft(page);
+  const form = deFinance.purchaseBills.form;
+  await page.getByRole("button", { name: form.quickCost.freight }).click();
+  await page.getByRole("textbox", { name: DE_FINANCE.columns.unitCost }).fill("100");
+  await expect.poll(() => state.items[0]?.unitPrice).toBe(100);
+
+  await page.getByRole("button", { name: form.quickCost.discount }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(form.discount.percentValue, { exact: true }).fill("5");
+  await expect(dialog.getByRole("status")).toBeVisible();
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  await shot(page, testInfo, "bill-discount-dialog-de-375");
+  await dialog.getByRole("button", { name: form.discount.submit }).click();
+
+  await expect.poll(() => state.items[1]).toMatchObject({ quantity: -1, unitPrice: 5, taxRate: 20 });
+  await expect(page.getByText(/114,00/).first()).toBeVisible();
+  const quantity = page.locator("tbody").getByRole("textbox", { name: DE_FINANCE.columns.qty }).nth(1);
+  await expect(quantity).toHaveValue("-1");
+  await quantity.scrollIntoViewIfNeeded();
+  await shot(page, testInfo, "bill-discount-line-de-375");
+  expect(errors.failedResponses).toEqual([]);
+  expect(errors.consoleErrors).toEqual([]);
 });

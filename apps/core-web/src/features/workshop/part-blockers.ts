@@ -5,6 +5,13 @@ export type PartBlockerLine = {
   itemNo?: string
   description?: string
   qty: number
+  stagedQty?: number
+  consumedQty?: number
+  /** Unit of the catalog item; missing counts as pieces. */
+  unit?: string
+  returnLocationId?: string | null
+  returnLocationLabel?: string | null
+  onOrderQty?: number
   catalogItemId?: string | null
   partExecutionStatus?: string | null
   blocksCompletion?: boolean

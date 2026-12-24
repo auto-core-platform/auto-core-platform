@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { EmployeeRole } from '@prisma/client';
+import { EmployeeRole, LeaveDayPart } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -14,6 +14,7 @@ export type StaffAvailabilityEmployeeRow = {
   present_now: boolean;
   scheduled_hours: string;
   on_leave: boolean;
+  leave_day_part: LeaveDayPart | null;
 };
 
 export type StaffAvailabilityQuery = {

@@ -16,6 +16,16 @@ import {
   canonicalLaborMakeKey,
   resolveLaborMakePrefix,
 } from './labor-operation-make.js';
+import {
+  hoursToAw,
+  unlikelyHoursWarnings,
+  type AwMinutesForBrand,
+} from './labor-import-hours.js';
+import {
+  LABOR_FITMENT_OVERLAP_ISSUE,
+  standardTimesOverlap,
+  type StandardTimeQualifier,
+} from './labor-standard-time-overlap.js';
 import { parseGermanNumber } from './number-parse.util.js';
 
 export type NormalizedStandardTimeRow = {
@@ -26,7 +36,7 @@ export type NormalizedStandardTimeRow = {
   year_from: number | null;
   year_to: number | null;
   engine_code: string | null;
-  standard_aw: number;
+  standard_hours: number;
 };
 
 export type StandardTimeFitmentSnapshot = {
@@ -42,18 +52,21 @@ export type StandardTimeMatchContext = {
   brandIdByMake: Map<string, number>;
   /** Fitments of the tenant by their match key. */
   fitmentByKey: Map<string, StandardTimeFitmentSnapshot>;
+  /** Times per operation id: the stored ones, then those this file adds. */
+  qualifiersByOperation: Map<string, StandardTimeQualifier[]>;
   fitmentIds: Set<string>;
   canonicalMakeByKey: Map<string, string>;
   makePrefixes: Record<string, string> | undefined;
   externalIdSeenInFile: Map<string, number>;
   keySeenInFile: Map<string, number>;
+  awMinutesFor: AwMinutesForBrand;
 };
 
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2100;
 const MAX_STANDARD_AW = 99_999_999.99;
 
-function parseStandardAw(raw: string): number | null {
+function parseStandardHours(raw: string): number | null {
   const value = parseGermanNumber(raw);
   if (value === null || value <= 0 || value > MAX_STANDARD_AW) {
     return null;
@@ -115,15 +128,17 @@ export function normalizeStandardTimeRow(
   if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) {
     issues.push(invalidIssue('year_to', 'year_from must not be after year_to'));
   }
-  const standardAw = parseStandardAw(cell(record, mapping, 'standard_aw'));
-  if (standardAw === null) {
+  const standardHours = parseStandardHours(
+    cell(record, mapping, 'standard_aw'),
+  );
+  if (standardHours === null) {
     issues.push({
       code: 'LABOR_FITMENT_STANDARD_AW_INVALID',
-      message: 'standard_aw must be a positive amount with 2 decimals',
+      message: 'standard_aw must be positive hours with 2 decimals',
       field: 'standard_aw',
     });
   }
-  if (issues.length > 0 || standardAw === null) {
+  if (issues.length > 0 || standardHours === null) {
     return { row: null, issues };
   }
   return {
@@ -132,7 +147,7 @@ export function normalizeStandardTimeRow(
       year_from: yearFrom,
       year_to: yearTo,
       engine_code: cell(record, mapping, 'engine_code') || null,
-      standard_aw: standardAw,
+      standard_hours: standardHours,
     },
     issues,
   };
@@ -196,21 +211,22 @@ function rowIssue(
   return errorRow(rowNo, row.external_id, [issue]);
 }
 
-function buildPayload(row: NormalizedStandardTimeRow, operationId: string) {
-  return { ...row, labor_operation_id: operationId };
-}
+type StandardTimePayload = NormalizedStandardTimeRow & {
+  standard_aw: number;
+  labor_operation_id: string;
+};
 
 function planMatched(
   rowNo: number,
   row: NormalizedStandardTimeRow,
   existing: StandardTimeFitmentSnapshot,
-  payload: Record<string, unknown>,
+  payload: StandardTimePayload,
   options: ImportJobOptions,
 ): DryRunRowResult {
   const unchanged =
-    existing.standard_aw === row.standard_aw ||
+    existing.standard_aw === payload.standard_aw ||
     (options.fill_empty_only === true && existing.standard_aw !== null);
-  const warnings: ImportRowIssue[] = [];
+  const warnings = unlikelyHoursWarnings(row.standard_hours);
   if (!options.update_existing && !unchanged) {
     warnings.push({
       code: 'IMPORT_EXISTING_NOT_UPDATED',
@@ -227,6 +243,29 @@ function planMatched(
     warnings,
     normalized: payload,
   };
+}
+
+/** True when the row gives a time to a new fitment or to one without a time. */
+function addsTime(
+  existing: StandardTimeFitmentSnapshot | undefined,
+  options: ImportJobOptions,
+): boolean {
+  if (!existing) return true;
+  return existing.standard_aw === null && options.update_existing === true;
+}
+
+/** Records the row's time for later rows; false when it overlaps another one. */
+function claimTime(
+  qualifiersByOperation: StandardTimeMatchContext['qualifiersByOperation'],
+  operationId: string,
+  row: NormalizedStandardTimeRow,
+): boolean {
+  const qualifiers = qualifiersByOperation.get(operationId) ?? [];
+  if (qualifiers.some((other) => standardTimesOverlap(row, other))) {
+    return false;
+  }
+  qualifiersByOperation.set(operationId, [...qualifiers, row]);
+  return true;
 }
 
 export function planStandardTimeDryRunRow(
@@ -272,7 +311,22 @@ export function planStandardTimeDryRunRow(
     });
   }
 
-  const payload = buildPayload(row, operationId);
+  const make = canonicalLaborMakeKey(row.make, context.canonicalMakeByKey);
+  const awMinutes = context.awMinutesFor(
+    context.brandIdByMake.get(make.canonical) ?? null,
+  );
+  const payload = {
+    ...row,
+    standard_aw: hoursToAw(row.standard_hours, awMinutes),
+    labor_operation_id: operationId,
+  };
+  if (payload.standard_aw > MAX_STANDARD_AW) {
+    return rowIssue(rowNo, row, {
+      code: 'LABOR_FITMENT_STANDARD_AW_INVALID',
+      message: 'standard_aw is too large',
+      field: 'standard_aw',
+    });
+  }
   const existing = context.fitmentByKey.get(key);
   const mappedId = context.mappingByExternalId.get(row.external_id);
   if (
@@ -286,6 +340,12 @@ export function planStandardTimeDryRunRow(
       field: 'external_id',
     });
   }
+  if (
+    addsTime(existing, options) &&
+    !claimTime(context.qualifiersByOperation, operationId, row)
+  ) {
+    return rowIssue(rowNo, row, LABOR_FITMENT_OVERLAP_ISSUE);
+  }
   if (!existing) {
     return {
       row_no: rowNo,
@@ -293,7 +353,7 @@ export function planStandardTimeDryRunRow(
       action: ImportRowAction.CREATE,
       entity_id: null,
       errors: [],
-      warnings: [],
+      warnings: unlikelyHoursWarnings(row.standard_hours),
       normalized: payload,
     };
   }

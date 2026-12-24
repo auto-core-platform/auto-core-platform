@@ -1,0 +1,169 @@
+import { loadLineTaxContext } from './line-tax-rate.js';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { findWorkshopOrderForDraftInvoice } from './invoice-creation.helpers.js';
+import {
+  isSplitInvoicingEnabled,
+  previewCostBearerTotals,
+} from './invoice-split-creation.helpers.js';
+import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
+import type {
+  OrderCostBearerGroupDto,
+  OrderCostBearerSummaryDto,
+} from './dto/order-cost-bearer-summary.dto.js';
+
+type Preview = Awaited<ReturnType<typeof previewCostBearerTotals>>;
+type PlannedGroup = Pick<
+  Preview['groups'][number],
+  'costBearer' | 'payerMissing'
+> & {
+  totals: Pick<
+    Preview['groups'][number]['totals'],
+    'totalNet' | 'totalTax' | 'totalGross'
+  >;
+};
+
+const BEARER_ORDER: CostBearer[] = [
+  CostBearer.CUSTOMER,
+  CostBearer.WARRANTY,
+  CostBearer.GOODWILL,
+];
+
+type InvoiceRow = {
+  status: InvoiceStatus;
+  billing_round?: number;
+  fully_credited_at?: Date | null;
+  cost_bearer: CostBearer;
+  total_net: Prisma.Decimal;
+  total_tax: Prisma.Decimal;
+  total_gross: Prisma.Decimal;
+};
+
+function sumMoney(values: Prisma.Decimal[]): string {
+  return values
+    .reduce((sum, value) => sum.add(value), new Prisma.Decimal(0))
+    .toFixed(2);
+}
+
+/**
+ * AUT-4049: a fully credited invoice no longer counts, nor does one an earlier billing round issued.
+ * Its drafts stay pending.
+ */
+function countsNow(invoice: InvoiceRow, billingRound: number): boolean {
+  if (invoice.fully_credited_at) return false;
+  return (
+    invoice.status === InvoiceStatus.DRAFT ||
+    (invoice.billing_round ?? 0) === billingRound
+  );
+}
+
+/** A bearer's invoices win over the preview; cancelled ones are not counted. */
+export function buildCostBearerGroups(
+  preview: PlannedGroup[],
+  invoices: InvoiceRow[],
+  billingRound = 0,
+): OrderCostBearerGroupDto[] {
+  const counting = invoices.filter((i) => countsNow(i, billingRound));
+  return BEARER_ORDER.flatMap((bearer) => {
+    const planned = preview.find((group) => group.costBearer === bearer);
+    const own = counting.filter((invoice) => invoice.cost_bearer === bearer);
+    if (!planned && own.length === 0) return [];
+    const live = own.filter((i) => i.status !== InvoiceStatus.CANCELLED);
+    const amounts =
+      live.length > 0 || !planned
+        ? live
+        : [
+            {
+              total_net: new Prisma.Decimal(planned.totals.totalNet),
+              total_tax: new Prisma.Decimal(planned.totals.totalTax),
+              total_gross: new Prisma.Decimal(planned.totals.totalGross),
+            },
+          ];
+    return [
+      {
+        cost_bearer: bearer,
+        total_net: sumMoney(amounts.map((a) => a.total_net)),
+        total_tax: sumMoney(amounts.map((a) => a.total_tax)),
+        total_gross: sumMoney(amounts.map((a) => a.total_gross)),
+        payer_missing: own.length === 0 && planned?.payerMissing === true,
+      },
+    ];
+  });
+}
+
+/** AUT-4047: who pays what on a workshop order, and with which invoice. */
+@Injectable()
+export class OrderCostBearerSummaryService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantContextService)
+    private readonly tenantContext: TenantContextService,
+    @Inject(SiteContextService)
+    private readonly siteContext: SiteContextService,
+  ) {}
+
+  async getSummary(orderId: string): Promise<OrderCostBearerSummaryDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    return this.prisma.$transaction(async (tx) => {
+      const scope = await tx.workshopOrder.findFirst({
+        where: {
+          id: orderId,
+          tenant_id: tenantId,
+          site_id: { in: authorizedSiteIds },
+        },
+        select: { site_id: true },
+      });
+      const order = scope?.site_id
+        ? await findWorkshopOrderForDraftInvoice(
+            tx,
+            tenantId,
+            scope.site_id,
+            orderId,
+          )
+        : null;
+      if (!order?.site_id) {
+        throw new NotFoundException(`Workshop order ${orderId} not found`);
+      }
+      const invoices = await tx.invoice.findMany({
+        where: { tenant_id: tenantId, workshop_order_id: orderId },
+        select: {
+          status: true,
+          cost_bearer: true,
+          total_net: true,
+          total_tax: true,
+          total_gross: true,
+          billing_round: true,
+          fully_credited_at: true,
+        },
+      });
+      const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
+      // Without split invoicing there is one invoice for everything: nothing to plan per bearer.
+      const preview: Preview = splitInvoicing
+        ? await previewCostBearerTotals(tx, {
+            order,
+            tenantId,
+            orderSiteId: order.site_id,
+            shopSupplies: await loadShopSuppliesSettings(
+              tx,
+              tenantId,
+              order.site_id,
+            ),
+            tax: await loadLineTaxContext(tx, tenantId, order.site_id),
+          })
+        : { groups: [], internal: null };
+      return {
+        split_invoicing: splitInvoicing,
+        groups: buildCostBearerGroups(
+          preview.groups,
+          invoices,
+          order.billing_round,
+        ),
+        internal_net: preview.internal?.totalNet ?? null,
+      };
+    });
+  }
+}

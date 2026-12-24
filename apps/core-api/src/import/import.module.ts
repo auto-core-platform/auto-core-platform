@@ -18,6 +18,8 @@ import { ImportUndoService } from './import-undo.service.js';
 import { ImportPurgeWorkerController } from './import-purge-worker.controller.js';
 import { ImportPurgeWorkerService } from './import-purge-worker.service.js';
 import { ImportPurgeTaskGuard } from './import-purge-task.guard.js';
+import { LegacyOpenItemRestoreController } from './legacy-open-item-restore.controller.js';
+import { LegacyOpenItemRestoreService } from './legacy-open-item-restore.service.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { SchedulerModule } from '../scheduler/scheduler.module.js';
 
@@ -27,6 +29,7 @@ import { SchedulerModule } from '../scheduler/scheduler.module.js';
     ImportController,
     ImportWorkerController,
     ImportPurgeWorkerController,
+    LegacyOpenItemRestoreController,
   ],
   providers: [
     ImportService,
@@ -45,6 +48,7 @@ import { SchedulerModule } from '../scheduler/scheduler.module.js';
     ImportUndoService,
     ImportPurgeWorkerService,
     ImportPurgeTaskGuard,
+    LegacyOpenItemRestoreService,
   ],
   exports: [ImportRetentionService, ImportPurgeWorkerService],
 })

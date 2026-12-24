@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
@@ -13,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreditNoteLineQuantityInput } from '@/components/finance/credit-note-line-quantity-input'
@@ -20,16 +22,19 @@ import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAfterDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
+import { addableDraftLines, newDraftLine, type DraftLineState } from '@/lib/credit-note-draft-lines'
 import { formatDateShort, formatIsoDateOnlyLocalized, formatPercent, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { formatCurrency } from '@/lib/utils'
 import { creditNoteDisplayTitle } from './credit-note-title'
+import { creditNoteStatusLabel } from './credit-note-status-label'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
 export function useCreditNoteTitleText(creditNote: CreditNoteResponseDto | undefined, originalInvoice: Invoice | undefined) {
@@ -51,12 +56,13 @@ export function CreditNoteTitle({
   creditNote: CreditNoteResponseDto
   originalInvoice?: Invoice
 }) {
+  const { t } = useTranslation('finance')
   const title = useCreditNoteTitleText(creditNote, originalInvoice)
 
   return (
     <span className="flex items-center gap-3">
       {title}
-      <StatusBadge status={creditNote.status} />
+      <StatusBadge status={creditNote.status} label={creditNoteStatusLabel(t, creditNote.status)} />
     </span>
   )
 }
@@ -139,6 +145,7 @@ function CreditNoteDateField({
           value={draft.date}
           aria-invalid={hint !== null}
           aria-describedby={hint ? 'credit-note-date-hint' : undefined}
+          onInvalidChange={draft.invalidDates.report.date}
           onChange={(date) => {
             draft.setDate(date)
             draft.queueAutoSave({ date })
@@ -232,6 +239,64 @@ export function CreditNoteTotalsCard({ creditNote }: { creditNote: CreditNoteRes
 
 type CreditedItem = CreditNoteResponseDto['items'][number]
 
+function updateDraftLines(draft: CreditNoteDraft, lines: DraftLineState[]) {
+  draft.setLines(lines)
+  draft.queueAutoSave({ lines })
+}
+
+function editDraftLine(draft: CreditNoteDraft, itemId: string, change: Partial<DraftLineState>) {
+  updateDraftLines(draft, draft.lines.map((line) => (line.originalItemId === itemId ? { ...line, ...change } : line)))
+}
+
+function LineError({ id, error }: { id: string; error: ReturnType<CreditNoteDraft['lineValidationErrors']['get']> }) {
+  const { t } = useTranslation('finance')
+  if (!error) return null
+  return (
+    <p id={id} role="alert" className="mt-1 whitespace-normal text-xs text-destructive">
+      {'params' in error ? t(error.key, error.params) : t(error.key)}
+    </p>
+  )
+}
+
+/** Net amount of a price reduction, limited by the remaining net of the invoice line. */
+function CreditedAmountInput({
+  itemId,
+  value,
+  description,
+  draft,
+}: {
+  itemId: string
+  value: string
+  description: string
+  draft: CreditNoteDraft
+}) {
+  const { t } = useTranslation('finance')
+  const lineError = draft.lineValidationErrors.get(itemId)
+  const inputId = `credit-line-amount-${itemId}`
+  const remainingNet = draft.remainingByItemId.get(itemId)?.remainingNet
+
+  return (
+    <div className="ml-auto w-24 whitespace-normal text-right">
+      <Input
+        id={inputId}
+        inputMode="decimal"
+        className="min-h-11 text-right"
+        aria-label={t('creditNotes.amountInputAria', { description })}
+        aria-invalid={Boolean(lineError)}
+        aria-describedby={lineError ? `${inputId}-error` : undefined}
+        value={value}
+        onChange={(event) => editDraftLine(draft, itemId, { netAmount: event.target.value })}
+      />
+      {remainingNet === undefined ? null : (
+        <p className="mt-1 text-xs font-normal text-muted-foreground">
+          {t('creditNotes.detail.remainingNetLimit', { amount: formatCurrency(Number(remainingNet)) })}
+        </p>
+      )}
+      <LineError id={`${inputId}-error`} error={lineError} />
+    </div>
+  )
+}
+
 function CreditedQuantityInput({
   item,
   description,
@@ -241,7 +306,6 @@ function CreditedQuantityInput({
   description: string
   draft: CreditNoteDraft
 }) {
-  const { t } = useTranslation('finance')
   const itemId = item.originalInvoiceItemId
   const lineError = draft.lineValidationErrors.get(itemId)
   const errorId = `credit-line-quantity-${itemId}-error`
@@ -256,19 +320,9 @@ function CreditedQuantityInput({
         aria-invalid={Boolean(lineError)}
         aria-describedby={lineError ? errorId : undefined}
         value={value}
-        onChange={(event) => {
-          const nextLines = draft.lines.map((line) =>
-            line.originalItemId === itemId ? { ...line, quantity: event.target.value } : line,
-          )
-          draft.setLines(nextLines)
-          draft.queueAutoSave({ lines: nextLines })
-        }}
+        onChange={(event) => editDraftLine(draft, itemId, { quantity: event.target.value })}
       />
-      {lineError ? (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
-          {'params' in lineError ? t(lineError.key, lineError.params) : t(lineError.key)}
-        </p>
-      ) : null}
+      <LineError id={errorId} error={lineError} />
     </div>
   )
 }
@@ -288,13 +342,15 @@ function useCreditedLineView(item: CreditedItem, describeLine: (id: string) => s
   const description = describeLine(item.originalInvoiceItemId)
   const remaining = draft.remainingByItemId.get(item.originalInvoiceItemId)
   const missing = t('placeholders.missing', { ns: 'common' })
-  const isAmountCredit = readCreditAmountNet(item.snapshot) !== undefined
+  const draftNetAmount = draft.lines.find((line) => line.originalItemId === item.originalInvoiceItemId)?.netAmount
+  const isAmountCredit = draftNetAmount !== undefined || readCreditAmountNet(item.snapshot) !== undefined
   return {
     description,
     title: isAmountCredit ? t('creditNotes.detail.priceReduction', { description }) : description,
     isAmountCredit,
     remaining: remaining && !isAmountCredit ? formatQuantity(remaining.remainingQuantity) : missing,
     amounts: readCreditLineAmounts(item.snapshot),
+    netAmount: draftNetAmount,
     missing,
   }
 }
@@ -305,25 +361,61 @@ function CreditedQuantity({ item, view, draft, canEditDraft }: { item: CreditedI
   return <>{formatQuantity(item.quantity)}</>
 }
 
-function CreditedLineRow({ item, describeLine, draft, canEditDraft }: { item: CreditedItem } & Omit<CreditedLinesProps, 'creditNote'>) {
+function CreditedNet({ item, view, draft, canEditDraft }: { item: CreditedItem; view: ReturnType<typeof useCreditedLineView>; draft: CreditNoteDraft; canEditDraft: boolean }) {
+  if (canEditDraft && view.netAmount !== undefined) {
+    return <CreditedAmountInput itemId={item.originalInvoiceItemId} value={view.netAmount} description={view.description} draft={draft} />
+  }
+  return <>{view.amounts ? formatCurrency(view.amounts.net) : view.missing}</>
+}
+
+/** Removes one line from the draft; the draft keeps at least one line, so the last one has no button. */
+function RemoveLineButton({ itemId, description, draft }: { itemId: string; description: string; draft: CreditNoteDraft }) {
+  const { t } = useTranslation('finance')
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="size-11 shrink-0"
+      aria-label={t('creditNotes.detail.removeLine', { description })}
+      data-action-exempt="ui-state"
+      onClick={() => updateDraftLines(draft, draft.lines.filter((line) => line.originalItemId !== itemId))}
+    >
+      <Trash2 aria-hidden="true" />
+    </Button>
+  )
+}
+
+type CreditedLineProps = { item: CreditedItem; canRemove: boolean } & Omit<CreditedLinesProps, 'creditNote'>
+
+function CreditedLineRow({ item, describeLine, draft, canEditDraft, canRemove }: CreditedLineProps) {
   const view = useCreditedLineView(item, describeLine, draft)
   const { amounts, missing } = view
   return (
     <TableRow>
-      <TableCell>{view.title}</TableCell>
+      <TableCell>
+        <div className="flex flex-col items-start">
+          <span>{view.title}</span>
+          {canRemove ? (
+            <RemoveLineButton itemId={item.originalInvoiceItemId} description={view.description} draft={draft} />
+          ) : null}
+        </div>
+      </TableCell>
       <TableCell className="text-right">
         <CreditedQuantity item={item} view={view} draft={draft} canEditDraft={canEditDraft} />
       </TableCell>
       <TableCell className="text-right text-muted-foreground">{view.remaining}</TableCell>
       <TableCell className="text-right">{amounts ? formatCurrency(amounts.unitPrice) : missing}</TableCell>
       <TableCell className="text-right">{amounts ? formatPercent(amounts.taxRate) : missing}</TableCell>
-      <TableCell className="text-right font-medium">{amounts ? formatCurrency(amounts.net) : missing}</TableCell>
+      <TableCell className="text-right font-medium">
+        <CreditedNet item={item} view={view} draft={draft} canEditDraft={canEditDraft} />
+      </TableCell>
     </TableRow>
   )
 }
 
 /** One credited line on a phone: description, then label/value pairs, the net amount last. */
-function CreditedLinePhone({ item, describeLine, draft, canEditDraft, showRestHint }: { item: CreditedItem; showRestHint: boolean } & Omit<CreditedLinesProps, 'creditNote'>) {
+function CreditedLinePhone({ item, describeLine, draft, canEditDraft, canRemove, showRestHint }: CreditedLineProps & { showRestHint: boolean }) {
   const { t } = useTranslation('finance')
   const view = useCreditedLineView(item, describeLine, draft)
   const { amounts, missing } = view
@@ -345,7 +437,12 @@ function CreditedLinePhone({ item, describeLine, draft, canEditDraft, showRestHi
   ]
   return (
     <li className="space-y-2 py-3" data-testid="credit-note-phone-line">
-      <div className="break-words font-medium">{view.title}</div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 break-words font-medium">{view.title}</div>
+        {canRemove ? (
+          <RemoveLineButton itemId={item.originalInvoiceItemId} description={view.description} draft={draft} />
+        ) : null}
+      </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
         {pairs.map(([label, value], index) => (
           <div key={index} className="flex items-center justify-between gap-2">
@@ -356,9 +453,43 @@ function CreditedLinePhone({ item, describeLine, draft, canEditDraft, showRestHi
       </dl>
       <div className="flex justify-between gap-3 font-medium">
         <span>{t('creditNotes.detail.lineNet')}</span>
-        <span className="whitespace-nowrap tabular-nums">{amounts ? formatCurrency(amounts.net) : missing}</span>
+        <div className="whitespace-nowrap text-right tabular-nums">
+          <CreditedNet item={item} view={view} draft={draft} canEditDraft={canEditDraft} />
+        </div>
       </div>
     </li>
+  )
+}
+
+/** The lines to show: while editing, the draft's own lines, so added and removed ones appear before the save. */
+function visibleLines(creditNote: CreditNoteResponseDto, draft: CreditNoteDraft, canEditDraft: boolean): CreditedItem[] {
+  if (!canEditDraft || draft.lines.length === 0) return creditNote.items
+  const saved = new Map(creditNote.items.map((item) => [item.originalInvoiceItemId, item]))
+  return draft.lines.map(
+    ({ originalItemId }) =>
+      saved.get(originalItemId) ?? { id: originalItemId, originalInvoiceItemId: originalItemId, quantity: '0', snapshot: null },
+  )
+}
+
+function AddLineSelect({ invoiceItems, draft }: { invoiceItems: Invoice['items']; draft: CreditNoteDraft }) {
+  const { t } = useTranslation('finance')
+  const options = addableDraftLines(draft.lines, invoiceItems, draft.remainingByItemId)
+  if (options.length === 0) return null
+  const label = t('creditNotes.detail.addLine')
+
+  return (
+    <Select value="" onValueChange={(itemId) => updateDraftLines(draft, [...draft.lines, newDraftLine(draft.lines, itemId)])}>
+      <SelectTrigger className="mt-4 min-h-11 w-full sm:w-72" aria-label={label}>
+        <SelectValue placeholder={label} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((item) => (
+          <SelectItem key={item.id} value={item.id} className="min-h-11">
+            {item.description}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -377,6 +508,10 @@ export function CreditedLinesCard({
   const isPhone = useIsBelowWidth(PHONE_LINES_BREAKPOINT)
   const describeLine = (originalItemId: string) =>
     originalInvoice?.items.find((item) => item.id === originalItemId)?.description ?? originalItemId.slice(0, 8)
+  const items = visibleLines(creditNote, draft, canEditDraft)
+  // Margin-scheme invoices only allow full-document credits, so their lines stay as they are.
+  const canChangeLines = canEditDraft && originalInvoice !== undefined && originalInvoice.tax_mode !== 'MARGIN_SCHEME'
+  const canRemove = canChangeLines && items.length > 1
 
   return (
     <Card>
@@ -386,9 +521,9 @@ export function CreditedLinesCard({
       <CardContent>
         {isPhone ? (
           <ul className="divide-y">
-            {creditNote.items.map((item, index) => (
+            {items.map((item, index) => (
               // "Rest" is explained once, on the first line (the table explains it once in its header).
-              <CreditedLinePhone key={item.id} item={item} showRestHint={index === 0} describeLine={describeLine} draft={draft} canEditDraft={canEditDraft} />
+              <CreditedLinePhone key={item.originalInvoiceItemId} item={item} showRestHint={index === 0} canRemove={canRemove} describeLine={describeLine} draft={draft} canEditDraft={canEditDraft} />
             ))}
           </ul>
         ) : (
@@ -411,12 +546,13 @@ export function CreditedLinesCard({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {creditNote.items.map((item) => (
-                <CreditedLineRow key={item.id} item={item} describeLine={describeLine} draft={draft} canEditDraft={canEditDraft} />
+              {items.map((item) => (
+                <CreditedLineRow key={item.originalInvoiceItemId} item={item} canRemove={canRemove} describeLine={describeLine} draft={draft} canEditDraft={canEditDraft} />
               ))}
             </TableBody>
           </Table>
         )}
+        {canChangeLines ? <AddLineSelect invoiceItems={originalInvoice.items} draft={draft} /> : null}
       </CardContent>
     </Card>
   )

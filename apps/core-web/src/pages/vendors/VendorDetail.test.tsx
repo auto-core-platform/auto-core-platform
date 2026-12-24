@@ -200,6 +200,14 @@ describe('VendorDetail Price List & Articles integration', () => {
     roleMock.role = 'ADMIN'
   })
 
+  it('AUT-3701: renders its cards without a duplicate React key', () => {
+    const consoleError = vi.spyOn(console, 'error')
+    renderComponent()
+
+    expect(consoleError.mock.calls.filter(([message]) => String(message).includes('same key'))).toEqual([])
+    consoleError.mockRestore()
+  })
+
   it('AUT-1554: offers the purchase order button only with purchase.order.create', () => {
     renderComponent()
     expect(screen.getByRole('link', { name: /Bestellung/ })).toHaveAttribute('href', '/purchase-orders/new?vendorId=vendor-1')

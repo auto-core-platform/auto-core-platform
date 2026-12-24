@@ -1,3 +1,5 @@
+import { parseGermanQuantity } from "@/lib/german-quantity";
+
 type SiteStock = { catalog_item_id: string; quantity_available: number };
 
 /** Available quantity per catalog item; undefined while the stock is unknown. */
@@ -30,6 +32,6 @@ export function exceedsAvailable(
   available: number | undefined,
 ): boolean {
   if (available === undefined) return false;
-  const qty = Number(requestedQty);
+  const qty = parseGermanQuantity(requestedQty);
   return Number.isFinite(qty) && qty > available;
 }

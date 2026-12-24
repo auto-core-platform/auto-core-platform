@@ -39,7 +39,7 @@ export type DataImportSourceStepProps = {
 
 type TemplateField = { key: string; label_de?: string; required: boolean }
 
-function TemplateFieldsHint(props: { fields?: TemplateField[]; entityType: string }) {
+function TemplateFieldsHint(props: { fields?: TemplateField[]; entityType: ImportEntityTypeUi }) {
   const { t, i18n } = useTranslation('settings')
   const fields = props.fields ?? []
   if (fields.length === 0) return null
@@ -51,7 +51,8 @@ function TemplateFieldsHint(props: { fields?: TemplateField[]; entityType: strin
       {required.length > 0 ? (
         <p>{t('dataImport.source.templateRequired', { fields: required.join(', ') })}</p>
       ) : null}
-      {props.entityType === 'CUSTOMER' ? <p>{t('dataImport.source.templateAllowedValues')}</p> : null}
+      <p className="font-medium">{t('dataImport.source.templateAllowedValues')}</p>
+      <p>{t(`dataImport.source.allowedValues.${props.entityType}`)}</p>
       <p>{t('dataImport.source.templateDateFormat')}</p>
     </InfoHint>
   )

@@ -1,9 +1,15 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchVehicleHistoryPage } from '@/api/vehicles'
 import { deVehicles } from '@/test/de-vehicles'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
+
+vi.mock('@/api/vehicles', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/vehicles')>()),
+  fetchVehicleHistoryPage: vi.fn(),
+}))
 
 const originalInnerWidth = window.innerWidth
 
@@ -62,5 +68,51 @@ describe('VehicleOrderTabs order links', () => {
   it('renders the order number as a real link in the 375 px card list', () => {
     renderTabs(375)
     expect(screen.getByRole('link', { name: /WO-2026-0074/ })).toHaveAttribute('href', '/workshop/orders/wo-74')
+  })
+})
+
+describe('VehicleOrderTabs history (AUT-3635)', () => {
+  const invoice = (n: number) => ({ id: `inv-${n}`, invoice_number: `RE-${n}`, status: 'PAID', date: '2026-04-01T00:00:00.000Z', total_gross: '1' })
+  const meta = { page: 1, pageSize: 20, totalCount: 2, pageCount: 2, hasMore: true }
+  const withHistory = { ...vehicle, invoices: [invoice(1)], invoices_meta: meta, workshop_orders_meta: { ...meta, totalCount: 1 } } as unknown as VehicleDetailResponse
+
+  const openInvoices = async (data: VehicleDetailResponse) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
+    render(
+      <MemoryRouter>
+        <VehicleOrderTabs vehicle={data} />
+      </MemoryRouter>,
+    )
+    fireEvent.mouseDown(screen.getByRole('tab', { name: deVehicles.detail.tabs.invoiceHistory }), { button: 0 })
+  }
+
+  it('names the total and loads older invoices', async () => {
+    vi.mocked(fetchVehicleHistoryPage).mockResolvedValue({ invoices: [invoice(2)] })
+    await openInvoices(withHistory)
+    expect(screen.getByTestId('vehicle-invoices-count')).toHaveTextContent('1 von 2 Rechnungen')
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.detail.history.loadMore }))
+
+    expect(await screen.findByRole('link', { name: /RE-2/ })).toBeInTheDocument()
+    expect(screen.getByTestId('vehicle-invoices-count')).toHaveTextContent('2 von 2 Rechnungen')
+    expect(screen.queryByRole('button', { name: deVehicles.detail.history.loadMore })).not.toBeInTheDocument()
+    expect(fetchVehicleHistoryPage).toHaveBeenCalledWith('vehicle-1', 2)
+  })
+
+  it('shows an error and keeps the button when loading fails', async () => {
+    vi.mocked(fetchVehicleHistoryPage).mockRejectedValue(new Error('offline'))
+    await openInvoices(withHistory)
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.detail.history.loadMore }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(deVehicles.detail.history.invoicesLoadFailed)
+    expect(screen.getByRole('button', { name: deVehicles.detail.history.loadMore })).toBeEnabled()
+  })
+
+  it('shows no counter and no button without invoices', async () => {
+    await openInvoices(vehicle)
+    expect(screen.getByText(deVehicles.detail.tables.noInvoices)).toBeInTheDocument()
+    expect(screen.queryByTestId('vehicle-invoices-count')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deVehicles.detail.history.loadMore })).not.toBeInTheDocument()
   })
 })

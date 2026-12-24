@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import type { StorageLocation } from '@/api/locations'
 import { useMySites } from '@/api/sites'
 import {
+  useAcceptReturnStockTransfer,
   useApproveStockTransfer,
   useCancelStockTransfer,
   useReceiveStockTransfer,
@@ -15,7 +16,7 @@ import {
   useReturnStockTransfer,
   useShipStockTransfer,
 } from '@/api/stock-transfers'
-import type { ReturnStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
+import type { AcceptReturnStockTransferPayload, ReturnStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
 import { generateId } from '@/lib/id'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -26,10 +27,13 @@ import {
   buildShipLines,
   findReceiveIssues,
   getTransferAccess,
+  hasInvalidBookingQty,
+  hasInvalidSplitQty,
 } from './stock-transfer-detail-logic'
 import type { ReceiveLineIssues, TransferAccess } from './stock-transfer-detail-logic'
 import { buildMemberSiteIdSet, getLinesMissingShipSourceBins } from './stock-transfer-permissions'
 import { formatLocationLabel } from '@/lib/location-label'
+import type { SplitRow } from './ship-source-options'
 
 type QtyByLine = Record<string, string>
 
@@ -41,7 +45,7 @@ function toLineError(error: unknown, text: string): TransferLineError | null {
   return lineId ? { lineId, text } : null
 }
 
-async function runAction(
+export async function runAction(
   successMessage: string,
   failureMessage: string,
   action: () => Promise<unknown>,
@@ -107,6 +111,7 @@ export function useTransferLineInputs() {
   const [returnQtyByLine, setReturnQtyByLine] = useState<QtyByLine>({})
   const [destLocationByLine, setDestLocationByLine] = useState<QtyByLine>({})
   const [sourceLocationByLine, setSourceLocationByLine] = useState<QtyByLine>({})
+  const [splitByLine, setSplitByLine] = useState<Record<string, SplitRow[]>>({})
   const [receiveIssues, setReceiveIssues] = useState<ReceiveLineIssues>({})
   const [lineError, setLineError] = useState<TransferLineError | null>(null)
 
@@ -118,6 +123,13 @@ export function useTransferLineInputs() {
     returnQtyByLine,
     destLocationByLine,
     sourceLocationByLine,
+    splitByLine,
+    // An empty list records that the user went back to one bin, so no split is proposed again.
+    setSplit: useCallback(
+      (lineId: string, rows: SplitRow[]) =>
+        setSplitByLine((current) => ({ ...current, [lineId]: rows })),
+      [],
+    ),
     setApproveQty: lineSetter(setApproveQtyByLine),
     receiveIssues,
     setReceiveIssues,
@@ -203,26 +215,44 @@ export function useFulfilmentActions(
   const shipMutation = useShipStockTransfer(id)
   const receiveMutation = useReceiveStockTransfer(id)
   const returnMutation = useReturnStockTransfer(id)
+  const acceptReturnMutation = useAcceptReturnStockTransfer(id)
   const failed = t('inventory:stockTransfers.detail.toast.actionFailed')
 
   return {
     shipPending: shipMutation.isPending,
     receivePending: receiveMutation.isPending,
     returnPending: returnMutation.isPending,
+    acceptReturnPending: acceptReturnMutation.isPending,
+    acceptReturn: (transfer: StockTransfer, lines: AcceptReturnStockTransferPayload['lines']) => {
+      if (acceptReturnMutation.isPending) return
+      return runAction(t('inventory:stockTransfers.detail.toast.returnAccepted'), failed, () =>
+        acceptReturnMutation.mutateAsync({
+          expectedVersion: transfer.version,
+          idempotencyKey: generateId(),
+          lines,
+        }),
+        inputs.setLineError,
+      )
+    },
     ship: (transfer: StockTransfer) => {
       if (shipMutation.isPending) return
       if (!access.canShip) {
         toast.error(t('inventory:stockTransfers.detail.toast.switchSiteBeforeShip'))
         return
       }
-      if (getLinesMissingShipSourceBins(transfer, inputs.sourceLocationByLine).length > 0) {
+      const { sourceLocationByLine, splitByLine } = inputs
+      if (hasInvalidSplitQty(transfer, splitByLine)) {
+        toast.error(t('inventory:stockTransfers.detail.toast.qtyInvalid'))
+        return
+      }
+      if (getLinesMissingShipSourceBins(transfer, sourceLocationByLine, splitByLine).length > 0) {
         toast.error(t('inventory:stockTransfers.detail.toast.selectSourceBins'))
         return
       }
       return runAction(t('inventory:stockTransfers.detail.toast.shipped'), failed, () =>
         shipMutation.mutateAsync({
           expectedVersion: transfer.version,
-          lines: buildShipLines(transfer, inputs.sourceLocationByLine),
+          lines: buildShipLines(transfer, sourceLocationByLine, splitByLine),
         }),
         inputs.setLineError,
       )
@@ -231,6 +261,10 @@ export function useFulfilmentActions(
       if (receiveMutation.isPending) return
       if (!access.canReceive) {
         toast.error(t('inventory:stockTransfers.detail.toast.switchSiteBeforeReceive'))
+        return
+      }
+      if (hasInvalidBookingQty(transfer, inputs.receiveQtyByLine)) {
+        toast.error(t('inventory:stockTransfers.detail.toast.qtyInvalid'))
         return
       }
       const lines = buildReceiveLines(transfer, inputs.receiveQtyByLine, inputs.destLocationByLine)
@@ -252,14 +286,26 @@ export function useFulfilmentActions(
     returnLines: (transfer: StockTransfer) => buildReturnLines(transfer, inputs.returnQtyByLine),
     /** Validates the typed quantities; true when the confirmation dialog may open. */
     hasReturnLines: (transfer: StockTransfer) => {
+      if (hasInvalidBookingQty(transfer, inputs.returnQtyByLine)) {
+        toast.error(t('inventory:stockTransfers.detail.toast.qtyInvalid'))
+        return false
+      }
       if (buildReturnLines(transfer, inputs.returnQtyByLine).length > 0) return true
       toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))
       return false
     },
-    returnUnreceived: (transfer: StockTransfer, reason: ReturnStockTransferPayload['reason']) => {
+    returnUnreceived: (
+      transfer: StockTransfer,
+      reason: ReturnStockTransferPayload['reason'],
+      wrongItemNotes: Record<string, string> = {},
+    ) => {
       if (returnMutation.isPending) return
-      const lines = buildReturnLines(transfer, inputs.returnQtyByLine)
-      return runAction(t('inventory:stockTransfers.detail.toast.returned'), failed, () =>
+      const lines = buildReturnLines(transfer, inputs.returnQtyByLine, wrongItemNotes)
+      const successMessage =
+        reason === 'NOT_ARRIVED'
+          ? t('inventory:stockTransfers.detail.toast.reportedMissing')
+          : t('inventory:stockTransfers.detail.toast.returned')
+      return runAction(successMessage, failed, () =>
         returnMutation.mutateAsync({
           expectedVersion: transfer.version,
           idempotencyKey: generateId(),

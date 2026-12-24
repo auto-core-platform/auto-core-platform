@@ -217,6 +217,63 @@ export function usePurchaseOrderReceipts(orderId: string | undefined) {
   });
 }
 
+/** Everything a changed or reversed receipt moves: order, its receipts and history, stock, billable rows. */
+function useInvalidateReceipts() {
+  const queryClient = useQueryClient();
+  return (orderId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(orderId) }),
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+      queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
+    ]);
+}
+
+export function useReverseReceipt() {
+  const invalidate = useInvalidateReceipts();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "reverse-receipt"],
+    mutationFn: async ({ orderId, receiptId, reason }: { orderId: string; receiptId: string; reason: string }) => {
+      const res = await fetchWithAuth(`${PO_API}/${orderId}/receipts/${receiptId}/reverse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.reverseReceiptFailed"));
+      }
+    },
+    // Also after a refusal: the reason next to the receipt may be new.
+    onSettled: (_data, _error, variables) => invalidate(variables.orderId),
+  });
+}
+
+export function useCorrectReceipt() {
+  const invalidate = useInvalidateReceipts();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "correct-receipt"],
+    mutationFn: async ({
+      orderId,
+      receiptId,
+      changes,
+    }: {
+      orderId: string;
+      receiptId: string;
+      changes: { deliveryNoteNumber?: string; receivedOn?: string; note?: string };
+    }) => {
+      const res = await fetchWithAuth(`${PO_API}/${orderId}/receipts/${receiptId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.correctReceiptFailed"));
+      }
+    },
+    onSettled: (_data, _error, variables) => invalidate(variables.orderId),
+  });
+}
+
 export function useReceiveGoods() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -228,8 +285,11 @@ export function useReceiveGoods() {
       deliveryNoteNumber,
       receivedOn,
       note,
+      idempotencyKey,
     }: {
       orderId: string;
+      /** One per opened receive dialog: the server books it once (AUT-3289). */
+      idempotencyKey?: string;
       items: {
         itemId: string;
         quantity: number;
@@ -243,7 +303,10 @@ export function useReceiveGoods() {
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+        },
         body: JSON.stringify({ items, warehouseRootId, deliveryNoteNumber, receivedOn, note }),
       });
       if (!res.ok) {

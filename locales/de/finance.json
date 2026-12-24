@@ -5,8 +5,9 @@
     "delete": "Löschen",
     "back": "Zurück",
     "backToBills": "Zurück zu Eingangsrechnungen",
+    "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
-    "openSettings": "Einstellungen öffnen",
+    "exportProfile": "Exportprofil",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Zahlung erfassen",
@@ -22,7 +23,7 @@
     "send": "Per E-Mail senden",
     "cancelOrder": "Bestellung stornieren",
     "cancelRest": "Rest stornieren",
-    "openExportSettings": "Zu den Exporteinstellungen"
+    "createExport": "Export erstellen"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -101,11 +102,28 @@
     "lastRrp": "Letzter UVP",
     "creditQty": "Gutschriftmenge",
     "taxCode": "Steuerkennz.",
+    "exportTaxRate": "Export-Steuersatz",
+    "exportTaxRateUnset": "nicht gewählt (19 %)",
     "deliveryDate": "Liefertermin",
     "openAmount": "Offen",
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Kreditorenkonto eintragen",
+      "label": "Kreditorennr. *",
+      "save": "Speichern",
+      "saved": "Gespeichert, Belege neu geprüft",
+      "failed": "Speichern fehlgeschlagen.",
+      "invalid": "Nur Ziffern, höchstens 9.",
+      "emptyReason": "Kreditorennummer eingeben"
+    },
+    "drafts": {
+      "title_one": "{{count}} Entwurf im Zeitraum ist noch nicht gebucht",
+      "title_other": "{{count}} Entwürfe im Zeitraum sind noch nicht gebucht",
+      "purchaseInvoices": "Eingangsrechnungen: {{count}}",
+      "creditNotes": "Gutschriften: {{count}}"
+    },
     "title": "Buchhaltungsexport-Bereitschaft",
     "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
@@ -156,13 +174,37 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Betrag nicht exportierbar",
       "PURCHASE_NUMBER_UNWRITABLE": "Rechnungsnummer nicht exportierbar",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel"
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere Rechnung mit Umsatzsteuer",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
+      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto fehlt",
+      "TRADE_IN_ACCOUNT_MISSING": "Inzahlungnahme-Konto fehlt",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung",
-      "PURCHASE_INVOICE": "Eingangsrechnung"
+      "PURCHASE_INVOICE": "Eingangsrechnung",
+      "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
+      "WRITE_OFF": "Ausbuchung"
+    },
+    "missingAccount": {
+      "action": "Konto nachtragen",
+      "title": "Konto nachtragen: {{number}}",
+      "hintLabel": "Hinweis zum Nachtrag",
+      "invoiceUnchanged": "Die Rechnung bleibt unverändert. Der Nachtrag wird protokolliert.",
+      "whatToDo": "Ohne Konto: {{positions}}. „Konto nachtragen“ wählen, Konto prüfen und speichern.",
+      "position": "Position {{number}} „{{description}}“",
+      "account": "Erlöskonto",
+      "suggestion": "Vorschlag aus dem Exportprofil: {{account}}",
+      "noSuggestion": "Kein Vorschlag im Exportprofil. Konto eingeben.",
+      "accountRequired": "Erlöskonto je Position eingeben (1–9 Ziffern)",
+      "debtorMissing": "Debitorenkonto fehlt im Exportprofil",
+      "loading": "Positionen werden geladen …",
+      "none": "Alle Positionen haben bereits ein Konto.",
+      "noneOnPage": "Keine Rechnung ohne Konto auf dieser Seite",
+      "saved": "Konto nachgetragen"
     },
     "whatToDoLabel": "Was tun?",
     "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
@@ -173,7 +215,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht buchbar (z. B. Differenzbesteuerung, 0 %). Fehlt in der Datei, bitte manuell buchen.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Land des Exportprofils abgleichen (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Bei Differenzbesteuerung (DATEV) die Differenzbesteuerung im Exportprofil einschalten.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Ausgestellte Rechnung ohne Konto: „Konto nachtragen“ in der Zeile. Differenzbesteuerung (DATEV): im Exportprofil einschalten.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
@@ -182,7 +224,12 @@
       "EXPORT_AMOUNT_UNWRITABLE": "Negative Position: in diesem Profil manuell buchen.",
       "PURCHASE_NUMBER_UNWRITABLE": "Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen (kein „;“, „\"“ oder führendes „-“, „+“, „=“, „@“).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
-      "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen."
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen.",
+      "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Manuell buchen.",
+      "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
+      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto im Exportprofil eintragen (RZL/BMD: auch Steuercode ohne USt).",
+      "TRADE_IN_ACCOUNT_MISSING": "Im Exportprofil das Inzahlungnahme-Konto (marginScheme.tradeInAccount) setzen.",
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
@@ -211,10 +258,34 @@
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
-    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Das Sperrdatum legen Sie in den Finanz-Einstellungen fest.",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Zurücksetzen können es nur Inhaber oder Admin.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
-    "lockDateOnly": "Sperrdatum: {{date}}"
+    "lockDateOnly": "Sperrdatum: {{date}}",
+    "createReason": {
+      "period": "Abgeschlossenen Zeitraum wählen.",
+      "profile": "Exportprofil vervollständigen.",
+      "noDocuments": "Keine exportierbaren Belege."
+    },
+    "runPeriod": "{{from}} bis {{to}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Exportstatus",
+      "all": "Alle",
+      "NOT_EXPORTED": "Noch nicht exportiert",
+      "EXPORTED": "Exportiert",
+      "exportedAt": "Exportiert am {{date}}",
+      "changed": "Seitdem geändert"
+    },
+    "askOwnerOrAdmin": "Sperren: bitte Inhaber oder Admin",
+    "profileOwnerHint": "Exportprofil: bitte Inhaber oder Admin.",
+    "closeMonth": {
+      "label": "Vormonat abschließen",
+      "action": "{{month}} abschließen",
+      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
+      "confirmButton": "Abschließen",
+      "done": "{{month}} ist abgeschlossen"
+    }
   },
   "creditNotes": {
     "list": {
@@ -224,6 +295,9 @@
       "create": "Gutschrift anlegen"
     },
     "detail": {
+      "remainingNetLimit": "Rest netto: {{amount}}",
+      "addLine": "Position hinzufügen",
+      "removeLine": "Position entfernen: {{description}}",
       "priceReduction": "Preisnachlass: {{description}}",
       "loading": "Gutschrift wird geladen…",
       "notFound": "Gutschrift nicht gefunden",
@@ -237,11 +311,16 @@
       "remainingHintLabel": "Hinweis zur Spalte Rest",
       "remainingHint": "Noch gutschreibbare Menge dieser Position: Rechnung minus bisherige Gutschriften.",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
-      "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
+      "finalizedHint": "Irrtümlich ausgestellt? „Gutschrift stornieren“ erstellt den Gegenbeleg.",
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
-        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
+        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen",
+        "doneTitle": "Ware wieder im Lager",
+        "booked": "{{quantity}} × {{item}} eingebucht am {{date}}",
+        "open": "Noch offen: {{line}}",
+        "loadError": "Stand nicht geladen",
+        "retry": "Erneut laden"
       },
       "vehicleReturn": {
         "title": "Fahrzeug zurück in den Bestand nehmen? ({{sale}})",
@@ -258,7 +337,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Bestand mit Differenzbesteuerung oder Einstandswert fehlt.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Händlerbestand oder Einstandswert fehlt.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
         }
       },
@@ -279,7 +358,7 @@
         "resolveAutosave": "Beheben Sie den Speicherfehler, bevor Sie diese Gutschrift abschließen.",
         "reasonRequired": "Bitte geben Sie einen Grund ein, bevor Sie abschließen.",
         "fixDate": "Das Gutschriftsdatum liegt vor dem Rechnungsdatum. Bitte korrigieren.",
-        "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie abschließen.",
+        "fixQuantities": "Korrigieren Sie ungültige Positionen, bevor Sie abschließen.",
         "finalized": "Gutschrift abgeschlossen",
         "finalizeFailed": "Gutschrift konnte nicht abgeschlossen werden",
         "voided": "Gutschrift-Entwurf ungültig gestellt",
@@ -309,7 +388,9 @@
       "correctionType": "Korrekturart",
       "modeFull": "Volle Gutschrift (verbleibende Positionen)",
       "modePartial": "Teilgutschrift (Mengen wählen)",
-      "marginSchemeHint": "Bei Margenbesteuerung sind nur vollständige Beleg-Gutschriften möglich.",
+      "marginSchemeHint": "Differenzbesteuert: voll oder Preisnachlass brutto.",
+      "remainingGross": "Rest brutto",
+      "discountAmountGross": "Nachlass brutto",
       "creditedQuantities": "Gutgeschriebene Mengen",
       "loadingRemaining": "Verbleibende Positionen werden geladen…",
       "noPartialLines": "Für eine Teilgutschrift sind keine Rechnungspositionen mehr verfügbar.",
@@ -333,13 +414,21 @@
       "previewGross": "Gutschrift ca. {{amount}} brutto",
       "lineItem": "Position",
       "modeAmount": "Preisnachlass (Betrag oder %)",
-      "amountUnit": "Eingabe",
-      "unitEur": "Betrag (€ netto)",
-      "unitPercent": "Prozent (vom Rest netto)",
+      "unitPercent": "%",
       "noAmountLines": "Keine Position mit offenem Betrag.",
       "remainingNet": "Rest netto",
       "discountAmount": "Nachlass netto",
-      "discountPercent": "Nachlass in %"
+      "totalDiscount": "Nachlass gesamt",
+      "discountUnit": "Eingabeart",
+      "unitGross": "€ brutto",
+      "unitNet": "€ netto",
+      "discountInfoLabel": "Hinweis zum Nachlass gesamt",
+      "discountInfoText": "Wird anteilig auf alle Positionen ohne Rückgabemenge verteilt. Einzelne Zeilen bleiben änderbar.",
+      "discountCleared": "Eingabe geleert. Bitte neu eingeben.",
+      "discountInexact": "Exakt nicht möglich: {{amount}} brutto",
+      "discountPending": "Nachlass wird verteilt …",
+      "discountBlocked": "Bitte Nachlass gesamt korrigieren",
+      "returnQuantity": "Menge zurück"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
@@ -364,9 +453,83 @@
       "draftForInvoice": "Gutschrift-Entwurf zu {{invoice}}",
       "draftPlain": "Gutschrift-Entwurf",
       "voided": "{{title}} (ungültig)"
+    },
+    "reversal": {
+      "title": "Storno der Gutschrift",
+      "action": "Gutschrift stornieren",
+      "status": "Storniert",
+      "readOnly": "Stornieren kann die Buchhaltung.",
+      "confirmTitle": "Gutschrift stornieren?",
+      "confirmDescription": "Es entsteht ein Gegenbeleg mit eigener Nummer. Die Rechnung ist danach wieder offen.",
+      "confirm": "Stornieren",
+      "paidOutWarning": "{{amount}} wurden bereits ausbezahlt oder verrechnet und sind danach wieder offen.",
+      "earlierMonth": "Gutschrift aus früherem Monat: Das Storno zählt im laufenden Monat.",
+      "stockWarning": "Ins Lager zurückgebuchte Artikel bitte selbst wieder ausbuchen.",
+      "doneTitle": "Storniert mit {{number}} am {{date}}",
+      "downloadPdf": "Storno-PDF herunterladen",
+      "handOverLabel": "Hinweis zur Übergabe",
+      "handOver": "Hat die Kundschaft die Gutschrift, auch den Storno-Beleg übergeben.",
+      "toast": {
+        "done": "Gutschrift storniert",
+        "failed": "Gutschrift konnte nicht storniert werden"
+      }
+    },
+    "requests": {
+      "cardTitle": "Gutschrift-Anforderungen",
+      "palette": "Gutschriftanfrage",
+      "queueTitle": "Angefordert ({{total}})",
+      "convert": "Entwurf erstellen",
+      "reject": "Ablehnen",
+      "fullInvoice": "Ganze Rechnung (offene Positionen)",
+      "quantity": "Menge {{quantity}}",
+      "netAmount": "{{amount}} netto",
+      "grossAmount": "{{amount}} brutto",
+      "rejectedBecause": "Abgelehnt: {{reason}}",
+      "openCreditNote": "Entwurf ansehen",
+      "loadFailed": "Anforderungen nicht geladen.",
+      "retry": "Erneut laden",
+      "status": {
+        "open": "Angefordert",
+        "rejected": "Abgelehnt",
+        "draft": "Im Entwurf",
+        "issued": "Ausgestellt",
+        "voided": "Storniert",
+        "reversed": "Storniert"
+      },
+      "dialog": {
+        "title": "Anfordern zu {{invoiceNumber}}",
+        "submit": "Anfordern",
+        "created": "Gutschrift angefordert",
+        "failed": "Anforderung fehlgeschlagen"
+      },
+      "rejectDialog": {
+        "title": "Anforderung ablehnen",
+        "reasonMissing": "Grund eingeben",
+        "done": "Anforderung abgelehnt",
+        "failed": "Ablehnen fehlgeschlagen"
+      }
     }
   },
   "settlement": {
+    "writeOff": {
+      "reasonSkonto": "Skonto",
+      "reasonSmallAmount": "Kleinbetrag",
+      "summary": "{{reason}} ausgebucht: {{amount}} ({{net}} netto + {{tax}} USt) · {{name}} · {{date}}",
+      "print": "Beleg drucken",
+      "receipt": {
+        "title": "Korrekturbeleg zur Rechnung",
+        "issuer": "Aussteller",
+        "invoice": "Rechnung",
+        "customer": "Kunde",
+        "date": "Datum",
+        "reason": "Grund",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "person": "Erfasst von",
+        "note": "Das Entgelt mindert sich um den genannten Betrag. Ein Vorsteuerabzug ist entsprechend zu berichtigen."
+      }
+    },
     "title": "Abrechnung",
     "payments": {
       "title": "Zahlungen",
@@ -375,9 +538,14 @@
       "reversed": "Storniert",
       "sourceTransfer": "Überweisung (manuell)",
       "reverse": "Stornieren",
-      "reversalReason": "Grund: {{reason}}"
+      "reversalReason": "Grund: {{reason}}",
+      "reversedBy": "Storniert von {{name}}"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
+    "blocked": {
+      "ACP_COUNTRY": "ACP-Kasse gibt es nur für Österreich.",
+      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen."
+    },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
     "outstanding": "Offen: {{amount}}",
@@ -416,6 +584,13 @@
       "cancellationSubmitted": "Storno eingereicht — ggf. abgleichen.",
       "recorded": "Abrechnung erfasst"
     },
+    "externalReversal": {
+      "title": "Zahlung stornieren",
+      "hintLabel": "Hinweis zur Registrierkasse",
+      "registerHint": "In der Registrierkasse ebenfalls stornieren.",
+      "reversed": "Zahlung storniert.",
+      "failed": "Die Zahlung konnte nicht storniert werden."
+    },
     "transfer": {
       "record": "Überweisung erfassen",
       "title": "Überweisung erfassen",
@@ -435,7 +610,9 @@
       "reverseFailed": "Die Überweisung konnte nicht storniert werden.",
       "disabled": {
         "date": "Datum wählen (nicht in der Zukunft)",
-        "amount": "Betrag bis zum offenen Rest eingeben",
+        "amount": "Betrag eingeben",
+        "amountFormat": "Format nicht erkannt, z. B. 1.200,00",
+        "amountTooHigh": "Betrag ist höher als der offene Rest",
         "reference": "Referenz eintragen",
         "reason": "Grund eintragen"
       }
@@ -501,6 +678,7 @@
       "allVendors": "Alle Lieferanten",
       "brandFilter": "Marke filtern",
       "brandAll": "Alle Marken",
+      "selectedVendor": "Lieferant: {{name}}",
       "noVendors": "Keine Lieferanten angelegt.",
       "noMatch": "Kein Lieferant gefunden.",
       "createButton": "Bestellung anlegen"
@@ -532,7 +710,10 @@
           "PRICE_CHANGED": "EK geändert",
           "GOODS_RECEIVED": "Wareneingang",
           "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
-          "ORDER_CANCELLED": "Bestellung storniert"
+          "ORDER_CANCELLED": "Bestellung storniert",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED": "Lieferschein-Nr. geändert",
+          "RECEIPT_DATE_CORRECTED": "Eingangsdatum geändert",
+          "RECEIPT_NOTE_CORRECTED": "Eingangsnotiz geändert"
         },
         "afterSent": "Nach Versand geändert",
         "reason": "Grund: {{reason}}"
@@ -568,6 +749,7 @@
       "pdfFailed": "PDF konnte nicht geöffnet werden",
       "quantityLabel": "Menge {{item}}",
       "quantityInvalid": "Menge größer als 0 eingeben",
+      "quantityWholeOnly": "Nur ganze Mengen eingeben",
       "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
@@ -586,8 +768,8 @@
         "costUpdated": "Stückkosten aktualisiert",
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
-        "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
+        "quantityNotSaved": "Menge nicht gespeichert. Bitte Position prüfen.",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
         "addItemFailed": "Position konnte nicht hinzugefügt werden",
@@ -618,6 +800,8 @@
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
+        "quantityCheck": "Menge prüfen",
+        "offlineQueued": "Keine Verbindung, wird gesendet, sobald das Netz da ist",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -652,6 +836,7 @@
         "sendFailed": "Bestellung konnte nicht gesendet werden"
       },
       "forOrder": "für",
+      "releasedFromOrder": "Nicht mehr für den Auftrag, kommt ins Lager",
       "onOrderSuggestion": "{{qty}} bestellt",
       "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
       "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})",
@@ -664,7 +849,33 @@
         "colDeliveryNote": "Lieferschein",
         "colQuantities": "Mengen",
         "colBy": "Wer",
-        "colNote": "Notiz"
+        "colNote": "Notiz",
+        "reverse": "Zurücknehmen",
+        "correct": "Beleg ändern",
+        "reverseTitle": "Wareneingang zurücknehmen",
+        "correctTitle": "Wareneingangsbeleg ändern",
+        "reversedBadge": "Zurückgenommen",
+        "reversedBy": "{{name}}: {{reason}}",
+        "receipt": "Wareneingang",
+        "none": "Kein Wareneingang dafür vorhanden.",
+        "hintLabel": "Folgen der Rücknahme",
+        "effect": "Bestand, Bestellung und Auftragskiste werden gemeinsam zurückgebucht.",
+        "reasonLabel": "Grund",
+        "reasonRequired": "Grund eintragen",
+        "dateRequired": "Datum wählen (nicht in der Zukunft)",
+        "noChange": "Noch nichts geändert",
+        "back": "Abbrechen",
+        "save": "Speichern",
+        "reversedDone": "Wareneingang zurückgenommen",
+        "correctedDone": "Beleg geändert",
+        "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Gesperrt: bereits zurückgenommen",
+          "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Gesperrt: Ware ist bereits berechnet",
+          "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Gesperrt: Ware verbraucht oder umgelagert",
+          "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Gesperrt: älterer Eingang ohne Lagerbuchung",
+          "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Gesperrt: Bestellung ist storniert"
+        },
+        "receiptRequired": "Wareneingang wählen"
       },
       "readOnlyCancelled": "Storniert, nur lesbar",
       "cancelledNote": "Storniert am {{date}}: {{reason}}",
@@ -703,6 +914,8 @@
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Offen",
+      "statusReversed": "Korrigiert",
+      "statusCounterEntry": "Gegenbuchung",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
       "vendorFilterAll": "Alle Lieferanten",
@@ -711,6 +924,7 @@
         "open": "Offen",
         "overdue": "Überfällig",
         "due_soon": "Fällig in 7 Tagen",
+        "skonto": "Skonto möglich in 7 Tagen",
         "count_one": "{{count}} Rechnung",
         "count_other": "{{count}} Rechnungen",
         "loadFailed": "Summen konnten nicht geladen werden"
@@ -744,6 +958,7 @@
       "summaryDifference": "Differenz",
       "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
       "postAnyway": "Trotzdem buchen",
+      "dateBlocked": "Ungültiges Datum korrigieren",
       "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
@@ -751,6 +966,9 @@
       "vendorBillPlaceholder": "VND-2026-…",
       "duplicateBillNumber": "Zu diesem Lieferanten gibt es diese Nummer schon",
       "duplicateBillOpen": "Rechnung öffnen",
+      "similarBill": "Ähnliche Rechnung: {{number}} vom {{date}}, {{amount}}",
+      "similarBillTitle": "Ähnliche Rechnung vorhanden",
+      "similarBillConfirm": "Trotzdem erfassen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
       "linesLabel": "Positionen",
@@ -777,11 +995,14 @@
       "quickCost": {
         "freight": "Fracht",
         "packaging": "Verpackung",
-        "deposit": "Pfand"
+        "deposit": "Pfand",
+        "depositReturn": "Pfand retour",
+        "discount": "Rabatt"
       },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
+      "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
       "ofDelivered": "von {{max}}",
       "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",
@@ -807,6 +1028,7 @@
         "createFailedHint": "Bitte Eingaben prüfen und erneut versuchen.",
         "billPosted": "Eingangsrechnung erfolgreich gebucht",
         "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
+        "periodLockedHint": "Rechnungsdatum im offenen Monat wählen.",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "itemAdded": "Position zur Rechnung hinzugefügt",
@@ -817,7 +1039,33 @@
       "changeVendorAction": "Wechseln",
       "addLineAction": "Position hinzufügen",
       "removeLineAction": "Position entfernen",
-      "lineOption": "Position {{index}}: {{label}}"
+      "lineOption": "Position {{index}}: {{label}}",
+      "quantityIssue": {
+        "required": "Menge fehlt",
+        "unreadable": "Menge nicht lesbar",
+        "zero": "Menge darf nicht 0 sein",
+        "minusWithOrder": "Minus nur ohne Bestellbezug"
+      },
+      "quantityBlocked": "Bitte die Menge der Positionen prüfen.",
+      "totalNotPositive": "Summe muss größer als 0 sein.",
+      "minusInPrice": "Minus bitte bei der Menge eingeben",
+      "discount": {
+        "mode": "Art",
+        "percent": "Prozent",
+        "amount": "Betrag",
+        "percentValue": "Prozent",
+        "amountValue": "Betrag (netto, €)",
+        "base": "von {{amount}} netto",
+        "preview": "Zeile: {{amount}} netto",
+        "submit": "Rabatt hinzufügen",
+        "issue": {
+          "noPositions": "Zuerst eine Position mit Preis erfassen",
+          "required": "Wert eingeben",
+          "unreadable": "Bitte eine Zahl größer 0 eingeben",
+          "percentTooHigh": "Höchstens 100 %",
+          "totalNotPositive": "Summe muss größer als 0 sein"
+        }
+      }
     },
     "payment": {
       "title": "Zahlung erfassen",
@@ -828,6 +1076,7 @@
       "note": "Notiz",
       "save": "Zahlung speichern",
       "recorded": "Zahlung erfasst",
+      "nextBill": "Nächste Rechnung",
       "recordFailed": "Zahlung konnte nicht erfasst werden",
       "history": "Zahlungsverlauf",
       "cancel": "Stornieren",
@@ -877,6 +1126,7 @@
       "confirm": "Stornieren",
       "done": "Rechnung storniert",
       "failed": "Rechnung konnte nicht storniert werden",
+      "periodLockedHint": "Stattdessen Gegenbuchung im offenen Monat erstellen.",
       "copyAsDraft": "Als Entwurf kopieren",
       "copied": "Entwurf angelegt",
       "copyFailed": "Entwurf konnte nicht angelegt werden",
@@ -884,6 +1134,14 @@
       "cancelledBy": "Storniert am {{date}} von {{user}}",
       "paidHintLabel": "Hinweis zum Stornieren",
       "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
+    },
+    "counterEntry": {
+      "dateLabel": "Belegdatum im offenen Monat",
+      "confirm": "Gegenbuchung erstellen",
+      "done": "Gegenbuchung im offenen Monat gebucht",
+      "failed": "Gegenbuchung konnte nicht erstellt werden",
+      "reversesNotice": "Gegenbuchung zu Rechnung {{number}}",
+      "reversedByNotice": "Korrigiert durch Gegenbuchung {{number}}"
     },
     "document": {
       "title": "Originalbeleg",
@@ -968,6 +1226,7 @@
       "vendorNameAria": "Lieferantenname",
       "emailInvalid": "Keine gültige E-Mail-Adresse",
       "accountNumberLabel": "Kreditorennr.:",
+      "accountNumberRule": "Für den Buchhaltungsexport nur Ziffern (höchstens 9).",
       "accountNumberPlaceholder": "Kreditorennummer",
       "addAccountNumber": "Kreditorennummer hinzufügen",
       "accountNumberAria": "Lieferanten-Kreditorennummer",
@@ -1104,14 +1363,30 @@
           "bic": "BIC"
         },
         "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unbekannt"
+        "unknownActor": "unbekannt",
+        "readOnlyHint": "Ändern nur durch Buchhaltung oder Admin",
+        "confirmTitle": "Telefonisch beim Lieferanten bestätigt?",
+        "confirmName": "Gesprochen mit",
+        "confirmDate": "Datum",
+        "confirmMissing": "Name und Datum der Bestätigung fehlen",
+        "confirmedBy": "Telefonisch bestätigt: {{name}}, {{date}}"
+      },
+      "conflict": {
+        "title": "Inzwischen geändert von {{actor}}",
+        "unknownActor": "jemand anderem",
+        "current": "{{field}} jetzt: {{value}}",
+        "empty": "leer",
+        "resaveHint": "Erneut speichern übernimmt Ihre Eingabe.",
+        "loadFailed": "Neue Werte nicht geladen. Seite neu laden.",
+        "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
+        "noChanges": "Keine Änderungen"
       }
     },
     "dialog": {
       "title": "Lieferant anlegen",
       "accountNumber": "Kreditorennummer (Buchhaltung)",
       "accountNumberHintLabel": "Hinweis zur Kreditorennummer",
-      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Nur für den Buchhaltungsexport nötig. Leer lassen, wenn unbekannt.",
+      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Für den Export nur Ziffern (höchstens 9). Leer lassen, wenn unbekannt.",
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
@@ -1142,6 +1417,19 @@
     }
   },
   "bankReconciliation": {
+    "writeOff": {
+      "heading": "Rest {{amount}} bei {{number}}",
+      "keepOpen": "Rest offen lassen",
+      "skonto": "Als Skonto ausbuchen",
+      "smallAmount": "Als Kleinbetrag ausbuchen",
+      "hintLabel": "Info zum Ausbuchen",
+      "choiceHint": "Ausbuchen mindert den Preis: Die Umsatzsteuer sinkt im Zahlungsmonat, es geht kein Beleg an den Kunden. Person, Datum und Grund stehen im Zahlungsverlauf der Rechnung."
+    },
+    "facts": {
+      "due": "fällig {{date}}",
+      "overdueSince": "überfällig seit {{date}}",
+      "openInNewTab": "{{number}} in neuem Tab öffnen"
+    },
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
     "uploadFormatHint": "Kontoauszug als XML-Datei – im Online-Banking unter „Kontoauszug exportieren“",
@@ -1158,7 +1446,10 @@
     "uploadZeroSkipped_other": "{{count}} 0-€-Buchungen übersprungen",
     "uploadFutureRejected_one": "{{count}} Buchung mit Zukunftsdatum abgelehnt",
     "uploadFutureRejected_other": "{{count}} Buchungen mit Zukunftsdatum abgelehnt",
+    "uploadPendingSkipped_one": "{{count}} Vormerkung nicht übernommen",
+    "uploadPendingSkipped_other": "{{count}} Vormerkungen nicht übernommen",
     "uploadAlreadyImported": "Dieser Kontoauszug wurde bereits hochgeladen. Keine neuen Umsätze.",
+    "uploadBalanceDifference": "Differenz im Auszug: {{amount}}.",
     "uploadNothingNew": "Keine neuen Umsätze (alle bereits vorhanden).",
     "showFirstOpen": "Ersten offenen Umsatz anzeigen",
     "openLegalEntitySettings": "Zu den Einstellungen",
@@ -1212,6 +1503,10 @@
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
     "combinedBadge": "Beste Kombination",
+    "namedDifference": {
+      "over": "Genannte Rechnungen: {{sum}} · {{difference}} mehr als Zahlung",
+      "under": "Genannte Rechnungen: {{sum}} · {{difference}} weniger als Zahlung"
+    },
     "selection": {
       "summary": "Ausgewählt {{selected}} von {{total}}",
       "remaining": "Rest {{amount}}",
@@ -1223,6 +1518,18 @@
       "weak": "Schwach"
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "legacy": {
+      "heading": "Vorsystem",
+      "infoLabel": "Info zum Altposten",
+      "item": "Altposten {{number}}",
+      "remaining": "Rest {{amount}}",
+      "settlementHint": "Wird in der Buchhaltung ausgeglichen.",
+      "file": "Als Altposten ablegen",
+      "open": "Altposten anzeigen",
+      "reason": "Altposten Vorsystem {{number}}",
+      "filed": "Als Altposten {{number}} abgelegt.",
+      "fileFailed": "Ablage fehlgeschlagen."
+    },
     "referenced": {
       "heading": "Genannte Rechnung nicht zuordenbar",
       "refundHint": "Mögliche Überzahlung – Rückerstattung prüfen.",
@@ -1233,10 +1540,12 @@
         "CANCELLED": "{{number}} ist storniert. Zahlung klären.",
         "OTHER_ENTITY": "{{number}} gehört zu einem anderen Rechtsträger.",
         "FOREIGN_CURRENCY": "{{number}} ist nicht in EUR.",
-        "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung."
+        "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung.",
+        "NO_SITE_ACCESS": "{{number}}: Standort ohne Zugriff. Bitte zuordnen lassen."
       }
     },
     "weakNeedsSelection": "Schwacher Vorschlag: Taste 1–3 wählen, dann Enter",
+    "tiedSuggestions": "{{count}} Rechnungen passen gleich gut – bitte wählen",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
@@ -1311,6 +1620,11 @@
     },
     "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
     "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "openSummaryForeign": "+ {{count}} in Fremdwährung",
+    "foreignCurrency": {
+      "title": "Fremdwährung, nicht zuordenbar",
+      "nextStep": "Zahlung in Euro an der Rechnung erfassen, dann hier ignorieren."
+    },
     "filter": {
       "searchLabel": "Umsätze durchsuchen",
       "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
@@ -1327,7 +1641,8 @@
       },
       "toBeforeFrom": "Bis liegt vor Von.",
       "account": "Konto",
-      "allAccounts": "Alle Konten"
+      "allAccounts": "Alle Konten",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
@@ -1357,19 +1672,32 @@
       "entries": "{{imported}} neu, {{duplicates}} Duplikate",
       "skipped": "Übersprungen: {{zero}} mit 0 €, {{future}} mit Zukunftsdatum",
       "warningFuture": "Eintrag {{entry}} ({{ref}}): Datum {{date}} liegt in der Zukunft",
+      "pending_one": "{{count}} Vormerkung nicht übernommen",
+      "pending_other": "{{count}} Vormerkungen nicht übernommen",
       "gap": "Lücke: {{from}} – {{to}}",
       "gapSingle": "Lücke: {{date}}",
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
+      "openingBalance": "Anfangssaldo {{amount}}",
+      "closingBalance": "Endsaldo {{amount}}",
+      "difference": "Differenz im Auszug: {{amount}}",
+      "missing": "Auszug fehlt (Differenz {{amount}})",
+      "issueDifference": "Auszug ab {{date}}: Differenz {{amount}}",
+      "issueMissing": "Auszug fehlt vor {{date}}: {{amount}}",
       "unknownUser": "Unbekannt",
-      "account": "Konto {{iban}}"
+      "account": "Konto {{iban}}",
+      "gapShort": "Lücke",
+      "balanceShort": "Saldo",
+      "accountCount_one": "{{count}} Konto",
+      "accountCount_other": "{{count}} Konten",
+      "summaryUntil": "Stand {{date}}"
     },
     "accounting": {
       "open": "Abgleich-Export",
       "title": "Abgleich-Export",
       "exportHeading": "Exporte",
       "exportHintLabel": "Hinweis zum Abgleich-Export",
-      "exportHint": "Jeder Export enthält alle neuen Zuordnungen und Rücknahmen seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
+      "exportHint": "Jeder Export enthält alle neuen Zuordnungen, von Hand erfassten Überweisungen (Art „Manuell“) und Rücknahmen (Betrag mit Minus) seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
       "account": "Konto {{iban}}",
       "export": "Abgleich exportieren",
       "exported": "Export {{number}} erstellt",
@@ -1435,18 +1763,61 @@
       },
       "takenBack": "Rücklastschrift: Zahlung zurückgenommen",
       "noPayment": "Keine Zahlung – ignorieren möglich."
+    },
+    "bulk": {
+      "summary": "{{count}} von {{total}} eindeutig",
+      "review": "Alle prüfen und bestätigen",
+      "title": "Eindeutige Treffer buchen",
+      "resultTitle": "Ergebnis der Sammelbuchung",
+      "payment": "Zahlung",
+      "invoice": "Rechnung",
+      "select": "{{number}} auswählen",
+      "book_one": "{{count}} buchen",
+      "book_other": "{{count}} buchen",
+      "booking": "Wird gebucht…",
+      "noneSelected": "Keine Zahlung ausgewählt.",
+      "booked": "Gebucht",
+      "undone": "Rückgängig gemacht",
+      "resultSummary": "{{booked}} gebucht, {{failed}} fehlgeschlagen",
+      "undoAll": "Alle rückgängig",
+      "undoing": "Wird rückgängig gemacht…",
+      "batch_one": "{{count}} Zahlung gesammelt gebucht",
+      "batch_other": "{{count}} Zahlungen gesammelt gebucht",
+      "result": "Details",
+      "close": "Schließen",
+      "criteria": "Nummer und Betrag stimmen."
+    },
+    "match": {
+      "label": "Treffergüte",
+      "all": "Alle",
+      "UNAMBIGUOUS": "Eindeutig",
+      "REVIEW": "Prüfen",
+      "NONE": "Ohne Treffer",
+      "hintLabel": "Hinweis zur Treffergüte",
+      "rule": "Eindeutig: Rechnungsnummer und Betrag stimmen, kein zweiter gleich guter Treffer."
     }
   },
   "legacyOpenItems": {
+    "noImport": "Noch keine Altposten importiert.",
+    "askAdmin": "Noch keine Altposten. Bitte Admin fragen.",
+    "importAction": "Altposten importieren",
     "title": "Offene Posten Vorsystem",
     "readOnly": "Nur Ansicht",
     "asOf": "Stand {{date}}",
+    "asOfAge_one": "vor {{count}} Tag",
+    "asOfAge_other": "vor {{count}} Tagen",
+    "asOfToday": "heute",
+    "asOfNote": "Zahlungen nach diesem Tag sind nicht enthalten.",
     "export": "CSV exportieren",
     "showSettled": "Ausgeglichene anzeigen",
     "settled": "Ausgeglichen",
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "legalEntityFilter": "Rechtsträger",
+    "allLegalEntities": "Alle Rechtsträger",
+    "entityTotal": "{{name}}: {{amount}} offen · davon überfällig: {{overdue}}",
+    "asOfNoteEntities": "Zahlungen nach dem jeweiligen Stand sind nicht enthalten.",
     "search": "Suchen",
     "searchPlaceholder": "Beleg oder Kunde suchen",
     "customerSearchPlaceholder": "Kunde suchen…",
@@ -1454,18 +1825,23 @@
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "empty": "Keine offenen Posten.",
-    "total": "Summe offen: {{amount}}",
+    "total": "Offen: {{amount}}",
+    "overdueTotal": "davon überfällig: {{amount}}",
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
+    "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
+      "legalEntity": "Rechtsträger",
       "customer": "Kunde",
       "docType": "Art",
       "docNo": "Beleg",
       "docDate": "Belegdatum",
       "dueDate": "Fällig",
       "original": "Ursprung",
-      "remaining": "Rest"
+      "remaining": "Rest",
+      "count": "Anzahl",
+      "open": "Offen"
     },
     "docType": {
       "INVOICE": "Rechnung",
@@ -1480,18 +1856,65 @@
       "no": "Nein",
       "nextDue": "Nächste Fälligkeit",
       "overdueInstalments": "Überfällige Raten",
-      "overdueAmount": "Überfälliger Betrag"
+      "overdueAmount": "Überfälliger Betrag",
+      "daysOverdue": "Tage überfällig"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
+    "close": {
+      "action": "Altbestand abschließen",
+      "title": "Altbestand abschließen?",
+      "hint": "Liste und Kunden zeigen danach keine Altposten. Gespeichert bleiben sie.",
+      "legalEntity": "Rechtsträger",
+      "count": "Offene Posten",
+      "sum": "Summe",
+      "asOf": "Stichtag",
+      "confirm": "Abschließen",
+      "done": "Altbestand abgeschlossen.",
+      "nothing": "Kein offener Altbestand.",
+      "loading": "Wird geladen…",
+      "loadFailed": "Bestand konnte nicht geladen werden.",
+      "failed": "Abschließen fehlgeschlagen."
+    },
     "nextPage": "Nächste Seite",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
+    },
+    "views": {
+      "items": "Posten",
+      "customers": "Kunden"
+    },
+    "noCustomer": "Ohne Kunde",
+    "moreCustomers": "Mehr Treffer: genauer suchen.",
+    "customersLoadFailed": "Kunden konnten nicht geladen werden.",
+    "overdueSince_one": "Überfällig seit {{count}} Tag",
+    "overdueSince_other": "Überfällig seit {{count}} Tagen",
+    "firstPage": "Erste Seite",
+    "lastPage": "Letzte Seite",
+    "aging": {
+      "region": "Altersgruppen"
+    },
+    "sort": {
+      "label": "Sortierung",
+      "default": "Standard",
+      "customerAsc": "Kunde A–Z",
+      "customerDesc": "Kunde Z–A",
+      "dueDateAsc": "Älteste zuerst",
+      "dueDateDesc": "Neueste zuerst",
+      "remainingDesc": "Größter Rest",
+      "remainingAsc": "Kleinster Rest"
     }
   },
   "payables": {
+    "sortSkonto": "Skonto-Frist",
+    "skonto": {
+      "today": "heute",
+      "tomorrow": "morgen",
+      "expired": "abgelaufen",
+      "partPaid": "Teilzahlung: kein Skonto"
+    },
     "title": "Verbindlichkeiten",
     "saveViewTitle": "Verbindlichkeiten",
     "empty": "Keine offenen Eingangsrechnungen",
@@ -1500,12 +1923,75 @@
       "billNumber": "Rechnungsnr.",
       "dueDate": "Fällig",
       "openAmount": "Offen",
-      "skontoDeadline": "Skonto-Frist"
+      "skontoDeadline": "Skonto-Frist",
+      "skontoRate": "Skonto-Satz",
+      "skontoAmount": "Skontobetrag",
+      "reason": "Grund"
     },
+    "matches_one": "Treffer: {{amount}} ({{count}} Rechnung)",
+    "matches_other": "Treffer: {{amount}} ({{count}} Rechnungen)",
     "filter": {
       "label": "Fälligkeit",
       "overdue": "Überfällig",
-      "skonto": "Skonto läuft ab"
+      "skonto": "Skonto läuft ab",
+      "payWeek": "Diese Woche zahlen"
+    },
+    "reason": {
+      "overdue": "Überfällig",
+      "due": "Fällig {{date}}",
+      "skonto": "Skonto bis {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Zahlungsjournal",
+    "saveViewTitle": "Zahlungsjournal",
+    "export": "CSV exportieren",
+    "exportFailed": "CSV-Export fehlgeschlagen",
+    "summaryFailed": "Summen konnten nicht geladen werden",
+    "empty": "Heute keine Zahlungen",
+    "emptyFiltered": "Keine Zahlungen für diesen Filter",
+    "pageHintLabel": "So zählt das Journal",
+    "pageHint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
+    "recordedAt": "Erfasst {{at}}",
+    "valueDate": "Wertstellung {{date}}",
+    "filters": {
+      "region": "Filter",
+      "from": "Von",
+      "to": "Bis",
+      "dateBasis": "Datumsart",
+      "recorded": "Erfassungsdatum",
+      "value": "Wertstellung",
+      "method": "Zahlungsart",
+      "allMethods": "Alle Zahlungsarten",
+      "site": "Standort",
+      "allSites": "Alle Standorte",
+      "reset": "Zurücksetzen"
+    },
+    "methods": {
+      "CASH": "Bar",
+      "CARD": "Karte",
+      "BANK_TRANSFER": "Überweisung",
+      "CREDIT_REFUND": "Auszahlung Guthaben",
+      "CREDIT_OFFSET": "Verrechnung Guthaben"
+    },
+    "totals": {
+      "region": "Summen",
+      "total": "Summe",
+      "offset": "Verrechnet: {{amount}} (nicht in der Summe)"
+    },
+    "columns": {
+      "date": "Datum",
+      "invoice": "Rechnung",
+      "customer": "Kunde",
+      "method": "Art",
+      "amount": "Betrag",
+      "reference": "Beleg / Referenz",
+      "user": "Benutzer"
+    },
+    "flags": {
+      "reversal": "Storno",
+      "reversed": "Storniert",
+      "notMoney": "Kein Geldeingang"
     }
   },
   "receivables": {
@@ -1549,7 +2035,9 @@
       "reset": "Zurücksetzen",
       "invalidAmount": "Gültigen Betrag eingeben.",
       "region": "Filter",
-      "customerActive": "Kunde gewählt"
+      "customerActive": "Kunde gewählt",
+      "search": "Offene Posten durchsuchen",
+      "searchPlaceholder": "Nummer, Kunde oder Betrag"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -1597,14 +2085,84 @@
     "noVendors": "Kein passender Lieferant.",
     "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
+    "vendorSearch": "Name oder Kontonummer",
+    "vendorNoMatch": "Kein Lieferant gefunden",
+    "vendorLoadFailed": "Lieferanten nicht geladen",
     "order": "Bestellen",
+    "unitCostLabel": "Stückkosten {{item}}",
+    "unitCostError": "0 bis 99.999,99, max. 2 Nachkommastellen",
     "reason": {
       "noFit": "Teile getrennt bestellen",
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",
       "lines": "Position wählen"
     },
+    "groupBy": "Gruppierung",
+    "byVendor": "Nach Lieferant",
+    "byMake": "Nach Marke",
+    "noVendorGroup": "Ohne Lieferant",
+    "draftLabel": "Bestellung",
+    "draftNew": "Neue Bestellung",
+    "draftAppend": "{{orderNumber}} ergänzen",
+    "appendDraft": "Entwurf ergänzen",
+    "appended": "Bestellung {{orderNumber}} ergänzt",
     "ordered": "Bestellung {{orderNumber}} angelegt",
-    "orderFailed": "Bestellung konnte nicht angelegt werden."
+    "alreadyOrdered": "{{item}} für {{order}} ist schon bestellt",
+    "ownOrderNotCreated": "Eigene Bestellung nicht angelegt.",
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "otherSiteFree": "{{site}}: {{quantity}} frei",
+    "transfer": "Umlagern",
+    "transferLine": "{{item}} aus {{site}} umlagern",
+    "transferState": {
+      "REQUESTED": "{{quantity}} angefragt aus {{site}}",
+      "APPROVED": "{{quantity}} freigegeben aus {{site}}",
+      "SHIPPED": "{{quantity}} unterwegs aus {{site}}"
+    },
+    "transferAlreadyOpen": "Umlagerung schon offen:",
+    "transferRequested": "Umlagerung {{number}} angefordert",
+    "transferFailed": "Umlagerung konnte nicht angefordert werden."
+  },
+  "revenue": {
+    "title": "Umsatz",
+    "from": "Von",
+    "to": "Bis",
+    "site": "Standort",
+    "export": "CSV exportieren",
+    "fileName": "umsatz",
+    "totals": "Summen",
+    "invoiced": "Rechnungen",
+    "credited": "Gutschriften",
+    "revenue": "Umsatz",
+    "bySource": "Nach Bereich",
+    "byGroup": "Nach Erlösgruppe",
+    "documents": "Belege",
+    "sum": "Summe ({{count}})",
+    "showMore": "Mehr anzeigen",
+    "noGroup": "Ohne Erlösgruppe",
+    "empty": "Keine Belege im Zeitraum.",
+    "reversedPeriod": "Von liegt nach Bis.",
+    "loadFailed": "Umsatz konnte nicht geladen werden.",
+    "totalsHintLabel": "So wird gerechnet",
+    "totalsHint": "Ausgestellte Rechnungen nach Rechnungsdatum, finalisierte Gutschriften abgezogen. Bei Differenzbesteuerung ist die USt die Margen-USt.",
+    "columns": {
+      "date": "Datum",
+      "kind": "Belegart",
+      "number": "Nummer",
+      "customer": "Kunde",
+      "source": "Bereich",
+      "net": "Netto",
+      "vat": "USt",
+      "gross": "Brutto"
+    },
+    "source": {
+      "workshop": "Werkstatt",
+      "vehicle_sales": "Fahrzeugverkauf",
+      "other": "Theke & Sonstiges"
+    },
+    "kind": {
+      "invoice": "Rechnung",
+      "credit_note": "Gutschrift",
+      "credit_note_reversal": "Storno der Gutschrift"
+    }
   }
 }

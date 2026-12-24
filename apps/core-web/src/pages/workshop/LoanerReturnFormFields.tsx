@@ -5,6 +5,7 @@ import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
+import { LoanerReturnJumpConfirm } from './LoanerReturnJumpConfirm'
 import type { useLoanerReturnForm } from './use-loaner-return-form'
 
 type Props = {
@@ -14,7 +15,7 @@ type Props = {
   previewFailed: boolean
 }
 
-/** Input fields of the return dialog: odometer (min = hand-over reading), fuel, cost proposal, damage. */
+/** Input fields of the return dialog: odometer, fuel, cost proposal, damage. */
 export function LoanerReturnFormFields({ form, booking, preview, previewFailed }: Props) {
   const { t } = useTranslation('workshop')
   return (
@@ -25,9 +26,9 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
         value={form.odometer}
         error={form.errors.odometer}
         errorText={form.serverOdometerError ?? undefined}
-        min={booking?.odometerOut ?? undefined}
         onChange={form.setOdometer}
       />
+      <LoanerReturnJumpConfirm state={form.jump} />
       <LoanerFuelField id='return-fuel' value={form.fuel} error={form.errors.fuel} onChange={form.setFuel} />
       {preview && form.costForm ? (
         <LoanerReturnCostSection
@@ -41,8 +42,7 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
       {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}
       <LoanerDamageSection
         vehicleId={booking?.loanerVehicleId}
-        drafts={form.damageDrafts}
-        onDraftsChange={form.setDamageDrafts}
+        capture={form.damage}
         newTitleKey='loaner.damage.newAtReturn'
       />
       <LoanerDamageField value={form.damageNotes} onChange={form.setDamageNotes} />

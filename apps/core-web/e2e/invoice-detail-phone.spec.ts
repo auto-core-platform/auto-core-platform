@@ -714,17 +714,13 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockShellEndpoints(page)
     const errors = collectFlowErrors(page)
-    let releasePost: () => void = () => {}
-    const postHeld = new Promise<void>((resolve) => {
-      releasePost = resolve
+    let releaseRead: () => void = () => {}
+    const readHeld = new Promise<void>((resolve) => {
+      releaseRead = resolve
     })
-    // POST starts generation (held so the loading toast stays visible), GET then serves the finished PDF.
+    // The stored PDF is only read (AUT-3324); the GET is held so the loading toast stays visible.
     await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/pdf`), async (route) => {
-      if (route.request().method() === 'POST') {
-        await postHeld
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mode: 'cached' }) })
-        return
-      }
+      await readHeld
       await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' })
     })
     // The invoice detail page loads its workshop order next to the invoice; unmocked it would answer 502.
@@ -748,7 +744,7 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
       contentType: 'image/png',
     })
 
-    releasePost()
+    releaseRead()
     await expect(
       page.locator('[data-sonner-toast]').filter({ hasText: deSales.invoices.detail.pdfSuccess }),
     ).toBeVisible()

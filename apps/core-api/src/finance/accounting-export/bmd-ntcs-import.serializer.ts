@@ -141,9 +141,13 @@ export function buildBmdNtcsBookingFields(
   if (row.documentKind === 'STOCK_ADJUSTMENT') {
     return buildBmdStockAdjustmentFields(row);
   }
-  const isCredit = row.documentKind === 'CREDIT_NOTE';
-  const expectedPolarity = isCredit ? 'H' : 'S';
-  if (row.polarity !== expectedPolarity) {
+  // A reversal (AUT-2954) debits again, on the open item of the original invoice.
+  const isCredit =
+    row.documentKind === 'CREDIT_NOTE' ||
+    row.documentKind === 'CREDIT_NOTE_REVERSAL';
+  const expectedPolarity = BMD_SOLLHABEN_BY_DOCUMENT_KIND[row.documentKind];
+  // A negative rounding adjustment is booked on the opposite side (AUT-2898).
+  if (!row.lineReversed && row.polarity !== expectedPolarity) {
     throw new Error(
       `BMD row polarity ${row.polarity} does not match ${row.documentKind}`,
     );
@@ -168,7 +172,7 @@ export function buildBmdNtcsBookingFields(
     Konto: quoteBmdText(row.debtorAccount),
     Gegenkonto: quoteBmdText(row.revenueAccount),
     Betrag: formatBmdAmount(row.gross),
-    Sollhabenkennzeichen: BMD_SOLLHABEN_BY_DOCUMENT_KIND[row.documentKind],
+    Sollhabenkennzeichen: row.polarity,
     Steuercode:
       row.roundingSteuercode ?? resolveBmdSteuercode(row.taxRate, steuercodes),
     Text: quoteBmdText(row.bookingText),

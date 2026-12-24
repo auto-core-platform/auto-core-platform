@@ -28,12 +28,14 @@ function booking(startIso: string, endIso: string): PlannerBooking {
   } as PlannerBooking
 }
 
-// Same windows through the create sheet check and the drag & drop check (AUT-2063).
-describe.each([
+const cases = [
   { name: '16:30–20:30 on Tuesday ends after closing', start: '2026-12-08T15:30:00.000Z', hours: 4, outside: true },
   { name: '09:00–13:00 on Tuesday is inside opening hours', start: '2026-12-08T08:00:00.000Z', hours: 4, outside: false },
   { name: 'a closed Wednesday', start: '2026-12-09T08:00:00.000Z', hours: 1, outside: true },
-])('outside opening hours: $name', ({ start, hours, outside }) => {
+]
+
+// Same windows through the create sheet check and the drag & drop check (AUT-2063).
+describe.each(cases)('outside opening hours: $name', ({ start, hours, outside }) => {
   const end = new Date(new Date(start).getTime() + hours * 3_600_000).toISOString()
 
   beforeEach(() => {
@@ -81,5 +83,43 @@ describe.each([
     })
     expect(result.current.pendingOutsideHours !== null).toBe(outside)
     expect(performReschedule).toHaveBeenCalledTimes(outside ? 0 : 1)
+  })
+
+})
+
+describe.each(cases.filter((row) => row.outside))('outside opening hours, confirmed: $name', ({ start, hours }) => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T09:00:00.000Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('AUT-4121: a confirmed question sends the appointment seen at drop time', () => {
+    const performReschedule = vi.fn().mockResolvedValue(true)
+    const atDrop = booking('2026-12-02T08:00:00.000Z', new Date(new Date('2026-12-02T08:00:00.000Z').getTime() + hours * 3_600_000).toISOString())
+    const changed = { ...atDrop, scheduledStartAt: '2026-12-03T08:00:00.000Z' }
+    const { result, rerender } = renderHook(
+      (current) =>
+        usePlannerDragAndDrop({
+          bookings: [current],
+          openings,
+          holidays: [],
+          employeesAway: [],
+          plannerTimezone: TZ,
+          t,
+          performReschedule,
+        }),
+      { initialProps: atDrop },
+    )
+    act(() => {
+      result.current.handleDragEnd({
+        active: { id: 'order-1', data: { current: {} } },
+        over: { id: `planner-slot-bay-1__${start}` },
+      } as unknown as DragEndEvent)
+    })
+    rerender(changed)
+    act(() => result.current.confirmOutsideHours())
+
+    expect(performReschedule.mock.calls[0]?.[4]).toMatchObject({ startIso: atDrop.scheduledStartAt })
   })
 })

@@ -278,7 +278,7 @@ describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
   it('publishes the quick costs while the form is mounted and withdraws them when it is gone (booked bill)', async () => {
     const { tree, rerender } = mountForm()
     expect(await screen.findByText('purchaseBill.quickCostDeposit')).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.getAllByRole('listitem')).toHaveLength(6)
     expect(screen.getByText('purchaseInvoice.deleteDraft')).toBeInTheDocument()
 
     rerender(tree(false))

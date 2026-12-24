@@ -58,6 +58,7 @@ describe('customer import labor price group', () => {
       duplicateNameKeys: new Set(),
       externalIdSeenInFile: new Map(),
       emailSeenInFile: new Map(),
+      emailHoldersInFile: new Map(),
     };
     const planned = planCustomerDryRunRow(1, row!, context, {}, warnings);
     expect(planned.action).toBe(ImportRowAction.CREATE);
@@ -78,6 +79,11 @@ describe('customer import labor price group', () => {
 
   it('sets labor_price_group_id from the code within the tenant on apply', async () => {
     const tx = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+      },
       laborPriceGroup: { findFirst: jest.fn().mockResolvedValue({ id: 'g1' }) },
       customer: {
         create: jest.fn().mockResolvedValue({ id: 'c1', custom_fields: null }),

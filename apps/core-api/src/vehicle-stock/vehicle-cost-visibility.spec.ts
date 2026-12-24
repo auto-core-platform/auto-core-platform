@@ -91,3 +91,145 @@ describe('VehicleCostVisibility', () => {
     expect(await service.canRead()).toBe(false);
   });
 });
+
+const purchase = (status: string) => ({
+  id: 'p1',
+  status,
+  purchase_price: '23500.00',
+});
+
+describe('VehicleCostVisibility.redact', () => {
+  const body = {
+    vehicle: { stock_cost_basis: '23500.00', make: 'Volvo' },
+    sales: [
+      {
+        cost_basis_snapshot: '23500.00',
+        margin_vat_snapshot: '10.00',
+        purchase_price_snapshot: '23500.00',
+        trade_in_purchase: { status: 'DRAFT', purchase_price: '4000.00' },
+      },
+    ],
+    received: purchase('RECEIVED'),
+    drafts: [purchase('DRAFT')],
+    ledger: { cost_basis: '5.00' },
+  };
+
+  it('removes the Einstand anywhere without the permission, keeps the trade-in allowance and other domains', async () => {
+    const { service } = visibility(['vehicle_purchase.read']);
+    await expect(service.redact(body)).resolves.toEqual({
+      vehicle: { make: 'Volvo' },
+      sales: [{ trade_in_purchase: body.sales[0].trade_in_purchase }],
+      received: { id: 'p1', status: 'RECEIVED' },
+      drafts: [{ id: 'p1', status: 'DRAFT' }],
+      ledger: { cost_basis: '5.00' },
+    });
+  });
+
+  it('keeps the price of a draft for a caller who records purchases', async () => {
+    const { service } = visibility(['vehicle_purchase.create']);
+    await expect(
+      service.redact([purchase('DRAFT'), purchase('CANCELLED')]),
+    ).resolves.toEqual([purchase('DRAFT'), { id: 'p1', status: 'CANCELLED' }]);
+  });
+
+  it('returns the body unchanged with vehicle_stock.cost.read', async () => {
+    const { service } = visibility(['vehicle_stock.cost.read']);
+    await expect(service.redact(body)).resolves.toBe(body);
+  });
+
+  it('resolves no permission for a response without cost', async () => {
+    const { service, resolver } = visibility([]);
+    const other = { items: [{ purchase_order: 'PO-1' }], at: new Date(0) };
+    await expect(service.redact(other)).resolves.toBe(other);
+    expect(resolver.resolve).not.toHaveBeenCalled();
+  });
+});
+
+describe('invoice snapshot margin block', () => {
+  it('loses cost basis and margin VAT without the permission', async () => {
+    const { service } = visibility([]);
+    await expect(
+      service.redact({
+        snapshot: {
+          margin: {
+            cost_basis: '23500.00',
+            purchase_price: '23000.00',
+            margin_tax: '10.00',
+            rate: '20',
+          },
+        },
+      }),
+    ).resolves.toEqual({ snapshot: { margin: { rate: '20' } } });
+  });
+});
+
+describe('VehicleCostVisibility.projectCostEntry', () => {
+  const entry = {
+    id: 'l1',
+    amount: '250.00',
+    vehicle: { stock_cost_basis: '23750.00' },
+  };
+
+  it('removes amount and cost basis of a booked entry without the permission', async () => {
+    const { service } = visibility(['vehicle_stock.cost.create']);
+    await expect(
+      service.projectCostEntry(Promise.resolve(entry)),
+    ).resolves.toEqual({ id: 'l1', vehicle: {} });
+  });
+
+  it('keeps them with the permission', async () => {
+    const { service } = visibility(['vehicle_stock.cost.read']);
+    await expect(
+      service.projectCostEntry(Promise.resolve(entry)),
+    ).resolves.toBe(entry);
+  });
+});
+
+describe('labor cost rates (AUT-4413)', () => {
+  const order = {
+    tasks: [
+      {
+        lineItems: [{ id: 'l1', qty: 2, internalCostRate: 45 }],
+        line_items: [{ id: 'l1', internal_cost_rate: 45 }],
+      },
+    ],
+    operation: { internalCost: 45 },
+    workValueRow: { internal_cost: 45 },
+    category: { default_internal_cost_rate: 45 },
+    labor_summary: {
+      line_items: [{ id: 'l1', revenue: 200, cost: 90, margin: 110 }],
+      totals: { revenue: 200, cost: 90, margin: 110, margin_percent: 55 },
+      has_cost_data: true,
+    },
+  };
+
+  const redactAs = (role: 'OWNER' | 'SALES') =>
+    new VehicleCostVisibility({
+      getAuthenticatedUser: () => ({ role }),
+    } as unknown as TenantContextService).redact(order);
+
+  it('removes the rates and nulls labor cost and margin without the cost right', async () => {
+    await expect(redactAs('SALES')).resolves.toEqual({
+      tasks: [
+        { lineItems: [{ id: 'l1', qty: 2 }], line_items: [{ id: 'l1' }] },
+      ],
+      operation: {},
+      workValueRow: {},
+      category: {},
+      labor_summary: {
+        line_items: [{ id: 'l1', revenue: 200, cost: null, margin: null }],
+        totals: {
+          revenue: 200,
+          cost: null,
+          margin: null,
+          margin_percent: null,
+        },
+        has_cost_data: false,
+      },
+    });
+  });
+
+  it('keeps everything for a caller with the cost right', async () => {
+    await expect(redactAs('OWNER')).resolves.toEqual(order);
+  });
+});

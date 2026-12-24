@@ -74,10 +74,26 @@ describe('TenantContextWriteGuard (AUT-3220)', () => {
     ).toBe(true);
   });
 
-  it('never blocks reads', () => {
+  it.each(['GET', 'HEAD'])(
+    'refuses a %s that shows another tenant (AUT-3221)',
+    (method) => {
+      expect(() =>
+        guard.canActivate(
+          contextFor(method, member, { 'x-acp-tenant-id': 'tenant-b' }),
+        ),
+      ).toThrow(HttpException);
+    },
+  );
+
+  it('lets a stale page read the session routes', () => {
     expect(
       guard.canActivate(
-        contextFor('GET', member, { 'x-acp-tenant-id': 'tenant-b' }),
+        contextFor(
+          'GET',
+          member,
+          { 'x-acp-tenant-id': 'tenant-b' },
+          '/api/auth/me',
+        ),
       ),
     ).toBe(true);
   });

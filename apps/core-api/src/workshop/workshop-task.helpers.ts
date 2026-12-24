@@ -1,4 +1,7 @@
+import { loadLineTaxContext } from '../invoices/line-tax-rate.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
+import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
 import {
   assertNoticeTaskTitleKept,
@@ -10,6 +13,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  InvoiceStatus,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
@@ -31,6 +35,7 @@ import {
   assertOrderEditable,
   deriveOrderStatus,
 } from './workshop-order.helpers.js';
+import { lockOrderForTaskCompletion } from './workshop-order-completion-lock.js';
 import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
@@ -49,17 +54,20 @@ import {
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
 import {
+  assertEmptyItemNoUnchanged,
   assertLineQuantityDemand,
   createNewTaskLineItems,
   findLineReservationHistory,
   assertSubmittedQuantitiesPositive,
   handleDeletedLineItems,
+  repricedOrRemovedPartLineIds,
   incrementTaskLineItemsVersion,
   withoutCancelledLineItems,
   updateExistingTaskLineItems,
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import { guardBilledLines } from './workshop-billed-lines.js';
 
 export * from './workshop-task-line-items.helpers.js';
 
@@ -87,7 +95,15 @@ export async function findTaskAndAssertEditable(
         select: {
           status: true,
           purpose: true,
-          invoices: { select: { id: true }, take: 1 },
+          // AUT-4051: a draft is not a booked document and locks nothing.
+          invoices: {
+            where: {
+              tenant_id: tenantId,
+              status: { not: InvoiceStatus.DRAFT },
+            },
+            select: { id: true },
+            take: 1,
+          },
         },
       },
     },
@@ -420,6 +436,14 @@ export interface ExecuteTaskDeletionParams {
 
 export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
   const { tx, tenantId, siteId, orderId, taskId } = params;
+  // Issuing locks the task rows first: wait for it, then read the invoice status.
+  await lockWorkshopRows({
+    tx,
+    tableName: 'workshop_tasks',
+    tenantId,
+    ids: [taskId],
+    siteId,
+  });
   const task = await findTaskAndAssertEditable({
     prisma: tx,
     tenantId,
@@ -429,9 +453,10 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
   });
 
   if (task.workshop_order.invoices.length > 0) {
-    throw new BadRequestException(
-      'Workshop order already has an invoice; tasks cannot be deleted',
-    );
+    throw new BadRequestException({
+      code: 'WORKSHOP_TASK_ORDER_INVOICED',
+      message: 'Workshop order has an issued invoice; tasks cannot be deleted.',
+    });
   }
 
   const reservationHistory =
@@ -440,13 +465,43 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
         tenant_id: tenantId,
         workshop_task_line_item: { workshop_task_id: taskId },
       },
-      select: { id: true },
-      take: 1,
+      select: {
+        id: true,
+        status: true,
+        quantity_consumed: true,
+        quantity_staged: true,
+      },
     })) ?? [];
   if (reservationHistory.length > 0) {
-    throw new ConflictException(
-      'Tasks with reservation or inventory activity cannot be hard-deleted.',
+    const hasConsumed = reservationHistory.some((r) =>
+      new Prisma.Decimal(r.quantity_consumed).gt(0),
     );
+    if (hasConsumed) {
+      throw new ConflictException({
+        code: 'WORKSHOP_TASK_HAS_CONSUMED_PARTS',
+        message:
+          'Task has consumed parts; undo the part issue before deleting the task.',
+      });
+    }
+    const hasStagedOrActive = reservationHistory.some(
+      (r) =>
+        new Prisma.Decimal(r.quantity_staged).gt(0) ||
+        r.status === 'OPEN' ||
+        r.status === 'ORDERED' ||
+        r.status === 'STAGED',
+    );
+    if (hasStagedOrActive) {
+      throw new ConflictException({
+        code: 'WORKSHOP_TASK_HAS_STAGED_PARTS',
+        message:
+          'Task has staged or reserved parts; return them to stock before deleting the task.',
+      });
+    }
+    throw new ConflictException({
+      code: 'WORKSHOP_TASK_HAS_PARTS_HISTORY',
+      message:
+        'Tasks with reservation or inventory activity cannot be hard-deleted.',
+    });
   }
 
   const deleteResult = await tx.workshopTask.deleteMany({
@@ -504,6 +559,7 @@ export async function executeLineItemReplacement(
     submittedDto,
   );
   assertSubmittedQuantitiesPositive(dto);
+  assertEmptyItemNoUnchanged(existingItems, dto);
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_task_line_items',
@@ -524,6 +580,11 @@ export async function executeLineItemReplacement(
     ids: reservationHistory.map((reservation) => reservation.id),
     siteId,
   });
+  await assertLinesNotBilled(
+    tx,
+    tenantId,
+    repricedOrRemovedPartLineIds(existingItems, dto.items),
+  );
   assertLineQuantityDemand(existingItems, dto, reservationHistory);
 
   await incrementTaskLineItemsVersion({
@@ -534,40 +595,49 @@ export async function executeLineItemReplacement(
     expectedLineItemsVersion: dto.expectedLineItemsVersion,
   });
 
-  await handleDeletedLineItems(
-    {
+  let createdLines: Awaited<ReturnType<typeof createNewTaskLineItems>> = [];
+  await guardBilledLines(tx, tenantId, taskId, async () => {
+    await handleDeletedLineItems(
+      {
+        tx,
+        tenantId,
+        siteId,
+        taskId,
+        returnLocationId: dto.returnLocationId,
+        releaseReservation,
+      },
+      existingItems,
+      submittedIds,
+      reservationHistory,
+    );
+    await assertSplitInvoicingAllowedFor(
       tx,
       tenantId,
-      siteId,
-      taskId,
-      returnLocationId: dto.returnLocationId,
-      releaseReservation,
-    },
-    existingItems,
-    submittedIds,
-    reservationHistory,
-  );
-  await assertSplitInvoicingAllowedFor(
-    tx,
-    tenantId,
-    dto.items.map((item) => item.costBearer),
-  );
-  const createdLines = await createNewTaskLineItems(
-    tx,
-    tenantId,
-    taskId,
-    dto.items,
-  );
-  await updateExistingTaskLineItems(
-    {
+      dto.items.map((item) => item.costBearer),
+    );
+    // Only a gross price needs a VAT rate: the net price is worked back from it.
+    const tax = dto.items.some((item) => item.grossUnitPrice != null)
+      ? await loadLineTaxContext(tx, tenantId, siteId)
+      : undefined;
+    createdLines = await createNewTaskLineItems(
       tx,
       tenantId,
-      siteId,
       taskId,
-    },
-    dto.items,
-    new Map(existingItems.map((item) => [item.id, item.unit_price])),
-  );
+      dto.items,
+      tax,
+    );
+    await updateExistingTaskLineItems(
+      {
+        tx,
+        tenantId,
+        siteId,
+        taskId,
+      },
+      dto.items,
+      new Map(existingItems.map((item) => [item.id, item.unit_price])),
+      tax,
+    );
+  });
   if (atp) {
     await reserveNewPartLines(
       tx,
@@ -846,6 +916,11 @@ export async function executeTaskUpdateTransaction(params: {
 
   if (dto.status === WorkshopTaskStatus.DONE) {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
+    if (task.status !== WorkshopTaskStatus.DONE) {
+      await assertPickerlChecklistComplete(tx, tenantId, taskId);
+      // The task lock above also holds the order row: a re-sent DONE must not wait for this lock.
+      await lockOrderForTaskCompletion(tx, tenantId, orderId);
+    }
     await assertEstimateGateWhenLastTaskDone(tx, {
       tenantId,
       orderId,
@@ -871,15 +946,20 @@ export async function executeTaskUpdateTransaction(params: {
     nextStatus: dto.status,
     endOpenLabor: dto.endOpenLabor,
   });
-  await executeTaskUpdate({
-    tx,
-    tenantId,
-    orderId,
-    taskId,
-    currentStatus: task.status,
-    dto,
-    siteId,
-  });
+  const update = () =>
+    executeTaskUpdate({
+      tx,
+      tenantId,
+      orderId,
+      taskId,
+      currentStatus: task.status,
+      dto,
+      siteId,
+    });
+  // Only the cost bearer of the task can move its lines onto or off an issued invoice.
+  await (dto.costBearer === undefined
+    ? update()
+    : guardBilledLines(tx, tenantId, taskId, update));
 
   await recalculateAndApplyOrderStatus({
     tx,

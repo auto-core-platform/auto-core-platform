@@ -80,6 +80,16 @@ test.describe('Blueprint: Workshop Planner', () => {
   }
 
   async function setupPlannerRoutes(page: import('@playwright/test').Page, planner = mockPlanner) {
+    // AUT-3776: the create sheet asks for the chosen vehicle's open orders; none unless a test overrides it.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], meta: { total: 0, page: 1, pageSize: 5, pageCount: 0 } }),
+      })
+    })
+
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -828,6 +838,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       bayId: secondBay.id,
       scheduledStartAt: `${monday}T06:00:00.000Z`,
       scheduledEndAt: `${monday}T07:30:00.000Z`,
+      expectedBayId: BAY_ID,
+      expectedScheduledStartAt: `${monday}T05:30:00.000Z`,
+      expectedScheduledEndAt: `${monday}T07:00:00.000Z`,
     })
     await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
     expect(consoleErrors).toEqual([])
@@ -914,6 +927,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       bayId: BAY_ID,
       scheduledStartAt: `${monday}T05:30:00.000Z`,
       scheduledEndAt: `${monday}T07:00:00.000Z`,
+      expectedBayId: secondBay.id,
+      expectedScheduledStartAt: `${monday}T06:00:00.000Z`,
+      expectedScheduledEndAt: `${monday}T07:30:00.000Z`,
     })
 
     const texts = (await liveRegion.allInnerTexts()).join(' ')
@@ -948,6 +964,9 @@ test.describe('Blueprint: Workshop Planner', () => {
         bayId: secondBay.id,
         scheduledStartAt: `${monday}T06:00:00.000Z`,
         scheduledEndAt: `${monday}T08:30:00.000Z`,
+        expectedBayId: secondBay.id,
+        expectedScheduledStartAt: `${monday}T06:00:00.000Z`,
+        expectedScheduledEndAt: `${monday}T07:30:00.000Z`,
       })
       await expect(page.getByTestId('planner-booking-0011')).toContainText('WO-2026-0011')
       expect(consoleErrors).toEqual([])
@@ -1062,6 +1081,8 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
     await page.mouse.down()
     await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    // The drop goes to the cell the page has registered as hovered, which can lag behind the pointer: release only once Sunday is it.
+    await expect(sunday).toHaveClass(/(^|\s)bg-muted(\s|$)/)
     await page.mouse.up()
 
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /Werkstatt am .* geschlossen/ })).toBeVisible()
@@ -1263,7 +1284,7 @@ test.describe('Blueprint: Workshop Planner', () => {
         })
         return
       }
-      await route.continue()
+      await route.fallback()
     })
 
     await page.route(new RegExp(`.*/api/workshop/orders/order-new(\\?.*)?$`), async (route) => {
@@ -1407,6 +1428,50 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(page.locator('#planner-issue')).toHaveValue('Gewährleistungs-Check')
       expect(problems).toEqual([])
       await testInfo.attach(`aut-1767-vehicle-prefilled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-3776: the chosen vehicle names and links its open appointment, also after a 409, at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const corePage = new AutoCorePage(page, P.page.title)
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        if (route.request().method() === 'POST') {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({ statusCode: 409, code: 'VEHICLE_HAS_ACTIVE_ORDER', message: 'x', orderId: 'order-83', orderNumber: 'WO-2026-0083' }),
+          })
+          return
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [{ id: 'order-83', order_number: 'WO-2026-0083', status: 'SCHEDULED', vehicle_id: 'veh-1', scheduled_start_at: '2026-08-21T07:00:00.000Z' }],
+            meta: { total: 1, page: 1, pageSize: 5, pageCount: 1 },
+          }),
+        })
+      })
+      await corePage.navigate('/workshop/planner?date=2026-08-21')
+      await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+      await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+      await page.getByText('2020 VW Golf').click()
+
+      const notice = page.getByTestId('planner-open-orders').getByRole('link')
+      await expect(notice).toContainText('WO-2026-0083')
+      await expect(notice).toContainText('21.08.2026')
+      await expect(notice).toHaveAttribute('href', '/workshop/orders/order-83')
+      if (width === 375) expect((await notice.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`aut-3776-planner-open-order-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: P.createSheet.createButton }).filter({ visible: true }).click()
+      // Same day: the refusal shows, and the linked order above stays the way to it.
+      await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toHaveCSS('opacity', '1')
+      await testInfo.attach(`aut-3776-planner-same-day-409-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await notice.click()
+      await expect(page).toHaveURL(/\/workshop\/orders\/order-83/)
     })
   }
 
@@ -1698,7 +1763,7 @@ test.describe('Blueprint: Workshop Planner', () => {
         })
         return
       }
-      await route.continue()
+      await route.fallback()
     })
 
     await corePage.navigate('/workshop/planner?date=2026-08-21')
@@ -1777,7 +1842,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
       route.request().method() === 'POST'
         ? route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' }) })
-        : route.continue(),
+        : route.fallback(),
     )
     const requests: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/order-new/appointment-confirmation'), (route) => {
@@ -1918,7 +1983,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       const corePage = new AutoCorePage(page, P.page.title)
       await setupPlannerRoutes(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
-        if (route.request().method() !== 'POST') return route.continue()
+        if (route.request().method() !== 'POST') return route.fallback()
         await route.fulfill({
           status: 409,
           contentType: 'application/json',
@@ -2152,7 +2217,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await page.setViewportSize({ width, height: 900 })
       let body: Record<string, unknown> | null = null
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
-        if (route.request().method() !== 'POST') return route.continue()
+        if (route.request().method() !== 'POST') return route.fallback()
         body = route.request().postDataJSON()
         return route.fulfill({
           status: 201,
@@ -2547,7 +2612,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ status: 400, json: { code: 'WORKSHOP_DATE_OUT_OF_RANGE', message: 'WORKSHOP_DATE_OUT_OF_RANGE' } })
-          : route.continue(),
+          : route.fallback(),
       )
       await fillPlannerWindow(dialog, 'start', '2099-12-21T08:00')
       await fillPlannerWindow(dialog, 'end', '2099-12-21T10:00')
@@ -2565,7 +2630,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       const { dialog, submit } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
       const posts: Array<Record<string, string>> = []
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
-        if (route.request().method() !== 'POST') return route.continue()
+        if (route.request().method() !== 'POST') return route.fallback()
         posts.push(route.request().postDataJSON())
         return route.fulfill({ status: 400, json: { code: 'BAY_NOT_FOUND', message: 'stop' } })
       })

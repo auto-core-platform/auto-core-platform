@@ -22,6 +22,7 @@ const apiMocks = vi.hoisted(() => ({
   useEmployeeWorkSchedule: vi.fn(),
   useCreateWorkSchedule: vi.fn(),
   useUpdateWorkSchedule: vi.fn(),
+  useWorkScheduleLeavePreview: vi.fn(),
   useDeleteWorkSchedule: vi.fn(),
 }))
 
@@ -29,6 +30,7 @@ vi.mock('@/api/hr', () => ({
   useEmployeeWorkSchedule: apiMocks.useEmployeeWorkSchedule,
   useCreateWorkSchedule: apiMocks.useCreateWorkSchedule,
   useUpdateWorkSchedule: apiMocks.useUpdateWorkSchedule,
+  useWorkScheduleLeavePreview: apiMocks.useWorkScheduleLeavePreview,
   useDeleteWorkSchedule: apiMocks.useDeleteWorkSchedule,
 }))
 
@@ -81,6 +83,7 @@ function setupEditor(_canEdit = true) {
     isPending: false,
   })
 
+  apiMocks.useWorkScheduleLeavePreview.mockReturnValue({ data: undefined, isError: false })
   const deleteSchedule = vi.fn().mockResolvedValue(undefined)
   apiMocks.useDeleteWorkSchedule.mockReturnValue({ mutateAsync: deleteSchedule, isPending: false })
 
@@ -202,6 +205,23 @@ describe('WorkScheduleEditor', () => {
         days: expectedDaysPayload,
       })
     })
+  })
+
+  it('WHEN the new version has date, site and a valid week THEN the leave preview is requested with that payload', () => {
+    setupEditor(true)
+
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.workSchedule.newVersion }))
+    expect(apiMocks.useWorkScheduleLeavePreview).toHaveBeenLastCalledWith('employee-1', null, null)
+    fireEvent.change(screen.getByLabelText(deHr.workSchedule.effectiveFrom), {
+      target: { value: '2026-09-01' },
+    })
+    expect(apiMocks.useWorkScheduleLeavePreview).toHaveBeenLastCalledWith('employee-1', {
+      siteId: 'site-1',
+      effectiveFrom: '2026-09-01',
+      days: expectedDaysPayload,
+    }, null)
   })
 
   it('posts a new schedule version with its selected site assignment', async () => {

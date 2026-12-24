@@ -1,6 +1,8 @@
 import type { components } from '@/api/generated/openapi'
+import { leaveWindowOnDate } from './planner-away'
 import { buildDayWindow, getEffectiveHours } from './planner-hours'
-import { formatLocalDate } from './planner-time'
+import { findMechanicAway } from './planner-mechanic-check'
+import { addLocalDays, formatLocalDate, localDateRangeToUtc } from './planner-time'
 
 type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 type PlannerBookingLike = {
@@ -33,7 +35,10 @@ function mergedMinutes(intervals: Interval[]): number {
   return total / 60000
 }
 
-/** Mechanics selectable for a booking's day, with absence and the minutes they still have free that day. */
+/**
+ * Mechanics selectable for a booking, with the minutes they still have free on its day. `away` means absent during
+ * the booking's `slot` (a half-day leave only blocks its half); leave time also counts as not free.
+ */
 export function buildPlannerMechanicOptions(input: {
   mechanics: Array<{ id: string; name: string }>
   bookings: PlannerBookingLike[]
@@ -42,35 +47,45 @@ export function buildPlannerMechanicOptions(input: {
   holidays: components['schemas']['PlannerHolidayDto'][]
   timezone: string
   date: string
+  slot: { startAt: string; endAt: string }
 }): PlannerMechanicOption[] {
-  const { mechanics, bookings, employeesAway, openings, holidays, timezone, date } = input
+  const { mechanics, bookings, employeesAway, openings, holidays, timezone, date, slot } = input
   const hours = getEffectiveHours(date, openings, holidays)
   const open = !hours.isClosed && !!hours.openTime && !!hours.closeTime
   const window = buildDayWindow(hours, timezone, date)
   const windowStart = window.start.getTime()
   const windowEnd = window.end.getTime()
+  const day = localDateRangeToUtc(date, addLocalDays(date, 1), timezone)
+  const clamp = ({ start, end }: Interval): Interval => ({
+    start: Math.max(start, windowStart),
+    end: Math.min(end, windowEnd),
+  })
 
   return mechanics.map((mechanic) => {
-    const away = employeesAway.some(
-      (row) => row.employeeId === mechanic.id && row.startOn <= date && row.endOn >= date,
-    )
+    const away = findMechanicAway(employeesAway, mechanic.id, date, { ...slot, timezone }) !== null
+    const leave = employeesAway
+      .filter((row) => row.employeeId === mechanic.id && row.startOn <= date && row.endOn >= date)
+      .map((row) => leaveWindowOnDate(row.dayPart, date, Date.parse(day.from), Date.parse(day.to), timezone))
     const own = bookings.filter(
       (booking) =>
         booking.mechanicId === mechanic.id &&
         formatLocalDate(new Date(booking.scheduledStartAt), timezone) === date,
     )
-    const booked = mergedMinutes(
-      own.map((booking) => ({
-        start: Math.max(new Date(booking.scheduledStartAt).getTime(), windowStart),
-        end: Math.min(new Date(booking.scheduledEndAt).getTime(), windowEnd),
-      })),
+    const busy = mergedMinutes(
+      [
+        ...leave,
+        ...own.map((booking) => ({
+          start: new Date(booking.scheduledStartAt).getTime(),
+          end: new Date(booking.scheduledEndAt).getTime(),
+        })),
+      ].map(clamp),
     )
     return {
       id: mechanic.id,
       name: mechanic.name,
       away,
       orderCount: own.length,
-      remainingMinutes: open ? Math.max(0, (windowEnd - windowStart) / 60000 - booked) : null,
+      remainingMinutes: open ? Math.max(0, (windowEnd - windowStart) / 60000 - busy) : null,
     }
   })
 }

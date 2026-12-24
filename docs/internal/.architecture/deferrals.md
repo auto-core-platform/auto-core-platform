@@ -17,6 +17,30 @@ Framework-meta items from 2025 (Phase 2B / 3B / 4B examples, README documentatio
 
 Existing active items: single-tenant restore (ADR-0013 / AUT-154) plus vehicle stock B/C/D (ADR-0016). Accepted Legal Invoicing follow-on deferrals are tracked separately below. Phase A (used buy → VIN stock → workshop prep → sell with margin VAT) is the only vehicle-stock work in scope until a B/C/D trigger below is met. Schema already reserves enums and FKs for B/C/D; unused hooks are **not** a reason to start those flows.
 
+### Structured e-invoicing (ADR-0054)
+
+[ADR-0054](../01-ADR/2026-12-22-structured-e-invoicing.md) scopes outbound and inbound delivery. The [Typst cutover](../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) precedes hybrid packaging. Only the following capabilities remain deferred.
+
+| Deferred capability | Reason for deferral | Re-entry trigger |
+|---|---|---|
+| MARGIN_SCHEME invoices and credits | No approved category or exemption mapping | Accountant approves country-specific EN 16931 tax category and VATEX fixtures. Prove internal cost basis and margin tax never enter XML. |
+| Peppol | An access point needs separate onboarding and delivery evidence | Select an external provider and pass recipient, retry and acknowledgement tests with scoped outbox delivery. |
+| XRechnung 4.0 and EN 16931-1:2026 | New rules must not reinterpret issued documents | Pin applicable published bindings, code lists and validator packages. Pass positive and negative fixtures and recipient tests for each new profile. |
+| EU ViDA reporting (2030 cross-border milestone) | Reporting has its own scope and deadlines | Before the first affected transaction, confirm applicable national rules and test reporting, correction and receipt evidence separately from invoice delivery. |
+| Austrian ebInterface | German CII fixtures cannot establish Austrian interoperability | Confirm a recipient requirement, approved syntax version, Austrian tax fixtures and delivery channel. |
+| Explicit custom-field XML notes | PDF visibility alone grants no XML mapping | Approve a typed, versioned allowlist for a permitted note element, privacy review and negative leakage fixtures. No automatic mapping. |
+| Optional synchronous counter print (autosign) | The compiler benchmark excludes the serving path | Demonstrate bounded end-to-end latency and isolation on Linux. Keep invoice and credit archive publication asynchronous. |
+
+### Extension architecture (ADR-0053)
+
+**Status:** Deferred under proposed [ADR-0053](../01-ADR/2026-12-22-extension-architecture.md), 2026-12-22.
+
+| Deferred capability | Reason / cost of waiting | Re-entry trigger |
+|---|---|---|
+| Site-specific field activation and stricter local policies | Tenant-wide defaults keep access and precedence clear. | A multi-site rollout requires different visibility or stricter thresholds. Specify inheritance and test that sites cannot weaken mandatory rules. |
+| Embedded external views | Declarative slots limit app UI to ACP controls. | A private integration needs an interactive view that slots cannot express. Review iframe isolation and the message protocol first. |
+| Public app marketplace | Private installations avoid operating public review, distribution and support. | Repeated partner demand across tenants justifies an app review, support and revocation process. |
+
 ### Legal invoicing follow-ons (AUT-296 / ADR-0023)
 
 **Status:** Deferred follow-ons — 2026-09-20; ADR-0023 accepted by Product Owner. Updated 2026-10-13 (AUT-369): margin-scheme export can be lifted per legal entity by an explicit, default-off switch; AT export stays on the RZL release gate. Accountant gates below are still open.
@@ -25,7 +49,7 @@ Baseline: [ADR-0023](../01-ADR/2026-09-20-legal-invoicing-and-accounting-export.
 
 | Deferred capability | Reason / cost of waiting | Re-entry trigger |
 |---|---|---|
-| Structured e-invoice, AUT-306 | Separate document/delivery contract; PDF alone cannot cover all legally required DE B2B cases | Before onboarding a customer/transaction that requires structured issuance; assess transitional eligibility before launch |
+| [Deferred profiles and immediate print](#structured-e-invoicing-adr-0054) | Separate eligibility, interoperability and latency requirements. | Apply each capability’s re-entry trigger above. |
 | CH/CHF and additional tax regimes | Current entity model is AT/DE; no validated Swiss, reverse-charge or exemption profile | First committed requirement for that country/regime; approve country fixtures before enabling |
 | AT export activation (RZL profile) | AT documents export only through the RZL profile. Generation stays closed by the platform release gate, and margin-scheme documents have no approved RZL posting, so they stay blocked | Platform RZL release (AUT-368) and an accountant-approved RZL target-import fixture. Until then AT documents stay blocked with reasons and never reach a file |
 | AR payments/refunds and physical returns | Commercial credits must not invent cash or inventory movements | Separate payment/return feature spec and ledger acceptance tests |
@@ -270,6 +294,31 @@ Then update status, or cancel the phase if the product dropped it.
 ### autoscan task list follow-ons (ADR-0044)
 
 **Deferred on 2026-12-11.** Supplier-first receiving (`GetVendorSummaries`), generic parts picking lists and packing wait until a pilot needs one of those workflows and confirms its ACP source documents and permissions. The [autoscan task spec](../02-Feature-Specs/Inventory/scanner-task-lists.md) covers the existing warehouse modules and tyre hotel picking. Branch supply follows its [existing implementation issue](https://linear.app/auto-core-platform/issue/AUT-1207/as-6b-branch-supply-on-the-scanner-implementation-to-be-cut-after).
+
+### Controlling dimension follow-ons (ADR-0052)
+
+**Status:** Deferred follow-ons — 2026-12-21; [ADR-0052](../01-ADR/2026-12-21-controlling-dimensions.md) accepted by the Product Owner. Owner: Product Owner with accountant input.
+
+| Deferred capability | Reason / cost of waiting | Re-entry trigger |
+|---|---|---|
+| Cost-center code on `InventoryTransaction` | The export already books valued stock corrections (AUT-1049), without a cost center in phase 1; the ledger write path stays untouched until revenue cost centers have proven themselves | An accountant needs the cost center on stock corrections, or internal consumption is booked by cost center; then a nullable write-once code on consumption rows only |
+| Cost object for `INTERNAL` work | Internal work gets no invoice, so an invoice-based export never carries it; allowing a code would be dead configuration | Same trigger as the stock-movement cost center; internal consumption gets a booking path |
+| Manual cost-center override per order or line | Deterministic rules cover the standard case; an override needs audit and permission design | Product owner confirms advisors must rebook lines before issuance |
+| Cost centers on purchase invoices | Purchase-invoice export has its own allocation path | Accountant asks for expense cost centers in the export |
+| Individual cost object per order (for example used-car reconditioning) | Cost bearer mapping covers customer, warranty and goodwill | A customer needs per-vehicle or per-order cost objects in the FiBu |
+| Further dimensions (business line, project) and an accounting brand code | Three axes cover DACH dealer controlling today; brand is frozen for reporting only | A concrete report or export column needs the axis; decided in a new ADR |
+
+### DATEV chart SKR 51 (Kfz trade)
+
+**Status:** Deferred — 2026-12-21, Product Owner. Not part of ADR-0052.
+
+**What was deferred:** `SKR51` as a third DATEV chart next to `SKR03` and `SKR04` (`accounting-chart-catalog.ts`), including account suggestions and the EXTF header check.
+
+**Reason:** No client uses it yet. An entity with SKR 51 cannot be set up correctly until this exists.
+
+**What fits ADR-0052 and what does not:** A client-specific cost-center scheme works, because `datev.costCenterMaxLength` allows up to 36 characters. The official Kfz template does not work with the ADR-0052 rules alone. It packs five attributes into one cost center: brand, site, origin, sales channel and cost object ([Dok.-Nr. 9211454](https://apps.datev.de/help-center/documents/9211454)). The templates have 8 digits, or 12 with drive type; 10-digit codes from a DMS are converted on import ([Dok.-Nr. 1036093](https://apps.datev.de/help-center/documents/1036093)). Its "Kostenträger" is the vehicle model, not customer, warranty or goodwill. ACP has no rule axis for origin, sales channel, model or drive type.
+
+**Re-entry trigger:** A client books with SKR 51. If the client uses the official template, the extra axes need a new ADR first.
 
 ## Metrics
 

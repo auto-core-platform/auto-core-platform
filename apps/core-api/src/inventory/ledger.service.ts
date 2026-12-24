@@ -13,6 +13,7 @@ import {
   StockAdjustmentValueSource,
 } from '@prisma/client';
 import { resolveActorLabel } from '../common/utils/actor-label.js';
+import { chunkArray } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { InventoryValuationService } from './inventory-valuation.service.js';
@@ -488,15 +489,21 @@ export class LedgerService {
       };
     });
 
-    const created = await tx.inventoryTransaction.createManyAndReturn({
-      data: transactionsData,
-      select: { id: true, seq: true },
-    });
     const maxSeqByIndex = new Map<number, bigint>();
-    created.forEach((row, index) => {
-      maxSeqByIndex.set(index, row.seq);
-    });
-    return { maxSeqByIndex, ids: created.map((row) => row.id) };
+    const ids: string[] = [];
+    for (const chunk of chunkArray(transactionsData, 1_500)) {
+      const created = await tx.inventoryTransaction.createManyAndReturn({
+        data: chunk,
+        select: { id: true, seq: true },
+      });
+      // `ids` grows in `paramsArray` order, so its length is the chunk offset.
+      const offset = ids.length;
+      created.forEach((row, idx) => {
+        maxSeqByIndex.set(offset + idx, row.seq);
+        ids.push(row.id);
+      });
+    }
+    return { maxSeqByIndex, ids };
   }
 
   /**
@@ -758,7 +765,7 @@ export class LedgerService {
           .map((e) => e.reference_input.reference_id as string),
       ),
     ];
-    const [purchaseOrders, inventoryCounts, invoices] = refs.length
+    const [purchaseOrders, inventoryCounts, invoices, creditNotes] = refs.length
       ? await Promise.all([
           this.prisma.purchaseOrder.findMany({
             where: {
@@ -784,8 +791,13 @@ export class LedgerService {
             },
             select: { id: true, invoice_number: true },
           }),
+          // Not site-bound: returned goods may be put away at another site of the tenant.
+          this.prisma.creditNote.findMany({
+            where: { tenant_id: tenantId, credit_number: { in: refs } },
+            select: { id: true, credit_number: true },
+          }),
         ])
-      : [[], [], []];
+      : [[], [], [], []];
     const lookups = {
       purchaseOrders: new Map(
         purchaseOrders.map((po) => [po.order_number, po.id]),
@@ -796,6 +808,11 @@ export class LedgerService {
       invoices: new Map(
         invoices.flatMap((inv) =>
           inv.invoice_number ? [[inv.invoice_number, inv.id] as const] : [],
+        ),
+      ),
+      creditNotes: new Map(
+        creditNotes.flatMap((note) =>
+          note.credit_number ? [[note.credit_number, note.id] as const] : [],
         ),
       ),
     };

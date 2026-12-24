@@ -448,6 +448,7 @@ export function DocumentBrandingSettings({
       revisionRef.current = updated.revision;
       setTheme(updated.draftTheme ?? proposal);
       setSavedTheme(updated.draftTheme ?? proposal);
+      markSaved();
       setDraftError(null);
       preview.reset();
       toast.success(t("documentBranding.toast.suggestionsSaved"), {
@@ -478,6 +479,7 @@ export function DocumentBrandingSettings({
       revisionRef.current = updated.revision;
       setTheme(DEFAULT_DOCUMENT_BRAND_THEME);
       setSavedTheme(DEFAULT_DOCUMENT_BRAND_THEME);
+      markSaved();
       toast.success(t("documentBranding.toast.defaultsConfirmed"));
     } catch (resetError) {
       toast.error(t("documentBranding.toast.defaultsFailed"), {

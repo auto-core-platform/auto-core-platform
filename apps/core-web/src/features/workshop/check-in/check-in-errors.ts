@@ -8,6 +8,8 @@ export const WORKSHOP_CHECK_IN_ERROR_CODES = [
   'CHECK_IN_COMPLETED',
   'CHECK_IN_ORDER_STATUS',
   'CHECK_IN_MEDIA_INVALID',
+  'CHECK_IN_MEDIA_IN_USE',
+  'CHECK_IN_MEDIA_NOT_FOUND',
   'CHECK_IN_MEDIA_UPLOADER_REQUIRED',
   'CHECK_IN_SIGNATURE_REQUIRED',
   'CHECK_IN_VEHICLE_VALUES_REQUIRED',
@@ -67,4 +69,10 @@ export function createCheckInHttpError(
     err.data = { code: body.code }
   }
   return err
+}
+
+/** The server will never take this content: sending the same again only repeats the error. */
+export function isRefusedForGood(error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status
+  return status === 400 || status === 413 || status === 422
 }

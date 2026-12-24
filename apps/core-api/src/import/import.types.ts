@@ -1,3 +1,4 @@
+import type { CustomerTermsFields } from './customer-import.terms.js';
 import type { ImportEntityType, ImportRowAction } from '@prisma/client';
 
 export type ImportJobOptions = {
@@ -9,10 +10,20 @@ export type ImportJobOptions = {
   include_returned_history?: boolean;
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
+  accept_all_price_losses?: boolean;
+  accepted_loss_row_numbers?: number[];
   accepted_row_numbers?: number[];
+  /** Customer and vendor import: rows merged into the record that already holds their e-mail. */
+  same_customer_row_numbers?: number[];
   /** Legacy open items: confirms that an older file replaces the newer current snapshot. */
   accept_older_snapshot?: boolean;
+  /** Legacy open items: confirms a large drop or a change of source system against the current snapshot. */
+  accept_snapshot_replacement?: boolean;
   price_jump_threshold_percent?: number;
+  /** The user's answer to "1.200: 1200 or 1,20?", for the columns the file leaves open. */
+  ambiguous_number_reading?: 'thousands' | 'decimal';
+  /** Set by the server: fields whose "1.200" means 1200. */
+  thousands_dot_fields?: string[];
   vendor_id?: string;
   /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */
   labor_make_prefixes?: Record<string, string>;
@@ -26,6 +37,14 @@ export type ImportJobOptions = {
   stock_value_control?: string;
   /** Legacy invoices: manifest control sums per year-month the dry-run totals are compared with. */
   document_totals_control?: ImportDocumentTotalsControl[];
+  /** Open orders: quotes are left out (default) or taken over as an order with a draft estimate. */
+  open_order_quotes?: 'skip' | 'draft_estimate';
+  /** Open orders: only quotes from this day on (`YYYY-MM-DD`) are taken over. */
+  open_order_quotes_from?: string;
+  /** Open orders: an imported order that was cancelled in ACP is imported again as a new order. */
+  open_order_reimport_cancelled?: boolean;
+  /** Open orders: VAT rate in percent per tax code of the file, for codes ACP does not read itself. */
+  open_order_tax_codes?: Record<string, number>;
   /** GDPR activity filter (on by default for incadea sources). */
   gdpr_activity_filter?: boolean;
   apply_failure_reason?:
@@ -58,6 +77,39 @@ export type ImportDocumentTotalsBucket = ImportDocumentTotalsControl & {
   > | null;
 };
 
+/**
+ * Why an order differs, where the file shows it: one of its rows was refused, it has no lines in the file, or a
+ * discount was rounded into the unit price.
+ */
+export const IMPORT_OPEN_ORDER_REASONS = [
+  'LINE_REFUSED',
+  'NO_LINES',
+  'ROUNDING',
+] as const;
+export type ImportOpenOrderReason = (typeof IMPORT_OPEN_ORDER_REASONS)[number];
+
+export type ImportOpenOrderDifference = {
+  external_id: string;
+  order_number: string;
+  /** Net total the order file announced; null when its rows are no longer stored. */
+  expected_net: string | null;
+  /** Net total ACP will bill, internal work included. */
+  planned_net: string;
+  task_count: number;
+  /** Lines with a price, in ACP and in this file. */
+  line_count: number;
+  /** Null when the file does not show the reason. */
+  reason: ImportOpenOrderReason | null;
+};
+
+/** Imported orders still open, and orders without lines whatever became of them, compared with the order file. */
+export type ImportOpenOrderCheck = {
+  checked: number;
+  differing: number;
+  /** At most 200 of them, orders without lines first. */
+  orders: ImportOpenOrderDifference[];
+};
+
 export type ImportJobTotals = {
   rows: number;
   create: number;
@@ -65,6 +117,8 @@ export type ImportJobTotals = {
   skip: number;
   error: number;
   flagged_jumps?: number;
+  price_below_cost?: number;
+  price_no_markup?: number;
   /** Stock opening dry-run valuation against the manifest control sum. */
   stock_value?: {
     total: string;
@@ -73,16 +127,37 @@ export type ImportJobTotals = {
   };
   /** Legacy invoice dry-run totals per year-month against the manifest control sums. */
   document_totals?: ImportDocumentTotalsBucket[];
+  /** Open order lines: imported open orders that would not bill what the file announced. */
+  open_orders?: ImportOpenOrderCheck;
   custom_field_counts?: Record<string, number>;
+  /** Legacy open items: the file compared with the current snapshot of its legal entity. */
+  open_items_comparison?: OpenItemSnapshotComparison;
+};
+
+export type OpenItemSnapshotComparison = {
+  current_count: number;
+  current_sum: string;
+  current_as_of: string | null;
+  current_sources: string[];
+  incoming_count: number;
+  incoming_sum: string;
+  removed: number;
+  added: number;
+  changed: number;
+  /** More than half of the current items are not in the file. */
+  large_drop: boolean;
+  source_changed: boolean;
 };
 
 export type ImportRowIssue = {
   code: string;
   message: string;
   field?: string;
+  /** Values the web interpolates into the translated text of `code`. */
+  params?: Record<string, string>;
 };
 
-export type NormalizedCustomerRow = {
+export type NormalizedCustomerRow = CustomerTermsFields & {
   external_id: string;
   type: 'PRIVATE' | 'COMPANY';
   company_name: string | null;
@@ -120,7 +195,8 @@ export type NormalizedLaborOperationRow = {
   external_id: string;
   code: string;
   description: string;
-  standard_aw: number;
+  /** As in the file: decimal hours, converted to AW when planned. */
+  standard_hours: number;
   hourly_rate: number;
   internal_cost: number | null;
   category_name: string | null;
@@ -162,4 +238,6 @@ export type ImportTemplateDefinition = {
   entity_type: ImportEntityType;
   fields: Array<{ key: string; label_de: string; required: boolean }>;
   csv_header: string;
+  /** One filled line below the header of the downloaded template (`;`-separated). */
+  example_row?: string;
 };

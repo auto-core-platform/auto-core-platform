@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { registerUnsavedGuard } from '@/lib/unsaved-input'
 import { internalLinkTarget, registerNavigationInterceptor, registerPopStateInterceptor } from '@/lib/navigation-guard'
 
 type Ask = (proceed: () => void) => void
@@ -17,11 +18,16 @@ function historyIndex(state: unknown): number | null {
 export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
   const navigate = useNavigate()
   const latest = useRef({ hasUnsaved, ask })
+  const bypass = useRef(false)
+  /** Set while the history position is being restored; runs once the browser is back on the page's entry. */
+  const restoring = useRef<(() => void) | null>(null)
+  const currentIdx = useRef(historyIndex(window.history.state))
   useEffect(() => {
     latest.current = { hasUnsaved, ask }
+    // The page may push entries of its own while mounted (section links), so the index is read after every render.
+    if (!restoring.current) currentIdx.current = historyIndex(window.history.state)
   })
-  const bypass = useRef(false)
-  const restoring = useRef(false)
+  useEffect(() => registerUnsavedGuard(() => latest.current.hasUnsaved()), [])
 
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
@@ -54,27 +60,29 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
   }, [navigate])
 
   useEffect(() => {
-    let currentIdx = historyIndex(window.history.state)
     const onPop = (event: PopStateEvent) => {
-      if (restoring.current) {
-        restoring.current = false
+      const afterRestore = restoring.current
+      if (afterRestore) {
+        restoring.current = null
         event.stopImmediatePropagation()
+        afterRestore()
         return
       }
       const nextIdx = historyIndex(event.state)
       if (bypass.current || !latest.current.hasUnsaved()) {
         bypass.current = false
-        currentIdx = nextIdx
+        currentIdx.current = nextIdx
         return
       }
       event.stopImmediatePropagation()
-      const delta = currentIdx !== null && nextIdx !== null ? nextIdx - currentIdx : -1
-      restoring.current = true
+      const delta = currentIdx.current !== null && nextIdx !== null ? nextIdx - currentIdx.current : -1
+      // Ask only after the restore: an answer that comes at once must not overtake it.
+      restoring.current = () =>
+        latest.current.ask(() => {
+          bypass.current = true
+          window.history.go(delta)
+        })
       window.history.go(-delta)
-      latest.current.ask(() => {
-        bypass.current = true
-        window.history.go(delta)
-      })
     }
     return registerPopStateInterceptor(onPop)
   }, [])

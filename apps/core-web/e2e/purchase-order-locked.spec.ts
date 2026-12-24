@@ -98,7 +98,7 @@ for (const viewport of [{ name: "375", width: 375, height: 812 }] as const) {
         const errors = trackErrors(page);
         const writes = await mockOrder(page, status);
         await unlock(page);
-        const input = page.getByRole("spinbutton");
+        const input = page.getByRole("textbox", { name: /^Menge / });
         await input.fill("14");
         await input.press("Enter");
 
@@ -133,7 +133,7 @@ for (const viewport of [{ name: "375", width: 375, height: 812 }] as const) {
         .getByRole("button", { name: detail.editOrderConfirm.confirm })
         .click();
       await page.getByRole("button", { name: "12", exact: true }).click();
-      const input = page.getByRole("spinbutton");
+      const input = page.getByRole("textbox", { name: /^Menge / });
       await input.fill("2");
       await page.waitForTimeout(1000);
       await input.press("Enter");

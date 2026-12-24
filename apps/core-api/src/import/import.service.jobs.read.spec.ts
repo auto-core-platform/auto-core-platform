@@ -259,22 +259,22 @@ describe('ImportService getTemplate (characterization)', () => {
     it.each([
       [
         ImportEntityType.CUSTOMER,
-        'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land\n',
-        12,
+        'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung\nK-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;\n',
+        20,
       ],
       [
         ImportEntityType.VEHICLE,
-        'Fahrzeug-Nr;FIN;Kennzeichen;Marke;Modell;Baujahr;Erstzulassung;Kilometerstand;Farbe;Kunden-Nr;Schlüsselnummer\n',
+        'Fahrzeug-Nr;FIN;Kennzeichen;Marke;Modell;Baujahr;Erstzulassung;Kilometerstand;Farbe;Kunden-Nr;Schlüsselnummer\nF-2001;WVWZZZ1KZAW000001;W-123AB;VW;Golf;2020;10.04.2020;45.000;Blau;K-1001;S-12\n',
         11,
       ],
       [
         ImportEntityType.SUPPLIER_PRICE_LIST,
-        'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit\n',
+        'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit\nBR-4711;;Bremsbelagsatz vorne;Bosch;12,50;29,90;Stk\n',
         7,
       ],
       [
         ImportEntityType.LABOR_OPERATION,
-        'Arbeitswert-Nr;AW-Code;Beschreibung;AW;Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\n',
+        'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\nAW-1;BR-VA;Bremsbeläge vorne erneuern;0,8;120,00;60,00;Bremsen;VW;Golf;2015;2020;\n',
         12,
       ],
       [

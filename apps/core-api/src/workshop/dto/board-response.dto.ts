@@ -3,6 +3,7 @@ import {
   CustomerType,
   EmployeeRole,
   LaborPauseReason,
+  LeaveDayPart,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -41,6 +42,14 @@ export class WorkshopMechanicDto {
 
   @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD' })
   leaveUntil!: string | null;
+
+  @ApiProperty({
+    enum: LeaveDayPart,
+    enumName: 'LeaveDayPart',
+    nullable: true,
+    required: false,
+  })
+  leaveDayPart?: LeaveDayPart | null;
 
   @ApiProperty({
     type: Number,
@@ -204,6 +213,18 @@ export class BoardVehicleDto {
   plate?: string | null;
 }
 
+export class BoardMechanicHoursDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Null: the order's mechanic.",
+  })
+  mechanicId!: string | null;
+
+  @ApiProperty({ example: 2.5 })
+  hours!: number;
+}
+
 export class BoardOrderDto {
   @ApiProperty()
   id!: string;
@@ -260,9 +281,16 @@ export class BoardOrderDto {
     required: false,
     example: 1.5,
     description:
-      "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
+      "Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
   })
   plannedLaborHoursOnDay?: number;
+
+  @ApiProperty({
+    required: false,
+    type: [BoardMechanicHoursDto],
+    description: 'plannedLaborHoursOnDay split by the mechanic of each task.',
+  })
+  mechanicHoursOnDay?: BoardMechanicHoursDto[];
 
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];
@@ -273,11 +301,26 @@ export class BoardOrderDto {
   @ApiProperty({ type: Date, nullable: true, required: false })
   scheduledEndAt?: Date | null;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    required: false,
+    description: 'Pickup time promised to the customer (AUT-3739).',
+  })
+  pickupPromisedAt?: Date | null;
+
   @ApiProperty()
   createdAt!: Date;
 
   @ApiProperty()
   updatedAt!: Date;
+}
+
+export enum BoardInvoiceState {
+  NONE = 'NONE',
+  DRAFT = 'DRAFT',
+  OPEN = 'OPEN',
+  PAID = 'PAID',
 }
 
 export class BoardCompletedOrderDto {
@@ -297,11 +340,25 @@ export class BoardCompletedOrderDto {
   @ApiProperty({ type: () => BoardVehicleDto })
   vehicle!: BoardVehicleDto;
 
+  @ApiProperty({ enum: WorkshopOrderStatus })
+  status!: WorkshopOrderStatus;
+
+  @ApiProperty({ enum: BoardInvoiceState, enumName: 'BoardInvoiceState' })
+  invoiceState!: BoardInvoiceState;
+
   @ApiProperty({
     type: Date,
     description: 'Last order update, used as the completion time.',
   })
   completedAt!: Date;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    required: false,
+    description: 'Pickup time promised to the customer (AUT-3739).',
+  })
+  pickupPromisedAt?: Date | null;
 }
 
 export class BoardActiveResponseDto {
@@ -311,7 +368,7 @@ export class BoardActiveResponseDto {
   @ApiProperty({
     type: [BoardCompletedOrderDto],
     description:
-      'Completed orders without a live invoice (ready for pickup); not assignable.',
+      'Finished orders not handed over yet (ready for pickup); not assignable.',
   })
   completed!: BoardCompletedOrderDto[];
 }

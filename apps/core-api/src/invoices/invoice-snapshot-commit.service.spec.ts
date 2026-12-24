@@ -238,6 +238,8 @@ describe('InvoiceSnapshotCommitService', () => {
         date_day: new Date('2026-04-01T00:00:00.000Z'),
         due_date: new Date('2026-04-15'),
         due_date_manual: false,
+        billing_round: 0,
+        fully_credited_at: null,
         supply_date_from: null,
         supply_date_to: null,
         total_net: new Prisma.Decimal(180),
@@ -274,6 +276,7 @@ describe('InvoiceSnapshotCommitService', () => {
             unit_price: new Prisma.Decimal(80),
             gross_unit_price: null,
             tax_rate: new Prisma.Decimal(20),
+            tax_reason: null,
             line_discount_type: null,
             line_discount_value: null,
             line_total: new Prisma.Decimal(160),
@@ -296,6 +299,7 @@ describe('InvoiceSnapshotCommitService', () => {
             unit_price: new Prisma.Decimal(20),
             gross_unit_price: null,
             tax_rate: new Prisma.Decimal(20),
+            tax_reason: null,
             line_discount_type: null,
             line_discount_value: null,
             line_total: new Prisma.Decimal(20),
@@ -523,6 +527,8 @@ describe('InvoiceSnapshotCommitService', () => {
           date_day: new Date('2026-04-01T00:00:00.000Z'),
           due_date: new Date('2026-04-15'),
           due_date_manual: false,
+          billing_round: 0,
+          fully_credited_at: null,
           supply_date_from: null,
           supply_date_to: null,
           total_net: new Prisma.Decimal(100),
@@ -584,6 +590,8 @@ describe('InvoiceSnapshotCommitService', () => {
           date_day: new Date('2026-04-01T00:00:00.000Z'),
           due_date: new Date('2026-04-15'),
           due_date_manual: false,
+          billing_round: 0,
+          fully_credited_at: null,
           supply_date_from: null,
           supply_date_to: null,
           total_net: new Prisma.Decimal(100),
@@ -645,6 +653,8 @@ describe('InvoiceSnapshotCommitService', () => {
           date_day: new Date('2026-04-01T00:00:00.000Z'),
           due_date: new Date('2026-04-15'),
           due_date_manual: false,
+          billing_round: 0,
+          fully_credited_at: null,
           supply_date_from: null,
           supply_date_to: null,
           total_net: new Prisma.Decimal(8333.34),
@@ -715,6 +725,8 @@ describe('InvoiceSnapshotCommitService', () => {
       date_day: new Date('2026-04-01T00:00:00.000Z'),
       due_date: new Date('2026-04-15'),
       due_date_manual: false,
+      billing_round: 0,
+      fully_credited_at: null,
       supply_date_from: null,
       supply_date_to: null,
       total_net: new Prisma.Decimal(100),
@@ -824,6 +836,8 @@ describe('InvoiceSnapshotCommitService', () => {
           date_day: new Date('2026-06-01T00:00:00.000Z'),
           due_date: new Date('2026-06-15'),
           due_date_manual: false,
+          billing_round: 0,
+          fully_credited_at: null,
           supply_date_from: null,
           supply_date_to: null,
           total_net: new Prisma.Decimal(100),
@@ -857,7 +871,7 @@ describe('InvoiceSnapshotCommitService', () => {
     });
   });
 
-  describe('AUT-3314: draft dated inside the fiscal lock', () => {
+  describe('AUT-3314/AUT-3315: issuing dates the invoice today', () => {
     const DAY_MS = 24 * 60 * 60 * 1000;
     const lockDay = new Date(Date.now() - 20 * DAY_MS);
     const lockDate = new Date(
@@ -887,7 +901,7 @@ describe('InvoiceSnapshotCommitService', () => {
         tenantId: 'tenant-1',
         invoice: lockedDraft(),
         invoiceNumber: '',
-        redateIfLocked: true,
+        issueNow: true,
       });
 
       const today = calendarDateInTimeZone(new Date());
@@ -903,7 +917,7 @@ describe('InvoiceSnapshotCommitService', () => {
       );
     });
 
-    it('rejects the locked draft date when no re-dating is requested', async () => {
+    it('rejects the locked draft date when the invoice is not issued now', async () => {
       tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
         lock_date: lockDate,
       });
@@ -929,9 +943,52 @@ describe('InvoiceSnapshotCommitService', () => {
           tenantId: 'tenant-1',
           invoice: lockedDraft(),
           invoiceNumber: '',
-          redateIfLocked: true,
+          issueNow: true,
         }),
       ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
+    });
+
+    const issue = (invoice: ReturnType<typeof lockedDraft>) => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: null,
+      });
+      return service.prepareV2Snapshot({
+        tx: tx as never,
+        tenantId: 'tenant-1',
+        invoice,
+        invoiceNumber: '',
+        issueNow: true,
+      });
+    };
+
+    it('AUT-3315: dates an old draft of an open period today and counts the term from today', async () => {
+      const prepared = await issue(lockedDraft());
+
+      const today = calendarDateInTimeZone(new Date());
+      expect(prepared.snapshot.date).toBe(today);
+      expect(prepared.dueDate.toISOString()).toBe(
+        `${addCalendarDays(today, 14)}T12:00:00.000Z`,
+      );
+    });
+
+    it('AUT-3315: keeps a due date set by hand', async () => {
+      const manualDay = addCalendarDays(calendarDateInTimeZone(new Date()), 3);
+
+      const prepared = await issue({
+        ...lockedDraft(),
+        due_date: new Date(`${manualDay}T12:00:00.000Z`),
+        due_date_manual: true,
+      });
+
+      expect(prepared.dueDate.toISOString()).toBe(`${manualDay}T12:00:00.000Z`);
+    });
+
+    it('AUT-3315: rejects a hand-set due date before the issue day instead of replacing it', async () => {
+      await expect(
+        issue({ ...lockedDraft(), due_date_manual: true }),
+      ).rejects.toMatchObject({
+        response: { code: 'INVOICE_DUE_BEFORE_INVOICE_DATE' },
+      });
     });
   });
 
@@ -957,6 +1014,7 @@ describe('InvoiceSnapshotCommitService', () => {
       unit_price: new Prisma.Decimal('12.38'),
       gross_unit_price: null,
       tax_rate: new Prisma.Decimal('20'),
+      tax_reason: null,
       line_discount_type: null,
       line_discount_value: null,
       line_total: new Prisma.Decimal('12.38'),
@@ -992,6 +1050,8 @@ describe('InvoiceSnapshotCommitService', () => {
         date_day: new Date('2026-06-01T00:00:00.000Z'),
         due_date: new Date('2026-06-15'),
         due_date_manual: false,
+        billing_round: 0,
+        fully_credited_at: null,
         supply_date_from: null,
         supply_date_to: null,
         // Pre-change line-summed draft header: 2 x round(12.38 * 0.20) = 2 x 2.48 = 4.96

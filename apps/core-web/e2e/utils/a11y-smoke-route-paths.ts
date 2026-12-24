@@ -34,10 +34,14 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'booking requests': '/workshop/booking-requests',
   'legacy open items': '/finance/legacy-open-items',
   'receivables': '/finance/receivables',
+  'revenue': '/finance/revenue',
   'payables': '/finance/payables',
+  'payment journal': '/finance/payment-journal',
   'tyre prepare list': '/workshop/tyre-storage/prepare',
   'tyre prepare print': '/workshop/tyre-storage/prepare/print',
+  'loaner who had': '/workshop/loaner-vehicles/who-had',
   'mechanic leave': '/mechanic/leave',
+  'mechanic times': '/mechanic/times',
 } as const;
 
 export const A11Y_SMOKE_ROUTE_PATHS: readonly string[] = Object.values(A11Y_SMOKE_PATHS_BY_NAME);

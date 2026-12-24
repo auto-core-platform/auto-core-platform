@@ -59,6 +59,11 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'Own site memberships. Mechanic-accessible.',
     EVERY_ROLE,
   ),
+  'MeSiteController.getSiteSetup': classified(
+    'session',
+    'Setup state of the own tenant and the names of its owners or admins, for a member without a site. Mechanic-accessible.',
+    EVERY_ROLE,
+  ),
   'MeSiteController.setActiveSite': ownSession(
     'Authorized context selection among the own site memberships.',
     EVERY_ROLE,
@@ -110,6 +115,14 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'PlatformAdminController.inviteAdmin': classified(
     'platform_admin',
     'Platform super-admin only. Invites the first tenant admin into an explicit tenant.',
+  ),
+  'PlatformAdminController.resendInvite': classified(
+    'platform_admin',
+    'Platform super-admin only. Resends an open invitation of one explicit tenant, role unchanged.',
+  ),
+  'PlatformAdminController.reactivateMember': classified(
+    'platform_admin',
+    'Platform super-admin only. Reactivates a deactivated member of an explicit tenant.',
   ),
   'PlatformAdminController.update': classified(
     'platform_admin',

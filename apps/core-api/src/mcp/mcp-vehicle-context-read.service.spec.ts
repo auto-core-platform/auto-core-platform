@@ -567,6 +567,59 @@ describe('McpVehicleContextReadService', () => {
     }
   });
 
+  it('AUT-3664 returns the annual due month and limits for an annual vehicle', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-10T12:00:00.000Z') });
+    vehicle.findFirst.mockResolvedValue({
+      id: VEHICLE_ID,
+      make: 'Testmarke',
+      model: 'Modell T',
+      year: 2025,
+      plate: 'W-CTX 1',
+      vin: 'VIN-CTX-1',
+      first_registration_date: new Date('2025-12-05T00:00:00.000Z'),
+      pickerl_annual: true,
+    });
+    vehicleInspectionRecord.findMany.mockResolvedValue([
+      {
+        id: '00000000-0000-4000-8000-0000000000a1',
+        inspection_type: 'PICKERL_57A',
+        inspected_on: new Date('2025-12-20T00:00:00.000Z'),
+        plaketten_valid_until_year: 2026,
+        plaketten_valid_until_month: 12,
+        station_name: 'Pruefstelle Test',
+      },
+    ]);
+    vehicleInspectionRecord.count.mockResolvedValue(1);
+
+    const result = await service.getVehicleContext({
+      vehicle_id: VEHICLE_ID,
+      sections: ['identity', 'due_dates', 'inspections'],
+    });
+    jest.useRealTimers();
+
+    expect(vehicle.findFirst.mock.calls[0][0].select).toEqual(
+      expect.objectContaining({ pickerl_annual: true }),
+    );
+    const due = { due_month: '2026-12', status: 'DUE_SOON' };
+    expect(result.sections.identity).toMatchObject({
+      data: { pickerl_due: due },
+    });
+    expect(result.sections.due_dates).toMatchObject({
+      data: { pickerl_due: due },
+    });
+    expect(result.sections.inspections).toMatchObject({
+      data: [
+        {
+          limits: {
+            interval_years: [1],
+            tolerance_months_before: 3,
+            tolerance_months_after: 0,
+          },
+        },
+      ],
+    });
+  });
+
   it('fits a large multi-section page within the MCP byte cap', async () => {
     const rows = (prefix: string) =>
       Array.from({ length: 25 }, (_, index) => ({

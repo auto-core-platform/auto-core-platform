@@ -14,8 +14,10 @@ import {
   Query,
   Res,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { EraseCustomerDto } from './dto/erase-customer.dto.js';
 import {
   ApiOkResponse,
   ApiCreatedResponse,
@@ -35,6 +37,8 @@ import { CustomerActivityService } from './activity/customer-activity.service.js
 import { CustomFieldsGdprService } from '../custom-fields/custom-fields-gdpr.service.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
+import { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   CustomersCappedCountQueryDto,
   FindAllCustomersQueryDto,
@@ -43,6 +47,10 @@ import { CustomerActivityQueryDto } from './dto/customer-activity-query.dto.js';
 import { CustomerActivityResponseDto } from './dto/customer-activity-response.dto.js';
 import { CustomerDetailResponseDto } from './dto/customer-detail-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
+import {
+  CustomerDuplicateCheckQueryDto,
+  CustomerDuplicateCheckResponseDto,
+} from './dto/customer-duplicate-check.dto.js';
 import {
   assertNoPageModeLimit,
   parsePageModeParams,
@@ -105,6 +113,7 @@ async function findAllCustomersOffset(
     search,
     query.restricted,
     query.privacy_stale === 'true',
+    query.advertising_blocked === 'true',
   );
 
   return {
@@ -154,6 +163,16 @@ export class CustomerController {
       (customer) => customer.id,
       (id) => this.customerService.findCreated(id),
     );
+  }
+
+  @Get('duplicate-check')
+  @ApiOperation({
+    summary:
+      'Existing customers with the same phone number (any spelling) or UID',
+  })
+  @ApiOkResponse({ type: CustomerDuplicateCheckResponseDto })
+  duplicateCheck(@Query() query: CustomerDuplicateCheckQueryDto) {
+    return this.customerService.findDuplicates(query);
   }
 
   @Get('capped-count')
@@ -208,6 +227,13 @@ export class CustomerController {
     required: false,
     description:
       'Only customers whose latest privacy declaration needs a new signature (computed).',
+    schema: { type: 'string', enum: ['true'] },
+  })
+  @ApiQuery({
+    name: 'advertising_blocked',
+    required: false,
+    description:
+      'Only customers with an advertising block or a privacy objection.',
     schema: { type: 'string', enum: ['true'] },
   })
   @ApiQuery({
@@ -286,6 +312,21 @@ export class CustomerController {
     return this.customerService.update(id, updateCustomerDto);
   }
 
+  @Patch(':id/payment-terms')
+  @UseGuards(PermissionGuard)
+  @ApiOperation({
+    operationId: 'CustomerController_updatePaymentTerms',
+    summary:
+      'Change the payment terms of a customer (accounting, admin, owner)',
+  })
+  @ApiOkResponse({ type: CustomerResponseDto })
+  updatePaymentTerms(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerPaymentTermsDto,
+  ) {
+    return this.customerService.updatePaymentTerms(id, dto);
+  }
+
   @Post(':id/lift-legacy-restriction')
   @ApiOperation({
     operationId: 'CustomerController_liftLegacyRestriction',
@@ -318,8 +359,11 @@ export class CustomerController {
   async erase(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
+    @Body() dto: EraseCustomerDto = {},
   ) {
-    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id);
+    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id, {
+      confirmOpenReservations: dto.confirmOpenReservations,
+    });
     // A repeated erase changed nothing: 200 instead of 201 (AUT-2665).
     if (result.already_erased) {
       res.status(HttpStatus.OK);

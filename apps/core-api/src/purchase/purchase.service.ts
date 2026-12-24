@@ -29,7 +29,9 @@ export type ReceivedItemInput = {
 import { SiteContextService } from '../site/site-context.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
 import {
+  correctReceiptDocument,
   listReceiptDocuments,
+  type ReceiptCorrectionInput,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
 import { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
@@ -91,18 +93,36 @@ export class PurchaseService {
     receivedItems: ReceivedItemInput[],
     warehouseRootId?: string,
     document?: ReceiptDocumentInput,
+    idempotencyKey?: string,
   ) {
     return this.receiptService.receiveItems(
       orderId,
       receivedItems,
       warehouseRootId,
       document,
+      idempotencyKey,
     );
   }
 
   async listReceipts(orderId: string) {
     const [tenantId, siteId] = await this.getScope();
     return listReceiptDocuments(this.prisma, tenantId, siteId, orderId);
+  }
+
+  async correctReceipt(
+    orderId: string,
+    receiptId: string,
+    correction: ReceiptCorrectionInput,
+  ) {
+    const [tenantId, siteId] = await this.getScope();
+    return correctReceiptDocument(
+      this.prisma,
+      tenantId,
+      siteId,
+      orderId,
+      receiptId,
+      correction,
+    );
   }
 
   async addItemsToPurchaseOrder(

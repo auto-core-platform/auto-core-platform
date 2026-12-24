@@ -44,6 +44,7 @@ async function setup(page: Page, kind: 'own' | 'team', overrides: Partial<Approv
   await mockEmptyPlanner(page)
   await mockBookablePreview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/pending'), (route) => route.fulfill(json(state.pending)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/notices'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       state.settingPatch = route.request().postDataJSON() as { requiresApproval: boolean }
@@ -88,6 +89,44 @@ for (const width of [1280, 375]) {
       await expect(section.getByTestId(`leave-pending-${BOOKING_ID}`)).toHaveCount(0)
       await expect(section.getByRole('heading')).toHaveCount(0)
       await testInfo.attach(`leave-pending-approved-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test(`AUT-3084: WHEN the mechanic withdraws an open request THEN it leaves the manager's open list (${width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const state = await setup(page, 'team')
+      const request = state.pending[0]!
+      // Like the backend: the open list only returns REQUESTED rows, the owner's cancel moves the row to CANCELLED.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/pending'), (route) =>
+        route.fulfill(json(state.pending.filter((entry) => entry.status === 'REQUESTED'))),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
+        route.fulfill(json({ year: Number(request.startOn.slice(0, 4)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [request] })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+      )
+      await page.route(new RegExp(`/api/hr/leave/${BOOKING_ID}/cancel$`), (route) => {
+        request.status = 'CANCELLED'
+        return route.fulfill(json(request))
+      })
+      const section = page.getByTestId('leave-pending-section')
+
+      await new AutoCorePage(page, '').navigate('/hr/leave')
+      await expect(section.getByTestId(`leave-pending-${BOOKING_ID}`)).toBeVisible()
+
+      await new AutoCorePage(page, '').navigate('/mechanic/leave')
+      await page.getByTestId('mechanic-leave-booking').getByRole('button', { name: 'Stornieren' }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).click()
+      await expect(page.getByText('Urlaub storniert')).toBeVisible()
+
+      const reloaded = page.waitForResponse(/\/api\/hr\/leave\/pending/)
+      await new AutoCorePage(page, '').navigate('/hr/leave')
+      await reloaded
+      await expect(section.getByRole('checkbox', { name: 'Urlaub braucht Freigabe' })).toBeVisible()
+      await expect(section.getByTestId(`leave-pending-${BOOKING_ID}`)).toHaveCount(0)
+      await expect(section.getByRole('heading')).toHaveCount(0)
+      await testInfo.attach(`leave-pending-withdrawn-gone-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 

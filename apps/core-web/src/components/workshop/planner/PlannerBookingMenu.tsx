@@ -17,6 +17,7 @@ import {
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerRescheduleNoticeContext, rescheduleNoticeTarget } from './planner-reschedule-notice'
+import { PlannerMoveAppointmentContext, isMovableBooking } from './planner-move-appointment'
 import { buildContextMechanicOptions, useCanAssignPlannerMechanic } from './planner-mechanic-options'
 
 function formatMinutes(minutes: number) {
@@ -32,6 +33,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   const canAssign = useCanAssignPlannerMechanic(booking.status)
   const context = React.useContext(PlannerMechanicContext)
   const openRescheduleNotice = React.useContext(PlannerRescheduleNoticeContext)
+  const openMove = React.useContext(PlannerMoveAppointmentContext)
   const assignBoard = useAssignBoard()
   const { data: resources } = useWorkshopResources()
   if (!context) return null
@@ -42,7 +44,10 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
     openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
-    ? buildContextMechanicOptions(resources, context, date)
+    ? buildContextMechanicOptions(resources, context, date, {
+        startAt: booking.scheduledStartAt,
+        endAt: booking.scheduledEndAt,
+      })
     : []
   const stop = (event: React.SyntheticEvent) => event.stopPropagation()
   const assign = (mechanicId: string | null) =>
@@ -86,6 +91,15 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
         >
           {t('planner.bookingMenu.openOrder')}
         </DropdownMenuItem>
+        {openMove && isMovableBooking(booking) && can(access, 'workshop.order.update') && (
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
+            data-testid={`planner-move-appointment-${booking.orderId}`}
+            onSelect={() => openMove(booking, context.timezone)}
+          >
+            {t('planner.bookingMenu.move')}
+          </DropdownMenuItem>
+        )}
         {canInformCustomer && (
           <DropdownMenuItem
             className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"

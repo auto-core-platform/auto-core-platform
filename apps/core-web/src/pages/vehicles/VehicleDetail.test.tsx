@@ -28,6 +28,10 @@ vi.mock('@/features/tyre-storage/TyreSetsSummary', () => ({
     <div data-testid='tyre-sets'>{`${vehicleId}|${customerId}`}</div>
   ),
 }))
+vi.mock('@/features/tyre-storage/TransferTyreSetsPrompt', () => ({
+  TransferTyreSetsPrompt: ({ transfer }: { transfer: { fromId: string; toId: string } | null }) =>
+    transfer ? <div data-testid='tyre-transfer'>{`${transfer.fromId}>${transfer.toId}`}</div> : null,
+}))
 vi.mock('./VehicleNoticesSection', () => ({
   VehicleNoticesSection: ({ vehicleId }: { vehicleId: string }) => <div data-testid='notices-section'>{vehicleId}</div>,
 }))
@@ -181,7 +185,7 @@ describe('VehicleDetail', () => {
 
     expect(screen.getByTestId('audit-history-link')).toHaveAttribute(
       'href',
-      '/settings/audit-logs?auditEntityType=Vehicle&auditEntityId=veh-12345678-abcd',
+      '/settings/audit-logs?filter_entityType=Vehicle&filter_entityId=veh-12345678-abcd',
     )
   })
 
@@ -570,6 +574,7 @@ describe('VehicleDetail', () => {
         }),
       )
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.customerUpdated))
+      expect(screen.getByTestId('tyre-transfer')).toHaveTextContent(/>cust-new$/)
       await waitFor(() =>
         expect(screen.queryByText(d.changeCustomerDialog.title)).not.toBeInTheDocument(),
       )

@@ -4,29 +4,29 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useReceiveVehiclePurchase } from '@/api/vehicle-stock'
 import { getErrorMessage } from '@/lib/error-utils'
-import { readStockDataDiffs, type StockDataDiff } from './StockDataDiffDialog'
+import { readStockDataWarning, type StockDataWarning } from './stock-data-warning'
 
 /** Receives a purchase; a "known vehicle differs" refusal opens the confirmation instead of failing. */
 export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (error: unknown) => boolean) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
   const receivePurchase = useReceiveVehiclePurchase()
-  const [stockDiffs, setStockDiffs] = useState<StockDataDiff[] | null>(null)
+  const [stockWarning, setStockWarning] = useState<StockDataWarning | null>(null)
 
   const receive = useCallback(
     async (targetId = purchaseId, confirmStockDataOverwrite = false) => {
       if (!targetId) return
       try {
         const received = await receivePurchase.mutateAsync({ id: targetId, confirmStockDataOverwrite })
-        setStockDiffs(null)
+        setStockWarning(null)
         toast.success(t('purchase.receivedSuccess'))
         if (received.vehicle_id) {
           navigate(`/vehicle-stock/${received.vehicle_id}`)
         }
       } catch (error) {
-        const diffs = readStockDataDiffs(error)
-        if (diffs) {
-          setStockDiffs(diffs)
+        const warning = readStockDataWarning(error)
+        if (warning) {
+          setStockWarning(warning)
           return
         }
         if (onVinInStock?.(error)) return
@@ -36,5 +36,5 @@ export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (erro
     [navigate, onVinInStock, purchaseId, receivePurchase, t],
   )
 
-  return { receive, stockDiffs, dismissStockDiffs: () => setStockDiffs(null) }
+  return { receive, stockWarning, dismissStockWarning: () => setStockWarning(null) }
 }

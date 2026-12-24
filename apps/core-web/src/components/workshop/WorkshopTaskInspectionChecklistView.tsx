@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { INSPECTION_NOTES_MAX_LENGTH } from "@/constants/field-limits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useChecklistNotes } from "./useChecklistNotes";
 
 export type InspectionChecklistData = {
   title: string;
@@ -46,25 +47,25 @@ type Props = {
   autoFocusFirst?: boolean;
   /** Sets every item without a verdict to OK; items already marked Mangel stay untouched. */
   onPassAll?: (itemIds: string[]) => Promise<void>;
+  /** Resolves false when the values were not saved; a typed note then stays in its field. */
   onSave: (
     itemId: string,
     values: { passed?: boolean; notes?: string },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 };
 
 type InspectionItem = InspectionChecklistData['items'][number];
 
 type InspectionItemRowProps = {
   item: InspectionItem;
-  draftNotes: string;
+  note: ReturnType<ReturnType<typeof useChecklistNotes>>;
   labels: InspectionChecklistViewLabels;
   readOnly: boolean;
   saving: boolean;
   touchFriendly: boolean;
   /** True after "Weiter" was attempted: every open required item shows its error. */
   attempted: boolean;
-  onNotesChange: (notes: string) => void;
-  onSave: (values: { passed?: boolean; notes?: string }) => Promise<void>;
+  onSave: (values: { passed: boolean }) => Promise<boolean>;
 };
 
 function isMissingVerdict(item: InspectionItem, readOnly: boolean, requiredError?: string) {
@@ -110,28 +111,60 @@ function useLeftAfterUse() {
   return { left, rowHandlers };
 }
 
+function NoteField({
+  item,
+  note,
+  labels,
+  disabled,
+  touchFriendly,
+}: Pick<InspectionItemRowProps, "item" | "note" | "labels" | "touchFriendly"> & { disabled: boolean }) {
+  const { t } = useTranslation("workshop");
+  return (
+    <>
+      <Input
+        className={touchFriendly ? "sm:col-span-2 min-h-11" : "sm:col-span-2"}
+        aria-label={labels.noteAriaLabel(item.label_snapshot)}
+        placeholder={labels.notePlaceholder}
+        maxLength={INSPECTION_NOTES_MAX_LENGTH}
+        value={note.value}
+        disabled={disabled}
+        onChange={(event) => note.onChange(event.target.value)}
+        onBlur={note.onBlur}
+      />
+      {note.changedTo !== undefined && (
+        <p
+          className="break-words text-sm text-destructive sm:col-span-2"
+          role="alert"
+          data-testid="inspection-note-changed"
+        >
+          {t("orderHeader.pickup.changed", { value: note.changedTo || t("orderDetail.conflict.empty") })}
+        </p>
+      )}
+    </>
+  );
+}
+
 function InspectionItemRow({
   item,
-  draftNotes,
+  note,
   labels,
   readOnly,
   saving,
   touchFriendly,
   attempted,
-  onNotesChange,
   onSave,
 }: InspectionItemRowProps) {
   const disabled = readOnly || saving;
   const buttonProps = touchFriendly
     ? { size: "default" as const, className: "min-h-11" }
     : { size: "sm" as const, className: undefined };
-  const savedNotes = item.notes ?? "";
   const { left, rowHandlers } = useLeftAfterUse();
   const missingVerdict = (left || attempted) && isMissingVerdict(item, readOnly, labels.requiredError);
 
   return (
     <li
       {...rowHandlers}
+      data-inspection-item={item.id}
       className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
       <ItemLabel label={item.label_snapshot} error={missingVerdict ? labels.requiredError : undefined} />
       <div className="flex gap-2">
@@ -156,18 +189,7 @@ function InspectionItemRow({
           {labels.failButton}
         </Button>
       </div>
-      <Input
-        className={touchFriendly ? "sm:col-span-2 min-h-11" : "sm:col-span-2"}
-        aria-label={labels.noteAriaLabel(item.label_snapshot)}
-        placeholder={labels.notePlaceholder}
-        maxLength={INSPECTION_NOTES_MAX_LENGTH}
-        value={draftNotes}
-        disabled={disabled}
-        onChange={(event) => onNotesChange(event.target.value)}
-        onBlur={() => {
-          if (draftNotes !== savedNotes) void onSave({ notes: draftNotes });
-        }}
-      />
+      <NoteField item={item} note={note} labels={labels} disabled={disabled} touchFriendly={touchFriendly} />
     </li>
   );
 }
@@ -232,7 +254,7 @@ export function WorkshopTaskInspectionChecklistView({
   onSave,
 }: Props) {
   const { t } = useTranslation("workshop");
-  const [notesByItem, setNotesByItem] = useState<Record<string, string>>({});
+  const noteOf = useChecklistNotes((itemId, notes) => onSave(itemId, { notes }));
   const listRef = useInitialFocus(autoFocusFirst && !readOnly);
 
   const defaultLabels = useMemo<InspectionChecklistViewLabels>(
@@ -279,15 +301,12 @@ export function WorkshopTaskInspectionChecklistView({
           <InspectionItemRow
             key={item.id}
             item={item}
-            draftNotes={notesByItem[item.id] ?? item.notes ?? ""}
+            note={noteOf(item)}
             labels={resolvedLabels}
             readOnly={readOnly}
             saving={saving}
             touchFriendly={touchFriendly}
             attempted={showRequiredErrors}
-            onNotesChange={(notes) =>
-              setNotesByItem((current) => ({ ...current, [item.id]: notes }))
-            }
             onSave={(values) => onSave(item.id, values)}
           />
         ))}

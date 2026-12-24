@@ -24,6 +24,8 @@ export type EinlagernDraft = {
   plannedSwapEdited: boolean
   locationId: string
   binLabel: string
+  /** Picked in this dialog; `''` keeps what the set already has. */
+  rimType: components['schemas']['TyreRimType'] | ''
   workshopOrderId: string
   odometer: string
   /** The user typed a km value: an order change no longer replaces it. */
@@ -121,6 +123,7 @@ function storageFields(draft: EinlagernDraft, billFee: boolean) {
   return {
     locationId: draft.locationId,
     binLabel: draft.binLabel.trim() || undefined,
+    rimType: draft.rimType || undefined,
     workshopOrderId: draft.workshopOrderId || undefined,
     billStorageFee: billFee || undefined,
     odometer: parseOdometer(draft.odometer).value,

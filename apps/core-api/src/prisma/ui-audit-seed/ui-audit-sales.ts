@@ -1,6 +1,7 @@
 import {
   CreditNoteStatus,
   InvoiceStatus,
+  Prisma,
   SalesOrderStatus,
 } from '@prisma/client';
 import { CreditNotesService } from '../../credit-notes/credit-notes.service.js';
@@ -12,7 +13,7 @@ import {
   service,
   type UiAuditSeedContext,
 } from './ui-audit-context.js';
-import { overdueInvoiceDate, viennaDate } from './ui-audit-dates.js';
+import { overdueInvoiceDate, viennaDate, viennaDay } from './ui-audit-dates.js';
 import type {
   UiAuditCustomerKey,
   UiAuditMasterData,
@@ -191,6 +192,8 @@ const ORDER_STATUS_RANK: Record<SalesOrderStatus, number> = {
   IN_PROGRESS: 2,
   COMPLETED: 3,
   INVOICED: 4,
+  // Cancelled by hand after seeding: nothing is left to advance.
+  CANCELLED: 5,
 };
 
 /** Creates the order (or picks up the one a stopped run left) and performs every step still missing. */
@@ -292,17 +295,17 @@ async function ensureInvoice(
     invoice = { id: draft.id, status: InvoiceStatus.DRAFT };
     advanced = true;
   }
-  if (
-    spec.outcome === 'INVOICE_DRAFT' ||
-    invoice.status !== InvoiceStatus.DRAFT
-  ) {
-    return advanced;
+  if (spec.outcome === 'INVOICE_DRAFT') return advanced;
+  if (invoice.status === InvoiceStatus.DRAFT) {
+    await service(ctx, SalesService).finalize(invoice.id);
+    advanced = true;
   }
+  // Also for an issued invoice: a run may have stopped between finalize and back-dating.
   if (spec.outcome === 'INVOICE_OVERDUE') {
-    await backdateDraftInvoice(ctx, invoice.id, now);
+    const moved = await backdateOverdueInvoice(ctx, invoice.id, now);
+    advanced ||= moved;
   }
-  await service(ctx, SalesService).finalize(invoice.id);
-  return true;
+  return advanced;
 }
 
 /** Creates and finalizes the credit note for `invoiceId`; continues a note left in DRAFT. */
@@ -329,38 +332,53 @@ async function ensureCreditNote(
   return true;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Days past the due date that the overdue demo invoice shows. */
 const OVERDUE_DAYS = 14;
 
 /**
- * Finalizing derives snapshot, due date and the archived PDF from the invoice date. A draft that
- * carries an earlier invoice date therefore yields an overdue invoice whose list row, snapshot and
- * PDF show the same due date (AUT-1277). The payment term is the customer's, else the legal entity's.
+ * The invoice service always issues with today's date, so the issued invoice and its snapshot are
+ * moved to the day that makes it overdue: list row, snapshot and PDF show the same due date
+ * (AUT-1277). Returns false when the due date is already past.
  */
-async function backdateDraftInvoice(
+async function backdateOverdueInvoice(
   ctx: UiAuditSeedContext,
   invoiceId: string,
   now: Date,
-): Promise<void> {
+): Promise<boolean> {
+  const where = { id: invoiceId, tenant_id: ctx.tenantId };
   const invoice = await ctx.prisma.invoice.findFirst({
-    where: { id: invoiceId, tenant_id: ctx.tenantId },
-    select: {
-      customer: { select: { payment_terms_days: true } },
-      legal_entity: { select: { payment_terms_days: true } },
-    },
+    where,
+    select: { date_day: true, due_date: true, snapshot: true },
   });
+  if (!invoice) throw new Error(`sales: invoice ${invoiceId} not found`);
+  if (invoice.due_date < viennaDay(0, now)) return false;
+
+  // The term the service applied (customer's, else the legal entity's) stays.
+  // Compare calendar days: the due date is stored at noon UTC, date_day at midnight.
+  const dueDay = invoice.due_date.toISOString().slice(0, 10);
   const paymentDays =
-    invoice?.customer?.payment_terms_days ??
-    invoice?.legal_entity?.payment_terms_days;
-  if (paymentDays === null || paymentDays === undefined) {
-    throw new Error(`sales: payment terms missing for invoice ${invoiceId}`);
-  }
+    (Date.parse(`${dueDay}T00:00:00.000Z`) - invoice.date_day.getTime()) /
+    DAY_MS;
+  const date = overdueInvoiceDate(paymentDays, OVERDUE_DAYS, now);
+  const dueDate = new Date(date.getTime() + paymentDays * DAY_MS);
+  const day = date.toISOString().slice(0, 10);
   await ctx.prisma.invoice.updateMany({
-    where: {
-      id: invoiceId,
-      tenant_id: ctx.tenantId,
-      status: InvoiceStatus.DRAFT,
+    where,
+    data: {
+      date,
+      due_date: dueDate,
+      supply_date_from: date,
+      supply_date_to: date,
+      snapshot: {
+        ...(invoice.snapshot as Prisma.JsonObject),
+        date: day,
+        due_date: dueDate.toISOString().slice(0, 10),
+        supply_date_from: day,
+        supply_date_to: day,
+      },
     },
-    data: { date: overdueInvoiceDate(paymentDays, OVERDUE_DAYS, now) },
   });
+  return true;
 }

@@ -14,7 +14,18 @@ export function assertEventAllowed(
   currentStatus: TyreSetStatus,
   eventType: TyreSetEventType,
 ): void {
-  if (currentStatus === 'DISPOSED' && eventType !== 'INSPECTED') {
+  if (eventType === 'DISPOSAL_REVERTED') {
+    if (currentStatus === 'DISPOSED') return;
+    throw new ConflictException({
+      code: 'TYRE_SET_STATE_CHANGED',
+      message: 'Only a disposed tyre set can be taken back.',
+    });
+  }
+  if (
+    currentStatus === 'DISPOSED' &&
+    eventType !== 'INSPECTED' &&
+    eventType !== 'OWNER_CHANGED'
+  ) {
     throw new ConflictException({
       code: 'TYRE_SET_STATE_CHANGED',
       message: 'Tyre set is disposed; no further storage events are allowed.',
@@ -113,7 +124,19 @@ export function applyTyreSetEvent(
         location_id: null,
         stored_since: set.stored_since,
       };
+    case 'DISPOSAL_REVERTED':
+      return {
+        status: 'IN_STORAGE',
+        location_id: toLocationId,
+        stored_since: set.stored_since,
+      };
     case 'INSPECTED':
+      return {
+        status: set.status,
+        location_id: set.location_id,
+        stored_since: set.stored_since,
+      };
+    case 'OWNER_CHANGED':
       return {
         status: set.status,
         location_id: set.location_id,

@@ -76,4 +76,88 @@ describe('computeImportDryRunReconcileUnits (key components)', () => {
       expect(unit.replan_row_nos.length).toBe(2);
     }
   });
+
+  it('keeps a row without the shared e-mail in its holder group (AUT-3476)', async () => {
+    const prisma = prismaWithRows([
+      {
+        row_no: 1,
+        external_id: 'K1',
+        normalized_json: { email: 'a@example.com' },
+      },
+      {
+        row_no: 600,
+        external_id: 'K2',
+        normalized_json: {
+          email: null,
+          email_match: { email: 'a@example.com' },
+        },
+      },
+    ]);
+    const units = await computeImportDryRunReconcileUnits(prisma as never, {
+      tenantId: 't',
+      jobId: 'j',
+      entityType: ImportEntityType.CUSTOMER,
+      batchSize: 500,
+    });
+
+    expect(units.map((unit) => unit.replan_row_nos)).toEqual([[1, 600]]);
+  });
+
+  it('plans open orders of one vehicle and lines of one task or order together (AUT-631)', async () => {
+    const unitsOf = async (rows: Array<Record<string, string>>) => {
+      const prisma = prismaWithRows(
+        rows.map((normalized_json, index) => ({
+          row_no: index * 600 + 1,
+          external_id: `X${index}`,
+          normalized_json,
+        })),
+      );
+      const units = await computeImportDryRunReconcileUnits(prisma as never, {
+        tenantId: 't',
+        jobId: 'j',
+        entityType: ImportEntityType.OPEN_WORKSHOP_ORDER,
+        batchSize: 500,
+      });
+      return units.map((unit) => unit.replan_row_nos);
+    };
+    expect(
+      await unitsOf([
+        { vehicle_external_id: 'V1' },
+        { vehicle_external_id: 'V2' },
+        { vehicle_external_id: 'V1' },
+      ]),
+    ).toEqual([[1, 1201]]);
+    expect(
+      await unitsOf([{ task_external_id: 'T1' }, { task_external_id: 'T1' }]),
+    ).toEqual([[1, 601]]);
+    expect(
+      await unitsOf([
+        { task_external_id: 'T1', order_id: 'o-1' },
+        { task_external_id: 'T2', order_id: 'o-2' },
+        { task_external_id: 'T3', order_id: 'o-1' },
+      ]),
+    ).toEqual([[1, 1201]]);
+  });
+
+  it('links vendor rows that target one stored vendor across batches', async () => {
+    const prisma = prismaWithRows([
+      {
+        row_no: 1,
+        external_id: 'L1',
+        normalized_json: { target_vendor_id: 'vendor-1' },
+      },
+      {
+        row_no: 600,
+        external_id: 'L2',
+        normalized_json: { email_match: { vendor_id: 'vendor-1' } },
+      },
+    ]);
+    const units = await computeImportDryRunReconcileUnits(prisma as never, {
+      tenantId: 't',
+      jobId: 'j',
+      entityType: ImportEntityType.VENDOR,
+      batchSize: 500,
+    });
+    expect(units.map((unit) => unit.replan_row_nos)).toEqual([[1, 600]]);
+  });
 });

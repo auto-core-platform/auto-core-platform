@@ -108,7 +108,7 @@ for (const viewport of [
       });
       const confirm = ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
 
-      await ctx.dialog.getByRole("spinbutton").fill("12");
+      await ctx.dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("12");
       await expect(ctx.dialog.getByText("2 Stück mehr als bestellt")).toBeVisible();
       await expect(confirm).toBeDisabled();
       // AUT-2480: the open decision is named directly under the disabled button, not only in the hint above.
@@ -119,7 +119,7 @@ for (const viewport of [
       const reject = ctx.dialog.getByRole("radio", { name: overDelivery.reject });
       await expect(accept).toBeInViewport({ ratio: 1 });
       await expect(reject).toBeInViewport({ ratio: 1 });
-      await expect(ctx.dialog.getByRole("spinbutton")).toBeInViewport({ ratio: 1 });
+      await expect(ctx.dialog.getByRole("textbox", { name: /^Empfangsmenge/ })).toBeInViewport({ ratio: 1 });
       if (viewport.width === 375) {
         expect((await accept.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         expect((await reject.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -172,7 +172,7 @@ for (const viewport of [
         await json(returned)(route);
       });
 
-      await ctx.dialog.getByRole("spinbutton").fill("12");
+      await ctx.dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("12");
       await ctx.dialog.getByRole("radio", { name: overDelivery.reject }).click();
       await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
@@ -204,7 +204,7 @@ test("WHEN the API refuses the accepted over-delivery THEN the German error is s
     )(route);
   });
 
-  await ctx.dialog.getByRole("spinbutton").fill("12");
+  await ctx.dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("12");
   await ctx.dialog.getByRole("radio", { name: overDelivery.accept }).click();
   await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 

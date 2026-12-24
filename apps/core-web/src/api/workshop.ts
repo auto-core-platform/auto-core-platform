@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { parseHttpError, throwHttpError } from '@/lib/error-utils'
+import { getErrorCode, parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { fetchWithAuth } from './client'
+import { vehicleKeys } from './vehicles'
 import type { components } from './generated/openapi'
 import type {
   CatalogSearchResponse,
@@ -23,14 +24,17 @@ import type {
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import type { ApiErrorBody } from './api-error'
 import { buildDataTableUrl } from './data-table-query'
+import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { readOffsetPage } from './cursor-recovery'
 import { laborKeys } from './labor'
+import { VEHICLE_NOTICES_QUERY_ROOT } from './vehicle-notice-query-root'
 import { DETAIL_PREFETCH_GC_MS } from '@/lib/intent-prefetch'
 import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interaction/workshop-task-update-eligibility'
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
+import { throwApiResponseError } from './api-error'
 
 const WORKSHOP_API = '/api/workshop'
 const LABOR_API = '/api/labor'
@@ -55,17 +59,22 @@ type WorkshopApiError = Error & {
 export const workshopKeys = {
   all: ['workshop'] as const,
   orders: () => [...workshopKeys.all, 'orders'] as const,
+  orderVatRates: (orderId: string | undefined) => [...workshopKeys.all, 'vat-rates', orderId] as const,
   ordersPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.orders(), queryParams] as const,
   /** ADR-0035 infinite order list; its own family so an offset refresh never restarts the cursor chain. */
   orderCursorLists: () => [...workshopKeys.all, 'orders-cursor'] as const,
   orderCursorList: (params: Record<string, string | undefined>) =>
     [...workshopKeys.orderCursorLists(), params] as const,
   orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
+  /** AUT-4021: under the capped counts, so a create resets it with them (AUT-2497). */
+  orderAllViewCount: (search: string, digest: string | undefined) =>
+    [...workshopKeys.orderCappedCounts(), 'all-view', search, digest] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
-  pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
+  pickListPage: (queryParams?: DataTableQueryParams, when?: PickListWhen) =>
+    [...workshopKeys.pickList(), queryParams, when] as const,
   /** Every order detail; an issue or cancel of a part line refreshes them all. */
   details: () => [...workshopKeys.all, 'order'] as const,
   detail: (id: string) => [...workshopKeys.details(), id] as const,
@@ -76,6 +85,10 @@ export const workshopKeys = {
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
+  billingPreview: (id: string, signature: string) =>
+    [...workshopKeys.detail(id), 'billing-preview', signature] as const,
+  intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
+  extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
@@ -148,6 +161,8 @@ export function useUpdateWorkshopTaskChecklist() {
 
 export type WorkshopSettingsResponse =
   components['schemas']['WorkshopSettingsResponseDto']
+export type SaveWorkshopSettingsResponse =
+  components['schemas']['SaveWorkshopSettingsResponseDto']
 export type UpdateWorkshopSettingsPayload =
   components['schemas']['UpdateWorkshopSettingsDto']
 export type WorkshopHoliday = components['schemas']['WorkshopHolidayDto']
@@ -197,11 +212,13 @@ export function useUpdateWorkshopSettings() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update workshop settings')
       }
-      return response.json() as Promise<WorkshopSettingsResponse>
+      return response.json() as Promise<SaveWorkshopSettingsResponse>
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(workshopKeys.settings(), settings)
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // A changed rest day re-charges vacation, so HR leave data is stale as well.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
     },
   })
 }
@@ -270,12 +287,9 @@ export function useUpdateWorkshopHoliday() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update holiday')
       }
-      return response.json() as Promise<WorkshopHoliday>
+      return response.json() as Promise<CreateWorkshopHolidayResponse>
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    },
+    onSuccess: invalidateHolidayData(queryClient),
   })
 }
 
@@ -398,6 +412,13 @@ function normalizeTask(task: RawWorkshopTask): WorkshopTask {
   }
 }
 
+/** The API answers in snake_case; readers use either spelling (AUT-3822). */
+function normalizeSchedule(order: RawWorkshopOrder) {
+  const start = order.scheduled_start_at ?? order.scheduledStartAt ?? null
+  const end = order.scheduled_end_at ?? order.scheduledEndAt ?? null
+  return { scheduled_start_at: start, scheduledStartAt: start, scheduled_end_at: end, scheduledEndAt: end }
+}
+
 export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
   return {
     ...order,
@@ -405,7 +426,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
-    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
+    ...normalizeSchedule(order),
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,
@@ -432,32 +453,59 @@ export function useWorkshopOrders(
     enabled: options?.enabled ?? true,
     ...(options?.fresh ? { staleTime: 0 } : {}),
     placeholderData: keepPreviousData,
-    queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
-      const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
-        searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        exactFilterMap: options?.exactFilterMap ?? { customer_id: 'customerId', vehicle_id: 'vehicleId' },
-      })
-      const response = await fetchWithAuth(url)
-      if (!response.ok) throw new Error('Failed to fetch workshop orders')
-      const json = await response.json()
-      return {
-        ...json,
-        data: (json.data ?? []).map(normalizeOrder),
-      }
-    })),
+    queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, () =>
+      fetchWorkshopOrdersPage(queryParams, options?.exactFilterMap),
+    )),
   })
 }
 
+async function fetchWorkshopOrdersPage(
+  queryParams?: DataTableQueryParams,
+  exactFilterMap: Record<string, string> = { customer_id: 'customerId', vehicle_id: 'vehicleId' },
+): Promise<WorkshopOrderResponse> {
+  const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
+    searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
+    exactFilterMap,
+  })
+  const response = await fetchWithAuth(url)
+  if (!response.ok) throw new Error('Failed to fetch workshop orders')
+  const json = await response.json()
+  return {
+    ...json,
+    data: (json.data ?? []).map(normalizeOrder),
+  }
+}
+
+/** Every order of the filtered and sorted offset list, page by page with the API maximum, cut at `cap` rows. */
+export async function fetchAllWorkshopOrders(
+  queryParams: DataTableQueryParams,
+  options: { cap: number; scopeDigest?: string; exactFilterMap?: Record<string, string> },
+): Promise<{ rows: WorkshopOrder[]; capped: boolean }> {
+  const rows: WorkshopOrder[] = []
+  let page = 1
+  let meta: WorkshopOrderResponse['meta']
+  do {
+    const result = await readScopedOffset(options.scopeDigest, () =>
+      fetchWorkshopOrdersPage({ ...queryParams, page, pageSize: MAX_LIST_PAGE_SIZE }, options.exactFilterMap),
+    )
+    rows.push(...result.data)
+    meta = result.meta
+    page += 1
+  } while (page <= (meta?.pageCount ?? 1) && rows.length < options.cap)
+  return { rows: rows.slice(0, options.cap), capped: (meta?.total ?? rows.length) > options.cap }
+}
+
 /** AUT-2051: one request per page; the API filters (open pick quantity, site), sorts and pages. */
-export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
+export function useWorkshopPickList(queryParams?: DataTableQueryParams, when: PickListWhen = 'all') {
   return useQuery<WorkshopOrderResponse>({
-    queryKey: workshopKeys.pickListPage(queryParams),
+    queryKey: workshopKeys.pickListPage(queryParams, when),
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/pick-list`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
         // Pick progress facet (open, partial): the API filters it.
         exactFilterMap: { pickState: 'pickState' },
+        extraParams: when === 'all' ? undefined : { when },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop pick list')
@@ -470,6 +518,28 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
   })
 }
 
+/** AUT-4079 day filter of the pick queue; `tomorrow` is the next working day. */
+export type PickListWhen = 'today' | 'tomorrow' | 'all'
+
+/** AUT-4079: the box of a cancelled order is empty again, so its tote is free. */
+export function useConfirmPickBoxReturned() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'pick-box', 'returned'],
+    mutationFn: async (orderId: string) => {
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${encodeURIComponent(orderId)}/pick-box-returned`,
+        { method: 'POST' },
+      )
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to confirm the returned box')
+    },
+    onSuccess: (_result, orderId) => {
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+    },
+  })
+}
+
 export const WORKSHOP_ORDER_DETAIL_STALE_MS = 30_000
 
 export function workshopOrderDetailQueryOptions(id: string) {
@@ -477,7 +547,8 @@ export function workshopOrderDetailQueryOptions(id: string) {
     queryKey: workshopKeys.detail(id),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`)
-      if (!response.ok) throw new Error('Failed to fetch workshop order')
+      // Status and body stay on the error: the page tells "not found" from "other site" and "not loaded" (AUT-4020).
+      if (!response.ok) await throwApiResponseError(response, 'Failed to fetch workshop order')
       const json = await response.json()
       return normalizeOrder(json)
     },
@@ -486,10 +557,28 @@ export function workshopOrderDetailQueryOptions(id: string) {
   }
 }
 
+/** The stored order right now, past the cache: the other person's version after a 409 (AUT-4018). */
+export function fetchLatestWorkshopOrder(id: string): Promise<WorkshopOrder> {
+  return workshopOrderDetailQueryOptions(id).queryFn()
+}
+
 export function useWorkshopOrder(id: string) {
   return useQuery<WorkshopOrder>({
     ...workshopOrderDetailQueryOptions(id),
     enabled: !!id,
+  })
+}
+
+/** VAT rates an invoice draft of this order gets; the checkout preview shows them (AUT-4343). */
+export function useWorkshopOrderVatRates(orderId: string | undefined) {
+  return useQuery({
+    queryKey: workshopKeys.orderVatRates(orderId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/vat-rates`)
+      if (!response.ok) throw new Error('Failed to fetch VAT rates')
+      return (await response.json()) as components['schemas']['WorkshopOrderVatRatesResponseDto']
+    },
+    enabled: !!orderId,
   })
 }
 
@@ -572,6 +661,18 @@ export function useLastKnownOdometer(vehicleId: string) {
   })
 }
 
+/**
+ * A booked or cancelled order changes the stand of a warranty-due case (AUT-3663). The infinite list never refetches by
+ * itself (ADR-0035), so its cached pages are dropped and the next visit loads them anew. A list on screen is only
+ * marked outdated. The key is the root of `vehicleGewaehrleistungKeys`, spelled out: importing `./vehicle-stock` here
+ * would pull it into the startup bundle.
+ */
+export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
+  const queryKey = ['vehicle-gewaehrleistung']
+  queryClient.removeQueries({ queryKey, type: 'inactive' })
+  void queryClient.invalidateQueries({ queryKey })
+}
+
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -590,10 +691,20 @@ export const useCreateWorkshopOrder = () => {
       // The infinite list never refetches by itself: invalidation offers "Liste aktualisieren" (ADR-0035 §7).
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // AUT-3662: the due list shows the open §57a order of a vehicle.
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      dropGewaehrleistungDueLists(queryClient)
       // The new reading is now the last known one for this vehicle.
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })
+}
+
+/** Someone else changed the appointment: show the current one at once (AUT-4121). */
+function refreshAfterScheduleConflict(queryClient: QueryClient, error: unknown) {
+  if (getErrorCode(error) !== 'WORKSHOP_SCHEDULE_CHANGED') return
+  queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+  return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
 }
 
 export const useUpdateWorkshopOrder = () => {
@@ -610,18 +721,35 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      expectedBayId,
+      expectedScheduledStartAt,
+      expectedScheduledEndAt,
+      expectedPickupPromisedAt,
+      ...intakeValues
     }: {
       id: string
+      /** The appointment the caller saw (AUT-4121); the move answers 409 when it changed. */
+      expectedBayId?: string
+      expectedScheduledStartAt?: string | null
+      expectedScheduledEndAt?: string | null
       notes?: string
       reportedIssue?: string
       /** Pickup promised to the customer (ISO); null clears it. */
       pickupPromisedAt?: string | null
+      /** AUT-4018: the promise the editor started from; a different stored one is refused with 409. */
+      expectedPickupPromisedAt?: string | null
       bayId?: string
       mechanicId?: string | null
       scheduledStartAt?: string
       scheduledEndAt?: string
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
+      /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
+      callbackPhone?: string | null
+      approvalLimitCents?: number | null
+      odometer?: number
+      fuelLevel?: number
+      confirmLowerOdometer?: boolean
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
@@ -635,6 +763,11 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          expectedBayId,
+          expectedScheduledStartAt,
+          expectedScheduledEndAt,
+          expectedPickupPromisedAt,
+          ...intakeValues,
         }),
       })
       if (!response.ok) {
@@ -645,8 +778,20 @@ export const useUpdateWorkshopOrder = () => {
     },
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      // The intake history lives under the detail key, and a corrected odometer is the new last known one.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
+      // A moved appointment changes the stand of a warranty-due case.
+      dropGewaehrleistungDueLists(queryClient)
+      // Awaited: the planner sends the appointment it shows with the next move (AUT-4121).
+      return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+    },
+    // A refused save means the page shows an outdated order.
+    onError: (error, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) })
+      return refreshAfterScheduleConflict(queryClient, error)
     },
   })
 }
@@ -657,6 +802,13 @@ type UpdateWorkshopOrderNotesVariables = {
   reportedIssue?: string
   /** AUT-1938: null clears the priority. */
   priority?: WorkshopOrder['priority']
+  /** AUT-4018: the value the edit started from, per sent field. */
+  expectedNotes?: string
+  expectedReportedIssue?: string
+  expectedPriority?: WorkshopOrder['priority']
+  /** A pickup time chosen in the conflict dialog. */
+  pickupPromisedAt?: string | null
+  expectedPickupPromisedAt?: string | null
 }
 
 // Internal notes and the reported issue are stored verbatim (no shared resource, numbering or price), so unlike the
@@ -725,6 +877,7 @@ export interface CancelWorkshopOrderPreviewItem {
 
 export interface CancelWorkshopOrderPreviewResponse {
   stagedParts: CancelWorkshopOrderPreviewItem[]
+  customerNotice?: { email: string } | null
 }
 
 export type CancelWorkshopOrderInput =
@@ -733,6 +886,8 @@ export type CancelWorkshopOrderInput =
       id: string
       returnLocationId?: string
       returnLocations?: Array<{ reservationId: string; locationId: string }>
+      notifyCustomer?: boolean
+      customerMessage?: string
     }
 
 export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
@@ -744,6 +899,8 @@ export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean)
       return response.json()
     },
     enabled: Boolean(orderId) && enabled,
+    // Who gets the cancellation email depends on the clock and the order: never reuse an earlier answer.
+    gcTime: 0,
   })
 
 /** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
@@ -759,6 +916,9 @@ export const useCancelWorkshopOrder = () => {
           : JSON.stringify({
               ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
               ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+              ...(input.notifyCustomer
+                ? { notifyCustomer: true, customerMessage: input.customerMessage }
+                : {}),
             })
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
         method: 'POST',
@@ -768,8 +928,11 @@ export const useCancelWorkshopOrder = () => {
       return normalizeOrder(await response.json())
     },
     onSuccess: (order) => {
+      // Cancelling releases the planned campaign and recall notices of the order.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      dropGewaehrleistungDueLists(queryClient)
     },
   })
 }
@@ -831,6 +994,8 @@ type UpdateWorkshopTaskVariables = {
   status?: WorkshopTaskStatus
   mechanicNotes?: string
   costBearer?: CostBearer
+  /** AUT-4204: the claim the task is billed for. */
+  warrantyClaimId?: string
   /** AUT-2023: reason to complete the order although its estimate was not approved. */
   estimateOverrideReason?: string
   /** AUT-2624: true sends the ready email to the confirmed address when this update completes the order. */
@@ -925,6 +1090,8 @@ export const useDeleteWorkshopTask = () => {
       return normalizeOrder(json)
     },
     onSuccess: (order) => {
+      // Deleting a campaign task releases its planned notice.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
     },
@@ -947,6 +1114,10 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   actualHours?: number | null
   internalCostRate?: number | null
   catalogItemId?: string | null
+  standardTimeSource?: 'VEHICLE' | 'GENERAL' | 'CHOSEN'
+  standardTimeFitmentId?: string
+  taxRate?: number
+  taxReason?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {
@@ -959,6 +1130,7 @@ export const useReplaceWorkshopTaskLineItems = () => {
       taskId: string
       expectedLineItemsVersion: number
       items: ReplaceWorkshopTaskLineItemPayload[]
+      returnLocationId?: string
     }
   >({
     mutationKey: workshopKeys.taskLineItemsSave(),
@@ -967,11 +1139,16 @@ export const useReplaceWorkshopTaskLineItems = () => {
       taskId,
       expectedLineItemsVersion,
       items,
+      returnLocationId,
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}/line-items`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedLineItemsVersion, items }),
+        body: JSON.stringify({
+          expectedLineItemsVersion,
+          items,
+          ...(returnLocationId ? { returnLocationId } : {}),
+        }),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task line items')
@@ -1225,7 +1402,7 @@ export function useAssignBoard() {
       return response.json()
     },
     onSuccess: (
-      updated: Partial<BoardOrder> & { id?: string; stagingLocationId?: string | null; updatedAt?: string },
+      updated: Partial<BoardOrder> & { id?: string; stagingLocationId?: string | null; updatedAt?: string; bayNextBookedAt?: string | null },
     ) => {
       if (!updated?.id) return
       queryClient.setQueryData<WorkshopOrder>(workshopKeys.detail(updated.id), (current) => {
@@ -1289,6 +1466,7 @@ export type RegistrationIntakeDetail = {
   id: string
   state: string
   appliedCustomerId?: string | null
+  appliedVehicleId?: string | null
   failureCode?: string | null
   evidence?: {
     documentKind: string
@@ -1395,35 +1573,28 @@ export function useApplyRegistrationIntake() {
 export function useRegistrationIntakeOrder() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: {
-      id: string
-      odometer: number
-      fuelLevel: number
-      notes?: string
-    }) => {
-      const response = await fetchWithAuth(
-        `${WORKSHOP_API}/registration-intakes/${payload.id}/order`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            odometer: payload.odometer,
-            fuelLevel: payload.fuelLevel,
-            notes: payload.notes,
-          }),
-        },
-      )
+    mutationFn: async ({
+      id,
+      ...values
+    }: { id: string } & Omit<CreateWorkshopOrderPayload, 'customerId' | 'vehicleId'>) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/registration-intakes/${id}/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      })
       if (!response.ok) {
         throw await parseWorkshopApiError(response, 'Failed to create workshop order')
       }
-      return response.json()
+      return response.json() as Promise<{ workshopOrderId: string }>
     },
     onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(
         registrationIntakeKeys.detail(variables.id),
         (prev: RegistrationIntakeDetail | undefined) =>
           prev
-            ? { ...prev, appliedWorkshopOrderId: data.workshopOrderId as string }
+            ? { ...prev, appliedWorkshopOrderId: data.workshopOrderId }
             : prev,
       )
       queryClient.invalidateQueries({ queryKey: registrationIntakeKeys.detail(variables.id) })

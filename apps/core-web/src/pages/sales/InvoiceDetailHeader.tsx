@@ -39,6 +39,7 @@ interface InvoiceDetailHeaderProps {
   canManageCreditNote: boolean
   showSettlement: boolean
   onCreateCreditNote: () => void
+  onRequestCreditNote: () => void
   onDownloadPdf: () => Promise<unknown>
   isDownloadingPdf: boolean
 }
@@ -86,6 +87,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
 
 interface InvoiceActionContext {
   onCreateCreditNote: () => void
+  onRequestCreditNote: () => void
   onDownloadPdf: () => Promise<unknown>
   onOpenPreview: () => void
 }
@@ -105,11 +107,12 @@ function InvoiceActionButtons({
   isDownloadingPdf: boolean
 }) {
   const { t } = useTranslation('sales')
-  const { createCreditNote, downloadPdf, preview } = invoiceDetailActions(t)
+  const { createCreditNote, requestCreditNote, downloadPdf, preview } = invoiceDetailActions(t)
   const isDraft = invoice.status === 'DRAFT'
   return (
     <>
       <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
+      <RegistryActionButton action={requestCreditNote} record={record} runContext={context} access={access} />
       <RegistryActionButton
         action={preview}
         record={record}
@@ -175,6 +178,7 @@ function InvoiceDetailActions({
   canManageCreditNote,
   showSettlement,
   onCreateCreditNote,
+  onRequestCreditNote,
   onDownloadPdf,
   isDownloadingPdf,
 }: InvoiceDetailActionsProps) {
@@ -184,15 +188,15 @@ function InvoiceDetailActions({
   const record = { ...invoice, coverageStatus, switchableSiteId }
   const [previewOpen, setPreviewOpen] = useState(false)
   const context = useMemo(
-    () => ({ onCreateCreditNote, onDownloadPdf, onOpenPreview: () => setPreviewOpen(true), switchSite: switchSiteTo }),
-    [onCreateCreditNote, onDownloadPdf, switchSiteTo],
+    () => ({ onCreateCreditNote, onRequestCreditNote, onDownloadPdf, onOpenPreview: () => setPreviewOpen(true), switchSite: switchSiteTo }),
+    [onCreateCreditNote, onRequestCreditNote, onDownloadPdf, switchSiteTo],
   )
-  const { createCreditNote, downloadPdf, preview, switchSite } = invoiceDetailActions(t, site.siteName)
+  const { createCreditNote, requestCreditNote, downloadPdf, preview, switchSite } = invoiceDetailActions(t, site.siteName)
   // A draft has no PDF (its preview is the customer document); a running PDF download hides the PDF action.
   const withPdf = hasPdfAction(invoice, isDownloadingPdf)
   usePublishCurrentRecordActions(
     'invoice', record,
-    publishedActions([createCreditNote, preview], [downloadPdf, switchSite], [withPdf, Boolean(switchableSiteId)]),
+    publishedActions([createCreditNote, requestCreditNote, preview], [downloadPdf, switchSite], [withPdf, Boolean(switchableSiteId)]),
     context, access, invoice.invoice_number ?? invoice.id,
   )
 

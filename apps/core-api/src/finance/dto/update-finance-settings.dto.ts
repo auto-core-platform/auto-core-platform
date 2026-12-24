@@ -6,10 +6,13 @@ import {
   IsDateString,
   Min,
   Max,
+  MaxLength,
   ValidateIf,
+  IsNumber,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
+import { MAX_NEXT_INVOICE_NUMBER } from '../finance-invoice-prefix.helpers.js';
 
 type FinanceSettingsContext = {
   lock_date?: string | null;
@@ -33,12 +36,21 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(MAX_NEXT_INVOICE_NUMBER)
   next_invoice_number?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   invoice_prefix?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-2948: credit note number prefix of the legal entity.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  credit_note_prefix?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -52,6 +64,54 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   split_invoicing_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 10,
+    description:
+      'AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked.',
+  })
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.estimate_overrun_threshold_pct !== undefined,
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(10)
+  estimate_overrun_threshold_pct?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 100,
+    description:
+      'AUT-2915: highest rest (EUR) a bank allocation may write off as Kleinbetrag.',
+  })
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.write_off_small_amount_limit !== undefined,
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  write_off_small_amount_limit?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 10,
+    description:
+      'AUT-2915: highest rest a bank allocation may write off as Skonto, percent of the invoice gross.',
+  })
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.write_off_skonto_percent_limit !== undefined,
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(10)
+  write_off_skonto_percent_limit?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

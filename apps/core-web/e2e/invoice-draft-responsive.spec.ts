@@ -1,12 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { draftTitlePattern, openInvoiceDraft } from './utils/invoice-draft'
 import { createMockInvoiceDraft } from './utils/mock-factories'
+import { trackRequests } from './utils/settled-requests'
 
 /** AUT-1606: the invoice draft editor fits tablet and phone widths without horizontal scroll. */
 test.describe('Invoice draft layout (AUT-1606)', () => {
   test('WHEN the draft opens at 768px and 390px (de) THEN nothing overflows, every field is at least 64x44 and finalize is reachable', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 })
+    const requestsSettled = trackRequests(page)
     const { copy, problems } = await openInvoiceDraft(page, 'de')
     const lines = copy.invoiceEditor.lineItemsTable
 
@@ -15,7 +17,7 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
         await page.setViewportSize({ width, height })
         if (width !== 768) {
           // Fresh layout at the new width: reload the idle draft.
-          await page.waitForLoadState('networkidle')
+          await requestsSettled()
           await page.reload()
           await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
         }
@@ -30,7 +32,7 @@ test.describe('Invoice draft layout (AUT-1606)', () => {
             expect(box.height, `${suffix} ${index} height`).toBeGreaterThanOrEqual(44)
           }
         }
-        await expect(page.getByLabel(lines.price, { exact: true }).first()).toHaveValue('50.5')
+        await expect(page.getByLabel(lines.price, { exact: true }).first()).toHaveValue('50,50')
         await expect(page.getByLabel(lines.tax, { exact: true }).first()).toHaveValue('20')
         await expect(page.getByText(/€\s101,00/).first()).toBeVisible()
         await expect(page.getByText('€101.00')).toHaveCount(0)

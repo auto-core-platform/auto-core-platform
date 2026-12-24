@@ -6,7 +6,7 @@ import type { WorkshopSettingsService } from '../workshop/workshop-settings.serv
 import { assertMcpStaffAvailabilityAccess } from './hr-staff-availability.access.js';
 import {
   isSiteClosedOnDate,
-  loadOnLeaveEmployeeIds,
+  loadLeaveDayParts,
   loadPresentNowEmployeeIds,
   loadScheduledHoursForDate,
   resolveStaffAvailabilityDate,
@@ -58,9 +58,9 @@ export async function runGetStaffAvailability(
   }
 
   const employeeIds = employees.map((row) => row.id);
-  const [onLeaveIds, presentIds, scheduledHours, siteClosed] =
+  const [leaveDayParts, presentIds, scheduledHours, siteClosed] =
     await Promise.all([
-      loadOnLeaveEmployeeIds(deps.prisma, tenantId, employeeIds, date),
+      loadLeaveDayParts(deps.prisma, tenantId, employeeIds, date),
       loadPresentNowEmployeeIds(deps.prisma, tenantId, employeeIds),
       loadScheduledHoursForDate(deps.prisma, tenantId, employeeIds, date),
       isSiteClosedOnDate(
@@ -75,16 +75,20 @@ export async function runGetStaffAvailability(
   return {
     date,
     site_id: siteId,
-    employees: employees.map((employee) => ({
-      employee_id: employee.id,
-      display_name: employee.name,
-      role: employee.role,
-      present_now: presentIds.has(employee.id),
-      scheduled_hours: siteClosed
-        ? '0.00'
-        : (scheduledHours.get(employee.id) ?? '0.00'),
-      on_leave: onLeaveIds.has(employee.id),
-    })),
+    employees: employees.map((employee) => {
+      const leaveDayPart = leaveDayParts.get(employee.id) ?? null;
+      return {
+        employee_id: employee.id,
+        display_name: employee.name,
+        role: employee.role,
+        present_now: presentIds.has(employee.id),
+        scheduled_hours: siteClosed
+          ? '0.00'
+          : (scheduledHours.get(employee.id) ?? '0.00'),
+        on_leave: leaveDayPart !== null,
+        leave_day_part: leaveDayPart,
+      };
+    }),
   };
 }
 

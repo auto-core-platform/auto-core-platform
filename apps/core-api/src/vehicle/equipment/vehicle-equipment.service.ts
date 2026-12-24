@@ -25,6 +25,7 @@ import type {
 import { resolveCurrentReceivedStockPurchaseId } from './vehicle-equipment-stock-cycle.js';
 import { seedVehicleEquipmentOptions } from './seed-vehicle-equipment-options.js';
 import { syncVehicleListingContentHash } from '../listing/vehicle-listing-hash-sync.js';
+import { withIdTieBreak } from '../../common/utils/stable-order-by.js';
 
 function toOptionDto(row: VehicleEquipmentOption): VehicleEquipmentOptionDto {
   return {
@@ -91,7 +92,7 @@ export class VehicleEquipmentService {
     const [rows, total] = await Promise.all([
       this.prisma.vehicleEquipmentOption.findMany({
         where,
-        orderBy: [{ category: 'asc' }, { code: 'asc' }],
+        orderBy: withIdTieBreak([{ category: 'asc' }, { code: 'asc' }]),
         skip,
         take: safeLimit,
       }),

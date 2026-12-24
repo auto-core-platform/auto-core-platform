@@ -99,6 +99,11 @@ describe('StockLedgerPanel external cost (AUT-1706)', () => {
     expect(screen.queryByText('ADJUSTMENT')).toBeNull()
   })
 
+  it('WHEN costs can be reversed THEN the action column has a header for screen readers', () => {
+    renderPanel()
+    expect(screen.getByRole('columnheader', { name: cost.reverse })).toBeInTheDocument()
+  })
+
   it('WHEN a cost was already cancelled THEN the entry and its Storno row offer no further cancel', () => {
     const storno = { id: 'c2', entry_type: 'ADJUSTMENT', amount: '-350.00', posting_date: '2026-12-03', notes: null, cost_category: 'REPAIR', reversal_of_id: 'c1' }
     renderPanel(vehicle({ ledger_entries: [...baseEntries, storno] }))

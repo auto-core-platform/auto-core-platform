@@ -9,11 +9,17 @@ export interface BillLine {
   purchaseOrderItemId?: string
   description: string
   quantity: number
+  /** Quantity as typed (a minus must survive typing); unset while the value comes from the server or a part. */
+  quantityText?: string
   unitCost: number
+  /** Unit cost as typed; unset while the value comes from the server or a part. */
+  unitCostText?: string
   /** Unit cost on the purchase order line; undefined for manual lines. */
   orderUnitCost?: number
   taxRate: number
   taxCode: PurchaseTaxCode
+  /** Reference VAT rate (19 or 7) for DE IG/RC DATEV export; payable rate remains 0. */
+  exportTaxRate?: 19 | 7 | null
   maxQuantity?: number
 }
 

@@ -123,6 +123,7 @@ function build(
     },
     catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
+    invoice: { findMany: jest.fn().mockResolvedValue([]) },
     workshopTaskLineItem: {
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
@@ -198,7 +199,7 @@ describe('WorkshopPackageLineService', () => {
 
     expect(atp.reserveOnHand).toHaveBeenCalledTimes(1);
     expect(atp.reserveOnHand).toHaveBeenCalledWith(
-      { stockId: 'stock-1', quantity: dec(4) },
+      { stockId: 'stock-1', quantity: dec(4), siteId: 'site-1' },
       tx,
     );
     expect(tx.partsReservation.create).toHaveBeenCalledWith({

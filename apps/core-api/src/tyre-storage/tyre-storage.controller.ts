@@ -14,9 +14,14 @@ import {
   Query,
   Req,
   Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiExtraModels,
   ApiHeader,
@@ -43,6 +48,7 @@ import {
   TyreBinOccupancyResponseDto,
 } from './dto/tyre-bin-occupancy.dto.js';
 import {
+  BillTyreStorageFeeDto,
   CreateTyreSetDto,
   TyreSetLocationActionDto,
   TyreSetResponseDto,
@@ -65,12 +71,28 @@ import {
 import { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
+import { TyreDisposalService } from './tyre-disposal.service.js';
+import {
+  DisposeTyreSetDto,
+  TyreDisposalResponseDto,
+  TyreSetDocumentResponseDto,
+  UploadTyreSetDocumentBodyDto,
+} from './dto/tyre-disposal.dto.js';
+import { PURCHASE_DOCUMENT_MAX_BYTES } from '../purchase/purchase-invoice-document.helpers.js';
+import { TyreSwapService } from './tyre-swap.service.js';
+import { TyreSetSwapDto } from './dto/tyre-set-swap.dto.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
 import {
   TyreSetResolveQueryDto,
   TyreSetResolveResponseDto,
 } from './dto/tyre-set-resolve.dto.js';
+import {
+  TyreRackDto,
+  TyreSetSearchQueryDto,
+  TyreSetSearchResponseDto,
+} from './dto/tyre-set-mechanic.dto.js';
+import { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
 
 @ApiTags('tyre-sets')
 @Controller('tyre-sets')
@@ -81,6 +103,9 @@ export class TyreStorageController {
     private readonly tyreSetResolveService: TyreSetResolveService,
     private readonly tyrePrepareService: TyrePrepareService,
     private readonly tyreSwapReminder: TyreSwapReminderService,
+    private readonly tyreDisposal: TyreDisposalService,
+    private readonly tyreSwapService: TyreSwapService,
+    private readonly tyreSetMechanic: TyreSetMechanicService,
   ) {}
 
   @Get('settings')
@@ -168,7 +193,27 @@ export class TyreStorageController {
     return this.tyreStorageService.findByVehicle(vehicleId);
   }
 
+  @Get('search')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary:
+      'Workshop-floor search by plate, rack or bin and TS number, without customer data',
+  })
+  @ApiOkResponse({ type: TyreSetSearchResponseDto })
+  search(@Query() query: TyreSetSearchQueryDto) {
+    return this.tyreSetMechanic.search(query.q);
+  }
+
+  @Get('racks')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'Customer tyre racks of the active site' })
+  @ApiOkResponse({ type: TyreRackDto, isArray: true })
+  racks() {
+    return this.tyreSetMechanic.racks();
+  }
+
   @Get('bin-occupancy')
+  @MechanicAccessible()
   @ApiOperation({
     summary: 'Sets stored in a bin and the next free bin of the rack',
   })
@@ -255,6 +300,26 @@ export class TyreStorageController {
     return response;
   }
 
+  @Post('swap')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Räderwechsel: hand out the stored set and store the removed one, both or nothing',
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'Repeats of a booked swap return the stored set without booking again.',
+  })
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  swap(
+    @Body() dto: TyreSetSwapDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ) {
+    return this.tyreSwapService.swap(dto, idempotencyKey);
+  }
+
   @Patch(':id')
   @ApiOkResponse({ type: TyreSetResponseDto })
   update(@Param('id') id: string, @Body() dto: UpdateTyreSetDto) {
@@ -268,13 +333,26 @@ export class TyreStorageController {
 
   @Post(':id/check-in')
   @HttpCode(200)
+  @MechanicAccessible()
   @ApiOkResponse({ type: TyreSetResponseDto })
   checkIn(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.checkIn(id, dto);
   }
 
+  @Post(':id/storage-fee')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Put the storage fee of the current season on an open work order (AUT-4159)',
+  })
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  billStorageFee(@Param('id') id: string, @Body() dto: BillTyreStorageFeeDto) {
+    return this.tyreStorageService.billStorageFee(id, dto);
+  }
+
   @Post(':id/check-out')
   @HttpCode(200)
+  @MechanicAccessible()
   @ApiOkResponse({ type: TyreSetResponseDto })
   checkOut(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.checkOut(id, dto);
@@ -282,6 +360,7 @@ export class TyreStorageController {
 
   @Post(':id/move')
   @HttpCode(200)
+  @MechanicAccessible()
   @ApiOkResponse({ type: TyreSetResponseDto })
   move(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.move(id, dto);
@@ -289,9 +368,57 @@ export class TyreStorageController {
 
   @Post(':id/dispose')
   @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Dispose of a stored set (written consent) or mark it for disposal after 14 days (verbal consent)',
+  })
   @ApiOkResponse({ type: TyreSetResponseDto })
-  dispose(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
-    return this.tyreStorageService.dispose(id, dto);
+  dispose(@Param('id') id: string, @Body() dto: DisposeTyreSetDto) {
+    return this.tyreDisposal.dispose(id, dto);
+  }
+
+  @Get(':id/disposal')
+  @ApiOkResponse({ type: TyreDisposalResponseDto })
+  getDisposal(@Param('id') id: string) {
+    return this.tyreDisposal.get(id);
+  }
+
+  @Post(':id/disposal/complete')
+  @HttpCode(200)
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  completeDisposal(@Param('id') id: string) {
+    return this.tyreDisposal.complete(id);
+  }
+
+  @Post(':id/disposal/objection')
+  @HttpCode(200)
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  objectDisposal(@Param('id') id: string) {
+    return this.tyreDisposal.object(id);
+  }
+
+  @Post(':id/disposal/revert')
+  @HttpCode(200)
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  revertDisposal(@Param('id') id: string) {
+    return this.tyreDisposal.revert(id);
+  }
+
+  @Post(':id/documents')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: PURCHASE_DOCUMENT_MAX_BYTES },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: UploadTyreSetDocumentBodyDto })
+  @ApiCreatedResponse({ type: TyreSetDocumentResponseDto })
+  uploadDocument(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('kind') kind: string | undefined,
+  ) {
+    return this.tyreDisposal.uploadDocument(id, { file, kind });
   }
 
   @Post(':id/inspect')

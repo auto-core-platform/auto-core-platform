@@ -28,9 +28,11 @@ import {
   assertCreditNotePdfGenerationAllowed,
   buildCreditNotePdfStorageCandidates,
   creditNotePdfObjectKey,
+  creditNoteReversalPdfObjectKey,
   readCachedCreditNotePdfMetadata,
   type CachedPdfMetadata,
 } from './credit-note-pdf.generation.js';
+import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
 
 export type CreditNotePdfRequestGenerationResponse = {
   mode: 'cached' | 'enqueued' | 'generated';
@@ -224,27 +226,11 @@ export class CreditNotePdfService {
           );
         }
 
-        const { branding, logoPng } = snapshot.branding
-          ? {
-              branding: snapshot.branding,
-              logoPng: await loadBrandLogoBytes(
-                this.brandingStorage,
-                snapshot.branding.logo,
-              ),
-            }
-          : await resolveLegalEntityBrandingAndLogo(
-              this.prisma,
-              this.brandingStorage,
-              tenantId,
-              creditNote.legal_entity_id,
-            );
-        const renderSnapshot = branding
-          ? {
-              ...snapshot,
-              template_version: INVOICE_BRANDED_TEMPLATE_VERSION,
-              branding,
-            }
-          : snapshot;
+        const { renderSnapshot, logoPng } = await this.withBranding(
+          snapshot,
+          tenantId,
+          creditNote.legal_entity_id,
+        );
 
         const key = creditNotePdfObjectKey(creditNoteId);
 
@@ -297,6 +283,103 @@ export class CreditNotePdfService {
         }
       },
     );
+  }
+
+  private async withBranding(
+    snapshot: InvoiceSnapshot,
+    tenantId: string,
+    legalEntityId: string,
+  ) {
+    const { branding, logoPng } = snapshot.branding
+      ? {
+          branding: snapshot.branding,
+          logoPng: await loadBrandLogoBytes(
+            this.brandingStorage,
+            snapshot.branding.logo,
+          ),
+        }
+      : await resolveLegalEntityBrandingAndLogo(
+          this.prisma,
+          this.brandingStorage,
+          tenantId,
+          legalEntityId,
+        );
+    const renderSnapshot = branding
+      ? {
+          ...snapshot,
+          template_version: INVOICE_BRANDED_TEMPLATE_VERSION,
+          branding,
+        }
+      : snapshot;
+    return { renderSnapshot, logoPng };
+  }
+
+  /**
+   * AUT-2954: PDF of the "Storno der Gutschrift". Rendered from the frozen reversal snapshot on
+   * first read and then served from storage; the credit note's own PDF stays as it is.
+   */
+  async getReversalPdf(creditNoteId: string): Promise<{
+    filename: string;
+    stream: Readable;
+    contentLength: number | null;
+  }> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const creditNote = await this.prisma.client.creditNote.findFirst({
+      where: { id: creditNoteId, tenant_id: tenantId },
+      select: {
+        id: true,
+        site_id: true,
+        legal_entity_id: true,
+        reversal_number: true,
+        reversal_snapshot: true,
+      },
+    });
+    if (!creditNote) {
+      throw new NotFoundException('Credit note not found');
+    }
+    await assertCreditNoteReadAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+      creditNote.site_id,
+    );
+    const snapshot = toRenderableCreditNoteSnapshot(
+      creditNote.reversal_snapshot,
+      creditNote.reversal_number,
+      creditNote.id,
+    );
+    if (!snapshot) {
+      throw new NotFoundException('This credit note has not been reversed');
+    }
+
+    const key = creditNoteReversalPdfObjectKey(creditNote.id);
+    const stored = () => this.storage.getPdfStream({ key });
+    let opened: Awaited<ReturnType<typeof stored>>;
+    try {
+      opened = await stored();
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) throw error;
+      const { renderSnapshot, logoPng } = await this.withBranding(
+        snapshot,
+        tenantId,
+        creditNote.legal_entity_id,
+      );
+      await renderAndUploadPdf({
+        render: () => this.renderer.render(renderSnapshot, { logoPng }),
+        upload: (pdf) =>
+          this.storage.uploadPdf({
+            key,
+            body: pdf,
+            contentType: 'application/pdf',
+          }),
+      });
+      opened = await stored();
+    }
+    return {
+      filename: `credit-note-reversal-${creditNote.reversal_number}.pdf`,
+      stream: opened.stream,
+      contentLength: opened.contentLength,
+    };
   }
 
   async getPdf(creditNoteId: string): Promise<{

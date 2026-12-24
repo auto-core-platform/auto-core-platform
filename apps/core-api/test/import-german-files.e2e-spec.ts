@@ -1,0 +1,194 @@
+import type { ImportEntityType } from '@prisma/client';
+import { getImportTemplate } from '../src/import/import-entity-type.registry.js';
+import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import {
+  createImportTestClient,
+  setupImportE2eSuite,
+} from './helpers/import-e2e-suite.js';
+import { createTenantAwarePrisma } from './tenant-test-utils.js';
+
+const SOURCE = 'synthetic-german';
+
+/** Field key to the German column of the downloadable template. */
+function germanColumns(entityType: ImportEntityType) {
+  const template = getImportTemplate(entityType);
+  const headers = template.csv_header.split(';');
+  return {
+    headers,
+    mapping: Object.fromEntries(
+      template.fields.map((field, index) => [field.key, headers[index]]),
+    ),
+  };
+}
+
+function germanDay(isoDay: string): string {
+  const [year, month, day] = isoDay.split('-');
+  return `${day}.${month}.${year}`;
+}
+
+function daysAgo(days: number): string {
+  const date = new Date(`${viennaIsoDay(new Date())}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+describe('German export files (AUT-3481, e2e)', () => {
+  const suite = setupImportE2eSuite('aut3481-german');
+  const client = (
+    entityType: ImportEntityType,
+    columns = germanColumns(entityType),
+  ) =>
+    createImportTestClient(suite, {
+      entityType,
+      sourceSystem: SOURCE,
+      auditEntityTypes: [],
+      ...columns,
+    });
+
+  const parts = client('PART');
+  const vendors = client('VENDOR');
+  const tyreSets = client('TYRE_SET');
+  const customers = client('CUSTOMER');
+
+  beforeEach(async () => {
+    await createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.tenant.tenantId,
+    ).importSource.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        key: SOURCE,
+        label: 'Synthetic German Export',
+      },
+    });
+  });
+
+  it('imports parts with German amounts and units, and reports an unreadable price', async () => {
+    const part = {
+      'Teile-Nr': 'T-1',
+      Artikelnummer: 'MU-1',
+      Bezeichnung: 'Ölfilter',
+      Einheit: 'Stk',
+      Einkaufspreis: '12,50',
+      Verkaufspreis: '1.234,56',
+    };
+    const job = await parts.dryRun([
+      part,
+      {
+        ...part,
+        'Teile-Nr': 'T-2',
+        Artikelnummer: 'MU-2',
+        Einheit: 'Liter',
+        Verkaufspreis: '1.200',
+      },
+      {
+        ...part,
+        'Teile-Nr': 'T-3',
+        Artikelnummer: 'MU-3',
+        Verkaufspreis: 'auf Anfrage',
+      },
+    ]);
+    expect(job.totals).toMatchObject({ create: 2, error: 1 });
+    await parts.applyJob(job.id);
+
+    const items = await suite.prisma.catalogItem.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      orderBy: { sku: 'asc' },
+    });
+    expect(
+      items.map((item) => [
+        item.sku,
+        item.unit,
+        Number(item.cost_price),
+        Number(item.retail_price),
+      ]),
+    ).toEqual([
+      ['MU-1', 'pcs', 12.5, 1234.56],
+      ['MU-2', 'l', 12.5, 1200],
+    ]);
+  });
+
+  it('imports a supplier with a German country and a comma brand list', async () => {
+    for (const name of ['VW', 'Audi']) {
+      await suite.prisma.brand.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          name,
+          normalized_name: name.toLowerCase(),
+        },
+      });
+    }
+    const vendor = {
+      'Lieferanten-Nr': 'L-1',
+      Name: 'Muster Teilehandel',
+      Kontonummer: '70001',
+      Land: 'Deutschland',
+      'Unterstützte Marken': 'VW, Audi',
+    };
+    const job = await vendors.dryRun([
+      vendor,
+      {
+        ...vendor,
+        'Lieferanten-Nr': 'L-2',
+        Kontonummer: '70002',
+        Land: 'Atlantis',
+      },
+    ]);
+    expect(job.totals).toMatchObject({ create: 1, error: 1 });
+    await vendors.applyJob(job.id);
+
+    const [stored] = await suite.prisma.vendor.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      include: { supportedBrands: { orderBy: { name: 'asc' } } },
+    });
+    expect(stored.address_country).toBe('DE');
+    expect(stored.supportedBrands.map((brand) => brand.name)).toEqual([
+      'Audi',
+      'VW',
+    ]);
+  });
+
+  it('imports a tyre set with German words, German days and wheel columns', async () => {
+    const custJob = await customers.dryRun([
+      { 'Kunden-Nr': 'K-1', Vorname: 'Max', Nachname: 'Muster' },
+    ]);
+    await customers.applyJob(custJob.id);
+    const site = await suite.prisma.site.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, code: 'MAIN' },
+    });
+    const storedSince = daysAgo(30);
+    const set = {
+      'Reifensatz-Nr': 'R-1',
+      'Kunden-Nr': 'K-1',
+      'Standort-Code': site.code,
+      'Lagerplatz-Bezeichnung': 'A-01',
+      Bezeichnung: 'Winterräder',
+      Saison: 'Winter',
+      Anzahl: '4',
+      Felgentyp: 'Alu',
+      Lagerstatus: 'Eingelagert',
+      'Eingelagert seit': germanDay(storedSince),
+      'Profiltiefe VL': '6,5',
+      'DOT VL': '1024',
+    };
+    const job = await tyreSets.dryRun([
+      set,
+      { ...set, 'Reifensatz-Nr': 'R-2', Saison: 'Frühling' },
+    ]);
+    expect(job.totals).toMatchObject({ create: 1, error: 1 });
+    await tyreSets.applyJob(job.id);
+
+    const stored = await suite.prisma.tyreSet.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      season: 'WINTER',
+      rim_type: 'ALLOY',
+      status: 'IN_STORAGE',
+      tread_depth_mm_json: { FL: 6.5 },
+      dot_codes: ['1024'],
+      stored_since: new Date(`${storedSince}T00:00:00.000Z`),
+    });
+  });
+});

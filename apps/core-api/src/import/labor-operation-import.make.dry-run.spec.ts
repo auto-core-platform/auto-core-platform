@@ -20,6 +20,8 @@ function prismaMock() {
     laborCategory: { findMany: empty },
     brand: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
+    catalogProviderSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    catalogOemConcernMake: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }
 
@@ -54,8 +56,14 @@ describe('labor-operation-import make-scoped dry-run', () => {
       prisma.laborOperation,
       prisma.brand,
       prisma.vehicleMakeAlias,
+      prisma.catalogOemConcernMake,
     ]) {
       expect(model.findMany.mock.calls[0][0].where.tenant_id).toBe('tenant-a');
     }
+    // Code lookup: only the file's prefixed codes, ignoring case.
+    expect(prisma.laborOperation.findMany.mock.calls[0][0].where).toEqual({
+      tenant_id: 'tenant-a',
+      code: { in: ['EX-A1', 'SM-A1'], mode: 'insensitive' },
+    });
   });
 });

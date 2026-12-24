@@ -9,7 +9,13 @@ import { buildContextMechanicOptions, useCanAssignPlannerMechanic } from './plan
 
 type Props = {
   conflict: PlannerMoveMechanicConflict | null
-  performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => Promise<boolean>
+  performReschedule: (
+    orderId: string,
+    bayId: string,
+    startIso: string,
+    durationMs: number,
+    seen?: PlannerMoveMechanicConflict['seen'],
+  ) => Promise<boolean>
   onClose: () => void
 }
 
@@ -21,12 +27,15 @@ export function PlannerMoveMechanicPrompt({ conflict, performReschedule, onClose
   const { data: resources } = useWorkshopResources()
   const canAssign = useCanAssignPlannerMechanic(conflict?.status)
   const options = canAssign && conflict && context
-    ? buildContextMechanicOptions(resources, context, conflict.date)
+    ? buildContextMechanicOptions(resources, context, conflict.date, {
+        startAt: conflict.startIso,
+        endAt: new Date(Date.parse(conflict.startIso) + conflict.durationMs).toISOString(),
+      })
     : []
 
   const move = (mechanicId: string | null) => {
     if (!conflict) return
-    const moved = performReschedule(conflict.orderId, conflict.bayId, conflict.startIso, conflict.durationMs)
+    const moved = performReschedule(conflict.orderId, conflict.bayId, conflict.startIso, conflict.durationMs, conflict.seen)
     if (canAssign && mechanicId !== conflict.mechanicId) {
       // Only change the mechanic once the move went through.
       void moved.then((ok) => (ok ? runAssignWorkshopOrderMechanic(

@@ -11,6 +11,7 @@ function requestRow(overrides: Record<string, unknown> = {}) {
     email: 'kunde@example.com',
     locale: 'de',
     scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
+    requested_start_at: null,
     appointment_type: { name: 'Inspection' },
     site: {
       timezone: 'Europe/Vienna',
@@ -97,6 +98,35 @@ describe('OnlineBookingNotificationService', () => {
       outboxId: 'o-1',
       tenantId: 't-1',
     });
+  });
+
+  it('AUT-3791: WHEN the request kept a requested start THEN the mail names it next to the booked one', async () => {
+    tx.workshopBookingRequest.findFirst.mockResolvedValue(
+      requestRow({ requested_start_at: new Date('2026-12-13T13:00:00Z') }),
+    );
+    await accept();
+    const { subject, text } = outbox.enqueueInTx.mock.calls[0][1].email;
+    expect(subject).toContain('09:00');
+    expect(subject).toContain('14:00');
+    expect(text).toContain('nicht möglich');
+  });
+
+  it('AUT-3777: an attached request names the dropped wish and confirms no appointment', async () => {
+    // A stored requested start (attach with another slot, API only) must not turn it into the moved-time mail.
+    tx.workshopBookingRequest.findFirst.mockResolvedValue(
+      requestRow({ requested_start_at: new Date('2026-12-13T13:00:00Z') }),
+    );
+    await service.enqueueAcceptedInTx(tx as never, {
+      ...IDS,
+      attached: {
+        appointmentAt: null,
+        wishAt: new Date('2027-01-12T08:00:00Z'),
+      },
+    });
+    const { email } = outbox.enqueueInTx.mock.calls[0][1];
+    expect(email.text).toContain('12. Jänner 2027 um 09:00 entfällt');
+    expect(email.subject).not.toContain('Terminbestätigung');
+    expect(email.text).not.toContain('stattdessen');
   });
 
   it('sends the English template for an English request', async () => {
@@ -188,6 +218,11 @@ describe('OnlineBookingNotificationService', () => {
   it('skips an unusable recipient address and an unwritable template', async () => {
     tx.workshopBookingRequest.findFirst.mockResolvedValue(
       requestRow({ email: 'a@example.com, b@example.com' }),
+    );
+    await expect(accept()).resolves.toMatchObject({ reason: 'NO_RECIPIENT' });
+    // AUT-3782: an anonymised request is never written to, e.g. when its order is cancelled later.
+    tx.workshopBookingRequest.findFirst.mockResolvedValue(
+      requestRow({ email: 'anonymisiert@erased.invalid' }),
     );
     await expect(accept()).resolves.toMatchObject({ reason: 'NO_RECIPIENT' });
     tx.workshopBookingRequest.findFirst.mockResolvedValue(

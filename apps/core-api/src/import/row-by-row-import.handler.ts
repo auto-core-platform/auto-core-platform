@@ -36,12 +36,16 @@ export abstract class RowByRowImportHandler implements ImportTypeHandler {
     parsed: ParsedCsv,
   ): Promise<DryRunRowResult[]>;
 
-  /** Writes one planned row inside the transaction that also runs the freshness check. */
+  /**
+   * Writes one planned row inside the transaction that also runs the freshness check. A handler that writes other
+   * CREATE rows of the job with it returns their mapping ids, so the runner does not write them again.
+   */
   protected abstract writeRow(
     tx: Prisma.TransactionClient,
     row: ImportApplyRow,
     input: ImportApplyInput,
-  ): Promise<void>;
+    isLastAttempt: boolean,
+  ): Promise<void | readonly string[]>;
 
   /** The order rows are applied in. File order unless a handler needs another. */
   protected orderRows(
@@ -60,7 +64,8 @@ export abstract class RowByRowImportHandler implements ImportTypeHandler {
     return this.rowRunner.run(
       { ...input, rows },
       this.entityType,
-      (tx, row) => this.writeRow(tx, row, input),
+      (tx, row, isLastAttempt = false) =>
+        this.writeRow(tx, row, input, isLastAttempt),
       input.batchOptions,
     );
   }

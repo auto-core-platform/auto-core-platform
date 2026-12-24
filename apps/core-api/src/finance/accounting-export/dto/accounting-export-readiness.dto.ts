@@ -21,6 +21,10 @@ import {
 } from '../accounting-export-codes.js';
 import {
   ACCOUNTING_EXPORT_READINESS_SORT_FIELDS,
+  ACCOUNTING_EXPORT_STATUS_FILTERS,
+  type AccountingExportStatusFilter,
+  ACCOUNTING_EXPORT_READINESS_STATUSES,
+  type AccountingExportReadinessStatus,
   type AccountingExportReadinessSortDirection,
   type AccountingExportReadinessSortField,
 } from '../accounting-export-readiness.js';
@@ -28,7 +32,10 @@ import type {
   AccountingExportBlockerCode,
   AccountingExportDocumentKind,
 } from '../accounting-export.types.js';
-import { AccountingExportBlockerDto } from './accounting-export.dto.js';
+import {
+  AccountingExportBlockedLineDto,
+  AccountingExportBlockerDto,
+} from './accounting-export.dto.js';
 
 export class AccountingExportReadinessQueryDto {
   @ApiProperty()
@@ -42,6 +49,11 @@ export class AccountingExportReadinessQueryDto {
   @ApiProperty({ example: '2026-01-31' })
   @IsCalendarDate('EXPORT_INVALID_RANGE')
   dateTo!: string;
+
+  @ApiPropertyOptional({ enum: ACCOUNTING_EXPORT_READINESS_STATUSES })
+  @IsOptional()
+  @IsIn([...ACCOUNTING_EXPORT_READINESS_STATUSES])
+  status?: AccountingExportReadinessStatus;
 
   @ApiPropertyOptional({ enum: ACCOUNTING_EXPORT_BLOCKER_CODES })
   @IsOptional()
@@ -59,9 +71,14 @@ export class AccountingExportReadinessQueryDto {
   @MaxLength(200)
   search?: string;
 
+  @ApiPropertyOptional({ enum: ACCOUNTING_EXPORT_STATUS_FILTERS })
+  @IsOptional()
+  @IsIn([...ACCOUNTING_EXPORT_STATUS_FILTERS])
+  exportStatus?: AccountingExportStatusFilter;
+
   @ApiPropertyOptional({
     enum: ACCOUNTING_EXPORT_READINESS_SORT_FIELDS,
-    default: 'date',
+    default: 'status',
   })
   @IsOptional()
   @IsIn([...ACCOUNTING_EXPORT_READINESS_SORT_FIELDS])
@@ -158,6 +175,13 @@ export class AccountingExportReadinessDocumentBlockerDto {
 
   @ApiProperty()
   message!: string;
+
+  @ApiPropertyOptional({
+    type: [AccountingExportBlockedLineDto],
+    description:
+      'Invoice lines without a frozen account; an account can be added.',
+  })
+  lines?: AccountingExportBlockedLineDto[];
 }
 
 export class AccountingExportReadinessDocumentDto {
@@ -182,6 +206,13 @@ export class AccountingExportReadinessDocumentDto {
   @ApiProperty({
     type: String,
     nullable: true,
+    description: 'Supplier of an incoming bill; null for other documents.',
+  })
+  vendorId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
     example: '18900.00',
     description: 'Gross total from the frozen snapshot; credit notes negative.',
   })
@@ -199,6 +230,19 @@ export class AccountingExportReadinessDocumentDto {
     example: '/sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d',
   })
   href!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Time of the latest export run that wrote this document; null if none did.',
+  })
+  exportedAt!: string | null;
+
+  @ApiProperty({
+    description: 'The document content differs from what that run wrote.',
+  })
+  changedSinceExport!: boolean;
 }
 
 export class AccountingExportReadinessMetaDto {

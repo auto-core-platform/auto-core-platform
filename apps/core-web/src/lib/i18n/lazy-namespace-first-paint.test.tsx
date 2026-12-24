@@ -50,9 +50,13 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
 vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
   useSettingsSetupStatus: () => ({ steps: [], hints: {} }),
 }))
-vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
+// The dashboard asks for the sites too (AUT-2851): like the real hook, always a query object.
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn(() => ({ data: undefined })) }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: () => ({ data: undefined }) }))
+vi.mock('@/api/tyre-disposal', () => ({
+  useTyreDisposal: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/tyre-storage', () => ({
   useDueTyreSets: vi.fn(),
   useTyreSet: vi.fn(),
@@ -62,6 +66,8 @@ vi.mock('@/api/tyre-storage', () => ({
   useCreateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTyreBinOccupancy: () => ({ data: undefined }),
+  useTyreStorageSettings: () => ({ data: undefined }),
+  useBillTyreStorageFee: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('@/api/tyre-storage-list', () => ({ useTyreSetListState: vi.fn() }))
 vi.mock('@/api/customers')
@@ -155,6 +161,7 @@ afterEach(() => {
 describe('lazy namespace first paint (AUT-945)', () => {
   beforeEach(() => {
     stripLazyNamespacesForTest()
+    vi.mocked(customersApi.useUpdateCustomerPaymentTerms).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
     vi.mocked(customersApi.useCustomers).mockReturnValue({
       data: { data: [] },
       isLoading: false,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { formatDate } from '@/lib/format'
 import {
   getActiveOrders,
+  getOpenOrdersForHolderChange,
   type VehicleDetailResponse,
   type VehicleSalesOrderSummary,
   type VehicleWorkshopOrderSummary,
@@ -50,6 +51,14 @@ describe('getActiveOrders (vehicle detail)', () => {
     expect(formatDate(rows[0].date)).toBe('01.12.2026')
   })
 
+  it('leaves a cancelled sales order out (AUT-3360)', () => {
+    const rows = getActiveOrders(
+      vehicleWith([], [salesOrder({ id: 'so-open' }), salesOrder({ id: 'so-gone', status: 'CANCELLED' })]),
+    )
+
+    expect(rows.map((row) => row.id)).toEqual(['so-open'])
+  })
+
   it('falls back to the creation date when the workshop order has no appointment', () => {
     const rows = getActiveOrders(vehicleWith([workshopOrder({ scheduled_start_at: null })]))
 
@@ -78,5 +87,24 @@ describe('getActiveOrders (vehicle detail)', () => {
     )
 
     expect(rows.map((row) => row.number)).toEqual(['SO-2026-0001', 'WO-2026-0074'])
+  })
+})
+
+describe('open orders beyond the history page (AUT-3635)', () => {
+  const holder = { id: 'cust-1' } as NonNullable<VehicleDetailResponse['customer']>
+  const old = workshopOrder({ id: 'wo-old', order_number: 'WO-2026-0001', status: 'IN_PROGRESS', customer_id: 'cust-1' })
+  const vehicle = {
+    ...vehicleWith([workshopOrder({ status: 'INVOICED', customer_id: 'cust-1' })]),
+    customer: holder,
+    open_workshop_orders: [old],
+    open_sales_orders: [salesOrder({ customer_id: 'cust-1' })],
+  }
+
+  it('takes active orders from the complete open lists', () => {
+    expect(getActiveOrders(vehicle).map((row) => row.id)).toEqual(['wo-old', 'so-1'])
+  })
+
+  it('names every open order of the holder at the holder change', () => {
+    expect(getOpenOrdersForHolderChange(vehicle).map((row) => row.id)).toEqual(['wo-old', 'so-1'])
   })
 })

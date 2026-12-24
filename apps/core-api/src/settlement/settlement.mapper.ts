@@ -1,11 +1,19 @@
-import type {
-  FiscalReceipt,
-  FiscalReceiptState,
-  Invoice,
-  Payment,
-  PaymentStatus,
-  User,
+import {
+  InvoiceTaxMode,
+  PaymentMethod,
+  type BankTransaction,
+  type FiscalReceipt,
+  type InvoiceWriteOff,
+  type LegalEntity,
+  type FiscalReceiptState,
+  type Invoice,
+  type Payment,
+  type PaymentStatus,
+  type User,
 } from '@prisma/client';
+import { resolveInvoiceMarginSchemeLegalNote } from '../invoices/invoice-margin-scheme-legal-note.helpers.js';
+import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import type { BankDisplayUser } from '../bank-reconciliation/bank-user-display-name.js';
 
 export type FiscalReceiptSummaryDto = {
   id: string;
@@ -93,7 +101,7 @@ export function mapFiscalReceiptSummary(
   };
 }
 
-function userDisplayName(
+export function userDisplayName(
   user: Pick<User, 'firstName' | 'lastName' | 'email'> | null,
 ): string | null {
   if (!user) return null;
@@ -137,5 +145,134 @@ export function mapSettlementResponse(
           fiscalReceipts: payment.fiscal_receipts.map(mapFiscalReceiptSummary),
         }
       : null,
+  };
+}
+
+type PaymentHistoryRow = Pick<
+  Payment,
+  | 'id'
+  | 'status'
+  | 'method'
+  | 'amount'
+  | 'currency'
+  | 'external_receipt_number'
+  | 'external_receipt_date'
+  | 'bank_transaction_id'
+  | 'transfer_date'
+  | 'transfer_reference'
+  | 'reversal_reason'
+  | 'createdAt'
+> & {
+  fiscal_receipts: Pick<FiscalReceipt, 'response_body'>[];
+  bank_transaction: Pick<
+    BankTransaction,
+    'booking_date' | 'bank_ref' | 'status'
+  > | null;
+  write_off?:
+    | (Pick<
+        InvoiceWriteOff,
+        | 'id'
+        | 'reason'
+        | 'amount'
+        | 'net'
+        | 'tax'
+        | 'booked_on'
+        | 'reversed_on'
+        | 'createdAt'
+      > & {
+        created_by_user: BankDisplayUser | null;
+        legal_entity: Pick<LegalEntity, 'name' | 'vat_id'>;
+      })
+    | null;
+};
+
+const CREDIT_METHODS: PaymentMethod[] = [
+  PaymentMethod.CREDIT_REFUND,
+  PaymentMethod.CREDIT_OFFSET,
+];
+
+/** A bank transfer without a statement row (AUT-2640) and credit movements were recorded by hand. */
+function isManualEntry(row: PaymentHistoryRow): boolean {
+  if (CREDIT_METHODS.includes(row.method)) return true;
+  return (
+    row.method === PaymentMethod.BANK_TRANSFER &&
+    row.bank_transaction_id === null
+  );
+}
+
+/** Cash/card: the external Kasse date, else the (Vienna) day the ACP receipt was booked. */
+function historyDate(row: PaymentHistoryRow): string | null {
+  const date =
+    row.bank_transaction?.booking_date ??
+    row.transfer_date ??
+    row.external_receipt_date;
+  if (date) return date.toISOString().slice(0, 10);
+  return row.fiscal_receipts.length ? viennaToday(row.createdAt) : null;
+}
+
+/** Internal bank reference, manual transfer reference or the cash receipt number. */
+function historyReference(row: PaymentHistoryRow): string | null {
+  const signed = row.fiscal_receipts[0]?.response_body as
+    { receipt_number?: unknown } | null | undefined;
+  const receiptNumber =
+    typeof signed?.receipt_number === 'string' ? signed.receipt_number : null;
+  return (
+    row.bank_transaction?.bank_ref ??
+    row.transfer_reference ??
+    row.external_receipt_number ??
+    receiptNumber
+  );
+}
+
+type WriteOffInvoiceFacts = {
+  tax_mode: InvoiceTaxMode | null;
+  snapshot: unknown;
+};
+
+/** AUT-2915: who wrote off which rest, why and with which VAT correction. */
+function mapWriteOff(
+  writeOff: NonNullable<PaymentHistoryRow['write_off']>,
+  invoice: WriteOffInvoiceFacts,
+) {
+  return {
+    // A margin-scheme receipt must not disclose net or VAT to the customer.
+    marginScheme: invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME,
+    marginSchemeLegalNote: resolveInvoiceMarginSchemeLegalNote(invoice) ?? null,
+    id: writeOff.id,
+    reason: writeOff.reason,
+    amount: writeOff.amount.toFixed(2),
+    net: writeOff.net.toFixed(2),
+    tax: writeOff.tax.toFixed(2),
+    bookedOn: writeOff.booked_on.toISOString().slice(0, 10),
+    createdAt: writeOff.createdAt.toISOString(),
+    createdByName: userDisplayName(writeOff.created_by_user),
+    reversed: writeOff.reversed_on !== null,
+    issuerName: writeOff.legal_entity.name,
+    issuerVatId: writeOff.legal_entity.vat_id,
+  };
+}
+
+export function mapPaymentHistoryItem(
+  row: PaymentHistoryRow,
+  invoice: WriteOffInvoiceFacts,
+  reversedByName?: string,
+) {
+  const manual = isManualEntry(row);
+  return {
+    id: row.id,
+    status: row.status,
+    method: row.method,
+    amount: row.amount.toFixed(2),
+    currency: row.currency,
+    manual,
+    bookingDate: historyDate(row),
+    reference: historyReference(row),
+    bankTransactionId: row.bank_transaction_id,
+    bankTransactionStatus: row.bank_transaction?.status ?? null,
+    // Hand-recorded rows, including external cash/card payments (AUT-3319).
+    reversalReason:
+      manual || row.bank_transaction_id === null ? row.reversal_reason : null,
+    ...(reversedByName ? { reversedByName } : {}),
+    ...(row.write_off ? { writeOff: mapWriteOff(row.write_off, invoice) } : {}),
   };
 }

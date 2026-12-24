@@ -15,6 +15,11 @@ import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
+import {
+  loadAttendanceChanges,
+  loadOwnChangedRows,
+} from './hr-attendance-change.js';
+import { lockEmployeeAttendance } from './hr-attendance-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   formatLocalDate,
@@ -25,7 +30,9 @@ import {
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
+  QueryMyAttendanceDto,
   AttendanceDayTotalsDto,
+  AttendanceReportContextDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -51,11 +58,13 @@ import {
   requireValidDay,
   sequenceInvalid,
   type SequenceEvent,
+  loadAttendanceTimezone,
 } from './hr-attendance-sequence.js';
 import {
   ACTIVE_LEAVE_STATUSES,
   entitledAllowanceMinutes,
 } from './hr-leave.helpers.js';
+import { loadLeaveCountry } from './hr-leave.entitlement.js';
 import {
   attendanceOnLeaveDay,
   attendanceOnLeaveReasonRequired,
@@ -113,6 +122,7 @@ export function mapAttendanceEvent(
     voidedAt: voidMarker?.createdAt ?? null,
     needsReview:
       !voidMarker &&
+      !event.review_confirmed_at &&
       ((event.source === AttendanceEventSource.AUTO_SHIFT_CLOSE &&
         corrections.length === 0) ||
         longShift),
@@ -128,14 +138,6 @@ export class HrAttendanceService {
     private readonly realtime: DashboardRealtimeService,
     private readonly audit: AuditService,
   ) {}
-
-  private async getTenantTimezone(tenantId: string): Promise<string> {
-    const settings = await this.prisma.site.findFirst({
-      where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
-    return settings?.timezone || 'Europe/Vienna';
-  }
 
   private async getClockForEmployee(
     employeeId: string,
@@ -187,6 +189,11 @@ export class HrAttendanceService {
       ),
     ]);
 
+    const changes = await loadAttendanceChanges(
+      this.prisma,
+      tenantId,
+      todayEvents,
+    );
     const state = deriveAttendanceState(lastEvent?.type);
     const blockingLeave = await findBlockingLeave(
       this.prisma,
@@ -201,7 +208,10 @@ export class HrAttendanceService {
       state,
       leaveBlocksClockIn: blockingLeave !== null,
       lastEvent: lastEvent ? mapAttendanceEvent(lastEvent) : null,
-      todayEvents: todayEvents.map((e) => mapAttendanceEvent(e)),
+      todayEvents: todayEvents.map((e) => ({
+        ...mapAttendanceEvent(e),
+        change: changes.get(e.id) ?? null,
+      })),
       summary: summarizeAttendanceDay(
         summaryEvents,
         new Date(),
@@ -218,11 +228,12 @@ export class HrAttendanceService {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
 
-    const timezone = await this.getTenantTimezone(tenantId);
+    const timezone = await loadAttendanceTimezone(this.prisma, tenantId, me.id);
     let pausedTasks: PausedTaskWithSite[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockEmployeeAttendance(tx, tenantId, me.id);
           pausedTasks = [];
           const lastEvent = await tx.attendanceEvent.findFirst({
             where: {
@@ -271,7 +282,7 @@ export class HrAttendanceService {
             },
           });
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 
@@ -289,7 +300,7 @@ export class HrAttendanceService {
   async getMeProfile(): Promise<HrMeResponseDto> {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
-    const timezone = await this.getTenantTimezone(tenantId);
+    const timezone = await loadAttendanceTimezone(this.prisma, tenantId, me.id);
     const currentYear = Number(
       formatLocalDate(new Date(), timezone).slice(0, 4),
     );
@@ -367,6 +378,7 @@ export class HrAttendanceService {
       balance?.allowance_minutes ?? me.annual_leave_minutes,
       me.hired_on,
       currentYear,
+      await loadLeaveCountry(this.prisma, tenantId),
     );
     const carryover = balance?.carryover_minutes ?? 0;
     const bookedMinutes = leaveSum._sum.minutes_charged ?? 0;
@@ -392,9 +404,20 @@ export class HrAttendanceService {
   async getMyClock(): Promise<ClockResponseDto> {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
-    const timezone = await this.getTenantTimezone(tenantId);
+    const timezone = await loadAttendanceTimezone(this.prisma, tenantId, me.id);
 
-    return this.getClockForEmployee(me.id, tenantId, timezone);
+    const [clock, rows] = await Promise.all([
+      this.getClockForEmployee(me.id, tenantId, timezone),
+      loadOwnChangedRows(this.prisma, tenantId, me.id, new Date()),
+    ]);
+    const changes = await loadAttendanceChanges(this.prisma, tenantId, rows);
+    return {
+      ...clock,
+      ownChanges: rows.map((e) => ({
+        ...mapAttendanceEvent(e),
+        change: changes.get(e.id) ?? null,
+      })),
+    };
   }
 
   async getEmployeeClock(employeeId: string): Promise<ClockResponseDto> {
@@ -414,8 +437,34 @@ export class HrAttendanceService {
       );
     }
 
-    const timezone = await this.getTenantTimezone(tenantId);
+    const timezone = await loadAttendanceTimezone(
+      this.prisma,
+      tenantId,
+      employee.id,
+    );
     return this.getClockForEmployee(employee.id, tenantId, timezone);
+  }
+
+  /** What the month report needs besides the events: tenant time zone and employee names, nothing else of the roster. */
+  async getAttendanceReportContext(): Promise<AttendanceReportContextDto> {
+    this.identity.assertAttendanceReportReader();
+    const tenantId = await this.tenantContext.getTenantId();
+    const [timezone, employees] = await Promise.all([
+      loadAttendanceTimezone(this.prisma, tenantId),
+      this.prisma.employee.findMany({
+        where: { tenant_id: tenantId },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, is_active: true },
+      }),
+    ]);
+    return {
+      timezone,
+      employees: employees.map(({ id, name, is_active }) => ({
+        id,
+        name,
+        isActive: is_active,
+      })),
+    };
   }
 
   async getAttendanceSummary(
@@ -431,7 +480,11 @@ export class HrAttendanceService {
     if (!employee) {
       throw employeeNotFound(query.employeeId);
     }
-    const timezone = await this.getTenantTimezone(tenantId);
+    const timezone = await loadAttendanceTimezone(
+      this.prisma,
+      tenantId,
+      query.employeeId,
+    );
     const { year, month, day } = parseLocalDate(dayText);
     const dayStart = zonedWallClockToUtc(timezone, year, month, day, 0, 0);
     const dayEnd = zonedWallClockToUtc(timezone, year, month, day + 1, 0, 0);
@@ -470,6 +523,32 @@ export class HrAttendanceService {
     };
   }
 
+  /** AUT-3021: own events; the person comes from the session, never from the request. */
+  async getMyAttendance(
+    query: QueryMyAttendanceDto,
+  ): Promise<AttendanceEventResponseDto[]> {
+    const me = await this.identity.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.loadAttendance(tenantId, {
+      from: query.from,
+      to: query.to,
+      employeeId: me.id,
+    });
+  }
+
+  /** AUT-3021: own day totals, same rule as the team view. */
+  async getMyAttendanceDayTotals(
+    query: QueryMyAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    const me = await this.identity.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.loadAttendanceDayTotals(tenantId, {
+      from: query.from,
+      to: query.to,
+      employeeId: me.id,
+    });
+  }
+
   /**
    * Day totals per employee and local day for [from, to] (AUT-2997): one rule for month view, CSV and team rows.
    * Shifts over midnight are cut at the day borders; carry-in and the next event are loaded beyond the range.
@@ -477,9 +556,20 @@ export class HrAttendanceService {
   async getAttendanceDayTotals(
     query: QueryHrAttendanceDto,
   ): Promise<AttendanceDayTotalsDto[]> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    const timezone = await this.getTenantTimezone(tenantId);
+    return this.loadAttendanceDayTotals(tenantId, query);
+  }
+
+  private async loadAttendanceDayTotals(
+    tenantId: string,
+    query: QueryHrAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    const timezone = await loadAttendanceTimezone(
+      this.prisma,
+      tenantId,
+      query.employeeId,
+    );
     const from = parseLocalDate(query.from);
     const to = parseLocalDate(query.to);
     const dayCount =
@@ -509,6 +599,8 @@ export class HrAttendanceService {
           day: `${y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`,
           start: zonedWallClockToUtc(timezone, y, m, dd, 0, 0),
           end: zonedWallClockToUtc(timezone, y, m, dd + 1, 0, 0),
+          nightEnd: zonedWallClockToUtc(timezone, y, m, dd, 6, 0),
+          nightStart: zonedWallClockToUtc(timezone, y, m, dd, 20, 0),
         };
       },
     );
@@ -530,8 +622,7 @@ export class HrAttendanceService {
             lt: rangeStart,
           },
         },
-        orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-        distinct: ['employee_id'],
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
         select,
       }),
       this.prisma.attendanceEvent.findMany({
@@ -548,7 +639,6 @@ export class HrAttendanceService {
           },
         },
         orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-        distinct: ['employee_id'],
         select,
       }),
     ]);
@@ -573,9 +663,28 @@ export class HrAttendanceService {
   async getAttendance(
     query: QueryHrAttendanceDto,
   ): Promise<AttendanceEventResponseDto[]> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    const timezone = await this.getTenantTimezone(tenantId);
+    const events = await this.loadAttendance(tenantId, query);
+    if (this.identity.isOwnerAdmin()) return events;
+    // The month report needs times only: entry notes, void reasons and the change history stay with OWNER/ADMIN (AUT-3018).
+    return events.map((event) => ({
+      ...event,
+      note: null,
+      voidReason: null,
+      change: null,
+    }));
+  }
+
+  private async loadAttendance(
+    tenantId: string,
+    query: QueryHrAttendanceDto,
+  ): Promise<AttendanceEventResponseDto[]> {
+    const timezone = await loadAttendanceTimezone(
+      this.prisma,
+      tenantId,
+      query.employeeId,
+    );
 
     const {
       year: fromY,
@@ -623,7 +732,11 @@ export class HrAttendanceService {
       rangeStart,
       rangeEnd,
     );
-    return events.map((e) => mapAttendanceEvent(e, longShifts.has(e.id)));
+    const changes = await loadAttendanceChanges(this.prisma, tenantId, events);
+    return events.map((e) => ({
+      ...mapAttendanceEvent(e, longShifts.has(e.id)),
+      change: changes.get(e.id) ?? null,
+    }));
   }
 
   /** Entries of shifts over the review threshold (AUT-2589); shifts are looked up beyond the range borders. */
@@ -777,13 +890,18 @@ export class HrAttendanceService {
       assertNotInFuture(occurredAt);
     }
     const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
-    const timezone = await this.getTenantTimezone(tenantId);
+    const timezone = await loadAttendanceTimezone(
+      this.prisma,
+      tenantId,
+      dto.employeeId,
+    );
     let leaveRequestId: string | null = null;
     let shiftEvents: SequenceEvent[] = [];
     let pausedTasks: PausedTaskWithSite[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockEmployeeAttendance(tx, tenantId, dto.employeeId);
           pausedTasks = [];
           leaveRequestId = null;
           leaveRequestId = await this.requireReasonOnLeaveDay(
@@ -826,7 +944,11 @@ export class HrAttendanceService {
             }
             throw sequenceInvalid(
               violation,
-              await this.getTenantTimezone(tenantId),
+              await loadAttendanceTimezone(
+                this.prisma,
+                tenantId,
+                dto.employeeId,
+              ),
             );
           }
 
@@ -877,7 +999,7 @@ export class HrAttendanceService {
           }
           return created;
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 
@@ -886,7 +1008,7 @@ export class HrAttendanceService {
     const clock = await this.getClockForEmployee(
       dto.employeeId,
       tenantId,
-      await this.getTenantTimezone(tenantId),
+      await loadAttendanceTimezone(this.prisma, tenantId, dto.employeeId),
     );
 
     return {

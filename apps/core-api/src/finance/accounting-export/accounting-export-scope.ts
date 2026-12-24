@@ -1,7 +1,10 @@
 import { ForbiddenException } from '@nestjs/common';
 import { InvoiceStatus, TransactionType } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import {
+  buildExportDocumentDateFilter,
+  buildExportInstantFilter,
+} from './accounting-export-period.js';
 import { listPurchaseInvoiceSiteIds } from './accounting-export-purchase-invoices.js';
 
 export type AccountingExportSite = {
@@ -25,61 +28,82 @@ export async function listAccountingExportSites(
   });
   const entitySiteIds = entitySites.map((site) => site.id);
 
-  const [invoiceSiteIds, creditSiteIds, adjustmentSiteIds, purchaseSiteIds] =
-    await Promise.all([
-      prisma.invoice.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          site_id: { not: null },
-          status: {
-            in: [
-              InvoiceStatus.FINALIZED,
-              InvoiceStatus.ISSUED,
-              InvoiceStatus.PAID,
-              InvoiceStatus.CANCELLED,
-            ],
+  const [
+    invoiceSiteIds,
+    creditSiteIds,
+    adjustmentSiteIds,
+    purchaseSiteIds,
+    writeOffSiteIds,
+  ] = await Promise.all([
+    prisma.invoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        site_id: { not: null },
+        status: {
+          in: [
+            InvoiceStatus.FINALIZED,
+            InvoiceStatus.ISSUED,
+            InvoiceStatus.PAID,
+            InvoiceStatus.CANCELLED,
+          ],
+        },
+        date: dateFilter,
+      },
+      select: { site_id: true },
+      distinct: ['site_id'],
+    }),
+    prisma.creditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        OR: [
+          { status: { in: ['FINALIZED', 'REVERSED'] }, date: dateFilter },
+          { status: 'REVERSED', reversal_date: dateFilter },
+        ],
+      },
+      select: { site_id: true },
+      distinct: ['site_id'],
+    }),
+    entitySiteIds.length > 0
+      ? prisma.inventoryTransaction.findMany({
+          where: {
+            tenant_id: tenantId,
+            site_id: { in: entitySiteIds },
+            type: TransactionType.ADJUSTMENT,
+            cost_basis: { not: null },
+            createdAt: buildExportInstantFilter(dateFrom, dateTo),
           },
-          date: dateFilter,
-        },
-        select: { site_id: true },
-        distinct: ['site_id'],
-      }),
-      prisma.creditNote.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          status: 'FINALIZED',
-          date: dateFilter,
-        },
-        select: { site_id: true },
-        distinct: ['site_id'],
-      }),
-      entitySiteIds.length > 0
-        ? prisma.inventoryTransaction.findMany({
-            where: {
-              tenant_id: tenantId,
-              site_id: { in: entitySiteIds },
-              type: TransactionType.ADJUSTMENT,
-              cost_basis: { not: null },
-              createdAt: dateFilter,
-            },
-            select: { site_id: true },
-            distinct: ['site_id'],
-          })
-        : Promise.resolve([]),
-      listPurchaseInvoiceSiteIds(
-        prisma,
-        tenantId,
-        legalEntityId,
-        dateFrom,
-        dateTo,
-      ),
-    ]);
+          select: { site_id: true },
+          distinct: ['site_id'],
+        })
+      : Promise.resolve([]),
+    listPurchaseInvoiceSiteIds(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    ),
+    prisma.invoiceWriteOff.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        OR: [{ booked_on: dateFilter }, { reversed_on: dateFilter }],
+      },
+      select: { site_id: true },
+      distinct: ['site_id'],
+    }),
+  ]);
 
   const siteIds = [
     ...new Set(
-      [...invoiceSiteIds, ...creditSiteIds, ...adjustmentSiteIds]
+      [
+        ...invoiceSiteIds,
+        ...creditSiteIds,
+        ...adjustmentSiteIds,
+        ...writeOffSiteIds,
+      ]
         .map((row) => row.site_id)
         .concat(purchaseSiteIds)
         .filter((siteId): siteId is string => Boolean(siteId)),

@@ -87,6 +87,8 @@ function setupDefaultMocks(items: MechanicQueueItem[] = [makeQueueItem()]) {
   )
   asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock())
   asMock(hrApi.usePunchClock).mockReturnValue(createPunchMutationMock())
+  asMock(hrApi.useMyLeaveNotices).mockReturnValue(createQueryMock([]))
+  asMock(hrApi.useMarkMyLeaveNoticeRead).mockReturnValue({ mutate: vi.fn(), isPending: false })
   asMock(mechanicApi.useStartTask).mockReturnValue({ mutate: vi.fn(), isPending: false })
 }
 

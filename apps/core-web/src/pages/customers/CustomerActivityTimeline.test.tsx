@@ -26,11 +26,11 @@ const item = {
   summary: { status: 'FINALIZED', total_gross: 1 },
 }
 
-function renderTimeline(data: unknown[]) {
+function renderTimeline(data: unknown[], hasNextPage = false) {
   vi.mocked(fetchWithAuth).mockResolvedValue({
     ok: true,
     status: 200,
-    json: async () => ({ data, meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+    json: async () => ({ data, meta: { nextCursor: hasNextPage ? 'next' : null, hasNextPage, limit: 25 } }),
   } as Response)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -60,5 +60,40 @@ describe('CustomerActivityTimeline refresh notice (AUT-2476)', () => {
     markInfiniteListStale(client, customerKeys.activity('c1', []))
     await waitFor(() => expect(client.getQueryState(customerKeys.activity('c1', []))?.isInvalidated).toBe(true))
     expect(screen.queryByRole('button', { name: REFRESH })).not.toBeInTheDocument()
+  })
+})
+
+describe('CustomerActivityTimeline credit note status (AUT-2954)', () => {
+  it('reads a reversed credit note as "Storniert", not as a returned payment', async () => {
+    renderTimeline([{ ...item, type: 'credit_note', title: 'GS-1', summary: { status: 'REVERSED' } }])
+
+    expect(await screen.findByText('Storniert')).toBeInTheDocument()
+    expect(screen.queryByText('Rückgebucht')).not.toBeInTheDocument()
+  })
+})
+
+describe('CustomerActivityTimeline auto-load (AUT-2837)', () => {
+  const observe = vi.fn()
+  beforeEach(() => {
+    observe.mockReset()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe = observe
+        disconnect() {}
+      },
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    { width: 390, observed: 0 },
+    { width: 768, observed: 0 },
+    { width: 1024, observed: 1 },
+  ])('watches the end of the list $observed time(s) at $width px', async ({ width, observed }) => {
+    vi.stubGlobal('innerWidth', width)
+    renderTimeline([item], true)
+    await screen.findByRole('button', { name: deCustomers.activity.loadMore })
+    expect(observe).toHaveBeenCalledTimes(observed)
   })
 })

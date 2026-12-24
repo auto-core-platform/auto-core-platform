@@ -2,8 +2,7 @@ import { useMemo } from 'react'
 import type { components } from '@/api/generated/openapi'
 import type { PlannerBooking } from '@/api/workshop'
 import { outsideOpeningHours } from '@/features/workshop/planner/planner-hours'
-import { formatLocalDate } from '@/features/workshop/planner/planner-time'
-import { findMechanicAway, findMechanicOverlap } from '@/features/workshop/planner/planner-mechanic-check'
+import { findMechanicAwayInWindow, findMechanicOverlap } from '@/features/workshop/planner/planner-mechanic-check'
 import { findOverlappingBooking } from '@/features/workshop/planner/usePlannerScheduledOrder'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
@@ -37,11 +36,9 @@ export function usePlannerSlotChecks({
   endAt,
   ignoreOrderId,
 }: SlotCheckInput) {
-  const startDate = startAt ? formatLocalDate(new Date(startAt), timezone) : null
-
   const selectedMechanicAway = useMemo(
-    () => findMechanicAway(employeesAway, mechanicId, startDate),
-    [employeesAway, mechanicId, startDate],
+    () => findMechanicAwayInWindow(employeesAway, mechanicId, { startAt, endAt, timezone }),
+    [employeesAway, mechanicId, startAt, endAt, timezone],
   )
 
   const bayCollision = useMemo(
@@ -64,7 +61,7 @@ export function usePlannerSlotChecks({
   return { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours }
 }
 
-export type PlannerSubmitReason = 'vehicle' | 'noCustomer' | 'bay' | 'window' | 'collision'
+export type PlannerSubmitReason = 'vehicle' | 'noCustomer' | 'bay' | 'windowMissing' | 'window' | 'checking' | 'collision'
 
 /**
  * Why the create sheet cannot submit yet (first user-fixable reason), or null when it can: it needs a vehicle with a
@@ -79,11 +76,15 @@ export function plannerSubmitReason(input: {
   startAt: string
   endAt: string
   bayCollision: string | null
+  /** Occupancy of the chosen dates is still loading. */
+  checking?: boolean
 }): PlannerSubmitReason | null {
   const { orderId, vehicleSelected, customerId, bayId, startAt, endAt, bayCollision } = input
   if (!orderId && !vehicleSelected) return 'vehicle'
   if (!orderId && !customerId) return 'noCustomer'
   if (!bayId) return 'bay'
-  if (!startAt || !endAt || new Date(endAt) <= new Date(startAt)) return 'window'
+  if (!startAt || !endAt) return 'windowMissing'
+  if (new Date(endAt) <= new Date(startAt)) return 'window'
+  if (input.checking) return 'checking'
   return bayCollision ? 'collision' : null
 }

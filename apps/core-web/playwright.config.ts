@@ -18,6 +18,12 @@ const VISUAL_SPECS = /\.visual\.spec\.ts$/
 const PERF_SPECS = /\.perf\.spec\.ts$/
 
 /**
+ * For all three web servers: answer the background requests of the app shell and mark the other /api responses, see
+ * vite-plugins/e2e-shell-api-defaults.ts and vite-plugins/e2e-mark-unmocked-api.ts.
+ */
+const WEB_SERVER_ENV = { E2E_SHELL_API_DEFAULTS: 'true', E2E_MARK_UNMOCKED_API: 'true' }
+
+/**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
@@ -113,12 +119,14 @@ export default defineConfig({
     {
       command: 'vite preview --outDir dist-e2e --port 5174 --strictPort',
       url: 'http://localhost:5174',
+      env: WEB_SERVER_ENV,
       reuseExistingServer: !isCI,
       cwd: './',
     },
     {
       command: 'vite preview --outDir dist-pwa --port 5176 --strictPort',
       url: 'http://localhost:5176',
+      env: WEB_SERVER_ENV,
       reuseExistingServer: !isCI,
       cwd: './',
     },
@@ -126,6 +134,7 @@ export default defineConfig({
       command:
         'cross-env VITE_FIREBASE_API_KEY=e2e-fake-key VITE_FIREBASE_AUTH_DOMAIN=e2e.invalid VITE_FIREBASE_PROJECT_ID=e2e VITE_FIREBASE_APP_ID=1:1:web:e2e VITE_E2E_SKIP_AUTH=true VITE_FEATURE_AGENT_SUPERVISION=true VITE_APP_VERSION=v1.0.0-e2e vite --port 5175 --strictPort',
       url: 'http://localhost:5175',
+      env: WEB_SERVER_ENV,
       reuseExistingServer: !isCI,
       cwd: './',
     },

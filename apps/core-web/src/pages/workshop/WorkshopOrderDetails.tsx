@@ -1,7 +1,8 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
+import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
@@ -24,19 +25,24 @@ import {
 } from "@/features/actions/action-role-predicates";
 import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
+import { CheckInProtocolCard } from "@/features/workshop/check-in/CheckInProtocolCard";
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
+import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
-import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
+import { OrderLoading, OrderUnavailable } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { OrderInvoices } from "./components/OrderInvoices";
 import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
+import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
@@ -66,12 +72,12 @@ function swapOrderOf(order: WorkshopOrder, isLocked: boolean): SwapOrder | undef
 
 export function WorkshopOrderDetails() {
   const { id = "" } = useParams<{ id: string }>();
-  const { data: order, isLoading } = useWorkshopOrder(id);
+  const { data: order, isLoading, error, refetch } = useWorkshopOrder(id);
   useDocumentTitle(order?.order_number);
 
   if (isLoading) return <OrderLoading />;
-  if (!order) return <OrderNotFound />;
-  return <WorkshopOrderView order={order} />;
+  if (!order) return <OrderUnavailable orderId={id} error={error} onRetry={() => void refetch()} />;
+  return <WorkshopOrderView key={order.id} order={order} />;
 }
 
 /** The vehicle check-in page while the check-in can still be done (Annahme, In Bearbeitung); null otherwise. */
@@ -103,7 +109,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
   const checkInHref = orderCheckInHrefFor(order, access);
-  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [expandedTaskId, setExpandedTaskId] = useExpandedTaskId();
 
   const {
     taskLineItemOverrides,
@@ -132,14 +138,14 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     order,
     isLocked: taskWriteBlocked,
     tasks: checkout.tasks,
-    hasLinkedInvoice: checkout.hasLinkedInvoice,
+    hasIssuedInvoice: checkout.hasIssuedInvoice,
     expandedTaskId,
     onExpandedTaskIdChange: setExpandedTaskId,
     clearTaskLineItemOverrides,
     pickerl,
   });
 
-  const { actionBinding, newTaskInputRef } = useWorkOrderDetailActionBinding({
+  const { actionBinding, newTaskInputRef, supplementary } = useWorkOrderDetailActionBinding({
     order,
     access,
     checkout,
@@ -168,6 +174,8 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <CheckInProtocolCard order={order} />
+              <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
               <OrderPartLinePalette order={order} isLocked={isLocked} />
               <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
@@ -178,6 +186,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           below={<OrderBelowSections order={order} isLocked={isLocked} />}
         >
           <WorkshopOrderSaveFailures order={order} actions={orderActions} />
+          <OrderInvoices order={order} />
           <TaskList
             order={order}
             tasks={checkout.tasks}
@@ -191,12 +200,12 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onToggleTask={(taskId, checked) => void taskActions.toggleTask(taskId, checked)}
             onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
             onExpandedTaskIdChange={setExpandedTaskId}
-            onTaskLineItemsChange={(taskId, items) => void handleTaskLineItemsChange(taskId, items)}
+            onTaskLineItemsChange={(taskId, items, options) => void handleTaskLineItemsChange(taskId, items, options)}
             onTaskMechanicNotesChange={(taskId, notes) => void taskActions.changeMechanicNotes(taskId, notes)}
             onTaskDelete={taskActions.requestDeleteTask}
             canDeleteTask={taskActions.canDeleteTasks}
             isDeletingTask={taskActions.isDeletingTask}
-            onSaveReportedIssue={(value) => void orderActions.saveReportedIssue(value)}
+            onSaveReportedIssue={(value, knownValue) => void orderActions.saveReportedIssue(value, knownValue)}
             onSavePriority={(value) => void orderActions.savePriority(value)}
             estimate={<OrderEstimatePanel order={order} isLocked={isLocked} />}
             afterTasks={<OrderWaitingTasksPanel order={order} />}
@@ -212,7 +221,12 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           checkInHref={footerCheckInHref(order, checkInHref)}
           acceptAction={acceptActionOf(order, access)}
           isLocked={isLocked}
-          invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
+          invoiceWarning={
+            <>
+              <ClaimBillingWarning order={order} />
+              <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
+            </>
+          }
         />
       </div>
 
@@ -251,7 +265,7 @@ function OrderContextColumn({
       <InternalNotesCard
         order={order}
         isLocked={isLocked}
-        onSave={(value) => void orderActions.saveNotes(value)}
+        onSave={(value, knownValue) => void orderActions.saveNotes(value, knownValue)}
         undoNotesAction={<WorkshopOrderUndoNotesAction order={order} runNotesUndo={orderActions.runNotesUndo} />}
       />
       <OrderAdvisorSidePanels order={order} />
@@ -297,6 +311,8 @@ function OrderDialogs({
 
         <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
 
+        <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
+
         <CancelOrderDialog
           open={cancel.open}
           isCancelling={cancel.isCancelling}
@@ -307,6 +323,7 @@ function OrderDialogs({
           onReturnLocationChange={cancel.setReturnLocation}
           isLoadingPreview={cancel.isLoadingPreview}
           previewError={cancel.previewError}
+          customerNotice={cancel.customerNotice}
           onClose={cancel.close}
           onConfirm={() => void cancel.confirm()}
         />

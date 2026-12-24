@@ -31,6 +31,8 @@ async function* sourceRecords(stream: Readable): AsyncGenerator<string, void> {
 
 export async function openImportSourceRows(stream: Readable): Promise<{
   headers: string[];
+  /** Columns of the file in front of the first source column (`row_no` of an error report). */
+  columnOffset: number;
   rows: AsyncGenerator<string[]>;
   close: () => Promise<void>;
 }> {
@@ -56,6 +58,7 @@ export async function openImportSourceRows(stream: Readable): Promise<{
   })();
   return {
     headers: sourceHeaders,
+    columnOffset: sourceHeaders.length === headers.length ? 0 : 1,
     rows,
     close: async () => {
       stream.destroy();

@@ -13,6 +13,7 @@ import {
 import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import { createMcpReadToolServiceForTest } from './mcp-read-tool.service.spec.support.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const ORDER_ID = '00000000-0000-4000-8000-0000000000e1';
 
@@ -52,16 +53,19 @@ describe('McpToolHandlerService AUT-615 wave-2 reads', () => {
       {} as unknown as McpWritePipelineService,
       unused,
       createMcpReadToolServiceForTest(),
+      passThroughCostVisibility,
     );
     const compliance = new McpToolHandlerComplianceWrapper(
       coreHandler,
       agentActionLog as unknown as AgentActionLogService,
       unused,
+      passThroughCostVisibility,
     );
     handler = new McpToolHandlerWave2Wrapper(
       compliance,
       agentActionLog as unknown as AgentActionLogService,
       wave2Reads as unknown as McpWave2ReadFacade,
+      passThroughCostVisibility,
     );
   });
 

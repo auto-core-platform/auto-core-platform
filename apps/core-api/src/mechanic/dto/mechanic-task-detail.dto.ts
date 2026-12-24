@@ -191,6 +191,13 @@ export class MechanicTaskDetailDto {
   blockedByParts!: boolean;
 
   @ApiProperty({
+    required: false,
+    description:
+      'True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point.',
+  })
+  hasPickerlChecklist?: boolean;
+
+  @ApiProperty({
     type: [String],
     required: false,
     description:

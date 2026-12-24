@@ -37,6 +37,13 @@ import {
   recordCountEntry,
   recordZeroEntries,
 } from './inventory-count-entry.js';
+import {
+  assertQueuedEntryIsCurrent,
+  claimEntry,
+  clampQueuedCountedAt,
+  isConcurrentReplay,
+  isReplayedEntry,
+} from './inventory-count-entry-replay.js';
 import { loadLineProgress } from './inventory-count-line-progress.js';
 import { assertEffectiveDateInRange } from './inventory-count-effective-date.js';
 import { resolveInventoryCountName } from './inventory-count-default-name.js';
@@ -262,27 +269,47 @@ export class InventoryCountService {
     assertStockQuantityWithinLimit(dto.quantity);
     const access = await this.access();
     const userId = await this.resolveUserId();
-    await this.prisma.$transaction(async (tx) => {
-      const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
-      const countedAt = parseAndAssertCountedAt(dto.countedAt, count.opened_at);
-      const line = await tx.inventoryCountLine.findFirst({
-        where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
-        select: { id: true },
+    const request = { lineId, dto };
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Before the status check: a resend is answered even after the count was completed.
+        if (await isReplayedEntry(tx, access, request)) return;
+        const count = await this.requireStatus(tx, access, id, [
+          OPEN,
+          COUNTING,
+        ]);
+        const countedAt = parseAndAssertCountedAt(
+          clampQueuedCountedAt(dto),
+          count.opened_at,
+        );
+        const line = await tx.inventoryCountLine.findFirst({
+          where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
+          select: { id: true, recount_requested: true, updatedAt: true },
+        });
+        if (!line) {
+          throw new NotFoundException(
+            `Inventory count line ${lineId} not found`,
+          );
+        }
+        await assertQueuedEntryIsCurrent(tx, access, line, {
+          queued: dto.queued,
+          countedAt,
+        });
+        await claimEntry(tx, access, request);
+        if (count.status === OPEN) {
+          await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);
+        }
+        await recordCountEntry(tx, access, {
+          lineId: line.id,
+          quantity: new Decimal(dto.quantity),
+          userId,
+          installationId: dto.installationId ?? null,
+          countedAt,
+        });
       });
-      if (!line) {
-        throw new NotFoundException(`Inventory count line ${lineId} not found`);
-      }
-      if (count.status === OPEN) {
-        await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);
-      }
-      await recordCountEntry(tx, access, {
-        lineId: line.id,
-        quantity: new Decimal(dto.quantity),
-        userId,
-        installationId: dto.installationId ?? null,
-        countedAt,
-      });
-    });
+    } catch (error) {
+      if (!isConcurrentReplay(error, dto)) throw error;
+    }
     return this.load(this.prisma, access, id);
   }
 

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, ListChecks, X, CheckCheck, ClipboardCheck, Download, Play, Plus, Printer, RotateCcw } from 'lucide-react'
+import { Ban, Check, ListChecks, X, CheckCheck, ClipboardCheck, Download, Play, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
@@ -235,4 +235,42 @@ export function createInventoryCountFinishAction(
     isEnabled: (count) => count.status === 'OPEN' || count.status === 'COUNTING',
     run: (_count, context) => context.requestFinish(),
   }
+}
+
+export type InventoryCountDiscardContext = {
+  discard: (entryId: string) => void
+}
+
+type UnsavedEntry = { id: string; sku: string; locationCode: string }
+
+/** Drops a quantity the server refused; it only exists on this device (AUT-3167). */
+export function createInventoryCountDiscardUnsavedAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<UnsavedEntry, InventoryCountDiscardContext> {
+  return {
+    id: ENTITY_ACTION_IDS.inventoryCountDiscardUnsaved,
+    kind: 'run',
+    label: t('inventoryCounts.queue.discard'),
+    icon: Trash2,
+    isAllowed: (access) => can(access, 'stock.count'),
+    isEnabled: () => true,
+    run: (entry, context) => context.discard(entry.id),
+  }
+}
+
+/** Palette entries of the refused quantities, one per entry, named "SKU @ bin". */
+export function createInventoryCountDiscardUnsavedPaletteActions(
+  t: TFunction<'inventory'>,
+  entries: readonly UnsavedEntry[],
+): EntityActionDefinition<{ id: string }, InventoryCountDiscardContext>[] {
+  const base = createInventoryCountDiscardUnsavedAction(t)
+  return entries.map((entry) => ({
+    id: `${base.id}.${entry.id}`,
+    kind: 'run',
+    label: `${base.label}: ${entry.sku} @ ${entry.locationCode}`,
+    icon: base.icon,
+    isAllowed: base.isAllowed,
+    isEnabled: () => true,
+    run: (_count, context) => context.discard(entry.id),
+  }))
 }

@@ -1,3 +1,4 @@
+import { AccountingWriteGuard } from '../permissions/accounting-write.guard.js';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
 import { ApiRootModule } from '../api-root.module.js';
@@ -54,18 +55,20 @@ const WRITES: Route[] = [
     path: '/api/invoices/i1/issue',
   },
   {
-    controller: InvoicesController,
-    handler: 'generatePdf',
-    method: 'POST',
-    path: '/api/invoices/i1/pdf',
-  },
-  {
     controller: SalesOrderController,
     handler: 'createInvoice',
     method: 'POST',
     path: '/api/sales-orders/o1/create-invoice',
   },
 ];
+
+/** AUT-3324: rendering the frozen PDF of an issued invoice changes nothing on it. */
+const PDF_GENERATION: Route = {
+  controller: InvoicesController,
+  handler: 'generatePdf',
+  method: 'POST',
+  path: '/api/invoices/i1/pdf',
+};
 
 const READS: Route[] = [
   {
@@ -102,18 +105,22 @@ function canActivate(role: string, route: Route): Promise<boolean> {
         .mockResolvedValue({ role, demo_access_expires_at: null }),
     },
   } as never);
+  return new PermissionGuard(resolver).canActivate(contextFor(role, route));
+}
+
+function contextFor(role: string, route: Route): ExecutionContext {
   const request = {
     user: { userId: 'uid-1', tenantId: 'tenant-1', role },
     method: route.method,
     path: route.path,
   };
-  const context = {
+  return {
+    getType: () => 'http',
     getClass: () => route.controller,
     getHandler: () =>
       (route.controller.prototype as Record<string, Handler>)[route.handler],
     switchToHttp: () => ({ getRequest: () => request }),
   } as unknown as ExecutionContext;
-  return new PermissionGuard(resolver).canActivate(context);
 }
 
 const label = (r: Route) => `${r.controller.name}.${r.handler}`;
@@ -151,10 +158,28 @@ describe('Sales invoicing permissions (AUT-1582)', () => {
     },
   );
 
+  it('lets ACCOUNTING generate a missing invoice PDF past the write guard (AUT-3324)', async () => {
+    expect(
+      new AccountingWriteGuard().canActivate(
+        contextFor('ACCOUNTING', PDF_GENERATION),
+      ),
+    ).toBe(true);
+    await expect(canActivate('ACCOUNTING', PDF_GENERATION)).resolves.toBe(true);
+  });
+
+  it('keeps TECH out of invoice PDF generation and download', async () => {
+    const download = READS.find((route) => route.handler === 'getPdf')!;
+    for (const route of [PDF_GENERATION, download]) {
+      await expect(canActivate('TECH', route)).rejects.toThrow(
+        ForbiddenException,
+      );
+    }
+  });
+
   it.each(['OWNER', 'ADMIN', 'SALES'])(
     'still allows %s on every write and read route',
     async (role) => {
-      for (const route of [...WRITES, ...READS]) {
+      for (const route of [...WRITES, PDF_GENERATION, ...READS]) {
         await expect(canActivate(role, route)).resolves.toBe(true);
       }
     },

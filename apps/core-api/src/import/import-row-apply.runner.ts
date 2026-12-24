@@ -40,6 +40,7 @@ import type {
 import {
   createApplyTotals,
   createResumedApplyTotals,
+  priceLossTotals,
 } from './import-totals.util.js';
 import type {
   ImportApplyBatchOptions,
@@ -82,6 +83,14 @@ function collectNoOpSpan(
   return rows.slice(startIndex, end);
 }
 
+/** Rows refused together with another one are done: the runner passes them like rows the preview refused. */
+function markRefused(rows: ImportApplyRow[], rowNos: readonly number[]): void {
+  const refused = new Set(rowNos);
+  for (const row of rows) {
+    if (refused.has(row.row_no)) row.action = ImportRowAction.ERROR;
+  }
+}
+
 /**
  * Applies a job one row at a time, each row in its own transaction. Row-level data problems
  * become ERROR rows; transaction contention and timeouts are retried or rethrown. A failure
@@ -108,10 +117,13 @@ export class RowByRowApplyRunner {
     const totals =
       options?.stopAfterBatch && storedTotals
         ? createResumedApplyTotals(rows.length, storedTotals)
-        : createApplyTotals(
-            Math.max(rows.length, storedTotals?.rows ?? 0),
-            storedTotals?.custom_field_counts,
-          );
+        : {
+            ...createApplyTotals(
+              Math.max(rows.length, storedTotals?.rows ?? 0),
+              storedTotals?.custom_field_counts,
+            ),
+            ...priceLossTotals(storedTotals),
+          };
     const plan = planImportApplyBatch(rows, options);
     const guardedWrite = Boolean(options?.stopAfterBatch);
 
@@ -297,7 +309,10 @@ export class RowByRowApplyRunner {
             row,
             totals,
             options,
-            prefetchedCommittedCreates,
+            {
+              prefetchedCommittedCreates,
+              onRowsRefused: (rowNos) => markRefused(batchRows, rowNos),
+            },
           );
           appliedInBatch += 1;
           index += 1;
@@ -466,14 +481,17 @@ export class RowByRowApplyRunner {
       if (!job) {
         return null;
       }
-      const { expectedRows, flaggedJumps } =
-        await readImportJobExpectedRowCount(tx, job.tenant_id, jobId);
+      const { expectedRows, carried } = await readImportJobExpectedRowCount(
+        tx,
+        job.tenant_id,
+        jobId,
+      );
       const tallied = await tallyImportApplyTotalsFromRows(
         tx,
         job.tenant_id,
         jobId,
         expectedRows || totals.rows,
-        flaggedJumps,
+        carried,
       );
       const persistedTotals: ImportJobTotals = totals.custom_field_counts
         ? { ...tallied, custom_field_counts: totals.custom_field_counts }
@@ -562,13 +580,17 @@ export class RowByRowApplyRunner {
     writeRow: ImportRowWriter,
     row: ImportApplyRow,
     totals: ImportJobTotals,
-    options?: ImportApplyBatchOptions,
-    prefetchedCommittedCreates?: Set<string>,
+    options: ImportApplyBatchOptions | undefined,
+    batch: Pick<
+      LegacyRowApplyContext,
+      'prefetchedCommittedCreates' | 'onRowsRefused'
+    >,
   ): Promise<void> {
     if (options?.useApplySequence) {
       const ctx: SequenceApplyRowContext = {
         logger: this.logger,
         prisma: this.prisma,
+        onRowsRefused: batch.onRowsRefused,
       };
       await applyOneWithSequence(
         ctx,
@@ -582,7 +604,7 @@ export class RowByRowApplyRunner {
       return;
     }
     await applyOneLegacy(
-      this.legacyRowContext(prefetchedCommittedCreates),
+      this.legacyRowContext(batch),
       input,
       entityType,
       writeRow,
@@ -593,12 +615,15 @@ export class RowByRowApplyRunner {
   }
 
   private legacyRowContext(
-    prefetchedCommittedCreates?: Set<string>,
+    batch: Pick<
+      LegacyRowApplyContext,
+      'prefetchedCommittedCreates' | 'onRowsRefused'
+    >,
   ): LegacyRowApplyContext {
     return {
       logger: this.logger,
       prisma: this.prisma,
-      prefetchedCommittedCreates,
+      ...batch,
       advanceWorkerCursor: (input, row, options) =>
         this.advanceWorkerCursor(input, row, options),
     };

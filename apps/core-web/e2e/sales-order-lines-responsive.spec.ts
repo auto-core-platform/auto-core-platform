@@ -6,6 +6,11 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 const VIEWPORTS = [
   { width: 768, height: 1024 },
   { width: 390, height: 844 },
@@ -54,7 +59,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
       await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
       await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
 
-      await expect(page.locator('#line-0-price')).toHaveValue('67')
+      await expect(page.locator('#line-0-price')).toHaveValue('67,00')
       // AUT-1636: description is the name only; the part number shows once, on its own line.
       await expect(page.locator('#line-0-description')).toHaveValue('Ölfilter Mahle Modell 7')
       await expect(page.getByTestId('sales-order-line-sku-0')).toHaveText('OF-1007-MAH')

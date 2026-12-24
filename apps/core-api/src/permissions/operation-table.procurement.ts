@@ -1,4 +1,5 @@
 import {
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
@@ -8,12 +9,14 @@ import {
 import type { OperationTable } from './operation-types.js';
 
 /**
- * Role decision (AUT-1521): ACCOUNTING reads purchase invoices and posts, cancels and pays them (clerk captures,
- * accounting checks, posts and pays). Create, update and delete stay with back office.
- * Role decision (AUT-1826): ACCOUNTING reads vendors (list, detail, payables, invoices, bank history, unbilled
- * receipts) and updates them (vendor.update: bank and tax data, but also contact data, payment terms, brands and
- * activate/deactivate). Create, duplicate check and delete stay with back office. ACCOUNTING holds no brand.read
- * (AUT-2138): the web loads no brands for it.
+ * Role decision (AUT-3257, replaces AUT-1521): ACCOUNTING captures, edits, copies, deletes drafts, attaches the
+ * document, posts, cancels and pays purchase invoices. SALES captures and posts but no longer pays or cancels
+ * payments, so a SALES member cannot take an invented bill to payment alone. ACCOUNTING can do so by product
+ * decision.
+ * Role decision (AUT-1826, extended by AUT-3257): ACCOUNTING reads vendors (list, detail, payables, invoices, bank
+ * history, unbilled receipts), creates them (with the duplicate check) and updates them (vendor.update: bank and tax
+ * data, but also contact data, payment terms, brands and activate/deactivate). Delete stays with back office.
+ * ACCOUNTING holds no brand.read (AUT-2138): the web loads no brands for it.
  * Role decision (AUT-1554): purchase order read (list, capped count, detail, items) stays with back office and
  * DEMO. ACCOUNTING holds none, so the web hides the menu entry, closes list and detail to the no-access state
  * and offers no order action. Giving ACCOUNTING read access (invoice matching) needs a change here first.
@@ -25,6 +28,18 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
   ),
   'PurchaseController.receiveItems': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseController.reverseReceipt': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseController.correctReceipt': op(
     'purchase.order.receive',
     BACK_OFFICE,
     'site',
@@ -117,7 +132,7 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ),
   'PurchaseInvoiceController.create': op(
     'purchase.invoice.create',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'PurchaseInvoiceController.findAll': op(
@@ -152,7 +167,7 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ),
   'PurchaseInvoiceController.update': op(
     'purchase.invoice.update',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['business_state'],
   ),
@@ -164,7 +179,7 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ),
   'PurchaseInvoiceController.uploadDocument': op(
     'purchase.invoice.update',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['business_state'],
   ),
@@ -185,36 +200,46 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['fiscal_lock', 'business_state'],
   ),
+  'PurchaseInvoiceController.counterEntry': op(
+    'purchase.invoice.post',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
   'PurchaseInvoiceController.copyAsDraft': op(
     'purchase.invoice.create',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'PurchaseInvoiceController.pay': op(
     'purchase.invoice.pay',
-    BACK_OFFICE_ACCOUNTING,
+    ADMINS_ACCOUNTING,
     'site',
     ['fiscal_lock', 'business_state'],
   ),
   'PurchaseInvoiceController.cancelPayment': op(
     'purchase.invoice.pay',
-    BACK_OFFICE_ACCOUNTING,
+    ADMINS_ACCOUNTING,
     'site',
     ['fiscal_lock', 'business_state'],
   ),
   'PurchaseInvoiceController.remove': op(
     'purchase.invoice.delete',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['business_state'],
   ),
   'PurchaseInvoiceController.removeLine': op(
     'purchase.invoice.update',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['business_state'],
   ),
-  'VendorController.create': op('vendor.create', BACK_OFFICE, 'tenant'),
+  'VendorController.create': op(
+    'vendor.create',
+    BACK_OFFICE_ACCOUNTING,
+    'tenant',
+  ),
   'VendorController.findAll': op(
     'vendor.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -225,7 +250,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
-  'VendorController.findDuplicates': op('vendor.create', BACK_OFFICE, 'tenant'),
+  'VendorController.findDuplicates': op(
+    'vendor.create',
+    BACK_OFFICE_ACCOUNTING,
+    'tenant',
+  ),
   'VendorController.findOne': op(
     'vendor.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

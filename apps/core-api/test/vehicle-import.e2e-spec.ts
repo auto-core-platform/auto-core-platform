@@ -1,0 +1,134 @@
+import { ImportEntityType, type Prisma } from '@prisma/client';
+import request from 'supertest';
+import { settleInlineImportWorkers } from '../src/import/import-dispatch.js';
+import {
+  createImportTestClient,
+  setupImportE2eSuite,
+} from './helpers/import-e2e-suite.js';
+
+describe('Vehicle import rows outside the value range (e2e, AUT-3479)', () => {
+  const suite = setupImportE2eSuite('vehicle-import-range');
+  const client = createImportTestClient(suite, {
+    entityType: ImportEntityType.VEHICLE,
+    sourceSystem: 'legacy-dms',
+    headers: ['external_id', 'make', 'model', 'year', 'plate', 'mileage'],
+    auditEntityTypes: ['Vehicle'],
+  });
+
+  const row = (no: number, mileage = String(no * 1000)) => ({
+    external_id: `V-${no}`,
+    make: 'VW',
+    model: 'Golf',
+    year: '2020',
+    plate: `W-TEST${no}`,
+    mileage,
+  });
+  const fourRows = [row(1), row(2), row(3), row(4)];
+  const dryRun = (rows: Record<string, string>[]) =>
+    client.dryRun(rows, { allow_missing_vin: true });
+
+  const vehicleCount = () =>
+    suite.prisma.vehicle.count({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+
+  /** A plan stored before the dry run checked the range, or a failing write. */
+  const patchPlannedRow = async (
+    jobId: string,
+    patch: Record<string, unknown>,
+  ) => {
+    const where = {
+      tenant_id: suite.tenant.tenantId,
+      import_job_id: jobId,
+      row_no: 3,
+    };
+    const planned = await suite.prisma.importJobRow.findFirstOrThrow({ where });
+    await suite.prisma.importJobRow.updateMany({
+      where,
+      data: {
+        normalized_json: {
+          ...(planned.normalized_json as Record<string, string>),
+          ...patch,
+        } as Prisma.InputJsonValue,
+      },
+    });
+  };
+
+  const post = (path: string, bearer = suite.token) =>
+    request(suite.app.getHttpServer())
+      .post(`/api/imports/${path}`)
+      .set('Authorization', `Bearer ${bearer}`);
+
+  it('reports an implausible mileage in the dry run and imports the other rows', async () => {
+    const job = await dryRun([row(1), row(2), row(3, '9999999999'), row(4)]);
+
+    expect(job.totals).toMatchObject({ create: 3, error: 1 });
+    const rows = await client.rowsOf(job.id);
+    expect(rows[2]).toMatchObject({
+      action: 'ERROR',
+      errors: [{ code: 'IMPORT_MILEAGE_INVALID', field: 'mileage' }],
+    });
+
+    await client.applyJob(job.id);
+    expect(await vehicleCount()).toBe(3);
+  });
+
+  it('fails only the row whose write is out of range', async () => {
+    const job = await dryRun(fourRows);
+    await patchPlannedRow(job.id, { mileage: 9999999999 });
+
+    const applied = await client.applyJob(job.id);
+
+    expect(applied.totals).toMatchObject({ create: 3, error: 1 });
+    const rows = await client.rowsOf(job.id);
+    expect(rows[2]).toMatchObject({
+      action: 'ERROR',
+      errors: [{ code: 'NUMERIC_VALUE_OUT_OF_RANGE' }],
+    });
+    expect(await vehicleCount()).toBe(3);
+  });
+
+  it('shows the written rows of an aborted import and undoes exactly those', async () => {
+    const job = await dryRun(fourRows);
+    await patchPlannedRow(job.id, { first_registration_date: 'not-a-date' });
+
+    await post(`${job.id}/apply`);
+    await settleInlineImportWorkers();
+
+    const stored = await suite.prisma.importJob.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, id: job.id },
+    });
+    expect(stored.status).toBe('FAILED');
+    const rows = await client.rowsOf(job.id);
+    expect(rows.map((entry) => entry.entity_id !== null)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+
+    const failed = await request(suite.app.getHttpServer())
+      .get(`/api/imports/${job.id}`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    expect(failed.body).toMatchObject({
+      written: { create: 2, update: 0 },
+      undoable: true,
+    });
+
+    await post(`${job.id}/undo/preview`, suite.otherToken).expect(404);
+    const preview = await post(`${job.id}/undo/preview`).expect(200);
+    expect(preview.body).toMatchObject({
+      status: 'ELIGIBLE',
+      canUndo: true,
+      counts: { total: 2, toDelete: 2, blocked: 0 },
+    });
+
+    await post(`${job.id}/undo`).send({ confirmedEntityIds: [] }).expect(200);
+    const undone = await suite.prisma.importJob.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, id: job.id },
+    });
+    expect(undone.status).toBe('UNDONE');
+    expect(await vehicleCount()).toBe(0);
+  });
+});

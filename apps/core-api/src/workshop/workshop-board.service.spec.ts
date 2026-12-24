@@ -10,7 +10,7 @@ const OPENING_HOURS = Array.from({ length: 7 }, (_, weekday) => ({
   close_time: '17:00',
 }));
 const SCHEDULE = {
-  assertBayFreeForOrder: jest.fn().mockResolvedValue(undefined),
+  assertBayFreeForOrder: jest.fn().mockResolvedValue({ nextBookedAt: null }),
 };
 const SETTINGS = {
   getSettingsForSite: jest.fn().mockResolvedValue({
@@ -63,6 +63,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     mechanic_id: null,
     bay_id: null,
     staging_location_id: null,
+    invoices: [],
     tasks: [],
     createdAt: new Date('2026-12-01T00:00:00.000Z'),
     updatedAt: new Date('2026-12-01T00:00:00.000Z'),
@@ -136,7 +137,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
-  it('returns completed, uninvoiced orders separately with tenant/site scope (AUT-1861)', async () => {
+  it('returns finished, not handed over orders separately with tenant/site scope (AUT-1861)', async () => {
     const done = new Date('2026-12-07T14:30:00.000Z');
     const findMany = jest
       .fn()
@@ -145,7 +146,10 @@ describe('WorkshopBoardService.getBoardActive', () => {
         {
           id: 'o9',
           order_number: 'WO-2026-0005',
+          status: 'COMPLETED',
+          invoices: [{ status: 'DRAFT' }],
           updatedAt: done,
+          pickup_promised_at: done,
           customer: null,
           vehicle: {
             id: 'v9',
@@ -173,16 +177,42 @@ describe('WorkshopBoardService.getBoardActive', () => {
           year: 2019,
           plate: 'MD-818UA',
         },
+        status: 'COMPLETED',
+        invoiceState: 'DRAFT',
         completedAt: done,
+        pickupPromisedAt: done,
       },
     ]);
     const where = findMany.mock.calls[1][0].where;
     expect(where).toMatchObject({
       tenant_id: 'tenant-1',
       site_id: 'site-1',
-      status: 'COMPLETED',
+      vehicle_handed_over_at: null,
     });
-    expect(where.invoices).toEqual({ none: { status: { not: 'CANCELLED' } } });
+    // AUT-3738: the invoice does not decide whether the car is still here.
+    expect(where.invoices).toBeUndefined();
+    // AUT-4049: without the credit mark a credited invoice would still read as open.
+    expect(findMany.mock.calls[1][0].select.invoices.select).toEqual({
+      status: true,
+      fully_credited_at: true,
+    });
+  });
+
+  it('returns the promised pickup of an open order, null when none was promised (AUT-3739)', async () => {
+    const promised = new Date('2026-12-07T15:00:00.000Z');
+    const { service } = build(
+      jest.fn().mockResolvedValue([
+        { ...baseOrder, pickup_promised_at: promised },
+        { ...baseOrder, id: 'o2', pickup_promised_at: null },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data.map((o) => o.pickupPromisedAt)).toEqual([
+      promised,
+      null,
+    ]);
   });
 
   it('returns an empty completed list when nothing is waiting for pickup', async () => {
@@ -387,7 +417,8 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
     const where = findMany.mock.calls[0][0].where;
     expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
     expect(where.OR).toHaveLength(2);
-    // INVOICED, or COMPLETED with a live (non-cancelled) invoice, e.g. a DRAFT: never the pickup-section set.
+    // INVOICED, or COMPLETED with a live (non-cancelled) invoice, minus the pickup-section set.
+    expect(where.OR[1].NOT).toMatchObject({ vehicle_handed_over_at: null });
     expect(where.OR[1].OR).toEqual([
       { status: 'INVOICED' },
       {
@@ -618,6 +649,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
             mechanic_id: 'm1',
             bay_id: null,
             staging_location_id: null,
+            invoices: [],
             scheduled_start_at: null,
             scheduled_end_at: null,
             tasks: [
@@ -749,6 +781,7 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
     mechanic_id: 'm1',
     bay_id: null,
     staging_location_id: null,
+    invoices: [],
     scheduled_start_at: over.start ? new Date(over.start) : null,
     scheduled_end_at: over.end ? new Date(over.end) : null,
     tasks: [
@@ -1064,6 +1097,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
             mechanic_id: null,
             bay_id: null,
             staging_location_id: stagingLocationId,
+            invoices: [],
             scheduled_start_at: null,
             scheduled_end_at: null,
             tasks: [
@@ -1168,6 +1202,7 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
           mechanic_id: null,
           bay_id: BAY_ID,
           staging_location_id: null,
+          invoices: [],
           updatedAt: new Date(),
         }),
       },
@@ -1198,10 +1233,13 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
   });
 
   it('runs the shared bay check inside the transaction and then saves', async () => {
-    const assertBayFree = jest.fn().mockResolvedValue(undefined);
+    const nextBookedAt = new Date('2026-08-21T12:00:00.000Z');
+    const assertBayFree = jest.fn().mockResolvedValue({ nextBookedAt });
     const { service, updateMany, tx } = build(null, assertBayFree);
 
-    await service.assignBoard({ orderId: ORDER_ID, bayId: BAY_ID });
+    await expect(
+      service.assignBoard({ orderId: ORDER_ID, bayId: BAY_ID }),
+    ).resolves.toMatchObject({ bayNextBookedAt: nextBookedAt });
 
     expect(assertBayFree).toHaveBeenCalledWith({
       tx,

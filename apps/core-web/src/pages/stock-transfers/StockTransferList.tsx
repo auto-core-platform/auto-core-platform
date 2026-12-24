@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
 import { useAccess } from '@/access/use-access'
+import { DASHBOARD_WIDGET_SOURCE_STOCK_TRANSFERS } from '@/features/dashboard-widgets/sources'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
@@ -15,7 +16,7 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { receiptProgress, TransferStatusBadge } from './stock-transfer-progress'
+import { receiptProgress, RECEIPT_PROGRESS_LABEL_KEYS, TransferStatusBadge } from './stock-transfer-progress'
 import { hasQtyDeviation } from './stock-transfer-detail-logic'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
@@ -59,6 +60,14 @@ function TransferNumberCell({
       ) : null}
     </div>
   )
+}
+
+/**
+ * Stable renderer: DataTable mounts `cell` as a component, so an inline function in `columns` remounts the cell whenever
+ * `t` changes. That happens each time a lazy locale bundle arrives after the page load, and closed an open parts popover.
+ */
+function LinesCell({ row }: { row: { original: StockTransfer } }) {
+  return isDataTablePendingRow(row.original) ? null : <StockTransferLinesSummary lines={row.original.lines} />
 }
 
 export default function StockTransferList() {
@@ -131,7 +140,7 @@ export default function StockTransferList() {
         enableSorting: false,
         cell: ({ row }) => {
           const progress = receiptProgress(row.original)
-          return progress ? t(`stockTransfers.progress.${progress === 'PARTIAL' ? 'partial' : 'difference'}`) : ''
+          return progress ? t(RECEIPT_PROGRESS_LABEL_KEYS[progress]) : ''
         },
         meta: {
           defaultHidden: true,
@@ -140,6 +149,7 @@ export default function StockTransferList() {
             type: 'faceted' as const,
             title: t('stockTransfers.list.columns.receiptProgress'),
             options: [
+              { value: 'CLARIFICATION', label: t('stockTransfers.progress.clarification') },
               { value: 'PARTIAL', label: t('stockTransfers.progress.partial') },
               { value: 'DIFFERENCE', label: t('stockTransfers.progress.difference') },
             ],
@@ -174,8 +184,7 @@ export default function StockTransferList() {
         header: t('stockTransfers.list.columns.lines'),
         enableSorting: false,
         meta: { mobile: 'details' as const },
-        cell: ({ row }) =>
-          isDataTablePendingRow(row.original) ? null : <StockTransferLinesSummary lines={row.original.lines} />,
+        cell: LinesCell,
       },
     ],
     [pending.dismiss, pending.edit, t],
@@ -200,6 +209,7 @@ export default function StockTransferList() {
       <DataTable
         columns={columns}
         data={pending.rows}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_STOCK_TRANSFERS}
         saveViewTitle={t('stockTransfers.list.saveViewTitle')}
         pageCount={1}
         pageSizeOptions={[]}

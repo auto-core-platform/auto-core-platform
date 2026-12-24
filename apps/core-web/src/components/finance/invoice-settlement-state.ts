@@ -3,7 +3,8 @@ import type { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 type SettlementData = NonNullable<ReturnType<typeof useInvoiceSettlement>['data']>
 export type SettlementPayment = SettlementData['payment']
 
-const OPEN_PAYMENT_STATES = ['PENDING', 'UNKNOWN', 'SETTLED', 'SETTLED_EXTERNAL']
+const UNSIGNED_PAYMENT_STATES = ['PENDING', 'UNKNOWN']
+const SETTLED_PAYMENT_STATES = ['SETTLED', 'SETTLED_EXTERNAL']
 const OPEN_RECEIPT_STATES = ['PENDING', 'UNKNOWN']
 const CANCELLATION_BLOCKING_STATES = ['PENDING', 'UNKNOWN', 'SIGNED']
 
@@ -22,8 +23,15 @@ export function settlementState(
   const signedNormal = receipts.find((receipt) => receipt.receiptType === 'NORMAL' && receipt.state === 'SIGNED')
   const hasOpenReceipt = receipts.some((receipt) => OPEN_RECEIPT_STATES.includes(receipt.state))
 
-  const canRecord = !payment || payment.status === 'REJECTED' || !OPEN_PAYMENT_STATES.includes(payment.status)
-  const nothingOutstanding = outstanding !== undefined && Number(outstanding) <= 0
+  const unsigned = Boolean(payment && UNSIGNED_PAYMENT_STATES.includes(payment.status))
+  // Split payments: with a known open amount a settled payment does not stop the next one.
+  // An open Storno blocks the next payment too.
+  const canRecord =
+    !unsigned &&
+    !hasOpenReceipt &&
+    (outstanding === undefined
+      ? !payment || !SETTLED_PAYMENT_STATES.includes(payment.status)
+      : Number(outstanding) > 0)
   const cancellationInFlight = receipts.some(
     (receipt) => receipt.receiptType === 'CANCELLATION' && CANCELLATION_BLOCKING_STATES.includes(receipt.state),
   )
@@ -31,9 +39,12 @@ export function settlementState(
   return {
     hasOpenReceipt,
     signedNormal,
-    showRecord: isSettleableStatus(invoiceStatus) && canRecord && !nothingOutstanding,
+    showRecord: isSettleableStatus(invoiceStatus) && canRecord,
     showReconcile: Boolean(payment && hasOpenReceipt),
-    showCancel: invoiceStatus === 'PAID' && Boolean(signedNormal) && !cancellationInFlight,
+    showCancel:
+      (invoiceStatus === 'PAID' || isSettleableStatus(invoiceStatus)) &&
+      Boolean(signedNormal) &&
+      !cancellationInFlight,
   }
 }
 

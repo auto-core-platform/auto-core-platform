@@ -11,6 +11,8 @@ import { InstallAppButton } from '@/components/pwa/InstallAppButton'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { Toaster } from '@/components/ui/sonner'
 import { ActiveSiteOutlet } from './ActiveSiteGate'
+import { RealtimeDashboardSyncProvider } from '@/features/realtime/RealtimeDashboardSyncProvider'
+import { MechanicArrivalNotices } from '@/features/mechanic-notices/MechanicArrivalNotices'
 import { useFocusRescue } from '@/lib/focus-rescue'
 
 const LEGACY_MECHANIC_ID_KEY = 'acp:mechanic-id'
@@ -22,7 +24,16 @@ export type MechanicShellProps = {
   children?: React.ReactNode
 }
 
-export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: MechanicShellProps) {
+/** The same live connection as the office shell (AUT-3186); the server sends a mechanic events of own work only. */
+export function MechanicShell(props: MechanicShellProps) {
+  return (
+    <RealtimeDashboardSyncProvider>
+      <MechanicShellFrame {...props} />
+    </RealtimeDashboardSyncProvider>
+  )
+}
+
+function MechanicShellFrame({ activeTenant, userEmail, onSignOut, children }: MechanicShellProps) {
   const { t } = useTranslation('common')
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
   useFocusRescue()
@@ -62,12 +73,15 @@ export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: 
       </header>
       <main id="main-content" tabIndex={-1} className="pb-[var(--phone-nav-h)] focus:outline-none">
         <GlobalErrorBoundary>
-          <ActiveSiteOutlet>{children}</ActiveSiteOutlet>
+          <ActiveSiteOutlet>
+            <MechanicArrivalNotices />
+            {children}
+          </ActiveSiteOutlet>
         </GlobalErrorBoundary>
       </main>
       <GlobalSearchHost open={searchOpen} onOpenChange={setSearchOpen} />
       <TyreLabelScanHost />
-      <MechanicPhoneNav onOpenSearch={() => setSearchOpen(true)} />
+      <MechanicPhoneNav onOpenSearch={() => setSearchOpen(true)} onSignOut={onSignOut} />
       <IosInstallHint />
       <Toaster />
     </div>

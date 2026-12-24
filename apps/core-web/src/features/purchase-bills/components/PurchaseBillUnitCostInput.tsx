@@ -1,0 +1,38 @@
+import { useTranslation } from 'react-i18next'
+import { Input } from '@/components/ui/input'
+import { isUnitCostRequired, isUnreadableAmount, unitCostInputValue, unitCostUpdates } from '../bill-utils'
+import { hasMinusSign } from '../bill-line-signs'
+import type { BillLine } from '../types'
+import { PurchaseBillAmountError } from './PurchaseBillAmountError'
+import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
+
+/** Unit cost of a bill line, typed like on the paper bill ("2.500" is 2500). */
+export function PurchaseBillUnitCostInput({
+  line,
+  onChange,
+}: {
+  line: BillLine
+  onChange: (updates: Partial<BillLine>) => void
+}) {
+  const { t } = useTranslation('finance')
+  const unreadable = isUnreadableAmount(line.unitCostText)
+  const required = isUnitCostRequired(line)
+  const errorId = `unit-cost-error-${line.tempId}`
+
+  return (
+    <>
+      <Input
+        type="text"
+        inputMode="decimal"
+        value={unitCostInputValue(line)}
+        required={required}
+        aria-invalid={unreadable || (required && !(line.unitCost > 0))}
+        aria-describedby={unreadable ? errorId : undefined}
+        aria-label={t('columns.unitCost')}
+        className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
+        onChange={(event) => onChange(unitCostUpdates(event.target.value))}
+      />
+      {unreadable ? <PurchaseBillAmountError id={errorId} minus={hasMinusSign(line.unitCostText)} /> : <PurchaseBillPriceDeviation line={line} />}
+    </>
+  )
+}

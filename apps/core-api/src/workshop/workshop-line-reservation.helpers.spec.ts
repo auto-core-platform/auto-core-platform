@@ -97,7 +97,7 @@ describe('workshop line reservations (AUT-2038)', () => {
       );
 
       expect(atp.reserveOnHand).toHaveBeenCalledWith(
-        { stockId: 'stock-a', quantity: dec(4) },
+        { stockId: 'stock-a', quantity: dec(4), siteId: 's-1' },
         tx,
       );
       expect(tx.partsReservation.create).toHaveBeenCalledWith({
@@ -128,7 +128,7 @@ describe('workshop line reservations (AUT-2038)', () => {
       );
 
       expect(atp.reserveOnHand).toHaveBeenCalledWith(
-        { stockId: 'stock-a', quantity: dec(3) },
+        { stockId: 'stock-a', quantity: dec(3), siteId: 's-1' },
         tx,
       );
       expect(tx.partsReservation.create).toHaveBeenCalledTimes(1);
@@ -196,7 +196,7 @@ describe('workshop line reservations (AUT-2038)', () => {
       });
 
       expect(atp.reserveOnHand).toHaveBeenCalledWith(
-        { stockId: 'stock-a', quantity: dec(2) },
+        { stockId: 'stock-a', quantity: dec(2), siteId: 's-1' },
         tx,
       );
     });
@@ -212,7 +212,7 @@ describe('workshop line reservations (AUT-2038)', () => {
       });
 
       expect(atp.reserveOnHand).toHaveBeenCalledWith(
-        { stockId: 'stock-a', quantity: dec(1) },
+        { stockId: 'stock-a', quantity: dec(1), siteId: 's-1' },
         tx,
       );
       expect(tx.partsReservation.updateMany).not.toHaveBeenCalled();
@@ -264,7 +264,12 @@ describe('workshop line reservations (AUT-2038)', () => {
 
     it('never shrinks below the quantity that is already staged', async () => {
       const tx = buildTx({
-        reservations: [openReservation({ quantity_received: dec(3) })],
+        reservations: [
+          openReservation({
+            quantity_received: dec(3),
+            quantity_staged: dec(3),
+          }),
+        ],
       });
 
       await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
@@ -337,7 +342,7 @@ describe('workshop line reservations (AUT-2038)', () => {
         });
 
         expect(atp.reserveOnHand).toHaveBeenCalledWith(
-          { stockId: 'stock-a', quantity: dec(1) },
+          { stockId: 'stock-a', quantity: dec(1), siteId: 's-1' },
           tx,
         );
       });
@@ -362,7 +367,7 @@ describe('workshop line reservations (AUT-2038)', () => {
         });
 
         expect(atp.reserveOnHand).toHaveBeenCalledWith(
-          { stockId: 'stock-a', quantity: dec(expected) },
+          { stockId: 'stock-a', quantity: dec(expected), siteId: 's-1' },
           tx,
         );
       },

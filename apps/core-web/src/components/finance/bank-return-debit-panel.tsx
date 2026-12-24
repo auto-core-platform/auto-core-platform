@@ -21,7 +21,7 @@ export function ReturnDebitBadge() {
   )
 }
 
-function SuggestionList({ state }: { state: BankReturnDebitState }) {
+function SuggestionList({ state, currency }: { state: BankReturnDebitState; currency: string }) {
   const { t } = useTranslation('finance')
   return (
     <ul className="space-y-2" role="listbox" aria-label={t('bankReconciliation.returnDebit.heading')}>
@@ -43,7 +43,7 @@ function SuggestionList({ state }: { state: BankReturnDebitState }) {
             >
               <span className="flex items-baseline justify-between gap-2">
                 <span className="truncate font-medium">{item.remitterName ?? formatDate(item.bookingDate)}</span>
-                <span className="shrink-0 tabular-nums">{formatCurrency(Number(item.amount))}</span>
+                <span className="shrink-0 tabular-nums">{formatCurrency(Number(item.amount), currency)}</span>
               </span>
               <span className="mt-1 block text-xs text-muted-foreground">
                 {formatDate(item.bookingDate)} ·{' '}
@@ -66,7 +66,7 @@ function SuggestionList({ state }: { state: BankReturnDebitState }) {
   )
 }
 
-function SuggestionBody({ state }: { state: BankReturnDebitState }) {
+function SuggestionBody({ state, currency }: { state: BankReturnDebitState; currency: string }) {
   const { t } = useTranslation(['finance', 'common'])
   if (state.isLoading) return <Skeleton className="h-16 w-full" aria-busy="true" />
   if (state.isError) {
@@ -82,7 +82,7 @@ function SuggestionBody({ state }: { state: BankReturnDebitState }) {
   if (state.suggestions.length === 0) {
     return <p className="text-sm text-muted-foreground">{t('finance:bankReconciliation.returnDebit.noMatch')}</p>
   }
-  return <SuggestionList state={state} />
+  return <SuggestionList state={state} currency={currency} />
 }
 
 function ReturnDebitActions({
@@ -101,7 +101,7 @@ function ReturnDebitActions({
     ? null
     : t(noPayment ? 'bankReconciliation.returnDebit.noPayment' : 'bankReconciliation.returnDebit.pickPayment')
   return (
-    <div className="flex flex-col items-end gap-1 border-t border-border pt-4">
+    <div className="flex flex-col items-end gap-1 border-t border-border pt-4 lg:sticky lg:bottom-0 lg:mt-auto lg:bg-card lg:pb-4">
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="outline"
@@ -140,23 +140,26 @@ function ReturnDebitActions({
 /** Detail panel of an open return debit: the original payment is suggested, one click settles both. */
 export function BankReturnDebitPanel({
   state,
+  currency,
   canManage,
   isIgnoring,
   onIgnore,
 }: {
   state: BankReturnDebitState
+  /** The original payment always has the currency of the return debit. */
+  currency: string
   canManage: boolean
   isIgnoring: boolean
   onIgnore: () => void
 }) {
   const { t } = useTranslation('finance')
   return (
-    <section className="space-y-3" data-testid="bank-return-panel">
+    <section className="space-y-3 lg:flex lg:grow lg:flex-col lg:gap-3 lg:space-y-0" data-testid="bank-return-panel">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-medium">{t('bankReconciliation.returnDebit.heading')}</h3>
         <InfoHint label={t('bankReconciliation.returnDebit.heading')}>{t('bankReconciliation.returnDebit.infoText')}</InfoHint>
       </div>
-      <SuggestionBody state={state} />
+      <SuggestionBody state={state} currency={currency} />
       {canManage ? <ReturnDebitActions state={state} isIgnoring={isIgnoring} onIgnore={onIgnore} /> : null}
     </section>
   )

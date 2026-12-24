@@ -1,7 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as mechanicApi from '@/api/mechanic'
 import { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS, useDiagnosticsAutosave } from './useDiagnosticsAutosave'
+import { NOTES_SAVE_RETRY_MS } from './useNotesAutoFlush'
 
 vi.mock('@/api/mechanic')
 
@@ -177,5 +179,150 @@ describe('useDiagnosticsAutosave', () => {
     })
 
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+})
+
+describe('useDiagnosticsAutosave: open notes are not lost (AUT-3187)', () => {
+  const mutateAsync = vi.fn()
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mutateAsync.mockReset().mockResolvedValue({ taskId: TASK_ID })
+    asMock(mechanicApi.useSaveDiagnostics).mockReturnValue({ mutateAsync })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const render = () => renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: '' }))
+  const saved = (mechanicNotes: string) => ({ taskId: TASK_ID, payload: { mechanicNotes } })
+  const elapse = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+  const offline = () => Object.assign(new Error('offline'), { name: 'ClientValidationError' })
+
+  it('flush saves text typed just before, without waiting for the debounce', async () => {
+    const { result } = render()
+    act(() => result.current.handleNotesChange('Brake line rusty'))
+
+    let ok = false
+    await act(async () => {
+      ok = await result.current.flushPendingNotes()
+    })
+
+    expect(ok).toBe(true)
+    expect(mutateAsync).toHaveBeenCalledExactlyOnceWith(saved('Brake line rusty'))
+    expect(result.current.saveState).toBe('saved')
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('never wipes the server notes when the effects run twice on mount', async () => {
+    renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: 'On the server' }), {
+      wrapper: StrictMode,
+    })
+
+    await elapse(NOTES_SAVE_RETRY_MS)
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('flush without a change sends nothing', async () => {
+    const { result } = render()
+
+    await act(async () => {
+      expect(await result.current.flushPendingNotes()).toBe(true)
+    })
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(result.current.saveState).toBe('idle')
+  })
+
+  it('flush reports a failure and keeps the text', async () => {
+    mutateAsync.mockRejectedValue(offline())
+    const { result } = render()
+    act(() => result.current.handleNotesChange('Keep me'))
+
+    await act(async () => {
+      expect(await result.current.flushPendingNotes()).toBe(false)
+    })
+
+    expect(result.current.notesValue).toBe('Keep me')
+    expect(result.current.saveState).toBe('error')
+  })
+
+  it('a newer text is only sent after the running save has answered', async () => {
+    let finishFirst: () => void = () => undefined
+    mutateAsync.mockImplementationOnce(() => new Promise<void>((resolve) => (finishFirst = resolve)))
+    const { result } = render()
+    act(() => result.current.handleNotesChange('A'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    act(() => result.current.handleNotesChange('AB'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(result.current.saveState).toBe('saving')
+
+    await act(async () => finishFirst())
+
+    expect(mutateAsync).toHaveBeenLastCalledWith(saved('AB'))
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  it('retries by itself after a lost connection, although no online event fires', async () => {
+    mutateAsync.mockRejectedValueOnce(offline())
+    const { result } = render()
+    act(() => result.current.handleNotesChange('Retry me'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    expect(result.current.saveState).toBe('error')
+
+    await elapse(NOTES_SAVE_RETRY_MS)
+
+    expect(mutateAsync).toHaveBeenCalledTimes(2)
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  it('retries at once when the browser comes back online', async () => {
+    mutateAsync.mockRejectedValueOnce(offline())
+    const { result } = render()
+    act(() => result.current.handleNotesChange('Back online'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+
+    await act(async () => void window.dispatchEvent(new Event('online')))
+
+    expect(mutateAsync).toHaveBeenCalledTimes(2)
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  it('does not repeat a save the server refused', async () => {
+    mutateAsync.mockRejectedValue({ response: { status: 403 } })
+    const { result } = render()
+    act(() => result.current.handleNotesChange('Refused'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+
+    await elapse(NOTES_SAVE_RETRY_MS * 3)
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(result.current.saveState).toBe('error')
+  })
+
+  it.each([
+    ['leaving the route', (unmount: () => void) => unmount()],
+    ['closing the tab', () => window.dispatchEvent(new Event('pagehide'))],
+    [
+      'sending the app to the background',
+      () => {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+        document.dispatchEvent(new Event('visibilitychange'))
+      },
+    ],
+  ])('saves at once when %s', async (_name, leave) => {
+    const { result, unmount } = render()
+    act(() => result.current.handleNotesChange('Leaving'))
+
+    await act(async () => void leave(unmount))
+
+    expect(mutateAsync).toHaveBeenCalledExactlyOnceWith(saved('Leaving'))
   })
 })

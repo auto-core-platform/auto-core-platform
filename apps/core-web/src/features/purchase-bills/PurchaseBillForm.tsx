@@ -7,6 +7,7 @@ import { PurchaseBillLegalEntityAssign, PurchaseBillLegalEntityField } from './c
 import { PurchaseBillLineItemEditor } from './components/PurchaseBillLineItemEditor'
 import { PurchaseBillPageHeader } from './components/PurchaseBillPageHeader'
 import { PurchaseBillReceiptPicker } from './components/PurchaseBillReceiptPicker'
+import { PurchaseBillSimilarDialog } from './components/PurchaseBillSimilar'
 import { usePurchaseBillForm } from './hooks/usePurchaseBillForm'
 import type { PurchaseBillFormProps } from './hooks/usePurchaseBillForm'
 
@@ -17,6 +18,7 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
   return (
     <div className="space-y-6">
       <PurchaseBillPageHeader form={form} />
+      <PurchaseBillSimilarDialog match={form.similarBill.match} onAnswer={form.similarBill.answer} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="bg-card rounded-lg border p-6 space-y-6">
           <PurchaseBillHeaderFields form={form} />

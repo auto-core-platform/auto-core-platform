@@ -1,11 +1,20 @@
 # Build from the repository root:
 #   docker build -f apps/core-api/Dockerfile -t core-api .
 #   docker build -f apps/core-api/Dockerfile --target worker -t core-api-pdf-worker .
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS builder
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 WORKDIR /usr/src/app
+
+# Pinned Typst binary (SHA-256 verified) and its sandbox launcher for the worker (ADR-0055).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+COPY apps/core-api/scripts/install-typst.mjs /tmp/typst/scripts/
+COPY apps/core-api/native /tmp/typst/native
+COPY apps/core-api/src/pdf-typst/assets/typst-pin.json /tmp/typst/src/pdf-typst/assets/
+RUN node /tmp/typst/scripts/install-typst.mjs --home /opt/typst
 
 COPY package.json package-lock.json ./
 COPY apps/core-api/package.json ./apps/core-api/
@@ -24,7 +33,7 @@ RUN npm run build
 RUN test -d dist/locales
 RUN test -f dist/locales/de/seedMaster.json
 
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS prod-deps
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS prod-deps
 
 WORKDIR /usr/src/app
 
@@ -40,7 +49,7 @@ RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --omit=dev --workspace=core-api --
 
 # Slimmer Chromium-only worker image (AUT-1038): starts from the same pinned Node image as the API
 # instead of the multi-browser Playwright image (which bundles Firefox, WebKit, and full Chromium).
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS worker
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS worker
 
 COPY .nvmrc /usr/local/etc/nvmrc
 COPY apps/core-api/scripts/verify-pdf-worker-node.sh /usr/local/bin/verify-pdf-worker-node.sh
@@ -53,7 +62,9 @@ ENV NODE_ENV=production
 ENV ACP_WORKER_MODE=pdf
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV TYPST_HOME=/opt/typst
 
+COPY --from=builder /opt/typst /opt/typst
 COPY --from=prod-deps /usr/src/app ./
 
 RUN ./node_modules/.bin/playwright install-deps chromium \
@@ -78,7 +89,7 @@ EXPOSE 3000
 
 CMD ["node", "dist/main.js"]
 
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS api
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS api
 
 WORKDIR /usr/src/app
 

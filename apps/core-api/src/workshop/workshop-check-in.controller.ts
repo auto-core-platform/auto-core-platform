@@ -2,6 +2,7 @@ import {
   UseGuards,
   Body,
   Controller,
+  Delete,
   Get,
   Req,
   HttpCode,
@@ -10,6 +11,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseInterceptors,
@@ -37,6 +39,7 @@ import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import { WorkshopCheckInMediaService } from './workshop-check-in-media.service.js';
 import {
   UploadWorkshopCheckInMediaBodyDto,
+  WorkshopCheckInMediaDeleteResponseDto,
   WorkshopCheckInMediaItemDto,
   WorkshopCheckInMediaListDto,
 } from './dto/workshop-check-in-media.dto.js';
@@ -149,6 +152,16 @@ export class WorkshopCheckInController {
     });
     res.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
     return result.item;
+  }
+
+  @Delete('media/:mediaId')
+  @ApiOkResponse({ type: WorkshopCheckInMediaDeleteResponseDto })
+  deleteMedia(
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('mediaId', ResourceIdPipe) mediaId: string,
+    @Query('expected_revision', ParseIntPipe) expectedRevision: number,
+  ): Promise<WorkshopCheckInMediaDeleteResponseDto> {
+    return this.checkInMedia.remove(orderId, mediaId, expectedRevision);
   }
 
   @Post('complete')

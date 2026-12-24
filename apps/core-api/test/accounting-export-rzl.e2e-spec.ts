@@ -1,6 +1,7 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -22,6 +23,7 @@ import {
 } from './accounting-export-test-utils.js';
 import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { backdateIssuedInvoice } from './invoice-date-test-utils.js';
 
 describe('RZL accounting export (e2e)', () => {
   let app: INestApplication;
@@ -252,7 +254,6 @@ describe('RZL accounting export (e2e)', () => {
     await tenantPrisma.invoice.updateMany({
       where: { id: invoiceRes.body.id },
       data: {
-        date: new Date(`${invoiceDate}T12:00:00.000Z`),
         site_id: atSiteId,
         legal_entity_id: atEntityId,
       },
@@ -267,6 +268,7 @@ describe('RZL accounting export (e2e)', () => {
         `AT invoice finalize failed (${finalized.status}): ${JSON.stringify(finalized.body)}`,
       );
     }
+    await backdateIssuedInvoice(tenantPrisma, invoiceRes.body.id, invoiceDate);
     return finalized.body;
   }
 
@@ -588,6 +590,96 @@ describe('RZL accounting export (e2e)', () => {
       acknowledgeOverlap: true,
     }).expect(201);
     expect(generated.body.leftOutCount).toBe(1);
+
+    await tenantPrisma.legalEntityAccountingProfile.update({
+      where: profileWhere(),
+      data: { is_enabled: false },
+    });
+  });
+
+  it('RZ-03d: books a positive and a negative rounding on the rounding account saved in the profile (AUT-2898)', async () => {
+    process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
+    await openFinancePeriod();
+    await tenantPrisma.legalEntityAccountingProfile.update({
+      where: profileWhere(),
+      data: {
+        is_enabled: true,
+        serializer_params: {
+          rzl: {
+            firmNumber: 'FN-AT-1',
+            costCenterLength: null,
+            steuercodes: { vat20: '20', vat13: '13', vat10: '10' },
+          },
+        },
+      },
+    });
+    const september = (day: number) =>
+      new Date(Date.UTC(2028, 8, day)).toISOString().slice(0, 10);
+    // Gross-entered workshop prices freeze a rounding amount; set it on the issued rows.
+    for (const [day, rounding, payable] of [
+      [12, '0.01', '120.01'],
+      [13, '-0.01', '119.99'],
+    ] as const) {
+      const { id } = await finalizeAtInvoice(1, 100, september(day));
+      const invoice = await tenantPrisma.invoice.findFirstOrThrow({
+        where: { id },
+      });
+      await tenantPrisma.invoice.update({
+        where: { id },
+        data: {
+          snapshot: {
+            ...(invoice.snapshot as Prisma.InputJsonObject),
+            rounding_amount: rounding,
+            total_gross: payable,
+          },
+        },
+      });
+    }
+    await closeFinancePeriod(prisma, tenant.tenantId, september(30));
+
+    const blocked = await previewRzlExport(september(1), september(30)).expect(
+      200,
+    );
+    expect(
+      blocked.body.blockers.map((entry: { code: string }) => entry.code),
+    ).toEqual(['ROUNDING_ACCOUNT_MISSING', 'ROUNDING_ACCOUNT_MISSING']);
+
+    const current = await request(app.getHttpServer())
+      .get(`/api/legal-entities/${atEntityId}/accounting-profile`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/api/legal-entities/${atEntityId}/accounting-profile`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expectedVersion: current.body.version,
+        serializerParams: {
+          roundingAccount: '4900',
+          roundingSteuercode: '0',
+        },
+      })
+      .expect(200);
+
+    const preview = await previewRzlExport(september(1), september(30)).expect(
+      200,
+    );
+    expect(preview.body.blockers).toEqual([]);
+    const generated = await generateRzlExport({
+      legalEntityId: atEntityId,
+      dateFrom: september(1),
+      dateTo: september(30),
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `rzl-rounding-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+
+    const csv = ((await downloadRun(generated.body.id)).body as Buffer).toString(
+      'latin1',
+    );
+    expect(csv).toContain('S;120,00;"2000";"8400";20;');
+    expect(csv).toContain('S;0,01;"2000";"4900";0;');
+    expect(csv).toContain('H;0,01;"2000";"4900";0;');
 
     await tenantPrisma.legalEntityAccountingProfile.update({
       where: profileWhere(),

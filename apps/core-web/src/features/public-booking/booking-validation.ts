@@ -16,22 +16,28 @@ export const EMPTY_CONTACT: ContactValues = {
   message: '',
 }
 
-export type ValidationKey = 'type' | 'slot' | 'name' | 'email' | 'plate' | 'code'
+/** The fields checked in the browser. */
+export type ValidatedField = 'type' | 'slot' | 'name' | 'email' | 'plate' | 'phone' | 'code'
+
+/** Every input that can carry an inline error; the last two only ever come from the API. */
+export type BookingField = ValidatedField | 'vehicleLabel' | 'message'
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** First missing or malformed field of the booking form, or null when it can be submitted. */
-export function firstFormIssue(
-  typeId: string | null,
-  slotStart: string | null,
-  contact: ContactValues,
-): ValidationKey | null {
-  if (!typeId) return 'type'
-  if (!slotStart) return 'slot'
-  if (!contact.name.trim()) return 'name'
-  if (!EMAIL_SHAPE.test(contact.email.trim())) return 'email'
-  if (!contact.plate.trim()) return 'plate'
-  return null
+/** Mirrors the API rule (`common/decorators/phone-number.decorator.ts`): blank, or at least 6 digits and separators. */
+const PHONE_SHAPE = /^(?:\+?(?=(?:\D*\d){6})[\d\s/()-]+)?$/
+
+/** Every missing or malformed field of the booking form, in form order; empty when it can be submitted. */
+export function formIssues(typeId: string | null, slotStart: string | null, contact: ContactValues): ValidatedField[] {
+  const checks: [ValidatedField, boolean][] = [
+    ['type', !typeId],
+    ['slot', !slotStart],
+    ['name', !contact.name.trim()],
+    ['email', !EMAIL_SHAPE.test(contact.email.trim())],
+    ['plate', !contact.plate.trim()],
+    ['phone', !PHONE_SHAPE.test(contact.phone.trim())],
+  ]
+  return checks.filter(([, failed]) => failed).map(([field]) => field)
 }
 
 export function isValidCode(code: string): boolean {

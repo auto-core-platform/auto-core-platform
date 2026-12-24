@@ -37,6 +37,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.aggregate': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.findOne': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -69,13 +74,20 @@ export const SALES_OPERATIONS: OperationTable = {
     'fiscal_lock',
     'business_state',
   ]),
+  // AUT-3324: ACCOUNTING may render a missing PDF; the content of an issued invoice is frozen.
   'InvoicesController.generatePdf': op(
     'invoice.pdf.generate',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'InvoicesController.getPdf': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'InvoicesController.getOrderCostBearers': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
@@ -103,7 +115,16 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesOrderController.searchParts': op(
+    ['sales.order.update', 'stock.read'],
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'SalesOrderController.update': op('sales.order.update', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
+  'SalesOrderController.cancel': op('sales.order.update', BACK_OFFICE, 'site', [
     'business_state',
   ]),
   'SalesOrderController.releasePicks': op(
@@ -145,6 +166,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'CreditNotesController.getStockReturns': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'CreditNotesController.updateDraft': op(
     'credit_note.edit',
     ADMINS_ACCOUNTING,
@@ -163,6 +190,24 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'CreditNoteReversalController.getState': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CreditNoteReversalController.getPdf': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CreditNoteReversalController.reverse': op(
+    'credit_note.void',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'CreditNotesController.generatePdf': op(
     'credit_note.pdf.generate',
     ADMINS_ACCOUNTING,
@@ -175,11 +220,42 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoiceCreditNotesController.distribute': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'InvoiceCreditNotesController.createFromInvoice': op(
     'credit_note.create',
     ADMINS_ACCOUNTING,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  // AUT-2952: a request is no document. SALES asks; only the credit-note writers decide.
+  'CreditNoteRequestsController.create': op(
+    'credit_note.request',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'CreditNoteRequestsController.listOpen': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['site_membership'],
+  ),
+  'CreditNoteRequestsController.convert': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'CreditNoteRequestsController.reject': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
   ),
   'SettlementController.getSettlement': op(
     'invoice.settlement.read',
@@ -189,6 +265,13 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'SettlementController.recordSettlement': op(
     'invoice.settlement.record',
+    ADMINS,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  // AUT-3319: admins only; a sales member's payment grant (AUT-3326) collects but never reverses.
+  'SettlementController.reverseExternalSettlement': op(
+    'fiscal_receipt.cancel',
     ADMINS,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
@@ -241,14 +324,40 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-2921: the controller's filter answers a refusal with FISCAL_PERIOD_UNLOCK_FORBIDDEN.
+  'FiscalPeriodUnlockController.preview': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FiscalPeriodUnlockController.unlock': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.getSettings': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
+  // AUT-4415: revenue of the whole business; the site must be one of the user's sites.
+  'FinanceController.getRevenueStatement': op(
+    'finance.revenue_report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'FinanceController.updateSettings': op(
     'finance.settings.update',
     ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
+  // AUT-2891: forward only; every other finance setting stays with `finance.settings.update`.
+  'FinanceController.advanceLockDate': op(
+    'finance.lock_date.advance',
+    ADMINS_ACCOUNTING,
     'tenant',
     ['fiscal_lock'],
   ),
@@ -277,6 +386,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningProposalController.dueSummary': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'DunningProposalController.proposal': op(
     'finance.dunning.run',
     ADMINS,
@@ -302,6 +417,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
+  'DashboardRevenueController.summary': op(
+    'report.revenue.read',
+    BACK_OFFICE,
+    'tenant',
+    ['site_membership'],
+  ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
@@ -326,7 +447,43 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'PaymentJournalController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.summary': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'AccountingExportReadinessController.readiness': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'AccountingAllocationBackfillController.missing': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  // No fiscal_lock: an export needs a locked period, and the invoice is not changed.
+  'AccountingAllocationBackfillController.backfill': op(
+    'accounting_export.create',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'AccountingExportReadinessController.drafts': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -358,7 +515,27 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'LegacyOpenItemController.closurePreview': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemController.close': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
   'LegacyOpenItemController.list': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerTotals': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOptions': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -369,6 +546,11 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LegacyOpenItemController.customerOverdueFlag': op(
+    'legacy_open_item.flag.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOverdueFlags': op(
     'legacy_open_item.flag.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
@@ -412,6 +594,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'CustomerController.duplicateCheck': op(
+    'customer.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
   'CustomerController.findAll': op(
     'customer.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -437,6 +624,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  // AUT-2827: the due date of the next invoice follows these terms, so SALES only reads them.
+  'CustomerController.updatePaymentTerms': op(
+    'customer.payment_terms.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'CustomerController.liftLegacyRestriction': op(
     'customer.update',
     BACK_OFFICE,
@@ -445,6 +638,18 @@ export const SALES_OPERATIONS: OperationTable = {
   'CustomerController.remove': op('customer.delete', BACK_OFFICE, 'tenant', [
     'business_state',
   ]),
+  // A merge removes one of the two records: same right as deleting a customer (AUT-2821).
+  'CustomerMergeController.preview': op(
+    'customer.delete',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerMergeController.merge': op(
+    'customer.delete',
+    BACK_OFFICE,
+    'tenant',
+    ['business_state'],
+  ),
   'CustomerController.art15Export': op(
     'customer.gdpr_export',
     ADMINS,
@@ -496,6 +701,36 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerConsentController.getConsentTexts': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerConsentController.recordGrants': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.get': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.set': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.remove': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.liftPrivacyObjection': op(
+    'customer.privacy_objection.lift',
+    ADMINS,
+    'tenant',
+  ),
   'CustomerPrivacyDeclarationController.create': op(
     'customer.privacy.signature.request',
     BACK_OFFICE,
@@ -507,6 +742,21 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'CustomerPrivacyDeclarationController.list': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.recordPaper': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.templatePdf': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerPrivacyDeclarationController.paperDocument': op(
     'customer.consent.read',
     BACK_OFFICE,
     'tenant',
@@ -536,6 +786,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.listSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.matchOverview': op(
     'bank_reconciliation.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -575,6 +830,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileLegacy': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

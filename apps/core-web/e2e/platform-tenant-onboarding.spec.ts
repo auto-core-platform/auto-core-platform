@@ -6,6 +6,7 @@ import { deErrorCode } from './helpers/de-errors'
 import { mockOnboarding, type OnboardingStepId } from './helpers/platform-onboarding'
 import { mockPlatformTenantHistory } from './utils/platform-tenant-history-mock'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import dePlatform from '../../../locales/de/platform.json' with { type: 'json' }
 
 /**
@@ -67,7 +68,7 @@ async function mockPlatform(
   options: {
     platformRole?: 'SUPER_ADMIN' | null
     initial: MockTenant[]
-    inviteError?: { status: number; code: string }
+    inviteError?: { status: number; code: string; params?: Record<string, string> }
     members?: MockMember[]
     membersStatus?: number
   },
@@ -100,7 +101,7 @@ async function mockPlatform(
       await route.fulfill({
         status: options.inviteError.status,
         contentType: 'application/json',
-        body: JSON.stringify({ code: options.inviteError.code, message: 'rejected' }),
+        body: JSON.stringify({ code: options.inviteError.code, message: 'rejected', params: options.inviteError.params }),
       })
       return
     }
@@ -113,7 +114,16 @@ async function mockPlatform(
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 'member-1', userId: 'user-new', email: body.email, role: body.role }),
+      body: JSON.stringify({
+        id: 'member-1',
+        tenantId: id,
+        userId: 'user-new',
+        email: body.email,
+        role: body.role,
+        invitationStatus: 'INVITED',
+        emailSent: true,
+        inviteLink: null,
+      }),
     })
   })
 
@@ -181,7 +191,8 @@ for (const viewport of [
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
       const successToasts = page.locator('[data-sonner-toast]')
       await expect(successToasts.filter({ hasText: T.toast.created })).toBeVisible()
-      await expect(successToasts.filter({ hasText: T.toast.invited })).toBeVisible()
+      const sentText = T.inviteResult.sent.replace('{{email}}', 'chef@gruber.example')
+      await expect(successToasts.filter({ hasText: sentText })).toBeVisible()
       await expect(successToasts.filter({ hasText: T.toast.created })).toHaveCSS('opacity', '1')
       expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {
@@ -615,5 +626,99 @@ test('non super admins are redirected away from the tenants page', { tag: ['@gol
   await testInfo.attach('platform-tenants-non-super-admin-redirect-de', {
     body: await page.screenshot(),
     contentType: 'image/png',
+  })
+})
+
+// AUT-3222: inviting an existing member never changes role or status; resend and reactivate are separate.
+test.describe('Platform invite of an existing member (375px)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+  })
+
+  async function inviteExisting(page: Page, member: { role: 'OWNER' | 'ADMIN'; isActive: boolean }) {
+    const listed: MockMember = {
+      id: 'member-1',
+      userId: 'user-1',
+      email: 'chef@bestand.example',
+      displayName: null,
+      createdAt: NOW,
+      ...member,
+    }
+    await mockPlatform(page, {
+      platformRole: 'SUPER_ADMIN',
+      initial: [tenantRow('tenant-4', 'Autohaus Bestand', 'autohaus-bestand', 1)],
+      members: [listed],
+      inviteError: {
+        status: 409,
+        code: 'TENANT_MEMBER_ALREADY_EXISTS',
+        params: { memberId: 'member-1', role: member.role, isActive: String(member.isActive) },
+      },
+    })
+    const actions: string[] = []
+    await page.route(/\/members\/member-1\/(resend-invite|reactivate)$/, async (route) => {
+      const action = new URL(route.request().url()).pathname.split('/').at(-1)!
+      actions.push(action)
+      if (action === 'reactivate') listed.isActive = true
+      const result = { tenantId: 'tenant-4', email: listed.email, emailSent: true, invitationStatus: 'INVITED' }
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(result) })
+    })
+    await page.goto('/platform/tenants')
+    await rowFor(page, 'Autohaus Bestand').click()
+    const sheet = page.getByRole('dialog', { name: T.editSheet.title })
+    await sheet.getByLabel(T.invite.email).fill('chef@bestand.example')
+    await sheet.getByRole('button', { name: T.invite.submit }).click()
+    const notice = sheet.getByTestId('platform-tenant-existing-member')
+    await notice.scrollIntoViewIfNeeded()
+    return { notice, actions }
+  }
+
+  test('an existing owner is named and only resent the invitation', async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 409, urlSuffix: '/members/invite' })
+    const { notice, actions } = await inviteExisting(page, { role: 'OWNER', isActive: true })
+
+    await expect(notice).toContainText(T.existingMember.active.replace('{{role}}', deEnums.tenantMemberRole.OWNER))
+    const resend = notice.getByRole('button', { name: T.existingMember.resend })
+    await expect.poll(async () => Math.round((await resend.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await resend.click()
+
+    const sentTo = T.inviteResult.sent.replace('{{email}}', 'chef@bestand.example')
+    await expect(page.getByTestId('platform-tenant-invite-result')).toContainText(sentTo)
+
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: sentTo })).toHaveCSS('opacity', '1')
+    expect(actions).toEqual(['resend-invite'])
+    await testInfo.attach(`platform-tenant-invite-existing-resent-de-375`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('a deactivated member is reactivated only after confirmation', async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 409, urlSuffix: '/members/invite' })
+    const { notice, actions } = await inviteExisting(page, { role: 'ADMIN', isActive: false })
+
+    await expect(notice).toContainText(T.existingMember.inactive.replace('{{role}}', deEnums.tenantMemberRole.ADMIN))
+    await expect(notice.getByRole('button', { name: T.existingMember.resend })).toHaveCount(0)
+
+    await notice.getByRole('button', { name: T.existingMember.reactivate }).click()
+    const confirm = page.getByRole('alertdialog', { name: T.existingMember.confirmTitle })
+    await expect(confirm).toContainText('chef@bestand.example')
+    await confirm.getByRole('button', { name: deCommon.actions.cancel }).click()
+    await expect(confirm).toBeHidden()
+    expect(actions).toEqual([])
+
+    await notice.getByRole('button', { name: T.existingMember.reactivate }).click()
+    await confirm.getByRole('button', { name: T.existingMember.reactivate }).click()
+
+    await expect(notice.getByRole('button', { name: T.existingMember.resend })).toBeVisible()
+    expect(actions).toEqual(['reactivate'])
+    const row = page.getByTestId('platform-tenant-member')
+    await expect(row.getByText(T.members.active, { exact: true })).toBeVisible()
+    await expect(row.getByText(deEnums.tenantMemberRole.ADMIN, { exact: true })).toBeVisible()
+    await testInfo.attach(`platform-tenant-reactivated-de-375`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
   })
 })

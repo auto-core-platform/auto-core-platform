@@ -84,6 +84,9 @@ describe('import apply final totals (e2e)', () => {
     tenant = await createTestTenant(prisma, 'import-final-totals');
   });
 
+  // A delayed retry of one test must not fire while the next one mocks `$transaction`.
+  afterEach(() => clearScheduledInlineImportWorkers());
+
   afterAll(async () => {
     clearScheduledInlineImportWorkers();
     if (tenant) {

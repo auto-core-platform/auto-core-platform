@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
+import { WHO_HAD_ANSWER_ATTRIBUTE } from '@/features/actions/loaner-history-actions'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
@@ -784,6 +785,27 @@ describe('work order page actions in the palette (AUT-703)', () => {
   })
 })
 
+describe('booking request palette context (AUT-3776)', () => {
+  it.each([
+    [true, true],
+    [false, false],
+  ])('with separateAllowed %s the separate appointment is offered: %s', (separateAllowed, offered) => {
+    const navigate = vi.fn()
+    const bookingRequest = { id: 'req-1', customerName: 'Erika', plate: 'W 123 AB', openOrder: { separateAllowed } }
+    const section = buildPaletteContextSection(
+      { entity: 'booking_request', id: '' },
+      accessForRole('SALES'),
+      '',
+      { bookingRequests: [bookingRequest as never] },
+      translations,
+      { workshop: { navigate, generatePdf: {} as never, t: translations.workshop } } as never,
+    )
+    const ids = section?.items.map((item) => item.id) ?? []
+    expect(ids).toContain(ENTITY_ACTION_IDS.bookingRequestAccept)
+    expect(ids.includes(ENTITY_ACTION_IDS.bookingRequestAcceptSeparate)).toBe(offered)
+  })
+})
+
 describe('loaner booking protocol print in Cmd+K', () => {
   const booking = {
     id: 'booking-print-1',
@@ -827,6 +849,33 @@ describe('loaner booking protocol print in Cmd+K', () => {
     } finally {
       printSpy.mockRestore()
     }
+  })
+})
+
+describe('who had the loaner in Cmd+K (AUT-3984)', () => {
+  function historyIds() {
+    const section = buildPaletteContextSection(
+      { entity: 'loaner_history', id: '' },
+      accessForRole('SALES'),
+      '',
+      {},
+      translations,
+      {} as never,
+    )
+    return section?.items.map((item) => item.id) ?? []
+  }
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    document.body.innerHTML = ''
+  })
+
+  it('offers print only while an answer is on screen, whatever the URL says', () => {
+    window.history.replaceState(null, '', '/workshop/loaner-vehicles/who-had?vehicle=v1&date=2026-01-01&time=10:00')
+    expect(historyIds()).toEqual([ENTITY_ACTION_IDS.loanerHistoryExport])
+
+    document.body.innerHTML = `<section ${WHO_HAD_ANSWER_ATTRIBUTE}></section>`
+    expect(historyIds()).toEqual([ENTITY_ACTION_IDS.loanerHistoryPrint, ENTITY_ACTION_IDS.loanerHistoryExport])
   })
 })
 
@@ -964,6 +1013,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     id: 'est-1',
     workshop_order_id: 'order-est-1',
     estimate_number: 'KV-2026-0001',
+    live_total_gross: '216.00',
     year: 2026,
     created_at: '2026-10-10T08:00:00.000Z',
     versions: [
@@ -1167,6 +1217,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     const { items, navigate } = vehicleSection('SALES')
     const byId = (id: string) => items.find((item) => item.id === id)
 
+    byId(ENTITY_ACTION_IDS.vehicleCampaignAdd)?.onSelect()
     byId(ENTITY_ACTION_IDS.vehicleNoticeAdd)?.onSelect()
     byId(ENTITY_ACTION_IDS.vehicleNoticeEdit)?.children?.[0]?.onSelect()
     byId(ENTITY_ACTION_IDS.vehicleNoticeMarkDone)?.children?.[0]?.onSelect()
@@ -1176,6 +1227,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     expect(byId(ENTITY_ACTION_IDS.vehicleNoticeMarkDone)?.children).toHaveLength(1)
     expect(byId(ENTITY_ACTION_IDS.vehicleNoticeDismiss)?.children).toHaveLength(2)
     expect(navigate.mock.calls).toEqual([
+      ['/vehicles/veh-1?action=vehicle.campaignAdd', { replace: false }],
       ['/vehicles/veh-1?action=vehicle.noticeAdd', { replace: false }],
       ['/vehicles/veh-1?action=vehicle.noticeEdit.bbbb2222', { replace: false }],
       ['/vehicles/veh-1?action=vehicle.noticeMarkDone.aaaa1111', { replace: false }],
@@ -1186,6 +1238,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
   it('withholds the notice actions from a technician and hides per-notice items without open notices', () => {
     const technician = vehicleSection('TECH').items.map((item) => item.id)
     expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleNoticeAdd)
+    expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleCampaignAdd)
     expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleNoticeDismiss)
 
     const none = vehicleSection('SALES', []).items.map((item) => item.id)
@@ -1351,10 +1404,10 @@ describe('vehicle palette context: VIN copy (AUT-1761)', () => {
 })
 
 describe('customer privacy palette entry (AUT-2736)', () => {
-  function customerSection(role: TestRole) {
+  function customerSection(role: TestRole, query = '') {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
-      { entity: 'customer', id: 'customer-1' }, accessForRole(role), '',
+      { entity: 'customer', id: 'customer-1' }, accessForRole(role), query,
       { customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example', vehicles: [] } as never },
       translations,
       {
@@ -1380,5 +1433,18 @@ describe('customer privacy palette entry (AUT-2736)', () => {
 
   it('offers it only to roles that may read the consent ledger', () => {
     expect(customerSection('TECH').section?.items.some((item) => item.id === 'customer.privacy.open')).toBe(false)
+  })
+
+  it('offers the three GDPR actions to administrators, found by "DSGVO" and "Auskunft" (AUT-2820)', () => {
+    expect(customerSection('OWNER', 'Auskunft').section?.items.map((item) => item.id)).toContain('customer.gdprAccess')
+    const { section, navigate } = customerSection('OWNER', 'DSGVO')
+    const items = section?.items.filter((item) => item.id.startsWith('customer.gdpr')) ?? []
+    expect(items.map((item) => item.id)).toEqual(['customer.gdprAccess', 'customer.gdprExport', 'customer.gdprErase'])
+    items[2]!.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/customers/customer-1?action=customer.gdprErase')
+  })
+
+  it.each(['SALES', 'ACCOUNTING', 'TECH'] as const)('offers no GDPR action to %s', (role) => {
+    expect(customerSection(role).section?.items.some((item) => item.id.startsWith('customer.gdpr')) ?? false).toBe(false)
   })
 })

@@ -9,18 +9,27 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
+import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
+import { ReverseVehiclePurchaseDto } from './dto/reverse-vehicle-purchase.dto.js';
+import { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
 import { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import { ReceiveVehiclePurchaseDto } from './dto/receive-vehicle-purchase.dto.js';
 import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
+import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
+import { ConfirmVehiclePurchaseTaxDto } from './dto/confirm-vehicle-purchase-tax.dto.js';
 
 @ApiTags('vehicle-purchases')
 @UseGuards(PermissionGuard)
 @Controller('vehicle-purchases')
 export class VehiclePurchaseController {
-  constructor(private readonly purchases: VehiclePurchaseService) {}
+  constructor(
+    private readonly purchases: VehiclePurchaseService,
+    private readonly reversals: VehiclePurchaseReversalService,
+    private readonly tax: VehiclePurchaseTaxService,
+  ) {}
 
   @Post()
   create(@Body() dto: CreateVehiclePurchaseDto) {
@@ -56,12 +65,32 @@ export class VehiclePurchaseController {
     return this.purchases.updateDraft(id, dto);
   }
 
+  @Post(':id/tax-basis')
+  confirmTaxBasis(
+    @Param('id') id: string,
+    @Body() dto: ConfirmVehiclePurchaseTaxDto,
+  ) {
+    return this.tax.confirm(id, dto);
+  }
+
   @Post(':id/receive')
   receive(
     @Param('id') id: string,
     @Body() dto: ReceiveVehiclePurchaseDto = {},
   ) {
     return this.purchases.receive(id, dto.confirm_stock_data_overwrite);
+  }
+
+  @Get(':id/reversal')
+  @ApiOkResponse({ type: VehiclePurchaseReversalStatusDto })
+  getReversalStatus(@Param('id') id: string) {
+    return this.reversals.getStatus(id);
+  }
+
+  @Post(':id/reverse')
+  @ApiOkResponse({ type: VehiclePurchaseReversalStatusDto })
+  reverse(@Param('id') id: string, @Body() dto: ReverseVehiclePurchaseDto) {
+    return this.reversals.reverse(id, dto.reason);
   }
 
   @Post(':id/cancel')

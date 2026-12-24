@@ -5,6 +5,7 @@ import {
   type BankTransaction,
 } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
+import { NOT_REVERSED_WHERE } from '../purchase/purchase-invoice-payment.helpers.js';
 import {
   bankAllocationExceedsBalance,
   bankForeignCurrency,
@@ -27,7 +28,13 @@ import {
   planPayable,
   type PayableDebit,
   type PayableInvoice,
+  type PayableMatch,
 } from './bank-payable-match.js';
+import { invoiceDays } from './bank-matching.query.js';
+import {
+  compareRankedSuggestions,
+  type RankedSuggestion,
+} from './bank-suggestion-order.js';
 import { parseSearchAmount } from './bank-transaction-search.js';
 import { normalizeIban } from './camt053.parser.js';
 
@@ -61,6 +68,8 @@ const PAYABLE_SELECT = {
   id: true,
   invoice_number: true,
   vendor_invoice_number: true,
+  invoice_date: true,
+  due_date: true,
   total_amount: true,
   skonto_percent: true,
   skonto_deadline: true,
@@ -149,7 +158,7 @@ function payableWhere(
     tenant_id: tenantId,
     ...extra,
     OR: [
-      { status: PurchaseInvoiceStatus.POSTED },
+      { status: PurchaseInvoiceStatus.POSTED, ...NOT_REVERSED_WHERE },
       {
         status: PurchaseInvoiceStatus.PAID,
         payments: {
@@ -223,7 +232,7 @@ export class BankPayableService {
     if (!this.isPayableDebit(transfer)) return [];
     const secret = readIbanHmacSecret();
     const debit = debitEvidence(transfer);
-    const found: BankSuggestionsDto['data'] = [];
+    const found: RankedSuggestion<BankSuggestionsDto['data'][number]>[] = [];
     await forEachPayablePage(
       db,
       transfer.tenant_id,
@@ -238,26 +247,59 @@ export class BankPayableService {
           const discount =
             match.plan.kind === 'create' ? match.plan.discount : null;
           found.push({
-            invoiceId: invoice.id,
-            invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
-            outstandingAmount: open.toFixed(2),
-            suggestedAmount: match.plan.amount.toFixed(2),
-            remainingInvoiceAmount: Prisma.Decimal.max(
-              open.minus(match.plan.amount).minus(discount ?? 0),
-              0,
-            ).toFixed(2),
-            unallocatedTransferAmount: '0.00',
-            score: match.score,
-            reasons: match.reasons,
+            dueDate: row.due_date,
+            suggestion: {
+              invoiceId: invoice.id,
+              invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
+              customerName: invoice.vendorName,
+              ...invoiceDays(row.invoice_date, row.due_date),
+              outstandingAmount: open.toFixed(2),
+              suggestedAmount: match.plan.amount.toFixed(2),
+              remainingInvoiceAmount: Prisma.Decimal.max(
+                open.minus(match.plan.amount).minus(discount ?? 0),
+                0,
+              ).toFixed(2),
+              unallocatedTransferAmount: '0.00',
+              score: match.score,
+              reasons: match.reasons,
+            },
           });
         }
       },
     );
     return found
-      .sort(
-        (a, b) => b.score - a.score || a.invoiceId.localeCompare(b.invoiceId),
-      )
-      .slice(0, SUGGESTION_LIMIT);
+      .sort(compareRankedSuggestions)
+      .slice(0, SUGGESTION_LIMIT)
+      .map(({ suggestion }) => suggestion);
+  }
+
+  /** Every open bill that matches each debit (same rules as `suggest`, one pass over the bills). */
+  async matches(
+    db: Database,
+    tenantId: string,
+    debits: readonly PayableDebit[],
+  ) {
+    const found = debits.map(
+      () => [] as { invoice: PayableInvoice; match: PayableMatch }[],
+    );
+    if (!debits.length) return found;
+    const secret = readIbanHmacSecret();
+    await forEachPayablePage(
+      db,
+      tenantId,
+      {},
+      paidWindow(debits.map((debit) => debit.bookingDate)),
+      (rows) => {
+        for (const row of rows) {
+          const invoice = toPayableInvoice(row, tenantId, secret);
+          debits.forEach((debit, index) => {
+            const match = matchPayable(debit, invoice);
+            if (match) found[index].push({ invoice, match });
+          });
+        }
+      },
+    );
+    return found;
   }
 
   /** Manual search among the bills a debit could settle. */
@@ -291,6 +333,7 @@ export class BankPayableService {
             invoiceId: invoice.id,
             invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
             customerName: invoice.vendorName,
+            ...invoiceDays(row.invoice_date, row.due_date),
             outstandingAmount: payableOpen(invoice).toFixed(2),
             suggestedAmount: plan.amount.toFixed(2),
           });

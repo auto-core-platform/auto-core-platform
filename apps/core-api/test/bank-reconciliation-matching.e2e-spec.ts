@@ -7,6 +7,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
+import { seedLegacyOpenItemImport } from './support/legacy-import-seed.js';
 import {
   createMemberBearer,
   createTenantAwarePrisma,
@@ -113,6 +114,102 @@ describe('Bank reconciliation matching (e2e)', () => {
         { code: 'INVOICE_NO_IN_REFERENCE', value: 'RE-RANK' },
       ]),
     });
+  });
+
+  it('AUT-2918: names customer and dates, and lists equal scores oldest due date first', async () => {
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: fixture.ownership.tenant_id,
+        first_name: 'Zita',
+        last_name: 'Ordnung',
+      },
+    });
+    const daysFromNow = (days: number) =>
+      new Date(fixture.date.getTime() + days * 86_400_000);
+    // Ids run against the due dates, so the order cannot come from the id.
+    const [newest, oldest, middle] = await Promise.all(
+      [
+        { prefix: '0', due: 10 },
+        { prefix: 'f', due: -60 },
+        { prefix: '8', due: -30 },
+      ].map(({ prefix, due }) =>
+        prisma.invoice.create({
+          data: {
+            ...fixture.ownership,
+            id: prefix + randomUUID().slice(1),
+            site_id: fixture.site.id,
+            customer_id: customer.id,
+            invoice_number: `RE-DUE-${prefix}`,
+            status: 'ISSUED',
+            date: daysFromNow(due - 14),
+            due_date: daysFromNow(due),
+            total_gross: 120,
+            total_net: 100,
+            total_tax: 20,
+          },
+        }),
+      ),
+    );
+    const viennaDay = (instant: Date) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(
+        instant,
+      );
+    const transfer = await fixture.transfer('Anzahlung', 7.77, {
+      name: 'Zita Ordnung',
+    });
+
+    const response = await listSuggestions(transfer.id).expect(200);
+    expect(
+      response.body.data.map((hit: { invoiceId: string }) => hit.invoiceId),
+    ).toEqual([oldest.id, middle.id, newest.id]);
+    expect(response.body.data[0]).toMatchObject({
+      customerName: 'Zita Ordnung',
+      invoiceDate: viennaDay(oldest.date),
+      dueDate: viennaDay(oldest.due_date),
+    });
+
+    const candidates = await request(app.getHttpServer())
+      .get(`${path(transfer.id)}/candidates?q=RE-DUE-f`)
+      .set('Authorization', admin)
+      .expect(200);
+    expect(candidates.body.data).toEqual([
+      expect.objectContaining({
+        invoiceId: oldest.id,
+        customerName: 'Zita Ordnung',
+        invoiceDate: viennaDay(oldest.date),
+        dueDate: viennaDay(oldest.due_date),
+      }),
+    ]);
+  });
+
+  it('orders equally good matches by due date, then invoice number (AUT-2917)', async () => {
+    const amount = 3486.72;
+    const due = async (number: string, daysEarlier: number, id: string) => {
+      const invoice = await fixture.invoice(number, amount, id);
+      await prisma.invoice.update({
+        where: { ...fixture.ownership, id: invoice.id },
+        data: {
+          due_date: new Date(fixture.date.getTime() - daysEarlier * 86_400_000),
+        },
+      });
+      return invoice.id;
+    };
+    // The ids run against the expected order, so sorting by id would fail.
+    const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()]
+      .sort()
+      .reverse();
+    const oldest = await due('RE-TIE-0030', 20, first);
+    const lowerNumber = await due('RE-TIE-0012', 10, second);
+    const higherNumber = await due('RE-TIE-0021', 10, third);
+    const transfer = await fixture.transfer('Danke', amount);
+
+    const response = await listSuggestions(transfer.id).expect(200);
+
+    expect(candidateIds(response.body)).toEqual([
+      oldest,
+      lowerNumber,
+      higherNumber,
+    ]);
   });
 
   it('uses the transfer remainder for exact matches and confirm audit evidence', async () => {
@@ -338,8 +435,23 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
     const transfer = await fixture.transfer('RE-LATE-PAGE', 123);
     const response = await listSuggestions(transfer.id).expect(200);
-    expect(response.body.data).toHaveLength(3);
+    // The named invoice does not count toward the three other suggestions (AUT-2916).
+    expect(response.body.data).toHaveLength(4);
     expect(response.body.data[0]).toMatchObject({ invoiceId: exact.id });
+  });
+
+  it('suggests every invoice named in the reference beyond the limit of three (AUT-2916)', async () => {
+    const named = [];
+    for (const number of ['RE-SUM-1', 'RE-SUM-2', 'RE-SUM-3', 'RE-SUM-4'])
+      named.push(await fixture.invoice(number));
+    const transfer = await fixture.transfer(
+      'RE-SUM-1, RE-SUM-2, RE-SUM-3, RE-SUM-4',
+      492,
+    );
+    const response = await listSuggestions(transfer.id).expect(200);
+    expect(candidateIds(response.body)).toEqual(
+      expect.arrayContaining(named.map(({ id }) => id)),
+    );
   });
 
   it('leaves the invoice untouched when importing a transfer and viewing suggestions', async () => {
@@ -454,7 +566,8 @@ describe('Bank reconciliation matching (e2e)', () => {
       120,
       {
         name: 'Dritte Zahlerin GmbH',
-        ibanLast4: '7391',
+        // Not hex: random UUIDs in the response can contain any four digits.
+        ibanLast4: 'XQ7Z',
         ibanFingerprint: 'fp-third-party-4f8a2c',
       },
     );
@@ -468,6 +581,8 @@ describe('Bank reconciliation matching (e2e)', () => {
     expect(Object.keys(entry).sort()).toEqual(
       [
         'amount',
+        'bankTransactionId',
+        'bankTransactionStatus',
         'bookingDate',
         'currency',
         'id',
@@ -478,11 +593,16 @@ describe('Bank reconciliation matching (e2e)', () => {
         'status',
       ].sort(),
     );
+    // AUT-2931: the deep link carries an internal id and the status, no payer data.
+    expect(entry).toMatchObject({
+      bankTransactionId: transfer.id,
+      bankTransactionStatus: 'MATCHED',
+    });
     const serialized = JSON.stringify(result.body);
     for (const secret of [
       'Dritte Zahlerin',
       'Verwendungszweck',
-      '7391',
+      'XQ7Z',
       'fp-third-party-4f8a2c',
     ]) {
       expect(serialized).not.toContain(secret);
@@ -1403,7 +1523,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       ).toEqual(['RE-2026-7011:CANCELLED', 'RE-2026-7012:PAID']);
     });
 
-    it('does not reveal an invoice of a site the admin cannot access', async () => {
+    it('names an invoice of an inaccessible site by number only (AUT-2923)', async () => {
       const hidden = await fixture.invoice('RE-2026-7021', 80);
       const { tenant_id } = fixture.ownership;
       const site = await prisma.site.create({
@@ -1418,9 +1538,18 @@ describe('Bank reconciliation matching (e2e)', () => {
         where: { id: hidden.id },
         data: { site_id: site.id, status: 'PAID' },
       });
-      const transfer = await fixture.transfer('RE-2026-7021');
+      // RE-2026-7029 does not exist: it stays silent, unlike the inaccessible one.
+      const transfer = await fixture.transfer('RE-2026-7021 RE-2026-7029');
       const { body } = await listSuggestions(transfer.id).expect(200);
-      expect(body.referencedInvoices).toEqual([]);
+      expect(body.referencedInvoices).toEqual([
+        {
+          invoiceId: null,
+          invoiceNumber: 'RE-2026-7021',
+          reason: 'NO_SITE_ACCESS',
+          creditNoteNumbers: [],
+        },
+      ]);
+      expect(JSON.stringify(body)).not.toContain(hidden.id);
     });
 
     it('finds a custom number format and ignores the same number in another tenant', async () => {
@@ -1728,26 +1857,9 @@ describe('Bank reconciliation matching (e2e)', () => {
       tenant_id: fixture.ownership.tenant_id,
       source_system: 'synthetic',
     };
-    const run = await prisma.migrationRun.create({
-      data: {
-        ...fixture.ownership,
-        ...source,
-        name: 'Synthetic migration',
-        cutover_date: fixture.date,
-        manifest_json: {},
-        manifest_sha256: '0'.repeat(64),
-      },
-    });
-    const job = await prisma.importJob.create({
-      data: {
-        ...source,
-        entity_type: 'LEGACY_OPEN_ITEM',
-        file_name: 'legacy.csv',
-        file_sha256: '0'.repeat(64),
-        mapping_json: {},
-        options_json: {},
-        totals_json: {},
-      },
+    const { run, job } = await seedLegacyOpenItemImport(prisma, source, {
+      legal_entity_id: fixture.ownership.legal_entity_id,
+      cutover_date: fixture.date,
     });
     const legacy = await prisma.legacyDocument.create({
       data: {

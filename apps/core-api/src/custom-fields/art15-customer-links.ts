@@ -1,0 +1,84 @@
+/**
+ * Every field in prisma/schema.prisma that can link a row to a customer, as `Model.field` (AUT-4414): a relation
+ * to Customer, a `…customer_id` / `…customer_name` column, or an `entity_id` / `source_entity_id` /
+ * `resource_id` that names its target by type. A link is exported in the named Art. 15 section, or left out for
+ * the stated reason. `art15-customer-links.spec.ts` fails when the schema has a link that is not listed here.
+ *
+ * Records that hang on an order or invoice rather than on the customer are not links and are not exported:
+ * invoice and sales order lines, the dunning state of an invoice and the signed vehicle check-in.
+ */
+export type Art15CustomerLink = { section: string } | { leftOut: string };
+
+export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
+  'AgentActionLog.entity_id': {
+    leftOut:
+      'Internal log of what an AI agent did; changes to the customer record are in change_history.',
+  },
+  'AuditLog.entity_id': { section: 'change_history' },
+  'Customer.default_bill_to_customer_id': { section: 'customer' },
+  'CustomerCommunicationState.customer_id': { section: 'communication_states' },
+  'CustomerConsent.customer_id': { section: 'consent_events' },
+  'CustomerConsentUnsubscribeToken.customer_id': {
+    leftOut:
+      'Security token hashes for unsubscribe links; a used link is visible in consent_events.',
+  },
+  'CustomerContactPoint.customer_id': { section: 'contact_points' },
+  'CustomerDunningBlock.customer_id': { section: 'dunning_blocks' },
+  'CustomerMerge.source_customer_id': { section: 'merged_records' },
+  'CustomerMerge.target_customer_id': { section: 'merged_records' },
+  'CustomerNote.customer_id': { section: 'customer_notes' },
+  'CustomerPrivacyNoticeReceipt.customer_id': {
+    section: 'privacy_notice_receipts',
+  },
+  'CostBearerPayer.payer_customer_id': {
+    leftOut:
+      'Billing setup of the tenant (which company pays warranty or insurance work), not data about a person beyond the master data.',
+  },
+  'DomainEvent.entity_id': {
+    leftOut:
+      'Integration feed that repeats changes to records exported in their own sections.',
+  },
+  'EInvoiceRecipientRequirement.customer_id': {
+    section: 'e_invoice_requirements',
+  },
+  'ExternalIdMapping.entity_id': { section: 'external_ids' },
+  'HttpIdempotencyKey.resource_id': {
+    leftOut:
+      'Short-lived keys against duplicate requests; they hold no data about the person.',
+  },
+  // Without `errors_json` / `warnings_json`: import checks, whose texts can name other customers.
+  'ImportJobRow.entity_id': { section: 'import_rows' },
+  'NotificationOutbox.source_entity_id': { section: 'emails' },
+  'Invoice.customer_id': { section: 'invoices' },
+  'LegacyDocument.customer_id': { section: 'legacy_documents' },
+  'LegacyDocument.bill_to_customer_id': { section: 'legacy_documents' },
+  'LoanerBooking.customer_id': { section: 'loaner_bookings' },
+  'PickerlContactLog.customer_id': { section: 'pickerl_contacts' },
+  'PickerlHiddenVehicle.customer_id': { section: 'pickerl_hidden_vehicles' },
+  'RegistrationDocumentIntake.applied_customer_id': {
+    section: 'registration_documents',
+  },
+  'SalesOrder.customer_id': { section: 'sales_orders' },
+  'SignatureRequest.customer_id': { section: 'signature_requests' },
+  'SupervisionTriageAck.entity_id': {
+    leftOut:
+      'Which staff member has seen a to-do item; no data about the customer.',
+  },
+  'TyreSet.customer_id': { section: 'tyre_sets' },
+  'TyreSetDisposal.consent_customer_id': { section: 'tyre_set_disposals' },
+  'TyreSetEvent.from_customer_id': { section: 'tyre_set_owner_changes' },
+  'TyreSetEvent.to_customer_id': { section: 'tyre_set_owner_changes' },
+  'Vehicle.customer_id': { section: 'vehicles' },
+  'Vehicle.reserved_for_customer_id': { section: 'vehicle_reservations' },
+  'VehicleParty.customer_id': { section: 'vehicle_roles' },
+  'VehiclePurchase.customer_id': { section: 'vehicle_purchases' },
+  'VehiclePurchase.previous_owner_customer_id': {
+    section: 'vehicle_purchases',
+  },
+  'VehicleSale.customer_id': { section: 'vehicle_sales' },
+  'WorkshopBookingRequest.customer_name': { section: 'booking_requests' },
+  'WorkshopOrder.customer_id': { section: 'workshop_orders' },
+  'WorkshopOrder.bill_to_customer_id': {
+    section: 'workshop_orders_billed_to',
+  },
+};

@@ -29,6 +29,7 @@ import { resolveUserLanguage } from '../common/i18n/locale-resolution.js';
 import { isMembershipCurrentlyValid } from './membership-validity.js';
 import {
   resolveCountryPack,
+  type CountryIso,
   type CountryCapabilities,
 } from '../common/country-pack/country-pack.registry.js';
 
@@ -100,7 +101,10 @@ export type AuthSession = {
   defaultLocale: DisplayLanguage;
   formatLocale: string;
   effectiveCapabilities: CountryCapabilities | null;
+  /** AUT-4404: country of the active site's company; new customers start with it. */
+  companyCountryIso?: CountryIso | null;
   bankReconciliationEnabled: boolean;
+  dunningEnabled: boolean;
   tyreQrScanEnabled: boolean;
   tyrePrepareListEnabled: boolean;
   tyreStorageReceiptEnabled: boolean;
@@ -148,6 +152,29 @@ const USER_ACCESS_SELECT = {
     },
   },
 };
+
+/** Finance modules a tenant switched on; off without a settings row. */
+function financeModuleFlags(
+  settings: {
+    bank_reconciliation_enabled?: boolean;
+    dunning_enabled?: boolean;
+  } | null,
+) {
+  return {
+    bankReconciliationEnabled: settings?.bank_reconciliation_enabled ?? false,
+    dunningEnabled: settings?.dunning_enabled ?? false,
+  };
+}
+
+/** The session fields that follow from the country of the active site's company. */
+function companyFields(country: CountryIso | undefined) {
+  return {
+    effectiveCapabilities: country
+      ? resolveCountryPack(country).capabilities
+      : null,
+    companyCountryIso: country ?? null,
+  };
+}
 
 @Injectable()
 export class AuthSessionService {
@@ -297,7 +324,7 @@ export class AuthSessionService {
         : Promise.resolve(null),
       this.systemPrisma.financeSettings.findFirst({
         where: { tenant_id: tenantId },
-        select: { bank_reconciliation_enabled: true },
+        select: { bank_reconciliation_enabled: true, dunning_enabled: true },
       }),
       this.systemPrisma.tenant?.findFirst?.({
         where: { id: tenantId },
@@ -317,12 +344,8 @@ export class AuthSessionService {
     ]);
     return {
       ...session,
-      effectiveCapabilities: membership
-        ? resolveCountryPack(membership.site.legal_entity.country_iso)
-            .capabilities
-        : null,
-      bankReconciliationEnabled:
-        financeSettings?.bank_reconciliation_enabled ?? false,
+      ...companyFields(membership?.site.legal_entity.country_iso),
+      ...financeModuleFlags(financeSettings),
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
       onlineBookingEnabled: tenantFlags?.online_booking_enabled ?? false,
       tyreQrScanEnabled:
@@ -428,7 +451,10 @@ export class AuthSessionService {
       await this.changeActiveTenant(userRecord, requestedMembership.tenant_id);
     }
 
-    this.dashboardRealtime?.emitClaimsUpdated(userRecord.firebaseUid);
+    this.dashboardRealtime?.emitClaimsUpdated(
+      userRecord.firebaseUid,
+      requestedMembership.tenant_id,
+    );
 
     return this.withEffectiveCapabilities(
       this.buildSession(userRecord, requestedMembership),
@@ -532,6 +558,7 @@ export class AuthSessionService {
       user.firebaseUid,
       siteId,
       tenantId,
+      { tenantSwitched: true },
     );
   }
 
@@ -565,6 +592,7 @@ export class AuthSessionService {
       formatLocale,
       effectiveCapabilities: null,
       bankReconciliationEnabled: false,
+      dunningEnabled: false,
       tyreQrScanEnabled: false,
       tyrePrepareListEnabled: false,
       tyreStorageReceiptEnabled: false,

@@ -667,4 +667,46 @@ describe('createDashboardRealtimeExtension handlers', () => {
       });
     });
   });
+
+  describe('reassigned work (AUT-3186)', () => {
+    const taskRow = (uid: string) => ({
+      id: 'task-1',
+      workshop_order: { site_id: 'site-1' },
+      mechanic: { user: { firebaseUid: uid } },
+    });
+
+    it.each(['update', 'updateMany'] as const)(
+      '%s of mechanic_id names the previous and the new mechanic',
+      async (operation) => {
+        const findMany = jest
+          .fn()
+          .mockResolvedValueOnce([taskRow('uid-old')])
+          .mockResolvedValue([taskRow('uid-new')]);
+        const findFirst = jest.fn().mockResolvedValue(taskRow('uid-new'));
+        const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+        await runWithTenant(() =>
+          handlers[operation].call(
+            { workshopTask: { findMany, findFirst } },
+            {
+              model: 'WorkshopTask',
+              args: {
+                where: { id: 'task-1' },
+                data: { mechanic_id: 'employee-new' },
+              },
+              query: jest.fn().mockResolvedValue({ id: 'task-1' }),
+            },
+          ),
+        );
+
+        expect(emitEntityUpdated).toHaveBeenCalledWith(
+          TENANT_ID,
+          expect.objectContaining({
+            entityId: 'task-1',
+            techRecipients: ['uid-old', 'uid-new'],
+          }),
+        );
+      },
+    );
+  });
 });

@@ -1,8 +1,8 @@
 import { i18n } from '@/lib/i18n'
 import {
+  useInfiniteQuery,
   useMutation,
   useQueries,
-  useQuery,
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
@@ -10,6 +10,7 @@ import { useMemo } from 'react'
 import type { components } from './generated/openapi'
 import { agentActionKeys } from './agent-actions'
 import { agentSupervisionTriageKeys } from './agent-supervision-triage'
+import { estimateQueryRoots } from './estimate-query-keys'
 import { fetchWithAuth } from './client'
 import { throwHttpError } from '@/lib/error-utils'
 
@@ -26,6 +27,7 @@ export interface AgentProposalFilters {
   q?: string
   created_from?: string
   created_to?: string
+  cursor?: string
 }
 
 export interface RejectAgentProposalParams {
@@ -47,6 +49,10 @@ function invalidateProposalQueries(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: agentProposalKeys.all })
   queryClient.invalidateQueries({ queryKey: agentActionKeys.all })
   queryClient.invalidateQueries({ queryKey: agentSupervisionTriageKeys.all })
+  // An approved line changes the order's estimate state (overrun, AUT-2802). A cached estimate from before is dropped,
+  // not only marked stale: the order page would check a follow-up link (?action=) against it and ignore the link.
+  queryClient.removeQueries({ queryKey: estimateQueryRoots.estimates, type: 'inactive' })
+  queryClient.invalidateQueries({ queryKey: estimateQueryRoots.estimates })
 }
 
 export function chunkAgentProposalIds(
@@ -72,6 +78,7 @@ export async function fetchAgentProposalsList(
   if (filters.q) params.append('q', filters.q)
   if (filters.created_from) params.append('created_from', filters.created_from)
   if (filters.created_to) params.append('created_to', filters.created_to)
+  if (filters.cursor) params.append('cursor', filters.cursor)
   if (filters.ids?.length) {
     for (const id of filters.ids) {
       params.append('ids', id)
@@ -89,15 +96,33 @@ export async function fetchAgentProposalsList(
   return response.json()
 }
 
+/** Newest-first proposal history; `fetchNextPage` appends older pages. */
 export function useAgentProposals(
   filters: AgentProposalFilters = {},
   enabled = true,
 ) {
-  return useQuery<AgentProposalListResponse>({
+  const query = useInfiniteQuery({
     queryKey: agentProposalKeys.list(filters),
     enabled,
-    queryFn: () => fetchAgentProposalsList(filters),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      fetchAgentProposalsList(pageParam ? { ...filters, cursor: pageParam } : filters),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   })
+
+  const pages = query.data?.pages
+  const data = useMemo(
+    () =>
+      pages && {
+        data: pages.flatMap((page) => page.data),
+        total: pages[0]?.total ?? null,
+      },
+    [pages],
+  )
+
+  // A failed older page keeps the loaded history; the list offers its own retry.
+  const isError = query.isError && !query.isFetchNextPageError
+  return { ...query, data, isError }
 }
 
 export function useAgentProposalsByIds(
@@ -124,7 +149,7 @@ export function useAgentProposalsByIds(
     })),
   })
 
-  const data = useMemo((): AgentProposalListResponse => {
+  const data = useMemo((): Pick<AgentProposalListResponse, 'data'> => {
     const merged = results.flatMap((result) => result.data?.data ?? [])
     return { data: merged }
   }, [results])
@@ -152,6 +177,29 @@ export function useApproveAgentProposal() {
 
       if (!response.ok) {
         await throwHttpError(response, i18n.t('agent:approvals.approveError'))
+      }
+
+      return response.json()
+    },
+    onSettled: () => {
+      invalidateProposalQueries(queryClient)
+    },
+  })
+}
+
+/** Puts an expired proposal in the queue again; the server checks the target as it is now. */
+export function useResubmitAgentProposal() {
+  const queryClient = useQueryClient()
+
+  return useMutation<AgentProposal, Error, string>({
+    mutationKey: ['agent-proposals', 'resubmit'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`/api/agent-proposals/${id}/resubmit`, {
+        method: 'POST',
+      })
+
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('agent:approvals.resubmitError'))
       }
 
       return response.json()
@@ -195,6 +243,29 @@ export function useBatchApplyAgentProposals() {
         }
       }
       return results
+    },
+    onSettled: () => {
+      invalidateProposalQueries(queryClient)
+    },
+  })
+}
+
+/** Closes a manual-only proposal as done by the current member. */
+export function useCompleteAgentProposal() {
+  const queryClient = useQueryClient()
+
+  return useMutation<AgentProposal, Error, string>({
+    mutationKey: ['agentProposal', 'completeManually'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`/api/agent-proposals/${id}/complete-manually`, {
+        method: 'POST',
+      })
+
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('agent:approvals.completeError'))
+      }
+
+      return response.json()
     },
     onSettled: () => {
       invalidateProposalQueries(queryClient)

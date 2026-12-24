@@ -107,6 +107,9 @@ describe('LocationService', () => {
       shipped_qty: new Prisma.Decimal(5),
       received_qty: new Prisma.Decimal(2),
       returned_qty: new Prisma.Decimal(1),
+      missing_qty: new Prisma.Decimal('0'),
+      lost_qty: new Prisma.Decimal('0'),
+      returning_qty: new Prisma.Decimal(0),
     };
     let concurrentTransferCommitted = false;
     const waitForActiveSiteLock = jest

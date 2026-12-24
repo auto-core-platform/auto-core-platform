@@ -21,11 +21,15 @@ import { useOpenAddLineWithItem } from './InventoryCountAddLineControl'
 import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
 import { RecountCheckbox, RecountSelectionBar, useRecountSelection, type RecountSelection } from './InventoryCountRecountSelection'
 import { InventoryCountSessionTime, parseSessionCountedAt } from './InventoryCountSessionTime'
+import { QueuedLineMark } from './InventoryCountEntryQueueNotice'
+import type { QueuedCountEntry, SubmitOutcome } from './inventory-count-entry-queue'
 
 type LineActions = {
   canEnter: boolean
   isWriting: boolean
-  onEnter: (lineId: string, quantity: number, countedAt?: string) => Promise<unknown>
+  onEnter: (line: InventoryCountLine, quantity: number, countedAt?: string) => Promise<SubmitOutcome>
+  /** Quantities of this count that the server does not have yet. */
+  queued: readonly QueuedCountEntry[]
   count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'> & { openedAt?: string | null }
   canRequestRecount: boolean
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
@@ -89,12 +93,17 @@ function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; act
       toast.error(t('inventory:inventoryCounts.detail.invalidQuantity'))
       return
     }
+    const typed = value
+    const details = { sku: line.sku, location: line.locationCode, quantity: formatNumber(quantity) }
+    // The queue holds the quantity from here on, so the field is free for the next one.
+    setValue('')
     try {
-      await actions.onEnter(line.id, quantity)
-      setValue('')
-      toast.success(t('inventory:inventoryCounts.detail.entered', { sku: line.sku, location: line.locationCode, quantity: formatNumber(quantity) }))
+      const outcome = await actions.onEnter(line, quantity)
+      if (outcome === 'saved') toast.success(t('inventory:inventoryCounts.detail.entered', details))
+      else toast.warning(t('inventory:inventoryCounts.queue.kept', details))
       onEntered(line.id)
     } catch (error: unknown) {
+      setValue((current) => current || typed)
       toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.entryFailed')))
     }
   }
@@ -343,6 +352,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
         </p>
       ) : null}
       <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
+      <QueuedLineMark lineId={line.id} queued={actions.queued} />
       {actions.canRequestRecount ? (
         <div className="flex flex-wrap items-center gap-3">
           <RecountCheckbox line={line} selection={selection} />
@@ -463,7 +473,7 @@ function LinesToolbar({
   const { t } = useTranslation('inventory')
   return (
     <div className="flex flex-wrap gap-2">
-      <Input
+      <Input data-list-filter
         ref={searchRef}
         className="min-h-11 min-w-0 flex-1"
         value={search}
@@ -545,7 +555,7 @@ function useSessionLineActions(actions: LineActions, countedAtInput: string): Li
   return useMemo<LineActions>(
     () => ({
       ...actions,
-      onEnter: (lineId, quantity) => actions.onEnter(lineId, quantity, countedAt),
+      onEnter: (line, quantity) => actions.onEnter(line, quantity, countedAt),
     }),
     [actions, countedAt],
   )

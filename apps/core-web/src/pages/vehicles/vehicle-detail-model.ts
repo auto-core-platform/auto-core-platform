@@ -54,6 +54,11 @@ export type VehicleDetailResponse = Vehicle & {
   sales_orders?: VehicleSalesOrderSummary[]
   workshop_orders?: VehicleWorkshopOrderSummary[]
   invoices?: VehicleInvoiceSummary[]
+  /** Every open order, however old; the history lists above are paged. */
+  open_sales_orders?: VehicleSalesOrderSummary[]
+  open_workshop_orders?: VehicleWorkshopOrderSummary[]
+  invoices_meta?: components['schemas']['CustomerHistoryMetaDto']
+  workshop_orders_meta?: components['schemas']['CustomerHistoryMetaDto']
   pickerl_due?: components['schemas']['PickerlDueDto']
   open_due_dates?: components['schemas']['VehicleOpenDueDateDto'][]
   sales?: VehicleSale[]
@@ -103,10 +108,18 @@ export function getFirstRegistrationDate(vehicle: VehicleDetailResponse) {
     : vehicle.first_registration_date ?? null
 }
 
+/** The complete open-order lists of the API; the history page is the fallback when they are absent. */
+function orderSources(vehicle: VehicleDetailResponse) {
+  return {
+    sales: vehicle.open_sales_orders ?? vehicle.sales_orders ?? [],
+    workshop: vehicle.open_workshop_orders ?? vehicle.workshop_orders ?? [],
+  }
+}
+
 /** Sales and workshop orders that are not invoiced yet, newest first. */
 export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[] {
-  const activeSalesOrders: ActiveOrderRow[] = (vehicle.sales_orders ?? [])
-    .filter((order) => order.status !== 'INVOICED')
+  const activeSalesOrders: ActiveOrderRow[] = orderSources(vehicle).sales
+    .filter((order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED')
     .map((order) => ({
       id: order.id,
       type: 'Sales',
@@ -117,7 +130,7 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
       total: toNumber(order.total_amount),
     }))
 
-  const activeWorkshopOrders: ActiveOrderRow[] = (vehicle.workshop_orders ?? [])
+  const activeWorkshopOrders: ActiveOrderRow[] = orderSources(vehicle).workshop
     .filter((order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED')
     .map((order) => ({
       id: order.id,
@@ -138,8 +151,9 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
 export function getOpenOrdersForHolderChange(vehicle: VehicleDetailResponse): ActiveOrderRow[] {
   const holderId = vehicle.customer?.id
   if (!holderId) return []
+  const { sales, workshop } = orderSources(vehicle)
   const ownIds = new Set(
-    [...(vehicle.sales_orders ?? []), ...(vehicle.workshop_orders ?? [])]
+    [...sales, ...workshop]
       .filter((order) => order.customer_id === holderId)
       .map((order) => order.id),
   )

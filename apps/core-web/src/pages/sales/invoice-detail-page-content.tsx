@@ -7,6 +7,7 @@ import { useInvoice } from '@/api/sales'
 import { useInvoiceCreditContext } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
 import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-dialog-content'
+import { CreditNoteRequestDialog } from '@/components/finance/credit-note-request-dialog'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import { InvoicePaymentsCard } from '@/components/finance/InvoicePaymentsCard'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
@@ -24,13 +25,15 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { formatDateShort } from '@/lib/format'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { canCreateInvoiceCreditNote, invoicePdfConfig } from '@/features/actions/invoice-actions'
+import { canCreateInvoiceCreditNote, canRequestCreditNote, invoicePdfConfig } from '@/features/actions/invoice-actions'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
+import { CreditNoteRequestsCard } from './CreditNoteRequestsCard'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceOtherSiteNotice } from './InvoiceOtherSiteNotice'
 import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
+import { InvoiceHandoverCard } from './InvoiceHandoverCard'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
 import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
@@ -93,15 +96,21 @@ function useInvoiceCreditNotes(invoiceId: string, invoice: Invoice | undefined) 
   const { data: context } = useInvoiceCreditContext(canRead && invoice && invoice.status !== 'DRAFT' ? invoiceId : '')
   const { open: dialogOpen, onOpenChange: setDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.invoiceCreateCreditNote)
 
+  const { open: requestOpen, onOpenChange: setRequestOpen } = useActionDialogParam(ENTITY_ACTION_IDS.invoiceRequestCreditNote)
+  const creditable = Boolean(invoice && canCreateInvoiceCreditNote({
+    ...invoice,
+    coverageStatus: context?.coverageStatus,
+  }))
+
   return {
     canManage,
+    canRequest: canRequestCreditNote(access),
     access,
     context,
-    dialogOpen: dialogOpen && Boolean(invoice && canCreateInvoiceCreditNote({
-      ...invoice,
-      coverageStatus: context?.coverageStatus,
-    })),
+    dialogOpen: dialogOpen && creditable,
     setDialogOpen,
+    requestOpen: requestOpen && creditable,
+    setRequestOpen,
     openCreditNote: (creditNoteId: string) =>
       navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', creditNoteId)),
   }
@@ -119,6 +128,30 @@ interface InvoiceDetailViewProps {
   pdf: UsePdfDownloadResult
 }
 
+/** AUT-3315: a draft has no invoice date yet, and only a hand-set due date is final. */
+function InvoiceDateRows({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation('sales')
+  const isDraft = invoice.status === 'DRAFT'
+  const setOnIssue = t('invoices.draft.setOnIssue')
+  return (
+    <>
+      <div>
+        <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
+        <div className="font-medium">{isDraft ? setOnIssue : formatDate(invoice.date)}</div>
+      </div>
+      <div>
+        <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={getInvoiceOverdueDays(invoice) > 0 ? 'font-medium text-destructive' : 'font-medium'}>
+            {isDraft && !invoice.due_date_manual ? setOnIssue : formatDate(invoice.due_date)}
+          </span>
+          <InvoiceOverdueBadge invoice={invoice} />
+        </div>
+      </div>
+    </>
+  )
+}
+
 function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation('sales')
   return (
@@ -130,19 +163,7 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
         <InvoiceCustomerRow invoice={invoice} name={customerDisplayName(invoice.customer)} />
         <InvoiceOriginOrderRow invoice={invoice} />
         <InvoiceVehicleRow invoice={invoice} />
-        <div>
-          <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
-          <div className="font-medium">{formatDate(invoice.date)}</div>
-        </div>
-        <div>
-          <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={getInvoiceOverdueDays(invoice) > 0 ? 'font-medium text-destructive' : 'font-medium'}>
-              {formatDate(invoice.due_date)}
-            </span>
-            <InvoiceOverdueBadge invoice={invoice} />
-          </div>
-        </div>
+        <InvoiceDateRows invoice={invoice} />
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.supplyDate')}</div>
           <div className="font-medium">{formatSupplyPeriod(invoice)}</div>
@@ -184,7 +205,13 @@ function InvoiceSettlementSection({
             rksvMode={settlement?.rksvMode}
             siteTimezone={settlement?.siteTimezone}
           />
-          <InvoicePaymentsCard settlement={settlement} invoiceId={invoice.id} invoiceStatus={invoice.status} />
+          <InvoicePaymentsCard
+            settlement={settlement}
+            invoiceId={invoice.id}
+            invoiceStatus={invoice.status}
+            invoiceNumber={invoice.invoice_number}
+            customerName={customerDisplayName(invoice.customer)}
+          />
         </>
       ) : null}
     </>
@@ -205,6 +232,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
         canManageCreditNote={creditNotes.canManage}
         showSettlement={showSettlement}
         onCreateCreditNote={() => creditNotes.setDialogOpen(true)}
+        onRequestCreditNote={() => creditNotes.setRequestOpen(true)}
         onDownloadPdf={pdf.download}
         isDownloadingPdf={pdf.isLoading}
       />
@@ -215,7 +243,15 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
 
       <InvoiceSettlementSection invoice={invoice} settlement={settlement} site={site} showSettlement={showSettlement} />
 
+      <InvoiceHandoverCard invoice={invoice} />
+
+      <CreditNoteRequestsCard requests={creditNotes.context?.requests} />
+
       <RelatedCreditNotesCard creditContext={creditNotes.context} />
+
+      {creditNotes.canRequest ? (
+        <CreditNoteRequestDialog invoice={invoice} open={creditNotes.requestOpen} onOpenChange={creditNotes.setRequestOpen} />
+      ) : null}
 
       {creditNotes.canManage ? (
         <CreateCreditNoteDialog

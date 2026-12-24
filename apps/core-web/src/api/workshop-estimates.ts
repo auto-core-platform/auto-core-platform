@@ -222,19 +222,22 @@ export function useSendWorkshopEstimateVersion() {
       versionId,
       notifyCustomerByEmail,
       signature,
+      expectedTotalGross,
     }: {
       orderId: string
       versionId: string
       notifyCustomerByEmail?: boolean
       /** Send with autosign (tablet or link); never together with the email flag. */
       signature?: SendWorkshopEstimateVersionBody['signature']
+      /** The gross total the advisor saw; the server refuses another one. */
+      expectedTotalGross?: string
     }) => {
-      // Without the flag the request has no body: the advisor records the send and nothing is emailed.
-      const body: SendWorkshopEstimateVersionBody | null = signature
-        ? { signature }
-        : notifyCustomerByEmail
-          ? { notifyCustomerByEmail: true }
-          : null
+      // Without any of the three the request has no body: the advisor records the send and nothing is emailed.
+      const fields: SendWorkshopEstimateVersionBody = {
+        ...(signature ? { signature } : notifyCustomerByEmail ? { notifyCustomerByEmail: true } : {}),
+        ...(expectedTotalGross ? { expectedTotalGross } : {}),
+      }
+      const body = Object.keys(fields).length > 0 ? fields : null
       const response = await fetchWithAuth(
         `${WORKSHOP_API}/estimates/${versionId}/send`,
         body
@@ -243,6 +246,8 @@ export function useSendWorkshopEstimateVersion() {
       )
       return readJson<WorkshopEstimateVersionDetail>(response, 'Kostenvoranschlag konnte nicht gesendet werden.')
     },
+    // A refused send may mean the shown total is outdated (AUT-3874): read it again.
+    onError: (_error, { orderId }) => invalidateEstimate(queryClient, orderId),
     onSuccess: (_version, { orderId, versionId }) => {
       void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.version(versionId) })
       return invalidateEstimate(queryClient, orderId)

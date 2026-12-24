@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatNumber } from '@/lib/format'
+import { normalizeGermanQuantity, parseGermanQuantity } from '@/lib/german-quantity'
 import { quantityIssue, quantityInputProps } from '@/components/inventory/quantity-field'
 import { exceedsAvailable } from './stock-transfer-availability'
 import { nextActiveIndex, resolveEnterPick, transferQtyInputId } from './stock-transfer-part-combobox'
@@ -32,6 +33,10 @@ type Site = { id: string; name: string; code: string }
 type SourceBin = { id: string; code: string; name: string }
 type PartResult = { id: string; sku: string; name: string; unit?: string }
 
+function draftQtyIssue(line: DraftLine) {
+  return quantityIssue(normalizeGermanQuantity(line.requestedQty), { unit: line.unit, rule: 'positive' })
+}
+
 /** First reason the draft cannot be submitted, as a message; null when it can. */
 export function transferDraftBlocker(
   fromSiteId: string,
@@ -48,9 +53,9 @@ export function transferDraftBlocker(
 /** Translated reason of the first line whose quantity cannot be requested; null when all are fine. */
 export function transferQuantityReason(lines: DraftLine[], t: TFunction<['inventory', 'common']>): string | null {
   for (const line of lines) {
-    const issue = quantityIssue(line.requestedQty, { unit: line.unit, rule: 'positive' })
+    const issue = draftQtyIssue(line)
     if (issue) return t(`inventory:quantityField.${issue}`)
-    if (Number(line.requestedQty.replace(',', '.')) > TRANSFER_MAX_QTY) {
+    if (parseGermanQuantity(line.requestedQty) > TRANSFER_MAX_QTY) {
       return t('inventory:stockTransfers.create.qtyAboveMax', { max: transferMaxQtyLabel() })
     }
   }
@@ -60,7 +65,7 @@ export function transferQuantityReason(lines: DraftLine[], t: TFunction<['invent
 /** Request lines for the API; throws with a message when a quantity is not a positive number. */
 export function toTransferPayloadLines(lines: DraftLine[], showSourceBin: boolean, t: TFunction<['inventory', 'common']>) {
   return lines.map((line) => {
-    const requestedQty = Number(line.requestedQty.replace(',', '.'))
+    const requestedQty = parseGermanQuantity(line.requestedQty)
     if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
       throw new Error(t('inventory:stockTransfers.create.invalidQuantityForSku', { sku: line.sku }))
     }
@@ -257,6 +262,7 @@ export function PartSearch({
       <Label htmlFor="transfer-part-search">{t('inventory:stockTransfers.create.addParts')}</Label>
       <Input
         id="transfer-part-search"
+        data-list-filter
         role="combobox"
         aria-label={t('inventory:stockTransfers.create.addParts')}
         aria-expanded={open}
@@ -306,8 +312,9 @@ export function DraftLineRow({
   onEnter?: () => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
-  const issue = quantityIssue(line.requestedQty, { unit: line.unit, rule: 'positive' })
+  const issue = draftQtyIssue(line)
   const lineReason = issue ? t(`inventory:quantityField.${issue}`) : null
+  const errorId = `transfer-qty-error-${line.catalogItemId}`
 
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
@@ -329,9 +336,14 @@ export function DraftLineRow({
             onEnter()
           }}
           aria-label={t('inventory:stockTransfers.create.requestedQtyAria', { sku: line.sku })}
-          {...quantityInputProps({ text: line.requestedQty, reason: lineReason, reasonId: 'transfer-submit-reason' })}
+          {...quantityInputProps({ text: line.requestedQty, reason: lineReason, reasonId: errorId })}
         />
-        {Number(line.requestedQty.replace(',', '.')) > TRANSFER_MAX_QTY ? (
+        {lineReason && line.requestedQty.trim() !== '' ? (
+          <p id={errorId} role="alert" data-testid={`qty-error-${line.sku}`} className="text-xs text-destructive">
+            {lineReason}
+          </p>
+        ) : null}
+        {parseGermanQuantity(line.requestedQty) > TRANSFER_MAX_QTY ? (
           <p role="alert" data-testid={`qty-max-${line.sku}`} className="text-xs text-destructive">
             {t('inventory:stockTransfers.create.qtyAboveMax', { max: transferMaxQtyLabel() })}
           </p>

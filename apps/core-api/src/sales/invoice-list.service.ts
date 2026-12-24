@@ -20,8 +20,9 @@ import {
   resolveInvoiceCursorSort,
   type InvoiceListQuery,
 } from './invoice-list-cursor.js';
+import { aggregateInvoices } from './invoice-list-aggregate.js';
 
-/** Cursor list and capped count of the invoice list (ADR-0035). The unpaged list stays in {@link SalesService}. */
+/** Cursor list, capped count and totals of the invoice list (ADR-0035). The unpaged list stays in {@link SalesService}. */
 @Injectable()
 export class InvoiceListService {
   constructor(
@@ -67,7 +68,8 @@ export class InvoiceListService {
           },
           {
             findMany: (where, orderBy, take) => {
-              const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
+              const { credit_notes, payments, write_offs } =
+                invoiceBalanceSelect(tenantId);
               return tx.invoice.findMany({
                 where,
                 include: {
@@ -79,6 +81,7 @@ export class InvoiceListService {
                   workshop_order: { select: { order_number: true } },
                   credit_notes,
                   payments,
+                  write_offs,
                 },
                 orderBy,
                 take,
@@ -112,6 +115,27 @@ export class InvoiceListService {
             ),
           ),
         ),
+    );
+  }
+
+  /** Count, sums and status groups over every match of the list filter, not one page of it (AUT-2850). */
+  aggregate(query: InvoiceListQuery, scopeContextHeader?: string) {
+    return this.scopeContext.read(
+      scopeContextHeader,
+      { id: 'SalesController.aggregate', scope: 'tenant' },
+      async ({ tx, tenantId }) => {
+        const balanceIds = invoiceListNeedsBalance(query)
+          ? await findInvoiceIdsWithBalance(tx, tenantId)
+          : [];
+        return aggregateInvoices(
+          await tx.invoice.findMany({
+            where: await this.withAuthorizedSites(
+              buildInvoiceListWhere(tenantId, query, new Date(), balanceIds),
+            ),
+            select: { status: true, ...invoiceBalanceSelect(tenantId) },
+          }),
+        );
+      },
     );
   }
 }

@@ -6,6 +6,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { VEHICLE_IDENTITY_RESET } from '../vehicle/vehicle-identity.util.js';
@@ -79,6 +80,7 @@ describe('WorkshopIntakeService', () => {
           useValue: { loadNoticeForOrder: jest.fn().mockResolvedValue(null) },
         },
         workshopPositionPlanProvider,
+        { provide: OnlineBookingNotificationService, useValue: {} },
       ],
     }).compile();
 
@@ -1101,6 +1103,27 @@ describe('WorkshopIntakeService', () => {
     const result = await service.updateOrder('wo-1', { notes: 'Rückruf' });
 
     expect(result.tasks[0].trackedHours).toBe(0.5);
+  });
+
+  it('shows the number of the old system on an imported order (AUT-631)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.INTAKE,
+      tasks: [],
+    });
+    mockPrisma.externalIdMapping.findMany.mockResolvedValue(
+      ['O001', 'number:O001:OLD-W01'].map((external_id) => ({
+        entity_id: 'wo-1',
+        source_system: 'legacy-dms',
+        external_id,
+      })),
+    );
+
+    const result = await service.findOne('wo-1');
+
+    expect(result.legacy_ids).toEqual([
+      { source_system: 'legacy-dms', external_id: 'OLD-W01' },
+    ]);
   });
 
   it('scopes workshop order lists to the active site', async () => {

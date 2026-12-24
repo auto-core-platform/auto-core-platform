@@ -22,7 +22,7 @@ export function OwnershipSelect({ value, onChange }: { value: OpenNoticeOwnershi
       <label htmlFor='open-campaigns-ownership' className='text-sm font-medium leading-none'>
         {t('openCampaigns.filters.ownership')}
       </label>
-      <select
+      <select data-list-filter
         id='open-campaigns-ownership'
         value={value ?? 'all'}
         onChange={(event) => onChange(event.target.value)}

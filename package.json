@@ -29,7 +29,10 @@
     "e2e-dates:check": "node tools/check-e2e-date-literals.mjs",
     "e2e-dates:check:test": "node --test tools/e2e-date-literals.test.mjs",
     "e2e-dates:baseline": "node tools/check-e2e-date-literals.mjs --update-baseline",
+    "e2e-flake:check": "node tools/check-e2e-flake.mjs",
+    "e2e-flake:check:test": "node --test tools/e2e-flake.test.mjs",
     "gate-override:verify:test": "node --test .github/scripts/verify-gate-override.test.mjs",
+    "aggregate-gates:test": "node --test .github/scripts/aggregate-gates.test.mjs",
     "ci-path-filter:test": "node --test .github/scripts/ci-path-filter.test.mjs",
     "migration-overlap-check:test": "node --test .github/scripts/migration-overlap-check.test.mjs",
     "pilot-name-guard:test": "node --test .github/scripts/pilot-name-guard.test.mjs",
@@ -60,6 +63,7 @@
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@~7.0.2",
+    "js-yaml": "^4.3.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   },

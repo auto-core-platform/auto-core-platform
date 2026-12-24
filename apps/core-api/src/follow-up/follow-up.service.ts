@@ -16,6 +16,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService as SiteAccessService } from '../site/site-context.service.js';
+import { gewaehrleistungEntryStatus } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-due-stand.js';
 import {
   addIsoDays,
   viennaIsoDay,
@@ -92,17 +94,21 @@ export function assertEstimateFollowUpAllowed(
   }
 }
 
-/** Subject lookup scoped by tenant and active site. */
+/** Subject lookup scoped by tenant and the sites of the request. */
 async function subjectExists(
   db: Pick<Prisma.TransactionClient, 'vehicleSale' | 'workshopEstimateVersion'>,
   subject: FollowUpSubject,
   tenantId: string,
-  siteId: string,
+  siteIds: string[],
   forRecord = false,
 ): Promise<boolean> {
   if (subject.column === 'vehicle_sale_id') {
     const sale = await db.vehicleSale.findFirst({
-      where: { id: subject.id, tenant_id: tenantId, site_id: siteId },
+      where: {
+        id: subject.id,
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+      },
       select: { id: true },
     });
     return sale !== null;
@@ -111,7 +117,7 @@ async function subjectExists(
     where: {
       id: subject.id,
       tenant_id: tenantId,
-      estimate: { site_id: siteId },
+      estimate: { site_id: { in: siteIds } },
     },
     select: { id: true, status: true },
   });
@@ -129,7 +135,19 @@ export class FollowUpService {
     private readonly siteContext: SiteContextService,
     private readonly audit: AuditService,
     private readonly estimateRealtime: EstimateRealtimeService,
+    private readonly siteAccess: SiteAccessService,
   ) {}
+
+  /**
+   * A sale can be followed up on every site the caller may use, because the due list shows them all (AUT-3658).
+   * An estimate version stays on the active site.
+   */
+  private async siteIdsFor(subject: FollowUpSubject): Promise<string[]> {
+    if (subject.column === 'vehicle_sale_id') {
+      return this.siteAccess.listAuthorizedSiteIds();
+    }
+    return [await this.siteContext.getSiteId()];
+  }
 
   /** Generic route (vehicle permissions): only the Gewährleistung subject; estimate versions have their own route. */
   async record(dto: RecordFollowUpDto): Promise<FollowUpEntryResponseDto> {
@@ -164,9 +182,9 @@ export class FollowUpService {
     subject: FollowUpSubject,
     input: FollowUpInput,
   ): Promise<FollowUpEntryResponseDto> {
-    const [tenantId, siteId] = await Promise.all([
+    const [tenantId, siteIds] = await Promise.all([
       this.tenantContext.getTenantId(),
-      this.siteContext.getSiteId(),
+      this.siteIdsFor(subject),
     ]);
     const now = new Date();
     if (input.follow_up_on) assertPlausibleFollowUpDay(input.follow_up_on, now);
@@ -181,9 +199,18 @@ export class FollowUpService {
 
     return this.prisma
       .$transaction(async (tx) => {
-        if (!(await subjectExists(tx, subject, tenantId, siteId, true))) {
+        if (!(await subjectExists(tx, subject, tenantId, siteIds, true))) {
           throw new NotFoundException('Follow-up subject not found.');
         }
+        const status =
+          subject.column === 'vehicle_sale_id'
+            ? await gewaehrleistungEntryStatus(
+                tx,
+                { tenantId, siteIds, saleId: subject.id },
+                input.outcome,
+                now,
+              )
+            : followUpStatusForOutcome(input.outcome);
         await tx.followUpEntry.updateMany({
           where: {
             tenant_id: tenantId,
@@ -199,7 +226,7 @@ export class FollowUpService {
             subject_type: subject.type,
             [subject.column]: subject.id,
             outcome: input.outcome,
-            status: followUpStatusForOutcome(input.outcome),
+            status,
             note,
             follow_up_on: input.follow_up_on
               ? new Date(`${input.follow_up_on}T00:00:00.000Z`)
@@ -242,11 +269,11 @@ export class FollowUpService {
   private async historyFor(
     subject: FollowUpSubject,
   ): Promise<{ data: FollowUpEntryResponseDto[] }> {
-    const [tenantId, siteId] = await Promise.all([
+    const [tenantId, siteIds] = await Promise.all([
       this.tenantContext.getTenantId(),
-      this.siteContext.getSiteId(),
+      this.siteIdsFor(subject),
     ]);
-    if (!(await subjectExists(this.prisma, subject, tenantId, siteId))) {
+    if (!(await subjectExists(this.prisma, subject, tenantId, siteIds))) {
       throw new NotFoundException('Follow-up subject not found.');
     }
     const rows = await this.prisma.followUpEntry.findMany({

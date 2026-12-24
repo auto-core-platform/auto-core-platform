@@ -733,6 +733,136 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
       expect(total).toBe(2);
     });
 
+    it('reopens a staged line when the quantity is raised, so the rest can be picked, issued and the task finished (AUT-4076)', async () => {
+      const articleNumber = `RESH${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 5);
+      const line = await addCatalogLine(articleNumber);
+      const tote = await prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: `T-${articleNumber}`,
+          name: 'Raise tote',
+          type: 'staging_tote',
+        },
+      });
+      const orderPath = `/api/workshop/orders/${line.orderId}`;
+      const linePath = `${orderPath}/tasks/${line.taskId}/line-items/${line.lineId}`;
+      const post = (path: string, body: object = {}) =>
+        api()
+          .post(path)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send(body);
+      const pick = (quantity: number) =>
+        post(`${orderPath}/pick-parts`, {
+          destinationLocationId: tote.id,
+          items: [{ workshopTaskLineItemId: line.lineId, quantity }],
+        }).expect(201);
+      const currentVersion = async () =>
+        (
+          await prisma.workshopTask.findFirstOrThrow({
+            where: { tenant_id: tenantId, id: line.taskId },
+          })
+        ).line_items_version;
+      const pickListRow = async () => {
+        const res = await api()
+          .get('/api/workshop/pick-list?pageSize=100')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        return (
+          res.body.data as {
+            id: string;
+            tasks: { lineItems: { id: string }[] }[];
+          }[]
+        ).find((order) => order.id === line.orderId);
+      };
+      /** Line status, reservation sums and stock per location, read from the DB. */
+      const snapshot = async () => {
+        const row = await prisma.workshopTaskLineItem.findFirstOrThrow({
+          where: { tenant_id: tenantId, id: line.lineId },
+        });
+        const reservations = await reservationsOf(line.lineId);
+        const sum = (
+          field: 'quantity' | 'quantity_staged' | 'quantity_consumed',
+        ) => reservations.reduce((acc, r) => acc + Number(r[field]), 0);
+        const stockAt = async (locationId: string) => {
+          const entry = await prisma.inventoryStock.findFirst({
+            where: {
+              tenant_id: tenantId,
+              catalog_item_id: stock.catalogItemId,
+              location_id: locationId,
+            },
+          });
+          return [
+            Number(entry?.quantity_on_hand ?? 0),
+            Number(entry?.quantity_reserved ?? 0),
+          ];
+        };
+        return {
+          status: row.part_execution_status,
+          reserved: sum('quantity'),
+          staged: sum('quantity_staged'),
+          consumed: sum('quantity_consumed'),
+          bin: await stockAt(stock.binId),
+          tote: await stockAt(tote.id),
+        };
+      };
+
+      await editQuantity(line, line.version, 2);
+      await pick(2);
+      expect(await snapshot()).toMatchObject({
+        status: 'STAGED',
+        staged: 2,
+        bin: [3, 0],
+        tote: [2, 0],
+      });
+      expect(await pickListRow()).toBeUndefined();
+
+      await editQuantity(line, await currentVersion(), 3);
+      expect(await snapshot()).toEqual({
+        status: 'PENDING_PICK',
+        reserved: 3,
+        staged: 2,
+        consumed: 0,
+        bin: [3, 1],
+        tote: [2, 0],
+      });
+      expect(
+        (await pickListRow())?.tasks.flatMap((task) => task.lineItems),
+      ).toEqual([
+        expect.objectContaining({ id: line.lineId, qty: 3, pickedQty: 2 }),
+      ]);
+      expect(await availabilityOf(line.orderId, line.lineId)).toMatchObject({
+        reserved: '1',
+        shortage: '0',
+      });
+
+      await pick(1);
+      expect(await snapshot()).toMatchObject({
+        status: 'STAGED',
+        staged: 3,
+        bin: [2, 0],
+        tote: [3, 0],
+      });
+      expect(await pickListRow()).toBeUndefined();
+
+      await post(`${linePath}/issue`).expect(200);
+      expect(await snapshot()).toEqual({
+        status: 'CONSUMED',
+        reserved: 3,
+        staged: 0,
+        consumed: 3,
+        bin: [2, 0],
+        tote: [0, 0],
+      });
+
+      await api()
+        .patch(`${orderPath}/tasks/${line.taskId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'DONE' })
+        .expect(200);
+    });
+
     it('shows a partly reserved article as reserved to another order (AUT-2678)', async () => {
       const articleNumber = `RESG${Date.now()}`;
       const stock = await arrangeCatalogStock(articleNumber, 0);

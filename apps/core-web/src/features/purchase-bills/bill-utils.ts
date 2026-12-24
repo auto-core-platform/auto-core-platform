@@ -1,9 +1,10 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
 import { generateId } from '@/lib/id'
 import { formatNumber } from '@/lib/format'
+import { parseEuroInput } from '@/lib/euro-input'
+import { grossCents, netCents } from './bill-line-signs'
 import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
-export const DEFAULT_TAX_RATE = 20
 export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
 
 /** VAT policy of the active site's legal entity country (AUT-2883); the API rejects any other rate. */
@@ -58,8 +59,15 @@ export function taxRateOptions(
 }
 
 /** Non-domestic codes carry no domestic VAT on the bill: the rate follows. */
-export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
-  return taxCode === 'DOMESTIC' ? { taxCode } : { taxCode, taxRate: 0 }
+export function taxCodeUpdates(
+  taxCode: PurchaseTaxCode,
+  exportTaxRate?: BillLine['exportTaxRate'],
+): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
+  if (taxCode === 'INTRA_COMMUNITY' || taxCode === 'REVERSE_CHARGE') {
+    // A chosen 7 % survives a switch between IG and § 13b.
+    return { taxCode, taxRate: 0, exportTaxRate: exportTaxRate ?? 19 }
+  }
+  return taxCode === 'DOMESTIC' ? { taxCode, exportTaxRate: null } : { taxCode, taxRate: 0, exportTaxRate: null }
 }
 export const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -86,7 +94,7 @@ export interface BillTotals {
 
 /** Net amount of a line in integer cents precision (quantity x unit cost). VAT is never applied on the client (AUT-2570). */
 export function lineNetAmount(line: BillLine): number {
-  return Math.round(line.quantity * line.unitCost * 100) / 100
+  return netCents(line) / 100
 }
 
 const toCents = (value: string | number) => Math.round(Number(value) * 100)
@@ -101,16 +109,49 @@ export function serverBillTotals(
 ): BillTotals | null {
   if (!invoice || invoice.total_amount == null || !Number.isFinite(Number(invoice.total_amount))) return null
   const grand = toCents(invoice.total_amount)
-  const net = (invoice.lines ?? []).reduce((sum, line) => sum + toCents(Number(line.quantity) * Number(line.unit_price)), 0)
+  const net = (invoice.lines ?? []).reduce(
+    (sum, line) => sum + netCents({ quantity: Number(line.quantity), unitCost: Number(line.unit_price) }),
+    0,
+  )
   return { subtotal: net / 100, taxTotal: (grand - net) / 100, grandTotal: grand / 100 }
 }
 
-/** The gross amount typed from the paper bill; null when empty or not a non-negative number. */
+/** The gross amount typed from the paper bill ("1.234,56", "3.000"); null when empty or unreadable. */
 export function parseDocumentTotal(value: string): number | null {
-  const normalized = value.trim().replace(',', '.')
-  if (!normalized) return null
-  const parsed = Number(normalized)
-  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null
+  return parseEuroInput(value)
+}
+
+/** Typed text that is not a readable euro amount; an empty field is not invalid. */
+export function isUnreadableAmount(value: string | undefined): boolean {
+  return Boolean(value?.trim()) && parseEuroInput(value ?? '') === null
+}
+
+/** Any unreadable money field blocks autosave, create and post (AUT-3252). */
+export function hasUnreadableAmount(documentTotal: string, lines: BillLine[]): boolean {
+  return isUnreadableAmount(documentTotal) || lines.some((line) => isUnreadableAmount(line.unitCostText))
+}
+
+/** Unit cost as shown in its field: the typed text, else the stored value; empty while a required price is missing. */
+export function unitCostInputValue(line: BillLine): string {
+  if (line.unitCostText !== undefined) return line.unitCostText
+  if (!(line.unitCost > 0) && isUnitCostRequired(line)) return ''
+  return formatNumber(line.unitCost, { maximumFractionDigits: 4, useGrouping: false })
+}
+
+/** Line updates for typed unit cost text; an unreadable value counts as no price, never as a guess. */
+export function unitCostUpdates(text: string): Pick<BillLine, 'unitCost' | 'unitCostText'> {
+  return { unitCostText: text, unitCost: parseEuroInput(text) ?? 0 }
+}
+
+/**
+ * Gross amount to look for a similar bill (AUT-3253): the paper total, else the lines with their VAT rounded
+ * like the server does. Only a search value, never shown (amounts on screen come from the server, AUT-2570).
+ */
+export function billMatchAmount(documentTotal: string, lines: BillLine[]): number | null {
+  const entered = parseDocumentTotal(documentTotal)
+  if (entered !== null) return entered
+  const cents = grossCents(lines)
+  return cents > 0 ? cents / 100 : null
 }
 
 /** Stored decimal string ("133.20") as the user types it in the app locale ("133,20"); '' when unset. */
@@ -196,9 +237,16 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     unitCost: parseFloat(line.unit_price),
     orderUnitCost: parseOrderUnitCost(line.purchase_order_item?.unit_cost),
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
-    taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
+    taxRate: Number(line.tax_rate),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
+    ...exportTaxRateOf(line.export_tax_rate),
   }))
+}
+
+/** Like `tax_rate`, the stored reference rate arrives as a string ("7"). */
+function exportTaxRateOf(value: unknown): Pick<BillLine, 'exportTaxRate'> {
+  const rate = Number(value)
+  return rate === 19 || rate === 7 ? { exportTaxRate: rate } : {}
 }
 
 export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
@@ -209,12 +257,12 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     unitPrice: Number(line.unitCost),
     taxRate: Number(line.taxRate),
     taxCode: line.taxCode,
+    ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
   }))
 }
 
 export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>): BillLine {
   const nextLine = { ...line, ...updates }
-  if (nextLine.quantity < 0) nextLine.quantity = 0
   if (nextLine.unitCost < 0) nextLine.unitCost = 0
   if (nextLine.taxRate < 0) nextLine.taxRate = 0
   return nextLine
@@ -223,7 +271,8 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
 export function appendFreeTextLine(
   currentLines: BillLine[],
   description: string,
-  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+  taxDefaults: LineTaxDefaults,
+  overrides: Partial<BillLine> = {},
 ): BillLine[] {
   const trimmed = description.trim()
   if (!trimmed) return currentLines
@@ -236,6 +285,7 @@ export function appendFreeTextLine(
       quantity: 1,
       unitCost: 0,
       ...taxDefaults,
+      ...overrides,
     },
   ]
 }

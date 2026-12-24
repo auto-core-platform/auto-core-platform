@@ -151,6 +151,14 @@ export function bankStatementUnsupportedFormat(): BadRequestException {
   });
 }
 
+export function bankStatementUnsupportedEncoding(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_UNSUPPORTED_ENCODING',
+    message:
+      'The character encoding of the file is not supported. Export the bank statement again as camt.053 (XML) in UTF-8.',
+  });
+}
+
 export function bankStatementUnknownAccount(): BadRequestException {
   return new BadRequestException({
     code: 'BANK_STATEMENT_UNKNOWN_ACCOUNT',
@@ -223,4 +231,21 @@ export function assertBankBookingNotFuture(
       message: 'A booking dated in the future cannot be allocated yet.',
     });
   }
+}
+
+/** AUT-2915: no rest, transfer money left over, or an invoice without frozen VAT facts. */
+export function bankWriteOffNotPossible(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_WRITE_OFF_NOT_POSSIBLE',
+    message:
+      'The rest cannot be written off: it needs a transfer that is fully allocated and an issued invoice with VAT details.',
+  });
+}
+
+export function bankWriteOffLimitExceeded(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_WRITE_OFF_LIMIT_EXCEEDED',
+    message:
+      'The rest is above the limit for this write-off. Use a credit note or raise the limit in the finance settings.',
+  });
 }

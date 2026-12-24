@@ -11,11 +11,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatImportFieldLabel } from '@/lib/i18n/enum-labels'
+import { formatImportFieldLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 
+import type { PriceLossAcceptance } from './data-import-loss-acceptance'
 import type { ImportEntityTypeUi } from './import-field-labels'
+import { rowPriceCheck } from './import-price-loss'
+import { DataImportRowNameInfo, type SameCustomerChoice } from './data-import-email-match'
 import { isRowPriceJump } from './import-price-jump'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 
@@ -26,6 +29,9 @@ type DataImportDryRunRowProps = {
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   onToggleRowAcceptance: (rowNo: number, accepted: boolean) => void
+  priceLosses?: PriceLossAcceptance
+  markCreated: boolean
+  sameCustomer?: SameCustomerChoice
 }
 
 type DryRunIssue = {
@@ -35,12 +41,30 @@ type DryRunIssue = {
 
 function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue): string {
   const message = getErrorMessage({ data: issue })
-  if (!issue.field) return message
+  // The quantity text names its column itself, and opening stock has no wizard field labels.
+  if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
+  // Legacy documents have no wizard entity type, so legacy amount columns have own labels.
+  if (issue.code === 'IMPORT_AMOUNT_OUT_OF_RANGE') {
+    return `${message} (${translateEnum('importAmountField', issue.field)})`
+  }
 
   const fieldLabel = issue.field.startsWith('custom_fields.')
     ? issue.field.slice('custom_fields.'.length)
     : formatImportFieldLabel(entityType, issue.field)
   return `${message} (${fieldLabel})`
+}
+
+const EMAIL_IN_USE_CODES = new Set(['CUSTOMER_EMAIL_IN_USE', 'VENDOR_EMAIL_IN_USE'])
+
+function listedWarnings(row: ImportJobRow): DryRunIssue[] {
+  const warnings = (row.warnings ?? []) as DryRunIssue[]
+  return warnings.filter((issue) => !EMAIL_IN_USE_CODES.has(issue.code ?? ''))
+}
+
+/** The issue list, or a dash when the row has nothing to report at all. */
+function issueText(row: ImportJobRow, issues: string[]): string | null {
+  if (issues.length > 0) return issues.join('\n')
+  return (row.warnings ?? []).length > 0 ? null : '—'
 }
 
 /** Labor rows with a source make carry the prefixed code; show it as planned. */
@@ -52,6 +76,31 @@ function makeScopedLaborCode(entityType: ImportEntityTypeUi, row: ImportJobRow):
     : null
 }
 
+/** After an aborted import: whether this planned new record was written. */
+function DryRunCreatedState(props: { row: ImportJobRow; show: boolean }) {
+  const { t } = useTranslation('settings')
+  if (!props.show || props.row.action !== 'CREATE') return null
+  return (
+    <div data-testid={`import-row-state-${props.row.row_no}`} className="text-xs text-muted-foreground">
+      {props.row.entity_id
+        ? t('dataImport.dryRun.rowState.created')
+        : t('dataImport.dryRun.rowState.notCreated')}
+    </div>
+  )
+}
+
+/** Labor rows show the time in hours, so that a wrong unit is noticed. */
+function DryRunLaborHours(props: { row: ImportJobRow }) {
+  const { t } = useTranslation('settings')
+  const hours = (props.row.normalized as { standard_hours?: unknown } | null)?.standard_hours
+  if (typeof hours !== 'number') return null
+  return (
+    <div data-testid={`dry-run-hours-${props.row.row_no}`} className="whitespace-nowrap font-sans">
+      {t('dataImport.dryRun.laborHours', { hours: formatNumber(hours) })}
+    </div>
+  )
+}
+
 function DryRunPlannedCode(props: { rowNo: number; code: string | null }) {
   if (!props.code) return null
   return (
@@ -61,12 +110,46 @@ function DryRunPlannedCode(props: { rowNo: number; code: string | null }) {
   )
 }
 
+function DryRunRowLoss(props: { row: ImportJobRow; priceLosses?: PriceLossAcceptance }) {
+  const { t } = useTranslation(['settings', 'common'])
+  const losses = props.priceLosses
+  if (!losses || !rowPriceCheck(props.row)) return null
+  const rowNo = props.row.row_no
+  return (
+    <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+      <Checkbox
+        id={`accept-loss-${rowNo}`}
+        checked={losses.acceptAll || losses.acceptedRowNumbers.includes(rowNo)}
+        disabled={losses.acceptAll}
+        onCheckedChange={(checked) => losses.onToggleRow(rowNo, checked === true)}
+      />
+      {t('dataImport.dryRun.priceLosses.acceptRow')}
+    </label>
+  )
+}
+
+function DryRunPriceCheckBadge(props: { row: ImportJobRow }) {
+  const { t } = useTranslation(['settings', 'common'])
+  const check = rowPriceCheck(props.row)
+  if (!check) return null
+  return (
+    <Badge variant="destructive" className="text-xs whitespace-nowrap">
+      {t(
+        check === 'BELOW_COST'
+          ? 'dataImport.dryRun.filter.belowCost'
+          : 'dataImport.dryRun.filter.noMarkup',
+      )}
+    </Badge>
+  )
+}
+
 function DataImportDryRunRow(props: DataImportDryRunRowProps) {
   const { t } = useTranslation(['settings', 'common', 'errors'])
   const row = props.row
   const isPriceJump = isRowPriceJump(row)
   const errors = (row.errors ?? []) as DryRunIssue[]
-  const warnings = (row.warnings ?? []) as DryRunIssue[]
+  // The shared e-mail warning has its own hint with name and choice below the list.
+  const warnings = listedWarnings(row)
   const issues = [
     ...errors.map((issue) => {
       const message = formatIssueMessage(props.entityType, issue)
@@ -95,7 +178,9 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
               })}
             </Badge>
           ) : null}
+          <DryRunPriceCheckBadge row={row} />
         </div>
+        <DryRunCreatedState row={row} show={props.markCreated} />
       </TableCell>
       <TableCell className="font-mono text-xs">
         {typeof row.external_id === 'string'
@@ -104,9 +189,11 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
             ? String(row.external_id)
             : '—'}
         <DryRunPlannedCode rowNo={row.row_no} code={computedCode} />
+        <DryRunLaborHours row={row} />
       </TableCell>
       <TableCell className="text-xs max-w-md whitespace-pre-wrap">
-        {issues.join('\n') || '—'}
+        {issueText(row, issues)}
+        <DataImportRowNameInfo row={row} entityType={props.entityType} choice={props.sameCustomer} />
         {props.entityType === 'SUPPLIER_PRICE_LIST' && isPriceJump ? (
           <label className="mt-1 flex max-sm:min-h-11 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
             <Checkbox
@@ -118,6 +205,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
             {t('dataImport.dryRun.priceJumps.acceptRow')}
           </label>
         ) : null}
+        <DryRunRowLoss row={row} priceLosses={props.priceLosses} />
       </TableCell>
     </TableRow>
   )
@@ -131,6 +219,9 @@ export type DataImportDryRunRowsProps = {
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   onToggleRowAcceptance: (rowNo: number, accepted: boolean) => void
+  priceLosses?: PriceLossAcceptance
+  markCreated?: boolean
+  sameCustomer?: SameCustomerChoice
 }
 
 /** Table with the validated rows of the dry-run. */
@@ -161,6 +252,9 @@ export function DataImportDryRunRows(props: DataImportDryRunRowsProps) {
                 acceptAllPriceJumps={props.acceptAllPriceJumps}
                 acceptedRowNumbers={props.acceptedRowNumbers}
                 onToggleRowAcceptance={props.onToggleRowAcceptance}
+                priceLosses={props.priceLosses}
+                markCreated={props.markCreated === true}
+                sameCustomer={props.sameCustomer}
               />
             ))}
           </TableBody>

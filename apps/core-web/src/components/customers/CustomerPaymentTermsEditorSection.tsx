@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useUpdateCustomer } from '@/api/customers'
+import { useUpdateCustomerPaymentTerms } from '@/api/customers'
 import { Button } from '@/components/ui/button'
+import { ValueOrDash } from '@/components/ui/empty-value'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -13,19 +15,44 @@ import {
   toPaymentTermsText,
   validatePaymentTermsDays,
 } from './customer-payment-terms'
+import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
 
-/** Detail-page editor for the customer's own payment terms; empty fields mean the legal-entity default applies. */
-export function CustomerPaymentTermsEditorSection({
-  customerId,
-  days,
-  text,
-}: {
+type PaymentTermsProps = {
   customerId: string
   days?: number | null
   text?: string | null
-}) {
+}
+
+/** Detail-page payment terms of the customer; empty fields mean the legal-entity default applies. */
+export function CustomerPaymentTermsEditorSection(props: PaymentTermsProps) {
+  const canEdit = useCanEditPaymentTerms()
+  return canEdit ? <PaymentTermsEditor {...props} /> : <PaymentTermsReadOnly days={props.days} text={props.text} />
+}
+
+/** For members without the payment-terms permission (AUT-2827), whatever else they may change on the customer. */
+function PaymentTermsReadOnly({ days, text }: Pick<PaymentTermsProps, 'days' | 'text'>) {
   const { t } = useTranslation('customers')
-  const updateCustomer = useUpdateCustomer()
+  return (
+    <div className="pt-2 border-t space-y-2" data-testid="customer-payment-terms-readonly">
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-medium">{t('dialog.paymentTerms.section')}</span>
+        <InfoHint label={t('dialog.paymentTerms.readOnlyHintLabel')}>{t('dialog.paymentTerms.readOnlyHint')}</InfoHint>
+      </div>
+      <dl className="space-y-1 text-sm">
+        <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.days')}</dt>
+        <dd>{days ?? t('dialog.paymentTerms.daysPlaceholder')}</dd>
+        <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.text')}</dt>
+        <dd className="break-words">
+          <ValueOrDash value={text} />
+        </dd>
+      </dl>
+    </div>
+  )
+}
+
+function PaymentTermsEditor({ customerId, days, text }: PaymentTermsProps) {
+  const { t } = useTranslation('customers')
+  const updateTerms = useUpdateCustomerPaymentTerms()
   const [daysValue, setDaysValue] = useState(days === null || days === undefined ? '' : String(days))
   const [textValue, setTextValue] = useState(text ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -43,7 +70,7 @@ export function CustomerPaymentTermsEditorSection({
     }
     setError(null)
     try {
-      await updateCustomer.mutateAsync({
+      await updateTerms.mutateAsync({
         id: customerId,
         data: {
           payment_terms_days: toPaymentTermsDays(daysValue, true),
@@ -98,7 +125,7 @@ export function CustomerPaymentTermsEditorSection({
         size="sm"
         className="max-sm:min-h-11"
         onClick={() => void handleSave()}
-        disabled={updateCustomer.isPending}
+        disabled={updateTerms.isPending}
       >
         {t('dialog.paymentTerms.save')}
       </Button>

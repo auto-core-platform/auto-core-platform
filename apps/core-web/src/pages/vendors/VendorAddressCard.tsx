@@ -8,12 +8,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
+import { VendorConflictNotice } from './VendorConflictNotice'
 import {
+  ADDRESS_FIELD_BY_PAYLOAD_KEY,
   addressFieldForErrorCode,
   toAddressDraft,
   toAddressPayload,
   type VendorAddressDraft,
   type VendorAddressField,
+  type VendorAddressPayload,
 } from './vendor-address'
 
 type FieldProps = {
@@ -57,12 +61,13 @@ function AddressField({ field, label, draft, error, onChange, inputClassName, ma
 export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation('finance')
   const updateVendor = useUpdateVendor()
-  const [draft, setDraft] = useState(() => toAddressDraft(vendor))
+  const { draft, base, setField: setDraftField, reset, rebase } = useVendorFieldDraft(toAddressDraft(vendor))
+  const conflicts = useVendorConflict(vendor.id)
   const [fieldError, setFieldError] = useState<{ field: VendorAddressField; text: string } | null>(null)
 
   const setField = (field: VendorAddressField, value: string) => {
     setFieldError(null)
-    setDraft((previous) => ({ ...previous, [field]: value }))
+    setDraftField(field, value)
   }
 
   const errorFor = (field: VendorAddressField) => (fieldError?.field === field ? fieldError.text : null)
@@ -70,10 +75,18 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setFieldError(null)
+    conflicts.clear()
+    const changes = diffVendorFields(toAddressPayload(draft), toAddressPayload(base))
+    if (changes.isEmpty) {
+      toast.info(t('vendors.detail.conflict.noChanges'))
+      return
+    }
     try {
-      await updateVendor.mutateAsync({ id: vendor.id, data: toAddressPayload(draft) })
+      const saved = await updateVendor.mutateAsync({ id: vendor.id, data: { ...changes.data, expected: changes.expected } })
+      reset(toAddressDraft(saved as Vendor))
       toast.success(t('vendors.detail.address.saved'))
     } catch (error: unknown) {
+      if (await conflicts.handle(error, (current) => rebase(toAddressDraft(current)))) return
       const field = addressFieldForErrorCode(getErrorCode(error))
       if (field) {
         setFieldError({ field, text: getErrorMessage(error) })
@@ -115,6 +128,20 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
             autoCapitalize='characters'
             inputClassName='uppercase'
           />
+          {conflicts.conflict && (
+            <VendorConflictNotice
+              actor={conflicts.conflict.actor}
+              loadFailed={!conflicts.conflict.current}
+              values={conflicts.conflict.fields.map((key) => {
+                const field = ADDRESS_FIELD_BY_PAYLOAD_KEY[key as keyof VendorAddressPayload]
+                return {
+                  label: t(`vendors.detail.address.${field}`),
+                  value: conflicts.conflict?.current && toAddressDraft(conflicts.conflict.current)[field],
+                }
+              })}
+              hint={t('vendors.detail.conflict.resaveHint')}
+            />
+          )}
           {canEdit && (
             <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
               {t('vendors.detail.address.save')}

@@ -15,6 +15,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from '../vendor/vendor-bank-mask.interceptor.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
@@ -57,6 +58,7 @@ import {
 import {
   CancelPurchaseInvoiceDto,
   CancelPurchaseInvoicePaymentDto,
+  CounterEntryPurchaseInvoiceDto,
   RecordPurchaseInvoicePaymentDto,
 } from './dto/purchase-invoice-payment.dto.js';
 import {
@@ -65,7 +67,13 @@ import {
 } from './dto/find-purchase-invoices-query.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
+/** A repeated query parameter arrives as an array, whatever the declared type says: treated as not sent. */
+function singleQueryValue(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 @UseGuards(PermissionGuard)
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
   constructor(
@@ -94,7 +102,8 @@ export class PurchaseInvoiceController {
   @Get('duplicate-check')
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_duplicateCheck',
-    summary: 'Existing bill of the vendor with the same vendor bill number',
+    summary:
+      'Existing bill of the vendor with the same or a similar vendor bill number',
   })
   @ApiQuery({ name: 'vendorId', required: true, schema: { type: 'string' } })
   @ApiQuery({
@@ -103,10 +112,16 @@ export class PurchaseInvoiceController {
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'invoiceDate',
+    required: false,
+    schema: { type: 'string' },
+  })
+  @ApiQuery({ name: 'amount', required: false, schema: { type: 'string' } })
   @ApiOkResponse({
     schema: {
       type: 'object',
-      required: ['duplicate'],
+      required: ['duplicate', 'similar'],
       properties: {
         duplicate: {
           nullable: true,
@@ -117,6 +132,17 @@ export class PurchaseInvoiceController {
             vendorInvoiceNumber: { type: 'string' },
           },
         },
+        similar: {
+          nullable: true,
+          type: 'object',
+          required: ['id', 'vendorInvoiceNumber', 'invoiceDate', 'totalAmount'],
+          properties: {
+            id: { type: 'string' },
+            vendorInvoiceNumber: { type: 'string' },
+            invoiceDate: { type: 'string' },
+            totalAmount: { type: 'number' },
+          },
+        },
       },
     },
   })
@@ -124,11 +150,15 @@ export class PurchaseInvoiceController {
     @Query('vendorId') vendorId: string,
     @Query('vendorInvoiceNumber') vendorInvoiceNumber: string,
     @Query('excludeId') excludeId?: string,
+    @Query('invoiceDate') invoiceDate?: string,
+    @Query('amount') amount?: string,
   ) {
     return this.service.checkDuplicate(
-      vendorId ?? '',
-      vendorInvoiceNumber ?? '',
-      excludeId,
+      singleQueryValue(vendorId) ?? '',
+      singleQueryValue(vendorInvoiceNumber) ?? '',
+      singleQueryValue(excludeId),
+      singleQueryValue(invoiceDate),
+      singleQueryValue(amount),
     );
   }
 
@@ -162,7 +192,7 @@ export class PurchaseInvoiceController {
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_summary',
     summary:
-      'Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)',
+      'Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)',
   })
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -339,6 +369,19 @@ export class PurchaseInvoiceController {
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
   cancel(@Param('id') id: string, @Body() dto: CancelPurchaseInvoiceDto) {
     return this.service.cancel(id, dto.reason);
+  }
+
+  @Post(':id/counter-entry')
+  @ApiOperation({
+    summary:
+      'Create a posted counter-entry (Gegenbuchung) in an open fiscal period (AUT-2878)',
+  })
+  @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
+  counterEntry(
+    @Param('id') id: string,
+    @Body() dto: CounterEntryPurchaseInvoiceDto,
+  ) {
+    return this.service.createCounterEntry(id, dto);
   }
 
   @Post(':id/copy-as-draft')

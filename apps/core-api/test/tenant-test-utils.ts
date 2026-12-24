@@ -556,6 +556,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.vehicleNotice.deleteMany({});
   await tenantPrisma.pickerlContactLog.deleteMany({});
   await tenantPrisma.customerDunningBlock.deleteMany({});
+  await tenantPrisma.customerMerge.deleteMany({});
   await tenantPrisma.invoiceDunningState.deleteMany({});
   await tenantPrisma.customerNote.deleteMany({});
   await tenantPrisma.vehicleInspectionRecord.deleteMany({});
@@ -581,6 +582,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.creditNote.deleteMany({});
   await tenantPrisma.creditNoteSequence.deleteMany({});
   await tenantPrisma.invoiceItem.deleteMany({});
+  await tenantPrisma.invoiceWriteOff.deleteMany({});
   await tenantPrisma.invoice.deleteMany({});
   await tenantPrisma.invoiceSequence.deleteMany({});
   await tenantPrisma.salesOrderItem.deleteMany({});
@@ -641,6 +643,8 @@ export async function cleanupTestTenantGraph(
   // ON DELETE SET NULL cannot null tenant_id, so they must go first.
   await tenantPrisma.tyreSetOutboundAssignment.deleteMany({});
   await tenantPrisma.tyreSetPreparation.deleteMany({});
+  await tenantPrisma.tyreSetDisposal.deleteMany({});
+  await tenantPrisma.tyreSetDocument.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});
@@ -654,11 +658,13 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.workshopAppointmentType.deleteMany({});
   await tenantPrisma.inspectionTemplateItem.deleteMany({});
   await tenantPrisma.inspectionTemplate.deleteMany({});
+  await tenantPrisma.attendanceCorrectionRequest.deleteMany({});
   await tenantPrisma.attendanceEvent.deleteMany({});
   await tenantPrisma.leaveRequest.deleteMany({});
   await tenantPrisma.employeeLeaveBalance.deleteMany({});
   await tenantPrisma.employeeWorkScheduleDay.deleteMany({});
   await tenantPrisma.employeeWorkSchedule.deleteMany({});
+  await tenantPrisma.employeeProductivity.deleteMany({});
   await tenantPrisma.employee.deleteMany({});
   await tenantPrisma.laborFitment.deleteMany({});
   await tenantPrisma.laborOperation.deleteMany({});

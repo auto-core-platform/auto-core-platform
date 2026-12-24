@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from './fixtures/test'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
@@ -10,6 +10,13 @@ import { createMockInventoryCount, createMockInventoryCountLine, createMockInven
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+
+// Pages next to the counts that some tests open; a mock in the test wins.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: { data: [], meta: { total: 0 } } }))
+})
 
 const T = DE_INVENTORY.inventoryCounts
 const COUNT_ID = 'count-1'
@@ -237,9 +244,9 @@ test.describe('Inventory counts: who did each step (AUT-2122)', () => {
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
 
-    const refusal = page.locator('[data-sonner-toast]').filter({ hasText: /muss eine zweite Person buchen/ })
+    const refusal = page.getByRole('dialog').getByTestId('inventory-count-post-error')
     await expect(refusal).toBeVisible()
-    await expect(refusal).toHaveCSS('opacity', '1')
+    await expect(refusal).toContainText(/muss eine zweite Person buchen/)
     expect(mock.count.status).toBe('COMPLETED')
     await attach(page, testInfo, 'inventory-count-four-eyes-refused-de-1280')
     expect(errors.errors.filter((e) => !e.startsWith('409'))).toEqual([])
@@ -325,7 +332,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 
     await expect(page.getByTestId('inventory-count-line').nth(1)).toContainText('-1')
     await expect(page.getByTestId('inventory-count-line').nth(1)).not.toContainText(T.detail.unvalued)
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     await attach(page, testInfo, 'inventory-count-web-entry-de-1280')
   })
 
@@ -364,7 +371,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByText('BRAKE-02 @ BIN-B2: 3 erfasst')).toBeVisible()
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-scan-receipt-de-768')
   })
@@ -386,7 +393,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await quantity.press('Enter')
 
     await expect(page.getByText('BULK-060 @ BIN-60: 4 erfasst')).toBeVisible()
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/bulk-60/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/bulk-60/entries`)
     await expect(page.getByTestId('inventory-count-page')).toHaveText(pageLabel)
     await expect(search).toHaveValue('BULK-0')
     await expect(search).not.toBeFocused()
@@ -560,7 +567,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await expect(page.getByTestId('inventory-count-post-summary')).toContainText('1 Position')
     await expect(page.getByTestId('inventory-count-post-summary')).toContainText('16,00')
-    expect(mock.calls).toContain(`GET /${COUNT_ID}/posting-preview`)
+    await expect.poll(() => mock.calls).toContain(`GET /${COUNT_ID}/posting-preview`)
     await attach(page, testInfo, 'inventory-count-post-dialog-preview-de-1280')
   })
 
@@ -1002,7 +1009,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await cancelWithReason(page, 'Zählung verworfen')
 
     await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/cancel`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/cancel`)
     await attach(page, testInfo, 'inventory-count-cancelled-de-1280')
   })
 
@@ -1069,7 +1076,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-completed-recount-buttons-de-1280')
     await page.getByRole('button', { name: T.detail.requestRecountAria.replace('{{sku}}', 'FILTER-01').replace('{{location}}', 'BIN-A1') }).click()
 
-    expect(mock.recounts).toEqual([['count-line-1']])
+    await expect.poll(() => mock.recounts).toEqual([['count-line-1']])
     await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
     const lines = page.getByTestId('inventory-count-line')
     await expect(lines).toHaveCount(1)
@@ -1875,7 +1882,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
 
     await expect(ben).not.toContainText('Fertig')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-finish-progress-fertig-de-1280')
   })
@@ -1895,7 +1902,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await dialog.getByRole('button', { name: FINISH.confirm, exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
   test('scenario 2b: the prompt is on 375 px usable and "Zurück zum Zählen" changes nothing', async ({ page }, testInfo) => {
@@ -1923,7 +1930,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
 
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     await attach(page, testInfo, 'inventory-count-finish-filtered-view-no-prompt-de-1280')
   })
 
@@ -1996,7 +2003,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await attach(page, testInfo, 'inventory-count-finish-palette-de-1280')
     await item.click()
     await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
   test('AUT-2683 scenario 1: "Meine Zählung abgeben" is secondary and "Inventur abschließen" primary; handing in never changes the status', async ({ page }, testInfo) => {
@@ -2011,7 +2018,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await attach(page, testInfo, 'inventory-count-finish-secondary-complete-primary-de-1280')
 
     await finish.click()
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
     await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
     await attach(page, testInfo, 'inventory-count-finish-status-unchanged-de-1280')
@@ -2222,6 +2229,110 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
   })
 })
 
+test.describe('AUT-3154: post dialog progress and abort recovery', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px: dialog shows posting progress while request is in flight and completes cleanly`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      const flow = collectFlowErrors(page)
+      const mock = await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      let releasePost: (() => void) | undefined
+      const postGate = new Promise<void>((resolve) => {
+        releasePost = resolve
+      })
+      await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, async (route) => {
+        await postGate
+        mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mock.count) })
+      })
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+      await expect(dialog.getByTestId('inventory-count-post-progress')).toContainText(T.post.postingProgress)
+      await expect(dialog.getByRole('button', { name: T.post.postingAction })).toBeDisabled()
+      await expect(dialog.getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true })).toBeDisabled()
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-progress-de-${width}`)
+
+      releasePost?.()
+      await expect(page.getByText('1 Korrektur gebucht.')).toBeVisible()
+      await expect(page.getByTestId('inventory-count-history-posted')).toBeVisible()
+      expect(flow.errors).toEqual([])
+    })
+
+    test(`${width}px: aborted post books nothing and tells the user what to do`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      const flow = collectFlowErrors(page)
+      const mock = await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'HTTP_500', message: 'Transaction timeout' }) }),
+      )
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+      const errorAlert = dialog.getByTestId('inventory-count-post-error')
+      await expect(errorAlert).toBeVisible()
+      await expect(errorAlert).toHaveText(T.errors.postFailed)
+      await expect(dialog.getByRole('button', { name: T.actions.post, exact: true })).toBeEnabled()
+      expect(mock.count.status).toBe('COMPLETED')
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-abort-error-de-${width}`)
+      expect(flow.errors.filter((e) => !e.startsWith('500'))).toEqual([])
+    })
+
+    test(`${width}px: lost connection while posting keeps page and dialog and says the status is unknown`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.clock.install()
+      const flow = collectFlowErrors(page)
+      await mockCounts(page, countIn('COMPLETED'), {
+        preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
+      })
+      let offline = false
+      let abortedReads = 0
+      await page.route(new RegExp(`/api/inventory-counts/${COUNT_ID}(/post)?$`), (route) => {
+        const isPost = route.request().url().endsWith('/post')
+        if (!offline && !isPost) return route.fallback()
+        if (!isPost) abortedReads += 1
+        return route.abort()
+      })
+
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      const postButton = page.getByRole('button', { name: T.actions.post, exact: true })
+      await expect(postButton).toBeVisible()
+
+      // A background refetch of the stale count fails (first try and retry): the loaded page stays.
+      offline = true
+      await page.clock.fastForward('01:00')
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+      await expect.poll(() => abortedReads).toBeGreaterThanOrEqual(2)
+
+      await postButton.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('inventory-count-post-summary')).toBeVisible()
+      const readsBeforePost = abortedReads
+      await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+
+      await expect(dialog.getByTestId('inventory-count-post-error')).toHaveText(T.errors.postOutcomeUnknown)
+      expect(abortedReads).toBeGreaterThan(readsBeforePost)
+      await expect(page.getByText(T.detail.notFound)).toHaveCount(0)
+      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-post-unknown-outcome-de-${width}`)
+      expect(flow.errors).toEqual([])
+    })
+  }
+})
+
 test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {
   test('scan of exact EAN + Enter focuses quantity field and completes count via keyboard only (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -2254,7 +2365,7 @@ test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {
     await expect(page.getByText('OF-1007-MAH @ BIN-B2: 5 erfasst')).toBeVisible()
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
     expect(await controlsShorterThan44(page.locator('main'))).toEqual([])
     expect(flow.errors).toEqual([])
@@ -2425,8 +2536,8 @@ test.describe('Inventory counts: paper count timestamp (AUT-3156)', () => {
     await expect(lines.nth(1).getByTestId('inventory-count-difference')).toHaveText('0')
 
     expect(postedBodies).toEqual([
-      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso },
-      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso },
+      { lineId: 'count-line-1', quantity: 48, countedAt: expectedIso, clientEntryId: expect.any(String) },
+      { lineId: 'count-line-2', quantity: 10, countedAt: expectedIso, clientEntryId: expect.any(String) },
     ])
 
     await lines.nth(0).getByRole('button', { name: /Zählverlauf/ }).click()

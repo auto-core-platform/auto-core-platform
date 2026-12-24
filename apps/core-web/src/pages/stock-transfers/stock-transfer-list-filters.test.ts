@@ -11,8 +11,9 @@ import {
   toggleTransferStatuses,
 } from './stock-transfer-list-filters'
 
-const row = (status: StockTransfer['status'], fromSiteId = 'wien', toSiteId = 'graz') =>
-  ({ id: `${status}-${fromSiteId}`, status, fromSiteId, toSiteId }) as StockTransfer
+const open = { shippedQty: '3', receivedQty: '0', returnedQty: '0', returningQty: '0' }
+const row = (status: StockTransfer['status'], fromSiteId = 'wien', toSiteId = 'graz', line: typeof open & { missingQty?: string } = open) =>
+  ({ id: `${status}-${fromSiteId}`, status, fromSiteId, toSiteId, lines: [line] }) as unknown as StockTransfer
 
 describe('stock transfer list filters', () => {
   it('WHEN no status filter is set THEN completed, rejected and cancelled are hidden', () => {
@@ -32,6 +33,24 @@ describe('stock transfer list filters', () => {
     ['REQUESTED', null, false],
   ] as const)('WHEN a %s transfer is checked for site %s THEN the step is %s', (status, site, expected) => {
     expect(hasStepForSite(row(status), site)).toBe(expected)
+  })
+
+  it.each([
+    ['all on the way back', { ...open, returningQty: '3' }, 'graz', false],
+    ['all on the way back', { ...open, returningQty: '3' }, 'wien', true],
+    ['partly on the way back', { ...open, returningQty: '2' }, 'graz', true],
+    ['partly on the way back', { ...open, returningQty: '2' }, 'wien', true],
+  ] as const)('WHEN a shipped transfer is %s THEN the step for %s is %s', (_case, line, site, expected) => {
+    expect(hasStepForSite(row('SHIPPED', 'wien', 'graz', line), site)).toBe(expected)
+  })
+
+  it.each([
+    ['everything reported as not arrived', '3', 'wien', true],
+    ['everything reported as not arrived', '3', 'graz', false],
+    ['part reported as not arrived', '1', 'wien', true],
+    ['part reported as not arrived', '1', 'graz', true],
+  ])('WHEN %s (%s) THEN the step for %s is %s (AUT-3542)', (_case, missingQty, site, expected) => {
+    expect(hasStepForSite(row('SHIPPED', 'wien', 'graz', { ...open, missingQty }), site)).toBe(expected)
   })
 
   it('WHEN the todo filter is on THEN only rows with a step for the active site stay', () => {

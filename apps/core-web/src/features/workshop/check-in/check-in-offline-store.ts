@@ -1,4 +1,5 @@
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { DraftBasis } from './check-in-draft-sync'
 import {
   CHECK_IN_OFFLINE_DB_NAME,
   CHECK_IN_OFFLINE_DB_VERSION,
@@ -29,6 +30,8 @@ export type CheckInOfflineDraftRecord = {
   scope: CheckInOfflineScope
   serverBaseRevision: number
   draft: CheckInDraftSnapshot
+  /** What the draft was typed on; missing in copies written before it was stored. */
+  basis?: DraftBasis
   dirty: boolean
   pendingServerSync: boolean
   lastLocalSavedAt: number
@@ -44,7 +47,7 @@ export type MechanicNoteDraftRecord = {
   lastLocalSavedAt: number
 }
 
-export type CheckInQueuedPhotoStatus = 'queued' | 'uploading' | 'failed'
+export type CheckInQueuedPhotoStatus = 'queued' | 'uploading' | 'failed' | 'rejected'
 
 export type CheckInQueuedPhotoRecord = {
   clientUploadId: string
@@ -59,6 +62,8 @@ export type CheckInQueuedPhotoRecord = {
   nextRetryAt: number | null
   createdAt: number
   lastErrorCode: string | null
+  /** Revision the unanswered upload was sent with; null once sends from different revisions make it unknown. */
+  sentRevision?: number | null
 }
 
 type DraftRow = CheckInOfflineDraftRecord
@@ -352,6 +357,64 @@ export async function listAllPendingCheckInCreates(): Promise<
     (store) => store.getAll(),
   )
   return rows ?? []
+}
+
+/** A reception checklist answer the server does not have yet; `seen` is what the item showed when answered. */
+export type CheckInChecklistAnswer = {
+  passed?: boolean
+  notes?: string
+  seen: { passed: boolean | null; notes: string | null }
+}
+
+export type CheckInChecklistAnswers = Record<string, CheckInChecklistAnswer>
+
+type ChecklistRow = {
+  scopeKey: string
+  scope: CheckInOfflineScope
+  answers: CheckInChecklistAnswers
+  serverBaseRevision: number
+  /** Counts as unsynced work, like a dirty draft: kept on forced sign-out and named by the purge prompt. */
+  dirty: true
+  pendingServerSync: true
+  pendingCreate: false
+  lastLocalSavedAt: number
+}
+
+function checklistRowKey(scope: CheckInOfflineScope): string {
+  return `${buildCheckInOfflineScopeKey(scope)}/checklist`
+}
+
+/** Stores the unsent answers next to the draft; no answers removes the row. */
+export async function saveCheckInChecklistAnswers(
+  scope: CheckInOfflineScope,
+  answers: CheckInChecklistAnswers,
+  serverBaseRevision: number,
+): Promise<void> {
+  const scopeKey = checklistRowKey(scope)
+  if (Object.keys(answers).length === 0) {
+    await withStore(DRAFT_STORE, 'readwrite', (store) => store.delete(scopeKey))
+    return
+  }
+  const row: ChecklistRow = {
+    scopeKey,
+    scope,
+    answers,
+    serverBaseRevision,
+    dirty: true,
+    pendingServerSync: true,
+    pendingCreate: false,
+    lastLocalSavedAt: Date.now(),
+  }
+  await withStore(DRAFT_STORE, 'readwrite', (store) => store.put(row))
+}
+
+export async function loadCheckInChecklistAnswers(
+  scope: CheckInOfflineScope,
+): Promise<{ answers: CheckInChecklistAnswers; serverBaseRevision: number } | null> {
+  const row = await withStore<ChecklistRow | undefined>(DRAFT_STORE, 'readonly', (store) =>
+    store.get(checklistRowKey(scope)),
+  )
+  return row ?? null
 }
 
 export function buildMechanicNoteDraftKey(input: {

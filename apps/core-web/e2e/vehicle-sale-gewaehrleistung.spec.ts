@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
+import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' };
 import { mockNoEmployees } from './utils/mock-employees';
 
@@ -262,6 +263,28 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
       expect(finalizeRequests).toEqual([]);
       await testInfo.attach(`finalize-confirm-cancelled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(errors).toEqual([]);
+    });
+
+    test('AUT-3468: a taken invoice number is named with a way to the number series', async ({ page }, testInfo) => {
+      await openSale(page, []);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/finalize`), (route) =>
+        fulfillJson(route, {
+          statusCode: 409,
+          code: 'INVOICE_NUMBER_ALREADY_USED',
+          message: 'Invoice number RE-2026-0001 is already used. Free from 79.',
+          takenNumber: 'RE-2026-0001',
+          nextFreeNumber: '79',
+          legalEntityId: 'le-1',
+        }, 409),
+      );
+      await page.getByRole('alertdialog').getByRole('button', { name: confirmText.confirmLabel }).click();
+
+      await expect(page.getByText('RE-2026-0001 ist schon vergeben. Frei ab 79.')).toBeVisible();
+      const action = page.getByRole('button', { name: deCommon.invoiceNumber.openSettings });
+      await expect(action).toBeVisible();
+      await testInfo.attach(`vehicle-sale-number-taken-de-${viewport.name}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+      await action.click();
+      await expect(page).toHaveURL(/\/settings\/finance\?legalEntityId=le-1$/);
     });
 
     test('calls finalize only after confirming', { tag: ['@golden-vehicle'] }, async ({ page }) => {

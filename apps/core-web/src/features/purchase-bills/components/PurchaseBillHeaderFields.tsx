@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -14,26 +13,16 @@ import {
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
-import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
 import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
-import { isDueBeforeInvoiceDate } from '../bill-utils'
+import { isDueBeforeInvoiceDate, isUnreadableAmount } from '../bill-utils'
+import { PurchaseBillAmountError } from './PurchaseBillAmountError'
 import { SkontoText } from './SkontoText'
-
-function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillFormErrorKey }) {
-  const { t } = useTranslation('finance')
-  if (!messageKey) return null
-  return (
-    <p id={id} role="alert" className="text-sm text-destructive">
-      {t(messageKey)}
-    </p>
-  )
-}
-
-const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
+import { FieldError } from './PurchaseBillFieldError'
+import { PurchaseBillNumberField } from './PurchaseBillNumberField'
 
 function PurchaseBillVendorField({
   form,
@@ -45,7 +34,7 @@ function PurchaseBillVendorField({
   const { t } = useTranslation('finance')
   return (
     <div className="space-y-2 max-w-md">
-      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL}>
+      <Label htmlFor="vendor-combobox" className={REQUIRED_LABEL_CLASS}>
         {t('columns.vendor')}
       </Label>
       <VendorCombobox
@@ -64,6 +53,32 @@ function PurchaseBillVendorField({
   )
 }
 
+/** The gross amount of the paper bill; unreadable text is marked at the field (AUT-3252). */
+function PurchaseBillDocumentTotalField({ form }: { form: PurchaseBillFormModel }) {
+  const { t } = useTranslation('finance')
+  const unreadable = isUnreadableAmount(form.documentTotal)
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="documentTotal">{t('purchaseBills.form.documentTotal')}</Label>
+      <Input
+        id="documentTotal"
+        type="text"
+        inputMode="decimal"
+        value={form.documentTotal}
+        placeholder="0,00"
+        aria-invalid={unreadable ? true : undefined}
+        aria-describedby={unreadable ? 'documentTotal-error' : undefined}
+        className="aria-[invalid=true]:border-destructive max-md:min-h-11"
+        onChange={(event) => {
+          form.setDocumentTotal(event.target.value)
+          form.queueSave({ documentTotal: event.target.value })
+        }}
+      />
+      {unreadable && <PurchaseBillAmountError id="documentTotal-error" />}
+    </div>
+  )
+}
+
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   useEffect(() => {
@@ -72,13 +87,6 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   const vendorChange = useVendorChangeConfirm(form.vendorId, form.lines.length, form.applyVendorChange)
   const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
-  const [checkedNumber, setCheckedNumber] = useState('')
-  const duplicate = useDuplicateBillNumber(
-    form.vendorId,
-    checkedNumber,
-    form.initialData?.id,
-  ).data
-
   return (
     <>
       <PurchaseBillVendorField form={form} onChange={vendorChange.handleVendorChange} />
@@ -97,55 +105,13 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
         </AlertDialogContent>
       </AlertDialog>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL}>
-            {t('purchaseBills.form.vendorBillNumber')}
-          </Label>
-          <Input
-            id="vendorInvoiceNumber"
-            maxLength={64}
-            value={form.vendorInvoiceNumber}
-            onChange={(event) => {
-              form.setVendorInvoiceNumber(event.target.value)
-              setCheckedNumber('')
-              form.queueSave({ vendorInvoiceNumber: event.target.value })
-            }}
-            onBlur={(event) => setCheckedNumber(event.target.value)}
-            required
-            aria-invalid={duplicate || form.requiredErrors.number ? true : undefined}
-            aria-describedby={
-              form.requiredErrors.number
-                ? 'vendorInvoiceNumber-error'
-                : duplicate
-                  ? 'vendorInvoiceNumber-duplicate'
-                  : undefined
-            }
-            className="aria-[invalid=true]:border-destructive"
-            placeholder={t('purchaseBills.form.vendorBillPlaceholder')}
-          />
-          <FieldError id="vendorInvoiceNumber-error" messageKey={form.requiredErrors.number} />
-          {duplicate && (
-            <p
-              id="vendorInvoiceNumber-duplicate"
-              role="alert"
-              className="text-sm text-destructive"
-              data-testid="vendor-bill-duplicate-hint"
-            >
-              {t('purchaseBills.form.duplicateBillNumber')}{' '}
-              <Link
-                to={`/purchase-bills/${duplicate.id}`}
-                className="inline-flex min-h-11 items-center font-medium underline"
-              >
-                {t('purchaseBills.form.duplicateBillOpen')}
-              </Link>
-            </p>
-          )}
-        </div>
+        <PurchaseBillNumberField form={form} />
         <div className="space-y-2">
           <Label htmlFor="invoiceDate">{t('purchaseBills.form.invoiceDate')}</Label>
           <DateField
             id="invoiceDate"
             value={form.invoiceDate}
+            onInvalidChange={form.invalidDates.report.invoiceDate}
             onChange={(invoiceDate) => {
               form.setInvoiceDate(invoiceDate)
               form.queueSave({ invoiceDate }, true)
@@ -157,6 +123,11 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           <DateField
             id="dueDate"
             value={form.dueDate}
+            onInvalidChange={(invalid) => {
+              form.invalidDates.report.dueDate(invalid)
+              // An unreadable entry counts as typed, so a new invoice date does not replace it (AUT-3256).
+              if (invalid) form.setDueDate(form.dueDate)
+            }}
             onChange={(dueDate) => {
               form.setDueDate(dueDate)
               form.queueSave({ dueDate }, true)
@@ -175,20 +146,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             </p>
           )}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="documentTotal">{t('purchaseBills.form.documentTotal')}</Label>
-          <Input
-            id="documentTotal"
-            type="text"
-            inputMode="decimal"
-            value={form.documentTotal}
-            placeholder="0,00"
-            onChange={(event) => {
-              form.setDocumentTotal(event.target.value)
-              form.queueSave({ documentTotal: event.target.value })
-            }}
-          />
-        </div>
+        <PurchaseBillDocumentTotalField form={form} />
       </div>
       {form.skonto && (
         <p className="text-sm text-muted-foreground" data-testid="bill-skonto-hint">

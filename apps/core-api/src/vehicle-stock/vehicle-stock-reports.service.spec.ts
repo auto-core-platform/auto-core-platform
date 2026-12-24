@@ -13,7 +13,9 @@ describe('VehicleStockReportsService', () => {
       count: jest.fn(),
       aggregate: jest.fn(),
     },
-    invoice: { aggregate: jest.fn(), findMany: jest.fn() },
+    invoice: { aggregate: jest.fn() },
+    creditNote: { findMany: jest.fn() },
+    site: { findMany: jest.fn() },
   };
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -22,7 +24,10 @@ describe('VehicleStockReportsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.invoice.findMany.mockResolvedValue([]);
+    prisma.creditNote.findMany.mockResolvedValue([]);
+    prisma.site.findMany.mockResolvedValue([
+      { id: 'site-1', legal_entity: { country_iso: 'AT' } },
+    ]);
     service = new VehicleStockReportsService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,
@@ -41,6 +46,16 @@ describe('VehicleStockReportsService', () => {
       stock_status: 'IN_STOCK',
       stock_received_at: new Date('2026-01-01T00:00:00Z'),
       location: null,
+      site_id: 'site-1',
+      ledger_entries: [
+        {
+          entry_type: 'PURCHASE',
+          amount: new Prisma.Decimal('10000'),
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          reversal_of_id: null,
+          vehicle_sale_id: null,
+        },
+      ],
     };
     prisma.vehicle.findMany.mockResolvedValue([
       {
@@ -298,18 +313,69 @@ describe('VehicleStockReportsService', () => {
   };
   const dec = (value: string | null) =>
     value === null ? null : new Prisma.Decimal(value);
-  const average = (values: string[]) =>
-    values.length === 0
-      ? null
-      : new Prisma.Decimal(
-          values
-            .reduce((sum, v) => sum.add(v), new Prisma.Decimal(0))
-            .div(values.length),
-        );
   const sum = (values: string[]) =>
     values.length === 0
       ? null
       : values.reduce((acc, v) => acc.add(v), new Prisma.Decimal(0));
+
+  /** A finalized credit note as the report query returns it; `earlier` are the invoice's older notes. */
+  function creditNote(options: {
+    id: string;
+    net: string;
+    invoiceNet: string;
+    cost?: string | null;
+    role?: 'USED' | 'NEW' | 'DEMO' | null;
+    earlier?: string[];
+    days?: number;
+    date?: string;
+  }) {
+    const money = (value: string) => new Prisma.Decimal(value);
+    return {
+      id: options.id,
+      credit_number: `CN-${options.id}`,
+      date: new Date(options.date ?? '2026-10-20T00:00:00Z'),
+      total_net: money(options.net),
+      original_invoice: {
+        id: `inv-${options.id}`,
+        invoice_number: 'RE-2026-0001',
+        total_net: money(options.invoiceNet),
+        total_gross: money(options.invoiceNet),
+        tax_mode: 'MARGIN_SCHEME',
+        credit_notes: [
+          ...(options.earlier ?? []).map((net, index) => ({
+            id: `earlier-${index}`,
+            total_net: money(net),
+            total_gross: money(net),
+          })),
+          {
+            id: options.id,
+            total_net: money(options.net),
+            total_gross: money(options.net),
+          },
+        ],
+        vehicle_sale: {
+          id: 'sale-0',
+          sale_number: 'VS-0',
+          vehicle_id: 'vehicle-0',
+          site_id: 'site-1',
+          seller_employee_id: null,
+          seller_employee: null,
+          inventory_role_snapshot:
+            options.role === undefined ? 'USED' : options.role,
+          cost_basis_snapshot: dec(
+            options.cost === undefined ? '8000' : options.cost,
+          ),
+          days_to_sell_snapshot: options.days ?? null,
+          vehicle: { id: 'vehicle-0', make: 'Audi', model: 'A4', year: 2020 },
+          customer: {
+            company_name: null,
+            first_name: 'Max',
+            last_name: 'Muster',
+          },
+        },
+      },
+    };
+  }
 
   /** Answers every sale/invoice query from the fixtures, honouring the role-snapshot filter. */
   function mockSales(fixtures: SaleFixture[]) {
@@ -362,11 +428,11 @@ describe('VehicleStockReportsService', () => {
         f.days === undefined ? [] : [String(f.days)],
       );
       return Promise.resolve({
-        _sum: { cost_basis_snapshot: sum(costs) },
-        _avg: {
-          cost_basis_snapshot: average(costs),
-          days_to_sell_snapshot: average(days),
+        _sum: {
+          cost_basis_snapshot: sum(costs),
+          days_to_sell_snapshot: sum(days)?.toNumber() ?? null,
         },
+        _count: { days_to_sell_snapshot: days.length },
       });
     });
     prisma.invoice.aggregate.mockImplementation(({ where }) => {
@@ -419,7 +485,7 @@ describe('VehicleStockReportsService', () => {
     expect(pageQuery.where).toMatchObject({
       tenant_id: 'tenant-1',
       site_id: 'site-1',
-      status: 'INVOICED',
+      status: { in: ['INVOICED', 'REVERSED'] },
       vehicle: { tenant_id: 'tenant-1' },
     });
     expect(pageQuery.where.invoice.is).toMatchObject({
@@ -453,7 +519,8 @@ describe('VehicleStockReportsService', () => {
       expect(where).toMatchObject({ seller_employee_id: 'employee-1' });
     }
     expect(
-      prisma.invoice.findMany.mock.calls[0][0].where.vehicle_sale.is,
+      prisma.creditNote.findMany.mock.calls[0][0].where.original_invoice.is
+        .vehicle_sale.is,
     ).toMatchObject({ seller_employee_id: 'employee-1' });
     expect(report.totals.by_seller).toEqual([
       {
@@ -522,16 +589,14 @@ describe('VehicleStockReportsService', () => {
       { role: 'USED', net: '10000', cost: '8000' },
       { role: 'NEW', net: '30000', cost: '27000' },
     ]);
-    prisma.invoice.findMany.mockResolvedValue([
-      {
-        id: 'inv-new',
-        total_net: new Prisma.Decimal('30000'),
-        vehicle_sale: {
-          cost_basis_snapshot: new Prisma.Decimal('27000'),
-          inventory_role_snapshot: 'NEW',
-        },
-        credit_notes: [{ total_net: new Prisma.Decimal('1000') }],
-      },
+    prisma.creditNote.findMany.mockResolvedValueOnce([
+      creditNote({
+        id: 'new',
+        net: '1000',
+        invoiceNet: '30000',
+        cost: '27000',
+        role: 'NEW',
+      }),
     ]);
 
     const report = await service.margin({
@@ -748,11 +813,11 @@ describe('VehicleStockReportsService', () => {
     });
 
     const marginAggregates = () => {
-      prisma.invoice.findMany.mockResolvedValue([]);
+      prisma.creditNote.findMany.mockResolvedValue([]);
       prisma.vehicleSale.count.mockResolvedValue(3);
       prisma.vehicleSale.aggregate.mockResolvedValue({
-        _sum: { cost_basis_snapshot: null },
-        _avg: { cost_basis_snapshot: null, days_to_sell_snapshot: null },
+        _sum: { cost_basis_snapshot: null, days_to_sell_snapshot: null },
+        _count: { days_to_sell_snapshot: 0 },
       });
       prisma.invoice.aggregate.mockResolvedValue({
         _sum: { total_net: null },
@@ -800,42 +865,39 @@ describe('VehicleStockReportsService', () => {
       });
     });
 
-    it('sorts by the margin after a partial credit note', async () => {
+    it('orders credit minus rows together with the sales by gross margin', async () => {
       marginAggregates();
-      prisma.invoice.findMany.mockResolvedValue([
-        {
-          id: 'inv-a',
-          total_net: new Prisma.Decimal('1000'),
-          vehicle_sale: { cost_basis_snapshot: new Prisma.Decimal('900') },
-          credit_notes: [{ total_net: new Prisma.Decimal('300') }],
-        },
+      prisma.creditNote.findMany.mockResolvedValueOnce([
+        creditNote({ id: 'note', net: '300', invoiceNet: '1000', cost: '900' }),
       ]);
       prisma.vehicleSale.findMany
         .mockResolvedValueOnce([
           {
             id: 'a',
             cost_basis_snapshot: new Prisma.Decimal('900'),
-            invoice: { id: 'inv-a', total_net: new Prisma.Decimal('1000') },
+            invoice: { total_net: new Prisma.Decimal('1000') },
           },
           {
             id: 'b',
-            cost_basis_snapshot: new Prisma.Decimal('900'),
-            invoice: { id: 'inv-b', total_net: new Prisma.Decimal('950') },
+            cost_basis_snapshot: null,
+            invoice: { total_net: new Prisma.Decimal('950') },
           },
         ])
-        .mockResolvedValueOnce([]);
+        .mockResolvedValueOnce([marginSale('a', '1000', '900')]);
 
-      await service.margin({
+      const report = await service.margin({
         from: '2026-10-01',
         to: '2026-10-31',
         sort: 'gross_margin_eur:asc',
+        limit: 2,
       });
 
-      // a: 1000 - 300 - 900 = -200 (weakest), b: 50
-      expect(prisma.vehicleSale.findMany.mock.calls[1][0].where.id.in).toEqual([
-        'a',
-        'b',
+      // note: -300 (weakest), a: 100, b: unknown (page 2)
+      expect(report.data.map((row) => row.credit_note_id)).toEqual([
+        'note',
+        null,
       ]);
+      expect(report.meta).toMatchObject({ total: 4, pageCount: 2 });
     });
 
     it('sorts the margin report by margin percent', async () => {
@@ -885,7 +947,7 @@ describe('VehicleStockReportsService', () => {
     });
   });
 
-  describe('credit notes (AUT-1718)', () => {
+  describe('credit notes (AUT-1718, AUT-3607)', () => {
     const net = (v: string) => new Prisma.Decimal(v);
     function mockSale(totalNet: string) {
       prisma.vehicleSale.findMany.mockResolvedValue([
@@ -893,6 +955,7 @@ describe('VehicleStockReportsService', () => {
           id: 'sale-1',
           sale_number: 'VS-1',
           vehicle_id: 'vehicle-1',
+          seller_employee_id: null,
           cost_basis_snapshot: net('8000'),
           days_to_sell_snapshot: 4,
           invoice: {
@@ -911,11 +974,11 @@ describe('VehicleStockReportsService', () => {
       ]);
       prisma.vehicleSale.count.mockResolvedValue(1);
       prisma.vehicleSale.aggregate.mockResolvedValue({
-        _sum: { cost_basis_snapshot: net('8000') },
-        _avg: {
+        _sum: {
           cost_basis_snapshot: net('8000'),
-          days_to_sell_snapshot: net('4'),
+          days_to_sell_snapshot: 4,
         },
+        _count: { days_to_sell_snapshot: 1 },
       });
       const agg = {
         _count: { _all: 1 },
@@ -924,70 +987,165 @@ describe('VehicleStockReportsService', () => {
       prisma.invoice.aggregate.mockResolvedValue(agg);
     }
 
-    it('reduces net proceeds and margin by a partial credit and keeps the sale', async () => {
+    const period = { from: '2026-10-01', to: '2026-10-31' };
+
+    it('shows a partial credit as a minus row and keeps the sale row unchanged', async () => {
       mockSale('10000');
-      prisma.invoice.findMany.mockResolvedValue([
-        {
-          id: 'inv-1',
-          total_net: net('10000'),
-          vehicle_sale: {
-            cost_basis_snapshot: net('8000'),
-            inventory_role_snapshot: 'USED',
-          },
-          credit_notes: [{ total_net: net('500') }],
-        },
+      prisma.creditNote.findMany.mockResolvedValueOnce([
+        creditNote({ id: 'n1', net: '500', invoiceNet: '10000' }),
       ]);
 
-      const report = await service.margin({
-        from: '2026-10-01',
-        to: '2026-10-31',
-      });
+      const report = await service.margin(period);
 
-      expect(report.data).toHaveLength(1);
-      expect(report.data[0].sale_price).toBe('9500.00');
-      expect(report.data[0].gross_margin_eur).toBe('1500.00');
-      expect(report.totals.gross_margin_total).toBe('1500.00');
-      expect(report.totals.gross_margin_average).toBe('1500.00');
-      expect(report.totals.by_inventory_role.USED.sale_price_total).toBe(
-        '9500.00',
-      );
-      expect(report.totals.by_inventory_role.USED.sale_price_average).toBe(
-        '9500.00',
-      );
-      const where =
-        prisma.vehicleSale.findMany.mock.calls[0][0].where.invoice.is;
-      expect(where).not.toHaveProperty('id');
-      expect(prisma.invoice.findMany.mock.calls[0][0].where).toMatchObject({
-        tenant_id: 'tenant-1',
-        credit_notes: { some: { tenant_id: 'tenant-1', status: 'FINALIZED' } },
+      expect(report.data).toHaveLength(2);
+      expect(report.data[0]).toMatchObject({
+        id: 'sale-0',
+        credit_note_id: 'n1',
+        credit_note_number: 'CN-n1',
+        sale_price: '-500.00',
+        cost_basis_snapshot: '0.00',
+        gross_margin_eur: '-500.00',
+        gross_margin_percent: null,
+      });
+      expect(report.data[1]).toMatchObject({
+        credit_note_id: null,
+        sale_price: '10000.00',
+        gross_margin_eur: '2000.00',
+      });
+      expect(report.totals).toMatchObject({
+        count: 1,
+        sale_price_total: '9500.00',
+        gross_margin_total: '1500.00',
+        gross_margin_average: '1500.00',
+      });
+      expect(report.totals.by_inventory_role.USED).toMatchObject({
+        sale_price_total: '9500.00',
+        sale_price_average: '9500.00',
+      });
+      expect(report.totals.by_seller[0]).toMatchObject({
+        count: 1,
+        gross_margin_total: '1500.00',
+        sale_price_total: '9500.00',
       });
     });
 
-    it('removes a fully credited sale from the report', async () => {
+    it('cancels out a sale and its full credit of the same period in every total', async () => {
       mockSale('10000');
-      prisma.invoice.findMany.mockResolvedValue([
+      prisma.creditNote.findMany.mockResolvedValueOnce([
+        creditNote({
+          id: 'n2',
+          net: '4000',
+          earlier: ['6000'],
+          invoiceNet: '10000',
+          days: 4,
+        }),
+        // The earlier note of the same invoice, also dated in the period.
         {
-          id: 'inv-1',
-          total_net: net('10000'),
-          vehicle_sale: {
-            cost_basis_snapshot: net('8000'),
-            inventory_role_snapshot: 'USED',
-          },
-          credit_notes: [
-            { total_net: net('6000') },
-            { total_net: net('4000') },
-          ],
+          ...creditNote({ id: 'n1', net: '6000', invoiceNet: '10000' }),
+          id: 'earlier-0',
         },
       ]);
 
-      await service.margin({ from: '2026-10-01', to: '2026-10-31' });
+      const report = await service.margin(period);
 
-      expect(
-        prisma.vehicleSale.findMany.mock.calls[0][0].where.invoice.is.id,
-      ).toEqual({ notIn: ['inv-1'] });
-      expect(prisma.invoice.aggregate.mock.calls[0][0].where.id).toEqual({
-        notIn: ['inv-1'],
+      expect(report.data).toHaveLength(3);
+      expect(report.meta.total).toBe(3);
+      const zero = {
+        count: 0,
+        gross_margin_known_count: 0,
+        gross_margin_total: '0.00',
+        sale_price_total: '0.00',
+      };
+      expect(report.totals).toMatchObject({
+        ...zero,
+        cost_basis_total: '0.00',
+        sale_price_average: null,
+        cost_basis_average: null,
+        gross_margin_average: null,
+        gross_margin_percent_average: null,
+        days_to_sell_average: null,
       });
+      expect(report.totals.by_inventory_role.USED).toMatchObject(zero);
+      expect(report.totals.by_seller[0]).toMatchObject(zero);
+    });
+
+    it('shows a credit of an earlier period as the only, negative, entry', async () => {
+      prisma.vehicleSale.findMany.mockResolvedValue([]);
+      prisma.vehicleSale.count.mockResolvedValue(0);
+      prisma.vehicleSale.aggregate.mockResolvedValue({
+        _sum: { cost_basis_snapshot: null, days_to_sell_snapshot: null },
+        _count: { days_to_sell_snapshot: 0 },
+      });
+      prisma.invoice.aggregate.mockResolvedValue({
+        _count: { _all: 0 },
+        _sum: { total_net: null },
+      });
+      prisma.creditNote.findMany.mockResolvedValueOnce([
+        creditNote({ id: 'n1', net: '10000', invoiceNet: '10000', days: 4 }),
+      ]);
+
+      const report = await service.margin(period);
+
+      expect(report.data).toEqual([
+        expect.objectContaining({
+          credit_note_id: 'n1',
+          invoice_date: '2026-10-20T00:00:00.000Z',
+          sale_price: '-10000.00',
+          cost_basis_snapshot: '-8000.00',
+          gross_margin_eur: '-2000.00',
+        }),
+      ]);
+      expect(report.totals).toMatchObject({
+        count: -1,
+        sale_price_total: '-10000.00',
+        gross_margin_total: '-2000.00',
+        gross_margin_percent_average: null,
+      });
+    });
+
+    it('takes back exactly the invoice net on a margin-scheme credit note', async () => {
+      mockSale('11666.67');
+      // Margin-scheme credit notes carry the gross amount as their net.
+      const note = creditNote({
+        id: 'n1',
+        net: '12000',
+        invoiceNet: '11666.67',
+      });
+      note.original_invoice.total_gross = net('12000');
+      prisma.creditNote.findMany.mockResolvedValueOnce([note]);
+
+      const report = await service.margin(period);
+
+      expect(report.data[0].sale_price).toBe('-11666.67');
+      expect(report.totals.sale_price_total).toBe('0.00');
+    });
+
+    it('selects credit notes by their own date within tenant and site', async () => {
+      mockSale('10000');
+
+      await service.margin(period);
+
+      const scope = { tenant_id: 'tenant-1', site_id: 'site-1' };
+      expect(prisma.creditNote.findMany.mock.calls[0][0].where).toMatchObject({
+        ...scope,
+        status: { in: ['FINALIZED', 'REVERSED'] },
+        date: {
+          gte: new Date('2026-10-01T00:00:00.000Z'),
+          lte: new Date('2026-10-31T23:59:59.999Z'),
+        },
+        original_invoice: {
+          is: {
+            ...scope,
+            vehicle_sale: {
+              is: { ...scope, status: { in: ['INVOICED', 'REVERSED'] } },
+            },
+          },
+        },
+      });
+      // The invoice period never removes a sale because of a credit.
+      expect(
+        prisma.vehicleSale.findMany.mock.calls[0][0].where.invoice.is,
+      ).not.toHaveProperty('id');
     });
   });
 });

@@ -4,8 +4,12 @@ import { describe, expect, it } from 'vitest'
 import {
   CUSTOMER_IMPORT_FIELDS,
   LABOR_OPERATION_IMPORT_FIELDS,
+  LEGACY_OPEN_ITEM_IMPORT_FIELDS,
+  PART_IMPORT_FIELDS,
   SUPPLIER_PRICE_LIST_IMPORT_FIELDS,
+  TYRE_SET_IMPORT_FIELDS,
   VEHICLE_IMPORT_FIELDS,
+  VENDOR_IMPORT_FIELDS,
 } from './import-field-labels'
 import {
   constrainMappingToCsvHeaders,
@@ -14,6 +18,18 @@ import {
 } from './import-mapping-suggest'
 
 describe('import mapping suggest', () => {
+  it('maps every column of the German and the canonical open item file (AUT-2967)', () => {
+    const german = [
+      'Posten-Nr', 'Beleg-Nr', 'Kunden-Nr', 'Gesellschaft', 'Standort-Code', 'Belegart', 'Belegnummer', 'Belegdatum',
+      'Fälligkeit', 'Währung', 'Ursprungsbetrag', 'Restbetrag', 'Stichtag', 'Raten (JSON)', 'Aufbewahrungssperre',
+    ]
+    const canonical = LEGACY_OPEN_ITEM_IMPORT_FIELDS.map((field) => field.key)
+    for (const headers of [german, canonical]) {
+      const mapping = suggestColumnMapping(headers, 'LEGACY_OPEN_ITEM', LEGACY_OPEN_ITEM_IMPORT_FIELDS)
+      expect(canonical.map((key) => mapping[key])).toEqual(headers)
+    }
+  })
+
   it('auto-suggests mixed German header aliases from a pilot-style CSV', () => {
     const headers = ['Kunden-Nr', 'Firma', 'Mail', 'Tel', 'Ust-ID', 'Zip']
     const mapping = suggestColumnMapping(headers, 'CUSTOMER', CUSTOMER_IMPORT_FIELDS)
@@ -61,7 +77,7 @@ describe('import mapping suggest', () => {
         'Arbeitswert-Nr',
         'AW-Code',
         'Beschreibung',
-        'AW',
+        'Vorgabezeit (Std.)',
         'Stundensatz',
         'Kategorie',
         'Marke',
@@ -74,12 +90,18 @@ describe('import mapping suggest', () => {
       external_id: 'Arbeitswert-Nr',
       code: 'AW-Code',
       description: 'Beschreibung',
-      standard_aw: 'AW',
+      standard_aw: 'Vorgabezeit (Std.)',
       hourly_rate: 'Stundensatz',
       category_name: 'Kategorie',
       fitment_make: 'Marke',
       fitment_model: 'Modell',
     })
+  })
+
+  it('does not auto-map an AW column to the time in hours', () => {
+    const mapping = suggestColumnMapping(['AW'], 'LABOR_OPERATION', LABOR_OPERATION_IMPORT_FIELDS)
+
+    expect(mapping.standard_aw).toBeUndefined()
   })
 
   it('auto-suggests supplier price list columns from German supplier CSV', () => {
@@ -132,5 +154,38 @@ describe('import mapping suggest', () => {
       SUPPLIER_PRICE_LIST_IMPORT_FIELDS,
     )
     expect(supplierOk).toEqual([])
+  })
+})
+
+describe('AUT-3481: German template headers and old English ones', () => {
+  const cases = [
+    [
+      'PART',
+      PART_IMPORT_FIELDS,
+      'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis;Verkaufspreis;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
+      'external_id;sku;name;unit;cost_price;retail_price;ean;make;revenue_group_code;vendor_external_id;vendor_part_no;superseded_by_external_id;core_charge_net;is_core_part',
+    ],
+    [
+      'VENDOR',
+      VENDOR_IMPORT_FIELDS,
+      'Lieferanten-Nr;Name;Kontonummer;E-Mail;Straße;PLZ;Ort;Land;Unterstützte Marken',
+      'external_id;name;account_number;email;address_street;address_zip;address_city;address_country;supported_brands',
+    ],
+    [
+      'TYRE_SET',
+      TYRE_SET_IMPORT_FIELDS,
+      'Reifensatz-Nr;Kunden-Nr;Fahrzeug-Nr;Standort-Code;Lagerplatz-Code;Lagerplatz-Bezeichnung;Bezeichnung;Saison;Anzahl;Felgentyp;Marke;Modell;Reifendimension;Profiltiefe VL;Profiltiefe VR;Profiltiefe HL;Profiltiefe HR;DOT VL;DOT VR;DOT HL;DOT HR;Zustandshinweise;Lagerstatus;Eingelagert seit;Letzte Änderung;Geplanter Wechsel',
+      'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
+    ],
+  ] as const
+
+  it.each(cases)('maps every %s column of both header generations', (entity, fields, german, english) => {
+    for (const line of [german, english]) {
+      const headers = line.split(';')
+      const mapping = suggestColumnMapping(headers, entity, fields)
+      expect(Object.values(mapping)).toEqual(expect.arrayContaining(headers))
+      expect(Object.values(mapping)).toHaveLength(headers.length)
+      expect(validateRequiredMappings(mapping, fields)).toEqual([])
+    }
   })
 })

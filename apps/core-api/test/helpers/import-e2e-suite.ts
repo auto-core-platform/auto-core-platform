@@ -3,6 +3,7 @@ import type { ImportEntityType, TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../../src/auth/auth.service.js';
 import { serializeCsv } from '../../src/import/csv-parse.util.js';
+import { settleInlineImportWorkers } from '../../src/import/import-dispatch.js';
 import type { ImportJobResponseDto } from '../../src/import/dto/import-job-response.dto.js';
 import type {
   DryRunRowResult,
@@ -78,11 +79,13 @@ export function createImportTestClient(
     sourceSystem: string;
     headers: string[];
     auditEntityTypes: string[];
+    /** Field key to CSV header; the headers map to themselves when omitted. */
+    mapping?: Record<string, string>;
   },
 ) {
-  const mapping = Object.fromEntries(
-    config.headers.map((header) => [header, header]),
-  );
+  const mapping =
+    config.mapping ??
+    Object.fromEntries(config.headers.map((header) => [header, header]));
 
   function upload(
     rows: Record<string, string>[] | Buffer,
@@ -124,11 +127,14 @@ export function createImportTestClient(
   async function applyJob(
     jobId: string,
     bearer = suite.token,
+    options?: Record<string, unknown>,
   ): Promise<ImportJobResponseDto> {
     await request(suite.app.getHttpServer())
       .post(`/api/imports/${jobId}/apply`)
       .set('Authorization', `Bearer ${bearer}`)
+      .send(options)
       .expect(202);
+    await settleInlineImportWorkers();
     const response = await request(suite.app.getHttpServer())
       .get(`/api/imports/${jobId}`)
       .set('Authorization', `Bearer ${bearer}`)

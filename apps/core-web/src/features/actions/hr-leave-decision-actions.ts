@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 
-import { canManageHr } from './action-role-predicates'
+import { canBookLeave, canManageHr } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 /** One open leave request as the approve/reject actions see it. */
@@ -49,5 +49,18 @@ export function createHrLeaveRejectAction(
     run: (record, { onReject }, input) => {
       if (input?.reason) onReject(record.id, input.reason)
     },
+  }
+}
+
+export function createHrLeaveNoticeDismissAction(
+  t: TFunction<'hr'>,
+): EntityActionDefinition<{ id: string }, { onDismiss: (id: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.hrLeaveNoticeDismiss,
+    kind: 'run',
+    label: t('leave.notices.markRead'),
+    isAllowed: (access) => canBookLeave(access) || canManageHr(access),
+    isEnabled: () => true,
+    run: (record, { onDismiss }) => onDismiss(record.id),
   }
 }

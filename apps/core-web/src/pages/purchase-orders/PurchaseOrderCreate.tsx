@@ -25,6 +25,17 @@ function VendorsSkeleton() {
     )
 }
 
+/** AUT-3704: says right above the create button who the order goes to. */
+function SelectedVendorName({ vendor }: { vendor: Vendor | undefined }) {
+    const { t } = useTranslation('finance')
+    if (!vendor) return null
+    return (
+        <p className="text-sm font-medium break-words" data-testid="po-create-vendor">
+            {t('purchaseOrders.create.selectedVendor', { name: vendor.name })}
+        </p>
+    )
+}
+
 /** Takes focus once a vendor is chosen, so Enter again creates the order. */
 function CreateButton({ vendorId, isPending, onCreate }: { vendorId: string; isPending: boolean; onCreate: () => void }) {
     const { t } = useTranslation('finance')
@@ -110,7 +121,10 @@ export default function PurchaseOrderCreate() {
                         disabled={isPending}
                     />
                     {vendors.length > 0 && (
-                        <CreateButton vendorId={selectedVendorId} isPending={isPending} onCreate={handleCreatePO} />
+                        <div className="space-y-2">
+                            <SelectedVendorName vendor={selectedVendor} />
+                            <CreateButton vendorId={selectedVendorId} isPending={isPending} onCreate={handleCreatePO} />
+                        </div>
                     )}
                 </>
             )}

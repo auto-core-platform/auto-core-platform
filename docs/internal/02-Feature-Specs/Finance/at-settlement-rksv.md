@@ -94,7 +94,7 @@ On-site cash and card are the Barumsatz case named in the cancelled AUT-363 note
 
 In scope: the state model, the one sign/retrieve/cancel contract, idempotency, timeout reconciliation, the legal-entity mode, the minimal invoice action, and the fixture file.
 
-Out of scope: a full POS, a second provider, a live payment or a live fiskaly call, cash-drawer counting, partial or mixed tenders, bank transfer, FX, DEP7 export scheduling, SCU and cash-register creation inside ACP, monthly and yearly close receipts, training receipts, printing a new Rechnung PDF, and reopening AUT-363 or any other cancelled human gate.
+Out of scope: a full POS, a second provider, a live payment or a live fiskaly call, cash-drawer counting, bank transfer (part and mixed payments came with AUT-3318), FX, DEP7 export scheduling, SCU and cash-register creation inside ACP, monthly and yearly close receipts, training receipts, printing a new Rechnung PDF, and reopening AUT-363 or any other cancelled human gate.
 
 ### Mode behavior
 
@@ -181,7 +181,9 @@ Cancellation is refused while the original attempt is `PENDING` or `UNKNOWN` (`4
 
 OpenAPI names the containers and does not publish percents. The fiskaly article of 25 March 2026 says a 4.9% rate maps to `Betrag-Satz-Besonders` / Special and that a 19% amount can share that container; it also says the statute was still expected. That article is not the mapping for this slice.
 
-This slice sends `vat_rate` `STANDARD` only when every snapshot line has tax rate `20.00` and the gross sum equals `total_gross`. Any other rate, including 10, 13, 0, 19, and 4.9, is `422` `VAT_CONTAINER_UNSUPPORTED`. No second container is sent.
+This slice sends `vat_rate` `STANDARD` only when every snapshot line has tax rate `20.00` and the gross sum equals `total_gross`. On `REQUIRED_ACP_RKSV`, any other rate, including 10, 13, 0, 19, and 4.9, or a legal entity outside Austria, is `422` `VAT_CONTAINER_UNSUPPORTED`. No second container is sent. The settlement read returns `fiscalisationBlocker` (`ACP_COUNTRY` or `ACP_VAT_RATE`) so the invoice page says this before anyone types.
+
+On `REQUIRED_EXTERNAL_KASSE` ACP signs nothing (AUT-4344). It records the payment when every line rate is allowed in the legal entity's country (AT 20/13/10/0, DE 19/7/0) or is the 20% fallback that workshop drafts apply.
 
 ---
 
@@ -202,7 +204,7 @@ This slice sends `vat_rate` `STANDARD` only when every snapshot line has tax rat
 | `SETTLED` | `REVERSED` | The one cancellation receipt is stored with `200`. The payment id does not change |
 | — | `SETTLED_EXTERNAL` | `REQUIRED_EXTERNAL_KASSE` number and date stored |
 
-`REJECTED` does not set `PAID`. A new settlement command may start only when the invoice is `ISSUED` and no payment is `PENDING`, `UNKNOWN`, `SETTLED`, or `SETTLED_EXTERNAL`. `PENDING` is unfinished, not abandoned: reconcile it. Do not delete it and do not open a second payment beside it.
+`REJECTED` does not set `PAID`. A new settlement command may start only when the invoice is still settleable with an open amount, no payment is `PENDING` or `UNKNOWN`, and no fiscal receipt of the invoice (cancellation included) is `PENDING` or `UNKNOWN`. The same holds for manual transfers, bank allocation and credit offsets (AUT-3318). `PENDING` is unfinished, not abandoned: reconcile it. Do not delete it and do not open a second payment beside it.
 
 ### Invoice
 
@@ -274,7 +276,7 @@ Realtime: add `PAYMENT` and `FISCAL_RECEIPT` to `SUPPORTED_ENTITY_TYPES` and to 
 
 The cash desk collects the outstanding amount, the same value bank reconciliation uses: invoice gross minus `FINALIZED` credit notes minus `SETTLED` and `SETTLED_EXTERNAL` payments, never below zero (`computeInvoiceBalance(...).outstanding`). `DRAFT` and `VOID` credit notes and `REVERSED` payments do not count.
 
-- Outstanding above 0: the payment `amount`, the RKSV sign body amount and the request hash all use that value. The invoice moves `ISSUED` to `PAID`. There are no partial-payment statuses.
+- Outstanding above 0: the payment `amount`, the RKSV sign body amount and the request hash all use that value. The invoice moves `ISSUED` to `PAID`. There are no partial-payment statuses. AUT-3318 (split payment): a cash or card request may carry `amount` up to the outstanding value; that amount is signed and stored, the invoice moves to `PAID` only when nothing is outstanding, and several payments per invoice are allowed. Only a `PENDING` or `UNKNOWN` payment blocks the next one.
 - Outstanding 0 (full credit note, or already paid) or below 0 (credit notes plus payments exceed the gross): `422` `SETTLEMENT_NOTHING_OUTSTANDING`. No payment row and no fiscal receipt are written. Refunds after a collected payment are out of scope.
 - The amount is read again inside the write transaction, after the finance-settings lock (and the fiscal-register lock on the ACP path). A credit note finalized after the first read changes the collected amount or refuses the request.
 - A replay with the same idempotency key is matched against the amount that request collected, not the current outstanding value, so it still returns the original payment after the invoice is paid.

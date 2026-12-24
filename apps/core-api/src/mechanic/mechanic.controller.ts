@@ -120,8 +120,15 @@ export class MechanicController {
   @ApiOkResponse({ type: WorkshopInspectionResponseDto })
   async getTaskChecklist(@Param('taskId', ResourceIdPipe) taskId: string) {
     const mechanicId = await this.identity.resolveMechanic();
-    const task = await this.execution.getMechanicTaskDetail(mechanicId, taskId);
-    return this.inspections.getTaskChecklistForMechanic(task.orderId, taskId);
+    const { orderId, siteId } = await this.execution.getMechanicTaskScope(
+      mechanicId,
+      taskId,
+    );
+    return this.inspections.getTaskChecklistForMechanic(
+      orderId,
+      taskId,
+      siteId,
+    );
   }
 
   @Patch('tasks/:taskId/checklist')
@@ -131,11 +138,15 @@ export class MechanicController {
     @Body() dto: UpdateWorkshopInspectionDto,
   ) {
     const mechanicId = await this.identity.resolveMechanic();
-    const task = await this.execution.getMechanicTaskDetail(mechanicId, taskId);
+    const { orderId, siteId } = await this.execution.getMechanicTaskScope(
+      mechanicId,
+      taskId,
+    );
     return this.inspections.updateTaskChecklistForMechanic(
-      task.orderId,
+      orderId,
       taskId,
       dto,
+      siteId,
     );
   }
 
