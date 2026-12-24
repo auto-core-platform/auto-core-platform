@@ -177,6 +177,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older bill with VAT",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
+      "ROUNDING_ACCOUNT_MISSING": "Rounding account missing",
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
     },
@@ -207,6 +208,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Post it manually.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
+      "ROUNDING_ACCOUNT_MISSING": "Enter the rounding account in the export profile (RZL/BMD: also the tax code without VAT).",
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
     },

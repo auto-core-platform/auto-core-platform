@@ -334,6 +334,12 @@
       "serverConfirmedReason": "Lifting a legacy GDPR restriction requires server-side audit logging and role authorization."
     },
     {
+      "operationId": "customer.erase",
+      "owningHook": "useEraseCustomer",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "GDPR erasure is irreversible and guarded by the server (loaner out, open reservations, roles); the client cannot predict or roll it back."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",
@@ -978,6 +984,13 @@
       "sourceFile": "api/online-booking.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Updating an appointment type enforces role, the online_booking flag and per-tenant name uniqueness on the server."
+    },
+    {
+      "operationId": "tyreStorage.billStorageFee",
+      "owningHook": "useBillTyreStorageFee",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
     },
     {
       "operationId": "tyreStorage.updateSettings",
