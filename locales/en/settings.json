@@ -1500,7 +1500,7 @@
         "submit": "Add Category",
         "costRate": "Internal cost rate (€/h)",
         "costRateInfoAria": "About the internal cost rate",
-        "costRateInfo": "Cost per hour when the labor operation or line has none. Free lines use the default category (Vehicle data)."
+        "costRateInfo": "Cost per hour when the labor operation or line has none. Free lines use the default labor category (Vehicle data)."
       },
       "editDialog": {
         "title": "Edit Category",

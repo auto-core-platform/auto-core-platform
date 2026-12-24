@@ -100,7 +100,7 @@ export class CreateLaborOperationDto {
     nullable: true,
   })
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(99_999_999.99)
   internalCost?: number | null;

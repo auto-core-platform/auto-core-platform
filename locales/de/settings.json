@@ -1500,7 +1500,7 @@
         "submit": "Kategorie hinzufügen",
         "costRate": "Interner Kostensatz (€/h)",
         "costRateInfoAria": "Info zum internen Kostensatz",
-        "costRateInfo": "Kosten je Stunde, wenn Arbeitswert oder Zeile keinen eigenen Satz hat. Freie Zeilen nehmen die Standardkategorie (Fahrzeugdaten)."
+        "costRateInfo": "Kosten je Stunde, wenn Arbeitswert oder Zeile keinen eigenen Satz hat. Freie Zeilen nehmen die Standard-Arbeitskategorie (Fahrzeugdaten)."
       },
       "editDialog": {
         "title": "Kategorie bearbeiten",

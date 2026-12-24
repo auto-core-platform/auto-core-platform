@@ -81,6 +81,9 @@ const LABOR_RATE_KEYS: ReadonlySet<string> = new Set([
   'internalCost',
   'internalCostRate',
   'default_internal_cost_rate',
+  // Column names: some responses pass Prisma rows through (order and vehicle `line_items`).
+  'internal_cost_rate',
+  'internal_cost',
 ]);
 
 const LABOR_SUMMARY_KEY = 'labor_summary';

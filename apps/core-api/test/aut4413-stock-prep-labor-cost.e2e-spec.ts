@@ -93,7 +93,10 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
         odometer: 80000,
       })
       .expect(201);
-    const task = await api('post', `/api/workshop/orders/${order.body.id}/tasks`)
+    const task = await api(
+      'post',
+      `/api/workshop/orders/${order.body.id}/tasks`,
+    )
       .send({ title: 'Preparation' })
       .expect(201);
     return {
@@ -162,7 +165,9 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
     const costs = await prisma.vehicleLedgerEntry.findMany({
       where: { vehicle_id: prep.vehicleId, entry_type: 'WORKSHOP_COST' },
     });
-    expect(costs.map((entry) => Number(entry.amount))).toEqual([2 * 40 + 2 * 30]);
+    expect(costs.map((entry) => Number(entry.amount))).toEqual([
+      2 * 40 + 2 * 30,
+    ]);
     const lines = await prisma.workshopTaskLineItem.findMany({
       where: { workshop_task_id: prep.taskId },
       orderBy: { description: 'asc' },
@@ -191,11 +196,9 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
       sales,
     ).expect(200);
     expect(operation.body).not.toHaveProperty('internalCost');
-    const categories = await api(
-      'get',
-      '/api/labor/categories',
-      sales,
-    ).expect(200);
+    const categories = await api('get', '/api/labor/categories', sales).expect(
+      200,
+    );
     expect(JSON.stringify(categories.body)).not.toContain(
       'default_internal_cost_rate',
     );
@@ -258,5 +261,19 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
     const ownerOrder = await api('get', url).expect(200);
     expect(ownerOrder.body.labor_summary.line_items[0].cost).toBe(90);
     expect(ownerOrder.body.labor_summary.totals.cost).toBe(90);
+
+    // Both bodies also carry the raw line rows with the column name.
+    const vehicleUrl = `/api/vehicles/${prep.vehicleId}`;
+    const salesVehicle = await api('get', vehicleUrl, sales).expect(200);
+    for (const response of [salesOrder, salesVehicle]) {
+      const body = JSON.stringify(response.body);
+      expect(body).toContain('Sales line');
+      expect(body).not.toContain('internal_cost_rate');
+      expect(body).not.toContain('internalCostRate');
+    }
+    const ownerVehicle = await api('get', vehicleUrl).expect(200);
+    for (const response of [ownerOrder, ownerVehicle]) {
+      expect(JSON.stringify(response.body)).toContain('"internal_cost_rate"');
+    }
   });
 });
