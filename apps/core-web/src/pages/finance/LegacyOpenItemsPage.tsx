@@ -7,6 +7,7 @@ import {
 } from '@/api/useLegacyOpenItems'
 import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { LegacyOpenItemAging } from '@/components/finance/legacy-open-items-aging'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ALL_CUSTOMERS } from '@/components/finance/legacy-open-items-inputs'
@@ -65,6 +66,7 @@ export default function LegacyOpenItemsPage() {
         actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(active.data?.items.length)} access={access} />}
       />
       <LegacyOpenItemFilters state={state} selectedName={selected.data?.options[0]?.customer_name} />
+      <LegacyOpenItemAging list={active} active={state.bucket} onChange={state.setBucket} />
       <Tabs value={state.view} onValueChange={(value) => state.setView(value === 'customers' ? 'customers' : 'items')}>
         <TabsList>
           <TabsTrigger value='items' className='max-sm:min-h-11'>
@@ -75,7 +77,7 @@ export default function LegacyOpenItemsPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value='items' className='mt-4 space-y-4'>
-          <LegacyOpenItemsBody data={list.data} {...listState} />
+          <LegacyOpenItemsBody data={list.data} sort={state.sort} onSortChange={state.setSort} {...listState} />
         </TabsContent>
         <TabsContent value='customers' className='mt-4 space-y-4'>
           <LegacyOpenItemCustomersBody data={customerTotals.data} {...listState} />

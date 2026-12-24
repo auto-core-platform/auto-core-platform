@@ -109,6 +109,12 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "drafts": {
+      "title_one": "{{count}} Entwurf im Zeitraum ist noch nicht gebucht",
+      "title_other": "{{count}} Entwürfe im Zeitraum sind noch nicht gebucht",
+      "purchaseInvoices": "Eingangsrechnungen: {{count}}",
+      "creditNotes": "Gutschriften: {{count}}"
+    },
     "title": "Buchhaltungsexport-Bereitschaft",
     "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
@@ -1571,6 +1577,7 @@
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
+    "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
       "customer": "Kunde",
       "docType": "Art",
@@ -1595,7 +1602,8 @@
       "no": "Nein",
       "nextDue": "Nächste Fälligkeit",
       "overdueInstalments": "Überfällige Raten",
-      "overdueAmount": "Überfälliger Betrag"
+      "overdueAmount": "Überfälliger Betrag",
+      "daysOverdue": "Tage überfällig"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
@@ -1611,7 +1619,24 @@
     },
     "noCustomer": "Ohne Kunde",
     "moreCustomers": "Mehr Treffer: genauer suchen.",
-    "customersLoadFailed": "Kunden konnten nicht geladen werden."
+    "customersLoadFailed": "Kunden konnten nicht geladen werden.",
+    "overdueSince_one": "Überfällig seit {{count}} Tag",
+    "overdueSince_other": "Überfällig seit {{count}} Tagen",
+    "firstPage": "Erste Seite",
+    "lastPage": "Letzte Seite",
+    "aging": {
+      "region": "Altersgruppen"
+    },
+    "sort": {
+      "label": "Sortierung",
+      "default": "Standard",
+      "customerAsc": "Kunde A–Z",
+      "customerDesc": "Kunde Z–A",
+      "dueDateAsc": "Älteste zuerst",
+      "dueDateDesc": "Neueste zuerst",
+      "remainingDesc": "Größter Rest",
+      "remainingAsc": "Kleinster Rest"
+    }
   },
   "payables": {
     "sortSkonto": "Skonto-Frist",

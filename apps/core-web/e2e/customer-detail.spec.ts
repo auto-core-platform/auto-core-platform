@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
   createMockVehicle,
@@ -16,8 +16,19 @@ import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
 import { heightOf } from './utils/height-of';
 import { trackRequests } from './utils/settled-requests';
+import { mockDetailPageSections } from './utils/detail-page-defaults';
 
-test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
+test.beforeEach(async ({ page }) => {
+  await mockDetailPageSections(page, '/customers/any');
+  await ensureDefaultScopeContextHandshake(page);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }));
+  // The invoices tab loads the customer's ledger rows.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables'), (route) =>
+    route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25, totalCount: 0 } } }),
+  );
+  await mockNoLegacyDocuments(page);
+});
 
 /**
  * Blueprint Validation Suite — Customer Detail Page
@@ -1214,6 +1225,9 @@ test.describe('Customer detail header action hierarchy (AUT-2482)', () => {
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
     );
     await page.goto(`/customers/${CUSTOMER_ID}`);
 

@@ -102,6 +102,42 @@ describe('LegacyOpenItemService.exportCsv', () => {
   });
 });
 
+describe('LegacyOpenItemService.exportCsv sorted', () => {
+  it('reads the sort keys and each chunk inside the tenant and keeps the chosen order', async () => {
+    const rows = ['2020-02-01', '2020-01-01'].map((due, index) => ({
+      id: `id-${index}`,
+      doc_no: `RE-${index}`,
+      doc_date: new Date('2019-12-01T00:00:00.000Z'),
+      due_date: new Date(`${due}T00:00:00.000Z`),
+      instalment_due_date: null,
+      currency: 'EUR',
+      gross_total: new Prisma.Decimal(1),
+      remaining_amount: new Prisma.Decimal(1),
+      customer: null,
+      payload_json: {},
+    }));
+    const findMany = jest.fn((args: { where: { tenant_id?: string } }) =>
+      Promise.resolve(args.where.tenant_id === 't1' ? rows : []),
+    );
+    const service = new LegacyOpenItemService(
+      { legacyDocument: { findMany } } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    const lines: string[] = [];
+    for await (const line of service.exportCsv({ sort: 'dueDate' }, 'de')) {
+      lines.push(line);
+    }
+    expect(lines.slice(1).map((line) => line.split(';')[2])).toEqual([
+      'RE-1',
+      'RE-0',
+    ]);
+    expect(findMany.mock.calls.map(([args]) => args.where.tenant_id)).toEqual([
+      't1',
+      't1',
+    ]);
+  });
+});
+
 describe('LegacyOpenItemService.customerOverdueFlag', () => {
   type InvoiceArgs = {
     where: {
@@ -253,6 +289,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
       page_size: 1,
       total: 2,
       totals: { remaining_amount: '20.00', overdue_amount: '10.00' },
+      aging: { buckets: expect.any(Array) },
     });
     for (const mock of [groupBy, aggregate, findMany, customers]) {
       expect(JSON.stringify(mock.mock.calls[0][0].where)).toContain(

@@ -37,6 +37,7 @@ const ITEMS = [
     ...NO_INSTALMENTS,
     next_due_date: '2026-10-14',
     overdue: true,
+    days_overdue: 51,
   },
   {
     id: 'oi-2',
@@ -52,6 +53,7 @@ const ITEMS = [
     ...NO_INSTALMENTS,
     next_due_date: null,
     overdue: false,
+    days_overdue: 0,
   },
   {
     id: 'oi-3',
@@ -67,8 +69,19 @@ const ITEMS = [
     ...NO_INSTALMENTS,
     next_due_date: '2026-12-31',
     overdue: false,
+    days_overdue: 0,
   },
 ]
+
+const AGE_RANGES = {
+  DAYS_1_30: [1, 30],
+  DAYS_31_60: [31, 60],
+  DAYS_61_90: [61, 90],
+  DAYS_91_PLUS: [91, Infinity],
+} as const
+
+const inGroup = (item: (typeof ITEMS)[number], bucket: keyof typeof AGE_RANGES) =>
+  item.overdue && item.days_overdue >= AGE_RANGES[bucket][0] && item.days_overdue <= AGE_RANGES[bucket][1]
 
 /** Like the API: past instalments only, or the whole remaining amount of an overdue item without instalments. */
 function overdueSum(items: typeof ITEMS) {
@@ -77,9 +90,18 @@ function overdueSum(items: typeof ITEMS) {
     .reduce((total, item) => total + Number(item.instalments.length ? item.overdue_amount : item.remaining_amount), 0)
 }
 
+function sorted(items: typeof ITEMS, params: URLSearchParams) {
+  const field = params.get('sort')
+  if (!field) return items
+  const value = (item: (typeof ITEMS)[number]) =>
+    field === 'remaining' ? Number(item.remaining_amount) : field === 'customer' ? item.customer_name : (item.due_date ?? '9999')
+  const sign = params.get('direction') === 'desc' ? -1 : 1
+  return [...items].sort((a, b) => sign * (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : 0))
+}
+
 /** The list API: filters apply to rows and totals, the customer options always cover the whole snapshot. */
 function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
-  const items = all.filter(
+  const matching = all.filter(
     (item) =>
       (params.get('overdue') !== 'true' || item.overdue) &&
       (params.get('includeSettled') === 'true' || Number(item.remaining_amount) !== 0) &&
@@ -88,7 +110,15 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
         item.doc_no.toLowerCase().startsWith(params.get('search')!.toLowerCase()) ||
         item.customer_name.toLowerCase().includes(params.get('search')!.toLowerCase())),
   )
+  const bucket = params.get('bucket') as keyof typeof AGE_RANGES | null
+  const items = sorted(bucket ? matching.filter((item) => inGroup(item, bucket)) : matching, params)
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
+  const aging = {
+    buckets: (Object.keys(AGE_RANGES) as (keyof typeof AGE_RANGES)[]).map((key) => {
+      const group = matching.filter((item) => inGroup(item, key))
+      return { bucket: key, count: group.length, overdue_amount: overdueSum(group).toFixed(2) }
+    }),
+  }
   const pageNumber = Number(params.get('page') ?? 1)
   return {
     as_of: '2026-11-01',
@@ -97,6 +127,7 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
     page_size: pageSize,
     total: items.length,
     totals: { remaining_amount: sum.toFixed(2), overdue_amount: overdueSum(items).toFixed(2) },
+    aging,
   }
 }
 
@@ -115,7 +146,7 @@ function customerTotals(all: typeof ITEMS, params: URLSearchParams) {
       overdue_amount: overdueSum(rows).toFixed(2),
     }))
     .sort((a, b) => Number(b.remaining_amount) - Number(a.remaining_amount))
-  return { as_of: filtered.as_of, items, page: 1, page_size: 50, total: items.length, totals: filtered.totals }
+  return { as_of: filtered.as_of, items, page: 1, page_size: 50, total: items.length, totals: filtered.totals, aging: filtered.aging }
 }
 
 function customerOptions(all: typeof ITEMS, params: URLSearchParams) {
@@ -226,6 +257,8 @@ test.describe('Legacy open items (AUT-630)', () => {
       ],
       overdue_instalment_count: 1,
       overdue_amount: '300.00',
+      overdue: true,
+      days_overdue: 36,
     }
     const problems = watchErrors(page)
     await mockOpenItems(page, [split, ITEMS[2]])
@@ -233,7 +266,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
     const row = page.getByTestId('legacy-open-item-row')
     await expect(row).toHaveCount(1)
-    await expect(row.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeVisible()
+    await expect(row.getByText(/Überfällig seit \d+ Tagen/).first()).toBeVisible()
     await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('1/2')
     await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('300,00')
     await attach(page, testInfo, 'legacy-open-items-instalments-overdue-filter-de-1280')
@@ -309,10 +342,10 @@ test.describe('Legacy open items (AUT-630)', () => {
       await page.setViewportSize({ width, height })
       await page.goto('/finance/legacy-open-items')
       await expect(page.getByTestId('legacy-open-item-card').first()).toBeAttached()
-      await expect(page.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeAttached()
+      await expect(page.getByText(/Überfällig seit \d+ Tagen/).first()).toBeAttached()
       expect(await page.locator('p div').count()).toBe(0)
       if (width === 375) {
-        await expect(page.getByTestId('legacy-open-item-card').first().getByText(deFinance.legacyOpenItems.overdue, { exact: true })).toBeVisible()
+        await expect(page.getByTestId('legacy-open-item-card').first().getByText(/Überfällig seit \d+ Tagen/)).toBeVisible()
       }
       await attach(page, testInfo, `legacy-open-items-overdue-badge-no-nesting-error-de-${width}`)
     }
@@ -929,4 +962,102 @@ test.describe('Legacy open items (AUT-630)', () => {
       await attach(page, testInfo, `overdue-invoices-hint-sales-customer-${noHint.shot}-de-1280`)
     })
   }
+})
+
+test.describe('Legacy open items: whom to call first (AUT-2983)', () => {
+  const T = deFinance.legacyOpenItems
+  // Fixed past dates, only shown and ordered by the mock; never compared with today.
+  const dueFor = (days: number) => new Date(Date.UTC(2026, 10, 1) - days * 86_400_000).toISOString().slice(0, 10)
+  const invoice = (docNo: string, remaining: string, days: number) => ({
+    ...ITEMS[0],
+    id: docNo,
+    doc_no: docNo,
+    original_amount: remaining,
+    remaining_amount: remaining,
+    days_overdue: days,
+    due_date: dueFor(days),
+    next_due_date: dueFor(days),
+  })
+  const DEBTS = [invoice('A-SMALL', '10.00', 3), invoice('A-BIG', '900.00', 45), invoice('A-OLD', '200.00', 300)]
+  const docNos = (page: Page) => page.getByTestId('legacy-open-item-row').locator('td:nth-child(3)')
+
+  test('WHEN Rest or Fällig is clicked THEN the list is sorted and the sort survives a reload', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await mockOpenItems(page, DEBTS)
+    await page.goto('/finance/legacy-open-items')
+    await page.getByRole('button', { name: T.columns.remaining }).click()
+    await expect(page).toHaveURL(/sort=remaining&dir=desc/)
+    await expect(docNos(page)).toHaveText(['A-BIG', 'A-OLD', 'A-SMALL'])
+    await attach(page, testInfo, 'legacy-open-items-sorted-remaining-de-1280')
+    await page.reload()
+    await expect(docNos(page)).toHaveText(['A-BIG', 'A-OLD', 'A-SMALL'])
+
+    await page.getByRole('button', { name: T.columns.dueDate, exact: true }).click()
+    await expect(page).toHaveURL(/sort=dueDate&dir=asc/)
+    await expect(docNos(page)).toHaveText(['A-OLD', 'A-BIG', 'A-SMALL'])
+    await expect(page.getByRole('columnheader', { name: T.columns.dueDate })).toHaveAttribute('aria-sort', 'ascending')
+    await expect(page.getByTestId('legacy-open-item-row').first()).toContainText('Überfällig seit 300 Tagen')
+    await attach(page, testInfo, 'legacy-open-items-sorted-due-days-overdue-de-1280')
+
+    const exported = page.waitForRequest((request) => request.url().includes('/export?') && request.url().includes('sort=dueDate&direction=asc'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/export'), (route) =>
+      route.fulfill({ status: 200, contentType: 'text/csv', body: 'doc_no\n' }),
+    )
+    await page.getByRole('button', { name: T.export }).click()
+    await exported
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN an age group is chosen THEN only its items show; an empty group says so and can be removed', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await mockOpenItems(page, DEBTS)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-items-overdue-total')).toContainText('1.110,00')
+    await page.getByTestId('legacy-open-items-age-DAYS_31_60').click()
+    await expect(page).toHaveURL(/bucket=DAYS_31_60/)
+    await expect(docNos(page)).toHaveText(['A-BIG'])
+    await expect(page.getByTestId('legacy-open-items-age-DAYS_31_60')).toHaveAttribute('aria-pressed', 'true')
+    await attach(page, testInfo, 'legacy-open-items-age-filter-de-1280')
+
+    await page.getByTestId('legacy-open-items-age-DAYS_61_90').click()
+    await expect(page.getByText(T.empty)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-age-filter-empty-de-1280')
+    await page.getByTestId('legacy-open-items-age-DAYS_61_90').click()
+    await expect(docNos(page)).toHaveCount(3)
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN used at 375px THEN cards show days overdue, sorting and page jumps have 44px targets', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOpenItems(page, DEBTS, 200, 1)
+    await page.goto('/finance/legacy-open-items')
+    const sort = page.getByRole('combobox', { name: T.sort.label })
+    await sort.click()
+    await page.getByRole('option', { name: T.sort.remainingDesc }).click()
+    await expect(page.getByTestId('legacy-open-item-card')).toContainText('A-BIG')
+    await expect(page.getByTestId('legacy-open-item-card')).toContainText('Überfällig seit 45 Tagen')
+    await attach(page, testInfo, 'legacy-open-items-sorted-card-days-overdue-de-375')
+
+    const last = page.getByRole('button', { name: T.lastPage })
+    for (const target of [sort, last, page.getByTestId('legacy-open-items-age-DAYS_1_30')]) {
+      await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    }
+    await last.click()
+    await expect(page.getByTestId('legacy-open-items-page')).toHaveText('Seite 3 von 3')
+    await expect(page.getByTestId('legacy-open-item-card')).toContainText('A-SMALL')
+    const width = await page.evaluate(() => [document.body.scrollWidth, document.body.clientWidth])
+    expect(width[0]).toBeLessThanOrEqual(width[1] + 1)
+    await last.scrollIntoViewIfNeeded()
+    // The four page buttons stay on one line.
+    const first = page.getByRole('button', { name: T.firstPage })
+    await expect(async () => {
+      const [firstBox, lastBox] = [await first.boundingBox(), await last.boundingBox()]
+      expect(Math.round(lastBox?.y ?? -1)).toBe(Math.round(firstBox?.y ?? -2))
+    }).toPass()
+    await attach(page, testInfo, 'legacy-open-items-last-page-de-375')
+    await page.getByRole('button', { name: T.firstPage }).click()
+    await expect(page.getByTestId('legacy-open-items-page')).toHaveText('Seite 1 von 3')
+    expect(errors).toEqual([])
+  })
 })
