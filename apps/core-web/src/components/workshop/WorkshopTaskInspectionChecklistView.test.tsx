@@ -66,6 +66,47 @@ describe('a typed note', () => {
     expect(onSave.mock.calls).toEqual([['item-1', { notes: 'Meine' }], ['item-1', { notes: 'Meine' }]])
   })
 
+  it.each([
+    ['is left once more', async () => leave()],
+    ['gets a character that is deleted again', async () => {
+      type('Meine!')
+      type('Meine')
+      await leave()
+    }],
+  ])('stays in the field when it %s during a save that then fails', async (_case, touch) => {
+    let answer = (_saved: boolean) => {}
+    const onSave = vi.fn(() => new Promise<boolean>((resolve) => { answer = resolve }))
+    const { rerender } = render(view(null, onSave))
+    type('Meine')
+    await leave()
+    // The page shows the own text already, before the server has it.
+    rerender(view('Meine', onSave))
+    await touch()
+    expect(onSave).toHaveBeenCalledTimes(1)
+    rerender(view(null, onSave))
+    await act(async () => answer(false))
+
+    expect(field()).toHaveValue('Meine')
+  })
+
+  it('follows the server when the own text was changed during the save and changed back after it', async () => {
+    let answer = (_saved: boolean) => {}
+    const onSave = vi.fn(() => new Promise<boolean>((resolve) => { answer = resolve }))
+    const { rerender } = render(view(null, onSave))
+    type('Meine')
+    await leave()
+    rerender(view('Meine', onSave))
+    type('Meine!')
+    await act(async () => answer(true))
+    type('Meine')
+    await leave()
+    rerender(view('Koll', onSave))
+    expect(field()).toHaveValue('Koll')
+
+    await leave()
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps a newer text typed while the save runs, without calling the own save a change', async () => {
     let answer = (_saved: boolean) => {}
     const onSave = vi.fn(() => new Promise<boolean>((resolve) => { answer = resolve }))

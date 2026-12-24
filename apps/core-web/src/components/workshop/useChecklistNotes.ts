@@ -7,7 +7,7 @@ type LocalNote = {
   text: string;
   /** The server note the typing started from. */
   base: string;
-  /** Last text given to `save`: seeing it on the server is no change by someone else. */
+  /** Text of the open save. The page may show it as the server note already, but the save can still fail. */
   sent?: string;
 };
 
@@ -32,11 +32,16 @@ export function useChecklistNotes(save: (itemId: string, notes: string) => Promi
 
   const send = async (id: string, text: string) => {
     setLocalNotes((current) => ({ ...current, [id]: { ...current[id], text, sent: text } }));
-    if (!(await save(id, text))) return;
+    const saved = await save(id, text);
     setLocalNotes((current) => {
       const local = current[id];
       if (!local) return current;
-      return local.text === text ? without(current, id) : { ...current, [id]: { ...local, base: text } };
+      const isLatest = local.sent === text;
+      if (saved && isLatest && local.text === text) return without(current, id);
+      return {
+        ...current,
+        [id]: { ...local, base: saved ? text : local.base, sent: isLatest ? undefined : local.sent },
+      };
     });
   };
 
@@ -52,11 +57,13 @@ export function useChecklistNotes(save: (itemId: string, notes: string) => Promi
       onChange: (text: string) => {
         setReplaced((current) => without(current, id));
         setLocalNotes((current) =>
-          text === server ? without(current, id) : { ...current, [id]: { base: server, ...current[id], text } },
+          text === server && text !== current[id]?.sent
+            ? without(current, id)
+            : { ...current, [id]: { base: server, ...current[id], text } },
         );
       },
       onBlur: () => {
-        if (!local) return;
+        if (!local || (local.text === server && local.sent === server)) return;
         if (local.text === server) {
           setLocalNotes((current) => without(current, id));
           return;
