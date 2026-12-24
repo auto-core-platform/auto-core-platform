@@ -172,7 +172,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [bookingRequestKeys.all, workshopKeys.all],
   },
   ESTIMATE: {
-    dashboardSourceKeys: [],
+    dashboardSourceKeys: ["estimates"],
     domainQueryKeys: [
       estimateQueryRoots.estimates,
       estimateQueryRoots.communications,

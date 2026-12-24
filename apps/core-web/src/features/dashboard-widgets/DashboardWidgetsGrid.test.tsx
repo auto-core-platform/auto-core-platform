@@ -407,16 +407,16 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByTestId('widget-partial-empty')).not.toBeInTheDocument()
   })
 
-  it('shows 50+ for a Pickerl search the API request does not carry, although every fetched row matches it', async () => {
+  it('sends the Pickerl search to the API as the list does and shows the server total', async () => {
     const vehicles = Array.from({ length: 50 }, (_, index) => ({ id: `p${index}`, plate: `W-${index}`, make: 'VW', model: 'Golf' }))
     mocks.widgets = [widget('pickerl', '/vehicles/pickerl-due?search=W-', { sourceKey: 'pickerl-due' })]
     respondWithPage(vehicles, 75)
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('50+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
-    expect(requestedUrls()[0]).not.toContain('search=')
+    await waitFor(() => expect(screen.getByText('75')).toBeInTheDocument())
+    expect(requestedUrls()[0]).toContain('search=W-')
+    expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
   it('still trusts the server total for a search the API request carries', async () => {
@@ -625,7 +625,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     expect(mocks.addWidget).not.toHaveBeenCalled()
   })
 
-  it('WHEN the shipped "Heute in der Werkstatt" default loads THEN it shows the server total as a number with a translated title', async () => {
+  it('WHEN the shipped "Heute fällig" default loads THEN it shows the server total as a number with a translated title', async () => {
     const today = defaultWidgetsForAccess(accessWith('workshop.order.read', 'workshop.order.update')).find((entry) => entry.templateKey === 'workshopToday')
     expect(today?.displayType).toBe('metric')
     mocks.widgets = [{ ...(today as Omit<DashboardWidget, 'id' | 'createdAt'>), id: 'w1', createdAt: '2026-12-07T00:00:00.000Z' }]
@@ -634,11 +634,12 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
       json: async () => ({ data: [{ id: 'o1', status: 'SCHEDULED' }, { id: 'o2', status: 'IN_PROGRESS' }], meta: { total: 2 } }),
     })
     renderGrid()
-    expect(await screen.findByText('Heute in der Werkstatt')).toBeInTheDocument()
+    expect(await screen.findByText('Heute fällig')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
     const url = new URL(requestedUrls()[0], 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
     expect(url.searchParams.get('workshopDay')).toBe('today')
+    expect(url.searchParams.get('includeDue')).toBe('true')
   })
 })
 
@@ -658,7 +659,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     })
   }
 
-  it('WHEN the app stays open past Vienna midnight THEN "Heute in der Werkstatt" and "Überfällig" ask again with the new day', async () => {
+  it('WHEN the app stays open past Vienna midnight THEN "Heute fällig" and "Überfällig" ask again with the new day', async () => {
     // 19.12. 22:30 Vienna (21:30 UTC), still the 19th.
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-19T21:30:00Z') })
     mocks.widgets = [

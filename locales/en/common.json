@@ -238,6 +238,9 @@
     "sourceUnavailable": "Widget source is no longer available.",
     "unknownGroup": "Unknown",
     "sources": {
+      "credit-notes": "Credit notes",
+      "estimates": "Cost estimates",
+      "stock-transfers": "Stock transfers",
       "workshop-orders": "Workshop orders",
       "purchase-bills": "Purchase bills",
       "purchase-orders": "Purchase orders",
@@ -250,10 +253,14 @@
       "gewaehrleistung-due": "Warranty ending",
       "pickerl-due": "Pickerl due",
       "parts-shortages": "Missing parts",
-      "stock-transfers": "Stock transfers",
       "workshop-pick-list": "Picking"
     },
     "fields": {
+      "creditNoteNumber": "Credit note no.",
+      "estimateNumber": "Estimate no.",
+      "fromSite": "From",
+      "toSite": "To",
+      "transferNumber": "Transfer no.",
       "warrantyEnds": "Ends on",
       "orderNumber": "Order No.",
       "orderNumberShort": "Order #",
@@ -282,9 +289,7 @@
       "plate": "Plate",
       "year": "Year",
       "vehicle": "Vehicle",
-      "dueMonth": "Due month",
-      "fromSite": "From",
-      "transferNumber": "Transfer no."
+      "dueMonth": "Due month"
     },
     "removeWidgetAction": "Remove dashboard widget"
   },

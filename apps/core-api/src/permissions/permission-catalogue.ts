@@ -103,6 +103,11 @@ const DEFINITIONS = [
   ['credit_note.void', 'Gutschrift stornieren', 'Void credit note'],
   ['customer.consent.read', 'Einwilligungen ansehen', 'View consents'],
   ['customer.consent.record', 'Einwilligung erfassen', 'Record consent'],
+  [
+    'customer.privacy_objection.lift',
+    'DSGVO-Widerspruch aufheben',
+    'Lift a privacy objection',
+  ],
   ['customer.create', 'Kunde anlegen', 'Create customer'],
   ['customer.delete', 'Kunde löschen', 'Delete customer'],
   [

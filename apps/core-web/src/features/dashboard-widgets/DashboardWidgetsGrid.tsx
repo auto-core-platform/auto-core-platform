@@ -56,20 +56,18 @@ const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 /** Day parameters the API resolves itself, in the time zone of the site. */
 const SITE_DAY_PARAM = /[?&](workshopDay=today|when=(today|tomorrow))(&|$)/
 
-/** "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself. */
-function useWidgetRequest(href: string) {
-  const siteDay = useSiteDay()
-  const activeSiteId = useAuthSession().data?.activeSiteId ?? null
-  return useMemo(() => resolveWidgetRequest(href, siteDay, activeSiteId), [href, siteDay, activeSiteId])
+/** Some lists filter by the viewer's active site ("to do" transfers). */
+function useActiveSiteId(): string | null {
+  return useAuthSession().data?.activeSiteId ?? null
 }
 
 function widgetApiUrl(widget: DashboardWidget, request: WidgetRequest | null): string | undefined {
   return (usesAggregate(widget) ? request?.aggregateUrl : undefined) ?? request?.apiUrl
 }
 
-function toWidgetData(result: WidgetRowsResult, request: WidgetRequest | null): WidgetData {
+function toWidgetData(result: WidgetRowsResult, request: WidgetRequest | null, activeSiteId: string | null): WidgetData {
   return {
-    rows: filterWidgetRows(result.rows, request),
+    rows: filterWidgetRows(result.rows, request, { activeSiteId }),
     fetchedCount: result.aggregate ? result.total : result.rows.length,
     total: result.total,
     aggregate: result.aggregate,
@@ -80,10 +78,13 @@ function toWidgetData(result: WidgetRowsResult, request: WidgetRequest | null): 
 
 /** Widgets on the same source and API URL share one request; their own filters are applied to the shared rows. */
 function useWidgetRows(widget: DashboardWidget) {
-  const request = useWidgetRequest(widget.href)
+  // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
+  const siteDay = useSiteDay()
+  const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay), [widget.href, siteDay])
+  const activeSiteId = useActiveSiteId()
   // Sums and diagrams ask the server for totals over every match where it has them.
   const apiUrl = widgetApiUrl(widget, request)
-  const select = useCallback((result: WidgetRowsResult) => toWidgetData(result, request), [request])
+  const select = useCallback((result: WidgetRowsResult) => toWidgetData(result, request, activeSiteId), [activeSiteId, request])
 
   const scoped = request?.scoped ?? false
   const { digest, ready: scopeReady, held } = useWidgetScope()

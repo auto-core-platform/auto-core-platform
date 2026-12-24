@@ -161,8 +161,8 @@ describe("dashboard realtime entity mapping", () => {
     );
   });
 
-  it("maps ESTIMATE events to the estimate, communication and follow-up queries only (AUT-2530)", () => {
-    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual([]);
+  it("maps ESTIMATE events to the estimate, communication and follow-up queries and the estimates widget (AUT-2530, AUT-2865)", () => {
+    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual(["estimates"]);
     expect(getDomainQueryKeysForEntityType("ESTIMATE")).toEqual([
       workshopEstimateKeys.all,
       workshopCommunicationKeys.all,

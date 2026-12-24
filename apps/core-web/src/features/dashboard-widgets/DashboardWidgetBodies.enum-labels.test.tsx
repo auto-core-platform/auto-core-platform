@@ -25,6 +25,8 @@ const ENUM_CASES = [
   { sourceKey: 'pickerl-due', field: 'status', raw: 'OVERDUE', label: 'Abgelaufen' },
   { sourceKey: 'pickerl-due', field: 'pickerl_due.due_month', raw: '2026-08', label: '08/2026' },
   { sourceKey: 'customers', field: 'type', raw: 'PRIVATE', label: 'Privat' },
+  { sourceKey: 'credit-notes', field: 'status', raw: 'FINALIZED', label: 'Abgeschlossen' },
+  { sourceKey: 'estimates', field: 'status', raw: 'DECLINED', label: 'Abgelehnt' },
   { sourceKey: 'gewaehrleistung-due', field: 'gewaehrleistung_ends_on', raw: '2026-12-19T00:00:00.000Z', label: '19.12.2026' },
   { sourceKey: 'workshop-pick-list', field: 'status', raw: 'INTAKE', label: 'Annahme' },
   { sourceKey: 'stock-transfers', field: 'status', raw: 'SHIPPED', label: 'Versendet' },
@@ -122,6 +124,18 @@ describe('dashboard widget repeated texts (AUT-2691)', () => {
     renderRows([bill('ER-1', 'POSTED'), bill('ER-2', 'DRAFT')])
     const items = screen.getAllByRole('listitem').map((item) => item.textContent)
     expect(items).toEqual(['ER-1 · Lieferant · Gebucht', 'ER-2 · Lieferant · Entwurf'])
+  })
+
+  it('WHEN all estimate rows share one status THEN no row shows it', () => {
+    const estimates = dashboardWidgetSourcesByKey.estimates
+    const row = (number: string) => ({ estimate_number: number, customer_name: 'Demo Kunde', status: 'SENT' })
+    render(
+      <MemoryRouter>
+        <WidgetBody widget={widgetFor('estimates')} source={estimates} data={{ rows: [row('KV-1'), row('KV-2')], total: 2, fetchedCount: 2, hasClientFilters: false, unsupportedFilters: [] }} />
+      </MemoryRouter>,
+    )
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['KV-1 · Demo Kunde', 'KV-2 · Demo Kunde'])
   })
 
   it('WHEN a single row is shown THEN its status stays', () => {

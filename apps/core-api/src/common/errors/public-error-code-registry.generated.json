@@ -20,6 +20,18 @@
       "public": true,
       "params": []
     },
+    "ADVERTISING_BLOCK_CONSENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ADVERTISING_BLOCK_EVIDENCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ADVERTISING_BLOCK_NOT_ACTIVE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_POLICY_LOOSER_THAN_PLATFORM": {
       "public": true,
       "params": []
@@ -1696,6 +1708,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMOUNT_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_APPLY_FAILED": {
       "public": true,
       "params": []
@@ -2052,6 +2068,10 @@
       "params": []
     },
     "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
     },
@@ -3506,6 +3526,10 @@
       "params": []
     },
     "PRISMA_P2025": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_OBJECTION_EVIDENCE_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -5990,6 +6014,18 @@
     "WORKSHOP_SLOT_MINUTES_INVALID": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
+    },
+    "WORKSHOP_STOCK_PREP_PART_COST_MISSING": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
     },
     "WORKSHOP_TASK_CHANGED": {
       "public": true,

@@ -1,12 +1,20 @@
 import { viennaToday } from '@/lib/remaining-days'
-import type { StockTransfer } from '@/api/stock-transfers'
-import { filterAndSortTransfers } from '@/pages/stock-transfers/stock-transfer-list-filters'
 import { fetchWidgetAggregate, type WidgetAggregate } from '@/features/dashboard-widgets/widget-aggregate'
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { fetchCursorPageWithCount } from '@/api/cursor-list'
+import { creditNoteStatusFilter } from '@/api/credit-note-status-filter'
+import { splitInvoiceStatusFilter } from '@/api/invoice-list'
+import type { StockTransfer } from '@/api/stock-transfers'
+import { gewaehrleistungDueRangeParam, type VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
+import { buildPickerlDueQueryParams, PICKERL_DEFAULT_FILTERS } from '@/components/vehicles/pickerl-due-columns'
+import { parseEstimateListView, toEstimateApiFilters } from '@/features/workshop/workshop-estimate-list-filters'
+import { filterAndSortTransfers } from '@/pages/stock-transfers/stock-transfer-list-filters'
+import { parseDueStand, parseDueWindow } from '@/pages/vehicles/gewaehrleistung-due-params'
+import { matchesDueSearch } from '@/pages/vehicles/gewaehrleistung-due-search'
+import { mapDueRow } from '@/pages/vehicles/gewaehrleistung-due-rows'
 import {
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
@@ -26,6 +34,9 @@ import { parseVehicleKind } from '@/lib/vehicle-kind'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
+/** What the list behind a widget knows about the viewer. */
+export type WidgetRowsContext = { activeSiteId: string | null }
+
 type WidgetSourceDefinition = {
   key: string
   pathPrefix: string
@@ -34,6 +45,11 @@ type WidgetSourceDefinition = {
   searchSentToApi?: false
   /** `filter_*` fields the API applies exactly: they are not applied again on the client, so the server total stays exact. */
   serverFilterFields?: readonly string[]
+  /**
+   * The list filters or searches in the browser: the widget runs the list's own function over the rows instead of the
+   * generic field match.
+   */
+  matchRows?: (rows: unknown[], queryParams: DataTableQueryParams, context: WidgetRowsContext) => unknown[]
   /**
    * Row fields the client matches a `filter_*` value against (substring). A `filter_*` field in neither list is not
    * known to the widget: it is never matched on a row (which would drop every row) and the widget says so instead.
@@ -45,11 +61,9 @@ type WidgetSourceDefinition = {
   widgetHref?: (href: string) => string
   /**
    * Cursor-mode source behind the scope-context header (ADR-0038): the rows are one cursor page, the total comes from
-   * this capped-count path, which takes the same `status` and `search` as the list request.
+   * this capped-count path, which takes the same filters as the list request.
    */
   cappedCountPath?: string
-  /** A list filtered in the browser: the widget narrows the rows with the list's own filter instead. */
-  narrowRows?: (rows: unknown[], queryParams: DataTableQueryParams, activeSiteId: string | null) => unknown[]
   /** Totals over every match (AUT-2850): takes the same `status` and `search` as the list request. */
   aggregatePath?: string
 }
@@ -89,9 +103,41 @@ export function widgetHrefForList(sourceKey: string, href: string): string {
 
 /** The `status` filter and the search of the widget href, as the invoice list APIs take them. */
 function setStatusAndSearch(params: URLSearchParams, queryParams: DataTableQueryParams) {
-  const status = queryParams.filters.find((filter) => filter.field === 'status')?.value
+  // As the list sends them: unknown status values are dropped, the search is trimmed.
+  const status = splitInvoiceStatusFilter(queryParams.filters).known.join(',')
   if (status) params.set('status', status)
-  if (queryParams.search) params.set('search', queryParams.search)
+  const search = queryParams.search?.trim()
+  if (search) params.set('search', search)
+}
+
+/** The list shows 30 days without any filter, so a widget saved from it must say so. */
+function explicitPickerlHref(href: string): string {
+  const url = new URL(href, 'http://localhost')
+  if (parseDataTableQueryParams(url.searchParams).filters.length > 0) return href
+  url.searchParams.set('filter_window', '30')
+  return `${url.pathname}${url.search}`
+}
+
+/** The request of the Pickerl list for the same URL filters and search, with its 30-day default. */
+function pickerlDueApiUrl(queryParams: DataTableQueryParams): string {
+  const filters = queryParams.filters.map((filter) => ({ id: filter.field, value: filter.value }))
+  const params = buildPickerlDueQueryParams(
+    { page: 1, pageSize: MAX_VEHICLE_LIST_PAGE_SIZE, search: queryParams.search },
+    filters.length > 0 ? filters : PICKERL_DEFAULT_FILTERS,
+  )
+  const searchParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) searchParams.set(key, String(value))
+  }
+  return `/api/vehicles/pickerl-due?${searchParams.toString()}`
+}
+
+/** The warranty-due list searches in the browser (words, phone numbers, dates): the widget matches the same way. */
+function matchGewaehrleistungRows(rows: unknown[], queryParams: DataTableQueryParams): unknown[] {
+  const filtered = applyClientFiltersAndSort(rows, { ...queryParams, search: undefined })
+  const term = queryParams.search?.trim()
+  if (!term) return filtered
+  return filtered.filter((row) => matchesDueSearch(mapDueRow(row as VehicleGewaehrleistungDueRow, '', '').searchFields, term))
 }
 
 const widgetSourceDefinitions: WidgetSourceDefinition[] = [
@@ -173,13 +219,6 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     },
   },
   {
-    key: 'stock-transfers',
-    pathPrefix: '/stock-transfers',
-    serverFilterFields: ['status', 'todo'],
-    buildApiUrl: () => '/api/stock-transfers',
-    narrowRows: (rows, queryParams, activeSiteId) => filterAndSortTransfers(rows as StockTransfer[], queryParams, activeSiteId),
-  },
-  {
     key: 'purchase-orders',
     pathPrefix: '/purchase-orders',
     // The status chips (OPEN, ALL, none) map to an API status; the API applies it, the client never matches it on the row.
@@ -226,7 +265,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'customers',
     pathPrefix: '/customers',
-    serverFilterFields: ['type', 'restricted', 'privacy_stale'],
+    serverFilterFields: ['type', 'restricted', 'privacy_stale', 'advertising_blocked'],
     clientFilterFields: ['last_name', 'email', 'address_city'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
@@ -235,7 +274,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       if (queryParams.search) params.set('search', queryParams.search)
       if (queryParams.sortField) params.set('sortField', queryParams.sortField)
       if (queryParams.sortDirection) params.set('sortDirection', queryParams.sortDirection)
-      for (const field of ['type', 'restricted', 'privacy_stale']) {
+      for (const field of ['type', 'restricted', 'privacy_stale', 'advertising_blocked']) {
         const value = queryParams.filters.find((filter) => filter.field === field)?.value
         if (value) params.set(field, value)
       }
@@ -258,33 +297,27 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'pickerl-due',
     pathPrefix: '/vehicles/pickerl-due',
-    searchSentToApi: false,
-    // `window` and `status` are API parameters; the row has no such field to match.
-    serverFilterFields: ['window', 'status'],
+    widgetHref: explicitPickerlHref,
+    // The list's filters and search are API parameters; the row has no such field to match.
+    serverFilterFields: ['window', 'status', 'contacted', 'contactedDays', 'followUp', 'phoneConsent', 'hidden'],
     clientFilterFields: ['plate', 'vehicle', 'customer'],
-    buildApiUrl: (queryParams) => {
-      const params = new URLSearchParams()
-      params.set('page', '1')
-      params.set('pageSize', String(MAX_VEHICLE_LIST_PAGE_SIZE))
-      const windowFilter = queryParams.filters.find((filter) => filter.field === 'window')?.value
-      if (windowFilter === '30' || windowFilter === '60' || windowFilter === '90') params.set('window', windowFilter)
-      const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
-      if (statusFilter) params.set('status', statusFilter)
-      // Same list as the page: vehicles without Pickerl data only show with the status "Unbekannt".
-      else params.set('exclude_unknown', 'true')
-      return `/api/vehicles/pickerl-due?${params.toString()}`
-    },
+    buildApiUrl: pickerlDueApiUrl,
   },
   {
     key: 'gewaehrleistung-due',
     pathPrefix: '/vehicles/gewaehrleistung-due',
     searchSentToApi: false,
+    matchRows: matchGewaehrleistungRows,
     clientFilterFields: ['vehicle.plate', 'customer.last_name'],
-    // Same list as the page: window from `?days=` (30 by default, 60, 90) and the page's default stand "Aktiv".
+    // Same list as the page: window `?days=`, stand `?stand=` and site `?siteId=` with the page's defaults.
     buildApiUrl: (_queryParams, searchParams) => {
-      const days = searchParams.get('days')
-      const window = days === '60' || days === '90' ? days : '30'
-      return `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ endsWithinDays: window, followUpStand: 'ACTIVE' })}`
+      const params = new URLSearchParams({
+        ...gewaehrleistungDueRangeParam(parseDueWindow(searchParams.get('days'))),
+        followUpStand: parseDueStand(searchParams.get('stand')),
+      })
+      const siteId = searchParams.get('siteId')
+      if (siteId) params.set('siteId', siteId)
+      return `/api/vehicle-stock/gewaehrleistung-due?${params.toString()}`
     },
   },
   {
@@ -299,6 +332,45 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
         maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE,
         extraParams: { vehicleKind: parseVehicleKind(searchParams.get('kind')) },
       }),
+  },
+  {
+    key: 'credit-notes',
+    pathPrefix: '/finance/credit-notes',
+    serverFilterFields: ['status'],
+    cappedCountPath: '/api/credit-notes/capped-count',
+    buildApiUrl: (queryParams) => {
+      const params = new URLSearchParams({ pagination: 'cursor', limit: '25' })
+      const status = creditNoteStatusFilter(queryParams)
+      if (status) params.set('status', status)
+      const search = queryParams.search?.trim()
+      if (search) params.set('search', search)
+      return `/api/credit-notes?${params.toString()}`
+    },
+  },
+  {
+    key: 'estimates',
+    pathPrefix: '/workshop/estimates',
+    cappedCountPath: '/api/workshop/estimates/capped-count',
+    // The estimates list keeps its own URL parameters (`status`, `older`, `sentFrom`, …), not `filter_*`.
+    buildApiUrl: (queryParams, searchParams) => {
+      const params = new URLSearchParams({
+        pagination: 'cursor',
+        limit: '25',
+        ...toEstimateApiFilters(parseEstimateListView(searchParams)),
+      })
+      const search = queryParams.search?.trim()
+      if (search) params.set('search', search)
+      return `/api/workshop/estimates?${params.toString()}`
+    },
+  },
+  {
+    key: 'stock-transfers',
+    pathPrefix: '/stock-transfers',
+    // The API sends the whole list; status (open by default), "to do", search and sort run in the browser.
+    searchSentToApi: false,
+    clientFilterFields: ['status', 'todo', 'receiptProgress'],
+    matchRows: (rows, queryParams, { activeSiteId }) => filterAndSortTransfers(rows as StockTransfer[], queryParams, activeSiteId),
+    buildApiUrl: () => '/api/stock-transfers',
   },
 ]
 
@@ -338,17 +410,17 @@ export type WidgetRequest = {
   hasClientOnlyFilters: boolean
   /** `filter_*` fields the source knows neither as API parameter nor as row field: not applied, never a silent 0. */
   unsupportedFilters: string[]
+  /** Set when the source filters its rows like its list page does. */
+  matchRows?: WidgetSourceDefinition['matchRows']
   /** The source's `clientFilterAlsoMatch`. */
   alsoMatch?: Readonly<Record<string, string>>
   /** The source is read under the scope context (ADR-0038): fetch only once it is ready, keyed by its digest. */
   scoped: boolean
-  /** Set for a source with its own list filter; replaces the generic client filters. */
-  narrowRows?: (rows: unknown[]) => unknown[]
 }
 
 /** The API request behind a widget href, or null when no widget source serves the href. */
 /** `today` is the site day (`YYYY-MM-DD`) that "today" / "tomorrow" in the href resolve against. */
-export function resolveWidgetRequest(href: string, today: string = viennaToday(), activeSiteId: string | null = null): WidgetRequest | null {
+export function resolveWidgetRequest(href: string, today: string = viennaToday()): WidgetRequest | null {
   const url = new URL(href, 'http://localhost')
   const source = resolveWidgetSourceByPath(url.pathname)
   if (!source) return null
@@ -373,7 +445,6 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
     ),
   ]
 
-  const narrow = source.narrowRows
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
   const apiUrl = source.buildApiUrl(queryForDashboard, url.searchParams, today)
   const hasClientFilters = clientFilters.length > 0 || hasClientOnlySearch
@@ -381,22 +452,21 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
     apiUrl,
     aggregateUrl: !hasClientFilters && unsupportedFilters.length === 0 ? aggregateUrlFor(source, apiUrl) : undefined,
     scoped: source.cappedCountPath !== undefined,
+    matchRows: source.matchRows,
     // A search the API request carries is applied by the server only (same words/synonyms/typos as the list).
     queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },
     hasClientOnlyFilters: hasClientFilters,
     unsupportedFilters,
-    narrowRows: narrow && ((rows) => narrow(rows, queryParams, activeSiteId)),
     alsoMatch: source.clientFilterAlsoMatch,
   }
 }
 
-/** The `status` and `search` of the list request, which count and aggregate paths take as well. */
+/** The filters and search of the list request, which count and aggregate paths take as well. */
 function filterQuery(apiUrl: string): string {
   const { searchParams } = new URL(apiUrl, 'http://localhost')
   const params = new URLSearchParams()
-  for (const key of ['status', 'search']) {
-    const value = searchParams.get(key)
-    if (value) params.set(key, value)
+  for (const [key, value] of searchParams) {
+    if (key !== 'pagination' && key !== 'limit') params.set(key, value)
   }
   return params.toString()
 }
@@ -433,7 +503,9 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
   return { rows, total: extractTotal(payload, rows.length) }
 }
 
-export function filterWidgetRows(rows: unknown[], request: WidgetRequest | null): unknown[] {
+export function filterWidgetRows(rows: unknown[], request: WidgetRequest | null, context: WidgetRowsContext = { activeSiteId: null }): unknown[] {
   if (!request) return rows
-  return request.narrowRows?.(rows) ?? applyClientFiltersAndSort(rows, request.queryParams, request.alsoMatch)
+  return request.matchRows
+    ? request.matchRows(rows, request.queryParams, context)
+    : applyClientFiltersAndSort(rows, request.queryParams, request.alsoMatch)
 }

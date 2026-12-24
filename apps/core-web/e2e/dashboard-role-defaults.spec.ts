@@ -59,6 +59,10 @@ type MockOrder = (typeof ORDER_ROWS)[number] & {
 const readyForPickup = (row: { status: string; vehicle_handed_over_at?: string | null }) =>
   (row.status === 'COMPLETED' || row.status === 'INVOICED') && !row.vehicle_handed_over_at
 
+/** AUT-4022: `includeDue` adds what is still owed up to the end of today, an earlier appointment or a promised pickup. */
+const upToToday = (instant: string | null | undefined) =>
+  instant != null && formatLocalDateInZone(new Date(instant), SITE_TIME_ZONE) <= formatLocalDateInZone(new Date(), SITE_TIME_ZONE)
+
 /** Server-side filter of the order API: statuses, pickup, half-open ranges, one site day, KVA state and waiting tasks. */
 function filterOrders(rows: MockOrder[], params: URLSearchParams) {
   const statuses = params.get('statuses')?.split(',')
@@ -77,7 +81,9 @@ function filterOrders(rows: MockOrder[], params: URLSearchParams) {
       (!statuses || statuses.includes(row.status)) &&
       (params.get('readyForPickup') !== 'true' || readyForPickup(row)) &&
       inRange(row.scheduled_start_at, from, before) &&
-      (!day || (row.scheduled_start_at ? onDay(row.scheduled_start_at) : row.status !== 'SCHEDULED' && onDay(row.createdAt))) &&
+      (!day ||
+        (row.scheduled_start_at ? onDay(row.scheduled_start_at) : row.status !== 'SCHEDULED' && onDay(row.createdAt)) ||
+        (params.get('includeDue') === 'true' && (upToToday(row.scheduled_start_at) || upToToday(row.pickup_promised_at)))) &&
       inRange(row.pickup_promised_at, pickupFrom, pickupBefore) &&
       (!(pickupFrom || pickupBefore) || !row.vehicle_handed_over_at) &&
       (!estimates || estimates.split(',').includes(row.estimate_state ?? '')) &&
@@ -286,7 +292,7 @@ async function attachWholeGrid(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('AUT-1260: role default widgets on the dashboard', () => {
-  test('first visit shows Heute in der Werkstatt, Fertig zur Abholung and Überfällig with numbers; click opens the filtered list', async ({ page }, testInfo) => {
+  test('first visit shows Heute fällig, Fertig zur Abholung and Überfällig with numbers; click opens the filtered list', async ({ page }, testInfo) => {
     const problems = trackProblems(page)
     const requests = await mockDashboard(page)
 
@@ -294,7 +300,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
     const grid = page.locator('.dashboard-widgets-grid')
     const card = (title: string) => grid.locator('> *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
-    await expect(card(TEMPLATES.workshopToday).getByText('2', { exact: true })).toBeVisible()
+    // AUT-4022: the two appointments of today and the one missed two days ago.
+    await expect(card(TEMPLATES.workshopToday).getByText('3', { exact: true })).toBeVisible()
     await expect(card(TEMPLATES.workshopReady).getByText('1', { exact: true })).toBeVisible()
     await expect(card(TEMPLATES.workshopOverdue).getByText('1', { exact: true })).toBeVisible()
     await grid.scrollIntoViewIfNeeded()
@@ -308,14 +315,14 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await expect(page.getByText('WA-1')).toBeVisible()
     await expect(page.getByText('WA-2')).toBeVisible()
     await expect(page.getByText('WA-3')).toHaveCount(0)
-    await expect(page.getByText('WA-4')).toHaveCount(0)
-    expect(requests.list.some((url) => url.searchParams.get('statuses') === 'SCHEDULED,INTAKE,IN_PROGRESS' && url.searchParams.has('workshopDay'))).toBe(true)
+    await expect(page.getByText('WA-4')).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('statuses') === 'SCHEDULED,INTAKE,IN_PROGRESS' && url.searchParams.get('includeDue') === 'true')).toBe(true)
     await attach(page, testInfo, 'dashboard-today-link-filtered-list-de-desktop')
     expect(problems).toEqual([])
   })
 
   for (const width of [1280, 375]) {
-    test(`AUT-2872: a walk-in without appointment raises "Heute in der Werkstatt" by one and is listed as such (${width}px)`, async ({ page }, testInfo) => {
+    test(`AUT-2872: a walk-in without appointment raises "Heute fällig" by one and is listed as such (${width}px)`, async ({ page }, testInfo) => {
       const problems = trackProblems(page)
       await page.setViewportSize({ width, height: 900 })
       const orders = [...ORDER_ROWS]
@@ -327,21 +334,22 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       // The stored widgets replace the shown cards once; screenshot only after that.
       await expect.poll(requests.storedWidgetsServed).toBe(true)
       await widgetsLoaded(page)
-      await expect(today.getByText('2', { exact: true })).toBeVisible()
+      // AUT-4022: the tile also counts WA-4, whose appointment was two days ago.
+      await expect(today.getByText('3', { exact: true })).toBeVisible()
       await today.scrollIntoViewIfNeeded()
       await attach(page, testInfo, `dashboard-today-before-walk-in-de-${width}`)
 
       orders.push({ ...createMockWorkshopOrder({ id: 'o5', order_number: 'WA-5', status: 'INTAKE' }), createdAt: new Date().toISOString(), scheduled_start_at: null })
       await page.reload()
-      await expect(today.getByText('3', { exact: true })).toBeVisible()
+      await expect(today.getByText('4', { exact: true })).toBeVisible()
       await widgetsLoaded(page)
       await today.scrollIntoViewIfNeeded()
       await attach(page, testInfo, `dashboard-today-after-walk-in-de-${width}`)
 
       await grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }).click()
       await expect(page).toHaveURL(/filter_status=today/)
-      for (const number of ['WA-1', 'WA-2', 'WA-5']) await expect(page.getByText(number)).toBeVisible()
-      for (const number of ['WA-3', 'WA-4']) await expect(page.getByText(number)).toHaveCount(0)
+      for (const number of ['WA-1', 'WA-2', 'WA-4', 'WA-5']) await expect(page.getByText(number)).toBeVisible()
+      await expect(page.getByText('WA-3')).toHaveCount(0)
       await expect(page.getByText(workshopDe.orders.list.noAppointment)).toHaveCount(1)
       await page.getByText(workshopDe.orders.list.noAppointment).scrollIntoViewIfNeeded()
       await attach(page, testInfo, `dashboard-today-list-with-walk-in-de-${width}`)

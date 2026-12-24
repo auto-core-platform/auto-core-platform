@@ -112,6 +112,8 @@ describe('workshop default widget requests', () => {
     const url = new URL(request?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
     expect(url.searchParams.get('workshopDay')).toBe('today')
+    // AUT-4022: with everything still owed from before today.
+    expect(url.searchParams.get('includeDue')).toBe('true')
     expect(url.searchParams.get('scheduledFrom')).toBeNull()
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)
@@ -237,8 +239,8 @@ describe('parts clerk templates (AUT-2861)', () => {
       row('done', 'COMPLETED', 'site-2', 'site-1'),
       row('other-sites', 'APPROVED', 'site-2', 'site-3'),
     ]
-    const request = resolveWidgetRequest('/stock-transfers?filter_todo=1', '2026-12-20', 'site-1')
-    expect(filterWidgetRows(rows, request)).toEqual([rows[0], rows[1]])
+    const request = resolveWidgetRequest('/stock-transfers?filter_todo=1')
+    expect(filterWidgetRows(rows, request, { activeSiteId: 'site-1' })).toEqual([rows[0], rows[1]])
     expect(request?.unsupportedFilters).toEqual([])
   })
 })

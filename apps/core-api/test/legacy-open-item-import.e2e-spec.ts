@@ -186,7 +186,9 @@ describe('Legacy open item import (e2e)', () => {
 
   async function importSnapshot(rows: Record<string, string>[]) {
     const job = await open.dryRun(csv(rows));
-    return open.applyJob(job.id);
+    return open.applyJob(job.id, undefined, {
+      accept_snapshot_replacement: true,
+    });
   }
 
   /** Dry-runs a good row plus a blocked one, checks the block reason, then checks that apply is refused and the job stays unlocked. */
@@ -315,6 +317,40 @@ describe('Legacy open item import (e2e)', () => {
       ['Alpha GmbH', '58.00'],
       ['Beta GmbH', '30.00'],
     ]);
+  });
+
+  it('applies the column limits +-99999999.99 that the dry run reports as new', async () => {
+    const limit = (external_id: string, amount: string) =>
+      item({
+        external_id,
+        doc_type: amount.startsWith('-') ? 'CREDIT_MEMO' : 'INVOICE',
+        original_amount: amount,
+        remaining_amount: amount,
+      });
+    const job = await open.dryRun(
+      csv([limit('OI-MAX', '99999999.99'), limit('OI-MIN', '-99999999.99')]),
+    );
+    expect(job.totals).toMatchObject({ create: 2, error: 0 });
+    await open.applyJob(job.id);
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+      orderBy: { external_id: 'asc' },
+    });
+    expect(docs.map((doc) => doc.remaining_amount?.toFixed(2))).toEqual([
+      '99999999.99',
+      '-99999999.99',
+    ]);
+  });
+
+  it('reports an amount above the column limit as an error row and refuses apply', async () => {
+    await applyWithBlockedSecondRow(
+      {},
+      {
+        external_id: 'OI-BIG',
+        original_amount: '999999999999.00',
+      },
+      'IMPORT_AMOUNT_OUT_OF_RANGE',
+    );
   });
 
   it('sums open and overdue amounts over all pages, without future instalments, like the database (AUT-2973)', async () => {
@@ -780,7 +816,10 @@ describe('Legacy open item import (e2e)', () => {
         }),
       ]),
     );
-    await Promise.all([open.applyJob(big.id), open.applyJob(small.id)]);
+    // Whichever publishes first, the other one may then be a large drop against it.
+    const apply = (id: string) =>
+      open.applyJob(id, undefined, { accept_snapshot_replacement: true });
+    await Promise.all([apply(big.id), apply(small.id)]);
 
     const runs = await suite.prisma.migrationRun.findMany({
       where: { tenant_id: suite.tenant.tenantId },
@@ -928,6 +967,53 @@ describe('Legacy open item import (e2e)', () => {
     expect(list.items).toHaveLength(3);
   });
 
+  it('compares a one-row file with the current snapshot and replaces it only after confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(
+      csv([item({ remaining_amount: '100.00', balance_as_of: day(0) })]),
+    );
+    expect(job.totals.open_items_comparison).toEqual({
+      current_count: 3,
+      current_sum: '88.00',
+      current_as_of: day(-1),
+      current_sources: [SOURCE],
+      incoming_count: 1,
+      incoming_sum: '100.00',
+      removed: 2,
+      added: 0,
+      changed: 1,
+      large_drop: true,
+      source_changed: false,
+    });
+
+    const refused = await request(suite.app.getHttpServer())
+      .post(`/api/imports/${job.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
+    expect(refused.body.code).toBe(
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
+    );
+    expect((await get('').expect(200)).body.items).toHaveLength(3);
+
+    await open.applyJob(job.id, undefined, {
+      accept_snapshot_replacement: true,
+    });
+    expect((await get('').expect(200)).body.items).toHaveLength(1);
+  });
+
+  it('applies an unchanged full file without any confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(csv(SNAPSHOT()));
+    expect(job.totals.open_items_comparison).toMatchObject({
+      removed: 0,
+      added: 0,
+      changed: 0,
+      large_drop: false,
+      source_changed: false,
+    });
+    await open.applyJob(job.id);
+  });
+
   it('warns on a document listed twice and still imports both rows', async () => {
     const job = await open.dryRun(
       csv([
@@ -986,7 +1072,16 @@ describe('Legacy open item import (e2e)', () => {
     );
     expect((await get('').expect(200)).body.items).toHaveLength(3);
 
-    await apply({ accept_older_snapshot: true }).expect(202);
+    const unconfirmed = await apply({ accept_older_snapshot: true }).expect(
+      400,
+    );
+    expect(unconfirmed.body.code).toBe(
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
+    );
+    await apply({
+      accept_older_snapshot: true,
+      accept_snapshot_replacement: true,
+    }).expect(202);
     const list = (await get('').expect(200)).body;
     expect(list.items.map((entry: { doc_no: string }) => entry.doc_no)).toEqual(
       ['OLD-FILE'],

@@ -1468,6 +1468,7 @@
       "empty": "No categories yet. Create one with the form.",
       "notSet": "Not set",
       "invalidRate": "Invalid hourly rate format",
+      "invalidCostRate": "Invalid cost rate format",
       "tree": {
         "collapse": "Collapse",
         "expand": "Expand",
@@ -1500,7 +1501,10 @@
         "activeAria": "Active: {{state}}",
         "stateOn": "on",
         "stateOff": "off",
-        "submit": "Add Category"
+        "submit": "Add Category",
+        "costRate": "Internal cost rate (€/h)",
+        "costRateInfoAria": "About the internal cost rate",
+        "costRateInfo": "Cost per hour when the labor operation or line has none. Free lines use the default labor category (Vehicle data)."
       },
       "editDialog": {
         "title": "Edit Category",
@@ -1635,7 +1639,8 @@
         "description": "Enter a description",
         "aw": "Enter AW of 0 or more",
         "rate": "Enter a rate above 0",
-        "duplicate": "Code already in use"
+        "duplicate": "Code already in use",
+        "internalCost": "Enter a cost rate of 0 or more"
       },
       "bulk": {
         "open": "Change hourly rate",
@@ -1652,7 +1657,8 @@
         "saveFailed": "Labor value not saved",
         "loadFailed": "Labor values not loaded",
         "bulkFailed": "Hourly rate not changed"
-      }
+      },
+      "internalCost": "Internal cost rate (€/h)"
     },
     "priceGroups": {
       "title": "Price groups",
@@ -2715,6 +2721,16 @@
         "notCreated": "Not created"
       }
     },
+    "openItems": {
+      "title": "Compared with current items",
+      "before_one": "Before: {{value}} item, {{sum}} (as of {{date}})",
+      "before_other": "Before: {{value}} items, {{sum}} (as of {{date}})",
+      "after_one": "New: {{value}} item, {{sum}}",
+      "after_other": "New: {{value}} items, {{sum}}",
+      "delta": "Removed: {{removed}} · new: {{added}} · changed: {{changed}}",
+      "largeDrop": "More than half drops out",
+      "sourceChanged": "Different source system (before: {{sources}})"
+    },
     "errorReport": {
       "unknownError": "This row could not be imported. Check the values and try again.",
       "normalizedFallback": "The original file is no longer available. This row contains only the saved, normalized values."
@@ -2742,6 +2758,9 @@
       "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
       "olderSnapshotAccept": "I confirm replacing the newer state",
       "olderSnapshotReason": "Confirm the replacement first",
+      "snapshotReplacementHint": "Many items drop out or the source system changes. Applying replaces the current items.",
+      "snapshotReplacementAccept": "I confirm the replacement",
+      "snapshotReplacementReason": "Confirm the replacement first",
       "confirm": "Confirm",
       "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
     },
