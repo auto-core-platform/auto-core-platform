@@ -347,7 +347,7 @@ test.describe('Synthetic tyre reports', () => {
       await expect(page.getByTestId('check-in-complete')).toBeEnabled()
       // Step 3 looks the same after discarding, so one picture is enough.
       if (resolution === 'save') {
-        await testInfo.attach('tyre-report-complete-after-save-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+        await testInfo.attach('tyre-report-complete-after-save-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
       }
       await page.getByTestId('check-in-complete').click()
       await expect(page.getByTestId('check-in-complete')).toHaveCount(0)
@@ -814,6 +814,7 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
     await expect(damages.getByRole('listitem')).toHaveText(['Flanke eingerissen', 'Felge verkratzt'])
     const frCard = page.getByRole('article', { name: report.positions.FR, exact: true })
     await expect(frCard.getByTestId('tyre-wheel-damages')).toHaveCount(0)
+    await assertNoOverflow(page.locator('html'))
 
     // Print media: the A6 tag shows the number as text and no QR code (the QR comes from QR-Scan).
     await page.emulateMedia({ media: 'print' })
@@ -825,24 +826,20 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
-    await page.emulateMedia({ media: 'screen' })
+  })
 
-    for (const [width, height] of [[375, 812], [1280, 800]] as const) {
-      await page.setViewportSize({ width, height })
-      await page.evaluate(() => window.scrollTo(0, 0))
-      await number.scrollIntoViewIfNeeded()
-      await assertNoOverflow(page.locator('html'))
-      await testInfo.attach(`tyre-set-number-header-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-      await damages.scrollIntoViewIfNeeded()
-      await assertNoOverflow(page.locator('html'))
-      await testInfo.attach(`tyre-set-number-damages-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    }
+  test('WHEN a reading has damages at 375px THEN its number and the damages fit the phone', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const state = await mockTyreReport(page)
+    state.setDamages('FL', ['Flanke eingerissen', 'Felge verkratzt'])
+    await navigateToPlacement(page, 'hotel')
+
+    await expect(page.getByTestId('tyre-set-number')).toHaveText('TS-000042')
+    const damages = page.getByRole('article', { name: report.positions.FL, exact: true }).getByTestId('tyre-wheel-damages')
+    await expect(damages.getByRole('listitem')).toHaveText(['Flanke eingerissen', 'Felge verkratzt'])
+    await assertNoOverflow(page.locator('html'))
+    await damages.scrollIntoViewIfNeeded()
+    await testInfo.attach('tyre-set-number-damages-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 

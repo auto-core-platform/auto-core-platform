@@ -3445,7 +3445,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
     })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    const rate = page.getByLabel('Tagessatz')
+    const rate = page.getByRole('textbox', { name: 'Tagessatz' })
     await rate.fill('999999999')
     await page.getByRole('button', { name: 'Speichern' }).click()
     const alert = page.getByRole('alert').filter({ hasText: 'Tagessatz zu hoch (max. 1.000,00 €)' })

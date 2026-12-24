@@ -1,14 +1,51 @@
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { mockCommonSettingsApi } from './utils/settings-api-mocks'
-import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories'
+import { createMockAccountingProfile, createMockLegalEntity, createMockListResponse } from './utils/mock-factories'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+const documentBranding = {
+  revision: 1,
+  activeRevision: 1,
+  activeTheme: {
+    schemaVersion: 1,
+    presetId: 'standard-v1',
+    logoAssetId: null,
+    primaryColor: '#111827',
+    secondaryColor: '#E5E7EB',
+    fontId: 'acp-sans-v1',
+    headerBand: 'none',
+    footerBand: 'none',
+    headerText: '',
+    footerText: '',
+  },
+  draftTheme: null,
+  confirmedAt: null,
+  confirmedByUserId: null,
+  capabilities: {
+    extractionAvailable: false,
+    theme: { decorativeTextMaxCodePoints: 120 },
+    uploads: {
+      logo: { maxBytes: 2 * 1024 * 1024, mimeTypes: ['image/png'], accept: 'image/png,.png', requirementLabel: 'PNG' },
+      source: { maxBytes: 10 * 1024 * 1024, mimeTypes: ['application/pdf', 'image/png'], accept: 'application/pdf,image/png,.pdf,.png', requirementLabel: 'PDF / PNG' },
+    },
+  },
+  draftSourceAssetId: null,
+  draftSourceAsset: null,
+}
+
+/** The labor page also loads the lists behind its other tabs. */
+async function mockEmptyLaborLists(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/labor/operations'), (route) => route.fulfill(json(createMockListResponse([]))))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/labor/price-groups'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages'), (route) => route.fulfill(json({ items: [], nextCursor: null })))
+}
 
 /** The row a control sits in must stay reachable by touch, not shrink the icon to a 16px dot. */
 async function expectReachableRow(trigger: Locator) {
@@ -39,35 +76,7 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
       await route.fulfill(json(createMockAccountingProfile({ legal_entity_id: entity.id })))
     })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/document-branding`), async (route) => {
-      await route.fulfill(json({
-        revision: 1,
-        activeRevision: 1,
-        activeTheme: {
-          schemaVersion: 1,
-          presetId: 'standard-v1',
-          logoAssetId: null,
-          primaryColor: '#111827',
-          secondaryColor: '#E5E7EB',
-          fontId: 'acp-sans-v1',
-          headerBand: 'none',
-          footerBand: 'none',
-          headerText: '',
-          footerText: '',
-        },
-        draftTheme: null,
-        confirmedAt: null,
-        confirmedByUserId: null,
-        capabilities: {
-          extractionAvailable: false,
-          theme: { decorativeTextMaxCodePoints: 120 },
-          uploads: {
-            logo: { maxBytes: 2 * 1024 * 1024, mimeTypes: ['image/png'], accept: 'image/png,.png', requirementLabel: 'PNG' },
-            source: { maxBytes: 10 * 1024 * 1024, mimeTypes: ['application/pdf', 'image/png'], accept: 'application/pdf,image/png,.pdf,.png', requirementLabel: 'PDF / PNG' },
-          },
-        },
-        draftSourceAssetId: null,
-        draftSourceAsset: null,
-      }))
+      await route.fulfill(json(documentBranding))
     })
 
     await new AutoCorePage(page, '').navigate(`/settings/legal-entities/${entity.id}/branding`)
@@ -111,6 +120,7 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
 
   test('labor: categories tab has discoverable delete action and no right-click description at 375px', async ({ page }, testInfo) => {
     await mockCommonSettingsApi(page)
+    await mockEmptyLaborLists(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/labor/categories'), async (route) => {
       await route.fulfill(json({
         data: [
@@ -147,39 +157,42 @@ test.describe('Settings repeated OK-state badges (AUT-952)', () => {
   test.use({ viewport: { width: PHONE_WIDTHS[0], height: 812 } })
 
   // Scenario 3
-  test('WHEN settings labor, team, legal-entities, sites and bays are opened THEN no Aktiv badge repeats on active rows', async ({ page }, testInfo) => {
-    await mockCommonSettingsApi(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
-      await route.fulfill(json([createMockLegalEntity({ is_active: true, seller_readiness: { is_ready: true, missing_fields: [] } })]))
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), async (route) => {
-      await route.fulfill(json([{ id: 'site-1', code: 'WIE', name: 'Wien', is_active: true, legal_entity: { name: 'Example GmbH' }, _count: { memberships: 1 } }]))
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), async (route) => {
-      await route.fulfill(json({ data: [{ id: 'bay-1', name: 'Bühne 1', isActive: true, sortOrder: 1 }], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } }))
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/labor/categories'), async (route) => {
-      await route.fulfill(json({
-        data: [{ id: 'cat-1', name: 'Wartung', description: null, is_active: true, default_hourly_rate: 120, sort_order: 1, parent_id: null, children: [] }],
-      }))
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), async (route) => {
-      await route.fulfill(json({ data: [{ id: 'tm-1', firstName: 'Max', lastName: 'Muster', email: 'max@example.com', role: 'ADMIN', isActive: true }], meta: { total: 1, page: 1, limit: 20, pageCount: 1 } }))
-    })
+  for (const language of ['de', 'en'] as const) {
+    test(`WHEN settings labor, team, legal-entities, sites and bays are opened THEN no Aktiv badge repeats on active rows (${language})`, async ({ page }, testInfo) => {
+      await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [UI_LANGUAGE_STORAGE_KEY, language])
+      await mockCommonSettingsApi(page)
+      await mockEmptyLaborLists(page)
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/legal-entities\/[^/]+\/document-branding$/), (route) => route.fulfill(json(documentBranding)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/memberships'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
+        await route.fulfill(json([createMockLegalEntity({ is_active: true, seller_readiness: { is_ready: true, missing_fields: [] } })]))
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), async (route) => {
+        await route.fulfill(json([{ id: 'site-1', code: 'WIE', name: 'Wien', is_active: true, legal_entity: { name: 'Example GmbH' }, _count: { memberships: 1 } }]))
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), async (route) => {
+        await route.fulfill(json({ data: [{ id: 'bay-1', name: 'Bühne 1', isActive: true, sortOrder: 1 }], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } }))
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/labor/categories'), async (route) => {
+        await route.fulfill(json({
+          data: [{ id: 'cat-1', name: 'Wartung', description: null, is_active: true, default_hourly_rate: 120, sort_order: 1, parent_id: null, children: [] }],
+        }))
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), async (route) => {
+        await route.fulfill(json({ data: [{ id: 'tm-1', firstName: 'Max', lastName: 'Muster', email: 'max@example.com', role: 'ADMIN', isActive: true }], meta: { total: 1, page: 1, limit: 20, pageCount: 1 } }))
+      })
 
-    const tabs: Array<{ tab: 'legal-entities' | 'sites' | 'bays' | 'labor' | 'team'; rowText: string }> = [
-      { tab: 'legal-entities', rowText: 'Example GmbH' },
-      { tab: 'sites', rowText: 'Wien' },
-      { tab: 'bays', rowText: 'Bühne 1' },
-      { tab: 'labor', rowText: 'Wartung' },
-      { tab: 'team', rowText: 'Max Muster' },
-    ]
+      const tabs: Array<{ tab: 'legal-entities' | 'sites' | 'bays' | 'labor' | 'team'; rowText: string }> = [
+        { tab: 'legal-entities', rowText: 'Example GmbH' },
+        { tab: 'sites', rowText: 'Wien' },
+        { tab: 'bays', rowText: 'Bühne 1' },
+        { tab: 'labor', rowText: 'Wartung' },
+        { tab: 'team', rowText: 'Max Muster' },
+      ]
 
-    for (const language of ['de', 'en'] as const) {
       const okBadgeLabel = language === 'de' ? 'Aktiv' : 'Active'
       for (const { tab, rowText } of tabs) {
         await new AutoCorePage(page, '').navigate(`/settings/${tab}`)
-        await ensureUiLanguage(page, language)
 
         if (tab === 'labor') {
           const wartungRow = page.getByRole('button', { name: rowText, exact: true }).locator('xpath=..')
@@ -209,7 +222,7 @@ test.describe('Settings repeated OK-state badges (AUT-952)', () => {
           await captureDocScreenshot(page, `aut-952-settings-${tab}-de-375.png`, { fullPage: true })
         }
       }
-    }
-  })
+    })
+  }
 })
 
