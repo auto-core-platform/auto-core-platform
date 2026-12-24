@@ -212,6 +212,20 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
   });
 
   it('refuses while the cost of a returned loan is still to be billed, until it is waived (AUT-2819)', async () => {
+    // The waiver works at the active site only.
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const user = await basePrisma.user.update({
+      where: { firebaseUid: `e2e-owner-${tenantId}` },
+      data: { active_site_id: siteId },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: user.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
     const booking = await createOpenFee();
 
     const refused = await erase().expect(409);
