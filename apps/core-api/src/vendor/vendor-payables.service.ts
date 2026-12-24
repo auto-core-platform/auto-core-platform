@@ -3,7 +3,10 @@ import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
-import { openAmount } from '../purchase/purchase-invoice-payment.helpers.js';
+import {
+  NOT_REVERSED_WHERE,
+  openAmount,
+} from '../purchase/purchase-invoice-payment.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -106,6 +109,7 @@ export class VendorPayablesService {
       where: {
         tenant_id: tenantId,
         status: 'POSTED',
+        ...NOT_REVERSED_WHERE,
         ...(vendorId ? { vendor_id: vendorId } : {}),
       },
       select: {
@@ -153,7 +157,7 @@ export class VendorPayablesService {
     const where: Prisma.PurchaseInvoiceWhereInput = {
       tenant_id: tenantId,
       vendor_id: vendorId,
-      ...(query.openOnly ? { status: 'POSTED' } : {}),
+      ...(query.openOnly ? { status: 'POSTED', ...NOT_REVERSED_WHERE } : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.purchaseInvoice.findMany({

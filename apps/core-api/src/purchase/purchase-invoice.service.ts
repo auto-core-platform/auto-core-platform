@@ -29,6 +29,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
+  NOT_REVERSED_WHERE,
   toListRowWithPaymentSummary,
   withPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
@@ -272,6 +273,10 @@ export class PurchaseInvoiceService {
         vendor_invoice_number_normalized: wanted,
         // A cancelled bill frees its number for the corrected re-entry (AUT-1539).
         status: { not: PurchaseInvoiceStatus.CANCELLED },
+        // A bill reversed by a counter-entry frees its number too (AUT-2878).
+        reversals: {
+          none: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+        },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
       select: { id: true, vendor_invoice_number: true },
@@ -648,23 +653,39 @@ export class PurchaseInvoiceService {
     const tenantId = await this.tenantContext.getTenantId();
     const source = await this.prisma.purchaseInvoice.findFirst({
       where: { id, tenant_id: tenantId },
-      include: { lines: true },
+      include: {
+        lines: true,
+        reversals: {
+          where: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+          select: { invoice_date: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
     });
     if (!source) throw new NotFoundException('Invoice not found');
-    if (source.status !== PurchaseInvoiceStatus.CANCELLED) {
+    // A bill reversed by a counter-entry (AUT-2878) is re-entered like a cancelled one, dated in the open month.
+    const counterEntryDate = source.reversals[0]?.invoice_date;
+    if (
+      source.status !== PurchaseInvoiceStatus.CANCELLED &&
+      !counterEntryDate
+    ) {
       throw new BadRequestException({
         code: PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_COPYABLE,
         message: 'Only cancelled bills can be copied as a draft.',
       });
     }
+    const invoiceDate = counterEntryDate ?? source.invoice_date;
+    const dueDate =
+      source.due_date < invoiceDate ? invoiceDate : source.due_date;
     return this.create({
       vendorId: source.vendor_id,
       ...(source.legal_entity_id
         ? { legalEntityId: source.legal_entity_id }
         : {}),
       vendorInvoiceNumber: source.vendor_invoice_number,
-      invoiceDate: source.invoice_date.toISOString(),
-      dueDate: source.due_date.toISOString(),
+      invoiceDate: invoiceDate.toISOString(),
+      dueDate: dueDate.toISOString(),
       skontoDeadline: source.skonto_deadline?.toISOString(),
       skontoPercent: source.skonto_percent?.toNumber(),
       documentTotal: source.document_total
@@ -747,10 +768,15 @@ export class PurchaseInvoiceService {
   async summary(filters: { vendorId?: string; search?: string }) {
     const tenantId = await this.tenantContext.getTenantId();
     const rows = await this.prisma.purchaseInvoice.findMany({
-      where: buildPurchaseInvoiceListWhere(tenantId, {
-        ...filters,
-        status: PurchaseInvoiceStatus.POSTED,
-      }),
+      where: {
+        AND: [
+          buildPurchaseInvoiceListWhere(tenantId, {
+            ...filters,
+            status: PurchaseInvoiceStatus.POSTED,
+          }),
+          NOT_REVERSED_WHERE,
+        ],
+      },
       select: {
         total_amount: true,
         due_date: true,

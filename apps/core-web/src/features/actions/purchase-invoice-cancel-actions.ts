@@ -14,7 +14,7 @@ export type PurchaseInvoiceCancelRecord = {
 
 export type PurchaseInvoiceCancelRunContext = { run: () => void }
 
-/** "Stornieren" (posted, unpaid bill) and "Als Entwurf kopieren" (cancelled bill): page buttons and Cmd+K share these. */
+/** "Stornieren" (posted, unpaid bill) and "Als Entwurf kopieren" (cancelled or reversed bill): page buttons and Cmd+K share these. */
 export function createPurchaseInvoiceCancelActions(t: TFunction<'finance'>) {
   const cancel: EntityActionDefinition<PurchaseInvoiceCancelRecord, PurchaseInvoiceCancelRunContext> = {
     id: ENTITY_ACTION_IDS.purchaseInvoiceCancel,
@@ -31,7 +31,7 @@ export function createPurchaseInvoiceCancelActions(t: TFunction<'finance'>) {
     label: t('purchaseBills.cancel.copyAsDraft'),
     icon: Copy,
     isAllowed: (access) => can(access, 'purchase.invoice.create'),
-    isEnabled: (invoice) => invoice.status === 'CANCELLED',
+    isEnabled: (invoice) => invoice.status === 'CANCELLED' || Boolean(invoice.hasReversal),
     run: (_invoice, context) => context.run(),
   }
   return { cancel, copyAsDraft }

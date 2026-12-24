@@ -680,6 +680,9 @@ describe('PurchaseInvoiceService', () => {
             vendor_id: 'vendor-1',
             vendor_invoice_number_normalized: 'uia-er03',
             status: { not: PurchaseInvoiceStatus.CANCELLED },
+            reversals: {
+              none: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+            },
           },
         }),
       );
@@ -744,6 +747,9 @@ describe('PurchaseInvoiceService', () => {
             vendor_id: 'vendor-1',
             vendor_invoice_number_normalized: 'uia-er03',
             status: { not: PurchaseInvoiceStatus.CANCELLED },
+            reversals: {
+              none: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+            },
             id: { not: 'inv-1' },
           },
         }),
@@ -971,9 +977,15 @@ describe('PurchaseInvoiceService', () => {
       expect(mockPrisma.purchaseInvoice.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            tenant_id: 'tenant-1',
-            vendor_id: 'v-1',
-            status: 'POSTED',
+            AND: [
+              { tenant_id: 'tenant-1', vendor_id: 'v-1', status: 'POSTED' },
+              {
+                reverses_invoice_id: null,
+                reversals: {
+                  none: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+                },
+              },
+            ],
           },
         }),
       );
@@ -1145,6 +1157,7 @@ describe('PurchaseInvoiceService', () => {
         vendor_id: 'vendor-1',
         vendor_invoice_number: 'ER-17',
         status: PurchaseInvoiceStatus.CANCELLED,
+        reversals: [],
         invoice_date: new Date('2026-10-01T00:00:00.000Z'),
         due_date: new Date('2026-10-31T00:00:00.000Z'),
         document_total: '120.00',
@@ -1215,6 +1228,7 @@ describe('PurchaseInvoiceService', () => {
         vendor_id: 'vendor-1',
         vendor_invoice_number: 'ER-IG',
         status: PurchaseInvoiceStatus.CANCELLED,
+        reversals: [],
         invoice_date: new Date('2026-10-01T00:00:00.000Z'),
         due_date: new Date('2026-10-31T00:00:00.000Z'),
         document_total: null,
@@ -1247,10 +1261,48 @@ describe('PurchaseInvoiceService', () => {
       expect(Number(data.total_amount)).toBe(100);
     });
 
+    it('copyAsDraft re-enters a bill reversed by a counter-entry, dated in the open month (AUT-2878)', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-1',
+        vendor_id: 'vendor-1',
+        vendor_invoice_number: 'ER-17',
+        status: PurchaseInvoiceStatus.POSTED,
+        reversals: [{ invoice_date: new Date('2026-12-01T00:00:00.000Z') }],
+        invoice_date: new Date('2026-11-10T00:00:00.000Z'),
+        due_date: new Date('2026-11-20T00:00:00.000Z'),
+        document_total: null,
+        lines: [
+          {
+            purchase_order_item_id: null,
+            description: 'Filter',
+            quantity: '1.00',
+            unit_price: '10.00',
+            tax_rate: '20.00',
+            tax_code: 'DOMESTIC',
+          },
+        ],
+      });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-2',
+        status: PurchaseInvoiceStatus.DRAFT,
+        lines: [],
+      });
+
+      await service.copyAsDraft('inv-1');
+
+      const data = mockPrisma.purchaseInvoice.create.mock.calls[0][0].data;
+      expect(data.invoice_date).toEqual(new Date('2026-12-01T00:00:00.000Z'));
+      expect(data.due_date).toEqual(new Date('2026-12-01T00:00:00.000Z'));
+      expect(data.vendor_invoice_number).toBe('ER-17');
+    });
+
     it('copyAsDraft rejects a bill that is not cancelled', async () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.POSTED,
+        reversals: [],
         lines: [],
       });
 

@@ -81,6 +81,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
     expect(prisma.purchaseInvoice.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: 't1',
       status: 'POSTED',
+      reverses_invoice_id: null,
+      reversals: { none: { status: { not: 'CANCELLED' } } },
       vendor_id: 'v1',
     });
   });
@@ -190,6 +192,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
         tenant_id: 't1',
         vendor_id: 'v1',
         status: 'POSTED',
+        reverses_invoice_id: null,
+        reversals: { none: { status: { not: 'CANCELLED' } } },
       });
     });
   });
