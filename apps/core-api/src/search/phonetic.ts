@@ -54,13 +54,13 @@ const FIXED_CODES: Record<string, string> = {
 };
 
 /** Codes that depend on the neighbouring letters: P, D/T, C and X. */
-const CONTEXT_CODES: Record<string, (prev: string, next: string) => string> = {
-  p: (_prev, next) => (next === 'h' ? '3' : '1'),
-  d: (_prev, next) => (isOneOf(next, 'csz') ? '8' : '2'),
-  t: (_prev, next) => (isOneOf(next, 'csz') ? '8' : '2'),
-  c: codeOfC,
-  x: (prev) => (isOneOf(prev, 'ckq') ? '8' : '48'),
-};
+const CONTEXT_CODES = new Map<string, (prev: string, next: string) => string>([
+  ['p', (_prev, next) => (next === 'h' ? '3' : '1')],
+  ['d', (_prev, next) => (isOneOf(next, 'csz') ? '8' : '2')],
+  ['t', (_prev, next) => (isOneOf(next, 'csz') ? '8' : '2')],
+  ['c', codeOfC],
+  ['x', (prev) => (isOneOf(prev, 'ckq') ? '8' : '48')],
+]);
 
 function isOneOf(letter: string, set: string): boolean {
   return letter !== '' && set.includes(letter);
@@ -73,16 +73,15 @@ function codeOfC(prev: string, next: string): string {
 }
 
 function codeOfLetter(letter: string, prev: string, next: string): string {
-  return CONTEXT_CODES[letter]?.(prev, next) ?? FIXED_CODES[letter] ?? '';
+  return CONTEXT_CODES.get(letter)?.(prev, next) ?? FIXED_CODES[letter] ?? '';
 }
 
 /** Kölner Phonetik code of one word (letters only after folding), `''` when it has no letters. */
 export function colognePhonetic(word: string): string {
   const letters = foldSearchText(word).replace(/[^a-z]/g, '');
-  let raw = '';
-  for (let i = 0; i < letters.length; i++) {
-    raw += codeOfLetter(letters[i], letters[i - 1] ?? '', letters[i + 1] ?? '');
-  }
+  const raw = Array.from(letters, (letter, i) =>
+    codeOfLetter(letter, letters[i - 1] ?? '', letters[i + 1] ?? ''),
+  ).join('');
   const collapsed = raw.replace(/(.)\1+/g, '$1');
   return collapsed.slice(0, 1) + collapsed.slice(1).replace(/0/g, '');
 }
