@@ -7,7 +7,7 @@ import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
-  queuedPhotos: [] as Array<{ clientUploadId: string }>,
+  queuedPhotos: [] as Array<{ clientUploadId: string; status?: string; nextRetryAt?: number | null }>,
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetch }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -107,6 +107,15 @@ describe('check-in signature and later changes (AUT-3905)', () => {
     await signOnReview()
     await leaveReview()
     mocks.queuedPhotos = [{ clientUploadId: 'photo-1' }]
+    await reopenReview()
+    expect(screen.getByTestId('check-in-signature-error')).toBeInTheDocument()
+  })
+
+  it('asks for a new signature when a photo is missing from the record after its upload gave up', async () => {
+    mocks.queuedPhotos = [{ clientUploadId: 'photo-1', status: 'uploading', nextRetryAt: null }]
+    await signOnReview()
+    await leaveReview()
+    mocks.queuedPhotos = [{ clientUploadId: 'photo-1', status: 'failed', nextRetryAt: null }]
     await reopenReview()
     expect(screen.getByTestId('check-in-signature-error')).toBeInTheDocument()
   })

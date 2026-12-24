@@ -74,6 +74,15 @@ describe('buildBankExportCsv', () => {
     expect(exportedAsManual(csv, 'pay-3')).toBe(false);
   });
 
+  it('finds a manual line that a legacy filing line follows', () => {
+    const csv = buildBankExportCsv('b', [
+      { ...allocation, entryType: 'MANUAL', allocationId: 'pay-2' },
+      { ...allocation, entryType: 'LEGACY', allocationId: 'filing-1' },
+    ]);
+
+    expect(exportedAsManual(csv, 'pay-2')).toBe(true);
+  });
+
   it('neutralizes formulas and quotes delimiters in free text', () => {
     const csv = buildBankExportCsv('b', [
       { ...allocation, bankReference: '=SUM(A1);x', invoiceNumber: 'a"b' },

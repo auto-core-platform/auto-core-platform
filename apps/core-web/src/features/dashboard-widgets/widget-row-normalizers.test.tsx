@@ -75,6 +75,34 @@ describe('pickerl-due widget rows (AUT-2336)', () => {
   })
 })
 
+describe('company without a contact person in the widgets (AUT-2994)', () => {
+  const company = { type: 'COMPANY', company_name: 'Taxi Muster KG', first_name: '', last_name: '' }
+
+  it.each([
+    ['workshop-orders', 'customer.last_name', { customer: company }],
+    ['invoices', 'customer.last_name', { customer: company }],
+    ['sales-orders', 'customer.last_name', { customer: company }],
+    ['gewaehrleistung-due', 'customer.last_name', { customer: company, vehicle: { make: 'VW', model: 'Golf' } }],
+    ['customers', 'last_name', company],
+    ['customers', 'last_name', { ...company, first_name: 'Eva' }],
+  ])('%s rows carry the company name in %s', (sourceKey, field, apiRow) => {
+    const [row] = normalizeWidgetRows(sourceKey, [apiRow])
+    expect(getValueByPath(row, field)).toBe('Taxi Muster KG')
+  })
+
+  it.each([
+    ['a private customer', { type: 'PRIVATE', company_name: null, first_name: 'Demo', last_name: 'Kunde' }],
+    ['the contact person of a company', { ...company, first_name: 'Eva', last_name: 'Kunde' }],
+  ])('keeps the stored last name of %s, so saved filters still match', (_label, customer) => {
+    const [row] = normalizeWidgetRows('invoices', [{ customer }])
+    expect(getValueByPath(row, 'customer.last_name')).toBe('Kunde')
+  })
+
+  it('leaves a row without a customer as it is', () => {
+    expect(normalizeWidgetRows('sales-orders', [{ id: 'a', customer: null }])).toEqual([{ id: 'a', customer: null, customer_name: '' }])
+  })
+})
+
 describe('stringifyValue never renders objects as JSON (AUT-2336)', () => {
   it.each([
     [{ id: 'x', tenant_id: 'y' }],

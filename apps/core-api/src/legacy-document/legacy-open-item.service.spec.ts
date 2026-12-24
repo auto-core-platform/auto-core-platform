@@ -384,6 +384,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
           overdue_amount: '0.00',
         },
       ],
+      closed: false,
       items: [
         {
           customer_id: null,
@@ -463,6 +464,7 @@ describe('LegacyOpenItemService.list', () => {
           groupBy: () => Promise.resolve([]),
         },
         legalEntity: { findMany: () => Promise.resolve([]) },
+        migrationRun: { count: () => Promise.resolve(0) },
         customer: {
           findMany: () =>
             Promise.resolve([{ id: 'c1', company_name: 'Taxi Pölzl KG' }]),

@@ -379,10 +379,10 @@ function LegacyOpenItemsSums({ data, selected, isEmpty }: { data: SumData; selec
   return isEmpty ? null : <LegacyOpenItemsTotals totals={data.totals} />
 }
 
-/** Nothing imported yet (no balance date at all), or nothing left after the filters. */
-function LegacyOpenItemsEmpty({ asOf, sums }: { asOf: string | null | undefined; sums: ReactNode }) {
+/** Nothing imported yet (no balance date and nothing closed), or nothing left to show. */
+function LegacyOpenItemsEmpty({ neverImported, sums }: { neverImported: boolean; sums: ReactNode }) {
   const { t } = useTranslation('finance')
-  if (asOf === null) return <LegacyOpenItemsNoImport />
+  if (neverImported) return <LegacyOpenItemsNoImport />
   return (
     <>
       {sums}
@@ -394,7 +394,7 @@ function LegacyOpenItemsEmpty({ asOf, sums }: { asOf: string | null | undefined;
 type SumData = Pick<LegacyOpenItemList, 'totals' | 'legal_entities'>
 
 type ListStateProps = {
-  data: (PageInfo & SumData & Pick<LegacyOpenItemList, 'as_of'>) | undefined
+  data: (PageInfo & SumData & Pick<LegacyOpenItemList, 'as_of' | 'closed'>) | undefined
   selectedLegalEntity: string
   isPending: boolean
   isError: boolean
@@ -430,7 +430,7 @@ function LegacyOpenItemsState({
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
   const sums = data ? <LegacyOpenItemsSums data={data} selected={selectedLegalEntity} isEmpty={isEmpty} /> : null
-  if (!data || isEmpty) return <LegacyOpenItemsEmpty asOf={data?.as_of} sums={sums} />
+  if (!data || isEmpty) return <LegacyOpenItemsEmpty neverImported={data?.as_of === null && !data.closed} sums={sums} />
   return (
     <>
       {sums}

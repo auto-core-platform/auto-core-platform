@@ -21,6 +21,7 @@ import {
   useLegacyOpenItemFilter,
   useLegacyOpenItemScope,
 } from '@/components/finance/legacy-open-items-controls'
+import { CloseLegacyStock } from '@/components/finance/legacy-open-items-close'
 import { LegacyOpenItemsStand } from '@/components/finance/legacy-open-items-stand'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
@@ -65,7 +66,12 @@ export default function LegacyOpenItemsPage() {
         className='mb-0'
         title={t('legacyOpenItems.title')}
         description={asOf ? <LegacyOpenItemsStand asOf={asOf} /> : t('legacyOpenItems.readOnly')}
-        actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(active.data?.items.length)} access={access} />}
+        actions={
+          <div className='flex flex-wrap justify-end gap-2'>
+            <CloseLegacyStock access={access} />
+            <ExportCsvButton filter={state.filter} hasItems={Boolean(active.data?.items.length)} access={access} />
+          </div>
+        }
       />
       <LegacyOpenItemFilters state={state} legalEntities={legalEntities} selectedName={selected.data?.options[0]?.customer_name} />
       <LegacyOpenItemAging list={active} active={state.bucket} onChange={state.setBucket} />

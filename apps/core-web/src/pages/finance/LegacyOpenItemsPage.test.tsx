@@ -98,17 +98,18 @@ function optionsResponse(url: string) {
   return new Response(JSON.stringify({ options, has_more: false }))
 }
 
-/** Answers the customer-options calls itself and every other call with `list`. */
+/** Answers the customer-options and closure calls itself and every other call with `list`. */
 function mockApi(list: (url: string) => Response | Promise<Response>) {
-  vi.mocked(fetchWithAuth).mockImplementation((url) =>
-    Promise.resolve(String(url).includes('/customer-options') ? optionsResponse(String(url)) : list(String(url))),
-  )
+  vi.mocked(fetchWithAuth).mockImplementation((url) => {
+    if (String(url).endsWith('/closure')) return Promise.resolve(new Response(JSON.stringify({ legal_entities: [] })))
+    return Promise.resolve(String(url).includes('/customer-options') ? optionsResponse(String(url)) : list(String(url)))
+  })
 }
 
 const json = (body: unknown) => () => new Response(JSON.stringify(body))
 
 const listCalls = () =>
-  vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url)).filter((url) => !url.includes('/customer-options'))
+  vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url)).filter((url) => !url.includes('/customer-options') && !url.endsWith('/closure'))
 
 const customersPage = (items = CUSTOMER_TOTALS) => ({
   as_of: '2026-11-01',
@@ -175,7 +176,7 @@ describe('LegacyOpenItemsPage', () => {
 
   it.each(['OWNER', 'ADMIN'] as const)('without a snapshot leads %s to the import wizard (AUT-2967)', async (role) => {
     session.role = role
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(noSnapshot())))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(noSnapshot())))
     renderPage()
     expect(await screen.findByRole('link', { name: deFinance.legacyOpenItems.importAction })).toHaveAttribute(
       'href',
@@ -186,14 +187,28 @@ describe('LegacyOpenItemsPage', () => {
 
   it('without a snapshot tells accounting to ask an admin (AUT-2967)', async () => {
     session.role = 'ACCOUNTING'
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(noSnapshot())))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(noSnapshot())))
     renderPage()
     expect(await screen.findByText(deFinance.legacyOpenItems.askAdmin)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: deFinance.legacyOpenItems.importAction })).not.toBeInTheDocument()
   })
 
+  it('shows the plain empty message after the stock was closed, without asking to import (AUT-2970)', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify({ ...noSnapshot(), closed: true })))
+    renderPage()
+    expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deFinance.legacyOpenItems.importAction })).not.toBeInTheDocument()
+  })
+
+  it('shows the plain empty message in the customer view after the stock was closed (AUT-2970)', async () => {
+    mockApi(json({ ...customersPage([]), as_of: null, closed: true }))
+    renderPage('/finance/legacy-open-items?tab=customers')
+    expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deFinance.legacyOpenItems.importAction })).not.toBeInTheDocument()
+  })
+
   it('keeps the plain empty message when a snapshot exists but the filter matches nothing (AUT-2967)', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ ...listPage(1, 0), items: [] })))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify({ ...listPage(1, 0), items: [] })))
     renderPage()
     expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: deFinance.legacyOpenItems.importAction })).not.toBeInTheDocument()
@@ -342,7 +357,7 @@ describe('LegacyOpenItemsPage', () => {
       { ...ITEM, legal_entity_id: LE1, legal_entity_name: 'Firma Eins' },
       { ...ITEM, id: 'oi-le2', doc_no: 'OLD-002', legal_entity_id: LE2, legal_entity_name: 'Firma Zwei' },
     ]
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(entityPage(items))))
+    mockApi(json(entityPage(items)))
     renderPage()
     const totals = await screen.findAllByTestId('legacy-open-items-entity-total')
     expect(totals[0]).toHaveTextContent(/Firma Eins: .*70,00.*überfällig: .*70,00.*Stand 18\. Dez\. 2026/)
@@ -360,7 +375,7 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('keeps the dates per legal entity when a filter leaves no items', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(entityPage([]))))
+    mockApi(json(entityPage([])))
     renderPage(`/finance/legacy-open-items?legalEntityId=${LE2}`)
     expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
     expect(screen.getByTestId('legacy-open-items-entity-total')).toHaveTextContent('Firma Zwei')
@@ -378,16 +393,14 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('drops an unknown legal entity id from the URL', async () => {
-    vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response(JSON.stringify(entityPage()))))
+    mockApi(json(entityPage()))
     renderPage(`/finance/legacy-open-items?legalEntityId=${C2}`)
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^$/))
   })
 
   it('stays as before with one legal entity: one date, one total, no column and no filter', async () => {
     const page = entityPage()
-    vi.mocked(fetchWithAuth).mockResolvedValue(
-      new Response(JSON.stringify({ ...page, legal_entities: page.legal_entities.slice(0, 1) })),
-    )
+    mockApi(json({ ...page, legal_entities: page.legal_entities.slice(0, 1) }))
     renderPage()
     expect(await screen.findByTestId('legacy-open-items-total')).toBeInTheDocument()
     expect(screen.getByTestId('legacy-open-items-stand')).toHaveTextContent(/Stand /)
@@ -423,7 +436,7 @@ describe('LegacyOpenItemsPage', () => {
     mockApi(json(listPage(1, 1)))
     renderPage()
     await screen.findAllByTestId('legacy-open-item-row')
-    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(fetchWithAuth).mock.calls.filter(([url]) => !String(url).endsWith('/closure'))).toHaveLength(1)
     await openCustomerFilter('eta')
     await waitFor(() =>
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items/customer-options?search=eta'),
@@ -603,7 +616,7 @@ describe('LegacyOpenItemsPage', () => {
       { asOf: '2026-12-18', age: 'vor 1 Tag', stale: 'false' },
       { asOf: '2026-12-19', age: 'heute', stale: 'false' },
     ])('shows "$age" for $asOf (warning: $stale) with the payments note', async ({ asOf, age, stale }) => {
-      vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ ...listPage(1, 1), as_of: asOf })))
+      vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify({ ...listPage(1, 1), as_of: asOf })))
       renderPage()
       const stand = await screen.findByTestId('legacy-open-items-stand')
       expect(stand).toHaveTextContent(age)
@@ -612,8 +625,7 @@ describe('LegacyOpenItemsPage', () => {
     })
 
     it('shows "view only" and no age without a snapshot', async () => {
-      vi.mocked(fetchWithAuth).mockResolvedValue(
-        new Response(JSON.stringify({ ...listPage(1, 0), as_of: null, items: [] })),
+      vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify({ ...listPage(1, 0), as_of: null, items: [] })),
       )
       renderPage()
       expect(await screen.findByText(deFinance.legacyOpenItems.noImport)).toBeInTheDocument()
@@ -624,7 +636,7 @@ describe('LegacyOpenItemsPage', () => {
 
   it('refuses a role without access', () => {
     session.role = 'SALES'
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1))))
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response(JSON.stringify(listPage(1))))
     renderPage()
     expect(screen.getByText(deFinance.legacyOpenItems.forbidden)).toBeInTheDocument()
   })
