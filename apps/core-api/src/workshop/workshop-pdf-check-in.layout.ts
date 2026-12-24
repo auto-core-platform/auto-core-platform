@@ -43,20 +43,14 @@ function checklistStatusLabel(
   return copy.checklistOpenLabel;
 }
 
-export function buildWorkshopCheckInSection(
+/** One block per damage marker, with its photos. */
+export function buildCheckInDamageMarkersHtml(
   snapshot: WorkshopCheckInEvidenceSnapshot,
   embedded: WorkshopCheckInPdfEmbeddedMedia,
   escape: EscapeHtml,
-  documentLocale: DisplayLanguage,
-  renderMode: PdfRenderMode = 'legacy',
+  copy: ReturnType<typeof getWorkshopCheckInPdfCopy>,
 ): string {
-  const copy = getWorkshopCheckInPdfCopy(documentLocale, renderMode);
-  const warningLights =
-    snapshot.warning_lights.length > 0
-      ? snapshot.warning_lights.join(', ')
-      : '—';
-
-  const markersHtml = snapshot.damage_markers
+  return snapshot.damage_markers
     .map((marker) => {
       const photos = marker.media_ids
         .map((id) => embedded.photoDataUrls[id])
@@ -72,11 +66,17 @@ export function buildWorkshopCheckInSection(
       `;
     })
     .join('');
+}
 
+/** Check-in photos that no damage marker shows. */
+export function buildCheckInUnattachedPhotosHtml(
+  snapshot: WorkshopCheckInEvidenceSnapshot,
+  embedded: WorkshopCheckInPdfEmbeddedMedia,
+): string {
   const markerPhotoIds = new Set(
     snapshot.damage_markers.flatMap((marker) => marker.media_ids),
   );
-  const unattachedPhotos = snapshot.media
+  return snapshot.media
     .filter(
       (item) =>
         item.purpose === WorkshopMediaPurpose.CHECK_IN &&
@@ -86,6 +86,28 @@ export function buildWorkshopCheckInSection(
     .filter(Boolean)
     .map((url) => `<img class="check-in-photo" src="${url}" alt="" />`)
     .join('');
+}
+
+export function buildWorkshopCheckInSection(
+  snapshot: WorkshopCheckInEvidenceSnapshot,
+  embedded: WorkshopCheckInPdfEmbeddedMedia,
+  escape: EscapeHtml,
+  documentLocale: DisplayLanguage,
+  renderMode: PdfRenderMode = 'legacy',
+): string {
+  const copy = getWorkshopCheckInPdfCopy(documentLocale, renderMode);
+  const warningLights =
+    snapshot.warning_lights.length > 0
+      ? snapshot.warning_lights.join(', ')
+      : '—';
+
+  const markersHtml = buildCheckInDamageMarkersHtml(
+    snapshot,
+    embedded,
+    escape,
+    copy,
+  );
+  const unattachedPhotos = buildCheckInUnattachedPhotosHtml(snapshot, embedded);
 
   const checklistHtml =
     snapshot.checklist && snapshot.checklist.length > 0

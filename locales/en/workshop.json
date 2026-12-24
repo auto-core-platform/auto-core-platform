@@ -1919,6 +1919,7 @@
     "colQty": "Qty",
     "colUnitPrice": "Unit price",
     "colDiscount": "Discount",
+    "rounding": "Rounding",
     "colNet": "Net",
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
@@ -2350,7 +2351,7 @@
     },
     "cost": {
       "title": "Cost",
-      "dailyRate": "Daily rate",
+      "dailyRate": "Daily rate incl. VAT",
       "noRate": "No daily rate",
       "days": "Days (actual / planned)",
       "daysValue": "{{actual}} / {{planned}}",
@@ -2358,9 +2359,9 @@
       "lateValue": "{{count}} day(s)",
       "fuel": "Fuel (out → in)",
       "fuelValue": "{{out}} % → {{in}} %",
-      "proposal": "Proposal",
+      "proposal": "Proposal incl. VAT",
       "bearer": "Cost bearer",
-      "amount": "Amount (€)",
+      "amount": "Amount (€) incl. VAT",
       "reason": "Reason",
       "noOrder": "No order linked: cost is not booked.",
       "orderInvoiced": "Order already invoiced: cost is not booked.",
@@ -2818,6 +2819,7 @@
       "net": "Net",
       "vat": "VAT",
       "vatRate": "VAT {{rate}} %",
+      "rounding": "Rounding",
       "gross": "Total"
     }
   },
@@ -3053,7 +3055,7 @@
     "address": "Address",
     "phone": "Phone",
     "termsSection": "Terms",
-    "dailyRate": "Daily rate",
+    "dailyRate": "Daily rate incl. VAT",
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
     "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
@@ -3210,6 +3212,22 @@
       "removeAction": "Remove photo",
       "removeOption": "Remove photo {{index}}",
       "unassigned": "Not linked to damage yet"
+    },
+    "protocol": {
+      "title": "Check-in record",
+      "print": "Print record",
+      "email": "Send by e-mail",
+      "printPalette": "Print check-in record",
+      "emailPalette": "E-mail check-in record",
+      "confirmTitle": "Send record?",
+      "confirmBody": "To {{email}}",
+      "confirm": "Send",
+      "cancel": "Cancel",
+      "sent": "Record sent to {{email}}",
+      "failed": "The record could not be loaded.",
+      "noCustomer": "The order has no customer.",
+      "noEmail": "The customer has no e-mail address.",
+      "unconfirmed": "Customer e-mail is not confirmed yet."
     },
     "complete": {
       "offline": "Offline: cannot complete check-in",
@@ -3818,7 +3836,11 @@
       "bankOpenLines": "Open bank lines",
       "dunningDue": "Reminders due",
       "purchaseBillsOpen": "Open vendor bills",
-      "gewaehrleistungDue": "Warranty ending soon"
+      "gewaehrleistungDue": "Warranty ending soon",
+      "partsShortages": "Missing parts",
+      "purchaseOrdersOverdue": "Overdue purchase orders",
+      "pickingToday": "To pick today",
+      "stockTransfersOpen": "Open transfers"
     }
   },
   "estimateQuote": {

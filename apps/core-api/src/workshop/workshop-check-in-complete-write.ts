@@ -8,6 +8,7 @@ import {
   buildWorkshopCheckInEvidenceSnapshot,
   hashWorkshopCheckInEvidenceSnapshot,
 } from './workshop-check-in-evidence-snapshot.js';
+import { loadCheckInProtocolFacts } from './workshop-check-in-protocol-facts.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 
 export type FrozenCheckInRow = Prisma.WorkshopCheckInGetPayload<object>;
@@ -55,6 +56,7 @@ export async function buildFrozenSnapshot(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     existing: FrozenCheckInRow;
     completedAt: Date;
     completedByUserId: string | null;
@@ -98,6 +100,12 @@ export async function buildFrozenSnapshot(
       })
     : [];
 
+  const protocol = await loadCheckInProtocolFacts(tx, {
+    tenantId,
+    siteId: params.siteId,
+    orderId: existing.workshop_order_id,
+  });
+
   const snapshot = buildWorkshopCheckInEvidenceSnapshot({
     row: { ...existing, ...requireCheckInVehicleValues(existing) },
     media,
@@ -111,6 +119,7 @@ export async function buildFrozenSnapshot(
     completedAt: params.completedAt,
     completedByUserId: params.completedByUserId,
     signature: params.signature,
+    protocol,
   });
   return {
     snapshot,

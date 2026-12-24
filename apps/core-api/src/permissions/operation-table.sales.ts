@@ -404,6 +404,24 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'PaymentJournalController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.summary': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'AccountingExportReadinessController.readiness': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,

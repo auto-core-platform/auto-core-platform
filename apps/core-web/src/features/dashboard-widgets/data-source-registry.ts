@@ -203,6 +203,22 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     },
   },
   {
+    key: 'parts-shortages',
+    // Listed before `purchase-orders`: the first matching prefix wins.
+    pathPrefix: '/purchase-orders/shortages',
+    buildApiUrl: () => '/api/parts-requisitions/shortages',
+  },
+  {
+    key: 'workshop-pick-list',
+    pathPrefix: '/workshop/pick-list',
+    // The list's day filter (Heute / Morgen) lives in its URL; without it the API returns every pickable order.
+    buildApiUrl: (_queryParams, searchParams) => {
+      const when = searchParams.get('when')
+      const day = when === 'today' || when === 'tomorrow' ? `&when=${when}` : ''
+      return `/api/workshop/pick-list?page=1&pageSize=${MAX_LIST_PAGE_SIZE}${day}`
+    },
+  },
+  {
     key: 'purchase-orders',
     pathPrefix: '/purchase-orders',
     // The status chips (OPEN, ALL, none) map to an API status; the API applies it, the client never matches it on the row.

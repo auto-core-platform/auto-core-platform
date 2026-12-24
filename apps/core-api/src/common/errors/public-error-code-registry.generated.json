@@ -759,6 +759,26 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_PROTOCOL_EMAIL_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_PDF_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_SIGNATURE_REQUIRED": {
       "public": true,
       "params": []
@@ -1762,6 +1782,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COLUMN_NOT_IMPORTED": {
+      "public": true,
+      "params": [
+        "columns"
+      ]
+    },
     "IMPORT_CONSENT_COLUMN_IGNORED": {
       "public": true,
       "params": []
@@ -1771,6 +1797,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_ANONYMIZED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_BLOCK_KEPT": {
       "public": true,
       "params": []
     },
@@ -2598,6 +2628,10 @@
       "params": []
     },
     "LABOR_PRICE_GROUP_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_TIME_UNLIKELY": {
       "public": false,
       "params": []
     },
@@ -3448,6 +3482,10 @@
       ]
     },
     "PART_REQUEST_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
     },

@@ -17,6 +17,7 @@ import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
+import { createPaymentJournalExportAction } from './payment-journal-actions'
 import { createRevenueExportAction } from './revenue-actions'
 import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -144,7 +145,7 @@ import {
   createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
-import {
+import { createEmailCheckInProtocolAction, createPrintCheckInProtocolAction,
   createAddCurrentListToDashboardAction,
   createAgentProposalDecisionActions,
   createCompleteCheckInAction,
@@ -388,6 +389,7 @@ describe('entity action registry helpers', () => {
       createLegacyOpenItemsCloseAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
       createRevenueExportAction(passthroughT as TFunction<'finance'>),
+      createPaymentJournalExportAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
       createFinancePeriodUnlockAction(passthroughT as TFunction<'settings'>),
       ...createAutosignPageActions(passthroughT as TFunction<'settings'>),
@@ -422,6 +424,8 @@ describe('entity action registry helpers', () => {
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
+      createPrintCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
+      createEmailCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),
       createVehiclePurchaseConfirmTaxAction(passthroughT as TFunction<'vehicleStock'>),
       createVehicleSaleMarginWaiverAction(passthroughT as TFunction<'vehicleStock'>),

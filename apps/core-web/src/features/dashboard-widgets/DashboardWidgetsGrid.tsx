@@ -56,6 +56,9 @@ type DashboardWidgetsGridProps = {
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 
+/** Day parameters the API resolves itself, in the time zone of the site. */
+const SITE_DAY_PARAM = /[?&](workshopDay=today|when=(today|tomorrow))(&|$)/
+
 /** Some lists filter by the viewer's active site ("to do" transfers). */
 function useActiveSiteId(): string | null {
   return useAuthSession().data?.activeSiteId ?? null
@@ -109,12 +112,12 @@ function useWidgetRows(widget: DashboardWidget) {
 }
 
 /**
- * AUT-2872: a `workshopDay=today` URL does not change at midnight, and the web does not know the time zone of the
- * site, so its rows are read again once a new quarter hour has begun.
+ * AUT-2872: a `workshopDay=today` or `when=today` URL does not change at midnight, and the web does not know the time
+ * zone of the site, so its rows are read again once a new quarter hour has begun.
  */
 function useSiteTodayRefresh(apiUrl: string | null | undefined, { dataUpdatedAt, refetch }: { dataUpdatedAt: number; refetch: (options: { cancelRefetch: boolean }) => unknown }) {
   const quarterHour = useQuarterHour()
-  const followsSiteDay = apiUrl?.includes('workshopDay=today') ?? false
+  const followsSiteDay = SITE_DAY_PARAM.test(apiUrl ?? '')
   useEffect(() => {
     // Widgets with the same URL share the read that is already running.
     if (followsSiteDay && dataUpdatedAt > 0 && quarterHourOf(dataUpdatedAt) < quarterHour) void refetch({ cancelRefetch: false })
@@ -397,9 +400,9 @@ function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
-  const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults } = useDashboardWidgets()
+  const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults, employeeRole } = useDashboardWidgets()
   const access = useAccess()
-  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget, defaultsOffered, offerDefaults })
+  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget, defaultsOffered, offerDefaults, employeeRole })
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))

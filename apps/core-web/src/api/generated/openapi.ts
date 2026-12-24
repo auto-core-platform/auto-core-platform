@@ -3059,6 +3059,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/payment-journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentJournalController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/payment-journal/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentJournalController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/payment-journal/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentJournalController_exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-exports/preview": {
         parameters: {
             query?: never;
@@ -5043,6 +5091,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopCheckInController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopCheckInProtocolController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/check-in/protocol/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopCheckInProtocolController_sendByEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16076,6 +16156,64 @@ export interface components {
             current: components["schemas"]["DashboardRevenuePeriodDto"];
             previous: components["schemas"]["DashboardRevenuePeriodDto"];
         };
+        /** @enum {string} */
+        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET";
+        PaymentJournalRowDto: {
+            /** @description Unique per row, also for reversal rows. */
+            id: string;
+            /** @enum {string} */
+            kind: "PAYMENT" | "REVERSAL";
+            /** @description Day of the chosen date basis. */
+            date: string;
+            /** Format: date-time */
+            recordedAt: string;
+            valueDate: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string | null;
+            customerName: string;
+            siteName: string | null;
+            method: components["schemas"]["PaymentMethod"];
+            /** @description Signed decimal, e.g. "-20.00". */
+            amount: string;
+            currency: string;
+            /** @description False for credit offsets, which are not money received. */
+            countsAsMoney: boolean;
+            /** @description The payment of this row was reversed later. */
+            reversed: boolean;
+            reference: string | null;
+            receiptNumber: string | null;
+            /** @description Who recorded the payment. */
+            userName: string | null;
+        };
+        ListPaymentJournalResponseDto: {
+            data: components["schemas"]["PaymentJournalRowDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        PaymentJournalTotalsDto: {
+            currency: string;
+            cash: string;
+            card: string;
+            bankTransfer: string;
+            payout: string;
+            /** @description Money received less payouts and reversals. */
+            total: string;
+            /** @description Credit offsets, not part of the total. */
+            offset: string;
+        };
+        PaymentJournalSiteDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PaymentJournalSummaryDto: {
+            from: string;
+            to: string;
+            entryCount: number;
+            totals: components["schemas"]["PaymentJournalTotalsDto"][];
+            /** @description Sites the caller may filter on. */
+            sites: components["schemas"]["PaymentJournalSiteDto"][];
+        };
         PreviewAccountingExportDto: {
             legalEntityId: string;
             /** @example 2026-01-01 */
@@ -16485,6 +16623,12 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
             invoiceNumber: string;
+            /** @description Customer of the invoice, or the vendor of an incoming bill. */
+            customerName: string;
+            /** @example 2026-12-05 */
+            invoiceDate: string;
+            /** @example 2026-12-19 */
+            dueDate: string;
             outstandingAmount: string;
             suggestedAmount: string;
             remainingInvoiceAmount: string;
@@ -16576,7 +16720,12 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
             invoiceNumber: string;
+            /** @description Customer of the invoice, or the vendor of an incoming bill. */
             customerName: string;
+            /** @example 2026-12-05 */
+            invoiceDate: string;
+            /** @example 2026-12-19 */
+            dueDate: string;
             outstandingAmount: string;
             suggestedAmount: string;
         };
@@ -19781,6 +19930,9 @@ export interface components {
             acknowledgement_locale: "de" | "en";
             acknowledged: boolean;
         };
+        WorkshopCheckInProtocolEmailResponseDto: {
+            sentTo: string;
+        };
         PreviewInspectionCatalogueDto: {
             /**
              * @description Allowlisted manifest reference (synthetic statutory subset)
@@ -19956,6 +20108,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active: boolean;
@@ -20037,6 +20190,7 @@ export interface components {
             id: string;
             displayName: string;
             siteId: string;
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
@@ -20100,6 +20254,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number;
             insuranceNote?: string;
             active?: boolean;
@@ -20108,6 +20263,7 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active?: boolean;
@@ -20163,10 +20319,12 @@ export interface components {
             damageNotesOut?: string;
         };
         LoanerReturnCostPreviewDto: {
+            /** @description Incl. VAT. */
             dailyRateCents: number | null;
             plannedDays: number;
             actualDays: number;
             lateDays: number;
+            /** @description Incl. VAT. */
             suggestedCents: number;
             fuelOut: number | null;
             workshopOrderId: string | null;
@@ -20186,7 +20344,7 @@ export interface components {
              * @enum {string}
              */
             costBearer?: "CUSTOMER" | "GOODWILL" | "WARRANTY";
-            /** @description Loaner cost in cents; defaults to the proposal (actual days x daily rate). */
+            /** @description Loaner cost in cents incl. VAT; defaults to the proposal (actual days x daily rate). */
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;
@@ -23286,11 +23444,11 @@ export interface components {
             /** @description More than 6 h worked and no break recorded */
             breakMissing: boolean;
             /**
-             * @description Booked vacation on this day (AUT-2685); only set by the day summary of a manager
+             * @description Booked absence of any type on this day; only set by the day summary of a manager
              * @enum {string|null}
              */
             leaveDayPart?: "FULL" | "MORNING" | "AFTERNOON" | null;
-            /** @description Vacation and worked time on the same day (AUT-2685) */
+            /** @description Absence of any type and worked time on the same day */
             leaveConflict?: boolean;
         };
         ClockResponseDto: {
@@ -26558,6 +26716,11 @@ export interface components {
             data: components["schemas"]["DashboardWidgetDto"][];
             /** @description True once the role templates were offered to this user in this tenant (on any device). */
             defaultsOffered: boolean;
+            /**
+             * @description Function of the active employee record linked to this user in this tenant; picks the role templates.
+             * @enum {string}
+             */
+            employeeRole?: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -33602,6 +33765,92 @@ export interface operations {
             };
         };
     };
+    PaymentJournalController_list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description Which date the period filters: day of recording (default) or value date. */
+                dateBasis?: "recorded" | "value";
+                /** @description First day, default today (Vienna). */
+                from?: string;
+                limit?: number;
+                method?: components["schemas"]["PaymentMethod"];
+                siteId?: string;
+                /** @description Last day (inclusive), default today (Vienna). */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPaymentJournalResponseDto"];
+                };
+            };
+        };
+    };
+    PaymentJournalController_summary: {
+        parameters: {
+            query?: {
+                /** @description Which date the period filters: day of recording (default) or value date. */
+                dateBasis?: "recorded" | "value";
+                /** @description First day, default today (Vienna). */
+                from?: string;
+                method?: components["schemas"]["PaymentMethod"];
+                siteId?: string;
+                /** @description Last day (inclusive), default today (Vienna). */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentJournalSummaryDto"];
+                };
+            };
+        };
+    };
+    PaymentJournalController_exportCsv: {
+        parameters: {
+            query?: {
+                /** @description Which date the period filters: day of recording (default) or value date. */
+                dateBasis?: "recorded" | "value";
+                /** @description First day, default today (Vienna). */
+                from?: string;
+                method?: components["schemas"]["PaymentMethod"];
+                siteId?: string;
+                /** @description Last day (inclusive), default today (Vienna). */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
     AccountingExportController_preview: {
         parameters: {
             query?: never;
@@ -37519,6 +37768,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopCheckInResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInProtocolController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    WorkshopCheckInProtocolController_sendByEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInProtocolEmailResponseDto"];
                 };
             };
         };

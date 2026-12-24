@@ -47,9 +47,12 @@ describe("dashboard realtime entity mapping", () => {
   it("maps backend entity types to dashboard source keys", () => {
     expect(getDashboardSourceKeysForEntityType("PURCHASE_ORDER")).toEqual([
       "purchase-orders",
+      "parts-shortages",
     ]);
     expect(getDashboardSourceKeysForEntityType("WORKSHOP_ORDER")).toEqual([
       "workshop-orders",
+      "parts-shortages",
+      "workshop-pick-list",
     ]);
     expect(getDashboardSourceKeysForEntityType("CATALOG_ITEM")).toEqual([
       "inventory",
@@ -178,6 +181,7 @@ describe("dashboard realtime entity mapping", () => {
   it("maps stock transfer events to transfer and inventory query keys", () => {
     expect(getDashboardSourceKeysForEntityType("STOCK_TRANSFER")).toEqual([
       "stock-transfers",
+      "parts-shortages",
     ]);
     expect(getDomainQueryKeysForEntityType("STOCK_TRANSFER")).toEqual([
       stockTransferKeys.all,

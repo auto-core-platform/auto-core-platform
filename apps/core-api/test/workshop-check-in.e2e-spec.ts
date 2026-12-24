@@ -1227,6 +1227,7 @@ describe('Workshop check-in (e2e)', () => {
     });
     const { snapshot } = await buildFrozenSnapshot(prisma, {
       tenantId,
+      siteId: first.site_id,
       existing,
       completedAt: new Date(),
       completedByUserId: null,

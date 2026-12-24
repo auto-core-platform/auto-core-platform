@@ -1,6 +1,7 @@
 import { WorkshopMediaPurpose, type Prisma } from '@prisma/client';
 import { hashCanonicalJson } from '../invoices/invoice-snapshot-hash.js';
-export const WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION = 3;
+import type { CheckInProtocolFacts } from './workshop-check-in-protocol-facts.js';
+export const WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION = 4;
 
 export type WorkshopCheckInEvidenceSnapshot = {
   schema_version: typeof WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION;
@@ -49,6 +50,8 @@ export type WorkshopCheckInEvidenceSnapshot = {
     passed: boolean | null;
     notes: string | null;
   }> | null;
+  /** Schema version 4; absent on check-ins completed before AUT-3907. */
+  protocol?: CheckInProtocolFacts;
 };
 
 type CheckInRowForEvidence = {
@@ -234,6 +237,7 @@ export function buildWorkshopCheckInEvidenceSnapshot(input: {
   completedAt: Date;
   completedByUserId: string | null;
   signature: CheckInSignatureEvidenceInput;
+  protocol?: CheckInProtocolFacts;
 }): WorkshopCheckInEvidenceSnapshot {
   return {
     schema_version: WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION,
@@ -253,6 +257,7 @@ export function buildWorkshopCheckInEvidenceSnapshot(input: {
     completed_by_user_id: input.completedByUserId,
     signature: normalizeCheckInSignatureForEvidence(input.signature),
     checklist: normalizeCheckInChecklistForEvidence(input.checklistItems),
+    ...(input.protocol ? { protocol: input.protocol } : {}),
   };
 }
 
