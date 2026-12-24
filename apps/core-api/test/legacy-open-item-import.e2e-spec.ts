@@ -1632,7 +1632,9 @@ describe('Legacy open item import (e2e)', () => {
       expect(after.map((doc) => doc.id).sort()).toEqual(
         before.map((doc) => doc.id).sort(),
       );
-      expect(after.every((doc) => doc.superseded_by_run_id !== null)).toBe(true);
+      expect(after.every((doc) => doc.superseded_by_run_id !== null)).toBe(
+        true,
+      );
       const audit = await suite.prisma.auditLog.findMany({
         where: {
           tenant_id: suite.tenant.tenantId,
@@ -1908,6 +1910,18 @@ describe('Legacy open item import (e2e)', () => {
           as_of: flag ? day(-1) : null,
         });
         expect(
+          (
+            await get(
+              `/overdue-flags?customerIds=${customerIds.C001}`,
+              sales,
+            ).expect(200)
+          ).body,
+        ).toEqual({
+          customers: flag
+            ? [{ customer_id: customerIds.C001, as_of: day(-1) }]
+            : [],
+        });
+        expect(
           (await get(`/customers/${customerIds.C001}/summary`).expect(200))
             .body,
         ).toMatchObject({
@@ -2023,6 +2037,38 @@ describe('Legacy open item import (e2e)', () => {
       });
       await get(flagsPath('not-a-uuid'), sales).expect(400);
       await get('/overdue-flags', sales).expect(400);
+    });
+
+    it('still includes a customer in legacy credit with an overdue ACP invoice, without a snapshot date', async () => {
+      await importSnapshot([
+        item({ original_amount: '15.00', remaining_amount: '15.00' }),
+        item({
+          external_id: 'OI006',
+          doc_type: 'CREDIT_MEMO',
+          doc_no: 'OLD-PAY',
+          due_date: '',
+          original_amount: '-500.00',
+          remaining_amount: '-500.00',
+        }),
+      ]);
+      await suite.prisma.invoice.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          customer_id: customerIds.C001,
+          status: 'ISSUED',
+          date: new Date(),
+          due_date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+          total_gross: 120,
+          total_net: 100,
+          total_tax: 20,
+        },
+      });
+      const sales = await tokenForRole('SALES');
+      expect(
+        (await get(flagsPath(customerIds.C001), sales).expect(200)).body,
+      ).toEqual({
+        customers: [{ customer_id: customerIds.C001, as_of: null }],
+      });
     });
 
     it('includes a customer whose only overdue item is an ACP invoice', async () => {

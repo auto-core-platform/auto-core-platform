@@ -429,20 +429,46 @@ export class LegacyOpenItemService {
     return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
-  /** Overdue legacy items only count while the customer still owes money on balance (AUT-2980). */
-  private async owesOverdueLegacy(
-    overdueItems: Prisma.LegacyDocumentWhereInput,
-    allItems: Prisma.LegacyDocumentWhereInput,
-  ): Promise<boolean> {
-    const overdueCount = await this.prisma.legacyDocument.count({
-      where: overdueItems,
+  /**
+   * The customers among `customerIds` whose overdue legacy items count, with the snapshot date: only
+   * while they still owe money on balance (AUT-2980). The one rule for both overdue flag endpoints.
+   */
+  private async overdueLegacyAsOf(
+    tenantId: string,
+    customerIds: string[],
+    today: string,
+  ): Promise<Map<string | null, string | null>> {
+    const overdue = await this.prisma.legacyDocument.findMany({
+      where: {
+        ...this.currentWhere(
+          tenantId,
+          { overdue: true, includeSettled: true },
+          today,
+        ),
+        customer_id: { in: customerIds },
+      },
+      select: { customer_id: true, payload_json: true },
+      distinct: ['customer_id'],
     });
-    if (overdueCount === 0) return false;
-    const sum = await this.prisma.legacyDocument.aggregate({
-      where: allItems,
+    if (overdue.length === 0) return new Map();
+    const sums = await this.prisma.legacyDocument.groupBy({
+      by: ['customer_id'],
+      where: {
+        ...this.currentWhere(tenantId, { includeSettled: true }, today),
+        customer_id: { in: overdue.map((item) => item.customer_id!) },
+      },
       _sum: { remaining_amount: true },
     });
-    return new Prisma.Decimal(sum._sum.remaining_amount ?? 0).gt(0);
+    const owing = new Set(
+      sums
+        .filter((group) => group._sum.remaining_amount?.gt(0))
+        .map((group) => group.customer_id),
+    );
+    return new Map(
+      overdue
+        .filter((item) => owing.has(item.customer_id))
+        .map((item) => [item.customer_id, balanceAsOf(item)]),
+    );
   }
 
   /**
@@ -452,49 +478,22 @@ export class LegacyOpenItemService {
    * invoices are live).
    */
   async customerOverdueFlag(customerId: string) {
-    const { tenantId, today, where } = await this.scope({
-      customerId,
-      overdue: true,
-      includeSettled: true,
-    });
-    const hasLegacy = await this.owesOverdueLegacy(
-      where,
-      this.currentWhere(tenantId, { customerId, includeSettled: true }, today),
-    );
-    const hasOverdue =
-      hasLegacy ||
-      (
-        await customerIdsWithOverdueInvoice(
-          this.prisma,
-          tenantId,
-          [customerId],
-          today,
-        )
-      ).length > 0;
+    const { customers } = await this.customerOverdueFlags([customerId]);
     return {
       customer_id: customerId,
-      has_overdue: hasOverdue,
-      as_of: hasLegacy ? await this.snapshotAsOf(where) : null,
+      has_overdue: customers.length > 0,
+      as_of: customers[0]?.as_of ?? null,
     };
   }
 
   /** The batched form of the flag for hit lists: those of the asked customers with anything overdue. */
   async customerOverdueFlags(customerIds: string[]) {
-    const { tenantId, today, where } = await this.scope({
-      overdue: true,
-      includeSettled: true,
-    });
-    const [legacy, invoiced] = await Promise.all([
-      this.prisma.legacyDocument.findMany({
-        where: { ...where, customer_id: { in: customerIds } },
-        select: { customer_id: true, payload_json: true },
-        distinct: ['customer_id'],
-      }),
+    const tenantId = await this.tenantContext.getTenantId();
+    const today = viennaIsoDay(new Date());
+    const [asOf, invoiced] = await Promise.all([
+      this.overdueLegacyAsOf(tenantId, customerIds, today),
       customerIdsWithOverdueInvoice(this.prisma, tenantId, customerIds, today),
     ]);
-    const asOf = new Map(
-      legacy.map((item) => [item.customer_id, balanceAsOf(item)]),
-    );
     const invoicedIds = new Set(invoiced);
     return {
       customers: customerIds
