@@ -29,9 +29,9 @@ describe('accounting-export allocation rules', () => {
 
   it('uses DATEV rules for null and unknown profile codes', () => {
     expect(allocationRulesForProfile(null, {})).toBe(DATEV_ALLOCATION_RULES);
-    expect(allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {})).toBe(
-      DATEV_ALLOCATION_RULES,
-    );
+    expect(
+      allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {}),
+    ).toBe(DATEV_ALLOCATION_RULES);
   });
 
   it('accepts the configured standard RZL rates', () => {
@@ -49,9 +49,7 @@ describe('accounting-export allocation rules', () => {
 
     expect(issue).toEqual({
       code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-      message: expect.stringContaining(
-        'Zero-rate VAT has no approved RZL Steuercode',
-      ),
+      message: expect.stringContaining('Zero-rate VAT has no approved RZL Steuercode'),
     });
   });
 
@@ -65,9 +63,7 @@ describe('accounting-export allocation rules', () => {
   });
 
   it('reports an unconfigured Steuercode as an incomplete mapping', () => {
-    const issue = buildRzlAllocationRules({ vat20: '20' }).taxRateIssue(
-      '13.00',
-    );
+    const issue = buildRzlAllocationRules({ vat20: '20' }).taxRateIssue('13.00');
 
     expect(issue).toEqual({
       code: 'ACCOUNTING_MAPPING_INCOMPLETE',

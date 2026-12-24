@@ -69,9 +69,9 @@ describe('accounting-export-serializer.registry', () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(UnprocessableEntityException);
-    expect(
-      (thrown as UnprocessableEntityException).getResponse(),
-    ).toMatchObject({ code: 'EXPORT_PROFILE_DISABLED' });
+    expect((thrown as UnprocessableEntityException).getResponse()).toMatchObject(
+      { code: 'EXPORT_PROFILE_DISABLED' },
+    );
   });
 
   it('serializes RZL runs once the release flag is on', () => {

@@ -7,13 +7,13 @@ import {
 
 describe('exportProfileCountryMismatch', () => {
   it('flags a DATEV profile on an AT legal entity', () => {
-    expect(exportProfileCountryMismatch(DEFAULT_DE_PROFILE_CODE, 'AT')).toEqual(
-      {
-        code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
-        message:
-          'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
-      },
-    );
+    expect(
+      exportProfileCountryMismatch(DEFAULT_DE_PROFILE_CODE, 'AT'),
+    ).toEqual({
+      code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
+      message:
+        'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
+    });
   });
 
   it('flags an RZL profile on a DE legal entity', () => {

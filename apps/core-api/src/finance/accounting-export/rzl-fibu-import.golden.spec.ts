@@ -449,10 +449,7 @@ describe('rzl-fibu-import golden files', () => {
         '5800',
       );
 
-      const result = serializeGolden([
-        ...rzlGoldenRate20Rows,
-        ...adjustmentRows,
-      ]);
+      const result = serializeGolden([...rzlGoldenRate20Rows, ...adjustmentRows]);
       const dataLines = result.csvText.trimEnd().split('\r\n').slice(2);
       expect(dataLines).toHaveLength(committedDataLines.length + 1);
       expect(dataLines.slice(0, committedDataLines.length)).toEqual(
