@@ -3795,6 +3795,9 @@
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",
       "invoicesOpen": "Offene Rechnungen",
+      "purchaseBillsDue": "Diese Woche zu zahlen",
+      "bankOpenLines": "Offene Bankzeilen",
+      "dunningDue": "Mahnungen fällig",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
       "gewaehrleistungDue": "Gewährleistung endet bald"
     }

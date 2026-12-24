@@ -8988,6 +8988,27 @@
         ]
       }
     },
+    "/api/finance/dunning/due-summary": {
+      "get": {
+        "operationId": "DunningProposalController_dueSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningDueSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -37949,6 +37970,9 @@
           "bankReconciliationEnabled": {
             "type": "boolean"
           },
+          "dunningEnabled": {
+            "type": "boolean"
+          },
           "tyreQrScanEnabled": {
             "type": "boolean"
           },
@@ -50786,6 +50810,28 @@
           "legalEntityId",
           "notices",
           "paymentTermMissing"
+        ]
+      },
+      "DunningDueSummaryDto": {
+        "type": "object",
+        "properties": {
+          "noticeCount": {
+            "type": "number",
+            "description": "Notices (letters) due today."
+          },
+          "invoiceCount": {
+            "type": "number",
+            "description": "Invoices on those notices."
+          },
+          "outstandingTotal": {
+            "type": "string",
+            "description": "Decimal string, EUR."
+          }
+        },
+        "required": [
+          "noticeCount",
+          "invoiceCount",
+          "outstandingTotal"
         ]
       },
       "ReceivableBucket": {

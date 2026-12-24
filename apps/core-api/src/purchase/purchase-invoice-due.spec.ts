@@ -11,6 +11,7 @@ describe('summarizePurchaseInvoices (AUT-1531)', () => {
   ) => ({
     total_amount: total,
     due_date: day(due),
+    skonto_deadline: null as Date | null,
     payments: payments.map((p) => ({
       amount: p.amount,
       discount_amount: p.discount_amount ?? '0',
@@ -73,6 +74,19 @@ describe('summarizePurchaseInvoices (AUT-1531)', () => {
     expect(result.skonto).toEqual({ count: 2, amount: '480.00' });
     // Due 2027 throughout, so "pay this week" holds only the two Skonto bills (AUT-2768).
     expect(result.pay_week).toEqual(result.skonto);
+  });
+
+  it('WHEN bills are overdue, due soon or lose Skonto soon THEN pay_week counts each once', () => {
+    const result = summarizePurchaseInvoices(
+      [
+        row('10.00', '2026-12-01'),
+        { ...row('20.00', '2026-12-21'), skonto_deadline: day('2026-12-15') },
+        { ...row('40.00', '2027-01-30'), skonto_deadline: day('2026-12-16') },
+        row('80.00', '2027-01-30'),
+      ],
+      now,
+    );
+    expect(result.pay_week).toEqual({ count: 3, amount: '70.00' });
   });
 
   it('WHEN the UTC day already rolled over but Vienna is still the day before THEN today is the Vienna day', () => {

@@ -343,6 +343,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningProposalController.dueSummary': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'DunningProposalController.proposal': op(
     'finance.dunning.run',
     ADMINS,

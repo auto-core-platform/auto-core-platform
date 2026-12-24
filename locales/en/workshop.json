@@ -3795,6 +3795,9 @@
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",
       "invoicesOpen": "Open invoices",
+      "purchaseBillsDue": "Due this week",
+      "bankOpenLines": "Open bank lines",
+      "dunningDue": "Reminders due",
       "purchaseBillsOpen": "Open vendor bills",
       "gewaehrleistungDue": "Warranty ending soon"
     }
