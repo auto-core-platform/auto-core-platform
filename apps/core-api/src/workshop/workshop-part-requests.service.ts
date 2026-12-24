@@ -167,6 +167,8 @@ export class WorkshopPartRequestsService {
       if (!line) {
         throw new NotFoundException(`Part request ${lineItemId} was not found`);
       }
+      // Lock first: an invoice issued in between must not be missed (AUT-4050).
+      await lockRequisitionTask(tx, tenantId, line.workshop_task_id);
       await assertLinesNotBilled(tx, tenantId, [line.id]);
       // Free-text lines of the service advisor have no execution status (null).
       if (
@@ -186,7 +188,6 @@ export class WorkshopPartRequestsService {
           'The workshop order no longer takes parts.',
         );
       }
-      await lockRequisitionTask(tx, tenantId, line.workshop_task_id);
       const catalogItem = await tx.catalogItem.findFirst({
         where: { id: dto.catalogItemId, tenant_id: tenantId },
         select: { id: true, sku: true, name: true, retail_price: true },
