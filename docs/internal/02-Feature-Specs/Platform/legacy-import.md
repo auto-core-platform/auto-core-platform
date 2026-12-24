@@ -79,7 +79,8 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 
 ### Labor operations (`LABOR_OPERATION`)
 
-- Template columns (German headers): Arbeitswert-Nr, AW-Code, Beschreibung, AW, Stundensatz, optional internal cost, category name, and optional vehicle fitment (make, model, year from/to, engine code).
+- Template columns (German headers): Arbeitswert-Nr, AW-Code, Beschreibung, Vorgabezeit (Std.), Stundensatz, optional internal cost, category name, and optional vehicle fitment (make, model, year from/to, engine code).
+- "Vorgabezeit (Std.)" holds decimal hours; the import converts them to AW with the minutes per AW of the make (`make`, else the existing operation, else the fitment make "Marke"), else the tenant value (AUT-4338).
 - Unknown category names import with `category_id = null` and a dry-run warning.
 - Duplicate **code** within the file is an error; duplicate **code** in the tenant follows `update_existing` (update vs skip) like other entity types.
 - Apply writes `LaborOperation` rows and optional `LaborFitment` rows; external IDs map through `external_id_mappings`.

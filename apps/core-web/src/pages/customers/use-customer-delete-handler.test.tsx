@@ -63,7 +63,7 @@ describe('useCustomerDeleteHandler', () => {
     access.permissions.add('customer.erase')
     mockDelete(() =>
       Promise.reject(
-        Object.assign(new Error('Customer cannot be deleted because it has linked orders or invoices.'), {
+        Object.assign(new Error('Customer cannot be deleted because it has linked orders, invoices or tyre sets.'), {
           data: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES', message: 'Customer cannot be deleted.' },
         }),
       ),
@@ -73,7 +73,7 @@ describe('useCustomerDeleteHandler', () => {
     await act(() => result.current('cust-1'))
 
     expect(toast.error).toHaveBeenCalledWith(
-      'Dieser Kunde hat verknüpfte Aufträge oder Rechnungen und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung (Kundenakte, „Datenschutz“).',
+      'Dieser Kunde hat verknüpfte Aufträge, Rechnungen oder Reifensätze und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung (Kundenakte, „Datenschutz“).',
     )
   })
 
@@ -85,7 +85,7 @@ describe('useCustomerDeleteHandler', () => {
 
     await act(() => result.current('cust-1'))
 
-    expect(toast.error).toHaveBeenCalledWith('Verknüpfte Aufträge oder Rechnungen. Bitte Administrator fragen.')
+    expect(toast.error).toHaveBeenCalledWith('Verknüpfte Aufträge, Rechnungen oder Reifensätze. Bitte Administrator fragen.')
   })
 
   it('shows the generic delete failure when the error carries no stable code', async () => {

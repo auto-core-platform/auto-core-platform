@@ -47,7 +47,15 @@ function leftOutCsvHref(documents: LeftOutDocument[], t: TFunction<'settings'>):
 }
 
 /** One reason with its count, the filtered readiness list and the documents with their amounts. */
-function LeftOutGroup({ documents, scope }: { documents: LeftOutDocument[]; scope?: AccountingExportScope }) {
+function LeftOutGroup({
+  documents,
+  scope,
+  onShowInReadiness,
+}: {
+  documents: LeftOutDocument[]
+  scope?: AccountingExportScope
+  onShowInReadiness?: () => void
+}) {
   const { t } = useTranslation('settings')
   const { reason, label } = useExportReason(documents[0].code)
   return (
@@ -72,6 +80,7 @@ function LeftOutGroup({ documents, scope }: { documents: LeftOutDocument[]; scop
       {scope && reason ? (
         <Link
           to={buildAccountingExportReadinessLink(scope, reason)}
+          onClick={onShowInReadiness}
           className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2"
         >
           {t('accountingExport.leftOut.showInReadiness')}
@@ -86,11 +95,14 @@ export function LeftOutList({
   documents,
   filename,
   scope,
+  onShowInReadiness,
 }: {
   documents: LeftOutDocument[]
   filename: string
   /** Set in the preview: each reason then links to the readiness list. */
   scope?: AccountingExportScope
+  /** Lets a dialog close itself when a readiness link is used. */
+  onShowInReadiness?: () => void
 }) {
   const { t } = useTranslation('settings')
   if (documents.length === 0) return null
@@ -98,7 +110,7 @@ export function LeftOutList({
     <div className="space-y-2">
       <ul className="space-y-2" data-testid="accounting-export-left-out-list">
         {groupByCode(documents).map(([code, group]) => (
-          <LeftOutGroup key={code} documents={group} scope={scope} />
+          <LeftOutGroup key={code} documents={group} scope={scope} onShowInReadiness={onShowInReadiness} />
         ))}
       </ul>
       <a
@@ -120,12 +132,14 @@ export function LeftOutNotice({
   documents,
   filename,
   scope,
+  onShowInReadiness,
 }: {
   count: number
   gross: string
   documents: LeftOutDocument[]
   filename: string
   scope: AccountingExportScope
+  onShowInReadiness?: () => void
 }) {
   const { t } = useTranslation('settings')
   if (count === 0) return null
@@ -138,7 +152,7 @@ export function LeftOutNotice({
       <p className="text-sm font-medium">
         {t('accountingExport.leftOut.summary', { count, amount: formatCurrency(gross) })}
       </p>
-      <LeftOutList documents={documents} filename={filename} scope={scope} />
+      <LeftOutList documents={documents} filename={filename} scope={scope} onShowInReadiness={onShowInReadiness} />
     </div>
   )
 }

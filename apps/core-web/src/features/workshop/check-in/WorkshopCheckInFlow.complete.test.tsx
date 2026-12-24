@@ -195,6 +195,8 @@ it('blames nobody when only the answer to the own signature upload was lost', as
   await complete()
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.complete.changedUnknown))
   expect(toast.error).not.toHaveBeenCalledWith(text.complete.changed)
+  await needsNewSignature()
+  expect(server.completions).toEqual([])
 
   await sign()
   await complete()

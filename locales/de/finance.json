@@ -7,7 +7,7 @@
     "backToBills": "Zurück zu Eingangsrechnungen",
     "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
-    "openSettings": "Einstellungen öffnen",
+    "exportProfile": "Exportprofil",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Zahlung erfassen",
@@ -23,7 +23,7 @@
     "send": "Per E-Mail senden",
     "cancelOrder": "Bestellung stornieren",
     "cancelRest": "Rest stornieren",
-    "openExportSettings": "Zu den Exporteinstellungen"
+    "createExport": "Export erstellen"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -243,6 +243,12 @@
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
+    "createReason": {
+      "period": "Abgeschlossenen Zeitraum wählen.",
+      "profile": "Exportprofil vervollständigen.",
+      "noDocuments": "Keine exportierbaren Belege."
+    },
+    "runPeriod": "{{from}} bis {{to}}",
     "exportStatus": {
       "column": "Export",
       "label": "Exportstatus",
@@ -1318,6 +1324,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "fällig {{date}}",
+      "overdueSince": "überfällig seit {{date}}",
+      "openInNewTab": "{{number}} in neuem Tab öffnen"
+    },
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
     "uploadFormatHint": "Kontoauszug als XML-Datei – im Online-Banking unter „Kontoauszug exportieren“",
@@ -1697,6 +1708,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "legalEntityFilter": "Rechtsträger",
+    "allLegalEntities": "Alle Rechtsträger",
+    "entityTotal": "{{name}}: {{amount}} offen · davon überfällig: {{overdue}}",
+    "asOfNoteEntities": "Zahlungen nach dem jeweiligen Stand sind nicht enthalten.",
     "search": "Suchen",
     "searchPlaceholder": "Beleg oder Kunde suchen",
     "customerSearchPlaceholder": "Kunde suchen…",
@@ -1711,6 +1726,7 @@
     "forbidden": "Kein Zugriff auf offene Posten.",
     "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
+      "legalEntity": "Rechtsträger",
       "customer": "Kunde",
       "docType": "Art",
       "docNo": "Beleg",
