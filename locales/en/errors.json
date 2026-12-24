@@ -1249,6 +1249,7 @@
     "VEHICLE_SALE_CUSTOMER_BLOCKED": "The customer is blocked. No vehicle invoice can be issued.",
     "VEHICLE_SALE_DRAFT_CHANGED": "The sale was changed. Check the values and confirm again.",
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.",
+    "VEHICLE_SALE_ON_LOAN": "The car is on loan to {{customerName}} (return {{returnDate}}). Take it back before selling.",
     "VEHICLE_SALE_PRICE_INVALID": "Sale price must be a number.",
     "VEHICLE_SALE_PRICE_REQUIRED": "Sale price is missing.",
     "VEHICLE_SALE_PURCHASE_PRICE_MISSING": "No purchase price is recorded for this vehicle, so it cannot be invoiced.",

@@ -5340,6 +5340,13 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_ON_LOAN": {
+      "public": true,
+      "params": [
+        "customerName",
+        "returnDate"
+      ]
+    },
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
       "params": []
