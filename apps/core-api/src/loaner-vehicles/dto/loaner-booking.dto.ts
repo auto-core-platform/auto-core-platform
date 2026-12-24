@@ -174,7 +174,7 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
     minimum: 0,
     maximum: MAX_LOANER_FEE_CENTS,
     description:
-      'Loaner cost in cents; defaults to the proposal (actual days x daily rate).',
+      'Loaner cost in cents incl. VAT; defaults to the proposal (actual days x daily rate).',
   })
   @IsOptional()
   @IsInt()
@@ -227,7 +227,7 @@ export class CorrectLoanerReturnDto extends LoanerDamageListInputDto {
 }
 
 export class LoanerReturnCostPreviewDto {
-  @ApiProperty({ type: Number, nullable: true })
+  @ApiProperty({ type: Number, nullable: true, description: 'Incl. VAT.' })
   dailyRateCents!: number | null;
 
   @ApiProperty()
@@ -239,7 +239,7 @@ export class LoanerReturnCostPreviewDto {
   @ApiProperty()
   lateDays!: number;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Incl. VAT.' })
   suggestedCents!: number;
 
   @ApiProperty({ type: Number, nullable: true })
@@ -371,7 +371,11 @@ export class LoanerBookingVehicleSummaryDto {
   @ApiProperty()
   siteId!: string;
 
-  @ApiPropertyOptional({ type: Number, nullable: true })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Incl. VAT.',
+  })
   dailyRateCents?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })

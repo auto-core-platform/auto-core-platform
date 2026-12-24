@@ -20042,6 +20042,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active: boolean;
@@ -20123,6 +20124,7 @@ export interface components {
             id: string;
             displayName: string;
             siteId: string;
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
@@ -20186,6 +20188,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number;
             insuranceNote?: string;
             active?: boolean;
@@ -20194,6 +20197,7 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active?: boolean;
@@ -20249,10 +20253,12 @@ export interface components {
             damageNotesOut?: string;
         };
         LoanerReturnCostPreviewDto: {
+            /** @description Incl. VAT. */
             dailyRateCents: number | null;
             plannedDays: number;
             actualDays: number;
             lateDays: number;
+            /** @description Incl. VAT. */
             suggestedCents: number;
             fuelOut: number | null;
             workshopOrderId: string | null;
@@ -20272,7 +20278,7 @@ export interface components {
              * @enum {string}
              */
             costBearer?: "CUSTOMER" | "GOODWILL" | "WARRANTY";
-            /** @description Loaner cost in cents; defaults to the proposal (actual days x daily rate). */
+            /** @description Loaner cost in cents incl. VAT; defaults to the proposal (actual days x daily rate). */
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;

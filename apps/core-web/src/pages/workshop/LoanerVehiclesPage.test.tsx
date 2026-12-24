@@ -1075,7 +1075,7 @@ describe('LoanerVehiclesPage', () => {
     const breakdown = screen.getByTestId('loaner-cost-breakdown')
     expect(breakdown).toHaveTextContent('3 / 2')
     expect(breakdown).toHaveTextContent('80 % → 25 %')
-    expect(screen.getByLabelText('Betrag (€)')).toHaveValue('117,00')
+    expect(screen.getByLabelText('Betrag (€) inkl. USt')).toHaveValue('117,00')
     expect(screen.queryByLabelText('Grund')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
@@ -1101,7 +1101,7 @@ describe('LoanerVehiclesPage', () => {
 
   it('WHEN the return amount is 1.250 THEN 1.250,00 EUR is sent, and a malformed amount is flagged at the field', async () => {
     openReturnDialog()
-    const amount = screen.getByLabelText('Betrag (€)')
+    const amount = screen.getByLabelText('Betrag (€) inkl. USt')
     fireEvent.change(amount, { target: { value: '1.2.50' } })
     expect(screen.getByRole('alert', { name: '' })).toHaveTextContent('Ungültiger Kostenbetrag')
     expect(amount).toHaveAttribute('aria-invalid', 'true')
@@ -1115,7 +1115,7 @@ describe('LoanerVehiclesPage', () => {
 
   it('WHEN the return amount is cleared and saved THEN an error is shown and nothing is sent', () => {
     openReturnDialog()
-    fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Betrag (€) inkl. USt'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
     expect(toast.error).toHaveBeenCalledWith('Ungültiger Kostenbetrag')
     expect(returnMutate).not.toHaveBeenCalled()
@@ -1127,7 +1127,7 @@ describe('LoanerVehiclesPage', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
     renderPage()
-    const input = screen.getByLabelText('Tagessatz')
+    const input = screen.getByLabelText('Tagessatz inkl. USt')
     fireEvent.change(input, { target: { value: '12,3,4' } })
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     expect(await screen.findByText('Ungültiger Tagessatz')).toHaveAttribute('id', 'loaner-daily-rate-error')
@@ -1170,7 +1170,7 @@ describe('LoanerVehiclesPage', () => {
     const { toast } = await import('sonner')
     openReturnDialog()
 
-    fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Betrag (€) inkl. USt'), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
     expect(toast.error).toHaveBeenCalledWith('Grund für abweichende Kosten angeben')
     expect(returnMutate).not.toHaveBeenCalled()
@@ -1222,7 +1222,7 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
 
     expect(screen.getAllByText(/39,00/).length).toBeGreaterThan(0)
-    const input = screen.getByLabelText('Tagessatz')
+    const input = screen.getByLabelText('Tagessatz inkl. USt')
     expect(input).toHaveValue('39,00')
     fireEvent.change(input, { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
@@ -1239,7 +1239,7 @@ describe('LoanerVehiclesPage', () => {
     } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
     renderPage()
 
-    expect(screen.queryByLabelText('Tagessatz')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Tagessatz inkl. USt')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Buchung' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ersatzfahrzeug' })).not.toBeInTheDocument()
