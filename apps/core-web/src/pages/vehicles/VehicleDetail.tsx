@@ -25,6 +25,7 @@ import { TransferTyreSetsPrompt } from '@/features/tyre-storage/TransferTyreSets
 import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleInfoCard } from './VehicleInfoCard'
+import { VehicleFilePhotos } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
@@ -117,6 +118,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         <VehiclePartiesSection vehicleId={vehicle.id} vehicleCustomer={vehicle.customer ?? null} />
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
       </div>
+
+      <VehicleFilePhotos vehicle={vehicle} />
 
       <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
 

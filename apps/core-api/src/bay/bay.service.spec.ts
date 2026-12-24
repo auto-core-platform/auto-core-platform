@@ -68,7 +68,7 @@ describe('BayService', () => {
 
     expect(mockPrisma.bay.findMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', site_id: 'site-1', is_active: true },
-      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       skip: 0,
       take: 25,
     });

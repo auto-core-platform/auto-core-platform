@@ -34,8 +34,9 @@ async function mockVendor(page: Page, state: { iban: string | null; bic: string 
     if (route.request().method() === 'PUT') {
       const body = route.request().postDataJSON() as { iban?: string; bic?: string }
       puts.push(body)
-      state.iban = body.iban ? body.iban.replace(/\s+/g, '').toUpperCase() : null
-      state.bic = body.bic ? body.bic.toUpperCase() : null
+      // Only changed fields are sent (AUT-3701).
+      if ('iban' in body) state.iban = body.iban ? body.iban.replace(/\s+/g, '').toUpperCase() : null
+      if ('bic' in body) state.bic = body.bic ? body.bic.toUpperCase() : null
       history.unshift({
         field: 'iban',
         oldValue: null,
@@ -113,4 +114,65 @@ test.describe('Vendor bank details (AUT-1828)', () => {
     await expect(page.getByTestId('vendor-bank-history')).toContainText('AT00************0000 → AT61************3201')
     await testInfo.attach('vendor-bank-existing-history-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
+})
+
+/** Screenshot of the payment card (form and history), centred so the fixed bars and toasts stay off it. */
+async function shootPaymentCard(page: Page) {
+  const card = page.getByTestId('vendor-bank-form').locator('xpath=..')
+  await card.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  return card.screenshot()
+}
+
+test.describe('Vendor bank confirmation and right (AUT-3702)', () => {
+  const NEW_IBAN = 'DE89 3704 0044 0532 0130 00'
+  const stored = () => ({ iban: IBAN_COMPACT, bic: 'BKAUATWW' })
+
+  for (const width of [375, 1280]) {
+    test(`${width}px DE: a new IBAN is saved only with the phone confirmation, which the history shows`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 1600 })
+      const errors = trackFlowErrors(page)
+      const vendorFailures = trackVendorFailures(page)
+      const history: BankHistory = []
+      const puts = await mockVendor(page, stored(), history)
+      await open(page)
+
+      await page.getByLabel(bank.iban, { exact: true }).fill(NEW_IBAN)
+      const save = page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save })
+      await expect(save).toBeDisabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveText(bank.confirmMissing)
+      await testInfo.attach(`vendor-bank-confirmation-required-de-${width}`, { body: await shootPaymentCard(page), contentType: 'image/png' })
+
+      await page.getByLabel(`${bank.confirmName} *`).fill('Frau Huber')
+      await page.getByLabel(`${bank.confirmDate} *`).fill('15.01.2020')
+      if (width < 600) await expectCardUsableOnPhone(page)
+      history.push({
+        field: 'iban',
+        oldValue: IBAN_MASKED,
+        newValue: 'DE89**************3000',
+        actorEmail: 'buchhaltung@example.test',
+        occurredAt: '2026-03-02T09:30:00.000Z',
+        confirmation: { contactName: 'Frau Huber', confirmedOn: '2020-01-15' },
+      })
+      await save.click()
+      await expect.poll(() => puts.length).toBe(1)
+      expect(puts[0]).toMatchObject({ bankConfirmation: { contactName: 'Frau Huber', confirmedOn: '2020-01-15' } })
+      await expect(page.getByTestId('vendor-bank-history')).toContainText('Frau Huber')
+      await testInfo.attach(`vendor-bank-confirmation-history-de-${width}`, { body: await shootPaymentCard(page), contentType: 'image/png' })
+      expect(errors.consoleErrors).toEqual([])
+      expect(errors.failedResponses).toEqual([])
+      expect(vendorFailures).toEqual([])
+    })
+
+    test(`${width}px DE: Verkauf sees the bank details masked and cannot change them`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 1600 })
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+      await mockVendor(page, { iban: IBAN_MASKED, bic: 'BKAU****' }, [])
+      await open(page)
+
+      await expect(page.getByLabel(bank.iban, { exact: true })).toHaveAttribute('readonly', '')
+      await expect(page.getByText(bank.readOnlyHint)).toBeVisible()
+      await expect(page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save })).toHaveCount(0)
+      await testInfo.attach(`vendor-bank-readonly-sales-de-${width}`, { body: await shootPaymentCard(page), contentType: 'image/png' })
+    })
+  }
 })

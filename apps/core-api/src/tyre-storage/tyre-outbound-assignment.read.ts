@@ -13,6 +13,7 @@ import {
   OUTBOUND_PICKABLE_ORDER_STATUSES,
 } from './tyre-outbound-assignment.rules.js';
 import { localMidnightUtc } from './tyre-prepare-list.read.js';
+import { loadCheckOutOrders } from './tyre-set-check-out.read.js';
 
 type Reader = Pick<PrismaService, 'tyreSetOutboundAssignment' | 'tyreSetEvent'>;
 type Scope = { tenantId: string; siteId: string };
@@ -95,27 +96,6 @@ export async function loadCompetitors(
   return bySet;
 }
 
-/**
- * Order of the set's newest status-changing event, only when that event is a CHECK_OUT (null: otherwise, or booked
- * without an order). A later CHECK_IN or DISPOSED therefore never counts as fulfilled.
- */
-async function lastCheckOutOrderId(
-  prisma: Reader,
-  scope: Scope,
-  tyreSetId: string,
-): Promise<string | null> {
-  const event = await prisma.tyreSetEvent.findFirst({
-    where: {
-      tenant_id: scope.tenantId,
-      tyre_set_id: tyreSetId,
-      event_type: { notIn: ['INSPECTED', 'OWNER_CHANGED'] },
-    },
-    orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-    select: { event_type: true, workshop_order_id: true },
-  });
-  return event?.event_type === 'CHECK_OUT' ? event.workshop_order_id : null;
-}
-
 /** State of the (single) open assignment of one order; `NONE` when it has none. */
 export async function loadOutboundAssignmentState(
   prisma: Reader,
@@ -150,8 +130,11 @@ export async function loadOutboundAssignmentState(
     competingOrders: competitors.length,
     checkedOutForThisOrder:
       row.tyre_set.status !== 'IN_STORAGE' &&
-      (await lastCheckOutOrderId(prisma, scope, row.tyre_set_id)) ===
-        workshopOrderId,
+      (
+        await loadCheckOutOrders(prisma, scope.tenantId, {
+          tyre_set_id: row.tyre_set_id,
+        })
+      ).get(row.tyre_set_id) === workshopOrderId,
   });
   return {
     workshopOrderId,

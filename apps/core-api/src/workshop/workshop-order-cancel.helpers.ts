@@ -15,6 +15,10 @@ import type {
   CancelWorkshopOrderPreviewItemDto,
   CancelWorkshopOrderPreviewResponseDto,
 } from './dto/cancel-workshop-order.dto.js';
+import {
+  findSentEstimateVersionIds,
+  withdrawOpenEstimatesInTx,
+} from './workshop-estimate-order-closed.js';
 import { appendWorkshopOrderCancelledDomainEvent } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { releaseActiveOrderReservations } from './workshop-intake-retarget.helpers.js';
@@ -238,6 +242,12 @@ export async function executeCancelWorkshopOrder(
     ]),
   );
 
+  const sentEstimateVersionIds = await findSentEstimateVersionIds(
+    services.prisma,
+    tenantId,
+    id,
+  );
+
   let mail: OnlineBookingEmailResult | null = null;
   const cancelled = await services.prisma.$transaction(async (tx) => {
     const updated = await tx.workshopOrder.updateMany({
@@ -259,6 +269,22 @@ export async function executeCancelWorkshopOrder(
     }
     await assertNothingStarted(tx, tenantId, id);
     await releaseNoticesForCancelledOrder(tx, tenantId, id);
+    // Counted before the release below resets the staged quantities.
+    const stagedCount = await tx.partsReservation.count({
+      where: {
+        tenant_id: tenantId,
+        quantity_staged: { gt: 0 },
+        workshop_task_line_item: {
+          workshop_task: { workshop_order_id: id },
+        },
+      },
+    });
+    await withdrawOpenEstimatesInTx(tx, {
+      tenantId,
+      orderId: id,
+      sentBefore: sentEstimateVersionIds,
+      signatures: services.estimateSignatures,
+    });
     // A cancelled order cannot edit its lines any more, so its reserved parts go back to stock here.
     await releaseActiveOrderReservations({
       tx,
@@ -270,7 +296,8 @@ export async function executeCancelWorkshopOrder(
       defaultLocations: services.defaultLocations,
       partsRequisitionService: services.partsRequisitionService,
     });
-    if (existing.staging_location_id) {
+    // A filled box keeps its tote until the parts desk confirms it went back to stock (AUT-4079).
+    if (existing.staging_location_id && stagedCount === 0) {
       await tx.workshopOrder.updateMany({
         where: { id, tenant_id: tenantId, site_id: persistedSiteId },
         data: { staging_location_id: null },

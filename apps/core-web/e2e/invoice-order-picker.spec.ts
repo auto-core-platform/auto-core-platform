@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { AutoCorePage } from './pom/AutoCorePage'

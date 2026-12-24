@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { parseQuantityText, QuantitySubmit, quantityInputProps, useQuantityReason } from './quantity-field'
 import { ReceiveRetailHint, useReceiveRetailAdjust } from './ReceiveRetailHint'
+import { useReturnBooking } from './use-return-booking'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
@@ -30,6 +31,8 @@ type ReceiveInventoryStockDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   defaultQuantity?: string
+  /** Books a customer return for this credit note instead of a free receipt. */
+  creditNoteId?: string
 }
 
 // Mirrors the API limits of ReceiveInventoryStockDto.unitCost.
@@ -48,12 +51,14 @@ function buildReceiveRequest(
   quantity: number,
   unitCost: number | undefined,
   reference: string,
+  creditNoteId: string | undefined,
 ) {
+  const origin = creditNoteId ? { creditNoteId } : reference ? { reference } : {}
   return {
     locationId,
     quantity,
     ...(unitCost === undefined ? {} : { unitCost }),
-    ...(reference ? { reference } : {}),
+    ...origin,
   }
 }
 
@@ -66,7 +71,8 @@ function ReceiveValueSummary({
   averageCost: number | null
   valueSource: string | undefined
   enteredCost: number | undefined
-  quantity: number
+  /** Null while the typed quantity cannot be parsed. */
+  quantity: number | null
 }) {
   const { t } = useTranslation('inventory')
   const used = enteredCost ?? averageCost
@@ -83,7 +89,7 @@ function ReceiveValueSummary({
         </span>
         <span className="font-medium tabular-nums">{used !== null ? formatCurrency(used) : '–'}</span>
       </div>
-      {used !== null && quantity > 0 ? (
+      {used !== null && quantity !== null && quantity > 0 ? (
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-muted-foreground">{t('dialogs.receiveStock.valueTotal')}</span>
           <span className="font-semibold tabular-nums">{formatCurrency(used * quantity)}</span>
@@ -97,10 +103,13 @@ function ReceiveCostFields({
   unitCostText,
   onUnitCostChange,
   averageCost,
+  creditNumber,
 }: {
   unitCostText: string
   onUnitCostChange: (value: string) => void
   averageCost: number | null
+  /** Set for a customer return: the reference is the credit note and cannot be edited. */
+  creditNumber: string | undefined
 }) {
   const { t } = useTranslation('inventory')
   const placeholder =
@@ -124,8 +133,11 @@ function ReceiveCostFields({
       <div className="grid gap-2">
         <Label htmlFor="receive-reference">{t('dialogs.receiveStock.reference')}</Label>
         <Input
+          key={creditNumber ?? 'free'}
           id="receive-reference"
           name="reference"
+          defaultValue={creditNumber}
+          readOnly={creditNumber !== undefined}
           maxLength={100}
           placeholder={t('dialogs.receiveStock.referencePlaceholder')}
           className="max-sm:min-h-11"
@@ -156,8 +168,13 @@ function useReceiveSubmit({
   onDone,
   onQuantityError,
   afterReceive,
+  creditNoteId,
+  onBookingSettled,
 }: {
   itemId: string
+  creditNoteId: string | undefined
+  /** Runs after every booking attempt, booked or refused. */
+  onBookingSettled: () => Promise<void>
   locationId: string
   /** Parsed quantity; null while the field is invalid (the button is disabled then). */
   quantity: number | null
@@ -184,7 +201,7 @@ function useReceiveSubmit({
     const reference = String(formData.get('reference') ?? '').trim()
     onQuantityError(null)
     try {
-      await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference))
+      await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference, creditNoteId))
       toast.success(t('dialogs.receiveStock.success'))
       await runAfterReceive(afterReceive, {
         applied: t('retailSuggestion.receiveApplied'),
@@ -195,10 +212,25 @@ function useReceiveSubmit({
       const message = getErrorMessage(error, t('dialogs.receiveStock.failed'))
       if (getErrorCode(error) === 'STOCK_QUANTITY_NOT_WHOLE') onQuantityError(message)
       else toast.error(message)
+    } finally {
+      if (creditNoteId) void onBookingSettled()
     }
   }
 
   return { submit, isPending: receiveMutation.isPending }
+}
+
+/** A double click must not send the receipt twice: the button turns busy only after the next render. */
+function useSingleSubmit(open: boolean, submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>) {
+  const busy = React.useRef(false)
+  return (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!open || busy.current) return
+    busy.current = true
+    void submit(event).finally(() => {
+      busy.current = false
+    })
+  }
 }
 
 type DefaultLocations = Parameters<typeof isDefaultBin>[0]
@@ -228,6 +260,41 @@ function ReceiveBinField({
       />
       {isDefaultBin(defaultLocations, locationId) ? (
         <p className="text-xs text-muted-foreground">{t('dialogs.receiveStock.defaultBin')}</p>
+      ) : null}
+    </div>
+  )
+}
+
+function ReceiveQuantityField({
+  value,
+  onChange,
+  reason,
+  error,
+}: {
+  value: string
+  onChange: (value: string) => void
+  reason: string | null
+  /** Refusal from the server, shown at the field. */
+  error: string | null
+}) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="receive-quantity" className={REQUIRED_LABEL_CLASS}>
+        {t('dialogs.receiveStock.quantity')}
+      </Label>
+      <Input
+        id="receive-quantity"
+        name="quantity"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        {...quantityInputProps({ text: value, reason, reasonId: 'receive-submit-reason' })}
+        {...(error ? { 'aria-invalid': true, 'aria-describedby': 'receive-quantity-error' } : {})}
+      />
+      {error ? (
+        <p id="receive-quantity-error" role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
       ) : null}
     </div>
   )
@@ -273,6 +340,7 @@ export function ReceiveInventoryStockDialog({
   open,
   onOpenChange,
   defaultQuantity,
+  creditNoteId,
 }: ReceiveInventoryStockDialogProps) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -285,26 +353,32 @@ export function ReceiveInventoryStockDialog({
     if (!open) setQuantityError(null)
   }, [open])
   const { locationId, parsedUnitCost, averageCost, valuation } = form
-  const retail = useReceiveRetailAdjust(itemId, open, typeof parsedUnitCost === 'number' ? parsedUnitCost : null)
+  const enteredCost = typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined
+  const retail = useReceiveRetailAdjust(itemId, open, enteredCost ?? null)
 
   const quantity = parseQuantityText(form.quantityText)
   const quantityReason = useQuantityReason()(form.quantityText, { unit: form.unit, rule: 'positive' })
+  const customerReturn = useReturnBooking({ creditNoteId, itemId, open, quantity, quantityReason })
+  const { submitReason } = customerReturn
   const handleSubmit = useReceiveSubmit({
     itemId,
+    creditNoteId,
+    onBookingSettled: customerReturn.refresh,
     locationId,
-    quantity: quantityReason ? null : quantity,
+    quantity: submitReason ? null : quantity,
     parsedUnitCost,
     onDone: () => onOpenChange(false),
     onQuantityError: setQuantityError,
     afterReceive: retail.afterReceive,
   })
+  const submitOnce = useSingleSubmit(open, handleSubmit.submit)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={handleSubmit.submit} noValidate>
+        <form onSubmit={submitOnce} noValidate>
           <DialogHeader>
-            <DialogTitle>{t('dialogs.receiveStock.title')}</DialogTitle>
+            <DialogTitle>{t(creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title')}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <ReceiveBinField
@@ -313,31 +387,20 @@ export function ReceiveInventoryStockDialog({
               locations={form.locations}
               defaultLocations={form.defaultLocations}
             />
-            <div className="grid gap-2">
-              <Label htmlFor="receive-quantity" className={REQUIRED_LABEL_CLASS}>
-                {t('dialogs.receiveStock.quantity')}
-              </Label>
-              <Input
-                id="receive-quantity"
-                name="quantity"
-                value={form.quantityText}
-                onChange={(event) => {
-                  form.setQuantityText(event.target.value)
-                  setQuantityError(null)
-                }}
-                {...quantityInputProps({ text: form.quantityText, reason: quantityReason, reasonId: 'receive-submit-reason' })}
-                {...(quantityError ? { 'aria-invalid': true, 'aria-describedby': 'receive-quantity-error' } : {})}
-              />
-              {quantityError ? (
-                <p id="receive-quantity-error" role="alert" className="text-xs text-destructive">
-                  {quantityError}
-                </p>
-              ) : null}
-            </div>
+            <ReceiveQuantityField
+              value={form.quantityText}
+              onChange={(value) => {
+                form.setQuantityText(value)
+                setQuantityError(null)
+              }}
+              reason={customerReturn.inputReason}
+              error={quantityError}
+            />
             <ReceiveCostFields
               unitCostText={form.unitCostText}
               onUnitCostChange={form.setUnitCostText}
               averageCost={averageCost}
+              creditNumber={customerReturn.creditNumber}
             />
             {retail.offer ? (
               <ReceiveRetailHint offer={retail.offer} checked={retail.adjust} onCheckedChange={retail.setAdjust} />
@@ -346,8 +409,8 @@ export function ReceiveInventoryStockDialog({
               <ReceiveValueSummary
                 averageCost={averageCost}
                 valueSource={valuation?.valueSource}
-                enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined}
-                quantity={quantity ?? 0}
+                enteredCost={enteredCost}
+                quantity={quantity}
               />
             ) : null}
             <div className="flex items-center gap-1 text-sm">
@@ -363,7 +426,7 @@ export function ReceiveInventoryStockDialog({
             <QuantitySubmit
               id="receive-submit-reason"
               pending={handleSubmit.isPending}
-              reason={quantityReason}
+              reason={submitReason}
               label={t('dialogs.receiveStock.submit')}
               className="max-sm:min-h-11"
             />

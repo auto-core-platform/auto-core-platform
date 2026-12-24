@@ -34,10 +34,14 @@ import { invoiceKeys } from "@/api/sales";
 import {
   getDashboardSourceKeysForEntityType,
   getDomainQueryKeysForEntityType,
+  getMappedDashboardSourceKeys,
   getQueryKeysToInvalidateForEntity,
   getQueryKeysToInvalidateForEntityType,
   isEntityUpdatedPayload,
 } from "@/features/realtime/dashboard-entity-map";
+import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
+import { dashboardWidgetSourcesByKey } from "@/features/dashboard-widgets/sources";
+import type { RealtimeEntityType } from "@/features/realtime/types";
 
 describe("dashboard realtime entity mapping", () => {
   it("maps backend entity types to dashboard source keys", () => {
@@ -54,12 +58,14 @@ describe("dashboard realtime entity mapping", () => {
       "vehicles",
       "vehicle-stock",
       "pickerl-due",
+      "gewaehrleistung-due",
     ]);
     expect(getDashboardSourceKeysForEntityType("VEHICLE_PURCHASE")).toEqual([
       "vehicle-stock",
     ]);
     expect(getDashboardSourceKeysForEntityType("VEHICLE_SALE")).toEqual([
       "vehicle-stock",
+      "gewaehrleistung-due",
     ]);
   });
 
@@ -152,8 +158,8 @@ describe("dashboard realtime entity mapping", () => {
     );
   });
 
-  it("maps ESTIMATE events to the estimate, communication and follow-up queries only (AUT-2530)", () => {
-    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual([]);
+  it("maps ESTIMATE events to the estimate, communication and follow-up queries and the estimates widget (AUT-2530, AUT-2865)", () => {
+    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual(["estimates"]);
     expect(getDomainQueryKeysForEntityType("ESTIMATE")).toEqual([
       workshopEstimateKeys.all,
       workshopCommunicationKeys.all,
@@ -325,4 +331,35 @@ describe("open items and bank reconciliation follow finance events (AUT-2663)", 
       expect(keys).toContainEqual(bankReconciliationKeys.all);
     },
   );
+});
+
+describe("dashboard widget sources follow realtime events (AUT-2870)", () => {
+  function reloadsRows(type: RealtimeEntityType, sourceKey: string) {
+    const client = new QueryClient();
+    const rows = dashboardWidgetKeys.rows(sourceKey, `/api/${sourceKey}`);
+    client.setQueryData(rows, []);
+    for (const queryKey of getQueryKeysToInvalidateForEntity({ type })) {
+      void client.invalidateQueries({ queryKey });
+    }
+    return client.getQueryState(rows)?.isInvalidated;
+  }
+
+  it.each([
+    ["VEHICLE_SALE", "gewaehrleistung-due"],
+    ["VEHICLE", "gewaehrleistung-due"],
+    ["CREDIT_NOTE", "invoices"],
+  ] as const)("%s reloads the loaded %s widget rows", (type, sourceKey) => {
+    expect(reloadsRows(type, sourceKey)).toBe(true);
+  });
+
+  it("leaves the invoice widget rows alone for an unrelated event", () => {
+    expect(reloadsRows("VENDOR", "invoices")).toBe(false);
+  });
+
+  it("has at least one event for every source in sources.ts", () => {
+    const mapped = getMappedDashboardSourceKeys();
+    expect(
+      Object.keys(dashboardWidgetSourcesByKey).filter((key) => !mapped.has(key)),
+    ).toEqual([]);
+  });
 });

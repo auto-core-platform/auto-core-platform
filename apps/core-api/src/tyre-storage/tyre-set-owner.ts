@@ -2,22 +2,10 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { customerLabel } from '../search/providers/search-format.js';
 import type { Prisma, TyreSet } from '@prisma/client';
 
 /** AUT-4161: who a set belongs to versus who it is handled for. */
-
-type NamedCustomer = {
-  first_name?: string | null;
-  last_name?: string | null;
-  company_name?: string | null;
-};
-
-export function tyreOwnerName(customer: NamedCustomer | null | undefined) {
-  if (!customer) return '';
-  const person =
-    `${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim();
-  return person || customer.company_name || '';
-}
 
 /** The set's vehicle now has another holder than the set's customer. */
 export function hasOtherHolder(
@@ -141,7 +129,7 @@ export async function loadOwnerChangeNames(
       company_name: true,
     },
   });
-  const names = new Map(customers.map((c) => [c.id, tyreOwnerName(c)]));
+  const names = new Map(customers.map((c) => [c.id, customerLabel(c)]));
   return new Map(
     changes.map((event) => [
       event.id,

@@ -289,7 +289,8 @@
       "confirm": "Switch and open",
       "cancel": "Cancel",
       "failed": "Could not switch the site."
-    }
+    },
+    "planReason": "§57a inspection"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -453,6 +454,7 @@
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualVehicle": "Due every year: 1 year",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
+      "cappedAtTenthYear": "At most {{years}} years, then yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
     },
@@ -703,6 +705,7 @@
     "resubmission": "Resubmit {{date}}",
     "workOrder": "Order {{number}}",
     "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "appointmentMissing": "Appointment missing",
     "filterLabel": "Status",
     "filterAria": "Filter by status",
     "columns": {
@@ -711,7 +714,8 @@
     "stand": {
       "OPEN": "Open",
       "IN_PROGRESS": "In progress",
-      "DONE": "Done"
+      "DONE": "Done",
+      "BOOKED": "Appointment booked"
     },
     "filter": {
       "ACTIVE": "Open and in progress",

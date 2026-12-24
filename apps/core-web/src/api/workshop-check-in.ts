@@ -137,6 +137,9 @@ export type WorkshopCheckInMediaUploadResult = {
   httpStatus: number
 }
 
+/** One upload attempt, for a photo on a slow connection. Repeating is safe: the server knows the upload by its id. */
+const UPLOAD_TIMEOUT_MS = 180_000
+
 export async function uploadWorkshopCheckInMedia(
   orderId: string,
   input: {
@@ -157,6 +160,7 @@ export async function uploadWorkshopCheckInMedia(
     {
       method: 'POST',
       body: form,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
     },
   )
   if (!response.ok) {
@@ -208,8 +212,11 @@ export function useCreateWorkshopCheckIn() {
   return useMutation({
     mutationFn: (payload: { orderId: string; checkInId: string }) =>
       createWorkshopCheckInRecord(payload.orderId, payload.checkInId),
-    onSuccess: (data, payload) => {
-      queryClient.setQueryData(workshopCheckInKeys.record(payload.orderId), data)
+    onSuccess: async (data, payload) => {
+      const queryKey = workshopCheckInKeys.record(payload.orderId)
+      // A read sent before the create still answers "no check-in" and would replace the new record.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
     },
   })
 }
@@ -218,6 +225,8 @@ export function useUpdateWorkshopCheckInDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...workshopCheckInKeys.all, 'draft', 'update'],
+    // A paused mutation never settles and several would share one expected_revision (AUT-3901).
+    networkMode: 'always',
     mutationFn: (payload: {
       orderId: string
       body: UpdateWorkshopCheckInPayload
@@ -289,6 +298,8 @@ export function useUpdateWorkshopCheckInInspection() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: CHECK_IN_INSPECTION_SAVE_KEY,
+    // Like the draft: answers are queued by the caller, never paused here (AUT-3901).
+    networkMode: 'always',
     mutationFn: async (payload: {
       orderId: string
       expectedRevision: number
@@ -314,6 +325,7 @@ export function useUpdateWorkshopCheckInInspection() {
         queryFn: () => fetchWorkshopCheckInRecord(payload.orderId),
         // The PATCH bumped the revision; never serve the cached (stale) record.
         staleTime: 0,
+        networkMode: 'always',
       })
       return inspection
     },

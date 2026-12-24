@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
 import { filterFleetRows, sortFleetRows } from './loaner-fleet-search'
-import { Plus } from 'lucide-react'
+import { History, Plus } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
@@ -33,6 +33,10 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
+import { LoanerFleetOverview } from './LoanerFleetOverview'
+import { useLoanerFleetFinder } from './use-loaner-fleet-finder'
+import { withPeriodColumn } from './loaner-period-column'
+import type { LoanerPeriod } from './loaner-datetime'
 import { loanerFleetEmptyState } from './loaner-fleet-empty'
 
 export default function LoanerVehiclesPage() {
@@ -44,7 +48,7 @@ export default function LoanerVehiclesPage() {
   const { data: fleetData, isLoading: fleetLoading, isError: fleetError } = useLoanerFleet(fleetManagement.fleetOptions)
   const { data: overdueData } = useOverdueLoanerBookings()
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
-  const { data: bookingsData } = useLoanerBookings()
+  const { data: bookingsData, isError: bookingsFailed } = useLoanerBookings()
 
   const [addVehicleOpen, setAddVehicleOpen] = useState(false)
   const [bookingTarget, setBookingTarget] = useState<LoanerBookingFormTarget | null>(null)
@@ -68,7 +72,14 @@ export default function LoanerVehiclesPage() {
 
   const rows = useMemo(() => buildFleetRows(fleetData?.data ?? [], bookingsData?.data ?? [], t), [fleetData, bookingsData, t])
   const { search, sortField, sortDirection } = tableState.queryParams
-  const visibleRows = useMemo(() => sortFleetRows(filterFleetRows(rows, search), sortField, sortDirection), [rows, search, sortField, sortDirection])
+  // Search and sort belong to the list: the week view has no search box, so nothing may be hidden there.
+  const searchAndSort = useCallback(
+    (all: typeof rows) => sortFleetRows(filterFleetRows(all, search), sortField, sortDirection),
+    [search, sortField, sortDirection],
+  )
+  const finder = useLoanerFleetFinder(rows, fleetData?.data, bookingsData?.data, bookingsFailed, searchAndSort)
+  const bookVehicle = (vehicleId: string | null, range: LoanerPeriod | undefined = finder.bookingRange) =>
+    setBookingTarget({ kind: 'create', vehicleId, range })
 
   const columns: ColumnDef<FleetRow>[] = [
     {
@@ -151,12 +162,14 @@ export default function LoanerVehiclesPage() {
     updateVehicle: fleetManagement.updateVehicle,
     openVehicleDialog: fleetManagement.openVehicleDialog,
     openAddVehicle: () => setAddVehicleOpen(true),
-    openBooking: () => setBookingTarget({ kind: 'create', vehicleId: selectedVehicleId }),
+    openBooking: () => bookVehicle(selectedVehicleId),
     openEdit: (booking) => setBookingTarget({ kind: 'edit', booking }),
     openHandOver: openHandOverDialog,
     openReturn: openReturnDialog,
     openExtend: setExtendBooking,
   })
+
+  const tableColumns = withPeriodColumn(columns, { t, kinds: finder.kinds, buttonProps: fleetButtonProps, onBook: bookVehicle })
 
   return (
     <div className='space-y-6'>
@@ -171,33 +184,53 @@ export default function LoanerVehiclesPage() {
             ) : null}
           </div>
         </div>
-        <RegistryActionByIdButton
-          {...fleetButtonProps}
-          actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
-          variant='default'
-          icon={Plus}
-          label={t('loaner.addVehicle')}
-        />
+        <div className='flex flex-wrap gap-2'>
+          <RegistryActionByIdButton
+            {...fleetButtonProps}
+            actionId={ENTITY_ACTION_IDS.loanerVehicleWhoHad}
+            variant='outline'
+            className='min-h-11'
+            icon={History}
+            label={t('loaner.whoHad.title')}
+          />
+          <RegistryActionByIdButton
+            {...fleetButtonProps}
+            actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
+            variant='default'
+            icon={Plus}
+            label={t('loaner.addVehicle')}
+          />
+        </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={visibleRows}
-        isLoading={fleetLoading}
-        pageCount={1}
-        pageSizeOptions={[]}
-        searchPlaceholder={t('loaner.searchPlaceholder')}
-        emptyState={loanerFleetEmptyState(t, fleetError, fleetButtonProps)}
-        toolbarFilters={
-          <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
+      <LoanerFleetOverview
+        finder={finder}
+        fleet={fleetData?.data}
+        bookings={bookingsData?.data}
+        buttonProps={fleetButtonProps}
+        onBook={bookVehicle}
+        onSelect={selectVehicle}
+        list={
+          <DataTable
+            columns={tableColumns}
+            data={finder.rows}
+            isLoading={fleetLoading}
+            pageCount={1}
+            pageSizeOptions={[]}
+            searchPlaceholder={t('loaner.searchPlaceholder')}
+            emptyState={loanerFleetEmptyState(t, fleetError, fleetButtonProps, finder.filteredOut)}
+            toolbarFilters={
+              <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
+            }
+            rowBehaviour={{
+              getRowContextActions: (row) => [...getLoanRowActions(row.id), ...getFleetRowActions(row)],
+              getRowAccessibleName: (row) => t('loaner.rowAria', { name: row.displayName }),
+              onRowClick: (row) => selectVehicle(row.id, { toggle: true }),
+              isRowSelected: (row) => row.id === selectedVehicleId,
+            }}
+            {...tableState}
+          />
         }
-        rowBehaviour={{
-          getRowContextActions: (row) => [...getLoanRowActions(row.id), ...getFleetRowActions(row)],
-          getRowAccessibleName: (row) => t('loaner.rowAria', { name: row.displayName }),
-          onRowClick: (row) => selectVehicle(row.id, { toggle: true }),
-          isRowSelected: (row) => row.id === selectedVehicleId,
-        }}
-        {...tableState}
       />
 
       {selectedVehicleId && selectedVehicle ? (
@@ -209,13 +242,22 @@ export default function LoanerVehiclesPage() {
           bookings={vehicleBookings}
           buttonProps={bookingButtonProps}
           bookAction={
-            <RegistryActionByIdButton
-              {...fleetButtonProps}
-              actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
-              variant='outline'
-              icon={Plus}
-              label={t('loaner.booking')}
-            />
+            <div className='flex flex-wrap gap-2'>
+              <RegistryActionByIdButton
+                {...fleetButtonProps}
+                actionId={ENTITY_ACTION_IDS.loanerVehicleCorrectReturn}
+                variant='outline'
+                showIcon={false}
+                label={t('loaner.correction.title')}
+              />
+              <RegistryActionByIdButton
+                {...fleetButtonProps}
+                actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
+                variant='outline'
+                icon={Plus}
+                label={t('loaner.booking')}
+              />
+            </div>
           }
         />
         </div>

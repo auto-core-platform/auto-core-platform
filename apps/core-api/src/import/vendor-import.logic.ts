@@ -7,6 +7,7 @@ import {
   requiredIssue,
 } from './canonical-csv-cell.util.js';
 import { recordsEqual } from './customer-import.logic.js';
+import { normalizeImportCountry } from './import-german-values.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type {
   DryRunRowResult,
@@ -87,6 +88,22 @@ export function claimNumberedVendors(
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 
+/** "VW, Audi" or the JSON array of canonical files; null when the JSON is broken. */
+function readBrandEntries(raw: string): unknown[] | null {
+  if (!raw.startsWith('[')) {
+    return raw
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseSupportedBrands(
   raw: string,
   brandByName: Map<string, { id: number; name: string }>,
@@ -95,21 +112,11 @@ function parseSupportedBrands(
   if (!raw) {
     return { brandIds: [], brandNames: [] };
   }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
+  const parsed = readBrandEntries(raw);
+  if (parsed === null) {
     issues.push({
       code: IMPORT_ERROR_CODES.INVALID_SUPPORTED_BRANDS,
-      message: 'supported_brands must be a JSON array of brand names',
-      field: 'supported_brands',
-    });
-    return { brandIds: [], brandNames: [] };
-  }
-  if (!Array.isArray(parsed)) {
-    issues.push({
-      code: IMPORT_ERROR_CODES.INVALID_SUPPORTED_BRANDS,
-      message: 'supported_brands must be a JSON array of brand names',
+      message: 'supported_brands must be a comma-separated list of brand names',
       field: 'supported_brands',
     });
     return { brandIds: [], brandNames: [] };
@@ -204,7 +211,9 @@ export function normalizeVendorRow(
   const addressZip = cell(record, mapping, 'address_zip') || null;
   const addressCity = cell(record, mapping, 'address_city') || null;
   const addressCountry =
-    cell(record, mapping, 'address_country').toUpperCase() || null;
+    normalizeImportCountry(
+      cell(record, mapping, 'address_country'),
+    ).toUpperCase() || null;
 
   if (addressCountry && !COUNTRY_PATTERN.test(addressCountry)) {
     issues.push(

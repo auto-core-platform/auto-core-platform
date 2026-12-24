@@ -14,6 +14,7 @@ import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { cn } from '@/lib/utils'
 
 import { formatPrepareBin, prepareRowKey } from './tyre-prepare-model'
+import { TyrePrepareSetChoice, type TyrePrepareSetAssign } from './TyrePrepareSetChoice'
 
 export function TyrePrepareCondition({ item }: { item: TyrePrepareItem }) {
   const { t } = useTranslation('inventory')
@@ -29,14 +30,14 @@ export function TyrePrepareCondition({ item }: { item: TyrePrepareItem }) {
 
 type RowProps = {
   item: TyrePrepareItem
-  multipleSets: boolean
+  setChoice: TyrePrepareSetAssign
   selected: boolean
   onSelect: (key: string) => void
   onToggle: (item: TyrePrepareItem) => void
 }
 
 /** One job: a card on the phone, two columns on a tablet. The Regal · Fach is the largest text. */
-export function TyrePrepareRow({ item, multipleSets, selected, onSelect, onToggle }: RowProps) {
+export function TyrePrepareRow({ item, setChoice, selected, onSelect, onToggle }: RowProps) {
   const { t } = useTranslation('inventory')
   const emDash = t('shared.emDash')
   const key = prepareRowKey(item)
@@ -76,11 +77,9 @@ export function TyrePrepareRow({ item, multipleSets, selected, onSelect, onToggl
         <span className="font-medium">{item.plate ?? emDash}</span>
         {item.customerName ? <> · {item.customerName}</> : null}
       </p>
-      <p className="text-sm">
-        {item.setLabel}
-        {multipleSets ? <span className="ml-2 text-muted-foreground">{t('tyreStorage.prepare.multipleSets')}</span> : null}
-      </p>
+      <p className="text-sm">{item.setLabel}</p>
       <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
+      <TyrePrepareSetChoice item={item} choice={setChoice} />
       <div className="flex flex-wrap items-center gap-2">
         <TyrePrepareCondition item={item} />
       </div>

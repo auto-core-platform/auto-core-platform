@@ -40,6 +40,7 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <td className={CELL}>
         {item.setLabel}
         <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
+        {item.needsSetChoice ? <span className="block font-bold">{t('tyreStorage.prepare.clarifySet')}</span> : null}
       </td>
       <td className={`${CELL} text-lg font-bold`}>{formatPrepareBin(item, emDash)}</td>
       <td className={CELL}>{conditionText(item, t) ?? emDash}</td>

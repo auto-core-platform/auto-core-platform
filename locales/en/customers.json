@@ -1,8 +1,6 @@
 {
   "consent": {
     "noEffect": "No effect: no address on file",
-    "noEmail": "No email address on file",
-    "goToEmail": "Go to email field",
     "tab": "Contact preferences",
     "title": "Contact preferences",
     "description": "Marketing and transactional contact choices for this customer (per controller).",
@@ -33,13 +31,22 @@
       "NO_CONTACT_POINT": "No contact point",
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in incomplete"
     },
-    "textRequired": "Enter the consent wording shown to the customer.",
-    "textShown": "Consent wording shown to the customer",
     "grantDialogTitle": "Record marketing consent",
     "revokeDialogTitle": "Withdraw marketing consent",
     "confirmGrant": "Confirm and record",
     "confirmRevoke": "Confirm withdrawal",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "noContact": "No email address or phone number",
+    "lockedNoEmail": "{{channels}} locked: no email address",
+    "lockedNoPhone": "{{channels}} locked: no phone number",
+    "lockedNoText": "Not selectable without template text",
+    "textWithVersion": "Consent text · version {{version}}",
+    "noTemplate": "No published privacy declaration with consent texts.",
+    "noTemplateShort": "No template published",
+    "openTemplateSettings": "Publish template",
+    "textsNotLoaded": "Consent text not loaded yet",
+    "grantNoneSelected": "Tick at least one box",
+    "goToContact": "Go to contact details"
   },
   "search": {
     "selectPlaceholder": "Select customer…",
@@ -87,14 +94,18 @@
     "filters": {
       "restricted": "Legacy (GDPR-restricted)",
       "hidden": "{{count}} hidden",
-      "privacyStale": "Privacy notice outdated"
-    }
+      "privacyStale": "Privacy notice outdated",
+      "advertisingBlocked": "Advertising blocked"
+    },
+    "deleteBlockedAskAdmin": "Linked orders or invoices. Please ask an administrator."
   },
   "peek": {
     "titleFallback": "Customer",
     "notFound": "Customer not found."
   },
   "detail": {
+    "noContactPerson": "No contact person",
+    "addContactPerson": "Add",
     "loading": "Loading customer details...",
     "loadFailed": "Failed to load customer: {{message}}",
     "notFound": "Customer not found.",
@@ -107,6 +118,12 @@
     "liftRestrictionConfirm": "Lift the legacy restriction for this customer?",
     "liftRestrictionSuccess": "Restriction lifted",
     "liftRestrictionFailed": "Could not lift restriction",
+    "emailConfirmation": {
+      "confirmed": "Email confirmed",
+      "confirm": "Confirm email",
+      "confirmNew": "New address confirmed?",
+      "unconfirmed": "Email not confirmed"
+    },
     "updated": "Customer updated",
     "updateFailed": "Failed to update customer",
     "addVehicle": "New vehicle",
@@ -126,12 +143,17 @@
       "zipMismatch": "ZIP does not fit {{country}} ({{format}})",
       "countryMismatch": "ZIP {{zip}} does not fit {{country}} ({{format}})",
       "countryMismatchInline": "ZIP {{zip}} does not fit the new country – edit address together",
-      "format": { "AT": "4 digits", "DE": "5 digits" },
+      "format": {
+        "AT": "4 digits",
+        "DE": "5 digits"
+      },
       "editBlock": "Edit address together",
       "blockTitle": "Edit address",
       "save": "Save address",
       "cancel": "Cancel"
     },
+    "contactMore": "More",
+    "contactLess": "Less",
     "contactInformation": "Contact Information",
     "neededForOrders": "Needed for orders",
     "addressIncomplete": "Incomplete",
@@ -211,6 +233,17 @@
       "sales": "Sales",
       "service": "Service"
     },
+    "invoices": {
+      "due": "Due",
+      "open": "Open",
+      "overdue": "Overdue",
+      "onlyOpen": "Open only",
+      "openTotal": "Total open",
+      "overdueTotal": "of which overdue",
+      "noOpen": "No open invoices",
+      "openLoadFailed": "Open amounts not loaded.",
+      "retry": "Reload"
+    },
     "tables": {
       "orderNumber": "Order #",
       "type": "Type",
@@ -269,15 +302,19 @@
       "default_bill_to_customer_id": "Default bill-to",
       "labor_price_group_id": "Labor price group",
       "custom_fields": "Custom fields",
-      "dunning_block": "Dunning block"
+      "dunning_block": "Dunning block",
+      "mail_stop": "Advertising block",
+      "privacy_objection": "Privacy objection"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
-    "legacyOverdueFlag": "Legacy system: overdue items – check with accounting",
+    "overdueInvoicesHint": "Overdue invoices – check with accounting",
+    "overdueInvoicesHintAsOf": "Legacy data as of {{date}}",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",
+    "receivablesBadgeLink": "{{amounts}} – show open items",
     "newEstimate": "New estimate"
   },
   "dialog": {
@@ -286,6 +323,11 @@
     "updated": "Customer updated",
     "created": "Customer created",
     "saveFailed": "Failed to save customer",
+    "duplicate": {
+      "exists": "{{customer}} already exists",
+      "open": "Open this customer",
+      "createAnyway": "Create anyway"
+    },
     "openExisting": "Open customer",
     "moreDetails": "More details",
     "requiredHint": "* Required",
@@ -446,7 +488,8 @@
       "newVersionOpen": "New edition open",
       "lastSigned": "Last: edition {{version}} on {{date}}",
       "requestOpen": "Request open since {{date}}",
-      "never": "Never signed"
+      "never": "Never signed",
+      "currentPaper": "Current: version {{version}} signed on paper on {{date}}"
     },
     "actions": {
       "open": "Open privacy notice",
@@ -456,10 +499,21 @@
       "showLink": "Show link",
       "refresh": "Refresh status",
       "withdraw": "Withdraw request",
-      "signedPdf": "Proof PDF"
+      "signedPdf": "Proof PDF",
+      "printTemplate": "Print form",
+      "paper": "Record paper signature",
+      "paperProof": "Paper proof",
+      "resend": "Send again"
+    },
+    "template": {
+      "setUp": "Set up template",
+      "askAdmin": "Ask an administrator"
     },
     "reasons": {
-      "noTemplate": "No published template for this customer type",
+      "noTemplate": {
+        "PRIVATE": "No template is published for private customers",
+        "COMPANY": "No template is published for business customers"
+      },
       "noConnection": "No autosign connection for this company",
       "paused": "autosign connection paused",
       "noTablet": "No active tablet",
@@ -475,7 +529,8 @@
       "linkEmailSent": "Link sent by email",
       "handoutCreated": "Link is being prepared",
       "refreshed": "Status refreshed",
-      "withdrawn": "Request withdrawn"
+      "withdrawn": "Request withdrawn",
+      "paperSaved": "Paper signature saved"
     },
     "errors": {
       "generic": "Action not possible. Please try again.",
@@ -489,7 +544,13 @@
       "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "No signed PDF available.",
       "AUTOSIGN_UNREACHABLE": "autosign is not reachable.",
-      "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused."
+      "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused.",
+      "PRIVACY_PAPER_ALREADY_RECORDED": "This paper is already recorded.",
+      "PRIVACY_PAPER_TYPE_UNSUPPORTED": "PDF, JPG or PNG only.",
+      "PRIVACY_PAPER_DATE_INVALID": "The date must not be in the future.",
+      "PRIVACY_PAPER_UNKNOWN_CONSENT": "The consent is not part of this version.",
+      "PURCHASE_DOCUMENT_TOO_LARGE": "The file is larger than 10 MB.",
+      "PURCHASE_DOCUMENT_REQUIRED": "Please choose a file."
     },
     "notApplied": {
       "title": "Choices not applied",
@@ -499,13 +560,183 @@
     },
     "source": {
       "signature": "Signature (autosign)",
-      "line": "Source: {{source}} of {{date}} – {{purposes}}"
+      "line": "Source: {{source}} of {{date}} – {{purposes}}",
+      "paper": "Signature (paper)"
     },
     "timeline": {
       "receipt": "Privacy notice edition {{version}} signed",
       "receiptNote": "Notice acknowledged, not a consent.",
       "version": "Edition {{version}}",
-      "showText": "Show text shown"
+      "showText": "Show text shown",
+      "signedOn": "Signed on {{date}}",
+      "paperRecordedBy": "Source: paper – recorded by {{name}}"
+    },
+    "paper": {
+      "version": "Version",
+      "date": "Signed on",
+      "file": "Photo or scan",
+      "consents": "Ticked consents",
+      "save": "Save",
+      "blocked": {
+        "dateAndFile": "Date and file are missing",
+        "date": "Date is missing",
+        "file": "File is missing",
+        "fileTooLarge": "File larger than 10 MB"
+      }
+    },
+    "attempt": {
+      "failed": "Sending on {{date}} failed ({{channel}}): {{reason}}",
+      "rejected": "Request of {{date}} rejected ({{channel}}): {{reason}}",
+      "expired": "Request of {{date}} expired ({{channel}}): not signed in time",
+      "cancelled": "Request of {{date}} cancelled ({{channel}}): {{reason}}",
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link by email",
+        "LINK_HANDOUT": "Link handed over"
+      },
+      "failureReason": {
+        "PROVIDER_REJECTED": "not accepted by autosign",
+        "CLIENT_UNKNOWN": "tablet no longer registered",
+        "DOCUMENT_TOO_LARGE": "document too large",
+        "EXTERNAL_LINKS_DISABLED": "links are switched off in autosign",
+        "PROVIDER_EMAIL_FAILED": "email via autosign failed",
+        "PROVIDER_UNAVAILABLE": "autosign unreachable",
+        "CONNECTION_UNAVAILABLE": "autosign connection unavailable",
+        "TEMPLATE_MISSING": "template no longer available",
+        "OTHER": "technical error"
+      },
+      "cancelReason": {
+        "WITHDRAWN": "withdrawn",
+        "TEMPLATE_SUPERSEDED": "new template version",
+        "CUSTOMER_ERASED": "customer deleted",
+        "OTHER": "not completed"
+      }
     }
+  },
+  "advertisingBlock": {
+    "blockedTitle": "Advertising blocked",
+    "historyTitle": "Earlier advertising block",
+    "hintLabel": "About the advertising block",
+    "scope": "Blocks advertising and reminders. Order and invoice messages stay allowed.",
+    "origin": "Origin: {{source}} · {{date}}",
+    "originImport": "Import",
+    "originStaff": "Staff",
+    "dateUnknown": "date unknown",
+    "removed": "removed on {{date}} by {{name}}",
+    "newConsent": "New consent on file. The block still applies.",
+    "adminOnly": "Only an owner or admin can lift this",
+    "set": "Block advertising",
+    "setTitle": "Block advertising",
+    "setText": "The customer wants no advertising.",
+    "cancel": "Cancel",
+    "keep": "Keep block",
+    "saved": "Advertising blocked",
+    "failed": "The block could not be saved",
+    "useConsent": "Use new consent as proof",
+    "reason": "Reason",
+    "reasonRequired": "Reason *",
+    "missingEither": "Reason or new consent missing",
+    "missingConsent": "New consent missing",
+    "missingReason": "Reason missing",
+    "objectionStillApplies": "Privacy objection still applies (lift: owner/admin)",
+    "mail_stop": {
+      "title": "Advertising block",
+      "remove": "Remove block",
+      "removeTitle": "Remove advertising block",
+      "rule": "A reason or a new consent is needed.",
+      "stillApplies": "New consent recorded. The advertising block still applies.",
+      "removedToast": "Advertising block removed",
+      "notActive": "No advertising block active"
+    },
+    "privacy_objection": {
+      "title": "Privacy objection",
+      "remove": "Lift objection",
+      "removeTitle": "Lift privacy objection",
+      "rule": "A new consent and a reason are needed.",
+      "stillApplies": "New consent recorded. The objection still applies.",
+      "removedToast": "Privacy objection lifted",
+      "notActive": "No privacy objection active"
+    }
+  },
+  "gdpr": {
+    "title": "Data protection",
+    "infoLabel": "About data protection",
+    "infoText": "The access report (Art. 15) and data export (Art. 20) download as JSON files. “Erase data” anonymises the customer data; documents are kept because of legal retention duties. Deadline for requests: one month.",
+    "access": "Download access report",
+    "export": "Export data",
+    "erase": "Erase data",
+    "searchKeywords": "GDPR DSGVO privacy access request export erasure delete Art. 15 17 20",
+    "files": {
+      "access": "access-report",
+      "export": "data-export"
+    },
+    "downloaded": "File downloaded",
+    "downloadFailed": "Download failed",
+    "erased": "Customer data erased",
+    "alreadyErased": "Data was already erased",
+    "eraseFailed": "Erasure failed",
+    "dialog": {
+      "title": "Permanently erase data",
+      "loadingInvoices": "Loading open invoices …",
+      "invoicesFailed": "Open invoices not loaded",
+      "retry": "Reload",
+      "noInvoices": "No open invoices",
+      "invoices_one": "{{count}} open invoice ({{amount}})",
+      "invoices_other": "{{count}} open invoices ({{amount}})",
+      "noOrders": "No open orders",
+      "orders_one": "{{count}} open order",
+      "orders_other": "{{count}} open orders",
+      "nameLabel": "Type “{{name}}” to confirm",
+      "typeNameReason": "Enter the customer’s name",
+      "invoicesReason": "Open invoices must be loaded",
+      "cancelReservations": "Cancel reservations",
+      "confirmReservationsReason": "Confirm cancelling the reservations",
+      "cancel": "Cancel"
+    }
+  },
+  "merge": {
+    "action": "Merge",
+    "title": "Merge with another customer",
+    "keywords": "duplicate merge combine",
+    "info": "This record becomes part of the target and cannot be restored. Issued documents stay unchanged. A withdrawal keeps applying.",
+    "infoAria": "About merging",
+    "target": "Target customer *",
+    "targetNone": "Choose target customer",
+    "targetSearch": "Search customers…",
+    "targetLoading": "Searching…",
+    "targetEmpty": "No matches",
+    "targetClear": "Remove target customer",
+    "loading": "Loading preview…",
+    "thisRecord": "This record",
+    "targetRecord": "Target",
+    "after": "After",
+    "records": "Records",
+    "empty": "–",
+    "confirm": "Merge permanently",
+    "cancel": "Cancel",
+    "merged": "Customers merged",
+    "reasonTarget": "Choose a target customer",
+    "reasonPreview": "Loading preview",
+    "reasonBlocked": "These records cannot be merged",
+    "groups": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "address": "Address",
+      "vatId": "VAT ID",
+      "paymentTerms": "Payment terms",
+      "language": "Language"
+    },
+    "counts": {
+      "vehicles": "Vehicles",
+      "workshopOrders": "Workshop orders",
+      "salesOrders": "Sales orders",
+      "invoices": "Invoices",
+      "legacyDocuments": "Legacy documents",
+      "tyreSets": "Tyre sets",
+      "notes": "Notes"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
   }
 }

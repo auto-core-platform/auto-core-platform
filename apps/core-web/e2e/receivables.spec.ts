@@ -1,9 +1,11 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import { bankSuggestion, bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
+import { createMockCreditNote, createMockCustomerDetailResponse } from './utils/mock-factories'
 import {
   E2E_SCOPE_CONTEXT,
   e2eActiveScopeContextDigest,
@@ -66,6 +68,12 @@ const ROWS: Row[] = [
 
 const sum = (rows: Row[]) => rows.reduce((total, item) => total + Number(item.outstanding), 0).toFixed(2)
 
+/** Stand-in for the API search (number, customer name, exact outstanding amount). */
+function matchesSearch(item: Row, search: string) {
+  const amount = Number(search.replaceAll('.', '').replace(',', '.'))
+  return Number(item.outstanding) === amount || `${item.invoiceNumber} ${item.customerName}`.toLowerCase().includes(search.toLowerCase())
+}
+
 /** The server's filter: the same rows feed list, summary, customers and CSV. */
 function filtered(params: URLSearchParams, withCredit = false) {
   return (withCredit ? [...ROWS, CREDIT_ROW] : ROWS).filter(
@@ -73,7 +81,8 @@ function filtered(params: URLSearchParams, withCredit = false) {
       (params.get('creditOnly') !== 'true' || Number(item.customerCredit) > 0) &&
       (!params.get('bucket') || item.bucket === params.get('bucket')) &&
       (params.get('overdueOnly') !== 'true' || item.daysOverdue > 0) &&
-      (!params.get('customerId') || item.customerId === params.get('customerId')),
+      (!params.get('customerId') || item.customerId === params.get('customerId')) &&
+      (!params.get('search') || matchesSearch(item, params.get('search')!)),
   )
 }
 
@@ -128,7 +137,9 @@ async function mockReceivables(
   else await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const source = options.rows ?? ROWS
-  const pick = (params: URLSearchParams) => (options.rows ? source : filtered(params, options.withCredit))
+  const ofCustomer = (params: URLSearchParams) =>
+    source.filter((item) => !params.get('customerId') || item.customerId === params.get('customerId'))
+  const pick = (params: URLSearchParams) => (options.rows ? ofCustomer(params) : filtered(params, options.withCredit))
   const page_ = (data: unknown[], url: URL, total?: number) => ({
     data,
     meta: {
@@ -432,5 +443,343 @@ test.describe('Receivables page (AUT-1076)', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(badge).toBeVisible()
     await attach(page, testInfo, 'receivables-customer-badge-de-390')
+  })
+
+  async function mockCustomer(page: Page, role: string, options: Parameters<typeof mockReceivables>[1] = {}) {
+    await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
+    const requests = await mockReceivables(page, options)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_A, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+    return requests
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2825 the customer badge opens that customer's open items and back returns at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const errors = collectFlowErrors(page)
+      const requests = await mockCustomer(page, 'ACCOUNTING')
+      await page.goto(`/customers/${CUSTOMER_A}`)
+      const badge = page.getByRole('link', { name: /Offen € 950,50.*Offene Posten anzeigen/ })
+      await expect(badge).toBeVisible()
+      expect((await badge.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+      expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+      await badge.focus()
+      await expect(badge).toBeFocused()
+      await attach(page, testInfo, `aut-2825-badge-focused-de-${width}`)
+
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(new RegExp(`/finance/receivables\\?customerId=${CUSTOMER_A}$`))
+      await expect(page.getByText('RE-1001').first()).toBeVisible()
+      await expect(page.getByText('RE-1002').first()).toBeVisible()
+      await expect(page.getByText('RE-1003')).toHaveCount(0)
+      await expect(page.getByText('RE-1004')).toHaveCount(0)
+      await expect(page.getByTestId('receivables-total-outstanding')).toContainText('950,50')
+      expect(requests.list.at(-1)?.searchParams.get('customerId')).toBe(CUSTOMER_A)
+      await attach(page, testInfo, `aut-2825-open-items-of-customer-de-${width}`)
+
+      await page.goBack()
+      await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_A}$`))
+      await expect(badge).toBeVisible()
+      await attach(page, testInfo, `aut-2825-back-in-customer-de-${width}`)
+      // The customer page also reads history endpoints that are not part of this flow and stay unmocked.
+      const unmocked = /legacy-documents|legacy-open-items|\/activity|Failed to load resource/
+      expect(errors.filter((entry) => !unmocked.test(entry)), 'console errors and failed API responses').toEqual([])
+    })
+  }
+
+  test('AUT-2825 a role without open-item access gets no badge link', async ({ page }, testInfo) => {
+    const requests = await mockCustomer(page, 'SALES')
+    await page.goto(`/customers/${CUSTOMER_A}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Jane Smith' })).toBeVisible()
+    await expect(page.getByTestId('receivables-badge')).toHaveCount(0)
+    await expect(page.locator('a[href^="/finance/receivables"]')).toHaveCount(0)
+    expect(requests.summary).toHaveLength(0)
+    await attach(page, testInfo, 'aut-2825-no-permission-de-1280')
+  })
+
+  test('AUT-2825 a customer without open items gets no badge link', async ({ page }, testInfo) => {
+    const requests = await mockCustomer(page, 'ACCOUNTING', { rows: [] })
+    await page.goto(`/customers/${CUSTOMER_A}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Jane Smith' })).toBeVisible()
+    await expect.poll(() => requests.summary.length).toBeGreaterThan(0)
+    await expect(page.getByTestId('receivables-badge')).toHaveCount(0)
+    await attach(page, testInfo, 'aut-2825-no-open-items-de-1280')
+  })
+})
+
+test.describe('Receivables are current after a booking (AUT-4203)', () => {
+  /** Invoice detail of RE-1001 plus the booking POSTs; every POST moves the figures the receivables mocks answer with. */
+  async function mockBooking(page: Page, { rksvMode = 'OFF' } = {}) {
+    const item: Row = { ...ROWS[0] }
+    await mockReceivables(page, { rows: [item, { ...ROWS[2] }] })
+    let payments: unknown[] = []
+    let cardPayment: unknown = null
+    const settlement = () => ({
+      invoiceId: item.id,
+      invoiceStatus: 'ISSUED',
+      rksvMode,
+      outstanding: item.outstanding,
+      payment: cardPayment,
+      bankPayments: payments,
+    })
+    const payment = (status: string, reversalReason: string | null) => ({
+      id: 'mt1', method: 'BANK_TRANSFER', status, amount: '600.00', currency: 'EUR', bookingDate: '2026-10-02',
+      reference: 'Teilzahlung', manual: true, reversalReason,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${item.id}`), (route) =>
+      route.fulfill({
+        json: {
+          id: item.id, status: 'ISSUED', invoice_number: item.invoiceNumber, date: '2026-10-01T00:00:00.000Z',
+          due_date: '2026-11-01T00:00:00.000Z', total_net: '583.33', total_tax: '116.67', total_gross: '700.00',
+          tax_mode: 'STANDARD', workshop_order_id: null,
+          items: [{ id: 'invoice-item-1', description: 'Service', quantity: '1', unit_price: '583.33', tax_rate: '20', line_total: '583.33' }],
+          customer: { id: CUSTOMER_A, type: 'BUSINESS', first_name: null, last_name: null, company_name: 'Muster GmbH', email: null, phone: null },
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${item.id}/settlement`), (route) => {
+      if (route.request().method() === 'POST') {
+        item.outstanding = '100.00'
+        cardPayment = {
+          id: 'pay-card', idempotencyKey: 'idem-card', status: 'SETTLED', method: 'CARD', amount: '600.00', currency: 'EUR',
+          externalReceiptNumber: 'K-4711', externalReceiptDate: '2026-10-02', fiscalReceipts: [],
+        }
+      }
+      return route.fulfill({ json: settlement() })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${item.id}/credit-notes`), (route) =>
+      route.fulfill({ json: { originalInvoiceId: item.id, coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '700.00', creditNotes: [] } }),
+    )
+    await page.route(new RegExp(`/api/invoices/${item.id}/transfer-payments(/mt1/reverse)?$`), (route) => {
+      const reversed = route.request().url().endsWith('/reverse')
+      item.outstanding = reversed ? '700.00' : '100.00'
+      payments = [reversed ? payment('REVERSED', 'Falscher Betrag') : payment('SETTLED', null)]
+      return route.fulfill({ status: 201, json: settlement() })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_A, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+    return item
+  }
+
+  /** In-app navigation: the query cache survives, unlike with `page.goto`. */
+  async function go(page: Page, path: string) {
+    await page.evaluate((to) => {
+      window.history.pushState({}, '', to)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }, path)
+  }
+
+  /** Scrolls the figure to the middle, so phone screenshots show it and no toast covers it. */
+  const center = (locator: Locator) => locator.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+
+  async function selectTab(page: Page, name: string) {
+    const tab = page.getByRole('tab', { name })
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  }
+
+  /** Reads badge, customers tab, list and sum once, so a stale cache would show the old figures afterwards. */
+  async function readBeforeBooking(page: Page) {
+    await page.goto(`/customers/${CUSTOMER_A}`)
+    await expect(page.getByTestId('receivables-badge')).toHaveText('Offen € 700,00 / davon überfällig € 700,00')
+    await page.evaluate(() => Object.assign(window, { noReload: true }))
+    await go(page, '/finance/receivables?tab=customers')
+    await expect(page.getByText('€ 700,00').first()).toBeVisible()
+    await page.getByRole('tab', { name: t.tabs.invoices }).click()
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('1.700,00')
+  }
+
+  /** The list row of RE-1001, the header sum, the customers tab and back to the invoices tab. */
+  async function expectListShows(page: Page, open: string, total: string, shot: (name: string) => Promise<void>, state: string) {
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText(total)
+    await expect(page.getByText(open).first()).toBeVisible()
+    await center(page.getByText(open).first())
+    await shot(`aut-4203-list-after-${state}`)
+    await selectTab(page, t.tabs.customers)
+    await expect(page.getByText('Muster GmbH').first()).toBeVisible()
+    await expect(page.getByText(open).first()).toBeVisible()
+    await center(page.getByText(open).first())
+    await shot(`aut-4203-customers-tab-after-${state}`)
+    await page.getByRole('tab', { name: t.tabs.invoices }).click()
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+  }
+
+  for (const width of [1280, 375]) {
+    test(`WHEN a transfer is recorded and reversed THEN badge, row, sum and customers tab are current without reload at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+      const errors = collectFlowErrors(page)
+      await mockBooking(page)
+      const shot = (name: string) => attach(page, testInfo, `${name}-de-${width}`)
+
+      await readBeforeBooking(page)
+
+      await page.getByText('RE-1001').first().click()
+      await page.getByRole('button', { name: deFinance.settlement.transfer.record }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel(deFinance.settlement.transfer.amount).fill('600,00')
+      await dialog.getByLabel(deFinance.settlement.transfer.reference, { exact: true }).fill('Teilzahlung')
+      await dialog.getByRole('button', { name: deFinance.settlement.transfer.submit }).click()
+      await expect(page.getByTestId('invoice-payment-row')).toBeVisible()
+      await page.goBack()
+      await expectListShows(page, '€ 100,00', '1.100,00', shot, 'transfer')
+
+      await go(page, `/customers/${CUSTOMER_A}`)
+      await expect(page.getByTestId('receivables-badge')).toHaveText('Offen € 100,00 / davon überfällig € 100,00')
+      await center(page.getByTestId('receivables-badge'))
+      await shot('aut-4203-customer-badge-after-transfer')
+      await go(page, '/finance/receivables')
+
+      await page.getByText('RE-1001').first().click()
+      await page.getByTestId('reverse-transfer').click()
+      await page.getByRole('dialog').getByLabel(deFinance.settlement.transfer.reason).fill('Falscher Betrag')
+      await page.getByRole('dialog').getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }).click()
+      await expect(page.getByTestId('invoice-payment-row')).toContainText('Storniert')
+      await page.goBack()
+      await expectListShows(page, '€ 700,00', '1.700,00', shot, 'reversal')
+
+      await go(page, `/customers/${CUSTOMER_A}`)
+      await expect(page.getByTestId('receivables-badge')).toHaveText('Offen € 700,00 / davon überfällig € 700,00')
+      await center(page.getByTestId('receivables-badge'))
+      await shot('aut-4203-customer-badge-after-reversal')
+      expect(await page.evaluate(() => 'noReload' in window)).toBe(true)
+      // The customer page also reads history endpoints that are not part of this flow and stay unmocked.
+      const unmocked = /legacy-documents|legacy-open-items|\/activity|Failed to load resource/
+      expect(errors.filter((entry) => !unmocked.test(entry)), 'console errors and failed API responses').toEqual([])
+    })
+  }
+
+  type Booking = { slug: string; title: string; rksvMode?: string; book: (page: Page, item: Row) => Promise<void> }
+
+  /** Card payment on the invoice: 600 of 700. */
+  const payByCard: Booking['book'] = async (page) => {
+    await page.getByText('RE-1001').first().click()
+    await page.getByRole('combobox', { name: deFinance.settlement.methodLabel }).click()
+    await page.getByRole('option', { name: deFinance.settlement.methodCard }).click()
+    await page.getByLabel(deFinance.settlement.transfer.amount).fill('600,00')
+    await page.getByLabel(deFinance.settlement.externalReceiptNo).fill('K-4711')
+    await page.getByRole('button', { name: deFinance.actions.recordSettlement }).click()
+    await expect(page.getByText(deFinance.settlement.toast.recorded)).toBeVisible()
+  }
+
+  /** Confirms a statement line of 600 against RE-1001 on the bank reconciliation page. */
+  const confirmBankMatch: Booking['book'] = async (page, item) => {
+    const transaction = bankTransaction({ id: 'tx-4203', amount: '600.00', remitter_name: 'Muster GmbH', reference_text: item.invoiceNumber })
+    await mockBankReconciliationApis(page, {
+      transaction,
+      suggestions: [bankSuggestion(item.id, item.invoiceNumber, '600.00')],
+      onConfirm: () => {
+        item.outstanding = '100.00'
+      },
+    })
+    await go(page, '/finance/bank-reconciliation')
+    await page.getByRole('option', { name: /Muster GmbH/ }).click()
+    await page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }).click()
+    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
+  }
+
+  /** Finalizes a credit note draft of 600 for RE-1001. */
+  const finalizeCreditNote: Booking['book'] = async (page, item) => {
+    let note = createMockCreditNote({
+      id: 'cn-4203', originalInvoiceId: item.id, date: '2026-10-02', totalNet: '500.00', totalTax: '100.00', totalGross: '600.00',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${note.id}`), (route) => {
+      if (route.request().method() === 'PATCH') note = { ...note, version: note.version + 1 }
+      return route.fulfill({ json: note })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${note.id}/finalize`), (route) => {
+      item.outstanding = '100.00'
+      note = { ...note, status: 'FINALIZED', creditNumber: 'GS-2026-0001', version: note.version + 1 }
+      return route.fulfill({ json: note })
+    })
+    await go(page, `/finance/credit-notes/${note.id}`)
+    const label = deFinance.creditNotes.detail.actions.finalize
+    await page.getByRole('button', { name: label, exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: deFinance.creditNotes.detail.finalizeDialog.confirm }).click()
+    await expect(page.getByText(deFinance.creditNotes.detail.toast.finalized)).toBeVisible()
+  }
+
+  const OTHER_BOOKINGS: Booking[] = [
+    { slug: 'card-payment', title: 'a card payment is recorded', rksvMode: 'REQUIRED_EXTERNAL_KASSE', book: payByCard },
+    { slug: 'bank-match', title: 'a bank match is confirmed', book: confirmBankMatch },
+    { slug: 'credit-note', title: 'a credit note is finalized', book: finalizeCreditNote },
+  ]
+
+  for (const { slug, title, rksvMode, book } of OTHER_BOOKINGS) {
+    for (const width of [1280, 375]) {
+      test(`WHEN ${title} THEN row, sum and customers tab are current without reload at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 })
+        await setBankFlag(page, true)
+        const item = await mockBooking(page, { rksvMode })
+        await readBeforeBooking(page)
+
+        await book(page, item)
+        await go(page, '/finance/receivables')
+        await expectListShows(page, '€ 100,00', '1.100,00', (name) => attach(page, testInfo, `${name}-de-${width}`), slug)
+        expect(await page.evaluate(() => 'noReload' in window)).toBe(true)
+      })
+    }
+  }
+})
+
+test.describe('Receivables search (AUT-2932)', () => {
+  const searchBox = (page: Page) => page.getByRole('searchbox', { name: t.filters.search })
+
+  test('WHEN an amount is searched THEN list, sum and CSV show only that invoice', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    const requests = await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+
+    await searchBox(page).fill('1.000,00')
+    await expect(page).toHaveURL(/search=1\.000%2C00/)
+    await expect(page.getByText('RE-1001')).toHaveCount(0)
+    await expect(page.getByText('RE-1003').first()).toBeVisible()
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('1.000,00')
+    // The search box and the filter bar's reset are the only controls: the table adds no second one.
+    await expect(page.getByRole('button', { name: t.filters.reset })).toHaveCount(1)
+    await attach(page, testInfo, 'receivables-search-amount-de-1280')
+
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: t.export }).click()
+    await download
+    expect(requests.csv.at(-1)?.searchParams.get('search')).toBe('1.000,00')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the page is reloaded THEN the customer search is still applied at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await searchBox(page).fill('Beta')
+    await expect(page).toHaveURL(/search=Beta/)
+
+    await page.reload()
+    await expect(searchBox(page)).toHaveValue('Beta')
+    await expect(page.getByText('RE-1003').first()).toBeVisible()
+    await expect(page.getByText('RE-1001')).toHaveCount(0)
+    expect((await searchBox(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await searchBox(page).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-search-reload-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a paid invoice number is searched THEN the list says nothing matches', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    await mockReceivables(page)
+    await page.goto('/finance/receivables?search=RE-2026-0017')
+    await expect(searchBox(page)).toHaveValue('RE-2026-0017')
+    const empty = page.getByText(t.emptyFiltered).first()
+    await empty.scrollIntoViewIfNeeded()
+    await expect(empty).toBeVisible()
+    await attach(page, testInfo, 'receivables-search-empty-de-375')
+    expect(errors).toEqual([])
   })
 })

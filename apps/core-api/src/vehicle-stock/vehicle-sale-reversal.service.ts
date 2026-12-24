@@ -12,6 +12,7 @@ import {
   VehicleRecordSource,
   VehicleSaleStatus,
   VehicleStockStatus,
+  InvoiceTaxMode,
 } from '@prisma/client';
 import type { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -32,6 +33,7 @@ import {
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { taxPurchasePriceOfSale } from './vehicle-cost.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import {
@@ -125,6 +127,12 @@ export class VehicleSaleReversalService {
       conflictMessage: SALE_STATE_CHANGED_MESSAGE,
     });
     const takenBackAt = new Date();
+    const purchasePrice =
+      sale.purchase_price_snapshot ??
+      taxPurchasePriceOfSale(
+        await this.ledger.listForVehicle(sale.vehicle_id, tx),
+        sale.id,
+      );
     const restored = await tx.vehicle.updateMany({
       where: {
         id: sale.vehicle_id,
@@ -138,8 +146,8 @@ export class VehicleSaleReversalService {
         stock_status: VehicleStockStatus.IN_STOCK,
         // Deliberate: the take-back is a new stock receipt, so Standzeit restarts.
         stock_received_at: takenBackAt,
-        // The ADJUSTMENT row below brings it up to the original cost basis.
-        stock_cost_basis: new Prisma.Decimal(0),
+        // The ADJUSTMENT row below adds the costs on top of the purchase price.
+        stock_cost_basis: purchasePrice ?? new Prisma.Decimal(0),
       },
     });
     if (restored.count === 0) {
@@ -177,19 +185,7 @@ export class VehicleSaleReversalService {
       },
       tx,
     );
-    // The new stock cycle starts at the original cost basis: the reversing SALE row above opens it, so
-    // the next sale does not count the purchase rows before it.
-    await this.ledger.append(
-      {
-        vehicleId: sale.vehicle_id,
-        entryType: VehicleLedgerEntryType.ADJUSTMENT,
-        amount: sale.cost_basis_snapshot ?? new Prisma.Decimal(0),
-        vehicleSaleId: sale.id,
-        postingDate: takenBackAt,
-        notes: 'Cost basis carried back into stock (AUT-2946)',
-      },
-      tx,
-    );
+    await this.carryBackIntoStock(tx, sale, purchasePrice, takenBackAt);
     await this.auditService.recordTenantMutation(
       {
         entityType: 'VehicleSale',
@@ -206,6 +202,48 @@ export class VehicleSaleReversalService {
       },
       tx,
     );
+  }
+
+  /**
+   * The new stock cycle starts at the original cost basis: these rows open it, so the next sale does not
+   * count the rows booked before them. The purchase price stays a PURCHASE row of
+   * its own, because only it lowers the margin VAT (AUT-3568); the costs follow as an ADJUSTMENT.
+   */
+  private async carryBackIntoStock(
+    tx: Prisma.TransactionClient,
+    sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
+    purchasePrice: Prisma.Decimal | null,
+    takenBackAt: Date,
+  ): Promise<void> {
+    const basis = sale.cost_basis_snapshot ?? new Prisma.Decimal(0);
+    const row = {
+      vehicleId: sale.vehicle_id,
+      vehicleSaleId: sale.id,
+      postingDate: takenBackAt,
+    };
+    if (purchasePrice !== null) {
+      await this.ledger.append(
+        {
+          ...row,
+          entryType: VehicleLedgerEntryType.PURCHASE,
+          amount: purchasePrice,
+          notes: 'Purchase price carried back into stock (AUT-2946)',
+        },
+        tx,
+      );
+    }
+    const costs = basis.sub(purchasePrice ?? 0);
+    if (!costs.isZero()) {
+      await this.ledger.append(
+        {
+          ...row,
+          entryType: VehicleLedgerEntryType.ADJUSTMENT,
+          amount: costs,
+          notes: 'Cost basis carried back into stock (AUT-2946)',
+        },
+        tx,
+      );
+    }
   }
 
   private loadSale(
@@ -231,7 +269,7 @@ export class VehicleSaleReversalService {
                   tenant_id: tenantId,
                   status: CreditNoteStatus.FINALIZED,
                 },
-                select: { total_net: true },
+                select: { total_net: true, total_gross: true },
               },
             },
           },
@@ -261,15 +299,20 @@ export class VehicleSaleReversalService {
         id: { not: sale.id },
       },
     });
+    // A margin credit note stores the gross amount as its net (AUT-2947), so margin invoices compare gross.
+    const amount =
+      sale.invoice?.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+        ? 'total_gross'
+        : 'total_net';
     const blockedCode = findReversalBlock({
       status: sale.status,
       customer_id: sale.customer_id,
       trade_in_purchase_id: sale.trade_in_purchase_id,
       inventory_role_snapshot: sale.inventory_role_snapshot,
       cost_basis_snapshot: sale.cost_basis_snapshot,
-      invoiceTotalNet: sale.invoice?.total_net ?? null,
+      invoiceTotalNet: sale.invoice?.[amount] ?? null,
       finalizedCreditsNet:
-        sale.invoice?.credit_notes.map((c) => c.total_net) ?? [],
+        sale.invoice?.credit_notes.map((c) => c[amount]) ?? [],
       vehicle: sale.vehicle,
       otherInvoicedSales,
     });

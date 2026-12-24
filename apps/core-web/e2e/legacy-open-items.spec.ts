@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
@@ -36,6 +37,7 @@ const ITEMS = [
     ...NO_INSTALMENTS,
     next_due_date: '2026-10-14',
     overdue: true,
+    days_overdue: 51,
   },
   {
     id: 'oi-2',
@@ -51,6 +53,7 @@ const ITEMS = [
     ...NO_INSTALMENTS,
     next_due_date: null,
     overdue: false,
+    days_overdue: 0,
   },
   {
     id: 'oi-3',
@@ -66,12 +69,39 @@ const ITEMS = [
     ...NO_INSTALMENTS,
     next_due_date: '2026-12-31',
     overdue: false,
+    days_overdue: 0,
   },
 ]
 
+const AGE_RANGES = {
+  DAYS_1_30: [1, 30],
+  DAYS_31_60: [31, 60],
+  DAYS_61_90: [61, 90],
+  DAYS_91_PLUS: [91, Infinity],
+} as const
+
+const inGroup = (item: (typeof ITEMS)[number], bucket: keyof typeof AGE_RANGES) =>
+  item.overdue && item.days_overdue >= AGE_RANGES[bucket][0] && item.days_overdue <= AGE_RANGES[bucket][1]
+
+/** Like the API: past instalments only, or the whole remaining amount of an overdue item without instalments. */
+function overdueSum(items: typeof ITEMS) {
+  return items
+    .filter((item) => item.overdue)
+    .reduce((total, item) => total + Number(item.instalments.length ? item.overdue_amount : item.remaining_amount), 0)
+}
+
+function sorted(items: typeof ITEMS, params: URLSearchParams) {
+  const field = params.get('sort')
+  if (!field) return items
+  const value = (item: (typeof ITEMS)[number]) =>
+    field === 'remaining' ? Number(item.remaining_amount) : field === 'customer' ? item.customer_name : (item.due_date ?? '9999')
+  const sign = params.get('direction') === 'desc' ? -1 : 1
+  return [...items].sort((a, b) => sign * (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : 0))
+}
+
 /** The list API: filters apply to rows and totals, the customer options always cover the whole snapshot. */
 function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
-  const items = all.filter(
+  const matching = all.filter(
     (item) =>
       (params.get('overdue') !== 'true' || item.overdue) &&
       (params.get('includeSettled') === 'true' || Number(item.remaining_amount) !== 0) &&
@@ -80,21 +110,63 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
         item.doc_no.toLowerCase().startsWith(params.get('search')!.toLowerCase()) ||
         item.customer_name.toLowerCase().includes(params.get('search')!.toLowerCase())),
   )
+  const bucket = params.get('bucket') as keyof typeof AGE_RANGES | null
+  const items = sorted(bucket ? matching.filter((item) => inGroup(item, bucket)) : matching, params)
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
+  const aging = {
+    buckets: (Object.keys(AGE_RANGES) as (keyof typeof AGE_RANGES)[]).map((key) => {
+      const group = matching.filter((item) => inGroup(item, key))
+      return { bucket: key, count: group.length, overdue_amount: overdueSum(group).toFixed(2) }
+    }),
+  }
   const pageNumber = Number(params.get('page') ?? 1)
-  const customers = [...new Map(all.filter((item) => item.customer_id).map((item) => [item.customer_id, item.customer_name]))]
   return {
     as_of: '2026-11-01',
     items: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
     page: pageNumber,
     page_size: pageSize,
     total: items.length,
-    totals: { remaining_amount: sum.toFixed(2), by_customer: [] },
-    customers: customers.map(([customer_id, customer_name]) => ({ customer_id, customer_name })),
+    totals: { remaining_amount: sum.toFixed(2), overdue_amount: overdueSum(items).toFixed(2) },
+    aging,
   }
 }
 
+/** Per-customer totals of the same filtered items, largest open amount first (like the backend). */
+function customerTotals(all: typeof ITEMS, params: URLSearchParams) {
+  const filtered = list(all, new URLSearchParams(params), all.length || 1)
+  const groups = new Map<string | null, typeof ITEMS>()
+  for (const item of filtered.items) groups.set(item.customer_id, [...(groups.get(item.customer_id) ?? []), item])
+  const money = (rows: typeof ITEMS) => rows.reduce((total, item) => total + Number(item.remaining_amount), 0).toFixed(2)
+  const items = [...groups]
+    .map(([customer_id, rows]) => ({
+      customer_id,
+      customer_name: rows[0].customer_name,
+      count: rows.length,
+      remaining_amount: money(rows),
+      overdue_amount: overdueSum(rows).toFixed(2),
+    }))
+    .sort((a, b) => Number(b.remaining_amount) - Number(a.remaining_amount))
+  return { as_of: filtered.as_of, items, page: 1, page_size: 50, total: items.length, totals: filtered.totals, aging: filtered.aging }
+}
+
+function customerOptions(all: typeof ITEMS, params: URLSearchParams) {
+  const needle = (params.get('search') ?? '').toLowerCase()
+  const id = params.get('customerId')
+  const options = [...new Map(all.filter((item) => item.customer_id).map((item) => [item.customer_id, item.customer_name]))]
+    .filter(([customerId, name]) => (!id || customerId === id) && name.toLowerCase().includes(needle))
+    .map(([customer_id, customer_name]) => ({ customer_id, customer_name }))
+  return { options, has_more: false }
+}
+
 async function mockOpenItems(page: Page, items = ITEMS, status = 200, pageSize = 50) {
+  for (const [path, respond] of [
+    ['customers', customerTotals],
+    ['customer-options', customerOptions],
+  ] as const) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/${path}`), (route) =>
+      route.fulfill({ status, json: status === 200 ? respond(items, new URL(route.request().url()).searchParams) : {} }),
+    )
+  }
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), async (route) => {
     const params = new URL(route.request().url()).searchParams
     // Like the backend (@IsUUID on customerId): a malformed id is a 400.
@@ -170,6 +242,47 @@ test.describe('Legacy open items (AUT-630)', () => {
     expect(errors).toEqual([])
   })
 
+  for (const role of ['ADMIN', 'ACCOUNTING'] as const) {
+    test(`AUT-2967: without an import the empty page guides ${role} (375px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+        route.fulfill({
+          json: {
+            userId: 'user-1',
+            email: 'user@example.com',
+            tenantId: 'tenant-1',
+            activeRole: role,
+            activeSiteId: 'site-1',
+            defaultLocale: 'de',
+            preferredLocale: null,
+            customFieldsEnabled: false,
+            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role }],
+          },
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), (route) =>
+        route.fulfill({ json: { ...list([], new URLSearchParams()), as_of: null } }),
+      )
+      await page.goto('/finance/legacy-open-items')
+      const link = page.getByRole('link', { name: deFinance.legacyOpenItems.importAction })
+      if (role === 'ADMIN') {
+        await expect(page.getByText(deFinance.legacyOpenItems.noImport)).toBeVisible()
+        await expect(link).toHaveAttribute('href', '/settings/data-import?entity=LEGACY_OPEN_ITEM')
+        await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+        await attach(page, testInfo, 'legacy-open-items-empty-admin-de-375')
+        await link.click()
+        await expect(page).toHaveURL(/\/settings\/data-import\?entity=LEGACY_OPEN_ITEM$/)
+      } else {
+        await expect(page.getByText(deFinance.legacyOpenItems.askAdmin)).toBeVisible()
+        await expect(link).toHaveCount(0)
+        await attach(page, testInfo, 'legacy-open-items-empty-accounting-de-375')
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
   test('shows the overdue instalment, the next rate and the expandable rates', async ({ page }, testInfo) => {
     const split = {
       ...ITEMS[0],
@@ -185,6 +298,8 @@ test.describe('Legacy open items (AUT-630)', () => {
       ],
       overdue_instalment_count: 1,
       overdue_amount: '300.00',
+      overdue: true,
+      days_overdue: 36,
     }
     const problems = watchErrors(page)
     await mockOpenItems(page, [split, ITEMS[2]])
@@ -192,7 +307,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
     const row = page.getByTestId('legacy-open-item-row')
     await expect(row).toHaveCount(1)
-    await expect(row.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeVisible()
+    await expect(row.getByText(/Überfällig seit \d+ Tagen/).first()).toBeVisible()
     await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('1/2')
     await expect(row.getByTestId('legacy-open-item-overdue-part')).toContainText('300,00')
     await attach(page, testInfo, 'legacy-open-items-instalments-overdue-filter-de-1280')
@@ -211,6 +326,53 @@ test.describe('Legacy open items (AUT-630)', () => {
     expect(problems).toEqual([])
   })
 
+  for (const locale of ['de', 'en'] as const) {
+    test(`AUT-2973: open and overdue sums stand side by side, without the future instalment (${locale})`, async ({ page }, testInfo) => {
+      const labels = locale === 'de' ? deFinance.legacyOpenItems : enFinance.legacyOpenItems
+      // Amounts keep the Austrian format in both languages (formatCurrency).
+      const [open, overdue] = ['1.050,00', '750,00']
+      const due = { ...ITEMS[0], doc_no: 'RE-A-1001', original_amount: '450.00', remaining_amount: '450.00' }
+      const rates = {
+        ...ITEMS[0],
+        id: 'oi-5',
+        doc_no: 'RE-A-2001',
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        instalments: [
+          { due_date: '2026-11-15', remaining_amount: '300.00', overdue: true },
+          { due_date: '2026-12-25', remaining_amount: '300.00', overdue: false },
+        ],
+        overdue_instalment_count: 1,
+        overdue_amount: '300.00',
+      }
+      const problems = watchErrors(page)
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+      await mockOpenItems(page, [due, rates])
+      await page.goto('/finance/legacy-open-items')
+      const openTotal = page.getByTestId('legacy-open-items-total')
+      const overdueTotal = page.getByTestId('legacy-open-items-overdue-total')
+      const expectBoth = async () => {
+        await expect(openTotal).toContainText(labels.total.split('{{')[0])
+        await expect(openTotal).toContainText(open)
+        await expect(overdueTotal).toContainText(labels.overdueTotal.split('{{')[0])
+        await expect(overdueTotal).toContainText(overdue)
+      }
+      await expectBoth()
+      await attach(page, testInfo, `legacy-open-items-totals-unfiltered-${locale}-1280`)
+
+      await page.getByRole('button', { name: labels.overdueOnly }).click()
+      await expect(page).toHaveURL(/overdue=true/)
+      await expectBoth()
+      await attach(page, testInfo, `legacy-open-items-totals-overdue-filter-${locale}-1280`)
+
+      await page.setViewportSize({ width: 375, height: 812 })
+      await expect(overdueTotal).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+      await attach(page, testInfo, `legacy-open-items-totals-overdue-filter-${locale}-375`)
+      expect(problems).toEqual([])
+    })
+  }
+
   test('WHEN overdue items load THEN no DOM nesting error and no div inside a paragraph (AUT-1365)', async ({ page }, testInfo) => {
     const problems = watchErrors(page)
     await mockOpenItems(page)
@@ -221,14 +383,94 @@ test.describe('Legacy open items (AUT-630)', () => {
       await page.setViewportSize({ width, height })
       await page.goto('/finance/legacy-open-items')
       await expect(page.getByTestId('legacy-open-item-card').first()).toBeAttached()
-      await expect(page.getByText(deFinance.legacyOpenItems.overdue, { exact: true }).first()).toBeAttached()
+      await expect(page.getByText(/Überfällig seit \d+ Tagen/).first()).toBeAttached()
       expect(await page.locator('p div').count()).toBe(0)
       if (width === 375) {
-        await expect(page.getByTestId('legacy-open-item-card').first().getByText(deFinance.legacyOpenItems.overdue, { exact: true })).toBeVisible()
+        await expect(page.getByTestId('legacy-open-item-card').first().getByText(/Überfällig seit \d+ Tagen/)).toBeVisible()
       }
       await attach(page, testInfo, `legacy-open-items-overdue-badge-no-nesting-error-de-${width}`)
     }
     expect(problems).toEqual([])
+  })
+
+  test('WHEN the customer view opens THEN count, open and overdue per customer are listed by amount and the total equals the item list; WHEN a customer is clicked THEN their items show (AUT-2984)', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const total = page.getByTestId('legacy-open-items-total')
+    await expect(total).toContainText('88,00')
+
+    await page.getByRole('tab', { name: deFinance.legacyOpenItems.views.customers }).click()
+    const rows = page.getByTestId('legacy-open-item-customer-row')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(0)).toContainText('Muster GmbH')
+    await expect(rows.nth(0)).toContainText('58,00')
+    await expect(rows.nth(0)).toContainText('70,00')
+    await expect(rows.nth(1)).toContainText('Beta GmbH')
+    await expect(total).toContainText('88,00')
+    await attach(page, testInfo, 'legacy-open-items-customers-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const cards = page.getByTestId('legacy-open-item-customer-card')
+    await expect(cards).toHaveCount(2)
+    const link = cards.first().getByRole('link', { name: 'Muster GmbH' })
+    await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    for (const name of Object.values(deFinance.legacyOpenItems.views)) {
+      await expect.poll(async () => Math.round((await page.getByRole('tab', { name }).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    }
+    expect(await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth)).toBeLessThanOrEqual(1)
+    await attach(page, testInfo, 'legacy-open-items-customers-de-375')
+
+    await link.click()
+    await expect(page).toHaveURL(new RegExp(`/finance/legacy-open-items\\?customerId=${CUSTOMER_ID}$`))
+    await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(2)
+    await expect(total).toContainText('58,00')
+    await expect(page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter })).toContainText('Muster GmbH')
+    await attach(page, testInfo, 'legacy-open-items-customers-click-through-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the customer view has no items THEN the empty text shows; WHEN loading fails THEN an error with retry shows (AUT-2984)', async ({ page }, testInfo) => {
+    await mockOpenItems(page, [] as typeof ITEMS)
+    await page.goto('/finance/legacy-open-items?tab=customers')
+    await expect(page.getByText(deFinance.legacyOpenItems.empty)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-customers-empty-de-1280')
+
+    await mockOpenItems(page, ITEMS, 500)
+    await page.reload()
+    await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeVisible()
+    await expect(page.getByRole('button', { name: deCommon.actions.retry })).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-customers-error-de-1280')
+  })
+
+  test('WHEN the customer filter opens THEN it asks the server; WHEN a name is typed THEN the server narrows the choices (AUT-2984)', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await mockOpenItems(page)
+    const optionRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/customer-options')) optionRequests.push(new URL(request.url()).search)
+    })
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(optionRequests).toEqual([])
+
+    await page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }).click()
+    await expect(page.getByRole('option')).toHaveCount(3)
+    await page.getByPlaceholder(deFinance.legacyOpenItems.customerSearchPlaceholder).fill('bet')
+    await expect(page.getByRole('option')).toHaveCount(1)
+    expect(optionRequests).toContain('?search=bet')
+    await attach(page, testInfo, 'legacy-open-items-customer-filter-search-de-1280')
+
+    await page.getByPlaceholder(deFinance.legacyOpenItems.customerSearchPlaceholder).fill('zzz')
+    await expect(page.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-customer-filter-empty-de-1280')
+
+    await page.getByPlaceholder(deFinance.legacyOpenItems.customerSearchPlaceholder).fill('bet')
+    await page.getByRole('option', { name: 'Beta GmbH' }).click()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('30,00')
+    await attach(page, testInfo, 'legacy-open-items-customer-filter-picked-de-1280')
+    expect(errors).toEqual([])
   })
 
   test('the CSV export carries the search', async ({ page }) => {
@@ -628,7 +870,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await summaryCall
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
-    await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+    await expect(page.getByTestId('overdue-invoices-hint')).toHaveCount(0)
     await attach(page, testInfo, 'legacy-open-items-customer-badge-none-de-1280')
   })
 
@@ -656,6 +898,35 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }).click()
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(14)
     await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page2-de-1280')
+  })
+
+  test('WHEN the snapshot is 150 days old THEN its age is highlighted and missing payments are named', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2027-03-31T12:00:00Z'))
+    const errors = watchErrors(page)
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const stand = page.getByTestId('legacy-open-items-stand')
+    await expect(stand).toContainText('vor 150 Tagen')
+    await expect(stand).toContainText(deFinance.legacyOpenItems.asOfNote)
+    await expect(stand).toHaveAttribute('data-stale', 'true')
+    await attach(page, testInfo, 'legacy-open-items-stand-stale-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(stand).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await attach(page, testInfo, 'legacy-open-items-stand-stale-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the snapshot is recent THEN the age shows without a warning', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'))
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const stand = page.getByTestId('legacy-open-items-stand')
+    await expect(stand).toContainText('vor 5 Tagen')
+    await expect(stand).toContainText(deFinance.legacyOpenItems.asOfNote)
+    await expect(stand).toHaveAttribute('data-stale', 'false')
+    await attach(page, testInfo, 'legacy-open-items-stand-recent-de-1280')
   })
 
   const FLAG_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`
@@ -704,15 +975,19 @@ test.describe('Legacy open items (AUT-630)', () => {
       await page.setViewportSize(viewport)
       const { summaryCalls, errors } = await openCustomerAsSales(page, {
         status: 200,
-        json: { customer_id: CUSTOMER_ID, has_overdue: true },
+        json: { customer_id: CUSTOMER_ID, has_overdue: true, as_of: '2026-07-22' },
       })
-      const hint = page.getByTestId('legacy-overdue-flag')
-      await expect(hint).toHaveText(deCustomers.detail.legacyOverdueFlag)
-      await expect(hint).not.toContainText(/\d/)
+      const hint = page.getByTestId('overdue-invoices-hint')
+      // One hint for legacy items and ACP invoices together (AUT-2823).
+      await expect(hint).toHaveCount(1)
+      await expect(hint).toHaveText(
+        `${deCustomers.detail.overdueInvoicesHint} · ${deCustomers.detail.overdueInvoicesHintAsOf.replace('{{date}}', '22. Juli 2026')}`,
+      )
+      await expect(hint).not.toContainText(/€|EUR|\d,\d{2}/)
       await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
       expect(summaryCalls).toHaveLength(0)
       expect(errors).toEqual([])
-      await attach(page, testInfo, `legacy-overdue-flag-sales-de-${viewport.width}`)
+      await attach(page, testInfo, `overdue-invoices-hint-sales-customer-de-${viewport.width}`)
     })
   }
 
@@ -723,9 +998,107 @@ test.describe('Legacy open items (AUT-630)', () => {
     test(`AUT-1362: SALES sees no hint when ${noHint.name}`, async ({ page }, testInfo) => {
       const { errors } = await openCustomerAsSales(page, noHint.flag)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+      await expect(page.getByTestId('overdue-invoices-hint')).toHaveCount(0)
       expect(errors).toEqual([])
-      await attach(page, testInfo, `legacy-overdue-flag-sales-${noHint.shot}-de-1280`)
+      await attach(page, testInfo, `overdue-invoices-hint-sales-customer-${noHint.shot}-de-1280`)
     })
   }
+})
+
+test.describe('Legacy open items: whom to call first (AUT-2983)', () => {
+  const T = deFinance.legacyOpenItems
+  // Fixed past dates, only shown and ordered by the mock; never compared with today.
+  const dueFor = (days: number) => new Date(Date.UTC(2026, 10, 1) - days * 86_400_000).toISOString().slice(0, 10)
+  const invoice = (docNo: string, remaining: string, days: number) => ({
+    ...ITEMS[0],
+    id: docNo,
+    doc_no: docNo,
+    original_amount: remaining,
+    remaining_amount: remaining,
+    days_overdue: days,
+    due_date: dueFor(days),
+    next_due_date: dueFor(days),
+  })
+  const DEBTS = [invoice('A-SMALL', '10.00', 3), invoice('A-BIG', '900.00', 45), invoice('A-OLD', '200.00', 300)]
+  const docNos = (page: Page) => page.getByTestId('legacy-open-item-row').locator('td:nth-child(3)')
+
+  test('WHEN Rest or Fällig is clicked THEN the list is sorted and the sort survives a reload', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await mockOpenItems(page, DEBTS)
+    await page.goto('/finance/legacy-open-items')
+    await page.getByRole('button', { name: T.columns.remaining }).click()
+    await expect(page).toHaveURL(/sort=remaining&dir=desc/)
+    await expect(docNos(page)).toHaveText(['A-BIG', 'A-OLD', 'A-SMALL'])
+    await attach(page, testInfo, 'legacy-open-items-sorted-remaining-de-1280')
+    await page.reload()
+    await expect(docNos(page)).toHaveText(['A-BIG', 'A-OLD', 'A-SMALL'])
+
+    await page.getByRole('button', { name: T.columns.dueDate, exact: true }).click()
+    await expect(page).toHaveURL(/sort=dueDate&dir=asc/)
+    await expect(docNos(page)).toHaveText(['A-OLD', 'A-BIG', 'A-SMALL'])
+    await expect(page.getByRole('columnheader', { name: T.columns.dueDate })).toHaveAttribute('aria-sort', 'ascending')
+    await expect(page.getByTestId('legacy-open-item-row').first()).toContainText('Überfällig seit 300 Tagen')
+    await attach(page, testInfo, 'legacy-open-items-sorted-due-days-overdue-de-1280')
+
+    const exported = page.waitForRequest((request) => request.url().includes('/export?') && request.url().includes('sort=dueDate&direction=asc'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/export'), (route) =>
+      route.fulfill({ status: 200, contentType: 'text/csv', body: 'doc_no\n' }),
+    )
+    await page.getByRole('button', { name: T.export }).click()
+    await exported
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN an age group is chosen THEN only its items show; an empty group says so and can be removed', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await mockOpenItems(page, DEBTS)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-items-overdue-total')).toContainText('1.110,00')
+    await page.getByTestId('legacy-open-items-age-DAYS_31_60').click()
+    await expect(page).toHaveURL(/bucket=DAYS_31_60/)
+    await expect(docNos(page)).toHaveText(['A-BIG'])
+    await expect(page.getByTestId('legacy-open-items-age-DAYS_31_60')).toHaveAttribute('aria-pressed', 'true')
+    await attach(page, testInfo, 'legacy-open-items-age-filter-de-1280')
+
+    await page.getByTestId('legacy-open-items-age-DAYS_61_90').click()
+    await expect(page.getByText(T.empty)).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-age-filter-empty-de-1280')
+    await page.getByTestId('legacy-open-items-age-DAYS_61_90').click()
+    await expect(docNos(page)).toHaveCount(3)
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN used at 375px THEN cards show days overdue, sorting and page jumps have 44px targets', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOpenItems(page, DEBTS, 200, 1)
+    await page.goto('/finance/legacy-open-items')
+    const sort = page.getByRole('combobox', { name: T.sort.label })
+    await sort.click()
+    await page.getByRole('option', { name: T.sort.remainingDesc }).click()
+    await expect(page.getByTestId('legacy-open-item-card')).toContainText('A-BIG')
+    await expect(page.getByTestId('legacy-open-item-card')).toContainText('Überfällig seit 45 Tagen')
+    await attach(page, testInfo, 'legacy-open-items-sorted-card-days-overdue-de-375')
+
+    const last = page.getByRole('button', { name: T.lastPage })
+    for (const target of [sort, last, page.getByTestId('legacy-open-items-age-DAYS_1_30')]) {
+      await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    }
+    await last.click()
+    await expect(page.getByTestId('legacy-open-items-page')).toHaveText('Seite 3 von 3')
+    await expect(page.getByTestId('legacy-open-item-card')).toContainText('A-SMALL')
+    const width = await page.evaluate(() => [document.body.scrollWidth, document.body.clientWidth])
+    expect(width[0]).toBeLessThanOrEqual(width[1] + 1)
+    await last.scrollIntoViewIfNeeded()
+    // The four page buttons stay on one line.
+    const first = page.getByRole('button', { name: T.firstPage })
+    await expect(async () => {
+      const [firstBox, lastBox] = [await first.boundingBox(), await last.boundingBox()]
+      expect(Math.round(lastBox?.y ?? -1)).toBe(Math.round(firstBox?.y ?? -2))
+    }).toPass()
+    await attach(page, testInfo, 'legacy-open-items-last-page-de-375')
+    await page.getByRole('button', { name: T.firstPage }).click()
+    await expect(page.getByTestId('legacy-open-items-page')).toHaveText('Seite 1 von 3')
+    expect(errors).toEqual([])
+  })
 })

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockListResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
@@ -85,6 +85,8 @@ async function mockApi(page: Page, { role = 'ADMIN', prepareItems = [], patchErr
       }
       return json(set)
     }
+    if (path === '/api/tyre-sets/bin-occupancy') return json({ occupants: [], suggestedBinLabel: '' })
+    if (path === '/api/tyre-sets/settings') return json({ storageFeeCents: null, storageFeeCurrentPeriod: 'current' })
     if (path === '/api/tyre-sets/prepare') return json({ targetDate: '2026-12-07', leadWorkingDays: 1, state: 'OK', items: prepareItems })
     if (path === `/api/tyre-sets/${SET_ID}`) return json(set)
     if (path === `/api/tyre-sets/by-vehicle/${VEHICLE_ID}`) return json({ data: [set] })
@@ -122,9 +124,8 @@ function collectErrors(page: Page) {
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
-  // Dialog and toast animations finish before the screenshot.
-  await page.waitForTimeout(500)
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  // Dialog and toast animations are finished, not caught half way.
+  await testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 }
 
 async function openDetail(page: Page) {
@@ -138,7 +139,7 @@ function prepareItem(id: string, patch: Record<string, unknown>) {
   return {
     workshopOrderId: `order-${id}`, orderNumber: `WA-${id}`, scheduledStartAt: '2026-12-07T08:00:00.000Z', bayName: 'Bay 1',
     plate: 'W-10851T', tyreSetId: `set-${id}`, setLabel: `Winter ${id}`, season: 'WINTER', locationCode: 'R1', binLabel: `F${id}`,
-    worstStatus: 'GOOD', dotWarning: false, setSource: 'SEASON', prepared: false, preparedAt: null, ...patch,
+    worstStatus: 'GOOD', dotWarning: false, setSource: 'SEASON', needsSetChoice: false, setAssignable: false, prepared: false, preparedAt: null, ...patch,
   }
 }
 
@@ -255,6 +256,8 @@ test.describe('AUT-4161 Räder des Vorbesitzers', () => {
     const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
 
     await expect(dialog.getByTestId('tyre-owner-warning')).toContainText(belongsToSeller)
+    // The measurement of the removed set is not part of this flow.
+    await dialog.getByLabel(swap.measure).click()
     await expect(submit).toBeDisabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(owner.confirmReason)
     await attach(page, testInfo, 'tyre-owner-swap-warning-de-1280')
@@ -262,7 +265,7 @@ test.describe('AUT-4161 Räder des Vorbesitzers', () => {
     await dialog.getByRole('checkbox', { name: owner.confirm }).check()
     await submit.click()
     await expect(page.getByText(swap.success)).toBeVisible()
-    expect(state.writes[0]).toMatchObject({ path: `/api/tyre-sets/${SET_ID}/check-out`, body: { confirmOtherOwner: true } })
+    expect(state.writes).toMatchObject([{ path: '/api/tyre-sets/swap', body: { outgoingId: SET_ID, confirmOtherOwner: true } }])
     expect(errors).toEqual([])
   })
 

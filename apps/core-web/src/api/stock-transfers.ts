@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
 import { i18n } from "@/lib/i18n";
 import { fetchWithAuth } from "./client";
 import { throwHttpError } from "@/lib/error-utils";
@@ -32,6 +33,8 @@ export type ReceiveStockTransferPayload =
   components["schemas"]["ReceiveStockTransferDto"];
 export type ReturnStockTransferPayload =
   components["schemas"]["ReturnStockTransferDto"];
+export type AcceptReturnStockTransferPayload =
+  components["schemas"]["AcceptReturnStockTransferDto"];
 
 const STOCK_TRANSFER_API = "/api/stock-transfers";
 
@@ -49,7 +52,11 @@ async function settleStockTransferMutation(
   transfer: StockTransfer,
 ) {
   queryClient.setQueryData(stockTransferKeys.detail(transfer.id), transfer);
-  await queryClient.invalidateQueries({ queryKey: stockTransferKeys.all });
+  // The dashboard widget counts the list's rows, so it goes stale with them (also without a socket).
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: stockTransferKeys.all }),
+    queryClient.invalidateQueries({ queryKey: dashboardWidgetKeys.source("stock-transfers") }),
+  ]);
 }
 
 export function useStockTransfers(
@@ -247,6 +254,26 @@ export function useReturnStockTransfer(transferId: string) {
         },
       );
       return parseStockTransferResponse(response, i18n.t("inventory:stockTransfers.errors.returnFailed"));
+    },
+    onSuccess: (transfer) => settleStockTransferMutation(queryClient, transfer),
+  });
+}
+
+export function useAcceptReturnStockTransfer(transferId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...stockTransferKeys.all, "accept-return"],
+    mutationFn: async (payload: AcceptReturnStockTransferPayload) => {
+      const response = await fetchWithAuth(
+        `${STOCK_TRANSFER_API}/${transferId}/accept-return`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      return parseStockTransferResponse(response, i18n.t("inventory:stockTransfers.errors.acceptReturnFailed"));
     },
     onSuccess: (transfer) => settleStockTransferMutation(queryClient, transfer),
   });

@@ -185,7 +185,7 @@ describe('VehicleDetail', () => {
 
     expect(screen.getByTestId('audit-history-link')).toHaveAttribute(
       'href',
-      '/settings/audit-logs?auditEntityType=Vehicle&auditEntityId=veh-12345678-abcd',
+      '/settings/audit-logs?filter_entityType=Vehicle&filter_entityId=veh-12345678-abcd',
     )
   })
 

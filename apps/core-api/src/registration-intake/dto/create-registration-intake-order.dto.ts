@@ -1,27 +1,27 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { PickType } from '@nestjs/swagger';
+import { CreateWorkshopOrderDto } from '../../workshop/dto/create-workshop-order.dto.js';
 
-export class CreateRegistrationIntakeOrderDto {
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  odometer?: number;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(100)
-  fuelLevel?: number;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  reportedIssue?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  notes?: string;
-}
+/**
+ * AUT-3910: the Zulassungsschein only supplies customer and vehicle; everything else the advisor entered in the intake
+ * dialog is the same data as for any other intake, so km and fuel level are required here too.
+ */
+export class CreateRegistrationIntakeOrderDto extends PickType(
+  CreateWorkshopOrderDto,
+  [
+    'odometer',
+    'fuelLevel',
+    'reportedIssue',
+    'notes',
+    'expectedReportedIssue',
+    'expectedNotes',
+    'pickupPromisedAt',
+    'callbackPhone',
+    'approvalLimitCents',
+    'scheduledStartAt',
+    'scheduledEndAt',
+    'scheduledOrderId',
+    'createSeparate',
+    'overrideCustomerBlock',
+    'blockOverrideReason',
+  ] as const,
+) {}

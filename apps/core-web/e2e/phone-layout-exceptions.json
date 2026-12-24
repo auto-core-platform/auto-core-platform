@@ -1,0 +1,80 @@
+{
+  "routesNotVisited": [
+    "/",
+    "/agent/supervision",
+    "/finance/credit-notes/:id",
+    "/finance/invoices",
+    "/hr",
+    "/inventory/:itemId/ledger",
+    "/invoices",
+    "/mechanic",
+    "/purchase-bills/:id",
+    "/purchase-bills/new",
+    "/purchase-invoices/new",
+    "/sales/invoices/:id",
+    "/sales/invoices/:id/edit",
+    "/sales/invoices/new",
+    "/stock-transfers/:id",
+    "/vehicle-stock/:vehicleId",
+    "/vehicle-stock/:vehicleId/listing",
+    "/vehicle-stock/purchases/:id",
+    "/vehicle-stock/purchases/new",
+    "/vehicle-stock/sales/:id",
+    "/vehicle-stock/sales/new",
+    "/vehicles/stock",
+    "/workshop/capacity",
+    "/workshop/loaner-bookings/:id/print",
+    "/workshop/orders/:id/check-in",
+    "/workshop/orders/:id/garantie-kulanz",
+    "/workshop/pick",
+    "/workshop/planner",
+    "/workshop/tyre-storage/:id"
+  ],
+  "problems": {
+    "booking requests": [
+      "page scrolls sideways at 320px"
+    ],
+    "employees": [
+      "under 44px: a \"Mitarbeiter\"",
+      "under 44px: a \"Urlaub\"",
+      "under 44px: a \"Zeiterfassung\""
+    ],
+    "leave": [
+      "under 44px: a \"Mitarbeiter\"",
+      "under 44px: a \"Urlaub\"",
+      "under 44px: a \"Zeiterfassung\""
+    ],
+    "new purchase order": [
+      "under 44px: combobox \"Lieferant\""
+    ],
+    "purchase order detail": [
+      "page scrolls sideways at 320px"
+    ],
+    "purchase orders list": [
+      "under 44px: a \"PO-#-#\""
+    ],
+    "receivables": [
+      "under 44px: a \"Muster GmbH\"",
+      "under 44px: a \"RE-A#Y-#\""
+    ],
+    "settings: labor": [
+      "under 44px: button \"Aktiv: ein\"",
+      "under 44px: button \"Diagnostic Labor\"",
+      "under 44px: button \"€ #,#\""
+    ],
+    "settings: storage locations": [
+      "under 44px: button \"Aisle F TOTE-#\""
+    ],
+    "time clock": [
+      "under 44px: a \"Mitarbeiter\"",
+      "under 44px: a \"Urlaub\"",
+      "under 44px: a \"Zeiterfassung\""
+    ],
+    "warranty due list": [
+      "under 44px: select \"Zeitraum\""
+    ],
+    "workshop report": [
+      "page scrolls sideways at 320px"
+    ]
+  }
+}

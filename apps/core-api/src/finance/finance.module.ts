@@ -1,5 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import { FinanceService } from './finance.service.js';
+import { RevenueStatementService } from './revenue-statement.service.js';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 import { FinanceController } from './finance.controller.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -11,6 +12,8 @@ import { DunningSettingsService } from './dunning/dunning-settings.service.js';
 import { DunningProposalController } from './dunning/proposal/dunning-proposal.controller.js';
 import { DunningProposalService } from './dunning/proposal/dunning-proposal.service.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
+import { DashboardRevenueController } from './dashboard-revenue/dashboard-revenue.controller.js';
+import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.service.js';
 
 @Global()
 @Module({
@@ -20,14 +23,17 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
     DunningSettingsController,
     DunningProposalController,
     ReceivablesController,
+    DashboardRevenueController,
   ],
   providers: [
     FinanceService,
+    RevenueStatementService,
     CostBearerPayerService,
     DunningSettingsService,
     DunningProposalService,
     DunningEnabledGuard,
     ReceivablesService,
+    DashboardRevenueService,
   ],
   exports: [FinanceService, AccountingExportModule],
 })

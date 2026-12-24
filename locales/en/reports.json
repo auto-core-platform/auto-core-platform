@@ -68,10 +68,10 @@
       "cardsFormulas": "Formulas",
       "cardsHintLabel": "Explanation: metrics",
       "hints": {
-        "available": "Target time per working-time model minus leave, public holidays and closure days.",
+        "available": "Target time × productive share, minus leave, holidays and closure days.",
         "clocked": "Time clocked onto work orders (time clock), not an appointment or accounting booking.",
         "sold": "Labor hours invoiced to customers (sold time).",
-        "utilisation": "Utilisation = clocked time ÷ available time.",
+        "utilisation": "Utilisation = clocked time ÷ available time. Productive staff only.",
         "productivity": "Productivity = invoiced hours ÷ clocked time, from 1 h clocked. Several on one task: split by clocked time, without clocked time by assignment.",
         "laborNet": "Net labor revenue from invoices in the period.",
         "orders": "Number of invoiced or closed orders in the period.",
@@ -160,6 +160,7 @@
     "compare": {
       "label": "Comparison",
       "previous": "Previous period",
+      "month": "Same period last month",
       "year": "Previous year",
       "off": "Off",
       "ppUnit": "percentage points",
@@ -201,6 +202,8 @@
       "goal": "Target: {{target}} %",
       "missing": "No target set.",
       "set": "Set target"
-    }
+    },
+    "apprentice": "Apprentice {{percent}} %",
+    "notProductive": "not productive"
   }
 }

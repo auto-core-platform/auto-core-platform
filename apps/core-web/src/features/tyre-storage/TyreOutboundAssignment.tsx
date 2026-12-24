@@ -94,6 +94,6 @@ function TyreOutboundAssignmentForOrder({ orderId, customerId, sets }: Props) {
 
 export function TyreOutboundAssignment({ order, sets }: { order?: SwapOrder; sets: readonly TyreSet[] }) {
   const access = useAccess()
-  const allowed = Boolean(order?.bookable) && can(access, 'tyre.set.check_out')
+  const allowed = Boolean(order?.bookable) && can(access, 'tyre.set.update')
   return order && allowed ? <TyreOutboundAssignmentForOrder orderId={order.id} customerId={order.customerId} sets={sets} /> : null
 }

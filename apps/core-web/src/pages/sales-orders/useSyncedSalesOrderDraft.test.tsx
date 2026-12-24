@@ -12,7 +12,12 @@ import { SalesOrderLinesEditor } from './SalesOrderLinesEditor'
 
 vi.mock('@/api/sales-orders')
 const noParts = () => ({ data: { data: [] }, isError: false })
-vi.mock('@/api/inventory', () => ({ useInventory: () => noParts(), useSalesOrderParts: () => noParts() }))
+vi.mock('@/api/inventory', () => ({
+  useInventory: () => noParts(),
+  useSalesOrderParts: () => noParts(),
+  useInventoryStockAtSite: () => ({ data: [] }),
+}))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-1' } }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -50,8 +55,9 @@ function renderEditor(serverNow: SalesOrder) {
     queryKey: ['sales-order', 'so-1'],
     queryFn: () => Promise.resolve(serverNow),
   } as never)
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient()
+  const page = (order: SalesOrder) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/sales-orders/so-1']}>
         <Routes>
           <Route
@@ -59,15 +65,18 @@ function renderEditor(serverNow: SalesOrder) {
             element={
               <>
                 <Link to="/sales-orders">back</Link>
-                <SalesOrderLinesEditor order={loaded} onBlockedChange={() => undefined} />
+                <SalesOrderLinesEditor order={order} onBlockedChange={() => undefined} />
               </>
             }
           />
           <Route path="/sales-orders" element={<p>list</p>} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(page(loaded))
+  /** The live refetch delivers another version of the order. */
+  return (next: SalesOrder) => view.rerender(page(next))
 }
 
 const price = (line = 0) => document.getElementById(`line-${line}-price`) as HTMLInputElement
@@ -179,5 +188,18 @@ describe('two people in one sales order (AUT-3355)', () => {
     expect(await screen.findByText('list')).toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN a discount is unreadable and the other person saves THEN the typed text stays and leaving asks', async () => {
+    const receive = renderEditor(loaded)
+    const discount = document.getElementById('line-0-discount') as HTMLInputElement
+
+    type(discount, 'abc')
+    receive(orderWith([row('l1', 'Bremsscheibe', 111)], '2026-12-01T10:01:00.000Z'))
+    leave()
+
+    expect(discount).toHaveValue('abc')
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+    expect(update).not.toHaveBeenCalled()
   })
 })
