@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { flowErrors, json } from './utils/stale-draft-world'
 import { pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -66,6 +66,8 @@ async function mockOrder(page: Page, preview: () => Preview) {
     }),
   )
   await json(page, `/api/workshop/orders/${orderId}/estimates`, [])
+  await json(page, `/api/workshop/orders/${orderId}/check-in`, null)
+  await json(page, `/api/vehicles/${order.vehicle.id}`, createMockVehicle())
   // Page routes win over the context default of AutoCorePage.
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/billing-preview`), (route) => {
     const answer = preview()
