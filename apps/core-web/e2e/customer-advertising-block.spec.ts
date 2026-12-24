@@ -5,6 +5,7 @@ import { json, mockConsentPage } from './utils/consent-page-mock'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { pageOverflow } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' }
 
@@ -112,7 +113,7 @@ async function evidence(page: Page, locator: ReturnType<Page['locator']>, testIn
 }
 
 async function expectFits(page: Page) {
-  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
 }
 
 test.describe('Customer advertising block (AUT-4333)', () => {
@@ -124,7 +125,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
       await expect(card(page)).toContainText(B.dateUnknown)
       await expectFits(page)
       const remove = card(page).getByRole('button', { name: B.mail_stop.remove })
-      expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(remove)).toBeGreaterThanOrEqual(44)
       await evidence(page, card(page), testInfo, `advertising-block-imported-de-${width}`)
     })
   }
