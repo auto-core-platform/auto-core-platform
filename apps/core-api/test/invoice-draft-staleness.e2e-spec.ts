@@ -58,8 +58,8 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
     }>;
   }
 
-  /** A COMPLETED order with one labor line and a draft invoice made from it. */
-  async function createOrderWithDraft() {
+  /** An order with one task that carries one labor line. */
+  async function createOrderWithLine(line: LineInput) {
     const vehicleId = await createWorkshopVehicle(prisma, customerId);
     const order = await auth(api().post('/api/workshop/orders'))
       .send({ customerId, vehicleId, odometer: 1000, fuelLevel: 50 })
@@ -69,21 +69,28 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
       .send({ title: 'Service' })
       .expect(201);
     const taskId = task.body.id as string;
-    const first = await saveLines(orderId, taskId, 0, [
-      { description: 'Inspection', unitPrice: 100 },
-    ]);
+    const [firstLine] = await saveLines(orderId, taskId, 0, [line]);
+    return { orderId, taskId, firstLine };
+  }
+
+  async function finishTaskAndDraft(orderId: string, taskId: string) {
     await auth(api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`))
       .send({ status: 'DONE' })
       .expect(200);
     const draft = await auth(api().post('/api/invoices/drafts'))
       .send({ workshopOrderId: orderId })
       .expect(201);
-    return {
-      orderId,
-      taskId,
-      invoiceId: draft.body.id as string,
-      firstLine: first[0],
-    };
+    return draft.body;
+  }
+
+  /** A COMPLETED order with one labor line and a draft invoice made from it. */
+  async function createOrderWithDraft() {
+    const created = await createOrderWithLine({
+      description: 'Inspection',
+      unitPrice: 100,
+    });
+    const draft = await finishTaskAndDraft(created.orderId, created.taskId);
+    return { ...created, invoiceId: draft.id as string };
   }
 
   async function addLoanerLine(
@@ -268,6 +275,49 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
     expect(sequenceOf(nextIssued.body.invoice_number as string)).toBe(
       sequenceOf(number) + 1,
     );
+  });
+
+  it('AUT-4048 previews the shop supplies before the draft exists with the amounts the draft then carries', async () => {
+    await prisma.legalEntity.updateMany({
+      where: { tenant_id: tenantId },
+      data: {
+        shop_supplies_enabled: true,
+        shop_supplies_percent: 3,
+        shop_supplies_cap_net: 15,
+      },
+    });
+    try {
+      const { orderId, taskId } = await createOrderWithLine({
+        description: 'Inspection',
+        unitPrice: 200,
+      });
+
+      const preview = await auth(
+        api().get(`/api/workshop/orders/${orderId}/billing-preview`),
+      ).expect(200);
+      expect(preview.body.shop_supplies).toEqual({
+        percent: '3',
+        net: '6.00',
+        tax_rate: '20.00',
+      });
+
+      const draft = await finishTaskAndDraft(orderId, taskId);
+      const surcharge = draft.items.find(
+        (item: { is_shop_supplies?: boolean }) => item.is_shop_supplies,
+      );
+      expect(Number(surcharge.unit_price)).toBe(6);
+      expect(Number(draft.total_gross)).toBeCloseTo(247.2);
+
+      // Another tenant's order id answers like an unknown one.
+      await auth(
+        api().get(`/api/workshop/orders/unknown-order/billing-preview`),
+      ).expect(404);
+    } finally {
+      await prisma.legalEntity.updateMany({
+        where: { tenant_id: tenantId },
+        data: { shop_supplies_enabled: false },
+      });
+    }
   });
 
   /** Issue and a second draft change queue behind a held invoice row; the issue is first. */

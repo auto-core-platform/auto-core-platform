@@ -31,6 +31,12 @@ vi.mock('@/api/workshop-check-in', () => {
   // Without network a refetch is paused: its promise stays open.
   const paused = () => new Promise<never>(() => undefined)
   return {
+    workshopCheckInKeys: {
+      record: (orderId: string) => ['workshop-check-in', orderId],
+      inspection: (orderId: string) => ['inspection', orderId],
+      media: (orderId: string) => ['media', orderId],
+    },
+    fetchWorkshopCheckInRecord: paused,
     useWorkshopCheckIn: () => ({ data: record, refetch: paused }),
     useWorkshopCheckInMedia: () => ({ data: [], refetch: paused }),
     useWorkshopCheckInInspection: () => ({ data: undefined }),

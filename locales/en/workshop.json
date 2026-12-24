@@ -762,6 +762,8 @@
       "rescheduledNoNumber": "Moved: {{target}}",
       "undo": "Undo",
       "rescheduleUndone": "Move undone",
+      "scheduleChanged": "Meanwhile moved to {{target}}",
+      "scheduleRemoved": "Appointment changed meanwhile",
       "rescheduleFailed": "Failed to reschedule workshop order"
     },
     "createSheet": {
@@ -1262,6 +1264,27 @@
       "closeTitle": "Close this claim?",
       "closeDescription": "A closed claim is read-only. To file the claim again, create a new one.",
       "cancel": "Cancel"
+    },
+    "billing": {
+      "approvedTitle": "Update the payer",
+      "rejectedTitle": "Rejected: who pays?",
+      "pays": "paid by: {{payer}}",
+      "alsoMoves": "Not claimed, moves too: {{amount}}",
+      "matches": "Payer matches the claim.",
+      "switchTo": "Switch to {{payer}}",
+      "splitOff": "Split invoicing is off: the customer pays.",
+      "billed": "Already billed, cannot change.",
+      "switched": "Now paid by: {{payer}}",
+      "payerInvoiced": "{{payer}}: already invoiced.",
+      "ownBearer": "A line has its own payer, cannot switch.",
+      "switchFailed": "Could not change the payer",
+      "warningTitle": "Check claim and payer",
+      "issueOpen": "Claim open, paid by: {{payer}}",
+      "issueApproved": "Approved, but paid by: {{payer}}",
+      "issueRejected": "Rejected, but paid by: {{payer}}",
+      "review": "Review claim",
+      "checkFailed": "Warranty claims not checked",
+      "retry": "Check again"
     }
   },
   "orderHeader": {
@@ -1897,6 +1920,10 @@
     }
   },
   "checkoutSummary": {
+    "shopSupplies": "Shop supplies",
+    "shopSuppliesPercent": "Shop supplies {{percent}}",
+    "shopSuppliesError": "Shop supplies not loaded: total may be too low",
+    "shopSuppliesRetry": "Reload",
     "title": "Billing",
     "titleDraft": "Draft invoice {{number}}",
     "titleIssued": "Invoice {{number}}",
@@ -1911,6 +1938,11 @@
     "draftBlockedOpenTasks_one": "Only possible once all tasks are done (1 open)",
     "draftBlockedOpenTasks_other": "Only possible once all tasks are done ({{count}} open)",
     "draftBlockedNotCompleted": "Only possible once the order is completed",
+    "issueBlockedOpenTasks_one": "Issue once all tasks are done (1 open)",
+    "issueBlockedOpenTasks_other": "Issue once all tasks are done ({{count}} open)",
+    "issueBlockedNotCompleted": "Issue once the order is completed",
+    "issueDisabledOpenTasks": "Finish the open tasks first",
+    "issueDisabledNotCompleted": "Complete the order first",
     "openTask": "Open task",
     "openTaskLabel": "Open task: {{task}}",
     "issuing": "Issuing...",
@@ -3505,6 +3537,10 @@
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
     "orderLoanerBook": "Book loaner",
+    "warrantyPayCustomer": "Claim: customer pays",
+    "warrantyPayWarranty": "Claim: switch to warranty",
+    "warrantyPayGoodwill": "Claim: switch to goodwill",
+    "warrantyPayInternal": "Claim: book internally",
     "loanerCorrectReturn": "Correct return",
     "loanerWhoHad": "Who had the car?",
     "loanerHistoryPrint": "Print answer",
@@ -3841,6 +3877,21 @@
       "purchaseOrdersOverdue": "Overdue purchase orders",
       "pickingToday": "To pick today",
       "stockTransfersOpen": "Open transfers"
+    },
+    "cardsButton": "Cards",
+    "toggleCards": "Show or hide cards",
+    "cards": {
+      "bookingRequests": "Online requests",
+      "pickerl": "Pickerl",
+      "gewaehrleistung": "Warranty",
+      "agedStock": "Aged stock",
+      "leaveRequests": "Leave requests",
+      "tyrePrepare": "Tyre preparation",
+      "workshopKpi": "Workshop KPIs",
+      "agentSupervision": "Agent Supervision",
+      "revenue": "Revenue this month",
+      "receivables": "Receivables",
+      "workshopSites": "Workshop by site"
     }
   },
   "estimateQuote": {

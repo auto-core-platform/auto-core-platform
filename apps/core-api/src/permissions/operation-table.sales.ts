@@ -427,6 +427,19 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'AccountingAllocationBackfillController.missing': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  // No fiscal_lock: an export needs a locked period, and the invoice is not changed.
+  'AccountingAllocationBackfillController.backfill': op(
+    'accounting_export.create',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'AccountingExportReadinessController.drafts': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,
@@ -490,6 +503,11 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LegacyOpenItemController.customerOverdueFlag': op(
+    'legacy_open_item.flag.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOverdueFlags': op(
     'legacy_open_item.flag.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
@@ -561,6 +579,12 @@ export const SALES_OPERATIONS: OperationTable = {
   'CustomerController.update': op(
     'customer.update',
     BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  // AUT-2827: the due date of the next invoice follows these terms, so SALES only reads them.
+  'CustomerController.updatePaymentTerms': op(
+    'customer.payment_terms.update',
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'CustomerController.liftLegacyRestriction': op(

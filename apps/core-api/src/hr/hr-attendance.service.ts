@@ -30,6 +30,7 @@ import {
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
+  QueryMyAttendanceDto,
   AttendanceDayTotalsDto,
 } from './dto/hr-attendance.dto.js';
 import {
@@ -499,6 +500,32 @@ export class HrAttendanceService {
     };
   }
 
+  /** AUT-3021: own events; the person comes from the session, never from the request. */
+  async getMyAttendance(
+    query: QueryMyAttendanceDto,
+  ): Promise<AttendanceEventResponseDto[]> {
+    const me = await this.identity.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.loadAttendance(tenantId, {
+      from: query.from,
+      to: query.to,
+      employeeId: me.id,
+    });
+  }
+
+  /** AUT-3021: own day totals, same rule as the team view. */
+  async getMyAttendanceDayTotals(
+    query: QueryMyAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    const me = await this.identity.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.loadAttendanceDayTotals(tenantId, {
+      from: query.from,
+      to: query.to,
+      employeeId: me.id,
+    });
+  }
+
   /**
    * Day totals per employee and local day for [from, to] (AUT-2997): one rule for month view, CSV and team rows.
    * Shifts over midnight are cut at the day borders; carry-in and the next event are loaded beyond the range.
@@ -508,6 +535,13 @@ export class HrAttendanceService {
   ): Promise<AttendanceDayTotalsDto[]> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    return this.loadAttendanceDayTotals(tenantId, query);
+  }
+
+  private async loadAttendanceDayTotals(
+    tenantId: string,
+    query: QueryHrAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
     const timezone = await loadAttendanceTimezone(
       this.prisma,
       tenantId,
@@ -542,6 +576,8 @@ export class HrAttendanceService {
           day: `${y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`,
           start: zonedWallClockToUtc(timezone, y, m, dd, 0, 0),
           end: zonedWallClockToUtc(timezone, y, m, dd + 1, 0, 0),
+          nightEnd: zonedWallClockToUtc(timezone, y, m, dd, 6, 0),
+          nightStart: zonedWallClockToUtc(timezone, y, m, dd, 20, 0),
         };
       },
     );
@@ -606,6 +642,13 @@ export class HrAttendanceService {
   ): Promise<AttendanceEventResponseDto[]> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    return this.loadAttendance(tenantId, query);
+  }
+
+  private async loadAttendance(
+    tenantId: string,
+    query: QueryHrAttendanceDto,
+  ): Promise<AttendanceEventResponseDto[]> {
     const timezone = await loadAttendanceTimezone(
       this.prisma,
       tenantId,

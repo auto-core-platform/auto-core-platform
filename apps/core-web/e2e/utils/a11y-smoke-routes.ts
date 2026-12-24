@@ -763,6 +763,26 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'mechanic times',
+    path: A11Y_SMOKE_PATHS_BY_NAME['mechanic times'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/mechanic/queue', { data: [] });
+      await mockApi(page, '/api/hr/me/attendance/events', []);
+      await mockApi(page, '/api/hr/me/attendance/day-totals', []);
+      await mockApi(page, '/api/hr/me', {
+        employee: { id: 'emp-a11y-1', name: 'Lukas Hofer', role: 'MECHANIC', annualLeaveMinutes: 12000 },
+        clockState: 'CLOCKED_OUT',
+        remainingLeaveMinutes: 12000,
+        timezone: 'Europe/Vienna',
+      });
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('heading', { name: hrDe.clock.myTimes.title })).toBeVisible();
+      await expect(page.getByText(hrDe.clock.myTimes.empty)).toBeVisible();
+    },
+  },
+  {
     name: 'tyre prepare print',
     path: A11Y_SMOKE_PATHS_BY_NAME['tyre prepare print'],
     mock: mockTyrePrepare,

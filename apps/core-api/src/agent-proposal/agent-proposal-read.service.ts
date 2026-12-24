@@ -46,6 +46,7 @@ import {
   type ProposalSource,
 } from './agent-proposal-source.js';
 import { findSubjectSearchWhere } from './agent-proposal-subject-search.js';
+import { loadSuccessors } from './agent-proposal-successor.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import { loadSubjectContexts } from './agent-proposal-subject-context.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
@@ -172,6 +173,7 @@ export class AgentProposalReadService {
       await this.siteContext.listAuthorizedSiteIds(),
       proposals,
     );
+    const successors = await loadSuccessors(this.prisma, tenantId, proposals);
     return {
       data: proposals.map((proposal) => ({
         ...toAgentProposalResponseDto(
@@ -181,6 +183,7 @@ export class AgentProposalReadService {
           subjectContexts,
         ),
         approval_blocked_code: approvalBlockedCode(role, proposal.action_type),
+        resubmitted_as: successors.get(proposal.id) ?? null,
         duplicates_order_line: duplicates.has(proposal.id),
       })),
       total,
@@ -350,7 +353,9 @@ export class AgentProposalReadService {
 
     const { summaries: workshopOrderSummaries, duplicates } =
       await this.loadWorkshopOrderContext(tenantId, [proposal]);
+    const successors = await loadSuccessors(this.prisma, tenantId, [proposal]);
     return {
+      resubmitted_as: successors.get(proposal.id) ?? null,
       ...(await this.toResponseWithDecider(
         tenantId,
         proposal,

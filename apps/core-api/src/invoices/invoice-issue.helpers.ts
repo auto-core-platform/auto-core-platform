@@ -31,6 +31,7 @@ import {
   assertDraftMatchesOrder,
   loadLockedOrderForDraft,
 } from './invoice-draft-staleness.helpers.js';
+import { assertNoLineMissingOnIssuedInvoices } from '../workshop/workshop-billed-lines.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
@@ -81,6 +82,19 @@ export function assertInvoicePayerMatchesOrder(invoice: {
       code: INVOICE_BILL_TO_CHANGED_CODE,
       message:
         'The bill-to customer of the order changed after the draft was created. Create the draft again.',
+    });
+  }
+}
+
+/** AUT-4051: a task added after the draft reopens the order; the draft cannot be issued until it is done. */
+export function assertOrderCompletedForIssue(order: {
+  status: WorkshopOrderStatus;
+}): void {
+  if (order.status !== WorkshopOrderStatus.COMPLETED) {
+    throw new ConflictException({
+      code: 'INVOICE_ISSUE_ORDER_NOT_COMPLETED',
+      message:
+        'The workshop order is not completed. Finish all tasks before issuing the invoice.',
     });
   }
 }
@@ -168,8 +182,10 @@ export async function executeIssueInvoice(
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
   await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
+  assertOrderCompletedForIssue(lockedOrder);
   // AUT-3871: a version declined after the draft was made leaves the lines unchanged, so issuing asks as well.
   await assertOrderExtraWorkConfirmed(tx, tenantId, lockedOrder.id);
+  await assertNoLineMissingOnIssuedInvoices(tx, tenantId, lockedOrder);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

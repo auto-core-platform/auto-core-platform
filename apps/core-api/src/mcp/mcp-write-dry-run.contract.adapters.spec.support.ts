@@ -170,6 +170,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
     partsReservation: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
       findMany: jest.fn().mockResolvedValue([]),
     },

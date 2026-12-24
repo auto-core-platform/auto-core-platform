@@ -19,6 +19,7 @@ import {
   useClampPage,
   useDropUnknownCustomer,
   useLegacyOpenItemFilter,
+  useLegacyOpenItemScope,
 } from '@/components/finance/legacy-open-items-controls'
 import { CloseLegacyStock } from '@/components/finance/legacy-open-items-close'
 import { LegacyOpenItemsStand } from '@/components/finance/legacy-open-items-stand'
@@ -36,7 +37,7 @@ export default function LegacyOpenItemsPage() {
   const list = useLegacyOpenItems(state.filter, state.page, !showCustomers)
   const customerTotals = useLegacyOpenItemCustomers(state.filter, state.page, showCustomers)
   const active = showCustomers ? customerTotals : list
-  const asOf = active.data?.as_of
+  const { legalEntities, asOf } = useLegacyOpenItemScope(state.legalEntityId, active.data)
   const hasCustomer = state.customerId !== ALL_CUSTOMERS
   const selected = useLegacyOpenItemCustomerOptions({ customerId: state.customerId }, hasCustomer)
   useDropUnknownCustomer(state.customerId, selected.data)
@@ -48,6 +49,7 @@ export default function LegacyOpenItemsPage() {
     onRetry: () => void active.refetch(),
     page: state.page,
     onPageChange: state.setPage,
+    selectedLegalEntity: state.legalEntityId,
   }
 
   if (access.ready && !canReadLegacyOpenItems(access)) {
@@ -71,7 +73,7 @@ export default function LegacyOpenItemsPage() {
           </div>
         }
       />
-      <LegacyOpenItemFilters state={state} selectedName={selected.data?.options[0]?.customer_name} />
+      <LegacyOpenItemFilters state={state} legalEntities={legalEntities} selectedName={selected.data?.options[0]?.customer_name} />
       <LegacyOpenItemAging list={active} active={state.bucket} onChange={state.setBucket} />
       <Tabs value={state.view} onValueChange={(value) => state.setView(value === 'customers' ? 'customers' : 'items')}>
         <TabsList>

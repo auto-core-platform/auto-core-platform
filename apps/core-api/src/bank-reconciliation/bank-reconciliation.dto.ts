@@ -327,6 +327,12 @@ export class BankTransactionSummaryDto {
   })
   unmatchedOpenAmount!: string;
 
+  @ApiProperty({
+    description:
+      'Open transactions in a foreign currency; their amounts are not in the sum.',
+  })
+  unmatchedForeignCount!: number;
+
   @ApiProperty()
   matchedCount!: number;
 

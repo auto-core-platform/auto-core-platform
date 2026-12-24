@@ -510,7 +510,10 @@
     "agedStockTitle": "Aged stock · over 90 days",
     "agedStockCostBasis": "Cost basis {{amount}}",
     "pickerlDueTitle": "Pickerl due in {{count}} days",
-    "gewaehrleistungDueTitle": "Warranty ends in {{count}} days"
+    "gewaehrleistungDueTitle": "Warranty ends in {{count}} days",
+    "pickerlDueCardTitle": "Pickerl due",
+    "gewaehrleistungDueCardTitle": "Warranty ends",
+    "dueWindowDays": "{{count}} days"
   },
   "parties": {
     "title": "Parties",
