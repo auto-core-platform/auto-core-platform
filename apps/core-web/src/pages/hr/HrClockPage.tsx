@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { buildActiveStaff, buildDayStaff } from './clock-staff'
 import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -31,6 +31,7 @@ import { canReadEmployees } from '@/features/actions/action-role-predicates'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { AddBreakButton } from '@/components/hr/AddBreakButton'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { AttendanceChangeNote, OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
@@ -193,11 +194,12 @@ function EventNote({ row, reviewLabel, timezone, t }: { row: AttendanceTableRow;
   )
 }
 
-function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
+function SelectedDaySummary({ day, employeeId, timezone, t, onAction }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'>; onAction: (target: AttendanceEntryTarget) => void }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
+  const addBreak = useCallback(() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' }), [onAction, employeeId, day])
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} breakAction={<AddBreakButton onAddBreak={addBreak} />} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}
@@ -476,7 +478,7 @@ function ManagerAttendanceSection({
         </h3>
       ) : null}
 
-      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} onAction={setEntryTarget} />
 
       <div ref={historyRef} className='space-y-4 [&_[data-review-target]]:scroll-mb-24 [&_[data-review-target]]:bg-primary/15'>
         <AttendanceDetailSection

@@ -10147,7 +10147,8 @@
                 "INVOICE",
                 "CREDIT_NOTE",
                 "STOCK_ADJUSTMENT",
-                "PURCHASE_INVOICE"
+                "PURCHASE_INVOICE",
+                "WRITE_OFF"
               ]
             }
           },
@@ -10805,6 +10806,37 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/overdue-flags": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOverdueFlags",
+        "parameters": [
+          {
+            "name": "customerIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated customer ids, at most 200",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemOverdueFlagsDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -14980,7 +15012,7 @@
             "description": "Workshop task deleted successfully."
           },
           "400": {
-            "description": "Task cannot be deleted because the order is invoiced or already has a linked invoice.",
+            "description": "Task cannot be deleted because the order has an invoice that is no longer a draft.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27174,6 +27206,61 @@
         ]
       }
     },
+    "/api/hr/attendance/calendar": {
+      "get": {
+        "operationId": "HrController_attendanceCalendarDays",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceCalendarDayDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/summary": {
       "get": {
         "operationId": "HrController_attendanceSummary",
@@ -27274,6 +27361,38 @@
           }
         },
         "summary": "Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/break": {
+      "post": {
+        "operationId": "HrController_createBreak",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHrAttendanceBreakDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -35032,6 +35151,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/hidden-cards": {
+      "get": {
+        "operationId": "DashboardWidgetsController_hiddenCards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "put": {
+        "operationId": "DashboardWidgetsController_setCardHidden",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDashboardCardHiddenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
                 }
               }
             }
@@ -50825,6 +50994,14 @@
             "type": "string",
             "description": "AUT-3871: overrun threshold in gross percent, as a decimal string."
           },
+          "write_off_small_amount_limit": {
+            "type": "string",
+            "description": "AUT-2915: Kleinbetrag write-off limit in EUR."
+          },
+          "write_off_skonto_percent_limit": {
+            "type": "string",
+            "description": "AUT-2915: Skonto write-off limit in percent of the invoice."
+          },
           "dunning_enabled": {
             "type": "boolean"
           },
@@ -50866,6 +51043,8 @@
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
           "estimate_overrun_threshold_pct",
+          "write_off_small_amount_limit",
+          "write_off_skonto_percent_limit",
           "dunning_enabled",
           "inventory_count_four_eyes",
           "default_revenue_group_labor_id",
@@ -50906,6 +51085,18 @@
             "minimum": 0,
             "maximum": 10,
             "description": "AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked."
+          },
+          "write_off_small_amount_limit": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "AUT-2915: highest rest (EUR) a bank allocation may write off as Kleinbetrag."
+          },
+          "write_off_skonto_percent_limit": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "AUT-2915: highest rest a bank allocation may write off as Skonto, percent of the invoice gross."
           },
           "dunning_enabled": {
             "type": "boolean"
@@ -52272,7 +52463,8 @@
               "INVOICE",
               "CREDIT_NOTE",
               "STOCK_ADJUSTMENT",
-              "PURCHASE_INVOICE"
+              "PURCHASE_INVOICE",
+              "WRITE_OFF"
             ]
           },
           "number": {
@@ -52392,7 +52584,8 @@
               "INVOICE",
               "CREDIT_NOTE",
               "STOCK_ADJUSTMENT",
-              "PURCHASE_INVOICE"
+              "PURCHASE_INVOICE",
+              "WRITE_OFF"
             ]
           },
           "documentNumber": {
@@ -52420,7 +52613,8 @@
               "INVOICE",
               "CREDIT_NOTE",
               "STOCK_ADJUSTMENT",
-              "PURCHASE_INVOICE"
+              "PURCHASE_INVOICE",
+              "WRITE_OFF"
             ]
           },
           "number": {
@@ -52769,7 +52963,8 @@
               "INVOICE",
               "CREDIT_NOTE",
               "STOCK_ADJUSTMENT",
-              "PURCHASE_INVOICE"
+              "PURCHASE_INVOICE",
+              "WRITE_OFF"
             ]
           },
           "number": {
@@ -52987,7 +53182,8 @@
               "INVOICE",
               "CREDIT_NOTE",
               "STOCK_ADJUSTMENT",
-              "PURCHASE_INVOICE"
+              "PURCHASE_INVOICE",
+              "WRITE_OFF"
             ]
           },
           "documentCount": {
@@ -53164,7 +53360,8 @@
               "INVOICE",
               "CREDIT_NOTE",
               "STOCK_ADJUSTMENT",
-              "PURCHASE_INVOICE"
+              "PURCHASE_INVOICE",
+              "WRITE_OFF"
             ]
           },
           "number": {
@@ -53849,6 +54046,37 @@
           "has_more"
         ]
       },
+      "LegacyOpenItemOverdueCustomerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true,
+            "description": "Snapshot date, set only when legacy items are overdue"
+          }
+        },
+        "required": [
+          "customer_id",
+          "as_of"
+        ]
+      },
+      "LegacyOpenItemOverdueFlagsDto": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemOverdueCustomerDto"
+            }
+          }
+        },
+        "required": [
+          "customers"
+        ]
+      },
       "LegacyOpenItemCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -53913,6 +54141,23 @@
           "as_of"
         ]
       },
+      "BankWriteOffLimitsDto": {
+        "type": "object",
+        "properties": {
+          "smallAmount": {
+            "type": "string",
+            "description": "Highest rest (EUR) to write off as Kleinbetrag (AUT-2915)."
+          },
+          "skontoAmount": {
+            "type": "string",
+            "description": "Highest rest (EUR) of this invoice to write off as Skonto."
+          }
+        },
+        "required": [
+          "smallAmount",
+          "skontoAmount"
+        ]
+      },
       "BankMatchReasonDto": {
         "type": "object",
         "properties": {
@@ -53970,6 +54215,9 @@
           },
           "unallocatedTransferAmount": {
             "type": "string"
+          },
+          "writeOffLimits": {
+            "$ref": "#/components/schemas/BankWriteOffLimitsDto"
           },
           "score": {
             "type": "number"
@@ -54299,6 +54547,9 @@
           },
           "suggestedAmount": {
             "type": "string"
+          },
+          "writeOffLimits": {
+            "$ref": "#/components/schemas/BankWriteOffLimitsDto"
           }
         },
         "required": [
@@ -54336,6 +54587,14 @@
             "type": "string",
             "example": "120.00",
             "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,2})?$"
+          },
+          "writeOff": {
+            "type": "string",
+            "enum": [
+              "SKONTO",
+              "SMALL_AMOUNT"
+            ],
+            "description": "Write off the rest of this invoice (AUT-2915). Omitted: the rest stays open."
           }
         },
         "required": [
@@ -54363,6 +54622,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Allocate the available amount up to the invoice balance. Supply either invoiceId or allocations."
+          },
+          "writeOff": {
+            "type": "string",
+            "enum": [
+              "SKONTO",
+              "SMALL_AMOUNT"
+            ],
+            "description": "With invoiceId: write off the rest after this allocation (AUT-2915). Omitted: the rest stays open."
           },
           "allocations": {
             "minItems": 1,
@@ -77062,6 +77329,10 @@
             "type": "number",
             "description": "Minutes at the doctor on this local day"
           },
+          "nightMinutes": {
+            "type": "number",
+            "description": "Minutes worked between 20:00 and 06:00 local on this day"
+          },
           "breakMissing": {
             "type": "boolean",
             "description": "More than 6 h worked with less than 30 minutes break"
@@ -77078,8 +77349,76 @@
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",
+          "nightMinutes",
           "breakMissing",
           "incomplete"
+        ]
+      },
+      "LeaveType": {
+        "type": "string",
+        "enum": [
+          "VACATION",
+          "TIME_OFF_IN_LIEU",
+          "SICK",
+          "SPECIAL",
+          "VOCATIONAL_SCHOOL",
+          "OTHER"
+        ]
+      },
+      "AttendanceDayAbsenceDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaveType"
+              }
+            ]
+          },
+          "minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "Absence minutes of this day; null without a work schedule"
+          }
+        },
+        "required": [
+          "type",
+          "minutes"
+        ]
+      },
+      "AttendanceCalendarDayDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-08"
+          },
+          "absences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceDayAbsenceDto"
+            }
+          },
+          "holidayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedWork": {
+            "type": "boolean",
+            "description": "Scheduled working day of an active employee (no holiday, after hiring)"
+          }
+        },
+        "required": [
+          "employeeId",
+          "day",
+          "absences",
+          "holidayName",
+          "expectedWork"
         ]
       },
       "CreateHrAttendanceDto": {
@@ -77155,6 +77494,32 @@
           "employeeId",
           "clockInAt",
           "clockOutAt",
+          "note"
+        ]
+      },
+      "CreateHrAttendanceBreakDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "employeeId",
           "note"
         ]
       },
@@ -85718,6 +86083,77 @@
           "fiscalReceipts"
         ]
       },
+      "PaymentWriteOffDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SKONTO",
+              "SMALL_AMOUNT"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string",
+            "description": "VAT correction contained in the amount."
+          },
+          "bookedOn": {
+            "type": "string",
+            "description": "Booking date of the payment (YYYY-MM-DD)."
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "Taken back with the bank allocation."
+          },
+          "issuerName": {
+            "type": "string",
+            "description": "Company that issues the correction receipt."
+          },
+          "issuerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "marginScheme": {
+            "type": "boolean",
+            "description": "Margin-scheme invoice: the customer receipt shows neither net nor VAT."
+          },
+          "marginSchemeLegalNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "amount",
+          "net",
+          "tax",
+          "bookedOn",
+          "createdAt",
+          "createdByName",
+          "reversed",
+          "issuerName",
+          "issuerVatId",
+          "marginScheme",
+          "marginSchemeLegalNote"
+        ]
+      },
       "BankPaymentHistoryItemDto": {
         "type": "object",
         "properties": {
@@ -85779,6 +86215,14 @@
           "reversalReason": {
             "type": "string",
             "nullable": true
+          },
+          "writeOff": {
+            "description": "Rest written off with this allocation (AUT-2915).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentWriteOffDto"
+              }
+            ]
           },
           "reversedByName": {
             "type": "string",
@@ -86498,6 +86942,61 @@
         "required": [
           "data",
           "defaultsOffered"
+        ]
+      },
+      "DashboardHiddenCardsResponseDto": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pickerl",
+                "gewaehrleistung",
+                "agedStock",
+                "agentSupervision",
+                "bookingRequests",
+                "leaveRequests",
+                "tyrePrepare",
+                "workshopKpi",
+                "revenue",
+                "receivables",
+                "workshopSites"
+              ]
+            }
+          }
+        },
+        "required": [
+          "hidden"
+        ]
+      },
+      "SetDashboardCardHiddenDto": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "string",
+            "enum": [
+              "pickerl",
+              "gewaehrleistung",
+              "agedStock",
+              "agentSupervision",
+              "bookingRequests",
+              "leaveRequests",
+              "tyrePrepare",
+              "workshopKpi",
+              "revenue",
+              "receivables",
+              "workshopSites"
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "card",
+          "hidden"
         ]
       },
       "ImportDashboardWidgetItemDto": {

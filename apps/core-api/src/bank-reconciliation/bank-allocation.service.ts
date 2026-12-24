@@ -8,6 +8,7 @@ import {
   AuditLogAction,
   BankTransactionStatus,
   InvoiceStatus,
+  InvoiceWriteOffReason,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -49,6 +50,7 @@ import {
   bankPeriodLocked,
   bankUndoInvoiceChanged,
   bankUndoNotLatest,
+  bankWriteOffNotPossible,
   invalidBankAllocation,
 } from './bank-matching.errors.js';
 import {
@@ -83,6 +85,14 @@ import {
 } from './bank-recorded-transfers.js';
 import { exportedAsManual } from './bank-export-csv.js';
 import {
+  planWriteOffs,
+  balanceAfterWriteOff,
+  recordWriteOff,
+  writeOffRequests,
+  reverseWriteOffs,
+  type PlannedWriteOff,
+} from './bank-write-off.js';
+import {
   invoiceMatchEvidence,
   settledTransferPayments,
   unallocatedAmount,
@@ -97,7 +107,11 @@ type ActionContext = {
   debitAllocations?: DebitAllocation[];
 };
 
-type Allocation = { invoiceId: string; amount: string | null };
+type Allocation = {
+  invoiceId: string;
+  amount: string | null;
+  writeOff?: InvoiceWriteOffReason;
+};
 type ConfirmCommand = {
   version: number;
   source: NonNullable<ConfirmBankTransactionDto['source']>;
@@ -110,6 +124,18 @@ type ConfirmCommand = {
 /** A manual transfer (value date set) that was connected to a statement line; bank allocations never carry one. */
 function isLinkedRecordedTransfer(payment: Payment) {
   return payment.transfer_date !== null;
+}
+
+function writeOffAudit(writeOff: PlannedWriteOff | undefined) {
+  return writeOff
+    ? {
+        writeOff: {
+          reason: writeOff.reason,
+          amount: writeOff.amount.toFixed(2),
+          tax: writeOff.tax.toFixed(2),
+        },
+      }
+    : {};
 }
 
 /**
@@ -138,11 +164,12 @@ function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
   if (Boolean(dto.invoiceId) === Boolean(dto.allocations))
     throw invalidBankAllocation();
 
-  const allocations = dto.invoiceId
-    ? [{ invoiceId: dto.invoiceId, amount: null }]
-    : (dto.allocations ?? []).map(({ invoiceId, amount }) => ({
+  const allocations: Allocation[] = dto.invoiceId
+    ? [{ invoiceId: dto.invoiceId, amount: null, writeOff: dto.writeOff }]
+    : (dto.allocations ?? []).map(({ invoiceId, amount, writeOff }) => ({
         invoiceId,
         amount: new Prisma.Decimal(amount).toFixed(2),
+        writeOff,
       }));
   allocations.sort((a, b) => a.invoiceId.localeCompare(b.invoiceId));
   if (allocations.some(({ amount }) => amount === '0.00')) {
@@ -332,7 +359,7 @@ function buildAllocationPlan(
     if (hasPendingSettlement(invoice)) throw bankSettlementPending();
     if (!amount.gt(0)) throw bankAllocationInvalidAmount();
     if (amount.gt(balance)) throw bankAllocationExceedsBalance();
-    return { invoice, amount, balance };
+    return { invoice, amount, balance, writeOff: line.writeOff };
   });
 
   if (unallocatedAmount(context.transfer, [...context.payments, ...plan]).lt(0))
@@ -673,6 +700,11 @@ export class BankAllocationService {
       access.tenantId,
       invoices.map(({ site_id }) => site_id!),
     );
+    const writeOffs = await planWriteOffs(tx, {
+      tenantId: access.tenantId,
+      transferRest: unallocatedAmount(transfer, [...context.payments, ...plan]),
+      requests: writeOffRequests(plan),
+    });
 
     const created = [];
     for (const line of plan) {
@@ -680,7 +712,17 @@ export class BankAllocationService {
       if (await hasUnfinishedPayment(tx, access.tenantId, line.invoice.id)) {
         throw bankSettlementPending();
       }
-      created.push(await this.createPayment(context, command, line));
+      const writeOff = writeOffs.get(line.invoice.id);
+      const payment = await this.createPayment(context, command, {
+        ...line,
+        balance: balanceAfterWriteOff(line.balance, writeOff),
+      });
+      await recordWriteOff(tx, {
+        payment,
+        bookingDate: transfer.booking_date,
+        writeOff,
+      });
+      created.push(payment);
     }
 
     return this.commitAction(
@@ -694,6 +736,7 @@ export class BankAllocationService {
           invoiceId: payment.invoice_id,
           amount: payment.amount.toFixed(2),
           evidence: evidence.get(payment.invoice_id)?.reasons ?? [],
+          ...writeOffAudit(writeOffs.get(payment.invoice_id)),
         })),
       },
     );
@@ -704,6 +747,8 @@ export class BankAllocationService {
     const { tx, transfer, access } = context;
     const line = command.allocations[0];
     if (command.allocations.length !== 1) throw invalidBankAllocation();
+    // A debit settles an incoming bill; only invoices can be written off.
+    if (line.writeOff) throw bankWriteOffNotPossible();
     if (line.amount !== null && !transfer.amount.equals(line.amount)) {
       throw bankAllocationInvalidAmount();
     }
@@ -1001,6 +1046,11 @@ export class BankAllocationService {
       data: { status: PaymentStatus.REVERSED, bank_reversed_at: new Date() },
     });
     if (reversed.count !== booked.length) throw bankMatchConflict();
+    await reverseWriteOffs(
+      tx,
+      access.tenantId,
+      booked.map(({ id }) => id),
+    );
   }
 
   // The undo moves the invoice's updatedAt and status; allocations that stay must still be undoable later.

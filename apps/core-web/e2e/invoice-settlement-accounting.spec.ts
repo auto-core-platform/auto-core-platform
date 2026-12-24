@@ -871,3 +871,90 @@ test.describe('Sales member with the payment right (AUT-3326)', () => {
   }
 })
 
+
+test.describe('Invoice history of a written-off rest (AUT-2915)', () => {
+  const written = {
+    id: 'pay-wo',
+    method: 'BANK_TRANSFER',
+    status: 'SETTLED',
+    amount: '68.70',
+    currency: 'EUR',
+    bookingDate: '2026-11-10',
+    reference: 'RE-2026-0004',
+    writeOff: {
+      id: 'wo-1',
+      reason: 'SKONTO',
+      amount: '51.30',
+      net: '42.75',
+      tax: '8.55',
+      bookedOn: '2026-11-10',
+      createdAt: '2026-11-10T10:00:00.000Z',
+      createdByName: 'Anna Buchhaltung',
+      reversed: false,
+      issuerName: 'Muster Autohaus GmbH',
+      issuerVatId: 'ATU12345678',
+      marginScheme: false,
+      marginSchemeLegalNote: null,
+    },
+  }
+
+  test('shows person, reason and amounts and prints the receipt', async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.print = () => {
+        document.body.dataset.printed = 'true'
+      }
+    })
+    const { errors } = await openInvoice(
+      page,
+      'ADMIN',
+      ['invoice.read', 'invoice.settlement.read', 'invoice.transfer.record', 'customer.read', 'credit_note.read'],
+      1280,
+      'OFF',
+      null,
+      { status: 'PAID', outstanding: '0.00', bankPayments: [written] },
+    )
+    const entry = page.getByTestId('invoice-write-off')
+    await expect(entry).toContainText('Skonto')
+    await expect(entry).toContainText(/51,30/)
+    await expect(entry).toContainText(/42,75/)
+    await expect(entry).toContainText(/8,55/)
+    await expect(entry).toContainText('Anna Buchhaltung')
+    await entry.scrollIntoViewIfNeeded()
+    await testInfo.attach('invoice-write-off-history-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: 'Beleg drucken' }).click()
+    await expect(page.locator('body')).toHaveAttribute('data-printed', 'true')
+    await page.emulateMedia({ media: 'print' })
+    const receipt = page.getByTestId('write-off-receipt')
+    await expect(receipt).toContainText('Muster Autohaus GmbH')
+    await expect(receipt).toContainText('RE-2026-0004')
+    await expect(receipt).toContainText(/8,55/)
+    await testInfo.attach('invoice-write-off-receipt-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('a taken-back write-off stays listed without a receipt', async ({ page }, testInfo) => {
+    await openInvoice(
+      page,
+      'ADMIN',
+      ['invoice.read', 'invoice.settlement.read', 'invoice.transfer.record', 'customer.read', 'credit_note.read'],
+      375,
+      'OFF',
+      null,
+      { bankPayments: [{ ...written, status: 'REVERSED', writeOff: { ...written.writeOff, reversed: true } }] },
+    )
+    await expect(page.getByTestId('invoice-write-off')).toHaveClass(/line-through/)
+    await expect(page.getByRole('button', { name: 'Beleg drucken' })).toHaveCount(0)
+    await page.getByTestId('invoice-write-off').scrollIntoViewIfNeeded()
+    await testInfo.attach('invoice-write-off-reversed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

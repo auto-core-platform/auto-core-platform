@@ -300,7 +300,8 @@
       "vehicle": "Fahrzeug",
       "dueMonth": "Fälligkeitsmonat"
     },
-    "removeWidgetAction": "Dashboard-Widget entfernen"
+    "removeWidgetAction": "Dashboard-Widget entfernen",
+    "cardsSaveFailed": "Karte konnte nicht gespeichert werden"
   },
   "savedViews": {
     "saveButton": "Als Seitenleisten-Ansicht speichern",

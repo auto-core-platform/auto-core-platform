@@ -20,6 +20,8 @@ import {
   useTeamLeave,
   useUpdateLeave,
   useUpdateWorkSchedule,
+  useCreateAttendanceBreak,
+  useCreateAttendanceShift,
 } from './hr'
 import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -192,6 +194,25 @@ describe('HR punch without network (AUT-2999)', () => {
     result.current.mutate({ type: 'PAUSE' })
 
     await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['break', useCreateAttendanceBreak, { employeeId: 'e1', startAt: '2026-01-07T11:00:00.000Z', endAt: '2026-01-07T11:30:00.000Z', note: 'x' }],
+    ['shift', useCreateAttendanceShift, { employeeId: 'e1', clockInAt: '2026-01-07T06:00:00.000Z', clockOutAt: '2026-01-07T15:00:00.000Z', note: 'x' }],
+  ] as const)('AUT-3006: a %s entry fails at once while offline and is never sent later', async (_name, useEntry, payload) => {
+    onlineManager.setOnline(false)
+    mocks.fetchWithAuth.mockRejectedValue(new TypeError('Failed to fetch'))
+    const queryClient = createQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useEntry(), { wrapper: createWrapper(queryClient) })
+
+    result.current.mutate(payload as never)
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    onlineManager.setOnline(true)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(mocks.fetchWithAuth).toHaveBeenCalledTimes(1)
     expect(invalidate).not.toHaveBeenCalled()
   })
 })

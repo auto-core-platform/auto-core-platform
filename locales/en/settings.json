@@ -125,6 +125,12 @@
     "openHr": "Go to HR"
   },
   "finance": {
+    "writeOffLimits": {
+      "title": "Write-off limits",
+      "smallAmount": "Small amount up to",
+      "skontoPercent": "Cash discount up to (of gross)",
+      "info": "Up to these limits a rest can be written off during bank reconciliation. Higher rests need a credit note."
+    },
     "subTabs": {
       "fiscal": "Fiscal control",
       "accountingExport": "Accounting export"
@@ -2508,7 +2514,8 @@
         "INVOICE": "Invoice",
         "CREDIT_NOTE": "Credit note",
         "STOCK_ADJUSTMENT": "Stock adjustment",
-        "PURCHASE_INVOICE": "Incoming bill"
+        "PURCHASE_INVOICE": "Incoming bill",
+        "WRITE_OFF": "Write-off"
       }
     },
     "changes": {

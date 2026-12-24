@@ -5,7 +5,7 @@ import { nameWhere } from '../customer/customer-search-where.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { OPEN_ITEMS_CLOSURE_KIND } from '../import/legacy-open-item-closure.kind.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { hasOverdueInvoice } from '../finance/receivables/receivables-items.js';
+import { customerIdsWithOverdueInvoice } from '../finance/receivables/receivables-items.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
   overdueCentsOf,
@@ -446,20 +446,68 @@ export class LegacyOpenItemService {
     return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
-  /** Overdue legacy items only count while the customer still owes money on balance (AUT-2980). */
-  private async owesOverdueLegacy(
-    overdueItems: Prisma.LegacyDocumentWhereInput,
-    allItems: Prisma.LegacyDocumentWhereInput,
-  ): Promise<boolean> {
-    const overdueCount = await this.prisma.legacyDocument.count({
-      where: overdueItems,
+  /**
+   * The customers among `customerIds` whose overdue legacy items count, with the oldest balance date of
+   * the legal entities these items belong to (AUT-2971): only while they still owe money on balance
+   * (AUT-2980). The one rule for both overdue flag endpoints.
+   */
+  private async overdueLegacyAsOf(
+    tenantId: string,
+    customerIds: string[],
+    today: string,
+  ): Promise<Map<string | null, string | null>> {
+    const overdue = await this.prisma.legacyDocument.findMany({
+      where: {
+        ...this.currentWhere(
+          tenantId,
+          { overdue: true, includeSettled: true },
+          today,
+        ),
+        customer_id: { in: customerIds },
+      },
+      select: {
+        customer_id: true,
+        legal_entity_id: true,
+        payload_json: true,
+      },
+      // One current run, so one balance date, per legal entity.
+      distinct: ['customer_id', 'legal_entity_id'],
     });
-    if (overdueCount === 0) return false;
-    const sum = await this.prisma.legacyDocument.aggregate({
-      where: allItems,
+    if (overdue.length === 0) return new Map();
+    const sums = await this.prisma.legacyDocument.groupBy({
+      by: ['customer_id'],
+      where: {
+        ...this.currentWhere(tenantId, { includeSettled: true }, today),
+        customer_id: { in: overdue.map((item) => item.customer_id!) },
+      },
       _sum: { remaining_amount: true },
     });
-    return new Prisma.Decimal(sum._sum.remaining_amount ?? 0).gt(0);
+    const owing = new Set(
+      sums
+        .filter((group) => group._sum.remaining_amount?.gt(0))
+        .map((group) => group.customer_id),
+    );
+    const days = new Map<
+      string | null,
+      Parameters<typeof oldestSnapshotDay>[0]
+    >();
+    for (const item of overdue) {
+      if (!owing.has(item.customer_id)) continue;
+      const payload = item.payload_json as { balance_as_of?: string } | null;
+      days.set(item.customer_id, [
+        ...(days.get(item.customer_id) ?? []),
+        {
+          legal_entity_id: item.legal_entity_id,
+          as_of: payload?.balance_as_of ?? null,
+        },
+      ]);
+    }
+    return new Map(
+      [...days].map(([customerId, entities]) => [
+        customerId,
+        oldestSnapshotDay(entities).as_of,
+      ]),
+    );
   }
 
   /**
@@ -469,24 +517,27 @@ export class LegacyOpenItemService {
    * invoices are live).
    */
   async customerOverdueFlag(customerId: string) {
-    const { tenantId, today, where } = await this.scope({
-      customerId,
-      overdue: true,
-      includeSettled: true,
-    });
-    const hasLegacy = await this.owesOverdueLegacy(
-      where,
-      this.currentWhere(tenantId, { customerId, includeSettled: true }, today),
-    );
-    const hasOverdue =
-      hasLegacy ||
-      (await hasOverdueInvoice(this.prisma, tenantId, customerId, today));
+    const { customers } = await this.customerOverdueFlags([customerId]);
     return {
       customer_id: customerId,
-      has_overdue: hasOverdue,
-      as_of: hasLegacy
-        ? oldestSnapshotDay(await snapshotDays(this.prisma, where)).as_of
-        : null,
+      has_overdue: customers.length > 0,
+      as_of: customers[0]?.as_of ?? null,
+    };
+  }
+
+  /** The batched form of the flag for hit lists: those of the asked customers with anything overdue. */
+  async customerOverdueFlags(customerIds: string[]) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const today = viennaIsoDay(new Date());
+    const [asOf, invoiced] = await Promise.all([
+      this.overdueLegacyAsOf(tenantId, customerIds, today),
+      customerIdsWithOverdueInvoice(this.prisma, tenantId, customerIds, today),
+    ]);
+    const invoicedIds = new Set(invoiced);
+    return {
+      customers: customerIds
+        .filter((id) => asOf.has(id) || invoicedIds.has(id))
+        .map((id) => ({ customer_id: id, as_of: asOf.get(id) ?? null })),
     };
   }
 

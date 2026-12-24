@@ -423,6 +423,14 @@
       "public": true,
       "params": []
     },
+    "BANK_WRITE_OFF_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": []
+    },
+    "BANK_WRITE_OFF_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
     "BAY_NAME_EXISTS": {
       "public": true,
       "params": []
@@ -2528,6 +2536,10 @@
       "params": []
     },
     "INVOICE_DUE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_ISSUE_ORDER_NOT_COMPLETED": {
       "public": true,
       "params": []
     },
@@ -6250,6 +6262,10 @@
       "params": [
         "mechanicName"
       ]
+    },
+    "WORKSHOP_TASK_ORDER_INVOICED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TASK_PARTS_INCOMPLETE": {
       "public": true,

@@ -576,6 +576,8 @@ export class HrAttendanceService {
           day: `${y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`,
           start: zonedWallClockToUtc(timezone, y, m, dd, 0, 0),
           end: zonedWallClockToUtc(timezone, y, m, dd + 1, 0, 0),
+          nightEnd: zonedWallClockToUtc(timezone, y, m, dd, 6, 0),
+          nightStart: zonedWallClockToUtc(timezone, y, m, dd, 20, 0),
         };
       },
     );

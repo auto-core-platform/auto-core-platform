@@ -3316,6 +3316,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/overdue-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerOverdueFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items/customers/{customerId}/summary": {
         parameters: {
             query?: never;
@@ -8284,6 +8300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days) */
+        get: operations["HrController_attendanceCalendarDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/summary": {
         parameters: {
             query?: never;
@@ -8329,6 +8362,23 @@ export interface paths {
         put?: never;
         /** Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only) */
         post: operations["HrController_createShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/break": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only) */
+        post: operations["HrController_createBreak"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10917,6 +10967,22 @@ export interface paths {
         get: operations["DashboardWidgetsController_list"];
         put?: never;
         post: operations["DashboardWidgetsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/hidden-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DashboardWidgetsController_hiddenCards"];
+        put: operations["DashboardWidgetsController_setCardHidden"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15906,6 +15972,10 @@ export interface components {
             split_invoicing_enabled: boolean;
             /** @description AUT-3871: overrun threshold in gross percent, as a decimal string. */
             estimate_overrun_threshold_pct: string;
+            /** @description AUT-2915: Kleinbetrag write-off limit in EUR. */
+            write_off_small_amount_limit: string;
+            /** @description AUT-2915: Skonto write-off limit in percent of the invoice. */
+            write_off_skonto_percent_limit: string;
             dunning_enabled: boolean;
             inventory_count_four_eyes: boolean;
             default_revenue_group_labor_id: number | null;
@@ -15925,6 +15995,10 @@ export interface components {
             split_invoicing_enabled?: boolean;
             /** @description AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked. */
             estimate_overrun_threshold_pct?: number;
+            /** @description AUT-2915: highest rest (EUR) a bank allocation may write off as Kleinbetrag. */
+            write_off_small_amount_limit?: number;
+            /** @description AUT-2915: highest rest a bank allocation may write off as Skonto, percent of the invoice gross. */
+            write_off_skonto_percent_limit?: number;
             dunning_enabled?: boolean;
             /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
             inventory_count_four_eyes?: boolean;
@@ -16347,7 +16421,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -16379,14 +16453,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -16481,7 +16555,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -16538,7 +16612,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -16582,7 +16656,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -16771,6 +16845,14 @@ export interface components {
             /** @description More customers match than are listed */
             has_more: boolean;
         };
+        LegacyOpenItemOverdueCustomerDto: {
+            customer_id: string;
+            /** @description Snapshot date, set only when legacy items are overdue */
+            as_of: string | null;
+        };
+        LegacyOpenItemOverdueFlagsDto: {
+            customers: components["schemas"]["LegacyOpenItemOverdueCustomerDto"][];
+        };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
             /** @description Oldest balance date over the legal entities */
@@ -16789,6 +16871,12 @@ export interface components {
             has_overdue: boolean;
             /** @description Snapshot date, set only when legacy items are overdue */
             as_of: string | null;
+        };
+        BankWriteOffLimitsDto: {
+            /** @description Highest rest (EUR) to write off as Kleinbetrag (AUT-2915). */
+            smallAmount: string;
+            /** @description Highest rest (EUR) of this invoice to write off as Skonto. */
+            skontoAmount: string;
         };
         BankMatchReasonDto: {
             /** @enum {string} */
@@ -16809,6 +16897,7 @@ export interface components {
             suggestedAmount: string;
             remainingInvoiceAmount: string;
             unallocatedTransferAmount: string;
+            writeOffLimits?: components["schemas"]["BankWriteOffLimitsDto"];
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
@@ -16904,6 +16993,7 @@ export interface components {
             dueDate: string;
             outstandingAmount: string;
             suggestedAmount: string;
+            writeOffLimits?: components["schemas"]["BankWriteOffLimitsDto"];
         };
         BankCandidatesDto: {
             data: components["schemas"]["BankCandidateDto"][];
@@ -16913,6 +17003,11 @@ export interface components {
             invoiceId: string;
             /** @example 120.00 */
             amount: string;
+            /**
+             * @description Write off the rest of this invoice (AUT-2915). Omitted: the rest stays open.
+             * @enum {string}
+             */
+            writeOff?: "SKONTO" | "SMALL_AMOUNT";
         };
         ConfirmBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -16927,6 +17022,11 @@ export interface components {
              * @description Allocate the available amount up to the invoice balance. Supply either invoiceId or allocations.
              */
             invoiceId?: string;
+            /**
+             * @description With invoiceId: write off the rest after this allocation (AUT-2915). Omitted: the rest stays open.
+             * @enum {string}
+             */
+            writeOff?: "SKONTO" | "SMALL_AMOUNT";
             allocations?: components["schemas"]["ConfirmBankAllocationDto"][];
             /**
              * @default MANUAL
@@ -23761,10 +23861,32 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description Minutes worked between 20:00 and 06:00 local on this day */
+            nightMinutes: number;
             /** @description More than 6 h worked with less than 30 minutes break */
             breakMissing: boolean;
             /** @description Past day whose last interval is never closed and not running any more (a shift closed later is complete) */
             incomplete: boolean;
+        };
+        /** @enum {string} */
+        LeaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
+        AttendanceDayAbsenceDto: {
+            type: components["schemas"]["LeaveType"];
+            /** @description Absence minutes of this day; null without a work schedule */
+            minutes: number | null;
+        };
+        AttendanceCalendarDayDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-08
+             */
+            day: string;
+            absences: components["schemas"]["AttendanceDayAbsenceDto"][];
+            holidayName: string | null;
+            /** @description Scheduled working day of an active employee (no holiday, after hiring) */
+            expectedWork: boolean;
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -23789,6 +23911,15 @@ export interface components {
             clockOutAt: string;
             note: string;
             breaks?: components["schemas"]["HrAttendanceShiftBreakDto"][];
+        };
+        CreateHrAttendanceBreakDto: {
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+            /** Format: uuid */
+            employeeId: string;
+            note: string;
         };
         CancelHrAttendanceDto: {
             reason: string;
@@ -26696,6 +26827,27 @@ export interface components {
             recordedByName?: string | null;
             fiscalReceipts: components["schemas"]["FiscalReceiptSummaryDto"][];
         };
+        PaymentWriteOffDto: {
+            id: string;
+            /** @enum {string} */
+            reason: "SKONTO" | "SMALL_AMOUNT";
+            amount: string;
+            net: string;
+            /** @description VAT correction contained in the amount. */
+            tax: string;
+            /** @description Booking date of the payment (YYYY-MM-DD). */
+            bookedOn: string;
+            createdAt: string;
+            createdByName: string | null;
+            /** @description Taken back with the bank allocation. */
+            reversed: boolean;
+            /** @description Company that issues the correction receipt. */
+            issuerName: string;
+            issuerVatId: string | null;
+            /** @description Margin-scheme invoice: the customer receipt shows neither net nor VAT. */
+            marginScheme: boolean;
+            marginSchemeLegalNote: string | null;
+        };
         BankPaymentHistoryItemDto: {
             id: string;
             /** @enum {string} */
@@ -26721,6 +26873,8 @@ export interface components {
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
+            /** @description Rest written off with this allocation (AUT-2915). */
+            writeOff?: components["schemas"]["PaymentWriteOffDto"];
             /** @description Display name of the user who reversed a cash or card payment. */
             reversedByName?: string | null;
         };
@@ -26966,6 +27120,14 @@ export interface components {
              * @enum {string}
              */
             employeeRole?: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
+        };
+        DashboardHiddenCardsResponseDto: {
+            hidden: ("pickerl" | "gewaehrleistung" | "agedStock" | "agentSupervision" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi" | "revenue" | "receivables" | "workshopSites")[];
+        };
+        SetDashboardCardHiddenDto: {
+            /** @enum {string} */
+            card: "pickerl" | "gewaehrleistung" | "agedStock" | "agentSupervision" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi" | "revenue" | "receivables" | "workshopSites";
+            hidden: boolean;
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -34261,7 +34423,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
@@ -34499,6 +34661,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    LegacyOpenItemController_customerOverdueFlags: {
+        parameters: {
+            query: {
+                /** @description Comma-separated customer ids, at most 200 */
+                customerIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemOverdueFlagsDto"];
+                };
             };
         };
     };
@@ -36862,7 +37046,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Task cannot be deleted because the order is invoiced or already has a linked invoice. */
+            /** @description Task cannot be deleted because the order has an invoice that is no longer a draft. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44045,6 +44229,29 @@ export interface operations {
             };
         };
     };
+    HrController_attendanceCalendarDays: {
+        parameters: {
+            query: {
+                employeeId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceCalendarDayDto"][];
+                };
+            };
+        };
+    };
     HrController_attendanceSummary: {
         parameters: {
             query: {
@@ -44098,6 +44305,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateHrAttendanceShiftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_createBreak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceBreakDto"];
             };
         };
         responses: {
@@ -48785,6 +49015,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardWidgetDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_hiddenCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardHiddenCardsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_setCardHidden: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDashboardCardHiddenDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardHiddenCardsResponseDto"];
                 };
             };
         };

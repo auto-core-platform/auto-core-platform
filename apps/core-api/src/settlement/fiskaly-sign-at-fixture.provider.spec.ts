@@ -11,7 +11,10 @@ const fixturePath = join(
 const fixtures = JSON.parse(readFileSync(fixturePath, 'utf8')) as {
   ids: Record<string, string>;
   normalBody: Record<string, unknown>;
-  cases: Array<{ id: string; providerResponse?: { status: number | null; transport?: string } }>;
+  cases: Array<{
+    id: string;
+    providerResponse?: { status: number | null; transport?: string };
+  }>;
 };
 
 describe('FiskalySignAtFixtureProvider', () => {

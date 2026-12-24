@@ -172,4 +172,92 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
     });
     expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
   });
+
+  describe('createBreak (AUT-3006)', () => {
+    const shift = [
+      { id: 'in', type: T.CLOCK_IN, occurred_at: new Date(at('06:20')) },
+      { id: 'out', type: T.CLOCK_OUT, occurred_at: new Date(at('15:20')) },
+    ].map((e) => ({ ...e, createdAt: e.occurred_at }));
+    const pause = {
+      employeeId: 'emp-1',
+      startAt: at('11:00'),
+      endAt: at('11:30'),
+      note: 'Mittag',
+    };
+
+    beforeEach(() => {
+      prisma.attendanceEvent.findMany.mockResolvedValue(shift);
+    });
+
+    it('writes Pause and Kommen in one locked transaction, tenant scoped and audited', async () => {
+      await service.createBreak(pause);
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+        isolationLevel: 'ReadCommitted',
+      });
+      // AUT-3003: the employee lock is taken before the day is read.
+      expect(prisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.attendanceEvent.findMany.mock.invocationCallOrder[0],
+      );
+      expect(
+        prisma.attendanceEvent.create.mock.calls.map(([a]) => a.data),
+      ).toEqual([
+        expect.objectContaining({
+          tenant_id: 'tenant-1',
+          type: T.PAUSE,
+          occurred_at: new Date(pause.startAt),
+          note: 'Mittag',
+        }),
+        expect.objectContaining({
+          tenant_id: 'tenant-1',
+          type: T.CLOCK_IN,
+          occurred_at: new Date(pause.endAt),
+          note: 'Mittag',
+        }),
+      ]);
+      expect(prisma.attendanceEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+        }),
+      );
+      expect(audit.recordTenantMutation).toHaveBeenCalledTimes(2);
+      expect(audit.recordTenantMutation).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'ATTENDANCE_BREAK_CREATE' }),
+        prisma,
+      );
+    });
+
+    it.each([
+      ['outside any shift', at('16:00'), at('16:30')],
+      ['across the Gehen', at('15:00'), at('16:00')],
+      ['touching the Gehen', at('15:00'), at('15:20')],
+    ])('writes nothing for a break %s', async (_label, startAt, endAt) => {
+      await expect(
+        service.createBreak({ ...pause, startAt, endAt }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'ATTENDANCE_SEQUENCE_INVALID' },
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an end before the start, a blank note and an employee of another tenant', async () => {
+      await expect(
+        service.createBreak({ ...pause, endAt: at('10:00') }),
+      ).rejects.toMatchObject({
+        response: { code: 'ATTENDANCE_SHIFT_INVALID' },
+      });
+      await expect(
+        service.createBreak({ ...pause, note: ' ' }),
+      ).rejects.toMatchObject({
+        response: { code: 'ATTENDANCE_NOTE_REQUIRED' },
+      });
+      prisma.employee.findFirst.mockResolvedValue(null);
+      await expect(service.createBreak(pause)).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+  });
 });
