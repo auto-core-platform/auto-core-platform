@@ -243,6 +243,15 @@
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Export status",
+      "all": "All",
+      "NOT_EXPORTED": "Not exported yet",
+      "EXPORTED": "Exported",
+      "exportedAt": "Exported on {{date}}",
+      "changed": "Changed since"
+    },
     "askOwnerOrAdmin": "Locking: ask the owner or an admin",
     "profileOwnerHint": "Export profile: ask the owner or an admin.",
     "closeMonth": {

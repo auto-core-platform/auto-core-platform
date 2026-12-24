@@ -243,6 +243,15 @@
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Exportstatus",
+      "all": "Alle",
+      "NOT_EXPORTED": "Noch nicht exportiert",
+      "EXPORTED": "Exportiert",
+      "exportedAt": "Exportiert am {{date}}",
+      "changed": "Seitdem geändert"
+    },
     "askOwnerOrAdmin": "Sperren: bitte Inhaber oder Admin",
     "profileOwnerHint": "Exportprofil: bitte Inhaber oder Admin.",
     "closeMonth": {
