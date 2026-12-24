@@ -239,16 +239,25 @@
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
-    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Ein Sperrdatum lässt sich nicht zurücksetzen.",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Zurücksetzen können es nur Inhaber oder Admin.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Exportstatus",
+      "all": "Alle",
+      "NOT_EXPORTED": "Noch nicht exportiert",
+      "EXPORTED": "Exportiert",
+      "exportedAt": "Exportiert am {{date}}",
+      "changed": "Seitdem geändert"
+    },
     "askOwnerOrAdmin": "Sperren: bitte Inhaber oder Admin",
     "profileOwnerHint": "Exportprofil: bitte Inhaber oder Admin.",
     "closeMonth": {
       "label": "Vormonat abschließen",
       "action": "{{month}} abschließen",
-      "confirm": "Sperrt alle Buchungen bis {{date}}. Das lässt sich nicht zurücksetzen.",
+      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
     }
@@ -303,7 +312,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Bestand mit Differenzbesteuerung oder Einstandswert fehlt.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Händlerbestand oder Einstandswert fehlt.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
         }
       },
@@ -1328,6 +1337,7 @@
     "uploadPendingSkipped_one": "{{count}} Vormerkung nicht übernommen",
     "uploadPendingSkipped_other": "{{count}} Vormerkungen nicht übernommen",
     "uploadAlreadyImported": "Dieser Kontoauszug wurde bereits hochgeladen. Keine neuen Umsätze.",
+    "uploadBalanceDifference": "Differenz im Auszug: {{amount}}.",
     "uploadNothingNew": "Keine neuen Umsätze (alle bereits vorhanden).",
     "showFirstOpen": "Ersten offenen Umsatz anzeigen",
     "openLegalEntitySettings": "Zu den Einstellungen",
@@ -1551,9 +1561,16 @@
       "gapSingle": "Lücke: {{date}}",
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
+      "openingBalance": "Anfangssaldo {{amount}}",
+      "closingBalance": "Endsaldo {{amount}}",
+      "difference": "Differenz im Auszug: {{amount}}",
+      "missing": "Auszug fehlt (Differenz {{amount}})",
+      "issueDifference": "Auszug ab {{date}}: Differenz {{amount}}",
+      "issueMissing": "Auszug fehlt vor {{date}}: {{amount}}",
       "unknownUser": "Unbekannt",
       "account": "Konto {{iban}}",
       "gapShort": "Lücke",
+      "balanceShort": "Saldo",
       "accountCount_one": "{{count}} Konto",
       "accountCount_other": "{{count}} Konten",
       "summaryUntil": "Stand {{date}}"
@@ -1722,6 +1739,21 @@
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
+    "close": {
+      "action": "Altbestand abschließen",
+      "title": "Altbestand abschließen?",
+      "hint": "Liste und Kunden zeigen danach keine Altposten. Gespeichert bleiben sie.",
+      "legalEntity": "Rechtsträger",
+      "count": "Offene Posten",
+      "sum": "Summe",
+      "asOf": "Stichtag",
+      "confirm": "Abschließen",
+      "done": "Altbestand abgeschlossen.",
+      "nothing": "Kein offener Altbestand.",
+      "loading": "Wird geladen…",
+      "loadFailed": "Bestand konnte nicht geladen werden.",
+      "failed": "Abschließen fehlgeschlagen."
+    },
     "nextPage": "Nächste Seite",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
@@ -1786,6 +1818,58 @@
       "overdue": "Überfällig",
       "due": "Fällig {{date}}",
       "skonto": "Skonto bis {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Zahlungsjournal",
+    "saveViewTitle": "Zahlungsjournal",
+    "export": "CSV exportieren",
+    "exportFailed": "CSV-Export fehlgeschlagen",
+    "summaryFailed": "Summen konnten nicht geladen werden",
+    "empty": "Heute keine Zahlungen",
+    "emptyFiltered": "Keine Zahlungen für diesen Filter",
+    "pageHintLabel": "So zählt das Journal",
+    "pageHint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
+    "recordedAt": "Erfasst {{at}}",
+    "valueDate": "Wertstellung {{date}}",
+    "filters": {
+      "region": "Filter",
+      "from": "Von",
+      "to": "Bis",
+      "dateBasis": "Datumsart",
+      "recorded": "Erfassungsdatum",
+      "value": "Wertstellung",
+      "method": "Zahlungsart",
+      "allMethods": "Alle Zahlungsarten",
+      "site": "Standort",
+      "allSites": "Alle Standorte",
+      "reset": "Zurücksetzen"
+    },
+    "methods": {
+      "CASH": "Bar",
+      "CARD": "Karte",
+      "BANK_TRANSFER": "Überweisung",
+      "CREDIT_REFUND": "Auszahlung Guthaben",
+      "CREDIT_OFFSET": "Verrechnung Guthaben"
+    },
+    "totals": {
+      "region": "Summen",
+      "total": "Summe",
+      "offset": "Verrechnet: {{amount}} (nicht in der Summe)"
+    },
+    "columns": {
+      "date": "Datum",
+      "invoice": "Rechnung",
+      "customer": "Kunde",
+      "method": "Art",
+      "amount": "Betrag",
+      "reference": "Beleg / Referenz",
+      "user": "Benutzer"
+    },
+    "flags": {
+      "reversal": "Storno",
+      "reversed": "Storniert",
+      "notMoney": "Kein Geldeingang"
     }
   },
   "receivables": {

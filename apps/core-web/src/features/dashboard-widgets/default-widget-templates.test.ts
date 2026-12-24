@@ -25,7 +25,14 @@ describe('defaultWidgetsForAccess', () => {
   })
 
   it('WHEN the member is ACCOUNTING THEN finance widgets come, no workshop day widgets (role matrix)', () => {
-    expect(keys(accessForRole('ACCOUNTING'))).toEqual(['invoicesOverdue', 'invoicesOpen', 'purchaseBillsOpen'])
+    expect(keys(accessForRole('ACCOUNTING'))).toEqual([
+      'invoicesOverdue',
+      'purchaseBillsDue',
+      'bankOpenLines',
+      'dunningDue',
+      'invoicesOpen',
+      'purchaseBillsOpen',
+    ])
     expect(keys(accessForRole('SALES'))).not.toContain('invoicesOverdue')
     expect(keys(accessForRole('TECH'))).toEqual([])
   })

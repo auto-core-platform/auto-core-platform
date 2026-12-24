@@ -15,6 +15,7 @@ type EmptyStateSource = {
   status: string
   reason: string
   documentKind: string
+  exportStatus: string
   tableState: { globalFilter: string }
   changePeriod: (patch: Partial<ExportPeriod>) => void
   clearListFilters: () => void
@@ -27,7 +28,9 @@ export function useReadinessEmptyState(state: EmptyStateSource, isEmpty: boolean
   const { t } = useTranslation('finance')
   const access = useAccess()
   const actions = createAccountingExportReadinessEmptyActions(t)
-  const hasListFilter = Boolean(state.status || state.reason || state.documentKind || state.tableState.globalFilter)
+  const hasListFilter = Boolean(
+    state.status || state.reason || state.documentKind || state.exportStatus || state.tableState.globalFilter,
+  )
   const current = resolvePeriodPreset('currentMonth', new Date(), state.fiscalYearStartMonth)
   const isCurrent = current.dateFrom === state.period.dateFrom && current.dateTo === state.period.dateTo
   const showCurrentMonth = () => {

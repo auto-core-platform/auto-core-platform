@@ -864,7 +864,8 @@
       "free_one": "{{hours}} h free · {{count}} order",
       "free_other": "{{hours}} h free · {{count}} orders",
       "unassign": "Remove assignment",
-      "informCustomer": "Inform customer"
+      "informCustomer": "Inform customer",
+      "move": "Move appointment"
     },
     "extend": {
       "trigger": "Change end of {{order}}",
@@ -2370,6 +2371,12 @@
       },
       "previewFailed": "Cost could not be calculated."
     },
+    "discard": {
+      "title": "Discard entries?",
+      "body": "Unsaved entries will be lost.",
+      "keep": "Keep editing",
+      "confirm": "Discard"
+    },
     "damage": {
       "knownTitle": "Known damage",
       "loading": "Loading…",
@@ -2385,10 +2392,13 @@
       "noteRequired": "Enter a description",
       "photoAdd": "Take photo",
       "photoReplace": "Replace photo",
+      "photoPending": "Processing photo…",
       "photoInput": "Photo",
       "photoAlt": "Damage photo",
       "photoFailed": "Photo could not be processed",
       "add": "Add damage",
+      "clear": "Discard entry",
+      "full": "At most 4 new damages",
       "remove": "Remove damage",
       "followUpTitle": "New damage recorded: {{count}}",
       "followUpWorkshop": "Send car to workshop",
@@ -2411,6 +2421,33 @@
       "photoShow": "Show photo",
       "photoLoadFailed": "Photo not available",
       "orderFailed": "Order could not be created"
+    },
+    "finder": {
+      "from": "Free from",
+      "to": "to",
+      "quickRange": "Quick range",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "twoDays": "2 days",
+      "reset": "Reset",
+      "stateFilter": "Status filter",
+      "state": {
+        "free": "Free",
+        "loaned": "With customer",
+        "overdue": "Overdue",
+        "workshop": "In workshop"
+      },
+      "view": "View",
+      "list": "List",
+      "week": "Week",
+      "inPeriod": "In period",
+      "book": "Book",
+      "bookAria": "Book {{name}}",
+      "emptyFilter": "No vehicles for this filter.",
+      "weekAria": "Week view",
+      "gapAria": "Book {{name}} on {{day}}",
+      "barAria": "{{customer}}, {{from}} to {{to}}",
+      "bookingsFailed": "Bookings could not be loaded."
     },
     "returnJump_one": "{{km}} km in {{count}} day, is that right?",
     "returnJump_other": "{{km}} km in {{count}} days, is that right?",
@@ -3175,6 +3212,7 @@
     "complete": {
       "offline": "Offline: cannot complete check-in",
       "changed": "Someone else changed this check-in in the meantime. The changes were taken over. Please check the entries and have it signed again.",
+      "changedUnknown": "The check-in has a newer version by now. Please check the entries and have it signed again.",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
@@ -3189,7 +3227,9 @@
       "paletteAction": "Complete check-in",
       "photosWaiting_one": "{{count}} photo not uploaded yet",
       "photosWaiting_other": "{{count}} photos not uploaded yet",
-      "photosUnavailable": "Photos not loaded yet"
+      "photosUnavailable": "Photos not loaded yet",
+      "uploadsRefused401": "Photo upload stopped: your sign-in has expired. Please reload the page and sign in again. Do not sign out, or the waiting photos are deleted.",
+      "uploadsRefused403": "Photo upload stopped: you do not have permission. Please ask someone with administrator rights, then try again."
     },
     "review": {
       "errors": {
@@ -3755,6 +3795,9 @@
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",
       "invoicesOpen": "Open invoices",
+      "purchaseBillsDue": "Due this week",
+      "bankOpenLines": "Open bank lines",
+      "dunningDue": "Reminders due",
       "purchaseBillsOpen": "Open vendor bills",
       "gewaehrleistungDue": "Warranty ending soon"
     }
@@ -3819,6 +3862,13 @@
       "removeDescriptionWithLocation": "Return {{qty}} pcs to {{location}} and remove line?",
       "removeOnOrder": "{{qty}} pcs are still on order and will be detached from the purchase order.",
       "removeDescriptionGeneric": "Return staged parts ({{qty}} pcs) to stock and remove line?",
+      "demandLabel": "Part still needed?",
+      "stillNeeded": "Yes, still needed",
+      "notNeeded": "No, not needed",
+      "lineKeeps": "Line stays at {{qty}}, part open again.",
+      "lineNewQuantity": "New line quantity: {{qty}}",
+      "lineRemoved": "Line will be removed.",
+      "demandRequired": "Choose whether it is still needed.",
       "quantityLabel": "Return quantity",
       "locationLabel": "Storage bin",
       "locationPlaceholder": "Select storage bin …",
@@ -4008,6 +4058,32 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "moveAppointment": {
+    "title": "Move appointment",
+    "date": "Date",
+    "durationMixed": "{{hours}} h {{minutes}} min",
+    "currentMechanic": "Current mechanic",
+    "save": "Move",
+    "saveAnyway": "Move anyway",
+    "retry": "Check again",
+    "warning": {
+      "outsideHours": "Outside opening hours ({{hours}})",
+      "mechanicAway": "Mechanic is absent",
+      "mechanicBusy": "Mechanic is booked on {{orderNumber}}"
+    },
+    "reason": {
+      "input": "Enter date and time",
+      "unchanged": "Nothing changed yet",
+      "past": "Start is in the past",
+      "loadFailed": "Could not check the target day",
+      "checking": "Checking target day …",
+      "closed": "Workshop closed on this day",
+      "bayOccupied": "Bay taken by {{orderNumber}}",
+      "selectBay": "Select a bay",
+      "bayHeld": "Bay held by an online request"
+    },
+    "inactiveBay": "{{name}} (deactivated)"
   },
   "costBearers": {
     "customerPays": "Customer pays",

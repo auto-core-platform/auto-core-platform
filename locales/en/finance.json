@@ -239,16 +239,25 @@
     "lockNoDate": "No lock date set",
     "lockExportRule": "Export only for a locked period",
     "lockHintLabel": "Period lock info",
-    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. A lock date cannot be moved back.",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Only an owner or admin can move a lock date back.",
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Export status",
+      "all": "All",
+      "NOT_EXPORTED": "Not exported yet",
+      "EXPORTED": "Exported",
+      "exportedAt": "Exported on {{date}}",
+      "changed": "Changed since"
+    },
     "askOwnerOrAdmin": "Locking: ask the owner or an admin",
     "profileOwnerHint": "Export profile: ask the owner or an admin.",
     "closeMonth": {
       "label": "Close previous month",
       "action": "Close {{month}}",
-      "confirm": "Locks all bookings up to {{date}}. This cannot be undone.",
+      "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
       "confirmButton": "Close month",
       "done": "{{month}} is closed"
     }
@@ -303,7 +312,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not dealer stock, or the cost basis is missing.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
         }
       },
@@ -1328,6 +1337,7 @@
     "uploadPendingSkipped_one": "{{count}} pending entry not imported",
     "uploadPendingSkipped_other": "{{count}} pending entries not imported",
     "uploadAlreadyImported": "This statement was already uploaded. No new transactions.",
+    "uploadBalanceDifference": "Statement difference: {{amount}}.",
     "uploadNothingNew": "No new transactions (all already present).",
     "showFirstOpen": "Show first open transaction",
     "openLegalEntitySettings": "Open settings",
@@ -1551,9 +1561,16 @@
       "gapSingle": "Gap: {{date}}",
       "gapHint": "Booking days are missing between statements.",
       "loadMore": "Load more",
+      "openingBalance": "Opening balance {{amount}}",
+      "closingBalance": "Closing balance {{amount}}",
+      "difference": "Statement difference: {{amount}}",
+      "missing": "Statement missing (difference {{amount}})",
+      "issueDifference": "Statement from {{date}}: difference {{amount}}",
+      "issueMissing": "Statement missing before {{date}}: {{amount}}",
       "unknownUser": "Unknown",
       "account": "Account {{iban}}",
       "gapShort": "Gap",
+      "balanceShort": "Balance",
       "accountCount_one": "{{count}} account",
       "accountCount_other": "{{count}} accounts",
       "summaryUntil": "As of {{date}}"
@@ -1722,6 +1739,21 @@
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
+    "close": {
+      "action": "Close old items",
+      "title": "Close old items?",
+      "hint": "List and customers then show no old items. They stay stored.",
+      "legalEntity": "Legal entity",
+      "count": "Open items",
+      "sum": "Total",
+      "asOf": "As of",
+      "confirm": "Close",
+      "done": "Old items closed.",
+      "nothing": "No old items to close.",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the old items.",
+      "failed": "Closing failed."
+    },
     "nextPage": "Next page",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
@@ -1786,6 +1818,58 @@
       "overdue": "Overdue",
       "due": "Due {{date}}",
       "skonto": "Discount until {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Payment journal",
+    "saveViewTitle": "Payment journal",
+    "export": "Export CSV",
+    "exportFailed": "CSV export failed",
+    "summaryFailed": "Could not load the totals",
+    "empty": "No payments today",
+    "emptyFiltered": "No payments for this filter",
+    "pageHintLabel": "How the journal counts",
+    "pageHint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
+    "recordedAt": "Recorded {{at}}",
+    "valueDate": "Value date {{date}}",
+    "filters": {
+      "region": "Filters",
+      "from": "From",
+      "to": "To",
+      "dateBasis": "Date type",
+      "recorded": "Recording date",
+      "value": "Value date",
+      "method": "Payment type",
+      "allMethods": "All payment types",
+      "site": "Site",
+      "allSites": "All sites",
+      "reset": "Reset"
+    },
+    "methods": {
+      "CASH": "Cash",
+      "CARD": "Card",
+      "BANK_TRANSFER": "Bank transfer",
+      "CREDIT_REFUND": "Credit payout",
+      "CREDIT_OFFSET": "Credit offset"
+    },
+    "totals": {
+      "region": "Totals",
+      "total": "Total",
+      "offset": "Offset: {{amount}} (not in the total)"
+    },
+    "columns": {
+      "date": "Date",
+      "invoice": "Invoice",
+      "customer": "Customer",
+      "method": "Type",
+      "amount": "Amount",
+      "reference": "Receipt / reference",
+      "user": "User"
+    },
+    "flags": {
+      "reversal": "Reversal",
+      "reversed": "Reversed",
+      "notMoney": "Not money received"
     }
   },
   "receivables": {

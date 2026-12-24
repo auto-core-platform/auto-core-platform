@@ -1,4 +1,6 @@
 import type { TFunction } from 'i18next'
+import { hasBalanceDifference } from '@/components/finance/bank-balance-difference'
+import { formatCurrency } from '@/lib/format'
 
 export interface BankImportResult {
   importedCount: number
@@ -8,16 +10,29 @@ export interface BankImportResult {
   duplicateCount: number
   skippedZeroCount: number
   rejectedFutureCount: number
+  balanceDifference?: string | null
   skippedPendingCount: number
   deduplicated: boolean
 }
 
 export type BankImportToast =
   | { kind: 'info'; message: string }
-  | { kind: 'success'; message: string; showOpen: boolean }
+  | { kind: 'success' | 'warning'; message: string; showOpen: boolean }
 
 /** Counts only newly imported entries, so the message matches the open list; a re-upload is a hint, not a success. */
 export function bankImportToast(t: TFunction<'finance'>, result: BankImportResult): BankImportToast {
+  const summary = importSummary(t, result)
+  const difference = result.balanceDifference
+  if (result.deduplicated || !hasBalanceDifference(difference)) return summary
+  const warning = t('bankReconciliation.uploadBalanceDifference', { amount: formatCurrency(difference) })
+  return {
+    kind: 'warning',
+    message: `${warning} ${summary.message}`,
+    showOpen: 'showOpen' in summary && summary.showOpen,
+  }
+}
+
+function skippedParts(t: TFunction<'finance'>, result: BankImportResult): string[] {
   const skipped = []
   if (result.skippedZeroCount > 0) {
     skipped.push(t('bankReconciliation.uploadZeroSkipped', { count: result.skippedZeroCount }))
@@ -28,6 +43,11 @@ export function bankImportToast(t: TFunction<'finance'>, result: BankImportResul
   if (result.skippedPendingCount > 0) {
     skipped.push(t('bankReconciliation.uploadPendingSkipped', { count: result.skippedPendingCount }))
   }
+  return skipped
+}
+
+function importSummary(t: TFunction<'finance'>, result: BankImportResult): BankImportToast {
+  const skipped = skippedParts(t, result)
   if (result.deduplicated) {
     const hint = t('bankReconciliation.uploadAlreadyImported')
     return { kind: 'info', message: skipped.length > 0 ? `${hint} ${skipped.join(', ')}.` : hint }

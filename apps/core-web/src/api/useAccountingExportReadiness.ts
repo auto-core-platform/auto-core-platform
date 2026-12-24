@@ -20,6 +20,7 @@ export type AccountingExportReadinessSortField = NonNullable<
 export type AccountingExportReadinessSortDirection = NonNullable<
   AccountingExportReadinessQuery['sortDirection']
 >
+export type AccountingExportStatusFilter = NonNullable<AccountingExportReadinessQuery['exportStatus']>
 export type AccountingExportReadinessResponse =
   components['schemas']['AccountingExportReadinessResponseDto']
 export type AccountingExportReadinessDocument =
@@ -37,6 +38,7 @@ export interface AccountingExportReadinessParams {
   reason?: AccountingExportBlockerCode
   documentKind?: AccountingExportDocumentKind
   search?: string
+  exportStatus?: AccountingExportStatusFilter
   sortField?: AccountingExportReadinessSortField
   sortDirection?: AccountingExportReadinessSortDirection
   page?: number
@@ -60,6 +62,7 @@ export function buildAccountingExportReadinessQuery(
   if (params.reason) searchParams.set('reason', params.reason)
   if (params.documentKind) searchParams.set('documentKind', params.documentKind)
   if (params.search) searchParams.set('search', params.search)
+  if (params.exportStatus) searchParams.set('exportStatus', params.exportStatus)
   if (params.sortField) searchParams.set('sortField', params.sortField)
   if (params.sortDirection) searchParams.set('sortDirection', params.sortDirection)
   if (params.page) searchParams.set('page', String(params.page))
