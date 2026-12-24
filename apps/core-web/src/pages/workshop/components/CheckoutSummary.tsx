@@ -1,4 +1,5 @@
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
+import { formatCheckoutAmount } from './checkout-vat'
 import { Fragment, type ReactNode } from 'react'
 import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -312,7 +313,7 @@ function CheckoutVatRows({ groups, totals }: { groups: GroupedCheckoutTask[]; to
   return rows.map((row) => (
     <div key={row.key} className='flex items-center justify-between text-sm' data-testid='checkout-summary-vat'>
       <span className='text-muted-foreground'>{row.label}</span>
-      <span>{formatCurrency(row.tax)}</span>
+      <span>{formatCheckoutAmount(row.tax)}</span>
     </div>
   ))
 }
@@ -351,7 +352,7 @@ function CheckoutTotals({
         <RoundingRow net={totals.net} tax={totals.tax} gross={totals.gross} />
         <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
           <span>{t('checkoutSummary.total')}</span>
-          <span>{formatCurrency(totals.gross)}</span>
+          <span>{formatCheckoutAmount(totals.gross)}</span>
         </div>
       </div>
     </div>

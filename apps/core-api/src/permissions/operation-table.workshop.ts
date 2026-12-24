@@ -137,6 +137,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'WorkshopOrdersController.vatRates': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.updateOrder': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
@@ -568,6 +573,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopCheckInController.deleteMedia': op(
+    'workshop.check_in.edit',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopCheckInController.complete': op(
     'workshop.check_in.complete',
     BACK_OFFICE,
@@ -988,6 +999,31 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'TyreStorageController.dispose': op('tyre.set.dispose', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'TyreStorageController.getDisposal': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.completeDisposal': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreStorageController.objectDisposal': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreStorageController.revertDisposal': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreStorageController.uploadDocument': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.inspect': op(
     'tyre.set.inspect',
     BACK_OFFICE_TECH,

@@ -24,6 +24,9 @@ vi.mock('sonner', () => ({ toast: toasts }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: [] }) }))
 vi.mock('@/api/tyre-receipt', () => api)
+vi.mock('@/api/tyre-disposal', () => ({
+  useTyreDisposal: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSet: () => ({ data: state.tyreSet, isLoading: false, isError: false, refetch: vi.fn() }),
   useTyreSetAction: () => ({ mutateAsync: vi.fn(), isPending: false }),

@@ -4,8 +4,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
-import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
+import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import {
   buildCurrentEstimateForBaseline,
   collectEstimateSourceLines,
@@ -91,7 +90,8 @@ function declinedState(
   };
 }
 
-const DEFAULT_RATE = DEFAULT_VAT_RATE.toFixed(2);
+/** The one rate every line had when answers were first recorded, before lines got their own (AUT-4368). */
+const PRE_LINE_RATE = '20.00';
 
 function fingerprintOf(lines: WorkshopEstimateLine[]): string {
   return lines
@@ -102,7 +102,7 @@ function fingerprintOf(lines: WorkshopEstimateLine[]): string {
         line.unit_price,
         line.gross_unit_price ?? '',
         // Left out at the default rate, so answers recorded before line rates keep counting.
-        ...(line.tax_rate === DEFAULT_RATE ? [] : [line.tax_rate]),
+        ...(line.tax_rate === PRE_LINE_RATE ? [] : [line.tax_rate]),
       ].join(':'),
     )
     .sort()
@@ -133,7 +133,7 @@ export async function loadExtraWorkState(
   const current = buildCurrentEstimateForBaseline(
     collectEstimateSourceLines(order.tasks),
     snapshot,
-    await loadShopSuppliesSettings(tx, tenantId, siteId),
+    await loadEstimatePricing(tx, tenantId, siteId),
   );
   const warning = computeWorkshopEstimateOverrun({
     approved: {

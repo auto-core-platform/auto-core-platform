@@ -179,6 +179,9 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
     ) {
       const tx = {
         tyreSet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        tyreSetDisposal: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
         tyreSetEvent: {
           findFirst: jest.fn().mockResolvedValue(null),
           create: jest.fn().mockResolvedValue({ id: 'event-1' }),
@@ -332,9 +335,13 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
 
     it('refuses dispose and fee billing for TECH (AUT-4182)', async () => {
       const service = build('TECH');
-      await expect(service.dispose('set-1', {})).rejects.toThrow(
+      const guard = () => Promise.resolve();
+      await expect(service.dispose('set-1', 'note', guard)).rejects.toThrow(
         'workshop desk roles',
       );
+      await expect(
+        service.revertDisposal('set-1', null, guard),
+      ).rejects.toThrow('workshop desk roles');
       await expect(
         service.checkIn('set-1', { billStorageFee: true }),
       ).rejects.toThrow('workshop desk roles');

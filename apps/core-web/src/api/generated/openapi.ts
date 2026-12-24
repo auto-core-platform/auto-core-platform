@@ -4216,6 +4216,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/vat-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** VAT rates an invoice draft of this order gets, per line type */
+        get: operations["WorkshopController_vatRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/notes/undo": {
         parameters: {
             query?: never;
@@ -5126,6 +5143,22 @@ export interface paths {
         put?: never;
         post: operations["WorkshopCheckInController_uploadMedia"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/check-in/media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["WorkshopCheckInController_deleteMedia"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9147,6 +9180,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stock-transfers/{id}/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book "not arrived" quantities back to the source bin as found (from-site membership) */
+        post: operations["StockTransferController_found"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock-transfers/{id}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write "not arrived" quantities off as lost (from-site membership and stock.adjust) */
+        post: operations["StockTransferController_writeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers/{id}/accept-return": {
         parameters: {
             query?: never;
@@ -10392,7 +10459,88 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Dispose of a stored set (written consent) or mark it for disposal after 14 days (verbal consent) */
         post: operations["TyreStorageController_dispose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TyreStorageController_getDisposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_completeDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal/objection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_objectDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_revertDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_uploadDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19003,6 +19151,23 @@ export interface components {
         WorkshopOrderIntakeChangesResponseDto: {
             data: components["schemas"]["WorkshopOrderIntakeChangeEntryDto"][];
         };
+        WorkshopOrderVatRatesResponseDto: {
+            /**
+             * @description Decimal string, two places.
+             * @example 19.00
+             */
+            PART: string;
+            /**
+             * @description Decimal string, two places.
+             * @example 19.00
+             */
+            LABOR: string;
+            /**
+             * @description Decimal string, two places.
+             * @example 19.00
+             */
+            FEE: string;
+        };
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
             notes?: string;
@@ -20255,6 +20420,10 @@ export interface components {
             /** @enum {string} */
             purpose: "CHECK_IN";
             expected_revision: number;
+        };
+        WorkshopCheckInMediaDeleteResponseDto: {
+            /** @description Check-in revision after the photo was removed. */
+            revision: number;
         };
         CompleteWorkshopCheckInDto: {
             expected_revision: number;
@@ -24598,6 +24767,16 @@ export interface components {
             receivedQty: string;
             /** @example 0.000 */
             returnedQty: string;
+            /**
+             * @description Reported as not arrived, not resolved yet (AUT-3542).
+             * @example 0.000
+             */
+            missingQty: string;
+            /**
+             * @description Written off as lost.
+             * @example 0.000
+             */
+            lostQty: string;
             /** @description Announced return not yet accepted by the source site */
             returningQty: string;
             /** @description Part of returnedQty held in the blocked location */
@@ -24675,7 +24854,7 @@ export interface components {
         StockTransferHistoryEventDto: {
             id: string;
             /** @enum {string} */
-            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURN_ANNOUNCED" | "RETURN_BLOCKED" | "RETURNED";
+            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURN_ANNOUNCED" | "RETURN_BLOCKED" | "RETURNED" | "LOST";
             /**
              * Format: date-time
              * @description null for steps from before step times were recorded
@@ -24759,6 +24938,21 @@ export interface components {
             /** @enum {string} */
             reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
+        };
+        ClarificationStockTransferLineDto: {
+            id: string;
+            qty: number;
+        };
+        FoundStockTransferDto: {
+            expectedVersion: number;
+            idempotencyKey: string;
+            lines: components["schemas"]["ClarificationStockTransferLineDto"][];
+        };
+        WriteOffStockTransferDto: {
+            expectedVersion: number;
+            idempotencyKey: string;
+            lines: components["schemas"]["ClarificationStockTransferLineDto"][];
+            note: string;
         };
         AcceptReturnStockTransferLineDto: {
             id: string;
@@ -26069,7 +26263,7 @@ export interface components {
         /** @enum {string} */
         TyreSetStatus: "NEW" | "IN_STORAGE" | "ON_VEHICLE" | "RETURNED" | "DISPOSED";
         /** @enum {string} */
-        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE" | "OWNER_CHANGED";
+        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE" | "DISPOSAL_REVERTED" | "OWNER_CHANGED";
         TyreSetEventResponseDto: {
             id: string;
             eventType: components["schemas"]["TyreSetEventType"];
@@ -26225,6 +26419,8 @@ export interface components {
              */
             storageFeePeriod?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
+            /** @description Set detail only: a disposal consent record exists (GET :id/disposal). */
+            hasDisposalRecord?: boolean;
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
             /** @description Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement. */
@@ -26519,6 +26715,66 @@ export interface components {
         BillTyreStorageFeeDto: {
             /** @description Open work order that gets the FEE line. */
             workshopOrderId: string;
+        };
+        /** @enum {string} */
+        TyreDisposalConsentType: "WRITTEN" | "VERBAL";
+        DisposeTyreSetDto: {
+            reason: string;
+            consentType: components["schemas"]["TyreDisposalConsentType"];
+            /** Format: date */
+            consentDate: string;
+            /** @description WRITTEN: id of the CONSENT document filed on this set. */
+            documentId?: string;
+            /** @description VERBAL: who agreed. */
+            personName?: string;
+            /**
+             * @description VERBAL: clock time.
+             * @example 14:30
+             */
+            consentTime?: string;
+            /** @description VERBAL: the employee who took the consent. */
+            staffName?: string;
+        };
+        /** @enum {string} */
+        TyreDisposalState: "PENDING" | "DISPOSED" | "OBJECTED" | "CANCELLED" | "REVERTED";
+        TyreDisposalRecordDto: {
+            state: components["schemas"]["TyreDisposalState"];
+            reason: string;
+            consentType: components["schemas"]["TyreDisposalConsentType"];
+            /** Format: date */
+            consentDate: string;
+            consentTime: string | null;
+            personName: string | null;
+            staffName: string | null;
+            /** Format: date */
+            earliestDisposalOn: string | null;
+            /** @description VERBAL: whether the confirmation e-mail was accepted by the mail provider. */
+            confirmationSent: boolean | null;
+        };
+        /** @enum {string} */
+        TyreSetDocumentKind: "CONSENT" | "DISPOSER_PROOF";
+        TyreSetDocumentResponseDto: {
+            id: string;
+            kind: components["schemas"]["TyreSetDocumentKind"];
+            filename: string;
+            createdAt: string;
+            /** @description Short-lived signed read URL. */
+            url: string | null;
+        };
+        TyreDisposalResponseDto: {
+            record: components["schemas"]["TyreDisposalRecordDto"] | null;
+            /** @description A marked set may be disposed of now (waiting period over). */
+            canComplete: boolean;
+            /** @description This user may take the disposal back. */
+            canRevert: boolean;
+            /** @description True for the management ("Wieder aufnehmen"), false for the plain undo. */
+            revertAsManager: boolean;
+            documents: components["schemas"]["TyreSetDocumentResponseDto"][];
+        };
+        UploadTyreSetDocumentBodyDto: {
+            /** Format: binary */
+            file: string;
+            kind: components["schemas"]["TyreSetDocumentKind"];
         };
         TyrePrepareTickDto: {
             workshopOrderId: string;
@@ -36581,6 +36837,27 @@ export interface operations {
             };
         };
     };
+    WorkshopController_vatRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderVatRatesResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_undoOrderNotes: {
         parameters: {
             query?: never;
@@ -38306,6 +38583,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopCheckInMediaItemDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInController_deleteMedia: {
+        parameters: {
+            query: {
+                expected_revision: number;
+            };
+            header?: never;
+            path: {
+                mediaId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInMediaDeleteResponseDto"];
                 };
             };
         };
@@ -45752,6 +46053,56 @@ export interface operations {
             };
         };
     };
+    StockTransferController_found: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoundStockTransferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    StockTransferController_writeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteOffStockTransferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
     StockTransferController_acceptReturn: {
         parameters: {
             query?: never;
@@ -47923,7 +48274,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TyreSetLocationActionDto"];
+                "application/json": components["schemas"]["DisposeTyreSetDto"];
             };
         };
         responses: {
@@ -47933,6 +48284,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_getDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreDisposalResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_completeDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_objectDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_revertDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_uploadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadTyreSetDocumentBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetDocumentResponseDto"];
                 };
             };
         };

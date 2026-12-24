@@ -51,6 +51,7 @@ import {
   LastOdometerResponseDto,
 } from './workshop-odometer.helpers.js';
 import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
+import { WorkshopOrderVatRatesResponseDto } from './dto/workshop-order-vat-rates.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
   ApiWorkshopOrderCreatedResponse,
@@ -177,6 +178,16 @@ export class WorkshopOrdersController {
   @ApiOkResponse({ type: WorkshopOrderIntakeChangesResponseDto })
   intakeChanges(@Param('id') id: string) {
     return this.intakeService.intakeChanges(id);
+  }
+
+  @Get('orders/:id/vat-rates')
+  @ApiOperation({
+    operationId: 'WorkshopController_vatRates',
+    summary: 'VAT rates an invoice draft of this order gets, per line type',
+  })
+  @ApiOkResponse({ type: WorkshopOrderVatRatesResponseDto })
+  vatRates(@Param('id') id: string) {
+    return this.intakeService.vatRates(id);
   }
 
   @Patch('orders/:id')

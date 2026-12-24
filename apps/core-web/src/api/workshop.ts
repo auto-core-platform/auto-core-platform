@@ -59,6 +59,7 @@ type WorkshopApiError = Error & {
 export const workshopKeys = {
   all: ['workshop'] as const,
   orders: () => [...workshopKeys.all, 'orders'] as const,
+  orderVatRates: (orderId: string | undefined) => [...workshopKeys.all, 'vat-rates', orderId] as const,
   ordersPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.orders(), queryParams] as const,
   /** ADR-0035 infinite order list; its own family so an offset refresh never restarts the cursor chain. */
   orderCursorLists: () => [...workshopKeys.all, 'orders-cursor'] as const,
@@ -565,6 +566,19 @@ export function useWorkshopOrder(id: string) {
   return useQuery<WorkshopOrder>({
     ...workshopOrderDetailQueryOptions(id),
     enabled: !!id,
+  })
+}
+
+/** VAT rates an invoice draft of this order gets; the checkout preview shows them (AUT-4343). */
+export function useWorkshopOrderVatRates(orderId: string | undefined) {
+  return useQuery({
+    queryKey: workshopKeys.orderVatRates(orderId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/vat-rates`)
+      if (!response.ok) throw new Error('Failed to fetch VAT rates')
+      return (await response.json()) as components['schemas']['WorkshopOrderVatRatesResponseDto']
+    },
+    enabled: !!orderId,
   })
 }
 

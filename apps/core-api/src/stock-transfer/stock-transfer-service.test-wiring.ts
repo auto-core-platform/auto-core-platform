@@ -1,10 +1,12 @@
 import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { InventoryCountCostService } from '../inventory-count/inventory-count-cost.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { StockTransferAcceptReturnService } from './stock-transfer-accept-return.service.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
+import { StockTransferClarificationService } from './stock-transfer-clarification.service.js';
 import { StockTransferCommandService } from './stock-transfer-command.service.js';
 import { StockTransferCommitService } from './stock-transfer-commit.service.js';
 import { StockTransferLedgerPostingService } from './stock-transfer-ledger-posting.service.js';
@@ -19,16 +21,19 @@ export function wireStockTransferServiceForUnitTest(
   ledgerService: LedgerService,
   realtimeService: DashboardRealtimeService,
   notificationOutbox: NotificationOutboxService,
+  costService: InventoryCountCostService = new InventoryCountCostService(),
 ): {
   queryService: StockTransferQueryService;
   mutationService: StockTransferMutationService;
   acceptReturnService: StockTransferAcceptReturnService;
+  clarificationService: StockTransferClarificationService;
 } {
   const accessService = new StockTransferAccessService(prisma, tenantContext);
   const queryService = new StockTransferQueryService(prisma, accessService);
   const siteLockService = new StockTransferSiteLockService();
   const ledgerPostingService = new StockTransferLedgerPostingService(
     ledgerService,
+    costService,
   );
   const commandService = new StockTransferCommandService(
     prisma,
@@ -57,5 +62,18 @@ export function wireStockTransferServiceForUnitTest(
     commandService,
     commitService,
   );
-  return { queryService, mutationService, acceptReturnService };
+  const clarificationService = new StockTransferClarificationService(
+    accessService,
+    queryService,
+    siteLockService,
+    ledgerPostingService,
+    commandService,
+    commitService,
+  );
+  return {
+    queryService,
+    mutationService,
+    acceptReturnService,
+    clarificationService,
+  };
 }

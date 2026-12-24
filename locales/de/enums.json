@@ -157,7 +157,8 @@
     "OPEN": "Offen",
     "COUNTING": "In Zählung",
     "ALL": "Alle",
-    "PURCHASE_DRAFT": "Ankauf-Entwurf"
+    "PURCHASE_DRAFT": "Ankauf-Entwurf",
+    "DISPOSAL_REVERTED": "Wieder aufgenommen"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"

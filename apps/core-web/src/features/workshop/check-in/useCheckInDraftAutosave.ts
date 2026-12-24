@@ -13,6 +13,7 @@ import {
   resolveWorkshopCheckInErrorCode,
 } from './check-in-errors'
 import {
+  type CheckInDraftPatch,
   type CheckInOrderPrefill,
   snapshotsEqual,
   withoutMedia,
@@ -428,12 +429,16 @@ export function useCheckInDraftAutosave({
   const sendUnsent = useResendUnsentDraft({ draft, syncRef, triggerAutoSave, hasPendingSave })
 
   const patchDraft = useCallback(
-    (patch: Partial<CheckInDraftSnapshot>) => {
+    (patch: CheckInDraftPatch) => {
       setDraft((current) => {
         if (!current) {
           return current
         }
-        const next = { ...current, ...patch }
+        const changes = typeof patch === 'function' ? patch(current) : patch
+        if (!changes) {
+          return current
+        }
+        const next = { ...current, ...changes }
         persistEdit(next)
         triggerAutoSave(next)
         return next
@@ -458,6 +463,31 @@ export function useCheckInDraftAutosave({
       })
     },
     [persistEdit, triggerAutoSave],
+  )
+
+  /**
+   * Our own photo delete also detaches the photo from the damage markers on the server. Without this the next
+   * record looks like a change by someone else, and damages edited meanwhile raise a conflict. The draft on the
+   * device stays marked as unsent only while it holds something else the server lacks.
+   */
+  const forgetMedia = useCallback(
+    (mediaId: string) => {
+      const sync = syncRef.current
+      sync.saved = sync.saved && withoutMedia(sync.saved, [mediaId])
+      sync.stored = sync.stored && withoutMedia(sync.stored, [mediaId])
+      setDraft((current) => {
+        const next = current && withoutMedia(current, [mediaId])
+        if (next === current || !next) {
+          return current
+        }
+        persistEdit(next)
+        // A save that still waits names the deleted photo.
+        if (isStored(sync, next)) dropWaitingSave()
+        else void triggerAutoSave(next)
+        return next
+      })
+    },
+    [dropWaitingSave, persistEdit, triggerAutoSave],
   )
 
   /** The revision that holds the draft; `merged` when the save also brought in changes of a colleague. */
@@ -491,6 +521,7 @@ export function useCheckInDraftAutosave({
     setDraft,
     replaceDraft,
     restoreLocalDraft,
+    forgetMedia,
     reapplyLocalDraft,
     settleWithoutServer,
     patchDraft,

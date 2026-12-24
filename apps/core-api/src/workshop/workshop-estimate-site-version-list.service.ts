@@ -1,3 +1,4 @@
+import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -11,7 +12,6 @@ import {
   findDeviatingVersionIds,
   loadEstimateDeviations,
 } from './workshop-estimate-list-deviation.js';
-import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import { refreshSiteOverrunState } from './workshop-estimate-deviation-refresh.js';
 import { readOverrunThresholdPct } from './workshop-estimate-overrun-sync.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -55,7 +55,7 @@ export class WorkshopEstimateSiteVersionListService {
       scope,
       page.rows,
       await readOverrunThresholdPct(this.prisma, scope.tenantId),
-      await loadShopSuppliesSettings(this.prisma, scope.tenantId, scope.siteId),
+      await loadEstimatePricing(this.prisma, scope.tenantId, scope.siteId),
       this.prisma.workshopEstimateVersion,
     );
     return { ...page, deviations };

@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { createCheckInSendTurn } from './check-in-send'
-import { fetchWorkshopCheckInRecord, type WorkshopCheckIn } from '@/api/workshop-check-in'
+import { fetchWorkshopCheckInRecord, type CheckInDamageMarker, type WorkshopCheckIn } from '@/api/workshop-check-in'
 import { toast } from 'sonner'
 
 const mutateAsync = vi.fn()
@@ -722,5 +722,80 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('useCheckInDraftAutosave: own photo delete (AUT-3908)', () => {
+  const marker: CheckInDamageMarker = { id: 'marker-1', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: ['photo-a'] }
+  const added: CheckInDamageMarker = { id: 'marker-2', zone_id: 'ROOF', type: 'SCRATCH', note: '', media_ids: [] }
+
+  it('keeps a damage added during the delete and raises no conflict', async () => {
+    mutateAsync.mockReset().mockImplementation(() => new Promise(() => undefined))
+    const record = { ...baseRecord, damage_markers_json: [marker] } as unknown as WorkshopCheckIn
+    const onRevisionConflict = vi.fn(async () => record)
+    const { result, rerender } = renderHook(
+      (props) => useCheckInDraftAutosave({ orderId: 'order-1', record: props.record, readOnly: false, onRevisionConflict }),
+      { initialProps: { record } },
+    )
+    await waitFor(() => expect(result.current.draft?.damage_markers).toHaveLength(1))
+
+    const detached = { ...marker, media_ids: [] }
+    act(() => result.current.forgetMedia('photo-a'))
+    act(() => result.current.patchDraft({ damage_markers: [detached, added] }))
+    rerender({ record: { ...record, revision: 2, damage_markers_json: [detached] } as unknown as WorkshopCheckIn })
+
+    expect(onRevisionConflict).not.toHaveBeenCalled()
+    expect(result.current.draft?.damage_markers).toEqual([detached, added])
+  })
+
+  async function openLinkedDraft() {
+    const record = { ...baseRecord, damage_markers_json: [marker] } as unknown as WorkshopCheckIn
+    const persist = vi.fn(async () => undefined)
+    const synced = vi.fn(async () => undefined)
+    const hook = renderHook(() =>
+      useCheckInDraftAutosave({
+        orderId: 'order-1',
+        record,
+        readOnly: false,
+        persistDraftLocally: persist,
+        onServerDraftSaved: synced,
+      }),
+    )
+    await waitFor(() => expect(hook.result.current.draft?.damage_markers).toHaveLength(1))
+    const lastWrite = () => persist.mock.lastCall as unknown as [{ damage_markers: CheckInDamageMarker[] }, boolean]
+    return { ...hook, record, synced, lastWrite }
+  }
+
+  it('stores the cleaned draft as synchronised when the server already holds it', async () => {
+    mutateAsync.mockReset()
+    const { result, lastWrite } = await openLinkedDraft()
+
+    act(() => result.current.forgetMedia('photo-a'))
+    // The step drops the photo from the markers right after; nothing is left to change.
+    act(() => result.current.patchDraft(() => null))
+
+    expect(lastWrite()[0].damage_markers[0].media_ids).toEqual([])
+    expect(lastWrite()[1]).toBe(false)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('keeps the draft unsent until another edit is saved', async () => {
+    const { result, record, synced, lastWrite } = await openLinkedDraft()
+    mutateAsync.mockReset().mockResolvedValue({
+      ...record,
+      revision: 2,
+      items_left: 'child seat',
+      damage_markers_json: [{ ...marker, media_ids: [] }],
+    })
+
+    act(() => result.current.patchDraft({ items_left: 'child seat' }))
+    act(() => result.current.forgetMedia('photo-a'))
+    expect(lastWrite()[1]).toBe(true)
+    expect(synced).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(synced).toHaveBeenCalledWith(expect.objectContaining({ items_left: 'child seat' }), 2)
   })
 })

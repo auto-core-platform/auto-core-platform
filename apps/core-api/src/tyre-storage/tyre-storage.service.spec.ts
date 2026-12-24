@@ -77,6 +77,9 @@ describe('TyreStorageService', () => {
           summer_swap_day: 15,
         }),
       },
+      tyreSetDisposal: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       tyreSetSequence: {
         upsert: jest.fn().mockResolvedValue({ current: 1 }),
       },

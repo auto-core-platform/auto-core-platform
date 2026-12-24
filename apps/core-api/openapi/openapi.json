@@ -14152,6 +14152,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/vat-rates": {
+      "get": {
+        "operationId": "WorkshopController_vatRates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderVatRatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "VAT rates an invoice draft of this order gets, per line type",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/notes/undo": {
       "post": {
         "operationId": "WorkshopController_undoOrderNotes",
@@ -17018,6 +17049,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopCheckInMediaItemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/check-in/media/{mediaId}": {
+      "delete": {
+        "operationId": "WorkshopCheckInController_deleteMedia",
+        "parameters": [
+          {
+            "name": "expected_revision",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInMediaDeleteResponseDto"
                 }
               }
             }
@@ -29506,6 +29583,88 @@
         ]
       }
     },
+    "/api/stock-transfers/{id}/found": {
+      "post": {
+        "operationId": "StockTransferController_found",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book \"not arrived\" quantities back to the source bin as found (from-site membership)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
+    "/api/stock-transfers/{id}/write-off": {
+      "post": {
+        "operationId": "StockTransferController_writeOff",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Write \"not arrived\" quantities off as lost (from-site membership and stock.adjust)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
     "/api/stock-transfers/{id}/accept-return": {
       "post": {
         "operationId": "StockTransferController_acceptReturn",
@@ -33310,7 +33469,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TyreSetLocationActionDto"
+                "$ref": "#/components/schemas/DisposeTyreSetDto"
               }
             }
           }
@@ -33322,6 +33481,167 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Dispose of a stored set (written consent) or mark it for disposal after 14 days (verbal consent)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal": {
+      "get": {
+        "operationId": "TyreStorageController_getDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreDisposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/complete": {
+      "post": {
+        "operationId": "TyreStorageController_completeDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/objection": {
+      "post": {
+        "operationId": "TyreStorageController_objectDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/revert": {
+      "post": {
+        "operationId": "TyreStorageController_revertDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/documents": {
+      "post": {
+        "operationId": "TyreStorageController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadTyreSetDocumentBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetDocumentResponseDto"
                 }
               }
             }
@@ -60990,6 +61310,31 @@
           "data"
         ]
       },
+      "WorkshopOrderVatRatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "PART": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          },
+          "LABOR": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          },
+          "FEE": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          }
+        },
+        "required": [
+          "PART",
+          "LABOR",
+          "FEE"
+        ]
+      },
       "UpdateWorkshopOrderDto": {
         "type": "object",
         "properties": {
@@ -65129,6 +65474,18 @@
           "client_upload_id",
           "purpose",
           "expected_revision"
+        ]
+      },
+      "WorkshopCheckInMediaDeleteResponseDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "description": "Check-in revision after the photo was removed."
+          }
+        },
+        "required": [
+          "revision"
         ]
       },
       "CompleteWorkshopCheckInDto": {
@@ -79368,6 +79725,16 @@
             "type": "string",
             "example": "0.000"
           },
+          "missingQty": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Reported as not arrived, not resolved yet (AUT-3542)."
+          },
+          "lostQty": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Written off as lost."
+          },
           "returningQty": {
             "type": "string",
             "description": "Announced return not yet accepted by the source site"
@@ -79439,6 +79806,8 @@
           "shippedQty",
           "receivedQty",
           "returnedQty",
+          "missingQty",
+          "lostQty",
           "returningQty",
           "blockedQty",
           "wrongItemNote",
@@ -79644,7 +80013,8 @@
               "RECEIVED",
               "RETURN_ANNOUNCED",
               "RETURN_BLOCKED",
-              "RETURNED"
+              "RETURNED",
+              "LOST"
             ]
           },
           "occurredAt": {
@@ -79945,6 +80315,72 @@
           "idempotencyKey",
           "reason",
           "lines"
+        ]
+      },
+      "ClarificationStockTransferLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "qty"
+        ]
+      },
+      "FoundStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClarificationStockTransferLineDto"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
+          "lines"
+        ]
+      },
+      "WriteOffStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClarificationStockTransferLineDto"
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
+          "lines",
+          "note"
         ]
       },
       "AcceptReturnStockTransferLineDto": {
@@ -83786,6 +84222,7 @@
           "INSPECTED",
           "DISPOSED",
           "IMPORT_BASELINE",
+          "DISPOSAL_REVERTED",
           "OWNER_CHANGED"
         ]
       },
@@ -84381,6 +84818,10 @@
             "items": {
               "$ref": "#/components/schemas/TyreSetEventResponseDto"
             }
+          },
+          "hasDisposalRecord": {
+            "type": "boolean",
+            "description": "Set detail only: a disposal consent record exists (GET :id/disposal)."
           },
           "latestMeasurement": {
             "nullable": true,
@@ -85379,6 +85820,225 @@
         },
         "required": [
           "workshopOrderId"
+        ]
+      },
+      "TyreDisposalConsentType": {
+        "type": "string",
+        "enum": [
+          "WRITTEN",
+          "VERBAL"
+        ]
+      },
+      "DisposeTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "consentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalConsentType"
+              }
+            ]
+          },
+          "consentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "WRITTEN: id of the CONSENT document filed on this set."
+          },
+          "personName": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "VERBAL: who agreed."
+          },
+          "consentTime": {
+            "type": "string",
+            "example": "14:30",
+            "description": "VERBAL: clock time."
+          },
+          "staffName": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "VERBAL: the employee who took the consent."
+          }
+        },
+        "required": [
+          "reason",
+          "consentType",
+          "consentDate"
+        ]
+      },
+      "TyreDisposalState": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "DISPOSED",
+          "OBJECTED",
+          "CANCELLED",
+          "REVERTED"
+        ]
+      },
+      "TyreDisposalRecordDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalState"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "consentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalConsentType"
+              }
+            ]
+          },
+          "consentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "consentTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "personName": {
+            "type": "string",
+            "nullable": true
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "earliestDisposalOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "confirmationSent": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "VERBAL: whether the confirmation e-mail was accepted by the mail provider."
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "consentType",
+          "consentDate",
+          "consentTime",
+          "personName",
+          "staffName",
+          "earliestDisposalOn",
+          "confirmationSent"
+        ]
+      },
+      "TyreSetDocumentKind": {
+        "type": "string",
+        "enum": [
+          "CONSENT",
+          "DISPOSER_PROOF"
+        ]
+      },
+      "TyreSetDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetDocumentKind"
+              }
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed read URL."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "filename",
+          "createdAt",
+          "url"
+        ]
+      },
+      "TyreDisposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalRecordDto"
+              }
+            ]
+          },
+          "canComplete": {
+            "type": "boolean",
+            "description": "A marked set may be disposed of now (waiting period over)."
+          },
+          "canRevert": {
+            "type": "boolean",
+            "description": "This user may take the disposal back."
+          },
+          "revertAsManager": {
+            "type": "boolean",
+            "description": "True for the management (\"Wieder aufnehmen\"), false for the plain undo."
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetDocumentResponseDto"
+            }
+          }
+        },
+        "required": [
+          "record",
+          "canComplete",
+          "canRevert",
+          "revertAsManager",
+          "documents"
+        ]
+      },
+      "UploadTyreSetDocumentBodyDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetDocumentKind"
+              }
+            ]
+          }
+        },
+        "required": [
+          "file",
+          "kind"
         ]
       },
       "TyrePrepareTickDto": {

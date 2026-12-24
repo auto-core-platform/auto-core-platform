@@ -3,6 +3,7 @@ import {
   StockTransferStatus,
   type PrismaClient,
 } from '@prisma/client';
+import { unreceivedQty } from '../stock-transfer/stock-transfer-outstanding.js';
 
 type OnOrderDb = {
   [Table in 'purchaseOrderItem' | 'stockTransferLine']: Pick<
@@ -112,6 +113,8 @@ export async function loadOnOrder(
         received_qty: true,
         returned_qty: true,
         returning_qty: true,
+        missing_qty: true,
+        lost_qty: true,
         transfer: {
           select: {
             id: true,
@@ -137,11 +140,8 @@ export async function loadOnOrder(
       kind: 'STOCK_TRANSFER',
       id: line.transfer.id,
       number: line.transfer.transfer_number,
-      quantity: line.shipped_qty
-        .sub(line.received_qty)
-        .sub(line.returned_qty)
-        .sub(line.returning_qty)
-        .toNumber(),
+      // Returned, returning, missing and lost goods are not incoming (AUT-3543, AUT-3542).
+      quantity: unreceivedQty(line).toNumber(),
       partner_name: line.transfer.from_site.name,
     });
   }

@@ -383,3 +383,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     return false
   }
 }
+
+/** AUT-4049: an invoice of the order was credited in full. */
+export function hasCreditedInvoice(order: { invoices?: Array<{ fully_credited_at?: unknown }> } | undefined): boolean {
+  return !!order?.invoices?.some((invoice) => !!invoice.fully_credited_at)
+}

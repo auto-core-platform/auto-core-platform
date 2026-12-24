@@ -224,7 +224,11 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
               <TableHead>{t('stockDetail.ledgerType')}</TableHead>
               <TableHead className="text-right">{t('stockDetail.ledgerAmount')}</TableHead>
               <TableHead>{t('stockDetail.ledgerReceipt')}</TableHead>
-              {canReverse ? <TableHead className="w-0" /> : null}
+              {canReverse ? (
+                <TableHead className="w-0">
+                  <span className="sr-only">{t('stockDetail.cost.reverse')}</span>
+                </TableHead>
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -1,3 +1,4 @@
+import { loadWorkshopOrderVatRates } from './workshop-order-vat-rates.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
@@ -190,6 +191,13 @@ export class WorkshopIntakeService {
 
   async intakeChanges(id: string) {
     return loadIntakeValueChanges(this.getServices(), id);
+  }
+
+  async vatRates(id: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    const siteId = await services.siteContext.getSiteId();
+    return loadWorkshopOrderVatRates(services.prisma, { tenantId, siteId }, id);
   }
 
   async findOne(id: string) {

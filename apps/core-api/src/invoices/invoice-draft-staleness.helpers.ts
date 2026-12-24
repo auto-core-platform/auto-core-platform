@@ -15,7 +15,6 @@ import {
   assertOrderInvoiceable,
   buildDraftInvoiceLineItem,
   calculateInvoiceTotals,
-  DEFAULT_VAT_RATE,
   loadAndLockWorkshopOrderForInvoice,
   type DraftInvoiceLineItemInput,
   type WorkshopOrderForDraftInvoice,
@@ -26,6 +25,7 @@ import {
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
+import { loadLineTaxContext } from './line-tax-rate.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
 import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
@@ -113,7 +113,7 @@ export function diffDraftLines(
       ...line,
       id: line.id ?? null,
       unit_price: line.unit_price ?? line.unitPrice,
-      tax_rate: line.tax_rate ?? line.taxRate ?? DEFAULT_VAT_RATE,
+      tax_rate: line.tax_rate ?? line.taxRate,
     })),
   );
   const changes: DraftLineChanges = { added: [], removed: [], changed: [] };
@@ -152,15 +152,17 @@ async function loadCurrentLines(
   order: WorkshopOrderForDraftInvoice,
 ) {
   const siteId = invoice.site_id ?? order.site_id!;
-  const [splitInvoicing, shopSupplies] = await Promise.all([
+  const [splitInvoicing, shopSupplies, tax] = await Promise.all([
     isSplitInvoicingEnabled(tx, tenantId),
     loadShopSuppliesSettings(tx, tenantId, siteId),
+    loadLineTaxContext(tx, tenantId, siteId),
   ]);
   return buildCurrentDraftLines(tx, {
     order,
     tenantId,
     orderSiteId: siteId,
     shopSupplies,
+    tax,
     costBearer: invoice.cost_bearer,
     splitInvoicing,
     draftId: invoice.id,
@@ -198,6 +200,7 @@ async function assertNoUnbilledBearer(
     tenantId,
     orderSiteId: siteId,
     shopSupplies: await loadShopSuppliesSettings(tx, tenantId, siteId),
+    tax: await loadLineTaxContext(tx, tenantId, siteId),
   });
   if (missing.length === 0) return;
   throw new ConflictException({

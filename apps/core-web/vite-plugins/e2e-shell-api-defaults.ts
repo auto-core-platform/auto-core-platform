@@ -39,6 +39,10 @@ const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 
 /** The reversal status loads on every issued credit note: its path carries the id. */
 const CREDIT_NOTE_REVERSAL_PATH = /^\/api\/credit-notes\/[^/]+\/reversal$/
+
+/** The checkout bar of a work order loads the VAT rates of the order (AUT-4343); specs about VAT mock their own. */
+const VAT_RATES_PATH = /^\/api\/workshop\/orders\/[^/]+\/vat-rates$/
+
 /** The same hint for one picked customer (order dialog, planner, sales order). */
 const OVERDUE_FLAG_PATH = /^\/api\/finance\/legacy-open-items\/customers\/[^/]+\/overdue-flag$/
 
@@ -60,6 +64,7 @@ const BILLING_PREVIEW_PATH = /^\/api\/workshop\/orders\/[^/]+\/billing-preview$/
 
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (VAT_RATES_PATH.test(path)) return { body: { PART: '20.00', LABOR: '20.00', FEE: '20.00' } }
   if (ADVERTISING_BLOCK_PATH.test(path)) return { body: { mail_stop: NO_BLOCK, privacy_objection: NO_BLOCK } }
   if (CREDIT_NOTE_REVERSAL_PATH.test(path)) {
     return { body: { blockedCode: null, paidOutAmount: '0.00', earlierMonth: false } }

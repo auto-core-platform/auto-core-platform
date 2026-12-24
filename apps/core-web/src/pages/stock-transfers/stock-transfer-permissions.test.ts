@@ -55,6 +55,8 @@ const baseTransfer: StockTransfer = {
       shippedQty: '2.000',
       receivedQty: '0.000',
       returnedQty: '0.000',
+      missingQty: '0',
+      lostQty: '0',
       returningQty: '0.000',
       blockedQty: '0.000',
       wrongItemNote: null,

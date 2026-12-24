@@ -15,7 +15,11 @@ export function useDamagePhotoSelection(rejected: {
 
   return {
     selectedIds,
-    select: (mediaId: string) => setSelected((previous) => [...previous, mediaId]),
+    select: (mediaId: string) =>
+      setSelected((previous) => (previous.includes(mediaId) ? previous : [...previous, mediaId])),
+    deselect: (mediaId: string) =>
+      setSelected((previous) => previous.filter((id) => id !== mediaId)),
+    replace: setSelected,
     toggle: (mediaId: string) =>
       setSelected((previous) =>
         previous.includes(mediaId)

@@ -34,6 +34,8 @@ describe('loadOnOrder', () => {
           shipped_qty: dec(2),
           received_qty: dec(0),
           returned_qty: dec(0),
+          missing_qty: dec(0),
+          lost_qty: dec(0),
           returning_qty: dec(0),
           transfer: {
             id: 'tr-1',
@@ -83,6 +85,8 @@ describe('loadOnOrder', () => {
             received_qty: dec(received),
             returned_qty: dec(returned),
             returning_qty: dec(returning),
+            missing_qty: dec(0),
+            lost_qty: dec(0),
             transfer: {
               id: 'tr-1',
               transfer_number: 'TR-2026-0003',
@@ -116,6 +120,31 @@ describe('loadOnOrder', () => {
       to_site_id: 's1',
       transfer: { tenant_id: 't1', to_site_id: 's1', status: 'SHIPPED' },
     });
+  });
+
+  it('leaves returned, missing and written-off transfer quantity out (AUT-3542)', async () => {
+    const { db } = makeDb(
+      [],
+      [
+        {
+          catalog_item_id: 'item-1',
+          shipped_qty: dec(10),
+          received_qty: dec(1),
+          returned_qty: dec(2),
+          missing_qty: dec(3),
+          lost_qty: dec(1),
+          returning_qty: dec(0),
+          transfer: {
+            id: 'tr-1',
+            transfer_number: 'TR-2026-0003',
+            from_site: { name: 'Wien' },
+          },
+        },
+      ],
+    );
+    const entry = (await loadOnOrder(db, 't1', 's1', ['item-1'])).get('item-1');
+
+    expect(entry?.quantity_on_order).toBe(3);
   });
 
   it('combines several lines of one order for the same article into one source', async () => {
