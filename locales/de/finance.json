@@ -1782,6 +1782,8 @@
     "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
     "order": "Bestellen",
+    "unitCostLabel": "Stückkosten {{item}}",
+    "unitCostError": "0 bis 99.999,99, max. 2 Nachkommastellen",
     "reason": {
       "noFit": "Teile getrennt bestellen",
       "vendor": "Lieferant wählen",

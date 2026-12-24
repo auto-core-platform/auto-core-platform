@@ -1782,6 +1782,8 @@
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
+    "unitCostLabel": "Unit cost {{item}}",
+    "unitCostError": "0 to 99,999.99, max. 2 decimals",
     "reason": {
       "noFit": "Order parts separately",
       "vendor": "Select a vendor",
