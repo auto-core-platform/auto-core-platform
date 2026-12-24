@@ -12,6 +12,7 @@ import {
   loadCustomerLabels,
   viennaMidnightUtc,
 } from '../../receivables/receivables-items.js';
+import { loadMemberSiteIds } from '../../receivables/member-site-ids.js';
 import {
   evaluateInvoices,
   groupNotices,
@@ -21,6 +22,7 @@ import {
 } from './dunning-proposal.build.js';
 import type { ProposalLevelConfig } from './dunning-proposal.rules.js';
 import type {
+  DunningDueSummaryDto,
   DunningProposalDto,
   DunningProposalQueryDto,
 } from './dunning-proposal.dto.js';
@@ -108,6 +110,44 @@ export class DunningProposalService {
     };
   }
 
+  /**
+   * Dunning notices that are due today across all legal entities, limited to the caller's sites: the same rules as
+   * the proposal, one notice per customer and legal entity. Read-only.
+   */
+  async due(now: Date = new Date()): Promise<DunningDueSummaryDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await loadMemberSiteIds(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const today = viennaToday(now);
+    const ctx = await this.loadContext(tenantId, today);
+    const legalEntities = await this.prisma.legalEntity.findMany({
+      where: { tenant_id: tenantId },
+      select: { id: true },
+    });
+    const notices: ProposalNotice[] = [];
+    for (const { id } of legalEntities) {
+      const rows = await this.loadCandidateRows(tenantId, id, today, siteIds);
+      const { positions } = evaluateInvoices(rows, ctx);
+      notices.push(...groupNotices(positions, ctx.levels));
+    }
+    return {
+      noticeCount: notices.length,
+      invoiceCount: notices.reduce(
+        (sum, notice) => sum + notice.positions.length,
+        0,
+      ),
+      outstandingTotal: money(
+        notices.reduce(
+          (sum, notice) => sum.plus(notice.outstandingTotal),
+          new Prisma.Decimal(0),
+        ),
+      ),
+    };
+  }
+
   private sortNotices(
     notices: ProposalNotice[],
     labels: Map<string, { name: string }>,
@@ -149,11 +189,13 @@ export class DunningProposalService {
     tenantId: string,
     legalEntityId: string,
     today: string,
+    siteIds?: readonly string[],
   ): Promise<ProposalInvoiceRow[]> {
     return this.prisma.invoice.findMany({
       where: {
         tenant_id: tenantId,
         legal_entity_id: legalEntityId,
+        ...(siteIds ? { site_id: { in: [...siteIds] } } : {}),
         status: { in: OPEN_CAPABLE },
         due_date: { lt: viennaMidnightUtc(today) },
         payments: {

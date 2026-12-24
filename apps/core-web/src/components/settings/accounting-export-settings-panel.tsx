@@ -6,29 +6,27 @@ import {
   AlertTriangle,
   Download,
   Eye,
-  FileSpreadsheet,
   Play,
   Search,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
-import { AssumedTaxRateNotice } from './accounting-export-assumed-tax-rate-notice'
+import { AccountingExportPreviewCard, truncateHash } from './accounting-export-preview-card'
+import { useAccountingExportDownload } from './use-accounting-export-download'
 import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
-import { LeftOutNotice, generatedToastDescription } from './accounting-export-left-out'
+import { generatedToastDescription } from './accounting-export-left-out'
 import { OverlapDialogChanges, changesColumn } from './accounting-export-changes'
 import { ExportRunDetail } from './accounting-export-run-detail'
 import { exportTargetLabel, RZL_PROFILE_CODE } from './accounting-export-target-label'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
-import { ExportPreviewBlockers } from './accounting-export-preview-blockers'
-import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
+import { readAccountingExportScope, withDefaultPeriod } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
 
 import {
   type AccountingExportPreviewResponseDto,
   type AccountingExportSummaryDto,
-  downloadAccountingExportCsv,
   useAccountingExportDetail,
   useAccountingExports,
   useGenerateAccountingExport,
@@ -42,7 +40,6 @@ import {
 } from '@/components/settings/settings-tab-shared'
 import { LegalEntityAccountingProfileForm } from '@/components/settings/LegalEntitiesSettingsTab'
 import { DataTable } from '@/components/data-table/DataTable'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,7 +51,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -81,25 +77,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import type { DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
-import { formatCurrency, formatDateTime, formatIsoDateOnly, formatNumber, formatPercent } from '@/lib/format'
+import { formatDateTime, formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { guardDateSave } from '@/components/ui/date-guard'
-
-function truncateHash(value: string, visible = 10): string {
-  if (value.length <= visible * 2 + 3) return value
-  return `${value.slice(0, visible)}…${value.slice(-visible)}`
-}
 
 
 /** Draft-format mark next to the export action; the preview names the profile for roles that cannot read it. */
@@ -247,7 +229,7 @@ export function AccountingExportSettingsPanel({
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
   const [searchParams, setSearchParams] = useSearchParams()
-  const initialScope = readAccountingExportScope(searchParams)
+  const initialScope = withDefaultPeriod(readAccountingExportScope(searchParams), new Date())
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
   const [legalEntityId, setLegalEntityId] = React.useState(initialScope.legalEntityId)
   const { data: accountingProfile } = useAccountingProfile(profileEntityId(legalEntityId, hideProfile))
@@ -267,7 +249,7 @@ export function AccountingExportSettingsPanel({
   const [selectedRunId, setSelectedRunId] = React.useState<string | null>(null)
   const [profileSaveStatus, setProfileSaveStatus] =
     React.useState<DocumentSaveStatus>('idle')
-  const [isDownloading, setIsDownloading] = React.useState(false)
+  const { isDownloading, download: handleDownload } = useAccountingExportDownload()
 
   const previewMutation = usePreviewAccountingExport()
   const generateMutation = useGenerateAccountingExport()
@@ -275,40 +257,6 @@ export function AccountingExportSettingsPanel({
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({
     defaultPageSize: 10,
   })
-
-  const handleDownload = React.useCallback(
-    async (
-      exportId: string,
-      expectedSha256?: string | null,
-      filenameHint?: string,
-    ) => {
-      setIsDownloading(true)
-      try {
-        const { blob, filename } = await downloadAccountingExportCsv(
-          exportId,
-          expectedSha256 ?? undefined,
-        )
-        triggerBlobDownload(blob, filenameHint ?? filename)
-        toast.success(t('accountingExport.toast.downloaded'), {
-          description: t('accountingExport.toast.downloadedDescription'),
-        })
-      } catch (error: unknown) {
-        if (getErrorStatus(error) === 422) {
-          toast.error(t('accountingExport.toast.checksumMismatch'), {
-            description: getErrorMessage(
-              error,
-              t('accountingExport.toast.checksumMismatchDescription'),
-            ),
-          })
-          return
-        }
-        toast.error(getErrorMessage(error, t('accountingExport.toast.downloadFailed')))
-      } finally {
-        setIsDownloading(false)
-      }
-    },
-    [t],
-  )
 
   const historyQuery = useAccountingExports({
     page: queryParams.page,
@@ -668,115 +616,14 @@ export function AccountingExportSettingsPanel({
       ) : null}
 
       {preview ? (
-        <div className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
-          <div className="flex flex-wrap items-center gap-3">
-            <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
-            <SettingsSubsectionIntro
-              title={t('accountingExport.preview.title')}
-              description={t('accountingExport.preview.summary', {
-                version: preview.profileVersion,
-                documents: formatNumber(preview.documentCount),
-                rows: formatNumber(preview.rowCount),
-              })}
-              descriptionClassName="text-sm text-muted-foreground"
-            />
-            <StatusBadge status={preview.canGenerate ? 'ACTIVE' : 'INACTIVE'} />
-          </div>
-
-          {preview.blockers.length > 0 ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5">
-                <p className="text-sm font-medium text-foreground">{t('accountingExport.preview.blockers')}</p>
-                <InfoHint label={t('accountingExport.preview.blockersInfoAria')}>
-                    {t('accountingExport.preview.blockersNote')}
-                  </InfoHint>
-              </div>
-              <ExportPreviewBlockers
-                blockers={preview.blockers}
-                scope={{ legalEntityId, dateFrom, dateTo }}
-                hideProfile={hideProfile}
-              />
-            </div>
-          ) : null}
-
-          <AssumedTaxRateNotice billNumbers={preview.assumedTaxRateBillNumbers} />
-
-          <LeftOutNotice
-            count={preview.leftOut.documentCount}
-            gross={preview.leftOut.grossTotal}
-            documents={preview.leftOut.documents}
-            filename={`left-out-documents_${preview.dateFrom}_${preview.dateTo}.csv`}
-            scope={{ legalEntityId, dateFrom, dateTo }}
-          />
-
-          {preview.documentCount === 0 && preview.blockers.length === 0 && preview.leftOut.documentCount === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t('accountingExport.preview.emptyPeriod')}
-            </p>
-          ) : null}
-
-          {preview.totals.length > 0 ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('accountingExport.preview.columns.account')}</TableHead>
-                    <TableHead>{t('accountingExport.preview.columns.taxRate')}</TableHead>
-                    <TableHead>{t('accountingExport.preview.columns.net')}</TableHead>
-                    <TableHead>{t('accountingExport.preview.columns.tax')}</TableHead>
-                    <TableHead>{t('accountingExport.preview.columns.gross')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {preview.totals.map((bucket) => (
-                    <TableRow key={`${bucket.account}-${bucket.taxRate}`}>
-                      <TableCell className="font-mono text-sm">{bucket.account}</TableCell>
-                      <TableCell>{formatPercent(Number(bucket.taxRate))}</TableCell>
-                      <TableCell>{formatCurrency(bucket.net)}</TableCell>
-                      <TableCell>{formatCurrency(bucket.tax)}</TableCell>
-                      <TableCell>{formatCurrency(bucket.gross)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : null}
-
-          {preview.overlaps.length > 0 ? (
-            <div className="rounded-md border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
-              <div className="flex items-center gap-1.5">
-                <p className="font-medium">{t('accountingExport.overlap.title')}</p>
-                <InfoHint label={t('accountingExport.overlap.infoAria')}>
-                  {t('accountingExport.overlap.warning', { system: exportSystem })}
-                </InfoHint>
-              </div>
-              <ul className="mt-2 list-disc space-y-1 pl-5">
-                {preview.overlaps.map((overlap) => (
-                  <li key={overlap.id}>
-                    {t('accountingExport.overlap.item', {
-                      from: formatIsoDateOnly(overlap.dateFrom),
-                      to: formatIsoDateOnly(overlap.dateTo),
-                      documents: formatNumber(overlap.documentCount),
-                      createdAt: formatDateTime(overlap.createdAt),
-                    })}{' '}
-                    ·{' '}
-                    <span className="font-mono text-xs">{truncateHash(overlap.fileSha256)}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3 flex items-start gap-2">
-                <Checkbox
-                  id="export-overlap-ack"
-                  checked={acknowledgeOverlap}
-                  onCheckedChange={(checked) => setAcknowledgeOverlap(checked === true)}
-                />
-                <Label htmlFor="export-overlap-ack" className="font-normal leading-snug">
-                  {t('accountingExport.overlap.acknowledge')}
-                </Label>
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <AccountingExportPreviewCard
+          preview={preview}
+          scope={{ legalEntityId, dateFrom, dateTo }}
+          exportSystem={exportSystem}
+          acknowledgeOverlap={acknowledgeOverlap}
+          onAcknowledgeOverlapChange={setAcknowledgeOverlap}
+          hideProfile={hideProfile}
+        />
       ) : null}
 
       <div className="rounded-lg border bg-card p-6 shadow-sm">

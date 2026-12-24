@@ -203,7 +203,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
         `/api/workshop/orders/${fixture.orderId}/tasks/${fixture.taskId}/line-items/${fixture.lineId}/return-staged`,
       )
       .set('Authorization', bearer())
-      .send({ returnLocationId: binId })
+      .send({ returnLocationId: binId, stillNeeded: true })
       .expect(200);
     expect(await listRow(fixture.orderId)).toBeUndefined();
 

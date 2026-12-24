@@ -7,7 +7,7 @@
     "backToBills": "Back to bills",
     "backToPayables": "Back to payables",
     "backToVendors": "Back to vendors",
-    "openSettings": "Open settings",
+    "exportProfile": "Export profile",
     "createDraft": "Create draft",
     "postBill": "Post bill",
     "markAsPaid": "Record payment",
@@ -23,7 +23,7 @@
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
     "cancelRest": "Cancel remainder",
-    "openExportSettings": "Go to export settings"
+    "createExport": "Create export"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -243,6 +243,12 @@
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
+    "createReason": {
+      "period": "Choose a closed period.",
+      "profile": "Complete the export profile.",
+      "noDocuments": "No exportable documents."
+    },
+    "runPeriod": "{{from}} to {{to}}",
     "exportStatus": {
       "column": "Export",
       "label": "Export status",
@@ -312,7 +318,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not dealer stock, or the cost basis is missing.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
         }
       },
@@ -1318,6 +1324,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "due {{date}}",
+      "overdueSince": "overdue since {{date}}",
+      "openInNewTab": "{{number}}, open in new tab"
+    },
     "title": "Bank reconciliation",
     "uploadStatement": "Upload statement",
     "uploadFormatHint": "Bank statement as XML file – in online banking under “Export statement”",
@@ -1818,6 +1829,58 @@
       "overdue": "Overdue",
       "due": "Due {{date}}",
       "skonto": "Discount until {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Payment journal",
+    "saveViewTitle": "Payment journal",
+    "export": "Export CSV",
+    "exportFailed": "CSV export failed",
+    "summaryFailed": "Could not load the totals",
+    "empty": "No payments today",
+    "emptyFiltered": "No payments for this filter",
+    "pageHintLabel": "How the journal counts",
+    "pageHint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
+    "recordedAt": "Recorded {{at}}",
+    "valueDate": "Value date {{date}}",
+    "filters": {
+      "region": "Filters",
+      "from": "From",
+      "to": "To",
+      "dateBasis": "Date type",
+      "recorded": "Recording date",
+      "value": "Value date",
+      "method": "Payment type",
+      "allMethods": "All payment types",
+      "site": "Site",
+      "allSites": "All sites",
+      "reset": "Reset"
+    },
+    "methods": {
+      "CASH": "Cash",
+      "CARD": "Card",
+      "BANK_TRANSFER": "Bank transfer",
+      "CREDIT_REFUND": "Credit payout",
+      "CREDIT_OFFSET": "Credit offset"
+    },
+    "totals": {
+      "region": "Totals",
+      "total": "Total",
+      "offset": "Offset: {{amount}} (not in the total)"
+    },
+    "columns": {
+      "date": "Date",
+      "invoice": "Invoice",
+      "customer": "Customer",
+      "method": "Type",
+      "amount": "Amount",
+      "reference": "Receipt / reference",
+      "user": "User"
+    },
+    "flags": {
+      "reversal": "Reversal",
+      "reversed": "Reversed",
+      "notMoney": "Not money received"
     }
   },
   "receivables": {

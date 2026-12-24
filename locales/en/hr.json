@@ -347,7 +347,6 @@
         "PAUSED": "On break",
         "AT_DOCTOR": "At doctor",
         "CLOCKED_OUT": "Left",
-        "ON_LEAVE": "On leave",
         "NOT_PUNCHED": "Not clocked in"
       }
     },
@@ -358,7 +357,7 @@
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "Break too short: {{pause}} of {{limit}} h",
-      "leaveConflict": "Leave + work on this day.",
+      "leaveConflict": "Absence + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
     "view": {
@@ -434,6 +433,38 @@
       "saveFailed": "Saving failed",
       "loadFailed": "Limits unavailable",
       "invalid": "Fix the invalid value."
+    },
+    "request": {
+      "open": "Request correction",
+      "entry": "Entry",
+      "missing": "Missing (not punched)",
+      "time": "Correct time",
+      "from": "From",
+      "until": "Until",
+      "submit": "Send request",
+      "sent": "Request sent",
+      "failed": "Request not sent",
+      "mine": "My requests",
+      "status": {
+        "PENDING": "Open",
+        "APPROVED": "Applied",
+        "REJECTED": "Rejected"
+      },
+      "blocked": {
+        "time": "Enter a time",
+        "endTime": "Enter the end time",
+        "endOrder": "End must be after start",
+        "future": "Time is in the future",
+        "reason": "Enter a reason"
+      },
+      "reviewTitle": "Correction requests ({{count}})",
+      "approve": "Apply",
+      "reject": "Reject",
+      "rejectTitle": "Reject request?",
+      "rejectReason": "Reason",
+      "approved": "Correction applied",
+      "rejected": "Request rejected",
+      "decideFailed": "Decision not saved"
     },
     "change": {
       "ownTitle": "Changed times",

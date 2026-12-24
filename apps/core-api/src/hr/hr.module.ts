@@ -7,6 +7,7 @@ import { HrAttendanceSchedulerService } from './hr-attendance-scheduler.service.
 import { HrAttendanceRulesController } from './hr-attendance-rules.controller.js';
 import { HrAttendanceRulesService } from './hr-attendance-rules.service.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
+import { HrAttendanceRequestService } from './hr-attendance-request.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -28,6 +29,7 @@ import { HrController } from './hr.controller.js';
     HrAttendanceService,
     HrAttendanceCorrectionService,
     HrAttendanceRulesService,
+    HrAttendanceRequestService,
     HrAttendanceShiftService,
     HrAttendanceSchedulerService,
     HrWorkScheduleReader,

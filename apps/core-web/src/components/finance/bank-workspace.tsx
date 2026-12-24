@@ -95,7 +95,7 @@ export function BankDetailColumn({
   // Keys 1–3 pick a suggestion that Enter books: it must not stay hidden behind the pinned actions.
   useEffect(() => {
     const column = ref.current
-    const card = column?.querySelector<HTMLElement>(`[data-suggestion-index="${suggestionIndex}"]`)
+    const card = column?.querySelector<HTMLElement>(`[data-suggestion-card="${suggestionIndex}"]`)
     // Index 0 on an unscrolled detail is the reset for a new transaction: keep the amount at the top.
     if (!column || !card || (suggestionIndex === 0 && column.scrollTop === 0)) return
     const actions = column.querySelector<HTMLElement>('[data-detail-actions]')

@@ -8,6 +8,8 @@ import deFinance from '../../../../../locales/de/finance.json'
 import deErrors from '../../../../../locales/de/errors.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import { AccountingExportSettingsPanel } from './accounting-export-settings-panel'
+import { formatIsoDateOnly } from '@/lib/format'
+import { resolvePeriodPreset } from '@/lib/period-presets'
 
 afterEach(() => {
   cleanup()
@@ -689,15 +691,19 @@ describe('AccountingExportSettingsPanel', () => {
     )
   })
 
-  it('AUT-1298: ignores malformed dates and does not preview without a period', async () => {
+  it('AUT-2892: WHEN the export opens without a period THEN the previous month is prefilled', async () => {
     previewMutateAsync.mockClear()
+    const previous = resolvePeriodPreset('previousMonth', new Date())
     render(
-      <MemoryRouter initialEntries={['/?dateFrom=garbage&preview=1']}>
+      <MemoryRouter initialEntries={['/?dateFrom=garbage']}>
         <AccountingExportSettingsPanel canManageExports />
       </MemoryRouter>,
     )
 
-    expect(await screen.findByLabelText(deSettings.accountingExport.filters.dateFrom)).toHaveValue('')
+    expect(await screen.findByLabelText(deSettings.accountingExport.filters.dateFrom)).toHaveValue(
+      formatIsoDateOnly(previous.dateFrom),
+    )
+    expect(screen.getByLabelText(deSettings.accountingExport.filters.dateTo)).toHaveValue(formatIsoDateOnly(previous.dateTo))
     expect(previewMutateAsync).not.toHaveBeenCalled()
   })
 })

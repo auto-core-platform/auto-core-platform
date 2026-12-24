@@ -42,7 +42,10 @@ describe('useCheckInChecklistSync', () => {
       result.current.save([{ id: 'a', passed: true }], [{ id: 'a', passed: null, notes: null }] as never),
     )
     expect(result.current.answers.a.passed).toBe(true)
+    const settled = vi.fn()
+    void result.current.settled('a').then(settled)
     await expect(result.current.flush()).resolves.toBe(false)
+    expect(settled).not.toHaveBeenCalled()
     expect(mutateAsync).not.toHaveBeenCalled()
 
     onLine.mockReturnValue(true)
@@ -51,6 +54,7 @@ describe('useCheckInChecklistSync', () => {
     })
 
     await waitFor(() => expect(result.current.answers).toEqual({}))
+    expect(settled).toHaveBeenCalledExactlyOnceWith(true)
     expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
       orderId: 'order-1',
       expectedRevision: 1,

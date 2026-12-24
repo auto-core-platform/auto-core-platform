@@ -45,7 +45,7 @@ async function openDesktop(page: Page, { suggestionCount = 1, listRows = rows, a
 const row = (page: Page, id: string) => page.locator(`[role="option"][data-row-id="${id}"]`)
 const detail = (page: Page) => page.getByTestId('bank-detail-column')
 const confirmButton = (page: Page) => page.locator('[data-action-id="bankTransaction.confirm"]')
-const suggestionCard = (page: Page, index: number) => detail(page).locator(`[data-suggestion-index="${index}"]`)
+const suggestionCard = (page: Page, index: number) => detail(page).locator(`[data-suggestion-card="${index}"]`)
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
@@ -102,6 +102,10 @@ test.describe('Bank reconciliation desktop workspace (AUT-2919)', () => {
     await expect(confirmButton(page)).toBeInViewport({ ratio: 1 })
     expect(await pageScroll(page)).toBe(0)
     await shot(page, testInfo, 'bank-desktop-long-detail-de-1440')
+
+    // Picking upwards again shows the whole first card, with its number and amount.
+    await page.keyboard.press('1')
+    await expect(suggestionCard(page, 0)).toBeInViewport({ ratio: 1 })
 
     // The next transaction starts at the top of its detail again.
     await row(page, 'tx-02').click()

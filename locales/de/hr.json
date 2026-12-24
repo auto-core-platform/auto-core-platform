@@ -347,7 +347,6 @@
         "PAUSED": "Pause",
         "AT_DOCTOR": "Beim Arzt",
         "CLOCKED_OUT": "Gegangen",
-        "ON_LEAVE": "Urlaub",
         "NOT_PUNCHED": "Nicht gestempelt"
       }
     },
@@ -358,7 +357,7 @@
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
       "breakMissing": "Pause zu kurz: {{pause}} von {{limit}} h",
-      "leaveConflict": "Urlaub + Arbeit an diesem Tag.",
+      "leaveConflict": "Abwesenheit + Arbeit an diesem Tag.",
       "unavailable": "Tagessummen nicht verfügbar."
     },
     "view": {
@@ -434,6 +433,38 @@
       "saveFailed": "Speichern fehlgeschlagen",
       "loadFailed": "Grenzwerte nicht verfügbar",
       "invalid": "Ungültigen Wert korrigieren."
+    },
+    "request": {
+      "open": "Korrektur beantragen",
+      "entry": "Stempelung",
+      "missing": "Fehlt (nicht gestempelt)",
+      "time": "Richtige Uhrzeit",
+      "from": "Von",
+      "until": "Bis",
+      "submit": "Antrag senden",
+      "sent": "Antrag gesendet",
+      "failed": "Antrag nicht gesendet",
+      "mine": "Meine Anträge",
+      "status": {
+        "PENDING": "Offen",
+        "APPROVED": "Übernommen",
+        "REJECTED": "Abgelehnt"
+      },
+      "blocked": {
+        "time": "Uhrzeit fehlt",
+        "endTime": "Ende fehlt",
+        "endOrder": "Ende muss nach dem Beginn liegen",
+        "future": "Uhrzeit liegt in der Zukunft",
+        "reason": "Grund fehlt"
+      },
+      "reviewTitle": "Korrekturanträge ({{count}})",
+      "approve": "Übernehmen",
+      "reject": "Ablehnen",
+      "rejectTitle": "Antrag ablehnen?",
+      "rejectReason": "Grund",
+      "approved": "Korrektur übernommen",
+      "rejected": "Antrag abgelehnt",
+      "decideFailed": "Entscheidung nicht gespeichert"
     },
     "change": {
       "ownTitle": "Geänderte Zeiten",

@@ -101,6 +101,7 @@
     "bankReconciliation": "Bank reconciliation",
     "revenue": "Revenue",
     "receivables": "Receivables",
+    "paymentJournal": "Payment journal",
     "payables": "Payables",
     "purchaseBills": "Purchase Bills",
     "finance": "Finance settings",
