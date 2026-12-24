@@ -95,6 +95,7 @@ import {
 } from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 import { createInvoiceListActions, invoiceDetailActions, invoiceDiscardDraftAction, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
+import { createWorkOrderSwitchSiteAction } from './work-order-switch-site-action'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
@@ -113,6 +114,7 @@ import {
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
 } from './loaner-actions'
+import { createLoanerHistoryActions } from './loaner-history-actions'
 import {
   createHrEmployeeActions,
   createHrEmployeeDeactivateAction,
@@ -260,8 +262,10 @@ describe('entity action registry helpers', () => {
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
+      ...createLoanerHistoryActions(passthroughT as TFunction<'workshop'>),
       createToteSlipPrintAction('Print'),
       createWorkOrderLoanerBookAction(passthroughT as TFunction<'workshop'>),
+      createWorkOrderSwitchSiteAction(passthroughT as TFunction<'workshop'>, 'Wien'),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       ...(['customer', 'vehicle', 'invoice', 'workshop_order'] as const).map((record) => createAuditHistoryAction(record, 'History')),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),

@@ -598,6 +598,10 @@
     "generic": "Unknown"
   },
   "auditField": {
+    "credit_number": "Credit note number",
+    "reason": "Reason",
+    "original_invoice_id": "Original invoice",
+    "lines": "Lines",
     "lock_date": "Lock date",
     "next_invoice_number": "Next invoice number",
     "invoice_prefix": "Invoice prefix",

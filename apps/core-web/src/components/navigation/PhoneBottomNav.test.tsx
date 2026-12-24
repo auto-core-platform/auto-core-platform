@@ -27,6 +27,7 @@ vi.mock('@/api/mechanic', () => ({
   useMechanicQueue: vi.fn(),
 }))
 vi.mock('@/api/hr', () => ({
+  useHrMe: vi.fn(() => ({ data: undefined })),
   useHrMeClock: vi.fn(),
   usePunchClock: vi.fn(),
 }))
@@ -75,7 +76,7 @@ function renderMechanic(onOpenSearch = vi.fn(), path = '/mechanic/queue') {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
-        <MechanicPhoneNav onOpenSearch={onOpenSearch} />
+        <MechanicPhoneNav onOpenSearch={onOpenSearch} onSignOut={vi.fn()} />
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,

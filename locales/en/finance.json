@@ -862,7 +862,9 @@
       "quickCost": {
         "freight": "Freight",
         "packaging": "Packaging",
-        "deposit": "Deposit"
+        "deposit": "Deposit",
+        "depositReturn": "Deposit return",
+        "discount": "Discount"
       },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
@@ -903,7 +905,33 @@
       "changeVendorAction": "Change",
       "addLineAction": "Add line item",
       "removeLineAction": "Remove line item",
-      "lineOption": "Line {{index}}: {{label}}"
+      "lineOption": "Line {{index}}: {{label}}",
+      "quantityIssue": {
+        "required": "Quantity missing",
+        "unreadable": "Unreadable quantity",
+        "zero": "Quantity must not be 0",
+        "minusWithOrder": "Minus only without order reference"
+      },
+      "quantityBlocked": "Please check the line quantities.",
+      "totalNotPositive": "Total must be greater than 0.",
+      "minusInPrice": "Enter the minus in the quantity",
+      "discount": {
+        "mode": "Type",
+        "percent": "Percent",
+        "amount": "Amount",
+        "percentValue": "Percent",
+        "amountValue": "Amount (net, €)",
+        "base": "of {{amount}} net",
+        "preview": "Line: {{amount}} net",
+        "submit": "Add discount",
+        "issue": {
+          "noPositions": "Add a priced line first",
+          "required": "Enter a value",
+          "unreadable": "Enter a number above 0",
+          "percentTooHigh": "At most 100%",
+          "totalNotPositive": "Total must be greater than 0"
+        }
+      }
     },
     "payment": {
       "title": "Record payment",
@@ -1754,6 +1782,8 @@
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
+    "unitCostLabel": "Unit cost {{item}}",
+    "unitCostError": "0 to 99,999.99, max. 2 decimals",
     "reason": {
       "noFit": "Order parts separately",
       "vendor": "Select a vendor",
