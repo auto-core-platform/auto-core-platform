@@ -238,6 +238,23 @@
     "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
+    "legacyOpenItem": {
+      "external_id": "Posten-Nr",
+      "document_external_id": "Beleg-Nr",
+      "customer_external_id": "Kunden-Nr",
+      "legal_entity_code": "Gesellschaft",
+      "site_code": "Standort-Code",
+      "doc_type": "Belegart",
+      "doc_no": "Belegnummer",
+      "doc_date": "Belegdatum",
+      "due_date": "Fälligkeit",
+      "currency": "Währung",
+      "original_amount": "Ursprungsbetrag",
+      "remaining_amount": "Restbetrag",
+      "balance_as_of": "Stichtag",
+      "instalments": "Raten (JSON)",
+      "legal_hold": "Aufbewahrungssperre"
+    },
     "customer": {
       "external_id": "Kunden-Nr",
       "type": "Typ",
@@ -777,7 +794,10 @@
       "agreed_at": "Zugestimmt am",
       "channel": "Kanal",
       "amount_gross": "Zugestimmter Betrag",
-      "removed_lines": "Entfernte Positionen"
+      "removed_lines": "Entfernte Positionen",
+      "moved_lines": "Umgebuchte Positionen",
+      "moved_to_cost_bearer": "Kosten trägt jetzt",
+      "move_reason": "Grund der Umbuchung"
     },
     "workshoptask": {
       "mechanic_id": "Mechaniker",
@@ -833,6 +853,10 @@
     "DIRECTION": "Soll/Haben"
   },
   "auditValueByField": {
+    "moved_to_cost_bearer": {
+      "GOODWILL": "Kulanz",
+      "INTERNAL": "Intern"
+    },
     "extra_work_answer": {
       "LIMIT_TO_APPROVED": "Auf den freigegebenen Betrag begrenzt",
       "CUSTOMER_AGREED": "Kunde hat zugestimmt"

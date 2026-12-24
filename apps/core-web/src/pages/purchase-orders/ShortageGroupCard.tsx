@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { useOrderShortages } from '@/api/parts-requisitions'
-import type { PartsShortage, Vendor } from '@/api/types'
+import type { PartsShortage } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { WorkshopPartRequestAssignDialog } from '@/features/workshop/components/WorkshopPartRequestAssignDialog'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
@@ -12,8 +12,6 @@ import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
 import { alreadyOrderedLines, type AlreadyOrderedLine } from './already-ordered'
@@ -21,8 +19,10 @@ import { ShortageDraftPicker, type DraftOrder } from './ShortageDraftPicker'
 import { ShortageUnitCostField } from './ShortageUnitCostField'
 import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
+import { ShortageVendorPicker } from './ShortageVendorPicker'
+import { useShortageVendor } from './use-shortage-vendor'
 import type { StartShortageTransfer } from './use-shortage-transfer'
-import { articleBrandIds, blockingShortages, isOrderable, parseUnitCost, vendorsForBrands } from './shortage-groups'
+import { blockingShortages, isOrderable, parseUnitCost, type VendorChoice } from './shortage-groups'
 import type { RegisterShortageOrder } from './use-shortage-reserve'
 import type { ShortageSelection } from './use-shortage-selection'
 
@@ -101,44 +101,6 @@ function ShortageRow({
   )
 }
 
-export function VendorPicker({
-  vendors,
-  loaded,
-  value,
-  onChange,
-  id,
-  emptyHint,
-}: {
-  vendors: Vendor[]
-  loaded: boolean
-  value: string
-  onChange: (id: string) => void
-  id: string
-  /** Replaces the generic "no vendor" line, e.g. with the parts no vendor carries. */
-  emptyHint?: string
-}) {
-  const { t } = useTranslation('finance')
-  if (!loaded) return null
-  if (vendors.length === 0) return <p className="text-sm text-destructive" data-testid="no-vendor-hint">{emptyHint ?? t('shortages.noVendors')}</p>
-  return (
-    <div className="grid gap-1">
-      <Label htmlFor={id}>{t('columns.vendor')}</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-full sm:w-64 max-sm:min-h-11">
-          <SelectValue placeholder={t('shortages.vendorPlaceholder')} />
-        </SelectTrigger>
-        <SelectContent>
-          {vendors.map((vendor) => (
-            <SelectItem key={vendor.id} value={vendor.id}>
-              {vendor.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
-
 function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; lineCount: number; costsValid: boolean; noFit: boolean }) {
   if (state.noFit) return t('shortages.reason.noFit')
   if (!state.vendorId) return t('shortages.reason.vendor')
@@ -151,14 +113,12 @@ type CardProps = {
   cardId: string
   title: string
   shortages: PartsShortage[]
-  /** The vendor chosen or proposed for this card; empty while there is none. */
-  vendorId: string
-  onVendorChange: (vendorId: string, shortages: PartsShortage[]) => void
+  /** The vendor chosen or proposed for this card; null while there is none. */
+  vendor: VendorChoice | null
+  onVendorChange: (vendor: VendorChoice, shortages: PartsShortage[]) => void
   selection: ShortageSelection
   /** Open drafts of all vendors; the card offers those of its vendor. */
   drafts: (DraftOrder & { vendor_id: string })[]
-  vendors: Vendor[]
-  vendorsLoaded: boolean
   onTransfer: StartShortageTransfer
   onOrderReady: RegisterShortageOrder
   onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
@@ -177,22 +137,22 @@ function useCardOrderPalette(onOrderReady: RegisterShortageOrder, cardId: string
   }, [cardId, enabled, label, onOrderReady])
 }
 
-function useCardOrder({ shortages, vendorId: requestedVendorId, selection, drafts, vendors, onAlreadyOrdered }: CardProps) {
+function useCardOrder({ shortages, vendor, onVendorChange, selection, drafts, onAlreadyOrdered }: CardProps) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
   const [chosenDraftId, setDraftId] = useState('')
 
   const selected = shortages.filter(isOrderable).filter(selection.isSelected)
-  const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(selection.costOf(shortage)) }))
-  const fittingVendors = vendorsForBrands(vendors, articleBrandIds(selected))
-  const vendorId = fittingVendors.some((vendor) => vendor.id === requestedVendorId) ? requestedVendorId : ''
+  const supplier = useShortageVendor(selected, vendor, (picked) => onVendorChange(picked, selected.length > 0 ? selected : shortages))
+  const vendorId = supplier.vendor?.id ?? ''
+  const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(selection.costOf(shortage, vendorId)) }))
   const vendorDrafts = drafts.filter((draft) => draft.vendor_id === vendorId)
   const draftId = vendorDrafts.some((draft) => draft.id === chosenDraftId) ? chosenDraftId : ''
-  const blockers = fittingVendors.length === 0 ? blockingShortages(vendors, selected) : []
+  const blockers = supplier.noFit ? blockingShortages(selected) : []
   const costsValid = parsed.every((line) => line.unitCost !== null)
   const ready = Boolean(vendorId) && parsed.length > 0 && costsValid
-  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid, noFit: vendors.length > 0 && fittingVendors.length === 0 })
+  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid, noFit: supplier.noFit })
 
   const submit = () => {
     if (!ready) return
@@ -215,11 +175,11 @@ function useCardOrder({ shortages, vendorId: requestedVendorId, selection, draft
     )
   }
 
-  return { selected, vendorId, fittingVendors, vendorDrafts, draftId, setDraftId, blockers, ready, reason, submit, isPending: order.isPending }
+  return { supplier, vendorDrafts, draftId, setDraftId, blockers, ready, reason, submit, isPending: order.isPending }
 }
 
 export function ShortageGroupCard(props: CardProps) {
-  const { cardId, title, shortages, onVendorChange, selection, vendorsLoaded, onTransfer } = props
+  const { cardId, title, shortages, selection, onTransfer } = props
   const { t } = useTranslation('finance')
   const state = useCardOrder(props)
   const actionLabel = t(state.draftId ? 'shortages.appendDraft' : 'shortages.order')
@@ -240,7 +200,7 @@ export function ShortageGroupCard(props: CardProps) {
               key={shortage.workshopTaskLineItemId}
               shortage={shortage}
               selected={selection.isSelected(shortage)}
-              unitCost={selection.costOf(shortage)}
+              unitCost={selection.costOf(shortage, state.supplier.vendor?.id ?? '')}
               onToggle={() => selection.toggle(shortage)}
               onUnitCost={(value) => selection.setCost(shortage, value)}
               onTransfer={onTransfer}
@@ -249,14 +209,7 @@ export function ShortageGroupCard(props: CardProps) {
         </ul>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3 max-sm:w-full">
-            <VendorPicker
-              vendors={state.fittingVendors}
-              loaded={vendorsLoaded}
-              value={state.vendorId}
-              onChange={(id) => onVendorChange(id, state.selected.length > 0 ? state.selected : shortages)}
-              id={cardId}
-              emptyHint={emptyHint}
-            />
+            <ShortageVendorPicker supplier={state.supplier} id={cardId} emptyHint={emptyHint} />
             <ShortageDraftPicker drafts={state.vendorDrafts} value={state.draftId} onChange={state.setDraftId} id={`${cardId}-draft`} />
           </div>
           <div className="grid gap-1 max-sm:w-full">

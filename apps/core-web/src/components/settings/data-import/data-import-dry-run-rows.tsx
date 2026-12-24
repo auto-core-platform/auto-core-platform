@@ -43,7 +43,7 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
   const message = getErrorMessage({ data: issue })
   // The quantity text names its column itself, and opening stock has no wizard field labels.
   if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
-  // Legacy record imports have no wizard entity type, so their amount columns have own labels.
+  // Legacy documents have no wizard entity type, so legacy amount columns have own labels.
   if (issue.code === 'IMPORT_AMOUNT_OUT_OF_RANGE') {
     return `${message} (${translateEnum('importAmountField', issue.field)})`
   }
