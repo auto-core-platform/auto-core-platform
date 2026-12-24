@@ -225,7 +225,7 @@ describe('describeUnmockedApi', () => {
     const message = describeUnmockedApi(['GET /api/a', 'GET /api/b'], new Set(['GET /api/b']))
     expect(message.split('\n')[0]).toBe('No mock for GET /api/a, GET /api/b?...')
     expect(message).toContain("page.route(AutoCorePage.apiRouteMatcher('/api/a')")
-    expect(message).toContain('e2e-shell-api-defaults.ts')
+    expect(message).toContain('vite-plugins/e2e-shell-api-defaults/')
     expect(message).not.toContain('mockScopeContextHandshake')
   })
 
