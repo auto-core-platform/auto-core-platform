@@ -214,9 +214,17 @@ function generateReasonLabel(t: TFunction<'settings'>, reason: GenerateBlockReas
       return t('accountingExport.generateReason.previewFirst')
     case 'profileSaving':
       return t('accountingExport.generateReason.profileSaving')
+    case 'profileInvalid':
+      return t('accountingExport.generateReason.profileInvalid')
     default:
       return t('accountingExport.generateReason.blocked')
   }
+}
+/** Why the profile's save state forbids creating a file, or null. */
+function profileBlockMessage(t: TFunction<'settings'>, status: DocumentSaveStatus): string | null {
+  if (status === 'invalid') return t('accountingExport.generateReason.profileInvalid')
+  if (status === 'saving' || status === 'error') return t('accountingExport.toast.profileSaving')
+  return null
 }
 const DATE_TO_ERROR_ID = 'export-date-to-error'
 
@@ -366,6 +374,7 @@ export function AccountingExportSettingsPanel({
     hasPreview: Boolean(preview),
     canGenerate: Boolean(preview?.canGenerate),
     profileSaveBlocking,
+    profileInvalid: profileSaveStatus === 'invalid',
   })
   const generateReasonText = generateReason ? generateReasonLabel(t, generateReason) : null
 
@@ -423,8 +432,9 @@ export function AccountingExportSettingsPanel({
       toast.error(t('accountingExport.toast.previewFirst'))
       return
     }
-    if (profileSaveBlocking) {
-      toast.error(t('accountingExport.toast.profileSaving'))
+    const profileBlock = profileBlockMessage(t, profileSaveStatus)
+    if (profileBlock) {
+      toast.error(profileBlock)
       return
     }
     if (!preview.canGenerate) {
