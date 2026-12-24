@@ -23,7 +23,11 @@ export type ReceivablesFilter = {
   dueTo?: string
   customerType?: 'PRIVATE' | 'COMPANY'
   customerId?: string
+  /** Invoice number, customer name or outstanding amount. */
+  search?: string
 }
+
+export const RECEIVABLES_SEARCH_MAX_LENGTH = 200
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/
@@ -46,10 +50,11 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
     dueTo: dueTo && DAY.test(dueTo) ? dueTo : undefined,
     customerType: customerType === 'PRIVATE' || customerType === 'COMPANY' ? customerType : undefined,
     customerId: customerId && UUID.test(customerId) ? customerId : undefined,
+    search: params.get('search')?.trim().slice(0, RECEIVABLES_SEARCH_MAX_LENGTH) || undefined,
   }
 }
 
-const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId'] as const
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search'] as const
 
 /** Writes the filter into the URL, keeping every other parameter (tab, sort). */
 export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
@@ -81,5 +86,6 @@ export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchPara
   if (filter.dueTo) search.set('dueTo', filter.dueTo)
   if (filter.customerType) search.set('customerType', filter.customerType)
   if (filter.customerId) search.set('customerId', filter.customerId)
+  if (filter.search) search.set('search', filter.search)
   return search
 }

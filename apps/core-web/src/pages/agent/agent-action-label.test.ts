@@ -4,13 +4,7 @@ import deAgent from '../../../../../locales/de/agent.json'
 import enAgent from '../../../../../locales/en/agent.json'
 import backendActionTypes from './known-action-types.json'
 import { resolveActionLabel } from './agent-action-label'
-
-/** Types the web labels that no backend list names (kept next to the mirrored backend list). */
-const WEB_ONLY_ACTION_TYPES = [
-  'invoice.issue',
-  'sales_order.apply_discount',
-  'payment.refund_customer',
-]
+import { WEB_ONLY_ACTION_TYPES } from './activity-action-filter'
 const KNOWN_ACTION_TYPES = [...backendActionTypes, ...WEB_ONLY_ACTION_TYPES]
 
 const tFor = async (lng: 'de' | 'en') => {

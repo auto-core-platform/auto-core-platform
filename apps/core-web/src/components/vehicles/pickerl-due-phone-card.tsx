@@ -65,7 +65,7 @@ function PickerlCardOrderSite({ order }: { order: PickerlDueRow['openPickerlOrde
 function PickerlPhoneCard({ emDash, ...props }: PickerlPhoneCardProps) {
   const { row } = props
   return (
-    <div className="space-y-1 text-sm wrap-normal break-words" data-testid="pickerl-phone-card">
+    <div className="space-y-1 text-sm wrap-normal break-words" data-testid="pickerl-phone-card" data-pickerl-row={row.id}>
       <p className="font-medium">{row.customer}</p>
       <p>{row.vehicle}</p>
       <PickerlCardPhone row={row} emDash={emDash} />

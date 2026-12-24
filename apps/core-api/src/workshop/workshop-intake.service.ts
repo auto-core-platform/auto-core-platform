@@ -26,6 +26,7 @@ import {
   executeCancelWorkshopOrder,
   executeCreateWorkshopOrder,
   executeFindAllWorkshopOrders,
+  type FindAllWorkshopOrdersParams,
   executeFindOneWorkshopOrder,
   executeGetCancelPreview,
   executeRegisterIntake,
@@ -160,21 +161,7 @@ export class WorkshopIntakeService {
     return normalizeWorkshopOrder(order);
   }
 
-  async findAll(params: {
-    search?: string;
-    page?: number;
-    pageSize?: number;
-    sortField?: string;
-    sortDirection?: 'asc' | 'desc';
-    customerId?: string;
-    vehicleId?: string;
-    statuses?: string;
-    scheduledFrom?: string;
-    scheduledBefore?: string;
-    estimateStates?: string;
-    waitingTasks?: string;
-    dueBefore?: string;
-  }) {
+  async findAll(params: FindAllWorkshopOrdersParams) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
@@ -215,6 +202,7 @@ export class WorkshopIntakeService {
       siteId,
       id,
       services.defaultLocations,
+      () => services.siteContext.listAuthorizedSiteIds(),
     );
     const ready_email_notice = await this.readyEmail.loadNoticeForOrder(
       tenantId,

@@ -117,6 +117,8 @@ export type InvoiceSnapshotV2Item = {
   quantity: string;
   unit_price: string;
   tax_rate: string;
+  /** AUT-4368: reason of a 0 % line; absent otherwise. */
+  tax_reason?: string;
   line_discount_type: string | null;
   line_discount_value: string | null;
   net: string;
@@ -135,6 +137,8 @@ export type InvoiceSnapshotV2TaxBucket = {
 
 export type InvoiceSnapshotV2Margin = {
   cost_basis: string;
+  /** Einkaufspreis the margin VAT deducts (`vehicle-margin-v2`); absent on v1 documents. */
+  purchase_price?: string;
   margin_tax: string;
   tax_rate: string;
   calculation_profile: string;
@@ -208,6 +212,7 @@ type DecimalLike = Prisma.Decimal | number | string;
 
 type LineAllocationInput = InvoiceBilledLineInput & {
   description: string;
+  taxReason?: string | null;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
 };
@@ -688,6 +693,7 @@ export function buildInvoiceSnapshotV2(
       const gross = net.add(tax);
       return {
         id: line.id,
+        ...(line.taxReason ? { tax_reason: line.taxReason } : {}),
         position: index,
         description: line.description,
         quantity: quantityString(line.quantity),

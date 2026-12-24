@@ -94,6 +94,21 @@ function trackLaborKeys(
   }
 }
 
+function trackLaborStandardTimeKeys(
+  groups: Map<string, number[]>,
+  row: ImportJobRowReconcileKeySource,
+): void {
+  const code = normalizedString(row.normalized_json, 'code');
+  const model = normalizedString(row.normalized_json, 'model');
+  if (code && model) {
+    trackKey(
+      groups,
+      `time:${code.toLowerCase()}|${model.toLowerCase()}`,
+      row.row_no,
+    );
+  }
+}
+
 function trackVehicleBoundKeys(
   groups: Map<string, number[]>,
   row: ImportJobRowReconcileKeySource,
@@ -146,6 +161,7 @@ const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
     [ImportEntityType.VENDOR]: [trackVendorKeys],
     [ImportEntityType.VEHICLE]: [trackVehicleKeys],
     [ImportEntityType.LABOR_OPERATION]: [trackLaborKeys],
+    [ImportEntityType.LABOR_STANDARD_TIME]: [trackLaborStandardTimeKeys],
     [ImportEntityType.SUPPLIER_PRICE_LIST]: [trackSupplierKeys],
     [ImportEntityType.PART]: [trackPartKeys],
     [ImportEntityType.VEHICLE_PARTY]: [trackVehicleBoundKeys],

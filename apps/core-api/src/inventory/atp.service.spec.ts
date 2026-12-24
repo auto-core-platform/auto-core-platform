@@ -103,7 +103,11 @@ describe('AtpService', () => {
           tenant_id: TENANT_ID,
           site_id: SITE_ID,
           type: {
-            notIn: [LocationType.staging_tote, LocationType.in_transit],
+            notIn: [
+              LocationType.staging_tote,
+              LocationType.in_transit,
+              LocationType.blocked,
+            ],
           },
         },
       },

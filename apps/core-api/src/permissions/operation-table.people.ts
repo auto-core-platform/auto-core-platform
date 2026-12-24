@@ -16,6 +16,16 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'EmployeeProductivityController.get': op(
+    'employee.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'EmployeeProductivityController.set': op(
+    'employee.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'EmployeeController.create': op('employee.create', BACK_OFFICE, 'tenant'),
   'EmployeeController.update': op('employee.update', BACK_OFFICE, 'tenant'),
   'EmployeeController.remove': op('employee.delete', BACK_OFFICE, 'tenant', [
@@ -66,6 +76,11 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'HrController.createShift': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.cancelAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.correctAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
+  'HrController.confirmAttendanceReview': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+  ),
   'HrController.getMyLeave': op('hr.self.leave.read', EVERY_ROLE, 'self', [
     'employee_identity',
     'own_record',

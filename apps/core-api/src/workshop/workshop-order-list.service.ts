@@ -84,9 +84,13 @@ export class WorkshopOrderListService {
       | 'statuses'
       | 'scheduledFrom'
       | 'scheduledBefore'
+      | 'pickupFrom'
+      | 'pickupBefore'
       | 'estimateStates'
       | 'waitingTasks'
       | 'dueBefore'
+      | 'readyForPickup'
+      | 'matchExactNumber'
     >,
     scopeContextHeader: string | undefined,
   ) {

@@ -18,6 +18,7 @@ import {
   ImportDashboardWidgetsResponseDto,
   OfferDashboardWidgetDefaultsDto,
   OfferDashboardWidgetDefaultsResponseDto,
+  ReplaceDashboardWidgetsDto,
   SwapDashboardWidgetsDto,
   UpdateDashboardWidgetDto,
   type DashboardWidgetDisplayType,
@@ -55,6 +56,25 @@ function mapWidget(row: DashboardWidget): DashboardWidgetDto {
 function isInAppHref(href: string): boolean {
   return href.startsWith('/') && !href.startsWith('//');
 }
+
+/**
+ * Role defaults that used to link to too many orders: "ready for pickup" to all COMPLETED ones (AUT-2849), "orders by
+ * status" to every order ever invoiced (AUT-2863). Each is recognised by its stored name (template key, or the DE/EN
+ * title the edit dialog saved), so an edit must repair the link before the name changes.
+ */
+const OUTDATED_TEMPLATE_WIDGETS = [
+  {
+    href: '/workshop/orders?filter_statuses=COMPLETED',
+    names: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'],
+    current: '/workshop/orders?filter_status=pickup',
+  },
+  {
+    href: '/workshop/orders',
+    names: ['workshopByStatus', 'Aufträge nach Status', 'Orders by status'],
+    current:
+      '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED',
+  },
+];
 
 function invalidWidget(): UnprocessableEntityException {
   return new UnprocessableEntityException({
@@ -186,6 +206,41 @@ export class DashboardWidgetsService {
     });
   }
 
+  /**
+   * Replaces the caller's widgets in this tenant in one transaction (reset to the role templates, and its undo), so
+   * the list is never half replaced. The offer is recorded too: an empty result stays empty on every device.
+   */
+  async replace(dto: ReplaceDashboardWidgetsDto): Promise<void> {
+    const { tenantId, userId } = await this.resolveCallerContext();
+    // Widgets without their own creation time get increasing ones, so the given order is kept.
+    const base = Date.now() - dto.widgets.length;
+    const data = dto.widgets.map((item, index) => ({
+      id: item.id,
+      tenant_id: tenantId,
+      user_id: userId,
+      ...widgetData(item),
+      createdAt: parseCreatedAt(item.createdAt) ?? new Date(base + index),
+    }));
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await acquireWidgetLock(tx, tenantId, userId);
+        await tx.dashboardWidgetDefaultsOffer.createMany({
+          data: [{ tenant_id: tenantId, user_id: userId }],
+          skipDuplicates: true,
+        });
+        await tx.dashboardWidget.deleteMany({
+          where: { tenant_id: tenantId, user_id: userId },
+        });
+        await tx.dashboardWidget.createMany({ data });
+      });
+    } catch (error) {
+      // An id belongs to another user or tenant: nothing is changed.
+      if (isPrismaUniqueError(error)) throw invalidWidget();
+      throw error;
+    }
+  }
+
   async create(dto: CreateDashboardWidgetDto): Promise<DashboardWidgetDto> {
     const { tenantId, userId } = await this.resolveCallerContext();
     const data = widgetData(dto);
@@ -226,7 +281,7 @@ export class DashboardWidgetsService {
     }
   }
 
-  /** Edits the display of one widget; the id, the link and the position stay as they are. */
+  /** Edits the display of one widget; the id and the position stay, and the link unless it is outdated. */
   async update(
     id: string,
     dto: UpdateDashboardWidgetDto,
@@ -237,6 +292,19 @@ export class DashboardWidgetsService {
 
     return this.prisma.$transaction(async (tx) => {
       await acquireWidgetLock(tx, tenantId, userId);
+      for (const { href, names, current } of OUTDATED_TEMPLATE_WIDGETS) {
+        await tx.dashboardWidget.updateMany({
+          where: {
+            id,
+            tenant_id: tenantId,
+            user_id: userId,
+            source_key: 'workshop-orders',
+            href,
+            name: { in: names },
+          },
+          data: { href: current },
+        });
+      }
       const { count } = await tx.dashboardWidget.updateMany({
         where: { id, tenant_id: tenantId, user_id: userId },
         data: {

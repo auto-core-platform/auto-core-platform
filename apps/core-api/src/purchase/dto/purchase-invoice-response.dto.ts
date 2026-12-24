@@ -186,6 +186,16 @@ export class PurchaseInvoiceResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    example: '2.00',
+    description:
+      'Skonto still to be had while the deadline runs (list rows only); null after a payment.',
+  })
+  skonto_amount?: string | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 
@@ -203,6 +213,22 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: String, example: '100.00' })
   open_amount!: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '83.33',
+    description: 'Net total of the lines (list rows only).',
+  })
+  net_amount?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '16.67',
+    description: 'VAT: total minus net (list rows only).',
+  })
+  tax_amount?: string;
 
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
@@ -308,6 +334,12 @@ export class PurchaseInvoiceSummaryResponseDto {
 
   @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
   due_soon!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  skonto!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  pay_week!: PurchaseInvoiceSummaryBucketDto;
 }
 
 export class PurchaseTaxPolicyResponseDto {

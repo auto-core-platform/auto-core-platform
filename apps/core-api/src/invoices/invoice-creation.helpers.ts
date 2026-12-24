@@ -32,7 +32,16 @@ import {
 } from './shop-supplies.helpers.js';
 import { assertDocumentTotalsWithinCap } from '../workshop/workshop-document-total-cap.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
-import { workshopOrderAlreadyInvoiced } from '../common/errors/invoice-state-errors.js';
+import {
+  workshopOrderAlreadyInvoiced,
+  workshopOrderNothingNewToBill,
+} from '../common/errors/invoice-state-errors.js';
+import {
+  billedLineFilter,
+  invoicesOfCurrentRound,
+  type BillingInvoice,
+  type BillingOrder,
+} from './invoice-billing-rounds.helpers.js';
 
 export const DEFAULT_VAT_RATE = new Prisma.Decimal(
   resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
@@ -68,8 +77,10 @@ export interface DraftInvoiceLineItemInput {
   type?: string | null;
   revenue_group_name?: string | null;
   revenueGroupName?: string | null;
-  tax_rate?: Prisma.Decimal | number | string;
+  tax_rate?: Prisma.Decimal | number | string | null;
   taxRate?: Prisma.Decimal | number | string;
+  /** AUT-4368: printed on the invoice for a 0 % line. */
+  tax_reason?: string | null;
   gross_unit_price?: Prisma.Decimal | number | string | null;
   line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | number | string | null;
@@ -172,6 +183,27 @@ function namedGroupColumns(
     : { revenue_group_id: null, revenue_group_name: name };
 }
 
+export const ZERO_RATE_REASON_REQUIRED_CODE =
+  'WORKSHOP_ZERO_RATE_REASON_REQUIRED';
+
+/** AUT-4368: a charged 0 % workshop line cannot be invoiced without a reason. */
+function zeroRateReason(
+  item: DraftInvoiceLineItemInput,
+  taxRate: Prisma.Decimal,
+  net: Prisma.Decimal,
+): string | null {
+  if (!taxRate.isZero()) return null;
+  const reason = item.tax_reason?.trim() || null;
+  if (!reason && !net.isZero()) {
+    throw new BadRequestException({
+      code: ZERO_RATE_REASON_REQUIRED_CODE,
+      message: `Line "${item.description}" has 0 % VAT and needs a reason.`,
+      description: item.description,
+    });
+  }
+  return reason;
+}
+
 export function buildDraftInvoiceLineItem(
   item: DraftInvoiceLineItemInput,
   lineIndex?: number,
@@ -184,6 +216,7 @@ export function buildDraftInvoiceLineItem(
     item.tax_rate ?? item.taxRate ?? DEFAULT_VAT_RATE,
   );
   const net = quantity.mul(unitPrice);
+  const taxReason = zeroRateReason(item, taxRate, net);
 
   const discountType = item.line_discount_type ?? null;
   const discountValue = isPresent(item.line_discount_value)
@@ -214,6 +247,7 @@ export function buildDraftInvoiceLineItem(
       ? { gross_unit_price: item.gross_unit_price }
       : {}),
     tax_rate: taxRate,
+    ...(taxReason ? { tax_reason: taxReason } : {}),
     line_discount_type: discountType,
     line_discount_value: discountValue,
     line_total: net,
@@ -230,7 +264,7 @@ export function calculateInvoiceTotals(
     quantity: Prisma.Decimal | number | string;
     unit_price?: Prisma.Decimal | number | string;
     unitPrice?: Prisma.Decimal | number | string;
-    tax_rate?: Prisma.Decimal | number | string;
+    tax_rate?: Prisma.Decimal | number | string | null;
     taxRate?: Prisma.Decimal | number | string;
     gross_unit_price?: Prisma.Decimal | number | string | null;
     line_discount_type?: DiscountType | null;
@@ -306,6 +340,9 @@ export async function findWorkshopOrderForDraftInvoice(
           status: true,
           cost_bearer: true,
           customer_id: true,
+          billing_round: true,
+          fully_credited_at: true,
+          items: { select: { workshop_task_line_item_id: true } },
         },
       },
       vehicle: { select: { make_brand_id: true } },
@@ -394,7 +431,8 @@ function assertOrderNotBlockedByParts(
 
 export function assertOrderInvoiceable(
   order: {
-    invoices?: Array<{ id: string }> | null;
+    billing_round?: number | null;
+    invoices?: BillingInvoice[] | null;
     status: WorkshopOrderStatus;
     tasks?: Array<{
       line_items?: Array<{
@@ -410,7 +448,7 @@ export function assertOrderInvoiceable(
 ): string {
   // Flag OFF: one invoice per order, a cancelled one still blocks (today's behaviour).
   // Flag ON: the planner skips the (bearer, payer) groups that already have an invoice.
-  if ((order.invoices ?? []).length > 0 && !options.splitInvoicing) {
+  if (invoicesOfCurrentRound(order).length > 0 && !options.splitInvoicing) {
     throw workshopOrderAlreadyInvoiced();
   }
 
@@ -508,7 +546,7 @@ export function sortTasksForInvoice<T extends { id: string; createdAt?: Date }>(
 }
 
 export function buildDraftInvoiceLinesFromOrder(
-  order: {
+  order: BillingOrder & {
     tasks?: Array<{
       id: string;
       createdAt?: Date;
@@ -518,11 +556,17 @@ export function buildDraftInvoiceLinesFromOrder(
   tenantId: string,
   shopSupplies: ShopSuppliesSettings | null = null,
   defaults?: DefaultRevenueGroups,
+  excludeInvoiceId?: string,
 ): DraftInvoiceLinesResult {
-  const taskLines = sortTasksForInvoice(order.tasks ?? []).flatMap(
+  const billableLines = sortTasksForInvoice(order.tasks ?? []).flatMap(
     sortedBillableLinesOfTask,
   );
+  const isBilled = billedLineFilter(order, excludeInvoiceId);
+  const taskLines = billableLines.filter((line) => !isBilled(line.id));
 
+  if (taskLines.length === 0 && billableLines.length > 0) {
+    throw workshopOrderNothingNewToBill();
+  }
   if (taskLines.length === 0) {
     throw new BadRequestException(
       'Cannot create invoice because no billable workshop lines exist on tasks',
@@ -572,6 +616,7 @@ function handleInvoiceCreationError(error: unknown): never {
 export interface PersistDraftInvoiceParams {
   order: {
     id: string;
+    billing_round?: number | null;
     customer_id?: string | null;
     bill_to_customer_id?: string | null;
     vehicle_id?: string | null;
@@ -622,6 +667,7 @@ export async function persistDraftInvoice(
           : {}),
         vehicle_id: order.vehicle_id,
         workshop_order_id: order.id,
+        billing_round: order.billing_round ?? 0,
         site_id: site.id,
         legal_entity_id: site.legal_entity_id,
         currency: 'EUR',

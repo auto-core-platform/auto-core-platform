@@ -732,7 +732,9 @@ describe('AccountingExportReadinessPage', () => {
       })
       renderPage()
 
-      expect(screen.getByText(deFinance.accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE)).toBeInTheDocument()
+      const { whatToDo, profileOwnerHint } = deFinance.accountingExportReadiness
+      const suffix = expected === 0 ? ` ${profileOwnerHint}` : ''
+      expect(screen.getByText(`${whatToDo.ACCOUNTING_MAPPING_INCOMPLETE}${suffix}`)).toBeInTheDocument()
       expect(profileLinks()).toHaveLength(expected)
     })
   })
@@ -756,6 +758,7 @@ describe('AccountingExportReadinessPage', () => {
     it.each([
       ['UNSUPPORTED_EXPORT_TAX_MODE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['ROUNDING_ACCOUNT_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin#profile-rounding-account'],
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
       ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
       ['MISSING_LEGAL_ENTITY', 'actionDocument', 'Invoice detail page'],
@@ -778,8 +781,11 @@ describe('AccountingExportReadinessPage', () => {
         expect(links).toHaveLength(0)
         return
       }
-      fireEvent.click(screen.getByRole('link', { name: deFinance.accountingExportReadiness[action] }))
-      expect(await screen.findByText(landing)).toBeInTheDocument()
+      const link = screen.getByRole('link', { name: deFinance.accountingExportReadiness[action] })
+      // The landing stub shows path and query only; a hash is checked on the link itself.
+      if (landing.includes('#')) expect(link).toHaveAttribute('href', landing)
+      fireEvent.click(link)
+      expect(await screen.findByText(landing.split('#')[0])).toBeInTheDocument()
     })
 
     it('WHEN a second legal entity is selected THEN the profile link opens that entity', async () => {

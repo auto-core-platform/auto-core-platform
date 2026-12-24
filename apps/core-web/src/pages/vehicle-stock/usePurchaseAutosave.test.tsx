@@ -52,8 +52,8 @@ describe('usePurchaseAutosave', () => {
     expect(props.onCreated).toHaveBeenCalledWith('purchase-1')
     rerender({ purchaseId: 'purchase-1', payload: payload('Rot') })
     await debounce()
-    expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({ color: 'Rot' }))
-    expect(result.current).toBe('saved')
+    expect(updatePurchase).toHaveBeenCalledWith({ id: 'purchase-1', data: expect.objectContaining({ color: 'Rot' }) })
+    expect(result.current.saveStatus).toBe('saved')
   })
 
   it('clears an emptied optional field on update and omits it on create', async () => {
@@ -64,7 +64,10 @@ describe('usePurchaseAutosave', () => {
 
     rerender({ purchaseId: 'purchase-1', payload: {} as CreateVehiclePurchaseInput })
     await debounce()
-    expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({ color: null, plate: null }))
+    expect(updatePurchase).toHaveBeenCalledWith({
+      id: 'purchase-1',
+      data: expect.objectContaining({ color: null, plate: null }),
+    })
   })
 
   it('does not repeat a failed save until the input changes', async () => {
@@ -74,11 +77,29 @@ describe('usePurchaseAutosave', () => {
     await debounce()
     expect(createPurchase).toHaveBeenCalledTimes(1)
     expect(props.onError).toHaveBeenCalledTimes(1)
-    expect(result.current).toBe('error')
+    expect(result.current.saveStatus).toBe('error')
 
     rerender({ purchaseId: '', payload: payload('Rot') })
     await debounce()
     expect(createPurchase).toHaveBeenCalledTimes(2)
+  })
+
+  it('saves the shown values at once on flush and reports a refused save', async () => {
+    createPurchase.mockResolvedValueOnce({ id: 'purchase-1' })
+    updatePurchase.mockRejectedValue(new Error('down'))
+    const { result, rerender } = setup()
+    await act(async () => {
+      expect(await result.current.flush()).toBe(true)
+    })
+    expect(createPurchase).toHaveBeenCalledWith(payload('R'))
+
+    rerender({ purchaseId: 'purchase-1', payload: payload('Rot') })
+    await act(async () => {
+      expect(await result.current.flush()).toBe(false)
+    })
+    expect(result.current.saveFailed()).toBe(true)
+    expect(result.current.hasPendingSave()).toBe(false)
+    expect(result.current.failureReason).not.toBeNull()
   })
 
   it('saves nothing and asks once when the VIN is already in stock', async () => {
@@ -87,6 +108,6 @@ describe('usePurchaseAutosave', () => {
     await debounce()
     expect(props.checkVin).toHaveBeenCalledTimes(1)
     expect(createPurchase).not.toHaveBeenCalled()
-    expect(result.current).toBe('idle')
+    expect(result.current.saveStatus).toBe('idle')
   })
 })
