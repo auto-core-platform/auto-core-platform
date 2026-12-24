@@ -3091,6 +3091,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/customer-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items/export": {
         parameters: {
             query?: never;
@@ -15966,10 +15998,6 @@ export interface components {
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
         };
-        LegacyOpenItemCustomerOptionDto: {
-            customer_id: string;
-            customer_name: string;
-        };
         LegacyOpenItemInstalmentDto: {
             due_date: string;
             remaining_amount: string;
@@ -15994,17 +16022,10 @@ export interface components {
             overdue_instalment_count: number;
             overdue_amount: string;
         };
-        LegacyOpenItemCustomerTotalDto: {
-            customer_id: string | null;
-            customer_name: string;
-            count: number;
-            remaining_amount: string;
-        };
         LegacyOpenItemTotalsDto: {
             remaining_amount: string;
             /** @description Past due part; future instalments excluded */
             overdue_amount: string;
-            by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
         LegacyOpenItemAgeGroupDto: {
             /** @enum {string} */
@@ -16022,10 +16043,35 @@ export interface components {
             page_size: number;
             /** @description Items in the filtered snapshot */
             total: number;
-            customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
             items: components["schemas"]["LegacyOpenItemResponseDto"][];
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
             aging: components["schemas"]["LegacyOpenItemAgingDto"];
+        };
+        LegacyOpenItemCustomerTotalDto: {
+            customer_id: string | null;
+            customer_name: string;
+            count: number;
+            remaining_amount: string;
+            overdue_amount: string;
+        };
+        LegacyOpenItemCustomerTotalListResponseDto: {
+            as_of: string | null;
+            items: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
+            page: number;
+            page_size: number;
+            /** @description Customers in the filtered snapshot */
+            total: number;
+            totals: components["schemas"]["LegacyOpenItemTotalsDto"];
+            aging: components["schemas"]["LegacyOpenItemAgingDto"];
+        };
+        LegacyOpenItemCustomerOptionDto: {
+            customer_id: string;
+            customer_name: string;
+        };
+        LegacyOpenItemCustomerOptionsResponseDto: {
+            options: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
+            /** @description More customers match than are listed */
+            has_more: boolean;
         };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
@@ -33003,6 +33049,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegacyOpenItemListResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_customerTotals: {
+        parameters: {
+            query?: {
+                /** @description Only overdue items of this age group (days past due) */
+                bucket?: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+                customerId?: string;
+                direction?: "asc" | "desc";
+                /** @description Also show settled items (remaining 0.00); hidden by default */
+                includeSettled?: boolean;
+                /** @description Only items past their due date */
+                overdue?: boolean;
+                page?: number;
+                pageSize?: number;
+                /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
+                search?: string;
+                /** @description Sort column over all pages; also orders the CSV export */
+                sort?: "customer" | "dueDate" | "remaining";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemCustomerTotalListResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_customerOptions: {
+        parameters: {
+            query?: {
+                /** @description Only this customer, to name a preselected filter */
+                customerId?: string;
+                /** @description Customer name part */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemCustomerOptionsResponseDto"];
                 };
             };
         };
