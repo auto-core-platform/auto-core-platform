@@ -590,9 +590,11 @@ export async function fetchArt15LinkedRecords(
     payments,
     tyre_sets: tyreSets,
     tyre_set_owner_changes: tyreSetOwnerChanges,
-    tyre_set_disposals: tyreSetDisposals.map(
-      ({ confirmation_outbox_id: _mail, ...disposal }) => disposal,
-    ),
+    // The mail itself is in `emails`; its queue id is internal.
+    tyre_set_disposals: tyreSetDisposals.map((disposal) => ({
+      ...disposal,
+      confirmation_outbox_id: undefined,
+    })),
     vehicle_purchases: vehiclePurchases,
     vehicle_sales: vehicleSales,
     vehicle_reservations: vehicleReservations,
