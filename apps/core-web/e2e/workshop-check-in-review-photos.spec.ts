@@ -145,10 +145,14 @@ test.describe('AUT-3918: photos and statements before the signature', () => {
     await page.getByTestId('check-in-next').click()
 
     // Before anybody signs: a photo that arrives later would drop the signature.
-    await expect(page.getByTestId('check-in-upload-refusal')).toHaveText(deWorkshop.checkIn.complete.uploadsRefused401)
+    const refusal = page.getByTestId('check-in-upload-refusal')
+    await expect(refusal).toHaveText(deWorkshop.checkIn.complete.uploadsRefused401)
     const retry = page.getByTestId('check-in-footer-retry-uploads')
     await expect(retry).toBeVisible()
-    await testInfo.attach('check-in-uploads-stopped-sign-in-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    // In the middle of the screen: in a full page picture the bottom bar would cover the text.
+    await refusal.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await expect(refusal).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('check-in-uploads-stopped-sign-in-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     signedIn = true
     await retry.click()
