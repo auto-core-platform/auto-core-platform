@@ -12,11 +12,6 @@ const without = (row: object, ...keys: string[]) =>
     Object.entries(row).filter(([key]) => !keys.includes(key)),
   );
 
-const withoutRequester = (request: object) =>
-  Object.fromEntries(
-    Object.entries(request).filter(([key]) => !REQUESTER_FIELDS.has(key)),
-  );
-
 /**
  * Online booking requests in the Art. 15 package (AUT-4414). Deliberately narrower than the erasure matcher:
  * erasing too much is safe, disclosing another person's data is not (Art. 15(4) GDPR).
