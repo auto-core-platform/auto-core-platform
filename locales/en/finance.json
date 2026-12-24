@@ -1603,6 +1603,38 @@
       },
       "takenBack": "Direct debit return: payment taken back",
       "noPayment": "No payment – you can ignore it."
+    },
+    "bulk": {
+      "summary": "{{count}} of {{total}} unambiguous",
+      "review": "Review and confirm all",
+      "title": "Book unambiguous matches",
+      "resultTitle": "Bulk booking result",
+      "payment": "Payment",
+      "invoice": "Invoice",
+      "select": "Select {{number}}",
+      "book_one": "Book {{count}}",
+      "book_other": "Book {{count}}",
+      "booking": "Booking…",
+      "noneSelected": "No payment selected.",
+      "booked": "Booked",
+      "undone": "Undone",
+      "resultSummary": "{{booked}} booked, {{failed}} failed",
+      "undoAll": "Undo all",
+      "undoing": "Undoing…",
+      "batch_one": "{{count}} payment booked in bulk",
+      "batch_other": "{{count}} payments booked in bulk",
+      "result": "Details",
+      "close": "Close",
+      "criteria": "Number and amount match."
+    },
+    "match": {
+      "label": "Match quality",
+      "all": "All",
+      "UNAMBIGUOUS": "Unambiguous",
+      "REVIEW": "Check",
+      "NONE": "No match",
+      "hintLabel": "About match quality",
+      "rule": "Unambiguous: invoice number and amount match, and no other hit is equally good."
     }
   },
   "legacyOpenItems": {

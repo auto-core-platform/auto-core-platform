@@ -119,6 +119,7 @@ export class WorkshopOrdersController {
       statuses: query.statuses,
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
+      workshopDay: query.workshopDay,
       pickupFrom: query.pickupFrom,
       pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
