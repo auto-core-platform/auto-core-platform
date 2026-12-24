@@ -1318,6 +1318,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "due {{date}}",
+      "overdueSince": "overdue since {{date}}",
+      "openInNewTab": "{{number}}, open in new tab"
+    },
     "title": "Bank reconciliation",
     "uploadStatement": "Upload statement",
     "uploadFormatHint": "Bank statement as XML file – in online banking under “Export statement”",
