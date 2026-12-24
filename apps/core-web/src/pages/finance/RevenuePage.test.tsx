@@ -23,11 +23,6 @@ vi.mock('@/lib/csv', async (importOriginal) => ({
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role), useRetryAccess: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-1' } }) }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: session.sites }) }))
-vi.mock('@/auth/use-scope-context-digest', () => ({
-  useScopeContextDigest: () => 'digest',
-  useScopeContextReady: () => true,
-  useScopeContextQuarantined: () => false,
-}))
 
 const t = deFinance.revenue
 

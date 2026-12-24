@@ -1787,8 +1787,8 @@
     "empty": "Keine Belege im Zeitraum.",
     "reversedPeriod": "Von liegt nach Bis.",
     "loadFailed": "Umsatz konnte nicht geladen werden.",
-    "hintLabel": "So wird gerechnet",
-    "hint": "Ausgestellte Rechnungen nach Rechnungsdatum, finalisierte Gutschriften abgezogen. Bei Differenzbesteuerung ist die USt die Margen-USt.",
+    "totalsHintLabel": "So wird gerechnet",
+    "totalsHint": "Ausgestellte Rechnungen nach Rechnungsdatum, finalisierte Gutschriften abgezogen. Bei Differenzbesteuerung ist die USt die Margen-USt.",
     "columns": {
       "date": "Datum",
       "kind": "Belegart",

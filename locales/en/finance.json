@@ -1787,8 +1787,8 @@
     "empty": "No documents in this period.",
     "reversedPeriod": "From is after To.",
     "loadFailed": "Could not load the revenue.",
-    "hintLabel": "How this is calculated",
-    "hint": "Issued invoices by invoice date, minus finalized credit notes. For margin-scheme sales, VAT is the margin VAT.",
+    "totalsHintLabel": "How this is calculated",
+    "totalsHint": "Issued invoices by invoice date, minus finalized credit notes. For margin-scheme sales, VAT is the margin VAT.",
     "columns": {
       "date": "Date",
       "kind": "Type",

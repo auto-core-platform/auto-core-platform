@@ -68,7 +68,7 @@ export function RevenueSections({ statement }: { statement: RevenueStatement }) 
       <section className='space-y-2'>
         <div className='flex items-center gap-1'>
           <h2 className='text-base font-semibold'>{t('revenue.totals')}</h2>
-          <InfoHint label={t('revenue.hintLabel')}>{t('revenue.hint')}</InfoHint>
+          <InfoHint label={t('revenue.totalsHintLabel')}>{t('revenue.totalsHint')}</InfoHint>
         </div>
         <RevenueAmountList
           label={t('revenue.totals')}

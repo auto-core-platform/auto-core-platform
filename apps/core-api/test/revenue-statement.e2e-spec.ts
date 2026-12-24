@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import { CreditNoteStatus } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
+import {
+  addDays,
+  viennaToday,
+} from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
@@ -173,9 +176,11 @@ describe('Revenue report API (e2e, AUT-4415)', () => {
   });
 
   it('returns zero totals and no documents for a period without documents', async () => {
+    // Every fixture document is from today, so a day long before it is empty.
+    const past = addDays(viennaToday(), -400);
     const { body } = await get({
-      from: '2020-01-01',
-      to: '2020-01-31',
+      from: past,
+      to: past,
       site_id: siteId,
     }).expect(200);
     expect(body.totals).toEqual({ net: '0.00', vat: '0.00', gross: '0.00' });
@@ -185,6 +190,8 @@ describe('Revenue report API (e2e, AUT-4415)', () => {
   it('refuses SALES, a site of another tenant and an impossible date', async () => {
     await get({ site_id: siteId }, sales).expect(403);
     await get({ site_id: otherSiteId }).expect(404);
-    await get({ from: '2026-02-30', site_id: siteId }).expect(400);
+    // February never has 30 days, whatever the year.
+    const impossible = `${viennaToday().slice(0, 4)}-02-30`;
+    await get({ from: impossible, site_id: siteId }).expect(400);
   });
 });

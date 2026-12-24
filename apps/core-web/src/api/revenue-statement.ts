@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { useAuthSession } from '@/api/auth-session'
-import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
@@ -12,14 +11,17 @@ export type RevenueDocumentRow = components['schemas']['RevenueDocumentRowDto']
 /** Empty values fall back on the server: today and the active site. */
 export type RevenueStatementFilter = { from: string; to: string; siteId: string }
 
+export const revenueStatementKeys = {
+  all: ['revenue-statement'] as const,
+  statement: (tenantId: string | null, activeSiteId: string | null, filter: RevenueStatementFilter) =>
+    [...revenueStatementKeys.all, tenantId, activeSiteId, filter] as const,
+}
+
 export function useRevenueStatement(filter: RevenueStatementFilter, enabled: boolean) {
-  const digest = useScopeContextDigest()
-  const ready = useScopeContextReady()
-  const quarantined = useScopeContextQuarantined()
-  const activeSiteId = useAuthSession().data?.activeSiteId ?? null
+  const session = useAuthSession().data
   return useQuery<RevenueStatement>({
-    queryKey: ['revenue-statement', digest ?? 'default', activeSiteId, filter],
-    enabled: enabled && ready && !quarantined,
+    queryKey: revenueStatementKeys.statement(session?.activeTenant?.id ?? null, session?.activeSiteId ?? null, filter),
+    enabled,
     // Invoices are issued on other pages: every visit reads the figures again.
     refetchOnMount: 'always',
     queryFn: async ({ signal }) => {
