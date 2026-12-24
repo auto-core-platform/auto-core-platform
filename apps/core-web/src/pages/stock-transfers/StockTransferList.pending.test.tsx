@@ -7,11 +7,13 @@ import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import { i18n } from '@/lib/i18n'
 import deCommon from '../../../../../locales/de/common.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import StockTransferList from './StockTransferList'
 
+vi.mock('@/features/dashboard-widgets/AddToDashboardButton', () => ({ AddToDashboardButton: () => null }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/api/inventory', async () => {
   const actual = await vi.importActual<typeof import('@/api/inventory')>('@/api/inventory')
@@ -287,5 +289,24 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
 
     await waitFor(() => expect(screen.queryByText('TR-9')).not.toBeInTheDocument())
     expect(screen.getByText(deCommon.dataTable.noMatches.replace('{{term}}', 'zzz-none'))).toBeInTheDocument()
+  })
+})
+
+describe('StockTransferList parts popover', () => {
+  // Lazy locale bundles keep arriving after the page load; each one gives the page a new `t`.
+  it('WHEN a locale bundle arrives while the parts popover is open THEN the popover stays open', async () => {
+    const line = (id: string, sku: string) => ({ id, catalogItemId: `cat-${id}`, sku, name: `Teil ${sku}`, requestedQty: '2.000' })
+    transfers = [{ ...confirmed, lines: [line('a', 'BP-1'), line('b', 'ZK-2')] }]
+    renderList()
+    const more = await screen.findByRole('button', { name: '+1 weitere' })
+    fireEvent.click(more)
+    expect(await screen.findByText('Teil ZK-2')).toBeInTheDocument()
+
+    act(() => {
+      i18n.addResourceBundle('de', 'late-bundle', { key: 'x' })
+    })
+
+    expect(screen.getByText('Teil ZK-2')).toBeInTheDocument()
+    expect(more).toBeInTheDocument()
   })
 })

@@ -9,6 +9,9 @@ describe('invoice-inventory.helpers', () => {
     inventoryStock: {
       findMany: jest.fn(),
     },
+    catalogItem: {
+      findFirst: jest.fn(),
+    },
     inventoryTransaction: {
       createMany: jest.fn(),
       createManyAndReturn: jest.fn(),
@@ -41,6 +44,7 @@ describe('invoice-inventory.helpers', () => {
     jest.clearAllMocks();
     tx.$queryRaw.mockResolvedValue([]);
     tx.inventoryStock.findMany.mockResolvedValue([]);
+    tx.catalogItem.findFirst.mockResolvedValue({ sku: 'OF-1' });
     jest.mocked(atpService.deductOnHandForSale).mockResolvedValue(undefined);
   });
 
@@ -120,6 +124,53 @@ describe('invoice-inventory.helpers', () => {
     expect(tx.inventoryTransaction.createMany).not.toHaveBeenCalled();
   });
 
+  it('answers a shortage with the part number, the need of all its lines and the availability (AUT-3359)', async () => {
+    tx.inventoryStock.findMany.mockResolvedValue([
+      {
+        id: 'stock-1',
+        catalog_item_id: 'catalog-1',
+        location_id: 'loc-1',
+        quantity_on_hand: new Prisma.Decimal(22),
+        quantity_reserved: new Prisma.Decimal(0),
+      },
+    ]);
+    const line = (id: string, quantity: number, catalogItemId = 'catalog-1') =>
+      ({
+        id,
+        catalog_item_id: catalogItemId,
+        description: 'Filter',
+        quantity: new Prisma.Decimal(quantity),
+      }) as never;
+
+    const refused = processSaleInventoryDeduction({
+      ...baseParams,
+      invoiceItems: [line('a', 20), line('b', 30), line('c', 50)],
+    });
+
+    await expect(refused).rejects.toMatchObject({
+      response: {
+        code: 'SALES_STOCK_INSUFFICIENT',
+        itemNo: 'OF-1',
+        requested: '100',
+        available: '22',
+      },
+    });
+    expect(tx.catalogItem.findFirst).toHaveBeenCalledWith({
+      where: { id: 'catalog-1', tenant_id: 'tenant-1' },
+      select: { sku: true },
+    });
+    expect(tx.inventoryStock.findMany).toHaveBeenCalledTimes(1);
+    expect(tx.inventoryStock.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          location: expect.objectContaining({ site_id: 'site-1' }),
+        }),
+      }),
+    );
+    expect(atpService.deductOnHandForSale).not.toHaveBeenCalled();
+  });
+
   it('excludes staging totes and in-transit locations from stock selection', async () => {
     const candidateStocks = [
       {
@@ -195,7 +246,11 @@ describe('invoice-inventory.helpers', () => {
           tenant_id: 'tenant-1',
           site_id: 'site-1',
           type: {
-            notIn: [LocationType.staging_tote, LocationType.in_transit],
+            notIn: [
+              LocationType.staging_tote,
+              LocationType.in_transit,
+              LocationType.blocked,
+            ],
           },
         },
       },

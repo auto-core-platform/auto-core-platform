@@ -5,16 +5,20 @@ import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 
-
 describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT-2649)', () => {
   it('clears the marker when a scheduled order is taken over', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
       workshopOrder: {
         updateMany,
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'wo-1', scheduled_start_at: new Date('2026-12-14T08:00:00Z') },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            {
+              id: 'wo-1',
+              scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
+            },
+          ]),
         findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }),
       },
     };
@@ -43,9 +47,13 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
       workshopTask: { findFirst: jest.fn().mockResolvedValue(null) },
       laborEntry: { findFirst: jest.fn().mockResolvedValue(null) },
       invoice: { findFirst: jest.fn().mockResolvedValue(null) },
-      partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+      partsReservation: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopEstimateVersion: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const services = {
       tenantContext: {
@@ -57,6 +65,7 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
         listAuthorizedSiteIds: jest.fn().mockResolvedValue(['s-1']),
       },
       prisma: {
+        workshopEstimateVersion: tx.workshopEstimateVersion,
         workshopOrder: {
           findFirst: jest.fn().mockResolvedValue({
             status: WorkshopOrderStatus.SCHEDULED,

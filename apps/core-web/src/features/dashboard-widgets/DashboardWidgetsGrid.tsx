@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useEffect } from 'react'
+import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -16,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DashboardWidgetsToolbar } from '@/features/dashboard-widgets/DashboardWidgetsToolbar'
 import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -25,6 +27,7 @@ import {
   fetchWidgetRows,
   filterWidgetRows,
   resolveWidgetRequest,
+  type WidgetRequest,
   type WidgetRowsResult,
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
@@ -32,14 +35,15 @@ import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-def
 import { useWidgetRemoval, type WidgetRemoval } from '@/features/dashboard-widgets/use-widget-removal'
 import { WidgetRemoveButton } from '@/features/dashboard-widgets/WidgetRemoveButton'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
-import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
-import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
+import { WidgetBody, WidgetEmptyMessage, WidgetWithheldMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
+import { usesAggregate } from '@/features/dashboard-widgets/widget-aggregate'
+import { isPartialResult, isWithheldResult, isZeroMetric, matchCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { retryScopeHandshake } from '@/auth/scope-context-client'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeExplicitRefreshRequired, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
-import { useSiteDay } from '@/hooks/use-site-day'
+import { quarterHourOf, useQuarterHour, useSiteDay } from '@/hooks/use-site-day'
 
 const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
 
@@ -49,30 +53,44 @@ type DashboardWidgetsGridProps = {
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 
+/** Some lists filter by the viewer's active site ("to do" transfers). */
+function useActiveSiteId(): string | null {
+  return useAuthSession().data?.activeSiteId ?? null
+}
+
+function widgetApiUrl(widget: DashboardWidget, request: WidgetRequest | null): string | undefined {
+  return (usesAggregate(widget) ? request?.aggregateUrl : undefined) ?? request?.apiUrl
+}
+
+function toWidgetData(result: WidgetRowsResult, request: WidgetRequest | null, activeSiteId: string | null): WidgetData {
+  return {
+    rows: filterWidgetRows(result.rows, request, { activeSiteId }),
+    fetchedCount: result.aggregate ? result.total : result.rows.length,
+    total: result.total,
+    aggregate: result.aggregate,
+    hasClientFilters: request?.hasClientOnlyFilters ?? false,
+    unsupportedFilters: request?.unsupportedFilters ?? [],
+  }
+}
+
 /** Widgets on the same source and API URL share one request; their own filters are applied to the shared rows. */
 function useWidgetRows(widget: DashboardWidget) {
   // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
   const siteDay = useSiteDay()
   const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay), [widget.href, siteDay])
-  const select = useCallback(
-    (result: WidgetRowsResult): WidgetData => ({
-      rows: filterWidgetRows(result.rows, request),
-      fetchedCount: result.rows.length,
-      total: result.total,
-      hasClientFilters: request?.hasClientOnlyFilters ?? false,
-      unsupportedFilters: request?.unsupportedFilters ?? [],
-    }),
-    [request],
-  )
+  const activeSiteId = useActiveSiteId()
+  // Sums and diagrams ask the server for totals over every match where it has them.
+  const apiUrl = widgetApiUrl(widget, request)
+  const select = useCallback((result: WidgetRowsResult) => toWidgetData(result, request, activeSiteId), [activeSiteId, request])
 
   const scoped = request?.scoped ?? false
   const { digest, ready: scopeReady, held } = useWidgetScope()
 
   const query = useQuery({
-    queryKey: dashboardWidgetKeys.rows(widget.sourceKey, request?.apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
+    queryKey: dashboardWidgetKeys.rows(widget.sourceKey, apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
     // Scoped reads wait for the handshake: without the header the API answers 428.
     enabled: !scoped || scopeReady,
-    queryFn: ({ signal }) => (request ? fetchWidgetRows(request.apiUrl, widget.sourceKey, scoped ? { signal, digest } : undefined) : NO_ROWS),
+    queryFn: ({ signal }) => (apiUrl ? fetchWidgetRows(apiUrl, widget.sourceKey, scoped ? { signal, digest } : undefined) : NO_ROWS),
     select,
     staleTime: 1000 * 60 * 5, // 5 minutes
     // Realtime events and mutations refresh the rows, so returning to the tab does not refetch every widget list. The
@@ -82,7 +100,22 @@ function useWidgetRows(widget: DashboardWidget) {
       widget.sourceKey === PICKERL_DUE_SOURCE_KEY && hasUtcDayChanged(query.state.dataUpdatedAt) ? 'always' : false,
   })
 
+  useSiteTodayRefresh(apiUrl, query)
+
   return withScopeWait(query, scoped && !scopeReady && query.data === undefined, scoped && held)
+}
+
+/**
+ * AUT-2872: a `workshopDay=today` URL does not change at midnight, and the web does not know the time zone of the
+ * site, so its rows are read again once a new quarter hour has begun.
+ */
+function useSiteTodayRefresh(apiUrl: string | null | undefined, { dataUpdatedAt, refetch }: { dataUpdatedAt: number; refetch: (options: { cancelRefetch: boolean }) => unknown }) {
+  const quarterHour = useQuarterHour()
+  const followsSiteDay = apiUrl?.includes('workshopDay=today') ?? false
+  useEffect(() => {
+    // Widgets with the same URL share the read that is already running.
+    if (followsSiteDay && dataUpdatedAt > 0 && quarterHourOf(dataUpdatedAt) < quarterHour) void refetch({ cancelRefetch: false })
+  }, [followsSiteDay, quarterHour, dataUpdatedAt, refetch])
 }
 
 /** The scope context a scoped widget read needs: its digest, whether reads may start, and whether the handshake failed. */
@@ -111,7 +144,6 @@ type WidgetCardState = {
   data: WidgetData | undefined
   isLoading: boolean
   error: unknown
-  rows: WidgetData['rows']
   refetch: () => unknown
 }
 
@@ -125,7 +157,7 @@ function WidgetCardBody({
   state: WidgetCardState
 }) {
   const { t } = useTranslation('common')
-  const { data, isLoading, error, rows, refetch } = state
+  const { data, isLoading, error, refetch } = state
   if (isLoading) return <p className="text-sm text-muted-foreground">{t('dashboard.loadingWidget')}</p>
   if (error) {
     return <DashboardCardError showPlaceholder={false} message={t('dashboard.loadWidgetFailed')} onRetry={() => void refetch()} />
@@ -137,7 +169,8 @@ function WidgetCardBody({
       </p>
     )
   }
-  if (!data || (rows.length === 0 && !isZeroMetric(widget, data))) return <WidgetEmptyMessage data={data} />
+  if (!data || (matchCount(data) === 0 && !isZeroMetric(widget, data))) return <WidgetEmptyMessage data={data} />
+  if (isWithheldResult(widget, data)) return <WidgetWithheldMessage widget={widget} data={data} />
   return (
     <>
       <WidgetBody widget={widget} source={source} data={data} />
@@ -231,11 +264,16 @@ function DashboardWidgetCard({
   const { t } = useTranslation('common')
   const navigate = useNavigate()
   const { data, isLoading, error, refetch } = useWidgetRows(widget)
-  const rows = useMemo(() => data?.rows ?? [], [data])
   const displayName = resolveDashboardWidgetDisplayName(widget, source, t)
 
   return (
-    <Card className="h-full">
+    <Card
+      className="h-full focus-visible:ring-2 focus-visible:ring-ring data-[highlight=true]:ring-2 data-[highlight=true]:ring-primary"
+      data-widget-id={widget.id}
+      role="group"
+      aria-label={displayName}
+      tabIndex={-1}
+    >
       <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
         <div className="min-w-0">
           <button
@@ -246,14 +284,15 @@ function DashboardWidgetCard({
           >
             <CardTitle className="text-base font-semibold hover:text-primary transition-colors">{displayName}</CardTitle>
           </button>
+          <SiteScopeNote href={widget.href} />
         </div>
         <div className="flex shrink-0 items-center">
           <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />
-          <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} className="size-11" />
+          <WidgetRemoveButton removal={removal} widgetId={widget.id} className="size-11" />
         </div>
       </CardHeader>
       <CardContent>
-        <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
+        <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, refetch }} />
       </CardContent>
     </Card>
   )
@@ -278,9 +317,8 @@ function HiddenWidgetsNote({ count }: { count: number }) {
   )
 }
 
-function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: () => void }) {
+function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
   const { t } = useTranslation('common')
-  const { t: tw } = useTranslation('workshop')
   return (
     <Card>
       <CardContent className="pt-6">
@@ -289,9 +327,6 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
             <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
             <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
           </div>
-          <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={onAdd}>
-            {tw('dashboard.addWidget')}
-          </Button>
         </div>
         <HiddenWidgetsNote count={hiddenCount} />
       </CardContent>
@@ -336,49 +371,46 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   // The default widget titles live in the lazy workshop bundle.
   if (bundleStatus !== 'ready') return null
 
-  const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
-
-  if (visibleWidgets.length === 0) {
-    return (
-      <>
-        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
-        {picker}
-      </>
-    )
-  }
-
+  // The picker keeps its place in the tree when the first widget replaces the empty state: it has to finish adding.
   return (
-    <>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
-      {visibleWidgets.map((widget, index) => {
-        const source = sourcesByKey[widget.sourceKey]
-        const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
-        if (!source) {
-          return (
-            <Card key={widget.id}>
-              <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
-                <CardTitle className="text-base font-semibold">{displayName}</CardTitle>
-                <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} />
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">{t('dashboard.sourceUnavailable')}</p>
-              </CardContent>
-            </Card>
-          )
-        }
-        return (
-          <DashboardWidgetCard
-            key={widget.id}
-            widget={widget}
-            source={source}
-            neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
-            removal={removal}
-          />
-        )
-      })}
+    <div className="space-y-3">
+      <DashboardWidgetsToolbar access={access} onAdd={() => setPickerOpen(true)} />
+      {visibleWidgets.length === 0 ? (
+        <EmptyWidgetsCard hiddenCount={hiddenCount} />
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
+            {visibleWidgets.map((widget, index) => {
+              const source = sourcesByKey[widget.sourceKey]
+              const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
+              if (!source) {
+                return (
+                  <Card key={widget.id}>
+                    <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+                      <CardTitle className="text-base font-semibold">{displayName}</CardTitle>
+                      <WidgetRemoveButton removal={removal} widgetId={widget.id} />
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm text-muted-foreground">{t('dashboard.sourceUnavailable')}</p>
+                    </CardContent>
+                  </Card>
+                )
+              }
+              return (
+                <DashboardWidgetCard
+                  key={widget.id}
+                  widget={widget}
+                  source={source}
+                  neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
+                  removal={removal}
+                />
+              )
+            })}
+          </div>
+          <HiddenWidgetsNote count={hiddenCount} />
+        </>
+      )}
+      <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
     </div>
-    <HiddenWidgetsNote count={hiddenCount} />
-    {picker}
-    </>
   )
 }

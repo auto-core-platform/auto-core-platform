@@ -105,6 +105,7 @@ describe('VehicleCostVisibility.redact', () => {
       {
         cost_basis_snapshot: '23500.00',
         margin_vat_snapshot: '10.00',
+        purchase_price_snapshot: '23500.00',
         trade_in_purchase: { status: 'DRAFT', purchase_price: '4000.00' },
       },
     ],
@@ -150,7 +151,12 @@ describe('invoice snapshot margin block', () => {
     await expect(
       service.redact({
         snapshot: {
-          margin: { cost_basis: '23500.00', margin_tax: '10.00', rate: '20' },
+          margin: {
+            cost_basis: '23500.00',
+            purchase_price: '23000.00',
+            margin_tax: '10.00',
+            rate: '20',
+          },
         },
       }),
     ).resolves.toEqual({ snapshot: { margin: { rate: '20' } } });
@@ -176,5 +182,54 @@ describe('VehicleCostVisibility.projectCostEntry', () => {
     await expect(
       service.projectCostEntry(Promise.resolve(entry)),
     ).resolves.toBe(entry);
+  });
+});
+
+describe('labor cost rates (AUT-4413)', () => {
+  const order = {
+    tasks: [
+      {
+        lineItems: [{ id: 'l1', qty: 2, internalCostRate: 45 }],
+        line_items: [{ id: 'l1', internal_cost_rate: 45 }],
+      },
+    ],
+    operation: { internalCost: 45 },
+    workValueRow: { internal_cost: 45 },
+    category: { default_internal_cost_rate: 45 },
+    labor_summary: {
+      line_items: [{ id: 'l1', revenue: 200, cost: 90, margin: 110 }],
+      totals: { revenue: 200, cost: 90, margin: 110, margin_percent: 55 },
+      has_cost_data: true,
+    },
+  };
+
+  const redactAs = (role: 'OWNER' | 'SALES') =>
+    new VehicleCostVisibility({
+      getAuthenticatedUser: () => ({ role }),
+    } as unknown as TenantContextService).redact(order);
+
+  it('removes the rates and nulls labor cost and margin without the cost right', async () => {
+    await expect(redactAs('SALES')).resolves.toEqual({
+      tasks: [
+        { lineItems: [{ id: 'l1', qty: 2 }], line_items: [{ id: 'l1' }] },
+      ],
+      operation: {},
+      workValueRow: {},
+      category: {},
+      labor_summary: {
+        line_items: [{ id: 'l1', revenue: 200, cost: null, margin: null }],
+        totals: {
+          revenue: 200,
+          cost: null,
+          margin: null,
+          margin_percent: null,
+        },
+        has_cost_data: false,
+      },
+    });
+  });
+
+  it('keeps everything for a caller with the cost right', async () => {
+    await expect(redactAs('OWNER')).resolves.toEqual(order);
   });
 });

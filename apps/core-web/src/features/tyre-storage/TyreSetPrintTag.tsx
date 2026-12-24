@@ -1,32 +1,40 @@
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { TyreSet } from '@/api/tyre-storage'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { TyreLabelQr } from '@/features/tyre-qr/TyreLabelQr'
 
+// Chromium does not know the page size keyword "A6", so the size is in millimetres.
+// The tag is a direct child of <body>: hiding its siblings removes the app shell and its offset.
 const PRINT_STYLES = `
-  @page { size: A6; margin: 0; }
+  @page { size: 105mm 148mm; margin: 0; }
   @media print {
-    body * { visibility: hidden; }
-    .tyre-set-detail, .tyre-set-detail * { visibility: visible; }
-    .tyre-set-detail .no-print { display: none !important; }
-    .tyre-set-print-tag {
-      display: block !important;
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 105mm;
-    }
+    html, body { margin: 0; padding: 0; min-height: 0; background: white; }
+    body > *:not(.tyre-set-print-tag) { display: none !important; }
+    .tyre-set-print-tag { display: block !important; width: 105mm; }
     .tyre-set-print-label {
+      display: flex;
+      flex-direction: column;
       width: 105mm;
-      min-height: 148mm;
-      padding: 8mm;
+      height: 148mm;
+      padding: 6mm;
       box-sizing: border-box;
+      overflow: hidden;
       background: white;
       color: black;
       break-after: page;
     }
     .tyre-set-print-label:last-child { break-after: auto; }
+    .tyre-set-print-label > * { flex-shrink: 0; }
+    .tyre-set-print-label p { line-height: 1.2; overflow-wrap: anywhere; }
+    .tyre-set-print-label .print-clamp {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
+    .tyre-set-print-label svg { width: 30mm; height: 30mm; }
   }
   .tyre-set-print-tag { display: none; }
 `
@@ -95,12 +103,12 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
 
   const slots = wheelSlots(tyreSet.tyreCount)
 
-  return (
+  return createPortal(
     <div className="tyre-set-print-tag">
       <style>{PRINT_STYLES}</style>
       {slots.map((slot) => (
         <div key={slot.key} className="tyre-set-print-label">
-          {siteName ? <p className="text-sm">{siteName}</p> : null}
+          {siteName ? <p className="print-clamp text-sm">{siteName}</p> : null}
           <p className="font-mono text-lg font-bold">{t('tyreStorage.printTag.number', { value: tyreSet.number })}</p>
           <p className="text-2xl font-bold" data-testid="tyre-label-wheel">
             {slot.position
@@ -111,9 +119,9 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
                 })}
           </p>
           {tyreSet.dimension ? <p className="text-lg font-semibold">{tyreSet.dimension}</p> : null}
-          {tyreSet.customerName ? <p className="text-lg font-semibold">{tyreSet.customerName}</p> : null}
+          {tyreSet.customerName ? <p className="print-clamp text-lg font-semibold">{tyreSet.customerName}</p> : null}
           {tyreSet.vehiclePlate ? <p>{tyreSet.vehiclePlate}</p> : null}
-          <p className="font-medium">{tyreSet.label}</p>
+          <p className="print-clamp font-medium">{tyreSet.label}</p>
           <p className="text-xl font-semibold">{formatStatusLabel(tyreSet.season)}</p>
           {showsStorage && tyreSet.locationCode ? (
             <p className="text-2xl font-bold">{t('tyreStorage.printTag.rack', { value: tyreSet.locationCode })}</p>
@@ -138,6 +146,7 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
           <TyreLabelQr tyreSetId={tyreSet.id} enabled={qrEnabled} />
         </div>
       ))}
-    </div>
+    </div>,
+    document.body,
   )
 }

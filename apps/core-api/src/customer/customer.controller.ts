@@ -16,6 +16,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { EraseCustomerDto } from './dto/erase-customer.dto.js';
 import {
   ApiOkResponse,
   ApiCreatedResponse,
@@ -43,6 +44,10 @@ import { CustomerActivityQueryDto } from './dto/customer-activity-query.dto.js';
 import { CustomerActivityResponseDto } from './dto/customer-activity-response.dto.js';
 import { CustomerDetailResponseDto } from './dto/customer-detail-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
+import {
+  CustomerDuplicateCheckQueryDto,
+  CustomerDuplicateCheckResponseDto,
+} from './dto/customer-duplicate-check.dto.js';
 import {
   assertNoPageModeLimit,
   parsePageModeParams,
@@ -105,6 +110,7 @@ async function findAllCustomersOffset(
     search,
     query.restricted,
     query.privacy_stale === 'true',
+    query.advertising_blocked === 'true',
   );
 
   return {
@@ -154,6 +160,16 @@ export class CustomerController {
       (customer) => customer.id,
       (id) => this.customerService.findCreated(id),
     );
+  }
+
+  @Get('duplicate-check')
+  @ApiOperation({
+    summary:
+      'Existing customers with the same phone number (any spelling) or UID',
+  })
+  @ApiOkResponse({ type: CustomerDuplicateCheckResponseDto })
+  duplicateCheck(@Query() query: CustomerDuplicateCheckQueryDto) {
+    return this.customerService.findDuplicates(query);
   }
 
   @Get('capped-count')
@@ -208,6 +224,13 @@ export class CustomerController {
     required: false,
     description:
       'Only customers whose latest privacy declaration needs a new signature (computed).',
+    schema: { type: 'string', enum: ['true'] },
+  })
+  @ApiQuery({
+    name: 'advertising_blocked',
+    required: false,
+    description:
+      'Only customers with an advertising block or a privacy objection.',
     schema: { type: 'string', enum: ['true'] },
   })
   @ApiQuery({
@@ -318,8 +341,11 @@ export class CustomerController {
   async erase(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
+    @Body() dto: EraseCustomerDto = {},
   ) {
-    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id);
+    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id, {
+      confirmOpenReservations: dto.confirmOpenReservations,
+    });
     // A repeated erase changed nothing: 200 instead of 201 (AUT-2665).
     if (result.already_erased) {
       res.status(HttpStatus.OK);

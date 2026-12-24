@@ -56,18 +56,24 @@ import {
   RESERVATION_AUDIT_ENTITY,
   RESERVATION_EXPIRED_FILTER,
   customerDisplayName,
+  expectedReservationWhere,
   expiredReservationWhere,
   mapReservationHistory,
   reservationHistoryCustomerIds,
   reservationAuditParams,
+  reservationChangedError,
   reservationColumns,
   reservationEvent,
+  reservationMatches,
   reservationSnapshot,
+  type ExpectedReservation,
 } from './vehicle-reservation.js';
 import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
+import { ACTIVE_LOANER_BOOKING_STATUSES } from '../loaner-vehicles/loaner.constants.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const STOCK_SORT_WHITELIST = [
   'make',
@@ -121,6 +127,8 @@ const VEHICLE_LIST_INCLUDE = {
     orderBy: { createdAt: 'desc' },
     take: 1,
   },
+  // Cover photo: the list shows it as a small thumbnail.
+  media: { where: { is_cover: true }, select: { id: true }, take: 1 },
   // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
   _count: {
     select: {
@@ -290,15 +298,18 @@ function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
     },
   ];
   return {
-    vehicleOrderBy:
+    vehicleOrderBy: withIdTieBreak(
       sortField === 'stock_days'
         ? standingOrderBy
         : ((QueryBuilder.buildOrderBy(sorting, STOCK_SORT_WHITELIST) ?? [
             DEFAULT_ORDER_BY,
           ]) as Prisma.VehicleOrderByWithRelationInput[]),
-    draftOrderBy: (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
-      DEFAULT_ORDER_BY,
-    ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
+    ),
+    draftOrderBy: withIdTieBreak(
+      (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
+        DEFAULT_ORDER_BY,
+      ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
+    ),
   };
 }
 
@@ -381,7 +392,7 @@ export function mapStockVehicle(
     include: typeof VEHICLE_LIST_INCLUDE;
   }>,
 ) {
-  const { _count, listings, ...row } = vehicle;
+  const { _count, listings, media, ...row } = vehicle;
   return {
     ...stripVehicleIdentityResolutionState(row),
     listing_price_gross_eur: listings[0]?.price_gross_eur ?? null,
@@ -389,6 +400,7 @@ export function mapStockVehicle(
     purchase_number: null,
     created_at: null,
     open_notice_count: _count.notices,
+    cover_photo_id: media[0]?.id ?? null,
   };
 }
 
@@ -425,7 +437,11 @@ function applyReservationUpdate(
   data: Prisma.VehicleUncheckedUpdateManyInput,
   currentStatus: VehicleStockStatus | null,
   reservedCustomerId?: string | null,
+  expected: ExpectedReservation = {},
 ): void {
+  if (reservedCustomerId !== undefined) {
+    Object.assign(where, expectedReservationWhere(expected));
+  }
   if (reservedCustomerId === null) {
     data.reserved_for_customer_id = null;
     if (currentStatus === VehicleStockStatus.RESERVED) {
@@ -489,6 +505,7 @@ export function buildPatchUpdateData(
     data,
     vehicle.stock_status,
     dto.reserved_for_customer_id,
+    dto,
   );
 
   return { where, data };
@@ -693,6 +710,22 @@ export class VehicleStockQueryService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
+    // Open loans of the car (out now or reserved), so the sale can name them first (AUT-3982).
+    const loanerBookings = await this.prisma.loanerBooking.findMany({
+      where: {
+        tenant_id: tenantId,
+        loaner_vehicle: { vehicle_id: vehicleId },
+        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+      },
+      orderBy: { planned_from: 'asc' },
+      select: {
+        id: true,
+        status: true,
+        planned_from: true,
+        planned_to: true,
+        customer: { select: RESERVED_CUSTOMER_SELECT },
+      },
+    });
     const reservationHistory = await this.prisma.auditLog.findMany({
       where: {
         tenant_id: tenantId,
@@ -729,6 +762,7 @@ export class VehicleStockQueryService {
     }
     return {
       ...stripVehicleIdentityResolutionState(vehicle),
+      loaner_bookings: loanerBookings,
       reservation_history: mapReservationHistory(
         reservationHistory,
         customerNames,
@@ -739,10 +773,7 @@ export class VehicleStockQueryService {
         ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       })),
       // Only the current stock cycle counts, as at sale finalize (AUT-2946).
-      cost_basis: costBasisOfCurrentCycle(
-        vehicle.ledger_entries,
-        vehicle.stock_received_at,
-      ),
+      cost_basis: costBasisOfCurrentCycle(vehicle.ledger_entries),
     };
   }
 
@@ -883,12 +914,34 @@ export class VehicleStockQueryService {
         });
 
     if (updated.count === 0) {
+      await this.assertReservationUnchanged(tenantId, vehicleId, dto);
       throw new ConflictException(
         'Vehicle status changed concurrently and cannot be patched',
       );
     }
 
     return this.detail(vehicleId);
+  }
+
+  /** A refused reservation write names the reservation that got there first. */
+  private async assertReservationUnchanged(
+    tenantId: string,
+    vehicleId: string,
+    dto: PatchVehicleStockDto,
+  ): Promise<void> {
+    if (dto.reserved_for_customer_id === undefined) return;
+    const current = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, tenant_id: tenantId },
+      select: {
+        reserved_for_customer_id: true,
+        reserved_at: true,
+        reserved_for_customer: { select: RESERVED_CUSTOMER_SELECT },
+        reserved_by: { select: RESERVED_BY_SELECT },
+      },
+    });
+    if (current && !reservationMatches(current, dto)) {
+      throw reservationChangedError(current);
+    }
   }
 
   /** Names of the reservation history actors, read per tenant at read time (the audit row stores only the user id). */

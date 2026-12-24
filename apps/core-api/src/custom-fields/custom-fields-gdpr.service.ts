@@ -16,6 +16,10 @@ import {
   anonymizeBookingRequests,
   anonymizeImportRows,
 } from './customer-erasure-residue.js';
+import { fetchArt15LinkedRecords } from './art15-linked-records.js';
+import { discloseOrder } from './art15-booking-requests.js';
+import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
+import { eraseCustomerLoanerData } from '../loaner-vehicles/loaner-erasure.helpers.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export interface Art15CustomFieldEntry {
@@ -237,6 +241,8 @@ export class CustomFieldsGdprService {
           status: true,
           total_amount: true,
           notes: true,
+          cancel_reason: true,
+          cancelled_at: true,
           vehicle_id: true,
           createdAt: true,
           updatedAt: true,
@@ -258,6 +264,10 @@ export class CustomFieldsGdprService {
           odometer: true,
           reported_issue: true,
           notes: true,
+          scheduled_start_at: true,
+          scheduled_end_at: true,
+          pickup_promised_at: true,
+          callback_phone: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -317,6 +327,15 @@ export class CustomFieldsGdprService {
     ]);
 
     const { customer, customerDefs } = portable;
+    const linked = await fetchArt15LinkedRecords(
+      {
+        prisma: this.prisma,
+        tenantId,
+        customerId,
+        siteIds: tenantSiteIds,
+      },
+      customer,
+    );
 
     return {
       generatedAt: new Date().toISOString(),
@@ -345,6 +364,7 @@ export class CustomFieldsGdprService {
         legacy_restricted_reason: customer.legacy_restricted_reason,
         payment_terms_days: customer.payment_terms_days,
         payment_terms_text: customer.payment_terms_text,
+        default_bill_to_customer_id: customer.default_bill_to_customer_id,
         createdAt: customer.createdAt,
         updatedAt: customer.updatedAt,
         custom_fields: this.mapCustomFieldEntries(
@@ -356,11 +376,15 @@ export class CustomFieldsGdprService {
       contact_points: portable.contactPoints,
       consent_events: portable.consentEvents,
       sales_orders: salesOrders,
-      workshop_orders: workshopOrders,
+      // Another requester's details on the customer's order are not disclosed (Art. 15(4)).
+      workshop_orders: workshopOrders.map((order) =>
+        discloseOrder(order, customer, linked.withheldPhones.get(order.id)),
+      ),
       invoices,
       customer_notes: customerNotes,
       vehicle_roles: vehicleRoles,
       change_history: changeHistory,
+      ...linked.sections,
     };
   }
 
@@ -414,7 +438,10 @@ export class CustomFieldsGdprService {
    * vehicles, clearing all custom_fields values so no shadow data survives deletion.
    * Works even when the custom_fields feature flag is OFF.
    */
-  async eraseCustomerPersonalData(customerId: string) {
+  async eraseCustomerPersonalData(
+    customerId: string,
+    options: { confirmOpenReservations?: boolean } = {},
+  ) {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const actorUserId =
@@ -422,7 +449,17 @@ export class CustomFieldsGdprService {
 
     const existing = await this.prisma.customer.findFirst({
       where: { id: customerId, tenant_id: tenantId },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+        company_name: true,
+        first_name: true,
+        last_name: true,
+        address_street: true,
+        address_zip: true,
+        address_city: true,
+        address_country: true,
+      },
     });
     if (!existing) {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
@@ -481,6 +518,23 @@ export class CustomFieldsGdprService {
           throw new CustomerAlreadyErasedError();
         }
 
+        // Refuses while a loaner is out; keeps the driver data for authority inquiries (AUT-3987).
+        await eraseCustomerLoanerData(tx, {
+          tenantId,
+          customerId,
+          driver: {
+            company_name: existing.company_name,
+            first_name: existing.first_name,
+            last_name: existing.last_name,
+            address_street: existing.address_street,
+            address_zip: existing.address_zip,
+            address_city: existing.address_city,
+            address_country: existing.address_country,
+          },
+          confirmOpenReservations: options.confirmOpenReservations === true,
+          now: getLoanerNow(),
+        });
+
         // Open signature requests end here; a new one for this customer is refused afterwards (AUT-2818).
         await this.signatureRequests.cancelOpenInTx(
           tx,
@@ -495,6 +549,26 @@ export class CustomFieldsGdprService {
           existing.email,
         );
         await anonymizeImportRows(tx, tenantId, customerId);
+        // Records merged into this one (AUT-2821): their import rows and older log entries are erased with it.
+        const merged = await tx.customerMerge.findMany({
+          where: { tenant_id: tenantId, target_customer_id: customerId },
+          select: { source_customer_id: true },
+        });
+        for (const { source_customer_id: mergedId } of merged) {
+          await anonymizeImportRows(tx, tenantId, mergedId);
+          await this.auditService.recordTenantMutation(
+            {
+              entityType: 'Customer',
+              entityId: mergedId,
+              action: AuditLogAction.UPDATE,
+              actorUserId,
+              source: GDPR_ERASURE_AUDIT_SOURCE,
+              after: { erased: true },
+              redactedFields: [...ERASED_CUSTOMER_FIELDS],
+            },
+            tx,
+          );
+        }
 
         await tx.customerContactPoint.updateMany({
           where: { tenant_id: tenantId, customer_id: customerId },

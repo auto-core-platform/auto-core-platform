@@ -1,0 +1,135 @@
+import { ConflictException } from '@nestjs/common';
+import { WorkshopOrderStatus } from '@prisma/client';
+import {
+  changedIntakeValues,
+  executeIntakeValuesUpdate,
+  hasIntakeValueFields,
+  intakeValuesData,
+} from './workshop-intake-values.helpers.js';
+
+const current = {
+  id: 'wo-1',
+  status: WorkshopOrderStatus.INTAKE,
+  vehicle_id: 'v-1',
+  callback_phone: null,
+  approval_limit_cents: 20000,
+  odometer: 50000,
+  fuel_level: 40,
+};
+
+function build() {
+  const checkIn = jest.fn().mockResolvedValue({ count: 1 });
+  const tx = {
+    workshopCheckIn: { updateMany: checkIn },
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'wo-1' }]),
+    workshopOrder: {
+      findFirstOrThrow: jest.fn().mockResolvedValue(current),
+      findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    vehicle: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
+  const audit = { recordTenantMutation: jest.fn() };
+  const services = {
+    prisma: { $transaction: (run: (client: unknown) => unknown) => run(tx) },
+    auditService: audit,
+  } as any;
+  const run = (dto: Parameters<typeof intakeValuesData>[0]) =>
+    executeIntakeValuesUpdate({
+      services,
+      tenantId: 't-1',
+      siteId: 's-1',
+      id: 'wo-1',
+      dto,
+      otherData: {},
+      movesOrder: false,
+    });
+  return { tx, audit, run, checkIn };
+}
+
+describe('workshop intake values (AUT-3909)', () => {
+  it('recognises the four values and clears a blank phone number', () => {
+    expect(hasIntakeValueFields({ notes: 'x' })).toBe(false);
+    expect(hasIntakeValueFields({ approvalLimitCents: null })).toBe(true);
+    expect(intakeValuesData({ callbackPhone: '  ' })).toEqual({
+      callback_phone: null,
+    });
+  });
+
+  it('records only the values that really change', () => {
+    expect(
+      changedIntakeValues(current, { fuel_level: 40, odometer: 50100 }),
+    ).toEqual({
+      columns: ['odometer'],
+      before: { odometer: 50000 },
+      after: { odometer: 50100 },
+    });
+  });
+
+  it('writes the history inside the transaction with old and new value', async () => {
+    const { tx, audit, run } = build();
+
+    await run({ approvalLimitCents: null });
+
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityId: 'wo-1',
+        before: { approval_limit_cents: 20000 },
+        after: { approval_limit_cents: null },
+      }),
+      tx,
+    );
+    expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('writes no history when nothing changes', async () => {
+    const { audit, run } = build();
+
+    await run({ fuelLevel: 40 });
+
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it('refuses a lower odometer until it is confirmed', async () => {
+    const { tx, run } = build();
+
+    await expect(run({ odometer: 49000 })).rejects.toThrow(ConflictException);
+    expect(tx.workshopOrder.updateMany).not.toHaveBeenCalled();
+
+    await run({ odometer: 49000, confirmLowerOdometer: true });
+    expect(tx.vehicle.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { mileage: 49000 } }),
+    );
+  });
+
+  it('carries a corrected reading into the unsigned check-in draft only', async () => {
+    const { checkIn, run } = build();
+
+    await run({ callbackPhone: '+43 1' });
+    expect(checkIn).not.toHaveBeenCalled();
+
+    await run({ fuelLevel: 60 });
+    expect(checkIn).toHaveBeenCalledWith({
+      where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'DRAFT' },
+      data: { fuel_level: 60, revision: { increment: 1 } },
+    });
+  });
+
+  it('refuses the request with 409 when a sent known value is outdated (AUT-4018)', async () => {
+    const { tx, audit, run } = build();
+    tx.workshopOrder.updateMany.mockResolvedValue({ count: 0 });
+    tx.workshopOrder.findFirst
+      .mockResolvedValueOnce({ id: 'wo-1' })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      run({ fuelLevel: 60, notes: 'b', expectedNotes: 'a' }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_ORDER_FIELD_STALE' },
+    });
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+});

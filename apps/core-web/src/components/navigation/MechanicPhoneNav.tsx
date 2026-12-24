@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { CircleDot, ClipboardList, Clock, Search } from 'lucide-react'
+import { CircleDot, ClipboardList, Clock, Search, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 
+import { useAuthSession } from '@/api/auth-session'
 import { useMechanicQueue, type MechanicQueueItem } from '@/api/mechanic'
 import { useTyrePrepareEnabled } from '@/api/tyre-prepare'
 import { APP_ROUTE_PATHS, MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -19,15 +20,17 @@ function getFindingTarget(tasks: MechanicQueueItem[], shownTaskId: string | unde
 
 /**
  * Bottom bar of the mechanic shell: My tasks, Punch (time clock sheet), + Befund (opens the finding of a task, see
- * `getFindingTarget`) and Search (the Cmd+K palette).
+ * `getFindingTarget`), the tyre storage search and Search (the Cmd+K palette).
  */
-export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void }) {
+export function MechanicPhoneNav({ onOpenSearch, onSignOut }: { onOpenSearch: () => void; onSignOut: () => void }) {
   const { t } = useTranslation('nav')
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [punchOpen, setPunchOpen] = useState(false)
   const [pickOpen, setPickOpen] = useState(false)
-  const { data: queue } = useMechanicQueue()
+  // The queue is per site; a session without one would only get a 422 (AUT-3224).
+  const hasNoSite = useAuthSession().data?.activeSiteId === null
+  const { data: queue } = useMechanicQueue({ enabled: !hasNoSite })
   const tyrePrepareEnabled = useTyrePrepareEnabled()
   const finding = getFindingTarget(queue?.data ?? [], matchPath(MECHANIC_ROUTE_PATHS.taskDetail, pathname)?.params.taskId)
   const openFinding = () => {
@@ -67,10 +70,19 @@ export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void })
           disabled: !finding.hasTask,
           onSelect: openFinding,
         }}
-        end={[{ id: 'search', label: t('phoneNav.search'), icon: Search, onSelect: onOpenSearch }]}
+        end={[
+          {
+            id: 'tyre-storage',
+            label: t('phoneNav.tyreStorage'),
+            icon: Warehouse,
+            to: APP_ROUTE_PATHS.tyreStorage,
+            active: pathname === APP_ROUTE_PATHS.tyreStorage,
+          },
+          { id: 'search', label: t('phoneNav.search'), icon: Search, onSelect: onOpenSearch },
+        ]}
       />
       {pickOpen ? <FindingTaskSheet tasks={finding.open} onOpenChange={setPickOpen} /> : null}
-      {punchOpen ? <PhonePunchSheet open onOpenChange={setPunchOpen} /> : null}
+      {punchOpen ? <PhonePunchSheet open onOpenChange={setPunchOpen} onSignOut={onSignOut} /> : null}
     </>
   )
 }

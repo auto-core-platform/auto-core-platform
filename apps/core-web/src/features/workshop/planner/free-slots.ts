@@ -1,6 +1,7 @@
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateLabel, formatTimeInZone } from '@/lib/format'
 import { formatLocalDate } from './planner-time'
+import { parsePickerlPlanParams } from './planner-pickerl-plan'
 import type { PlannerCreatePrefill } from '@/components/workshop/planner/PlannerCreateSheet'
 
 export const SLOT_SEARCH_DEFAULT_HOURS = 3
@@ -49,11 +50,19 @@ export function buildPlannerCreateHref({ vehicleId, reason, orderId, noticeId }:
   return `${APP_ROUTE_PATHS.workshopPlanner}?${params.toString()}`
 }
 
-function parseSlotWindow(params: URLSearchParams): Pick<PlannerCreatePrefill, 'bayId' | 'scheduledStartAt' | 'scheduledEndAt'> {
+type SlotWindowPrefill = Pick<PlannerCreatePrefill, 'bayId' | 'scheduledStartAt' | 'scheduledEndAt' | 'suggestDate'>
+
+/** A bay link without any time: its `date` is enough to suggest one. */
+function parseBayDay(bayId: string, date: string | null): SlotWindowPrefill {
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? { bayId, suggestDate: date } : { bayId }
+}
+
+function parseSlotWindow(params: URLSearchParams): SlotWindowPrefill {
   const bayId = params.get('bayId')
   const start = params.get('start')
   const end = params.get('end')
   if (!bayId) return {}
+  if (!start && !end) return parseBayDay(bayId, params.get('date'))
   if (!start || !end) return { bayId }
   const startMs = new Date(start).getTime()
   const endMs = new Date(end).getTime()
@@ -61,7 +70,7 @@ function parseSlotWindow(params: URLSearchParams): Pick<PlannerCreatePrefill, 'b
   return { bayId, scheduledStartAt: new Date(startMs).toISOString(), scheduledEndAt: new Date(endMs).toISOString() }
 }
 
-/** Prefill from `?bayId` (bay alone, e.g. a capacity cell link) or `?bayId&start&end` (valid window only) plus `?vehicleId&reason`; null (blank sheet) when nothing applies. */
+/** Prefill from `?bayId&date` (e.g. a capacity cell link: the sheet suggests the time) or `?bayId&start&end` (valid window only) plus `?vehicleId&reason`; null (blank sheet) when nothing applies. */
 export function parseCreatePrefillParams(params: URLSearchParams): PlannerCreatePrefill | null {
   const vehicleId = params.get('vehicleId')?.trim()
   const reason = params.get('reason')?.trim().slice(0, MAX_REASON_LENGTH)
@@ -69,6 +78,7 @@ export function parseCreatePrefillParams(params: URLSearchParams): PlannerCreate
   const noticeId = params.get('noticeId')?.trim()
   const prefill: PlannerCreatePrefill = {
     ...parseSlotWindow(params),
+    ...parsePickerlPlanParams(params),
     ...(vehicleId ? { vehicleId } : {}),
     ...(vehicleId && orderId ? { orderId } : {}),
     ...(vehicleId && noticeId ? { noticeId } : {}),

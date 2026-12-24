@@ -180,6 +180,29 @@
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
     "missingHint": "Zum Speichern fehlen: {{fields}}",
+    "reversal": {
+      "action": "Ankauf stornieren",
+      "title": "Ankauf stornieren?",
+      "reason": "Grund",
+      "reasonMissing": "Grund angeben",
+      "keep": "Abbrechen",
+      "confirm": "Stornieren",
+      "confirmCorrect": "Stornieren & korrigieren",
+      "hintLabel": "Folgen des Stornos",
+      "consequences": "Bucht gegen und nimmt das Auto aus dem Bestand; das Kennzeichen wird geleert. Gebuchte Fremd- und Werkstattkosten, Ausstattung und Inserat werden nicht in einen neuen Ankauf übernommen.",
+      "done": "Ankauf storniert",
+      "failed": "Storno fehlgeschlagen",
+      "draftFailed": "Storniert, aber kein neuer Entwurf angelegt",
+      "draftIncomplete": "Angaben unvollständig, Korrektur nicht möglich",
+      "statusFailed": "Status nicht geladen. Seite neu laden.",
+      "blocked": {
+        "tradeIn": "Inzahlungnahme: im Fahrzeugverkauf ändern",
+        "sold": "Fahrzeug verkauft oder nicht mehr im Bestand",
+        "inPrep": "Zuerst die Aufbereitung abschließen",
+        "reserved": "Zuerst die Reservierung aufheben",
+        "periodLocked": "Die Periode ist gesperrt"
+      }
+    },
     "leave": {
       "title": "Seite verlassen?",
       "body": "Die Eingaben sind nicht gespeichert und gehen verloren.",
@@ -242,9 +265,21 @@
       "title": "Verkauf nicht möglich",
       "body": "Neu- und Vorführwagen (Regelbesteuerung) können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge."
     },
+    "deposit": {
+      "rest": "Rest {{amount}}",
+      "notOnInvoice": "Nicht auf der Rechnung: nur den Rest kassieren."
+    },
     "buyerBlocked": "Kunde gesperrt",
     "buyerBlockedReason": "Kunde gesperrt: {{reason}}",
     "buyerBlockedFinalize": "Kunde gesperrt – keine Rechnung möglich",
+    "loan": {
+      "onLoanTitle": "Wagen ist verliehen",
+      "reservedTitle": "Offene Ersatzwagen-Reservierungen",
+      "onLoan": "Bei {{name}} · Rückgabe {{date}}",
+      "reservation": "Reserviert für {{name}}: {{from}} – {{to}}",
+      "reservationHint": "Nach dem Verkauf ist keine Übergabe mehr möglich.",
+      "finalizeBlocked": "Wagen ist verliehen – zuerst zurücknehmen"
+    },
     "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
@@ -264,6 +299,7 @@
     "kaufvertragIncomplete": "Bitte Kaufpreis und Käufer angeben, bevor das PDF erstellt wird.",
     "finalizeFailed": "Verkauf konnte nicht abgeschlossen werden",
     "saveFailed": "Speichern fehlgeschlagen",
+    "changedNotice": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
     "invoicedSuccess": "Verkauf abgerechnet",
     "subtitleMargin": "Differenzbesteuerung",
     "subtitleFallback": "Gebrauchtwagen im Bestand auf Margenbesteuerung verkaufen.",
@@ -298,7 +334,8 @@
       "costBasis": "Kostenbasis",
       "marginVat": "Margen-USt.",
       "taxMode": "Besteuerungsart",
-      "taxModeMarginScheme": "Margenbesteuerung"
+      "taxModeMarginScheme": "Margenbesteuerung",
+      "purchasePrice": "Einkaufspreis (Steuer)"
     },
     "tradeIn": {
       "title": "Inzahlungnahme",
@@ -340,8 +377,10 @@
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
-      "openNotice": "Warnung: {{label}} „{{title}}“ offen."
+      "openNotice": "Warnung: {{label}} „{{title}}“ offen.",
+      "loanerReservation": "Warnung: Ersatzwagen für {{name}} ab {{from}} reserviert."
     },
+    "purchasePriceMissing": "Gesperrt: kein Einkaufspreis gespeichert",
     "priceUnclear": "Verkaufspreis prüfen."
   },
   "reports": {
@@ -495,6 +534,21 @@
     "sortDefault": "Standardreihenfolge",
     "sortHighest": "{{column}}: höchste zuerst",
     "sortLowest": "{{column}}: niedrigste zuerst",
+    "vatCorrections": "USt-Korrekturliste",
+    "vatCorrectionsEmpty": "Keine betroffenen Verkäufe",
+    "csvVatFilename": "ust-korrekturliste.csv",
+    "csvVat": {
+      "invoice": "Rechnung",
+      "date": "Datum",
+      "salePriceEur": "Verkaufspreis (EUR)",
+      "purchasePriceEur": "Einkaufspreis (EUR)",
+      "taxOldEur": "Steuer alt (EUR)",
+      "taxNewEur": "Steuer neu (EUR)",
+      "differenceEur": "Unterschied (EUR)",
+      "exported": "Exportiert",
+      "yes": "Ja",
+      "no": "Nein"
+    },
     "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}"
   },
   "listing": {
@@ -670,6 +724,13 @@
     "by": "(von {{name}})",
     "untilShort": "bis {{date}}",
     "depositLine": "Anzahlung {{amount}}",
+    "previousDeposit": "vorher {{amount}}",
+    "conflict": {
+      "taken": "Inzwischen für {{name}} reserviert.",
+      "takenBy": "Inzwischen für {{name}} reserviert (von {{seller}}).",
+      "released": "Reservierung inzwischen aufgehoben.",
+      "continue": "Weiter"
+    },
     "history": "Verlauf",
     "events": {
       "RESERVED": "Reserviert für {{name}}",
@@ -687,6 +748,35 @@
         "question": "Fahrzeug wird frei. Wird protokolliert.",
         "action": "Aufheben"
       }
+    }
+  },
+  "vehiclePhotos": {
+    "title": "Fotos",
+    "dropHint": "Fotos hierher ziehen oder auswählen",
+    "choose": "Fotos auswählen",
+    "camera": "Foto aufnehmen",
+    "cover": "Titelbild",
+    "setCover": "Als Titelbild",
+    "setCoverA11y": "Foto {{position}} als Titelbild",
+    "moveEarlier": "Nach vorne",
+    "moveLater": "Nach hinten",
+    "moveEarlierA11y": "Foto {{position}} nach vorne",
+    "moveLaterA11y": "Foto {{position}} nach hinten",
+    "delete": "Löschen",
+    "deleteA11y": "Foto {{position}} löschen",
+    "deleteTitle": "Foto löschen?",
+    "deleteDescription": "Das Foto wird auch aus dem Inserat entfernt.",
+    "alt": "Fahrzeugfoto {{position}}",
+    "previewAlt": "Titelbild des Inserats",
+    "loadFailed": "Fotos konnten nicht geladen werden.",
+    "uploadFailed": "Hochladen fehlgeschlagen",
+    "changeFailed": "Änderung fehlgeschlagen",
+    "tooLarge": "Größer als 20 MB",
+    "state": {
+      "waiting": "wartet",
+      "uploading": "lädt hoch",
+      "done": "fertig",
+      "failed": "fehlgeschlagen"
     }
   },
   "numberField": {

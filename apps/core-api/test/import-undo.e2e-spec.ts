@@ -831,6 +831,117 @@ describe('Import Undo (e2e)', () => {
     expect(origVehMapping?.entity_id).toBe(preExistingVehicle.id);
   });
 
+  async function importVehiclesWithHolders(prefix: string, vins: string[]) {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const customerNumbers = [`${prefix}-C1`, `${prefix}-C2`];
+    await importCustomerBatch(
+      customerNumbers.map((number) => [
+        number,
+        'PRIVATE',
+        'Holder',
+        number,
+        `${number.toLowerCase()}@example.com`,
+        '123',
+        'AT',
+      ]),
+    );
+    // Two vehicles with a holder, one without.
+    const job = await importVehicleBatch(
+      vins.map((vin, index) => [
+        `${prefix}-V${index + 1}`,
+        vin,
+        `${prefix}-${index + 1}`,
+        'Honda',
+        'Accord',
+        '2019',
+        customerNumbers[index] ?? '',
+      ]),
+    );
+    const vehicles = await tenantPrisma.vehicle.findMany({
+      where: { vin: { in: vins } },
+      orderBy: { vin: 'asc' },
+    });
+    const parties = () =>
+      tenantPrisma.vehicleParty.findMany({
+        where: { vehicle_id: { in: vehicles.map((vehicle) => vehicle.id) } },
+      });
+    return { tenantPrisma, job, vehicles, parties };
+  }
+
+  async function listedJob(jobId: string) {
+    const response = await request(app.getHttpServer())
+      .get('/api/imports?entityType=VEHICLE&limit=100')
+      .set('Authorization', adminHeader)
+      .expect(200);
+    return (response.body.data as { id: string; undo_open?: number }[]).find(
+      (job) => job.id === jobId,
+    );
+  }
+
+  it('vehicle import with holders: the holder links the import wrote do not block, everything is removed', async () => {
+    const vins = [
+      '1HGCR2F83HA347701',
+      '1HGCR2F83HA347702',
+      '1HGCR2F83HA347703',
+    ];
+    const { tenantPrisma, job, vehicles, parties } =
+      await importVehiclesWithHolders('AUT3477A', vins);
+    expect(vehicles).toHaveLength(3);
+    expect(await parties()).toHaveLength(2);
+
+    const preview = await request(app.getHttpServer())
+      .post(`/api/imports/${job.id}/undo/preview`)
+      .set('Authorization', adminHeader)
+      .expect(200);
+    expect(preview.body.counts).toMatchObject({ toDelete: 3, blocked: 0 });
+
+    await expectUndoSucceeded(job.id, ImportJobStatus.UNDONE);
+
+    expect(
+      await tenantPrisma.vehicle.count({ where: { vin: { in: vins } } }),
+    ).toBe(0);
+    expect(await parties()).toHaveLength(0);
+    expect(await listedJob(job.id)).not.toHaveProperty('undo_open');
+  });
+
+  it('vehicle import with holders: a party added by hand keeps its vehicle and the job lists the open count', async () => {
+    const vins = [
+      '1HGCR2F83HA347711',
+      '1HGCR2F83HA347712',
+      '1HGCR2F83HA347713',
+    ];
+    const { tenantPrisma, job, vehicles, parties } =
+      await importVehiclesWithHolders('AUT3477B', vins);
+    const manual = await tenantPrisma.vehicleParty.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        vehicle_id: vehicles[0].id,
+        customer_id: vehicles[0].customer_id as string,
+        role: 'BILL_TO',
+      },
+    });
+
+    const preview = await request(app.getHttpServer())
+      .post(`/api/imports/${job.id}/undo/preview`)
+      .set('Authorization', adminHeader)
+      .expect(200);
+    expect(preview.body.counts).toMatchObject({ toDelete: 2, blocked: 1 });
+    expect(preview.body.blocked[0].reason).toBe(
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_PARTY,
+    );
+
+    await expectUndoSucceeded(job.id, ImportJobStatus.PARTIALLY_UNDONE);
+
+    const remaining = await tenantPrisma.vehicle.findMany({
+      where: { vin: { in: vins } },
+    });
+    expect(remaining.map((vehicle) => vehicle.id)).toEqual([vehicles[0].id]);
+    const kept = await parties();
+    expect(kept.map((party) => party.id)).toContain(manual.id);
+    expect(kept).toHaveLength(2);
+    expect(await listedJob(job.id)).toMatchObject({ undo_open: 1 });
+  });
+
   it('downstream reference guards: blocks customer with active work order or consent, blocks vehicle with media or party', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
 
@@ -1130,9 +1241,11 @@ describe('Import Undo (e2e)', () => {
       where: { id: dryRun.id },
     });
     expect(checkJob.status).toBe(ImportJobStatus.APPLIED);
-    const opts = (checkJob.options_json as {
-      undo?: { deleted: number; restored: number; blocked: number };
-    }).undo;
+    const opts = (
+      checkJob.options_json as {
+        undo?: { deleted: number; restored: number; blocked: number };
+      }
+    ).undo;
     expect(opts?.deleted).toBe(0);
     expect(opts?.restored).toBe(0);
     expect(opts?.blocked).toBe(1);
@@ -1157,7 +1270,15 @@ describe('Import Undo (e2e)', () => {
   it('legacy job: job with all rows entity_id null gives 409 IMPORT_JOB_NOT_UNDOABLE on POST undo, status stays APPLIED, no undo_worker or options.undo written', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     const job = await importCustomerBatch([
-      [`EXT-LEGACY-${Date.now()}`, 'PRIVATE', 'Legacy', 'One', `legacy-${Date.now()}@example.com`, '111', 'AT'],
+      [
+        `EXT-LEGACY-${Date.now()}`,
+        'PRIVATE',
+        'Legacy',
+        'One',
+        `legacy-${Date.now()}@example.com`,
+        '111',
+        'AT',
+      ],
     ]);
     await tenantPrisma.importJobRow.updateMany({
       where: { import_job_id: job.id },
@@ -1178,7 +1299,10 @@ describe('Import Undo (e2e)', () => {
       where: { id: job.id },
     });
     expect(legacyDbJob.status).toBe(ImportJobStatus.APPLIED);
-    const legacyOpts = (legacyDbJob.options_json ?? {}) as Record<string, unknown>;
+    const legacyOpts = (legacyDbJob.options_json ?? {}) as Record<
+      string,
+      unknown
+    >;
     expect(legacyOpts.undo_worker).toBeUndefined();
     expect(legacyOpts.undo).toBeUndefined();
   });
@@ -1188,7 +1312,15 @@ describe('Import Undo (e2e)', () => {
     const emailBlocked = `all-blocked-${Date.now()}@example.com`;
 
     const job = await importCustomerBatch([
-      ['EXT-ALL-BLOCK', 'PRIVATE', 'Blocked', 'Cust', emailBlocked, '555', 'AT'],
+      [
+        'EXT-ALL-BLOCK',
+        'PRIVATE',
+        'Blocked',
+        'Cust',
+        emailBlocked,
+        '555',
+        'AT',
+      ],
     ]);
 
     const customer = await tenantPrisma.customer.findFirstOrThrow({
@@ -1219,9 +1351,11 @@ describe('Import Undo (e2e)', () => {
       where: { id: job.id },
     });
     expect(blockedDbJob.status).toBe(ImportJobStatus.APPLIED);
-    const persistedUndo = (blockedDbJob.options_json as {
-      undo?: { deleted: number; restored: number; blocked: number };
-    }).undo;
+    const persistedUndo = (
+      blockedDbJob.options_json as {
+        undo?: { deleted: number; restored: number; blocked: number };
+      }
+    ).undo;
     expect(persistedUndo?.deleted).toBe(0);
     expect(persistedUndo?.restored).toBe(0);
     expect(persistedUndo?.blocked).toBe(1);
@@ -2159,7 +2293,9 @@ describe('Import Undo (e2e)', () => {
       deleted: 1,
       blocked: 0,
     });
-    expect(await tenantPrisma.customer.findFirst({ where: { email } })).toBeNull();
+    expect(
+      await tenantPrisma.customer.findFirst({ where: { email } }),
+    ).toBeNull();
   });
 
   it('already undone: preview reports IMPORT_JOB_ALREADY_UNDONE and a second undo is a no-op', async () => {
@@ -2377,7 +2513,13 @@ describe('Import Undo (e2e)', () => {
       attrs: {
         status: ImportJobStatus;
         entityType?: ImportEntityType;
-        totals?: { total: number; create: number; update: number; skip: number; error: number };
+        totals?: {
+          total: number;
+          create: number;
+          update: number;
+          skip: number;
+          error: number;
+        };
         options?: Prisma.InputJsonObject;
       },
     ) {
@@ -2392,7 +2534,13 @@ describe('Import Undo (e2e)', () => {
           mapping_json: {},
           options_json: attrs.options ?? {},
           status: attrs.status,
-          totals_json: attrs.totals ?? { total: 1, create: 1, update: 0, skip: 0, error: 0 },
+          totals_json: attrs.totals ?? {
+            total: 1,
+            create: 1,
+            update: 0,
+            skip: 0,
+            error: 0,
+          },
           created_by: tenant.firebaseUid,
         },
       });
@@ -2463,12 +2611,28 @@ describe('Import Undo (e2e)', () => {
 
       // 1. APPLIED with entity_id
       const jobApplied = await importCustomerBatch([
-        [`EXT-APP-${stamp}`, 'PRIVATE', 'Applied', 'Cust', `app-${stamp}@example.com`, '111', 'AT'],
+        [
+          `EXT-APP-${stamp}`,
+          'PRIVATE',
+          'Applied',
+          'Cust',
+          `app-${stamp}@example.com`,
+          '111',
+          'AT',
+        ],
       ]);
 
       // 2. Legacy APPLIED without entity_id
       const jobLegacy = await importCustomerBatch([
-        [`EXT-LEG-${stamp}`, 'PRIVATE', 'Legacy', 'Cust', `leg-${stamp}@example.com`, '222', 'AT'],
+        [
+          `EXT-LEG-${stamp}`,
+          'PRIVATE',
+          'Legacy',
+          'Cust',
+          `leg-${stamp}@example.com`,
+          '222',
+          'AT',
+        ],
       ]);
       await tenantPrisma.importJobRow.updateMany({
         where: { import_job_id: jobLegacy.id },
@@ -2483,7 +2647,15 @@ describe('Import Undo (e2e)', () => {
 
       // 4. FAILED partial apply (has row with entity_id)
       const jobFailedPartial = await importCustomerBatch([
-        [`EXT-FP2-${stamp}`, 'PRIVATE', 'Partial2', 'Cust', `fp2-${stamp}@example.com`, '333', 'AT'],
+        [
+          `EXT-FP2-${stamp}`,
+          'PRIVATE',
+          'Partial2',
+          'Cust',
+          `fp2-${stamp}@example.com`,
+          '333',
+          'AT',
+        ],
       ]);
       await tenantPrisma.importJob.update({
         where: { id: jobFailedPartial.id },
@@ -2492,7 +2664,15 @@ describe('Import Undo (e2e)', () => {
 
       // 5. UNDONE
       const jobUndone = await importCustomerBatch([
-        [`EXT-UND-${stamp}`, 'PRIVATE', 'Undone', 'Cust', `und-${stamp}@example.com`, '444', 'AT'],
+        [
+          `EXT-UND-${stamp}`,
+          'PRIVATE',
+          'Undone',
+          'Cust',
+          `und-${stamp}@example.com`,
+          '444',
+          'AT',
+        ],
       ]);
       await request(app.getHttpServer())
         .post(`/api/imports/${jobUndone.id}/undo`)
@@ -2511,7 +2691,10 @@ describe('Import Undo (e2e)', () => {
         .expect(200);
 
       const jobsMap = new Map<string, { undoable?: boolean }>(
-        listRes.body.data.map((j: { id: string; undoable?: boolean }) => [j.id, j]),
+        listRes.body.data.map((j: { id: string; undoable?: boolean }) => [
+          j.id,
+          j,
+        ]),
       );
 
       expect(jobsMap.get(jobApplied.id)?.undoable).toBe(true);

@@ -119,6 +119,8 @@ for (const viewport of [
 
       const notice = page.getByRole('alertdialog', { name: navDe.tenantContextMismatch.movedTitle });
       await expect(notice).toContainText('Sie arbeiten jetzt in Autohaus Zwei.');
+      // Until the form dialog knows of the notice above it, Escape still goes to the form.
+      await expect(page.getByRole('dialog', { includeHidden: true })).toHaveCSS('pointer-events', 'none');
       await page.keyboard.press('Escape');
       await expect(notice).toBeVisible();
       await expect(page.locator('input[value="Petra"]')).toHaveCount(1);

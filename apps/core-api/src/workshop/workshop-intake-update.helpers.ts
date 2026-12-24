@@ -31,6 +31,14 @@ import {
   assertScheduleUnchanged,
   expectedScheduleWhere,
 } from './workshop-schedule-expected.helpers.js';
+import {
+  assertOrderFieldsNotStale,
+  expectedFieldsWhere,
+} from './workshop-order-field-conflict.helpers.js';
+import {
+  executeIntakeValuesUpdate,
+  hasIntakeValueFields,
+} from './workshop-intake-values.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -41,6 +49,7 @@ export type PositionPlanIntakeHooks = {
   ): Promise<void>;
 };
 
+import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { DefaultLocationsLookup } from './workshop-parts-return-location.helpers.js';
 
@@ -55,6 +64,10 @@ export interface WorkshopIntakeServices {
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
   defaultLocations?: DefaultLocationsLookup;
+  estimateSignatures?: Pick<
+    WorkshopEstimateSignatureService,
+    'cancelWithdrawnInTx'
+  >;
   bookingNotifications?: Pick<
     OnlineBookingNotificationService,
     'enqueueCancelledInTx' | 'wakeUp'
@@ -174,6 +187,7 @@ export async function executeRescheduleOrder(
         tenant_id: tenantId,
         site_id: siteId,
         ...expectedScheduleWhere(dto),
+        ...expectedFieldsWhere(dto),
       },
       data: buildWorkshopOrderScheduleUpdateData(
         dto,
@@ -183,6 +197,7 @@ export async function executeRescheduleOrder(
     });
     if (updateResult.count === 0) {
       await assertScheduleUnchanged(tx, seen);
+      await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
 
@@ -246,10 +261,16 @@ export async function executeUnscheduledMechanicUpdate(
       assertHandoverConfirmed(running, undefined);
     }
     const updateResult = await tx.workshopOrder.updateMany({
-      where: { id, tenant_id: tenantId, site_id: siteId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        ...expectedFieldsWhere(dto),
+      },
       data: { ...basicOrderUpdateData(dto), mechanic_id: dto.mechanicId },
     });
     if (updateResult.count === 0) {
+      await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
     return tx.workshopOrder.findFirstOrThrow({
@@ -264,10 +285,16 @@ export async function executeBasicOrderUpdate(
 ) {
   const { prisma, tenantId, siteId, id, dto } = params;
   const updateResult = await prisma.workshopOrder.updateMany({
-    where: { id, tenant_id: tenantId, site_id: siteId },
+    where: {
+      id,
+      tenant_id: tenantId,
+      site_id: siteId,
+      ...expectedFieldsWhere(dto),
+    },
     data: basicOrderUpdateData(dto),
   });
   if (updateResult.count === 0) {
+    await assertOrderFieldsNotStale(prisma, { id, tenantId, siteId }, dto);
     throw new NotFoundException(`Workshop order ${id} not found`);
   }
 
@@ -351,6 +378,18 @@ export async function executeUpdateOrder(
   const isRetargeting = isOrderRetargeting(dto, persistedSiteId);
   assertActiveSiteMatch(isRetargeting, persistedSiteId, activeSiteId, id);
   assertExpectedSiteMatch(dto.expectedSiteId, persistedSiteId);
+
+  if (hasIntakeValueFields(dto)) {
+    return executeIntakeValuesUpdate({
+      services,
+      tenantId,
+      siteId: persistedSiteId,
+      id,
+      dto,
+      otherData: basicOrderUpdateData(dto),
+      movesOrder: isRetargeting || hasScheduleUpdateFields(dto),
+    });
+  }
 
   if (isRetargeting) {
     return executeUpdateOrderRetargeting({

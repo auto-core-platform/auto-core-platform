@@ -21,7 +21,7 @@ export function buildOpenSalesOrdersArgs(
       tenant_id: tenantId,
       customer_id: customerId,
       site_id: { in: [...authorizedSiteIds] },
-      status: { not: 'INVOICED' },
+      status: { notIn: ['INVOICED', 'CANCELLED'] },
     },
   } satisfies Prisma.SalesOrderFindManyArgs;
 }

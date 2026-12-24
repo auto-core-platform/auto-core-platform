@@ -14,7 +14,10 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
-import type { WorkshopScheduleService } from './workshop-schedule.service.js';
+import {
+  parseAppointmentSlot,
+  type WorkshopScheduleService,
+} from './workshop-schedule.service.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
@@ -23,6 +26,9 @@ import {
   ORDER_WITH_RELATIONS,
 } from './workshop-intake-query.helpers.js';
 import {
+  assertNoLiveOrderOnDays,
+  assertScheduledTextsUnchanged,
+  expectedTextsWhere,
   resolveScheduledOrderTarget,
   vehicleHasActiveOrderConflict,
 } from './workshop-intake-scheduled.helpers.js';
@@ -61,7 +67,13 @@ export interface InsertWorkshopOrderParams {
   siteId: string;
   dto: CreateWorkshopOrderDto;
   purpose: WorkshopOrderPurpose;
-  booked: Awaited<ReturnType<WorkshopScheduleService['assertCanBook']>> | null;
+  /** The slot of a planned order; `bayId` is null while no bay is chosen yet. */
+  booked:
+    | (Omit<
+        Awaited<ReturnType<WorkshopScheduleService['assertCanBook']>>,
+        'bayId'
+      > & { bayId: string | null })
+    | null;
   orderNumber: string;
   billToCustomerId?: string | null;
 }
@@ -117,6 +129,7 @@ export async function tryPromoteScheduledOrder(
       tenant_id: tenantId,
       site_id: siteId,
       status: WorkshopOrderStatus.SCHEDULED,
+      ...expectedTextsWhere(dto),
     },
     data: {
       status: WorkshopOrderStatus.INTAKE,
@@ -131,6 +144,12 @@ export async function tryPromoteScheduledOrder(
   });
 
   if (promoted.count === 0) {
+    // First: the scheduled order itself counts as a live order below.
+    await assertScheduledTextsUnchanged(
+      tx,
+      { id: target.id, tenantId, siteId },
+      dto,
+    );
     const live = await findLiveOrderForVehicle(
       tx,
       tenantId,
@@ -216,6 +235,39 @@ function resolveUnbookedWindow(
   }
   assertScheduleWindowPlausible(start, end);
   return { scheduled_start_at: start, scheduled_end_at: end };
+}
+
+/**
+ * AUT-2836: an appointment booked on the phone has a start and end but no bay yet; it is planned without one and
+ * shows up in the planner's "not yet planned" list. Anything else scheduled needs the full bay booking.
+ */
+function unbookedAppointment(dto: CreateWorkshopOrderDto) {
+  if (dto.status !== WorkshopOrderStatus.SCHEDULED || dto.bayId) return null;
+  if (!dto.scheduledStartAt || !dto.scheduledEndAt) return null;
+  const { start, end } = parseAppointmentSlot(
+    dto.scheduledStartAt,
+    dto.scheduledEndAt,
+    dto.allowPastStart,
+  );
+  return { start, end, mechanicId: dto.mechanicId ?? null, bayId: null };
+}
+
+async function resolveScheduledSlot(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  dto: CreateWorkshopOrderDto,
+  scheduleService: Pick<WorkshopScheduleService, 'assertCanBook'>,
+): Promise<InsertWorkshopOrderParams['booked']> {
+  const unbooked = unbookedAppointment(dto);
+  if (!unbooked) return scheduleService.assertCanBook(dto, undefined, tx);
+  await assertAssignableBoardResources({
+    tx,
+    tenantId,
+    siteId,
+    mechanicId: dto.mechanicId,
+  });
+  return unbooked;
 }
 
 /**
@@ -380,20 +432,24 @@ export async function executeCreateOrder(
       );
     }
   }
-  await assertNoLiveOrderForVehicle(
-    tx,
-    tenantId,
-    siteId,
-    dto.vehicleId,
-    !isScheduled && dto.createSeparate === true,
-  );
+  if (isScheduled) {
+    await assertNoLiveOrderOnDays(tx, tenantId, siteId, dto);
+  } else {
+    await assertNoLiveOrderForVehicle(
+      tx,
+      tenantId,
+      siteId,
+      dto.vehicleId,
+      dto.createSeparate === true,
+    );
+  }
 
   if (purpose === WorkshopOrderPurpose.STOCK_PREP) {
     await reserveStockPrepVehicle(tx, tenantId, vehicleId);
   }
 
   const booked = isScheduled
-    ? await scheduleService.assertCanBook(dto, undefined, tx)
+    ? await resolveScheduledSlot(tx, tenantId, siteId, dto, scheduleService)
     : null;
 
   const orderNumber = await generateOrderNumber(tx);

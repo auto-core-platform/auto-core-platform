@@ -251,7 +251,12 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
     });
     expect(foreign.swap_reminded_at).toBeNull();
 
-    await reminders([consentedSetId]).expect(200);
+    const again = await reminders([consentedSetId]).expect(200);
+    expect(again.body).toMatchObject({
+      sentIds: [],
+      sentCount: 0,
+      skipped: [{ tyreSetId: consentedSetId, reason: 'RECENTLY_REMINDED' }],
+    });
     expect(
       await tenantPrisma.notificationOutbox.count({
         where: { tenant_id: tenantId, event_type: 'TYRE_SWAP_REMINDER' },
@@ -274,5 +279,130 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
       type: 'email',
       summary: { status: 'PENDING', channel: 'EMAIL' },
     });
+  });
+
+  it('mails one customer once for two sets and skips booked and blocked customers (AUT-4170)', async () => {
+    const site = await tenantPrisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, code: 'MAIN' },
+    });
+    const legalEntity = await tenantPrisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantId, is_active: true },
+    });
+    const consentedCustomer = async (
+      name: string,
+      blockLevel: 'NONE' | 'ALL' = 'NONE',
+    ) => {
+      const customer = await tenantPrisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          type: 'PRIVATE',
+          first_name: name,
+          last_name: 'Pilot',
+          email: `${name.toLowerCase()}-${tenantId}@example.test`,
+          block_level: blockLevel,
+        },
+      });
+      await tenantPrisma.customerConsent.create({
+        data: {
+          tenant_id: tenantId,
+          controller_legal_entity_id: legalEntity.id,
+          customer_id: customer.id,
+          channel: 'EMAIL',
+          purpose: 'SERVICE_REMINDER',
+          status: 'GRANTED',
+          basis: 'CONSENT',
+          sequence: 1,
+          occurred_at: new Date(),
+          source: 'PROFILE',
+          text_version: 'v1',
+          text_snapshot: 'Erinnerungen zum Reifenwechsel per E-Mail',
+        },
+      });
+      return customer.id;
+    };
+    const set = (customerId: string, label: string) =>
+      createSet(tenantPrisma, tenantId, customerId, site.id, label);
+
+    const twoSets = await consentedCustomer('Zwei');
+    const first = await set(twoSets, 'Winter Zwei');
+    const second = await set(twoSets, 'Sommer Zwei');
+    const blocked = await set(
+      await consentedCustomer('Gesperrt', 'ALL'),
+      'Winter Gesperrt',
+    );
+    const bookedCustomer = await consentedCustomer('Termin');
+    const vehicle = await tenantPrisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: bookedCustomer,
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: 'W-4170A',
+        inventory_role: 'CUSTOMER',
+      },
+    });
+    const booked = await set(bookedCustomer, 'Winter Termin');
+    await tenantPrisma.tyreSet.update({
+      where: { id: booked },
+      data: { vehicle_id: vehicle.id },
+    });
+    const appointmentAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    await tenantPrisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: site.id,
+        vehicle_id: vehicle.id,
+        order_number: 'WO-4170-1',
+        status: 'SCHEDULED',
+        odometer: 100,
+        fuel_level: 50,
+        scheduled_start_at: appointmentAt,
+      },
+    });
+    const ids = [first, second, blocked, booked];
+    const skipped = [
+      { tyreSetId: blocked, reason: 'CUSTOMER_BLOCKED' },
+      {
+        tyreSetId: booked,
+        reason: 'HAS_APPOINTMENT',
+        date: appointmentAt.toISOString(),
+      },
+    ];
+
+    const preview = await request(app.getHttpServer())
+      .post('/api/tyre-sets/due-for-swap/reminders/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tyreSetIds: ids })
+      .expect(200);
+    expect(preview.body).toMatchObject({
+      sendableIds: [first, second],
+      mailCount: 1,
+      skipped,
+    });
+
+    const sent = await reminders(ids).expect(200);
+    expect(sent.body).toEqual({
+      sentIds: [first, second],
+      sentCount: 1,
+      skipped,
+    });
+    const rows = await tenantPrisma.notificationOutbox.findMany({
+      where: {
+        tenant_id: tenantId,
+        recipient_email: `zwei-${tenantId}@example.test`,
+      },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].subject).toBe('Erinnerung: Reifenwechsel für 2 Reifensätze');
+    expect(rows[0].body).toContain('- Winter Zwei\n- Sommer Zwei');
+    const stamped = await tenantPrisma.tyreSet.findMany({
+      where: { tenant_id: tenantId, id: { in: ids } },
+      select: { id: true, swap_reminded_at: true },
+    });
+    expect(
+      stamped.filter((row) => row.swap_reminded_at).map((row) => row.id),
+    ).toEqual(expect.arrayContaining([first, second]));
+    expect(stamped.filter((row) => row.swap_reminded_at)).toHaveLength(2);
   });
 });

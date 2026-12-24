@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import type { components } from './generated/openapi'
-import { workshopKeys, type WorkshopSettingsResponse } from './workshop'
+import { workshopKeys, type SaveWorkshopSettingsResponse } from './workshop'
 
 export type CopyHolidaysFromSiteResponse = components['schemas']['CopyHolidaysFromSiteResponseDto']
 export type CopySiteSetupKind = 'hours' | 'holidays'
@@ -19,10 +19,11 @@ export function useCopyOpeningHoursFromSite() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['workshop-site-copy', 'opening-hours'],
-    mutationFn: (sourceSiteId: string) => postCopy<WorkshopSettingsResponse>('/api/workshop/settings/copy-from-site', sourceSiteId),
+    mutationFn: (sourceSiteId: string) => postCopy<SaveWorkshopSettingsResponse>('/api/workshop/settings/copy-from-site', sourceSiteId),
     onSuccess: (settings) => {
       queryClient.setQueryData(workshopKeys.settings(), settings)
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
     },
   })
 }
@@ -36,6 +37,7 @@ export function useCopyHolidaysFromSite() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
     },
   })
 }

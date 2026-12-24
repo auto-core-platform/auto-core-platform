@@ -65,10 +65,11 @@ describe('EmployeeLeaveService', () => {
     expect(typeof year).toBe('number');
     expect(year).toBeGreaterThanOrEqual(2026);
     expect(date instanceof Date).toBe(true);
-    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith({
-      where: { tenant_id: 'tenant-1', code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
+    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', is_active: true },
+      }),
+    );
   });
 
   it('returns empty array when attachRemaining receives no employees', async () => {
@@ -94,9 +95,9 @@ describe('EmployeeLeaveService', () => {
 
     expect(result[0].remainingLeaveMinutes).toBe(11055);
     // AUT-1425: open requests reserve the balance like bookings.
-    expect(mockPrisma.leaveRequest.groupBy.mock.calls[0][0].where.status).toEqual(
-      { in: ['BOOKED', 'REQUESTED'] },
-    );
+    expect(
+      mockPrisma.leaveRequest.groupBy.mock.calls[0][0].where.status,
+    ).toEqual({ in: ['BOOKED', 'REQUESTED'] });
     expect(result[0].carryoverMinutes).toBe(1030);
     expect(result[0].leaveBalanceYear).toBe(2026);
   });
@@ -109,8 +110,16 @@ describe('EmployeeLeaveService', () => {
       break_minutes: breakMinutes,
     });
     mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
-      { employee_id: 'emp-1', effective_from: new Date('2020-01-01'), days: [workingDay('08:00', '17:00', 60)] },
-      { employee_id: 'emp-1', effective_from: new Date('2021-01-01'), days: [workingDay('08:00', '12:30', 30)] },
+      {
+        employee_id: 'emp-1',
+        effective_from: new Date('2020-01-01'),
+        days: [workingDay('08:00', '17:00', 60)],
+      },
+      {
+        employee_id: 'emp-1',
+        effective_from: new Date('2021-01-01'),
+        days: [workingDay('08:00', '12:30', 30)],
+      },
     ]);
 
     const result = await service.attachRemaining('tenant-1', [
@@ -123,14 +132,30 @@ describe('EmployeeLeaveService', () => {
   });
 
   it('uses the earliest future schedule version when the hire date lies ahead, 480 only without any', async () => {
-    const day = (end: string) => ({ is_working: true, start_time: '08:00', end_time: end, break_minutes: 0 });
+    const day = (end: string) => ({
+      is_working: true,
+      start_time: '08:00',
+      end_time: end,
+      break_minutes: 0,
+    });
     const future = (from: string) => new Date(`${from}T00:00:00.000Z`);
     mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
-      { employee_id: 'emp-1', effective_from: future('2999-01-04'), days: [day('15:42')] },
-      { employee_id: 'emp-1', effective_from: future('2999-06-01'), days: [day('12:00')] },
+      {
+        employee_id: 'emp-1',
+        effective_from: future('2999-01-04'),
+        days: [day('15:42')],
+      },
+      {
+        employee_id: 'emp-1',
+        effective_from: future('2999-06-01'),
+        days: [day('12:00')],
+      },
     ]);
 
-    const result = await service.attachRemaining('tenant-1', [baseEmployee, { ...baseEmployee, id: 'emp-2' }]);
+    const result = await service.attachRemaining('tenant-1', [
+      baseEmployee,
+      { ...baseEmployee, id: 'emp-2' },
+    ]);
 
     expect(result[0].averageWorkdayMinutes).toBe(462);
     expect(result[1].averageWorkdayMinutes).toBe(480);

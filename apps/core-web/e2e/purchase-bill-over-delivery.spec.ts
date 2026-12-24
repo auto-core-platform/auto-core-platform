@@ -66,7 +66,7 @@ for (const viewport of VIEWPORTS) {
     test('quantity 10 of 6 is kept, flagged at the line and blocks posting', async ({ page }, testInfo) => {
       const flowErrors = trackFlowErrors(page)
       const state = await openDraft(page)
-      const qty = page.getByRole('spinbutton').first()
+      const qty = page.locator('tbody').getByRole('textbox', { name: DE_FINANCE.columns.qty }).first()
       await expect(qty).toHaveValue('6')
       await expect(page.getByText('von 6')).toBeVisible()
       await expect(page.getByTestId('over-delivery')).toHaveCount(0)

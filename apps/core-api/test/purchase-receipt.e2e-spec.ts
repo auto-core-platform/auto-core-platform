@@ -337,6 +337,104 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       }
     });
   });
+  describe('AUT-3289: one booking per Idempotency-Key', () => {
+    async function openOrder() {
+      const poResponse = await createPurchaseOrder([
+        { catalogItemId, quantity: 10, unitCost: 10 },
+      ]);
+      return {
+        poId: poResponse.body.id as string,
+        itemId: poItemIdFor(poResponse, catalogItemId),
+      };
+    }
+
+    const receive = (poId: string, itemId: string, key: string, quantity = 4) =>
+      request(app.getHttpServer())
+        .post(`/api/purchase-orders/${poId}/receive`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .set('Idempotency-Key', key)
+        .send({ items: [{ itemId, quantity }] });
+
+    async function booked(poId: string, itemId: string) {
+      const item = await prisma.purchaseOrderItem.findFirstOrThrow({
+        where: { id: itemId },
+      });
+      return {
+        received: Number(item.quantity_received),
+        receipts: await prisma.purchaseReceipt.count({
+          where: { purchase_order_id: poId },
+        }),
+      };
+    }
+
+    it('WHEN two requests with one key run in parallel THEN one booking exists and both succeed', async () => {
+      const { poId, itemId } = await openOrder();
+
+      const [first, second] = await Promise.all([
+        receive(poId, itemId, 'aut-3289-parallel'),
+        receive(poId, itemId, 'aut-3289-parallel'),
+      ]);
+
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(await booked(poId, itemId)).toEqual({ received: 4, receipts: 1 });
+    });
+
+    it('WHEN a receipt that completed the order is repeated THEN it succeeds and books nothing again', async () => {
+      const { poId, itemId } = await openOrder();
+      await receive(poId, itemId, 'aut-3289-repeat', 10).expect(201);
+
+      const repeat = await receive(poId, itemId, 'aut-3289-repeat', 10).expect(
+        201,
+      );
+
+      expect(repeat.body).toMatchObject({ id: poId, status: 'COMPLETED' });
+      expect(await booked(poId, itemId)).toEqual({ received: 10, receipts: 1 });
+    });
+
+    it('WHEN the key is reused with another quantity THEN 422 IDEMPOTENCY_KEY_REUSED', async () => {
+      const { poId, itemId } = await openOrder();
+      await receive(poId, itemId, 'aut-3289-reused').expect(201);
+
+      const refused = await receive(poId, itemId, 'aut-3289-reused', 2).expect(
+        422,
+      );
+
+      expect(refused.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect((await booked(poId, itemId)).received).toBe(4);
+    });
+
+    it('WHEN a refused receipt is sent again with its key THEN the corrected request books', async () => {
+      const { poId, itemId } = await openOrder();
+      await receive(poId, itemId, 'aut-3289-refused', 11).expect(400);
+
+      await receive(poId, itemId, 'aut-3289-refused', 4).expect(201);
+
+      expect(await booked(poId, itemId)).toEqual({ received: 4, receipts: 1 });
+    });
+
+    it('WHEN another tenant already used the key THEN this tenant still books', async () => {
+      const other = await createTestTenant(basePrisma);
+      await createTenantAwarePrisma(
+        basePrisma,
+        other.tenantId,
+      ).httpIdempotencyKey.create({
+        data: {
+          tenant_id: other.tenantId,
+          scope: 'purchase-orders.receive',
+          key: 'aut-3289-shared',
+          request_hash: 'other',
+          expires_at: new Date(Date.now() + 60_000),
+        },
+      });
+      const { poId, itemId } = await openOrder();
+
+      await receive(poId, itemId, 'aut-3289-shared').expect(201);
+
+      expect(await booked(poId, itemId)).toEqual({ received: 4, receipts: 1 });
+      await cleanupTestTenantGraph(basePrisma, other.tenantId);
+    });
+  });
+
   describe('AUT-1180: free stock books into the receipt site Allgemeiner Lagerplatz', () => {
     async function receiveOne(quantity: number) {
       const poResponse = await createPurchaseOrder([

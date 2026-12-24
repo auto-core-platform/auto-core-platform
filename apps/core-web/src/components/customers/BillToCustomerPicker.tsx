@@ -23,12 +23,13 @@ export type BillToCustomerPickerProps = {
   /** The customer the payer is chosen for: it never appears in the results (no self bill-to). */
   excludeId?: string
   disabled?: boolean
+  required?: boolean
   testId?: string
   onChange: (customer: { id: string; name: string } | null) => void
 }
 
 /** Searches the tenant's customers while typing and picks one as payer; the pick can be cleared again. */
-export function BillToCustomerPicker({ value, labels, excludeId, disabled, testId, onChange }: BillToCustomerPickerProps) {
+export function BillToCustomerPicker({ value, labels, excludeId, disabled, required, testId, onChange }: BillToCustomerPickerProps) {
   const [open, setOpen] = useState(false)
   const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open, excludeId)
 
@@ -41,6 +42,7 @@ export function BillToCustomerPicker({ value, labels, excludeId, disabled, testI
             role="combobox"
             aria-expanded={open}
             aria-label={labels.ariaLabel}
+            aria-required={required || undefined}
             disabled={disabled}
             className="min-h-11 min-w-0 flex-1 justify-between sm:min-h-9"
           >

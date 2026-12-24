@@ -8,7 +8,8 @@ import { usePreviewMarginRule } from "@/api/margin-rules";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InfoHint } from "@/components/ui/info-hint";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
+import { readAmount } from "@/lib/amount-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -31,14 +32,6 @@ interface MarginRulePreviewCardProps {
 }
 
 const ANY = "__none__";
-
-/** Parses "12,35" or "12.35"; returns null for empty or invalid input. */
-export function parseDecimalInput(raw: string): number | null {
-  const normalized = raw.trim().replace(",", ".");
-  if (normalized === "") return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
-}
 
 function PreviewResult({ result }: { result: MarginRulePreview }) {
   const { t } = useTranslation("settings");
@@ -90,20 +83,20 @@ export function MarginRulePreviewCard({
   const [brandId, setBrandId] = React.useState(ANY);
   const [revenueGroupId, setRevenueGroupId] = React.useState(ANY);
   const [costError, setCostError] = React.useState(false);
+  const [submitted, setSubmitted] = React.useState(false);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    const costValue = parseDecimalInput(cost);
-    if (costValue == null || costValue <= 0) {
-      setCostError(true);
-      return;
-    }
-    setCostError(false);
-    const rrpValue = parseDecimalInput(rrp);
+    setSubmitted(true);
+    const costValue = readAmount(cost);
+    const rrpValue = readAmount(rrp);
+    // Unreadable text is flagged by the field itself; this message covers empty and zero.
+    setCostError(costValue === null || costValue === 0);
+    if (!costValue || rrpValue === undefined) return;
     preview.mutate(
       {
         cost: costValue,
-        ...(rrpValue != null && rrpValue > 0 ? { rrp: rrpValue } : {}),
+        ...(rrpValue ? { rrp: rrpValue } : {}),
         ...(brandId !== ANY ? { brand_id: Number(brandId) } : {}),
         ...(revenueGroupId !== ANY
           ? { revenue_group_id: Number(revenueGroupId) }
@@ -135,13 +128,16 @@ export function MarginRulePreviewCard({
               <Label htmlFor="preview-cost">
                 {t("marginRules.preview.cost")}
               </Label>
-              <Input
+              <MoneyInput
                 id="preview-cost"
-                inputMode="decimal"
                 className="min-h-11"
                 value={cost}
-                aria-invalid={costError}
-                onChange={(e) => setCost(e.target.value)}
+                onValueChange={(text, edited) => {
+                  if (edited) setCostError(false);
+                  setCost(text);
+                }}
+                showError={submitted}
+                aria-invalid={costError || undefined}
               />
               {costError ? (
                 <p className="text-sm text-destructive">
@@ -153,12 +149,12 @@ export function MarginRulePreviewCard({
               <Label htmlFor="preview-rrp">
                 {t("marginRules.preview.rrp")}
               </Label>
-              <Input
+              <MoneyInput
                 id="preview-rrp"
-                inputMode="decimal"
                 className="min-h-11"
                 value={rrp}
-                onChange={(e) => setRrp(e.target.value)}
+                onValueChange={setRrp}
+                showError={submitted}
               />
             </div>
             <div className="space-y-2">

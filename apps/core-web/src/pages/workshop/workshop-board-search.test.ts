@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardOrder } from '@/api/workshop'
-import { findMatchingBoardOrderIds, normalizeBoardSearchText } from './workshop-board-search'
+import { filterCompletedBoardOrders, findMatchingBoardOrderIds, normalizeBoardSearchText } from './workshop-board-search'
 
 const NOW = Date.parse('2026-06-10T12:00:00.000Z')
 
@@ -70,6 +70,13 @@ describe('workshop board search', () => {
     )
   })
 
+  it('overdue never matches finished or invoiced orders', () => {
+    const done = (['COMPLETED', 'INVOICED'] as const).map((status) => order({ ...clio, id: status, status }))
+    expect(findMatchingBoardOrderIds([clio, ...done], { query: '', partsWaiting: false, overdue: true }, NOW)).toEqual(
+      new Set(['clio']),
+    )
+  })
+
   it('filters parts waiting and overdue, combined with the query', () => {
     expect(findMatchingBoardOrderIds(orders, { query: '', partsWaiting: true, overdue: false }, NOW)).toEqual(
       new Set(['clio']),
@@ -80,5 +87,40 @@ describe('workshop board search', () => {
     expect(findMatchingBoardOrderIds(orders, { query: 'Mustermann', partsWaiting: true, overdue: false }, NOW)).toEqual(
       new Set(),
     )
+  })
+
+  it('parts waiting matches missing, not picked and paused for parts', () => {
+    const missing = order({ id: 'missing', partsStatus: 'SHORTAGE' })
+    const paused = order({
+      id: 'paused',
+      tasks: [{ id: 't', title: 'x', status: 'PAUSED', pauseReason: 'WAITING_PARTS', mechanicId: null, lineItems: [] }],
+    })
+    const ready = order({ id: 'ready', partsStatus: 'READY' })
+    const filters = { query: '', partsWaiting: true, overdue: false }
+    expect(findMatchingBoardOrderIds([missing, clio, paused, ready], filters, NOW)).toEqual(
+      new Set(['missing', 'clio', 'paused']),
+    )
+    expect(findMatchingBoardOrderIds([ready, other], filters, NOW)).toEqual(new Set())
+  })
+})
+
+describe('filterCompletedBoardOrders', () => {
+  const finished = [
+    { orderNumber: 'WO-1', customer: null, vehicle: { plate: 'W-911PS' } },
+    { orderNumber: 'WO-2', customer: null, vehicle: { plate: 'G-500AA' } },
+  ]
+  const none = { query: '', partsWaiting: false, overdue: false }
+
+  it('returns every order without a filter', () => {
+    expect(filterCompletedBoardOrders(finished, none)).toBe(finished)
+  })
+
+  it('keeps only the orders matching the query, ignoring separators', () => {
+    expect(filterCompletedBoardOrders(finished, { ...none, query: 'w911ps' })).toEqual([finished[0]])
+  })
+
+  it('matches nothing under parts waiting or overdue', () => {
+    expect(filterCompletedBoardOrders(finished, { ...none, partsWaiting: true })).toEqual([])
+    expect(filterCompletedBoardOrders(finished, { ...none, overdue: true })).toEqual([])
   })
 })

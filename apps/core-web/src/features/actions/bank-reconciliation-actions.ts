@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Check, EyeOff, Link2, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
+import { Archive, Check, EyeOff, Link2, FileSpreadsheet, ListChecks, Undo2, Upload } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -14,8 +14,12 @@ export type BankReconciliationActionContext = {
   confirmTransaction?: () => void | Promise<void>
   confirmReturn?: () => void | Promise<void>
   linkRecordedTransfer?: () => void | Promise<void>
+  fileLegacyItem?: () => void | Promise<void>
   ignoreTransaction?: () => void | Promise<void>
   undoTransaction?: () => void | Promise<void>
+  reviewMatches?: () => void | Promise<void>
+  bookMatches?: () => void | Promise<void>
+  undoBatch?: () => void | Promise<void>
 }
 
 export function createBankReconciliationActions<
@@ -80,6 +84,17 @@ export function createBankReconciliationActions<
       },
     },
     {
+      id: ENTITY_ACTION_IDS.bankTransactionFileLegacy,
+      kind: 'run',
+      label: t('bankReconciliation.legacy.file'),
+      icon: Archive,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage') && can(access, 'legacy_open_item.read'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.fileLegacyItem?.()
+      },
+    },
+    {
       id: ENTITY_ACTION_IDS.bankTransactionIgnore,
       kind: 'run',
       label: t('bankReconciliation.actions.ignore'),
@@ -99,6 +114,39 @@ export function createBankReconciliationActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.undoTransaction?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionReviewMatches,
+      kind: 'run',
+      label: t('bankReconciliation.bulk.review'),
+      icon: ListChecks,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.reviewMatches?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionBookMatches,
+      kind: 'run',
+      label: t('bankReconciliation.bulk.title'),
+      icon: Check,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.bookMatches?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionUndoBatch,
+      kind: 'run',
+      label: t('bankReconciliation.bulk.undoAll'),
+      icon: Undo2,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.undoBatch?.()
       },
     },
   ]

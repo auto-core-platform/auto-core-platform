@@ -17,6 +17,7 @@ const cases = [
     employee: {
       ...employee,
       hiredOn: '2026-09-01',
+      leaveEntitlementMonths: 4,
       annualLeaveMinutes: ANNUAL_MINUTES,
       entitledLeaveMinutes: PRORATED_MINUTES,
       remainingLeaveMinutes: PRORATED_MINUTES,

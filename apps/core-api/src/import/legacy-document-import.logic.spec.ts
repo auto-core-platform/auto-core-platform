@@ -110,6 +110,67 @@ describe('legacy document normalization', () => {
   });
 });
 
+describe('legacy amounts and the column limit', () => {
+  const header = (amount: string) => ({
+    net_total: amount,
+    vat_total: '0.00',
+    gross_total: amount,
+    vat_breakdown: JSON.stringify([
+      {
+        tax_code: 'VAT0',
+        vat_rate: '0.00',
+        vat_note: null,
+        net: amount,
+        vat: '0.00',
+        gross: amount,
+      },
+    ]),
+  });
+  const lineAmounts = (amount: string) => ({
+    quantity: amount.startsWith('-') ? '-1.000' : '1.000',
+    unit_price: amount,
+    net: amount,
+    vat: '0.00',
+    gross: amount,
+  });
+  const outOfRange = (r: { issues: { code: string; field?: string }[] }) =>
+    r.issues
+      .filter((i) => i.code === 'IMPORT_AMOUNT_OUT_OF_RANGE')
+      .map((i) => i.field);
+
+  it('accepts the header limit 99999999.99', () => {
+    expect(doc(header('99999999.99')).issues).toEqual([]);
+  });
+
+  it.each(['100000000.00', '-100000000.00', '999999999999.00'])(
+    'reports header totals of %s with their field',
+    (amount) => {
+      expect(outOfRange(doc(header(amount)))).toEqual([
+        'net_total',
+        'gross_total',
+      ]);
+    },
+  );
+
+  it.each(['99999999.99', '-99999999.99'])(
+    'accepts the line limit %s',
+    (amount) => {
+      expect(line(lineAmounts(amount)).issues).toEqual([]);
+    },
+  );
+
+  it.each(['100000000.00', '-100000000.00'])(
+    'reports line amounts of %s with their field',
+    (amount) => {
+      expect(outOfRange(line(lineAmounts(amount)))).toEqual([
+        'unit_price',
+        'net',
+        'gross',
+      ]);
+    },
+  );
+});
+
 describe('legacy line normalization', () => {
   it('maps a known cost bearer and keeps the label', () => {
     const row = line().row!;

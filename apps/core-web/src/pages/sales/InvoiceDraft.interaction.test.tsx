@@ -6,7 +6,9 @@ import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 
 import { fetchWithAuth } from '@/api/client'
+import commonDe from '../../../../../locales/de/common.json'
 import errorsDe from '../../../../../locales/de/errors.json'
+import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import { deSales } from '@/test/de-sales'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import InvoiceDraftEditPage from './InvoiceDraftEditPage'
@@ -59,6 +61,7 @@ function renderDraft() {
 }
 
 beforeEach(() => {
+  vi.mocked(toast.error).mockClear()
   held = []
   patches = []
   currentInvoice = { ...invoice, items: [{ ...invoice.items[0] }] }
@@ -166,5 +169,23 @@ describe('Invoice draft interaction (AUT-896)', () => {
     await waitFor(() => expect(screen.getByText('Alt')).toBeInTheDocument())
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(errorsDe.codes.HTTP_403)
     expect(screen.queryByText('Geheim')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3323: after a version conflict "reload" neither sends nor reports the change that was waiting', async () => {
+    const { container } = renderDraft()
+    await screen.findByText('Alt')
+    const price = () => container.querySelector<HTMLInputElement>('input[id$="-price"]')!
+    fireEvent.change(price(), { target: { value: '11' } })
+    await waitFor(() => expect(held).toHaveLength(1), { timeout: 3000 })
+    fireEvent.change(price(), { target: { value: '12' } })
+
+    held[0].respond(409, { code: 'INVOICE_DRAFT_VERSION_STALE', message: 'stale', params: { changedBy: 'Bernd B' } })
+    fireEvent.click(await screen.findByRole('button', { name: deSales.invoices.draft.conflict.reload }))
+    await screen.findByText('Alt')
+    // Longer than the autosave debounce: a change that survived the reload would be sent by now.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 250)) })
+
+    expect(patches).toHaveLength(1)
+    expect(vi.mocked(toast.error).mock.calls.map(([title]) => title)).not.toContain(commonDe.documentSave.leaveError)
   })
 })

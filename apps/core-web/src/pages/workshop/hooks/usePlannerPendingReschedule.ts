@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { toast } from 'sonner'
+import type { PlannerMove } from '@/components/workshop/planner/planner-reschedule-notice'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -20,6 +21,43 @@ type RescheduleContext = {
 }
 
 type Slot = { bayId: string; startIso: string; endIso: string }
+
+/** How long the "moved" toast offers "Rückgängig" (AUT-4120). */
+export const PLANNER_MOVE_UNDO_MS = 10_000
+
+/** Ties the toast and the dialog to one undo: once the move is taken back, neither offers it again. */
+function plannerMove(input: {
+  message: string
+  undoLabel: string
+  previousLabel: string
+  nextLabel: string
+  revert: () => Promise<string | null>
+}): PlannerMove {
+  let toastId: string | number | undefined
+  let undone = false
+  let announced = false
+  const undo = async () => {
+    const failure = await input.revert()
+    if (failure === null) {
+      undone = true
+      if (toastId !== undefined) toast.dismiss(toastId)
+    }
+    return failure
+  }
+  const announce = () => {
+    // Closing while a choice is still saving calls this twice; one toast is enough.
+    if (undone || announced) return
+    announced = true
+    toastId = toast.success(input.message, {
+      duration: PLANNER_MOVE_UNDO_MS,
+      action: {
+        label: input.undoLabel,
+        onClick: () => void undo().then((failure) => failure && toast.error(failure)),
+      },
+    })
+  }
+  return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce }
+}
 
 function slotLabel(slot: Slot, context: RescheduleContext): string {
   const start = new Date(slot.startIso)
@@ -54,16 +92,19 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
   )
 
   const undoReschedule = React.useCallback(
-    (orderId: string, previous: Slot, moved: Slot) => {
+    (orderId: string, previous: Slot, moved: Slot): Promise<string | null> => {
       setPendingMoves((current) => new Set(current).add(orderId))
-      patchSlot(orderId, previous, moved)
-        .then(() => toast.success(t('planner.page.rescheduleUndone')))
-        .catch((error: unknown) => {
-          toast.error(
-            scheduleChangedMessage(error, t, (slot) => slotLabel(slot, context)) ??
-              getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
-          )
+      return patchSlot(orderId, previous, moved)
+        .then(() => {
+          toast.success(t('planner.page.rescheduleUndone'))
+          return null
         })
+        .catch(
+          (error: unknown) =>
+            scheduleChangedMessage(error, t, (slot) => slotLabel(slot, context)) ??
+            bayOccupiedMessage(error, t, context.plannerTimezone) ??
+            getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
+        )
         .finally(() => {
           setPendingMoves((current) => {
             const remaining = new Set(current)
@@ -81,7 +122,8 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       bayId: string,
       startIso: string,
       durationMs: number,
-      onMoved?: () => void,
+      /** Takes over the "moved" toast: the caller shows it via `move.announce()` once it is reachable. */
+      onMoved?: (move: PlannerMove) => void,
       /** What the user saw when they started the change, if a dialog came in between (AUT-4121). */
       seen?: SeenSlot,
     ): Promise<boolean> => {
@@ -102,17 +144,22 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       return patchSlot(orderId, next, seen ?? (before && seenSlot(before)))
         .then(() => {
           const target = slotLabel(next, context)
-          toast.success(
-            orderNumber
-              ? t('planner.page.rescheduled', { orderNumber, target })
-              : t('planner.page.rescheduledNoNumber', { target }),
-            previous
-              ? { action: { label: t('planner.page.undo'), onClick: () => undoReschedule(orderId, previous, next) } }
-              : undefined,
-          )
-        })
-        .then(() => {
-          onMoved?.()
+          const message = orderNumber
+            ? t('planner.page.rescheduled', { orderNumber, target })
+            : t('planner.page.rescheduledNoNumber', { target })
+          if (!previous) {
+            toast.success(message)
+          } else {
+            const move = plannerMove({
+              message,
+              undoLabel: t('planner.page.undo'),
+              previousLabel: slotLabel(previous, context),
+              nextLabel: target,
+              revert: () => undoReschedule(orderId, previous, next),
+            })
+            if (onMoved) onMoved(move)
+            else move.announce()
+          }
           return true
         })
         .catch((error: unknown) => {

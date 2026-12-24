@@ -1,10 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from './use-purchase-leave-guard'
+import { useAutoSaveLeaveGuard } from '@/components/settings/useAutoSaveLeaveGuard'
+import { guardedNavigation } from '@/lib/navigation-guard'
+import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 
-function Harness({ active }: { active: boolean }) {
-  const guard = usePurchaseLeaveGuard(active)
+function Harness({ active, reason }: { active: boolean; reason?: string }) {
+  const guard = useAutoSaveLeaveGuard({
+    flush: async () => true,
+    hasPendingSave: () => false,
+    saveFailed: false,
+    isInputInvalid: () => active,
+  })
   return (
     <div>
       <a href="/elsewhere">internal</a>
@@ -13,27 +20,34 @@ function Harness({ active }: { active: boolean }) {
       </a>
       <a href="https://example.org/x">external</a>
       <a href={window.location.pathname}>same</a>
-      <button onClick={() => guard.leave(() => document.body.setAttribute('data-left', 'yes'))}>back</button>
-      <PurchaseLeaveDialog open={guard.dialogOpen} onCancel={guard.cancel} onDiscard={guard.discard} />
+      <button onClick={() => guardedNavigation(() => document.body.setAttribute('data-left', 'yes'))}>back</button>
+      <PurchaseLeaveDialog open={guard.dialogOpen} reason={reason} onCancel={guard.cancel} onDiscard={guard.discard} />
     </div>
   )
 }
 
-function renderGuard(active: boolean) {
+function renderGuard(active: boolean, reason?: string) {
   return render(
     <MemoryRouter>
       <Routes>
-        <Route path="*" element={<Harness active={active} />} />
+        <Route path="*" element={<Harness active={active} reason={reason} />} />
       </Routes>
     </MemoryRouter>,
   )
 }
 
-describe('usePurchaseLeaveGuard', () => {
-  it('asks before an internal link while active, and Stay closes the dialog', () => {
+describe('PurchaseLeaveDialog with the autosave leave guard', () => {
+  it('names the reason a save was refused', async () => {
+    renderGuard(true, 'Price is not allowed')
+    fireEvent.click(screen.getByText('internal'))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Price is not allowed')
+  })
+
+  it('asks before an internal link while active, and Stay closes the dialog', async () => {
     renderGuard(true)
     fireEvent.click(screen.getByText('internal'))
-    expect(screen.getByRole('alertdialog')).toBeTruthy()
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Hier bleiben|Stay|purchase.leave.stay/ }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
@@ -50,7 +64,7 @@ describe('usePurchaseLeaveGuard', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('does not ask while inactive and runs leave() at once', () => {
+  it('does not ask while inactive and runs the navigation at once', () => {
     renderGuard(false)
     fireEvent.click(screen.getByText('internal'))
     expect(screen.queryByRole('alertdialog')).toBeNull()
@@ -58,12 +72,12 @@ describe('usePurchaseLeaveGuard', () => {
     expect(document.body.getAttribute('data-left')).toBe('yes')
   })
 
-  it('runs leave() only after Discard while active', () => {
+  it('runs a button navigation only after Discard while active', async () => {
     document.body.removeAttribute('data-left')
     renderGuard(true)
     fireEvent.click(screen.getByText('back'))
     expect(document.body.getAttribute('data-left')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Verlassen|Leave|purchase.leave.discard/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Verlassen|Leave|purchase.leave.discard/ }))
     expect(document.body.getAttribute('data-left')).toBe('yes')
   })
 })
