@@ -1,0 +1,282 @@
+{
+  "ACCOUNTING_ACCOUNT_NUMBER_INVALID": {
+    "en": "Invalid account. Digits only, 1 to 9 characters.",
+    "de": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
+    "public": true
+  },
+  "ACCOUNTING_ALLOCATION_NOT_MISSING": {
+    "en": "This line already has an account. Please reload.",
+    "de": "Diese Position hat bereits ein Konto. Bitte neu laden.",
+    "public": true
+  },
+  "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": {
+    "en": "The export profile has no default debtor account.",
+    "de": "Im Exportprofil fehlt das Standard-Debitorenkonto.",
+    "public": true
+  },
+  "ACCOUNTING_MAPPING_INCOMPLETE": {
+    "en": "Accounting mapping is incomplete.",
+    "de": "Die Buchhaltungszuordnung ist unvollständig.",
+    "public": true,
+    "params": [
+      "lineNumber",
+      "taxRate"
+    ],
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422. Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate."
+  },
+  "CANCELLED_DOCUMENT": {
+    "en": "Document was cancelled.",
+    "de": "Der Beleg wurde storniert.",
+    "public": false
+  },
+  "DEFAULT_REVENUE_GROUP_INVALID": {
+    "en": "The default group must be an active revenue group.",
+    "de": "Die Standardgruppe muss eine aktive Erlösgruppe sein.",
+    "public": true,
+    "note": "AUT-2595: a default revenue group must be an active group of the tenant."
+  },
+  "DUNNING_BLOCK_REASON_REQUIRED": {
+    "en": "A dunning block requires a reason.",
+    "de": "Für eine Mahnsperre ist ein Grund erforderlich.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "EXPORT_AMOUNT_UNWRITABLE": {
+    "en": "A document amount cannot be written to the export file.",
+    "de": "Ein Betrag des Belegs kann nicht in die Exportdatei geschrieben werden.",
+    "public": false
+  },
+  "EXPORT_BLOCKED": {
+    "en": "Export contains blocking documents.",
+    "de": "Der Export enthält blockierende Belege.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_EMPTY_PERIOD": {
+    "en": "No booking rows are available for the selected period.",
+    "de": "Für den gewählten Zeitraum liegen keine Buchungszeilen vor.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_IDEMPOTENCY_CONFLICT": {
+    "en": "This idempotency key was already used with a different request body.",
+    "de": "Dieser Export wurde bereits mit anderen Daten angefordert. Bitte laden Sie die Seite neu.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_INVALID_RANGE": {
+    "en": "The export period contains an invalid date.",
+    "de": "Der Exportzeitraum enthält ein ungültiges Datum.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_OVERLAP_NOT_ACKNOWLEDGED": {
+    "en": "Overlapping export runs require acknowledgement.",
+    "de": "Überlappende Exportläufe erfordern eine Bestätigung.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_PERIOD_NOT_CLOSED": {
+    "en": "Export period is not closed.",
+    "de": "Der Exportzeitraum ist nicht abgeschlossen.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_PREVIEW_STALE": {
+    "en": "Accounting profile version changed during generation.",
+    "de": "Die Buchhaltungsprofilversion hat sich während der Erstellung geändert.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_PROFILE_COUNTRY_MISMATCH": {
+    "en": "Export profile country mismatch.",
+    "de": "Das Exportprofil passt nicht zum Land des Rechtsträgers.",
+    "public": false
+  },
+  "EXPORT_PROFILE_DISABLED": {
+    "en": "Accounting export profile is not enabled.",
+    "de": "Das Buchhaltungs-Exportprofil ist nicht aktiviert.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_PROFILE_NOT_READY": {
+    "en": "Accounting export profile code is not configured.",
+    "de": "Der Code des Buchhaltungs-Exportprofils ist nicht konfiguriert.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_RANGE_CROSSES_FISCAL_YEAR": {
+    "en": "The period must stay within one fiscal year (starts: $t(common:months.{{fiscalYearStartMonth}})).",
+    "de": "Der Zeitraum muss innerhalb eines Geschäftsjahres liegen (Beginn: $t(common:months.{{fiscalYearStartMonth}})).",
+    "public": true,
+    "params": [
+      "fiscalYearStartMonth"
+    ],
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out. Month number (1-12) the fiscal year starts in, so the text can name the boundary."
+  },
+  "EXPORT_RANGE_REVERSED": {
+    "en": "To is before From.",
+    "de": "Bis liegt vor Von.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_RANGE_TOO_LARGE": {
+    "en": "Export range exceeds the maximum document count.",
+    "de": "Der Exportbereich überschreitet die maximale Beleganzahl.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_SCOPE_INCOMPLETE": {
+    "en": "Export scope is incomplete for inactive contributing sites.",
+    "de": "Der Exportumfang ist für inaktive beitragende Standorte unvollständig.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "EXPORT_SERIALIZER_UNSUPPORTED": {
+    "en": "Accounting export profile code is not configured.",
+    "de": "Der Code des Buchhaltungs-Exportprofils ist nicht konfiguriert.",
+    "public": true,
+    "note": "Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out."
+  },
+  "FISCAL_LOCK_DATE_CANNOT_REWIND": {
+    "en": "An earlier date is only possible via “Unlock period”.",
+    "de": "Ein früheres Datum ist nur über „Periode entsperren“ möglich.",
+    "public": true
+  },
+  "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+    "en": "The fiscal lock date must be before today.",
+    "de": "Das Sperrdatum muss vor dem heutigen Tag liegen.",
+    "public": true
+  },
+  "FISCAL_PERIOD_LOCKED": {
+    "en": "Fiscal period locked.",
+    "de": "Fiskalperiode ist gesperrt.",
+    "public": true,
+    "params": [
+      "lockDay"
+    ],
+    "note": "AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment."
+  },
+  "FISCAL_PERIOD_UNLOCK_FORBIDDEN": {
+    "en": "Only the owner or an admin may unlock a period.",
+    "de": "Nur Inhaber oder Admin dürfen eine Periode entsperren.",
+    "public": true
+  },
+  "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": {
+    "en": "The new date must be earlier than the lock date.",
+    "de": "Das neue Datum muss vor dem Sperrdatum liegen.",
+    "public": true
+  },
+  "INACTIVE_SITE_BLOCKED": {
+    "en": "Site is inactive.",
+    "de": "Der Standort ist inaktiv.",
+    "public": false
+  },
+  "MISSING_CREDITOR_ACCOUNT": {
+    "en": "Missing creditor account.",
+    "de": "Beim Lieferanten fehlt das Kreditorenkonto.",
+    "public": false
+  },
+  "MISSING_LEGAL_ENTITY": {
+    "en": "Missing legal entity.",
+    "de": "Der Beleg ist keinem Rechtsträger zugeordnet.",
+    "public": false
+  },
+  "MISSING_OWNERSHIP_EVIDENCE": {
+    "en": "Ownership evidence is missing.",
+    "de": "Eigentumsnachweis fehlt.",
+    "public": false
+  },
+  "PAYMENT_JOURNAL_TOO_LARGE": {
+    "en": "The period has more than 50000 payments. Choose a shorter period.",
+    "de": "Der Zeitraum enthält mehr als 50.000 Zahlungen. Bitte einen kürzeren Zeitraum wählen.",
+    "public": true
+  },
+  "PURCHASE_EXPORT_TAX_KEY_MISSING": {
+    "en": "The tax key for IG or § 13b is missing. In the DATEV profile, fill in the IG or § 13b field for 19% or 7% under \"Purchase tax keys\".",
+    "de": "Der Steuerschlüssel für IG oder § 13b fehlt. Im DATEV-Profil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für 19 % oder 7 % ausfüllen.",
+    "public": false
+  },
+  "PURCHASE_NUMBER_UNWRITABLE": {
+    "en": "The vendor invoice number cannot be written to the export file.",
+    "de": "Die Rechnungsnummer des Lieferanten kann nicht in die Exportdatei geschrieben werden.",
+    "public": false
+  },
+  "PURCHASE_PROFILE_UNSUPPORTED": {
+    "en": "The export profile does not support purchase bills.",
+    "de": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
+    "public": false
+  },
+  "PURCHASE_RATED_LINE_NOT_EXPORTABLE": {
+    "en": "Older IG, § 13b or third-country bill with VAT: it cannot be exported. Post it manually.",
+    "de": "Ältere IG-, § 13b- oder Drittland-Rechnung mit Umsatzsteuer: nicht exportierbar. Bitte manuell buchen.",
+    "public": false
+  },
+  "PURCHASE_TAX_RATE_UNSUPPORTED": {
+    "en": "The export profile has no input tax code for this rate.",
+    "de": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
+    "public": false
+  },
+  "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": {
+    "en": "The \"Third-country expense account\" is missing. Fill it in in the DATEV profile of the legal entity.",
+    "de": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
+    "public": false
+  },
+  "RECEIVABLES_EXPORT_TOO_LARGE": {
+    "en": "The export has more than 50000 open items. Narrow the filters.",
+    "de": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
+    "public": true
+  },
+  "REVENUE_GROUP_FIELD_BLANK": {
+    "en": "The field must not be blank.",
+    "de": "Das Feld darf nicht leer sein.",
+    "public": true,
+    "note": "AUT-2167: revenue group create (blank/too long field issues, duplicate name)."
+  },
+  "REVENUE_GROUP_FIELD_TOO_LONG": {
+    "en": "The value is too long.",
+    "de": "Der Wert ist zu lang.",
+    "public": true,
+    "note": "AUT-2167: revenue group create (blank/too long field issues, duplicate name)."
+  },
+  "REVENUE_GROUP_NAME_TAKEN": {
+    "en": "Name already taken.",
+    "de": "Name bereits vergeben.",
+    "public": true,
+    "note": "AUT-2167: revenue group create (blank/too long field issues, duplicate name)."
+  },
+  "REVENUE_GROUP_TAX_RATE_INVALID": {
+    "en": "Tax rate not allowed in your country.",
+    "de": "Steuersatz im Land nicht zulässig.",
+    "public": true
+  },
+  "REVENUE_GROUP_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-2167: revenue group create (blank/too long field issues, duplicate name)."
+  },
+  "ROUNDING_ACCOUNT_MISSING": {
+    "en": "The rounding account is missing. Enter it in the export profile; RZL and BMD also need the tax code.",
+    "de": "Das Rundungskonto fehlt. Im Exportprofil eintragen, bei RZL und BMD auch den Steuercode.",
+    "public": false
+  },
+  "TRADE_IN_ACCOUNT_MISSING": {
+    "en": "The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.",
+    "de": "Das Inzahlungnahme-Konto (marginScheme.tradeInAccount) fehlt im Exportprofil.",
+    "public": false
+  },
+  "UNSUPPORTED_EXPORT_COUNTRY": {
+    "en": "Country is not supported for export.",
+    "de": "Land wird für den Export nicht unterstützt.",
+    "public": false
+  },
+  "UNSUPPORTED_EXPORT_TAX_MODE": {
+    "en": "Tax mode is not supported for export.",
+    "de": "Steuermodus wird für den Export nicht unterstützt.",
+    "public": false
+  }
+}

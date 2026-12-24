@@ -1,0 +1,167 @@
+{
+  "ACTIVE_SITE_REQUIRED": {
+    "en": "No active site is set for this session. Use GET /api/me/sites then PATCH /api/me/active-site to select a site.",
+    "de": "Für diese Sitzung ist kein Standort ausgewählt. Bitte wählen Sie oben einen Standort aus.",
+    "public": true
+  },
+  "CONTEXT_MISMATCH": {
+    "en": "The scope context no longer matches your access.",
+    "de": "Der Gültigkeitskontext passt nicht mehr zu Ihrem Zugriff.",
+    "public": true
+  },
+  "CONTEXT_REQUIRED": {
+    "en": "This list requires a current scope context.",
+    "de": "Diese Liste erfordert einen aktuellen Gültigkeitskontext.",
+    "public": true
+  },
+  "DEMO_ACTION_FORBIDDEN": {
+    "en": "This action is not available in the demo account.",
+    "de": "Diese Aktion ist im Demo-Zugang nicht verfügbar.",
+    "public": true
+  },
+  "FORBIDDEN_PERMISSION": {
+    "en": "You do not have permission for this.",
+    "de": "Dafür fehlt Ihnen die Berechtigung.",
+    "public": true
+  },
+  "INVITATION_PENDING": {
+    "en": "The invitation is still open. Use \"Resend\".",
+    "de": "Einladung läuft noch – bitte „Erneut senden“ nutzen.",
+    "public": true,
+    "params": [
+      "memberId"
+    ],
+    "note": "AUT-2604: re-invite of an invitation that is still open in the caller's own tenant. AUT-2604: the member whose open invitation \"Resend\" acts on."
+  },
+  "LANDING_DEMO_ACCOUNT_CONFLICT": {
+    "en": "Demo access cannot be provisioned for this email.",
+    "de": "Demo-Zugang kann für diese E-Mail nicht bereitgestellt werden.",
+    "public": false
+  },
+  "LANDING_DEMO_CAPTCHA_FAILED": {
+    "en": "Die Sicherheitsprüfung ist fehlgeschlagen.",
+    "de": "Die Sicherheitsprüfung konnte nicht bestanden werden.",
+    "public": false
+  },
+  "LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED": {
+    "en": "Demo access is temporarily unavailable. Please try again later.",
+    "de": "Der Demo-Zugang ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
+    "public": true,
+    "note": "AUT-741 disabled Firebase email-link provider on POST /api/public/landing-demo/access."
+  },
+  "LANDING_DEMO_INVALID_REQUEST": {
+    "en": "Name und Betrieb sind erforderlich.",
+    "de": "Name und Betriebsname sind erforderlich.",
+    "public": false
+  },
+  "LANDING_DEMO_RATE_LIMITED": {
+    "en": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+    "de": "Zu viele Anfragen – bitte später erneut versuchen.",
+    "public": false
+  },
+  "LANDING_DEMO_SIGN_IN_GRANT_INVALID": {
+    "en": "Landing demo sign in grant invalid.",
+    "de": "Demo-Anmeldegrant ungültig.",
+    "public": true,
+    "note": "AUT-548 demo magic-link grant on GET /api/auth/me for DEMO memberships."
+  },
+  "PLATFORM_TENANT_INACTIVE": {
+    "en": "The tenant is inactive. Activate it first.",
+    "de": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
+    "public": true
+  },
+  "PLATFORM_TENANT_NAME_TOO_LONG": {
+    "en": "The name may be at most 120 characters long.",
+    "de": "Der Name darf höchstens 120 Zeichen lang sein.",
+    "public": true,
+    "note": "AUT-1510: name over 120 / slug over 63 characters."
+  },
+  "PLATFORM_TENANT_NOT_FOUND": {
+    "en": "The tenant was not found.",
+    "de": "Der Mandant wurde nicht gefunden.",
+    "public": true
+  },
+  "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": {
+    "en": "Your own tenant cannot be deactivated. You would lock yourself out.",
+    "de": "Ihr eigener Mandant kann nicht deaktiviert werden. Sie würden sich aussperren.",
+    "public": true
+  },
+  "PLATFORM_TENANT_SLUG_INVALID": {
+    "en": "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
+    "de": "Der Slug darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten, z. B. autohaus-gruber.",
+    "public": true,
+    "note": "AUT-1507: slug is not lowercase letters, digits and hyphens."
+  },
+  "PLATFORM_TENANT_SLUG_TAKEN": {
+    "en": "This short name is already taken (tenant \"{{existingTenantName}}\").",
+    "de": "Dieser Kurzname ist schon vergeben (Mandant „{{existingTenantName}}“).",
+    "public": true,
+    "params": [
+      "existingTenantName",
+      "suggestedSlug"
+    ]
+  },
+  "PLATFORM_TENANT_SLUG_TOO_LONG": {
+    "en": "The short name may be at most 63 characters long.",
+    "de": "Der Kurzname darf höchstens 63 Zeichen lang sein.",
+    "public": true,
+    "note": "AUT-1510: name over 120 / slug over 63 characters."
+  },
+  "TENANT_CONTEXT_MISMATCH": {
+    "en": "You now work in another dealership. Nothing was saved.",
+    "de": "Sie arbeiten inzwischen in einem anderen Autohaus. Es wurde nichts gespeichert.",
+    "public": true,
+    "params": [
+      "activeTenantId"
+    ],
+    "note": "AUT-3220: a write from a page that shows another tenant than the active one. AUT-3220: the tenant the user works in now; the web notice names it."
+  },
+  "TENANT_INACTIVE": {
+    "en": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
+    "de": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
+    "public": true,
+    "note": "AUT-1505: the login screen explains a deactivated tenant."
+  },
+  "TENANT_MEMBER_ALREADY_EXISTS": {
+    "en": "This person is already a member. Role and status are unchanged.",
+    "de": "Diese Person ist bereits Mitglied. Rolle und Status bleiben unverändert.",
+    "public": true,
+    "params": [
+      "memberId",
+      "role",
+      "isActive"
+    ],
+    "note": "AUT-3222: an invite never changes an existing member. AUT-3222: names the existing member so the client can offer resend or reactivation."
+  },
+  "TENANT_MEMBER_IDP_UNAVAILABLE": {
+    "en": "The sign-in service is unreachable. Send the invitation again later.",
+    "de": "Der Anmeldedienst ist nicht erreichbar. Bitte die Einladung später erneut senden.",
+    "public": true,
+    "note": "AUT-2384: identity provider unreachable while inviting."
+  },
+  "TENANT_MEMBER_INVITE_NOT_PENDING": {
+    "en": "This member has already signed in. No new invitation is needed.",
+    "de": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
+    "public": true
+  },
+  "TENANT_MEMBER_LAST_ADMIN": {
+    "en": "The last active admin cannot be changed or removed.",
+    "de": "Der letzte aktive Administrator kann nicht geändert oder entfernt werden.",
+    "public": true
+  },
+  "TENANT_MEMBER_LAST_OWNER": {
+    "en": "The last active owner cannot be changed or removed.",
+    "de": "Der letzte aktive Inhaber kann nicht geändert oder entfernt werden.",
+    "public": true
+  },
+  "TENANT_MEMBER_OWNER_ONLY": {
+    "en": "Only an owner can grant or revoke the owner role.",
+    "de": "Die Rolle Inhaber kann nur ein Inhaber vergeben oder entziehen.",
+    "public": true
+  },
+  "TENANT_MEMBER_SELF_CHANGE_FORBIDDEN": {
+    "en": "You cannot change your own role or deactivate yourself.",
+    "de": "Sie können Ihre eigene Rolle nicht ändern und sich nicht selbst deaktivieren.",
+    "public": true
+  }
+}

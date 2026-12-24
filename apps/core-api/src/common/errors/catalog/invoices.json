@@ -1,0 +1,248 @@
+{
+  "AT_RECIPIENT_UID_REQUIRED": {
+    "en": "At recipient uid required.",
+    "de": "Empfänger-UID ist erforderlich.",
+    "public": false
+  },
+  "COST_BEARER_PAYER_AMBIGUOUS": {
+    "en": "Several payers are set for this cost bearer. Clean up the finance settings.",
+    "de": "Für diesen Kostenträger sind mehrere Rechnungsempfänger hinterlegt. Bitte bereinigen Sie die Finanzeinstellungen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "COST_BEARER_PAYER_MISSING": {
+    "en": "No payer is set for this cost bearer. Set one in the finance settings.",
+    "de": "Für diesen Kostenträger ist kein Rechnungsempfänger hinterlegt. Hinterlegen Sie ihn in den Finanzeinstellungen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "E_INVOICE_PROFILE_INACTIVE": {
+    "en": "E-invoice required. The format is not activated.",
+    "de": "E-Rechnung ist Pflicht. Das Format ist nicht aktiviert.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "E_INVOICE_PROFILE_UNSUPPORTED": {
+    "en": "E-invoice required. The format is not supported yet.",
+    "de": "E-Rechnung ist Pflicht. Das Format wird noch nicht unterstützt.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "E_INVOICE_REVIEW_REQUIRED": {
+    "en": "Please check the e-invoicing obligation first.",
+    "de": "Bitte zuerst die E-Rechnungspflicht prüfen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "INVOICE_BILL_TO_CHANGED": {
+    "en": "The bill-to customer of the order changed after the draft was created. Create the draft again.",
+    "de": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "INVOICE_BRANDING_WRITER_DISABLED": {
+    "en": "Branded invoice issuance is disabled in this environment. Finalize will work after operations enable the invoice branding writer.",
+    "de": "Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.",
+    "public": true
+  },
+  "INVOICE_DISCOUNT_INVALID": {
+    "en": "The discount type or value is invalid.",
+    "de": "Der Rabatt-Typ oder Rabattwert ist ungültig.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "INVOICE_DISCOUNT_LINE_NOT_FOUND": {
+    "en": "Discount line item does not belong to this invoice.",
+    "de": "Die Rabattposition gehört nicht zu dieser Rechnung.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "INVOICE_DRAFT_COST_BEARER_MISSING": {
+    "en": "Other cost bearers have no draft. Discard and recreate.",
+    "de": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
+    "public": true
+  },
+  "INVOICE_DRAFT_STALE": {
+    "en": "Order changed since the draft. Regenerate the draft.",
+    "de": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
+    "public": true
+  },
+  "INVOICE_DRAFT_VERSION_STALE": {
+    "en": "The draft was changed in the meantime. Reload it.",
+    "de": "Der Entwurf wurde inzwischen geändert. Bitte neu laden.",
+    "public": true,
+    "params": [
+      "changedBy"
+    ],
+    "note": "AUT-3323: the draft was saved by someone else. AUT-3323: who saved the draft in the meantime."
+  },
+  "INVOICE_DUE_BEFORE_INVOICE_DATE": {
+    "en": "Due date is before the invoice date.",
+    "de": "Fälligkeit liegt vor dem Rechnungsdatum.",
+    "public": true
+  },
+  "INVOICE_DUE_DATE_INVALID": {
+    "en": "Due date is not a valid date.",
+    "de": "Fälligkeit ist kein gültiges Datum.",
+    "public": true
+  },
+  "INVOICE_ISSUE_ORDER_NOT_COMPLETED": {
+    "en": "The order is not completed. Finish all tasks, then issue the invoice.",
+    "de": "Auftrag nicht abgeschlossen: erst alle Aufgaben erledigen, dann ausstellen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
+    "en": "Every invoice line needs a description.",
+    "de": "Jede Position braucht eine Beschreibung.",
+    "public": true
+  },
+  "INVOICE_ITEM_QUANTITY_INVALID": {
+    "en": "Invoice line quantity must be greater than zero.",
+    "de": "Die Menge einer Position muss größer als null sein.",
+    "public": true
+  },
+  "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": {
+    "en": "Line {{line}}: The VAT rate must be one of {{rates}} percent.",
+    "de": "Position {{line}}: Der USt-Satz muss einer von {{rates}} Prozent sein.",
+    "public": true,
+    "params": [
+      "line",
+      "rates"
+    ],
+    "note": "1-based position of the invalid line and the comma-joined rates allowed for the legal entity."
+  },
+  "INVOICE_LINE_ORDER_MISMATCH": {
+    "en": "An invoice line references a workshop line of another order.",
+    "de": "Eine Rechnungsposition verweist auf eine Werkstattposition eines anderen Auftrags.",
+    "public": true
+  },
+  "INVOICE_NEXT_NUMBER_TOO_LOW": {
+    "en": "The next number must be higher than the highest issued number ({{highestIssued}}).",
+    "de": "Die nächste Nummer muss größer sein als die höchste vergebene Nummer ({{highestIssued}}).",
+    "public": true,
+    "params": [
+      "highestIssued"
+    ],
+    "note": "AUT-2640 manual bank transfer. Highest issued invoice number of the sequence, so the field can name it (AUT-1652)."
+  },
+  "INVOICE_NOT_DRAFT": {
+    "en": "Only draft invoices can be issued or changed.",
+    "de": "Nur Rechnungsentwürfe können ausgestellt oder geändert werden.",
+    "public": true
+  },
+  "INVOICE_NUMBER_ALREADY_USED": {
+    "en": "{{takenNumber}} is already in use. Free from {{nextFreeNumber}}.",
+    "de": "{{takenNumber}} ist schon vergeben. Frei ab {{nextFreeNumber}}.",
+    "public": true,
+    "params": [
+      "takenNumber",
+      "nextFreeNumber",
+      "legalEntityId"
+    ],
+    "note": "AUT-2640 manual bank transfer. Taken number, next free one and the legal entity whose series is meant (AUT-3468)."
+  },
+  "INVOICE_ORDER_HAS_UNBILLED_LINES": {
+    "en": "Lines are missing on the issued invoice. Remove them or change their cost bearer.",
+    "de": "Positionen ohne Rechnung. Entfernen oder Kostenträger ändern.",
+    "public": true
+  },
+  "INVOICE_ORDER_NOT_COMPLETED": {
+    "en": "An invoice needs a completed order (status: $t(enums:status.{{orderStatus}})).",
+    "de": "Rechnung erst nach Abschluss des Auftrags möglich (Status: $t(enums:status.{{orderStatus}})).",
+    "public": true,
+    "params": [
+      "orderStatus"
+    ],
+    "note": "AUT-2407: the status the order is in when an invoice draft is refused."
+  },
+  "INVOICE_PAYMENT_TERMS_MISSING": {
+    "en": "No payment term is set for the customer or the business. Please add a payment term.",
+    "de": "Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.",
+    "public": true
+  },
+  "INVOICE_PREFIX_INVALID": {
+    "en": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",
+    "de": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "INVOICE_PREFIX_IN_USE": {
+    "en": "Another legal entity already uses this prefix. Choose a different one.",
+    "de": "Dieses Präfix nutzt bereits ein anderer Rechtsträger. Bitte ein anderes wählen.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "INVOICE_PREFIX_USED_BY_CREDIT_NOTES": {
+    "en": "Credit notes already use this prefix. Choose a different one.",
+    "de": "Dieses Präfix nutzen bereits die Gutschriften. Bitte ein anderes wählen.",
+    "public": true,
+    "note": "Credit note number series (AUT-2948)."
+  },
+  "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
+    "en": "The source changed while posting. Reload and try again.",
+    "de": "Die Eigentümerschaft der Rechnungsquelle hat sich während der Buchung geändert.",
+    "public": true
+  },
+  "INVOICE_SUPPLY_DATE_INVALID": {
+    "en": "Supply date is not a valid date.",
+    "de": "Leistungsdatum ist kein gültiges Datum.",
+    "public": true
+  },
+  "INVOICE_SUPPLY_PERIOD_INVALID": {
+    "en": "Supply period is invalid.",
+    "de": "Leistungszeitraum ist ungültig.",
+    "public": true
+  },
+  "INVOICE_TOTAL_NEGATIVE": {
+    "en": "An invoice total cannot be negative. Use a credit note for corrections.",
+    "de": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
+    "public": true
+  },
+  "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": {
+    "en": "Workshop invoice drafts are changed in the workshop invoice flow.",
+    "de": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
+    "public": true
+  },
+  "LEGACY_OPEN_ITEM_CLOSURE_OUTDATED": {
+    "en": "The open items changed in the meantime. Please check again.",
+    "de": "Der Bestand hat sich inzwischen geändert. Bitte erneut prüfen.",
+    "public": true
+  },
+  "LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE": {
+    "en": "There are no open items to close.",
+    "de": "Es gibt keine offenen Posten zum Abschließen.",
+    "public": true
+  },
+  "LEGACY_SNAPSHOT_UNAVAILABLE": {
+    "en": "Committed invoice has no renderable snapshot. Historical remediation is required.",
+    "de": "Für diese gebuchte Rechnung ist keine Druckansicht vorhanden. Bitte wenden Sie sich an den Support.",
+    "public": false
+  },
+  "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": {
+    "en": "Margin scheme seller country unsupported.",
+    "de": "Margenregelung: Verkäuferland wird nicht unterstützt.",
+    "public": false
+  },
+  "SELLER_IDENTITY_INCOMPLETE": {
+    "en": "Business details are incomplete for send. Complete them.",
+    "de": "Die Angaben zum Betrieb sind für den Versand unvollständig. Bitte ergänzen Sie sie.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "SOURCE_DOCUMENT_REQUIRED": {
+    "en": "Direct source-less invoice creation is not supported. Create invoices from an eligible sales order.",
+    "de": "Rechnungen ohne zugrunde liegenden Auftrag sind nicht möglich. Bitte legen Sie die Rechnung aus einem Kundenauftrag an.",
+    "public": false
+  },
+  "SPLIT_INVOICING_DISABLED": {
+    "en": "Split invoicing is not enabled. Only the cost bearer customer is possible.",
+    "de": "Geteilte Rechnungsstellung ist nicht aktiviert. Es ist nur der Kostenträger Kunde möglich.",
+    "public": true
+  },
+  "SPLIT_INVOICING_USE_APP": {
+    "en": "The order has lines with a cost bearer other than customer. Create the invoices in the app.",
+    "de": "Der Auftrag hat Positionen mit anderem Kostenträger als Kunde. Bitte erstellen Sie die Rechnungen in der App.",
+    "public": true
+  }
+}

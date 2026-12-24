@@ -1,0 +1,116 @@
+{
+  "CHECK_IN_CHECKLIST_INCOMPLETE": {
+    "en": "Mark every check as OK or Issue before completing.",
+    "de": "Bitte setzen Sie alle Prüfpunkte auf OK oder Mangel, bevor Sie abschließen.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_COMPLETED": {
+    "en": "This check-in is already completed.",
+    "de": "Diese Annahme ist bereits abgeschlossen.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_CONFLICT": {
+    "en": "This check-in was changed elsewhere. Reload and try again.",
+    "de": "Die Annahme wurde zwischenzeitlich geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_DAMAGE_TYPE_INVALID": {
+    "en": "This damage type is not valid for a check-in marker.",
+    "de": "Diese Schadensart ist für eine Schadensmarkierung nicht zulässig.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_EXISTS": {
+    "en": "A check-in already exists for this order.",
+    "de": "Für diesen Auftrag existiert bereits eine Annahme.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_MEDIA_INVALID": {
+    "en": "At least one photo is not valid for this check-in.",
+    "de": "Mindestens ein Foto ist für diese Annahme nicht gültig.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_MEDIA_IN_USE": {
+    "en": "The photo belongs to a saved tyre report.",
+    "de": "Das Foto gehört zu einem gespeicherten Reifenbericht.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_MEDIA_NOT_FOUND": {
+    "en": "The photo was not found.",
+    "de": "Das Foto wurde nicht gefunden.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_MEDIA_UPLOADER_REQUIRED": {
+    "en": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
+    "de": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_ORDER_STATUS": {
+    "en": "Check-in is only available for orders in intake or in progress.",
+    "de": "Annahme ist nur bei Aufträgen in Annahme oder in Bearbeitung möglich.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_PROTOCOL_EMAIL_MISSING": {
+    "en": "The customer has no usable e-mail address.",
+    "de": "Beim Kunden ist keine verwendbare E-Mail-Adresse hinterlegt.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED": {
+    "en": "The customer e-mail address is not confirmed for order communication.",
+    "de": "Die E-Mail-Adresse des Kunden ist nicht für die Auftragskommunikation bestätigt.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED": {
+    "en": "The check-in record could not be e-mailed. Please try again or print it.",
+    "de": "Das Annahmeprotokoll konnte nicht per E-Mail versendet werden. Bitte erneut versuchen oder drucken.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_PROTOCOL_NOT_COMPLETED": {
+    "en": "The check-in record exists once the check-in is completed.",
+    "de": "Das Annahmeprotokoll gibt es erst nach Abschluss der Annahme.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_PROTOCOL_PDF_UNAVAILABLE": {
+    "en": "The check-in record PDF could not be generated. Please try again.",
+    "de": "Das Annahmeprotokoll konnte nicht als PDF erstellt werden. Bitte erneut versuchen.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_SIGNATURE_REQUIRED": {
+    "en": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
+    "de": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_VEHICLE_VALUES_REQUIRED": {
+    "en": "Enter the odometer and fuel level before completing.",
+    "de": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_ZONE_INVALID": {
+    "en": "This vehicle zone is not valid for a check-in marker.",
+    "de": "Dieser Fahrzeugbereich ist für eine Schadensmarkierung nicht zulässig.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "UPLOAD_ID_REUSED": {
+    "en": "This upload id was already used for different check-in media.",
+    "de": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen.",
+    "public": true,
+    "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  }
+}

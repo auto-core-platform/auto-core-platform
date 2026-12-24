@@ -1,101 +1,28 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execSync } from 'node:child_process'
-import { CANONICAL_EN_MESSAGES } from './error-canonical-en.mjs'
-import handDeCatalog from './error-de-hand-catalog.json' with { type: 'json' }
+import { interpolationVariables } from './i18n-check-lib.mjs'
 import { deTranslationFailsQualityCheck } from './error-de-quality.mjs'
 
-const SYSTEM_WIRE_CODES = {
-  HTTP_400: {
-    en: 'The request could not be processed.',
-    de: 'Die Anfrage konnte nicht verarbeitet werden.',
-  },
-  HTTP_401: {
-    en: 'Authentication is required.',
-    de: 'Bitte melden Sie sich an.',
-  },
-  HTTP_403: {
-    en: 'You do not have permission for this action.',
-    de: 'Sie haben keine Berechtigung für diese Aktion.',
-  },
-  HTTP_404: {
-    en: 'The requested resource was not found.',
-    de: 'Der Eintrag wurde nicht gefunden.',
-  },
-  HTTP_409: {
-    en: 'The request conflicts with the current state.',
-    de: 'Die Anfrage steht im Konflikt mit dem aktuellen Stand.',
-  },
-  HTTP_412: {
-    en: 'A prerequisite for this request was not met.',
-    de: 'Eine Voraussetzung für diese Anfrage ist nicht erfüllt.',
-  },
-  HTTP_428: {
-    en: 'This request requires additional context before it can proceed.',
-    de: 'Für diese Anfrage fehlt noch ein erforderlicher Kontext.',
-  },
-  HTTP_413: {
-    en: 'The request payload is too large.',
-    de: 'Die Anfrage ist zu groß.',
-  },
-  HTTP_415: {
-    en: 'This media type is not supported.',
-    de: 'Dieser Dateityp wird nicht unterstützt.',
-  },
-  HTTP_4XX: {
-    en: 'The request could not be completed.',
-    de: 'Die Anfrage konnte nicht abgeschlossen werden.',
-  },
-  HTTP_422: {
-    en: 'The request could not be processed.',
-    de: 'Die Anfrage konnte nicht verarbeitet werden.',
-  },
-  HTTP_429: {
-    en: 'Too many requests. Please try again later.',
-    de: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.',
-  },
-  HTTP_500: {
-    en: 'An unexpected server error occurred.',
-    de: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.',
-  },
-  HTTP_502: {
-    en: 'The upstream service returned an invalid response.',
-    de: 'Ein verbundener Dienst hat nicht korrekt geantwortet. Bitte versuchen Sie es erneut.',
-  },
-  HTTP_503: {
-    en: 'The service is temporarily unavailable.',
-    de: 'Der Dienst ist vorübergehend nicht verfügbar.',
-  },
-  HTTP_504: {
-    en: 'The upstream service timed out.',
-    de: 'Ein verbundener Dienst antwortet nicht. Bitte versuchen Sie es erneut.',
-  },
-  PRISMA_P2000: {
-    en: 'The provided value is too long for one of the columns.',
-    de: 'Ein eingegebener Wert ist zu lang.',
-  },
-  PRISMA_P2002: {
-    en: 'A record with this value already exists.',
-    de: 'Ein Eintrag mit diesem Wert existiert bereits.',
-  },
-  PRISMA_P2003: {
-    en: 'This operation cannot be completed because of a related record.',
-    de: 'Dieser Vorgang ist nicht möglich, weil noch verknüpfte Einträge bestehen.',
-  },
-  PRISMA_P2025: {
-    en: 'The requested record was not found.',
-    de: 'Der Eintrag wurde nicht gefunden.',
-  },
-}
-
+/**
+ * The hand-written catalog (apps/core-api/src/common/errors/catalog/*.json) is the only source of API error codes.
+ * Everything else is generated from it; the scan of the API source only checks that no code is missing.
+ */
 const REPO_ROOT = path.resolve(import.meta.dirname, '..')
 const CORE_API_SRC = path.join(REPO_ROOT, 'apps/core-api/src')
 const LOCALES_ROOT = path.join(REPO_ROOT, 'locales')
-const CLIENT_SAFE_FILE = path.join(
+const CATALOG_DIR = path.join(CORE_API_SRC, 'common/errors/catalog')
+const REGISTRY_PATH = path.join(
   CORE_API_SRC,
-  'common/errors/client-safe-http-error-codes.ts',
+  'common/errors/public-error-code-registry.generated.json',
 )
-const DETAIL_KEYS_FILE = CLIENT_SAFE_FILE
+const WEB_CODES_PATH = path.join(
+  REPO_ROOT,
+  'apps/core-web/src/api/generated/public-error-codes.ts',
+)
+
+function repoPath(filePath) {
+  return path.relative(REPO_ROOT, filePath).split(path.sep).join('/')
+}
 
 /** Wire codes that are never user-facing API errors (features, prisma, fixtures). */
 const CODE_BLOCKLIST = new Set([
@@ -146,46 +73,138 @@ const CODE_BLOCKLIST = new Set([
 ])
 
 /**
- * @param {string} filePath
- * @returns {Set<string>}
+ * @typedef {{
+ *   en: string,
+ *   de: string,
+ *   public: boolean,
+ *   params?: string[],
+ *   nullableParams?: string[],
+ *   structuredParams?: string[],
+ *   note?: string,
+ * }} CatalogEntry
  */
-export function parseClientSafeCodes(filePath = CLIENT_SAFE_FILE) {
-  const text = fs.readFileSync(filePath, 'utf8')
-  const codes = new Set()
-  for (const match of text.matchAll(/'([A-Z][A-Z0-9_]+)'/g)) {
-    codes.add(match[1])
+
+const CODE_PATTERN = /^[A-Z][A-Z0-9_]+$/
+const PARAM_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/
+const PARAM_FIELDS = ['params', 'nullableParams', 'structuredParams']
+const ENTRY_FIELDS = new Set(['en', 'de', 'public', ...PARAM_FIELDS, 'note'])
+
+function isObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isFilledString(value) {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+/** Entry keys in file order. JSON.parse keeps only the last of two equal keys, so duplicates are read from the text. */
+function listEntryKeys(text) {
+  return [...text.matchAll(/"([A-Z][A-Z0-9_]+)"\s*:\s*\{/g)].map((match) => match[1])
+}
+
+function checkTexts(code, entry) {
+  const errors = ['en', 'de']
+    .filter((lang) => !isFilledString(entry[lang]))
+    .map((lang) => `${code}: "${lang}" text is missing or empty`)
+  if (errors.length > 0) return errors
+
+  if (deTranslationFailsQualityCheck(entry.de, entry.en, code)) {
+    errors.push(
+      `${code}: "de" text fails the quality check (equals "en", reads like English or contains technical text)`,
+    )
   }
-  return codes
+  const deVars = interpolationVariables(entry.de)
+  const enVars = interpolationVariables(entry.en)
+  if (deVars.join(',') !== enVars.join(',')) {
+    errors.push(`${code}: interpolation mismatch: de=[${deVars}] en=[${enVars}]`)
+  }
+  return errors
+}
+
+function isParamList(value) {
+  return (
+    Array.isArray(value) &&
+    value.every((name) => typeof name === 'string' && PARAM_PATTERN.test(name)) &&
+    new Set(value).size === value.length
+  )
+}
+
+function checkParams(code, entry) {
+  const present = PARAM_FIELDS.filter((field) => entry[field] !== undefined)
+  const errors = present
+    .filter((field) => !isParamList(entry[field]))
+    .map((field) => `${code}: "${field}" must be a list of unique field names`)
+  if (errors.length > 0) return errors
+
+  const params = entry.params ?? []
+  for (const name of entry.nullableParams ?? []) {
+    if (!params.includes(name)) errors.push(`${code}: nullable param "${name}" is missing in "params"`)
+  }
+  if (entry.public === false && present.some((field) => entry[field].length > 0)) {
+    errors.push(`${code}: only public codes can forward params, set "public": true or remove them`)
+  }
+  return errors
 }
 
 /**
- * @param {string} filePath
- * @returns {Record<string, string[]>}
+ * @param {string} code
+ * @param {unknown} entry
+ * @returns {string[]} problems, empty when the entry is valid
  */
-export function parseClientSafeDetailKeys(filePath = DETAIL_KEYS_FILE) {
+export function validateCatalogEntry(code, entry) {
+  if (!CODE_PATTERN.test(code)) return [`${code}: codes are written in UPPER_SNAKE_CASE`]
+  if (!isObject(entry)) return [`${code}: entry must be an object`]
+  const errors = Object.keys(entry)
+    .filter((field) => !ENTRY_FIELDS.has(field))
+    .map((field) => `${code}: unknown field "${field}"`)
+  if (typeof entry.public !== 'boolean') errors.push(`${code}: "public" must be true or false`)
+  if (entry.note !== undefined && !isFilledString(entry.note)) errors.push(`${code}: "note" must be a text`)
+  return [...errors, ...checkTexts(code, entry), ...checkParams(code, entry)]
+}
+
+function parseCatalogFile(filePath) {
   const text = fs.readFileSync(filePath, 'utf8')
-  const block = text.match(
-    /CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS[\s\S]*?= \{([\s\S]*?)\};/,
-  )
-  if (!block) {
-    return {}
+  const parsed = JSON.parse(text)
+  if (!isObject(parsed)) throw new Error('the file must contain one object')
+  return { parsed, keys: listEntryKeys(text) }
+}
+
+/**
+ * Reads and validates every catalog file.
+ * @param {string} [catalogDir]
+ * @returns {{ entries: Map<string, CatalogEntry>, errors: string[] }}
+ */
+export function loadCatalog(catalogDir = CATALOG_DIR) {
+  const entries = new Map()
+  const fileOfCode = new Map()
+  const errors = []
+  const names = fs.readdirSync(catalogDir).filter((name) => name.endsWith('.json')).sort()
+
+  for (const name of names) {
+    const file = repoPath(path.join(catalogDir, name))
+    let content
+    try {
+      content = parseCatalogFile(path.join(catalogDir, name))
+    } catch (error) {
+      errors.push(`${file}: ${error.message}`)
+      continue
+    }
+    for (const code of content.keys) {
+      const first = fileOfCode.get(code)
+      if (first) errors.push(`${file}: duplicate code ${code} (already in ${first})`)
+      else fileOfCode.set(code, file)
+    }
+    for (const [code, entry] of Object.entries(content.parsed)) {
+      errors.push(...validateCatalogEntry(code, entry).map((problem) => `${file}: ${problem}`))
+      if (!entries.has(code)) entries.set(code, entry)
+    }
   }
-  const out = {}
-  for (const row of block[1].matchAll(
-    /([A-Z][A-Z0-9_]+):\s*\[([^\]]*)\]/g,
-  )) {
-    const keys = row[2]
-      .split(',')
-      .map((k) => k.trim().replace(/['"]/g, ''))
-      .filter(Boolean)
-    out[row[1]] = keys
-  }
-  return out
+  return { entries, errors }
 }
 
 /**
  * @param {string} dir
- * @returns {Set<string>}
+ * @returns {string[]}
  */
 function listSourceFiles(dir) {
   const out = []
@@ -203,7 +222,7 @@ function listSourceFiles(dir) {
     }
   }
   walk(dir)
-  return new Set(out)
+  return out.sort()
 }
 
 /**
@@ -233,12 +252,6 @@ function extractErrorCodeObjectValues(src) {
   }
   return values
 }
-
-/**
- * @param {string} src
- * @returns {Map<string, string>}
- */
-const CODE_MESSAGE_GAP = 200
 
 /**
  * @param {string} block
@@ -295,256 +308,90 @@ export function extractCodeMessagePairs(src) {
   return pairs
 }
 
-/**
- * @param {unknown} obj
- * @param {string[]} pathParts
- * @returns {Map<string, string>}
- */
-function harvestLocaleCodes(obj, pathParts = []) {
-  const out = new Map()
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return out
-  }
-  for (const [key, value] of Object.entries(obj)) {
-    const parts = [...pathParts, key]
-    const parent = pathParts[pathParts.length - 1]
-    if (/^[A-Z][A-Z0-9_]+$/.test(key) && typeof value === 'string') {
-      if (
-        parent === 'errors' ||
-        parent === 'codes' ||
-        parts.some((p) => p === 'errors' || p === 'codes')
-      ) {
-        out.set(key, value)
-      }
-    }
-    if (value && typeof value === 'object') {
-      for (const [k, v] of harvestLocaleCodes(value, parts)) {
-        out.set(k, v)
-      }
-    }
-  }
-  return out
+function sourceCodes(src, pairs) {
+  return [
+    ...extractErrorCodeObjectValues(src),
+    ...[...pairs.keys()].filter((code) => code.includes('_') || code.length >= 10),
+    ...[...src.matchAll(/code:\s*'([A-Z][A-Z0-9_]+)'/g)].map((m) => m[1]).filter((code) => code.includes('_')),
+  ].filter((code) => !CODE_BLOCKLIST.has(code))
 }
 
 /**
- * @param {'de' | 'en'} lang
+ * Error codes defined or thrown in the API source, with the first file and message found.
+ * @param {string} [sourceDir]
+ * @returns {Map<string, { file: string, message?: string }>}
  */
-export function loadHarvestedTranslations(lang) {
-  const merged = new Map()
-  const dir = path.join(LOCALES_ROOT, lang)
-  for (const file of fs.readdirSync(dir)) {
-    if (!file.endsWith('.json')) continue
-    if (file === 'errors.json') continue
-    const json = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))
-    for (const [code, text] of harvestLocaleCodes(json)) {
-      merged.set(code, text)
+export function scanSourceCodes(sourceDir = CORE_API_SRC) {
+  const found = new Map()
+  for (const filePath of listSourceFiles(sourceDir)) {
+    const src = fs.readFileSync(filePath, 'utf8')
+    const pairs = extractCodeMessagePairs(src)
+    for (const code of sourceCodes(src, pairs)) {
+      const known = found.get(code) ?? { file: repoPath(filePath) }
+      known.message ??= pairs.get(code)
+      found.set(code, known)
     }
   }
-  return merged
+  return found
 }
 
 /**
- * @param {string} code
- * @returns {string}
+ * @param {ReadonlyMap<string, unknown>} entries
+ * @param {Map<string, { file: string, message?: string }>} scanned
+ * @param {string} [catalogDir]
+ * @returns {string[]}
  */
-export function humanizeCodeEn(code) {
-  const words = code
-    .split('_')
-    .map((w) => w.toLowerCase())
-    .join(' ')
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`
-}
-
-const DE_TOKEN_MAP = new Map([
-  ['required', 'erforderlich'],
-  ['invalid', 'ungültig'],
-  ['missing', 'fehlt'],
-  ['not', 'nicht'],
-  ['found', 'gefunden'],
-  ['conflict', 'Konflikt'],
-  ['unsupported', 'nicht unterstützt'],
-  ['unavailable', 'nicht verfügbar'],
-  ['disabled', 'deaktiviert'],
-  ['failed', 'fehlgeschlagen'],
-  ['incomplete', 'unvollständig'],
-  ['already', 'bereits'],
-  ['active', 'aktiv'],
-  ['site', 'Standort'],
-  ['vehicle', 'Fahrzeug'],
-  ['customer', 'Kunde'],
-  ['order', 'Auftrag'],
-  ['import', 'Import'],
-  ['estimate', 'Kostenvoranschlag'],
-  ['invoice', 'Rechnung'],
-])
-
-/**
- * @param {string} code
- * @param {string} [enFallback]
- */
-export function fallbackDeMessage(code, enFallback) {
-  const en = enFallback && enFallback.length > 0 ? enFallback : humanizeCodeEn(code)
-  return translateEnErrorToDe(en, code)
+export function findCodesMissingInCatalog(entries, scanned, catalogDir = CATALOG_DIR) {
+  return [...scanned]
+    .filter(([code]) => !entries.has(code))
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([code, { file, message }]) => {
+      const entry = JSON.stringify({ en: message ?? '', de: '', public: true }, null, 2)
+      const indented = `"${code}": ${entry}`.replaceAll('\n', '\n      ')
+      return `${code} (${file}) is missing in the error code catalog. Add it to the file of its module in ${repoPath(catalogDir)}/ and fill in both texts:\n      ${indented}`
+    })
 }
 
 /**
- * @returns {{ codes: Record<string, { public: boolean, params: string[] }>, messages: { en: Map<string,string>, de: Map<string,string> } }}
+ * @param {{ catalogDir?: string, sourceDir?: string }} [dirs]
+ * @returns {{
+ *   codes: Record<string, { public: boolean, params: string[], nullableParams?: string[], structuredParams?: string[] }>,
+ *   messages: { en: Map<string, string>, de: Map<string, string> },
+ * }}
  */
-export function buildRegistryModel() {
-  const clientSafe = parseClientSafeCodes()
-  const detailKeys = parseClientSafeDetailKeys()
-  const files = listSourceFiles(CORE_API_SRC)
-  const allCodes = new Set(clientSafe)
-  const messagesEn = new Map()
-
-  for (const file of files) {
-    const src = fs.readFileSync(file, 'utf8')
-    for (const code of extractErrorCodeObjectValues(src)) {
-      if (!CODE_BLOCKLIST.has(code)) allCodes.add(code)
-    }
-    for (const [code, message] of extractCodeMessagePairs(src)) {
-      if (CODE_BLOCKLIST.has(code)) continue
-      if (!code.includes('_') && code.length < 10) continue
-      allCodes.add(code)
-      if (!messagesEn.has(code)) messagesEn.set(code, message)
-    }
-    for (const m of src.matchAll(/code:\s*'([A-Z][A-Z0-9_]+)'/g)) {
-      const code = m[1]
-      if (CODE_BLOCKLIST.has(code)) continue
-      if (!code.includes('_')) continue
-      allCodes.add(code)
-    }
+export function buildRegistryModel({ catalogDir = CATALOG_DIR, sourceDir = CORE_API_SRC } = {}) {
+  const { entries, errors } = loadCatalog(catalogDir)
+  errors.push(...findCodesMissingInCatalog(entries, scanSourceCodes(sourceDir), catalogDir))
+  if (errors.length > 0) {
+    throw new Error(`Error code catalog is not valid:\n${errors.map((line) => `  - ${line}`).join('\n')}`)
   }
-
-  const harvestedEn = loadHarvestedTranslations('en')
-  for (const [code, copy] of Object.entries(SYSTEM_WIRE_CODES)) {
-    allCodes.add(code)
-    messagesEn.set(code, copy.en)
-  }
-  const existingLocaleCodes = (lang) => {
-    const errorsPath = path.join(LOCALES_ROOT, lang, 'errors.json')
-    if (!fs.existsSync(errorsPath)) return {}
-    return JSON.parse(fs.readFileSync(errorsPath, 'utf8')).codes ?? {}
-  }
-  const existingDeCodes = existingLocaleCodes('de')
-  const existingEnCodes = existingLocaleCodes('en')
-
-  const publicExtra = new Set([
-    ...parseErrorCodeValuesFromImport(),
-    'NOT_A_CATALOG_LINE',
-  ])
 
   const codes = {}
-  for (const code of [...allCodes].sort()) {
-    const publicWire =
-      clientSafe.has(code) ||
-      publicExtra.has(code) ||
-      code.startsWith('IMPORT_') ||
-      code.startsWith('WARRANTY_CLAIM_') ||
-      code.startsWith('AGENT_POLICY_') ||
-      code.startsWith('CHECK_IN_') ||
-      code.startsWith('ESTIMATE_') ||
-      code.startsWith('REGISTRATION_INTAKE_') ||
-      code.startsWith('BRAND_') ||
-      code.startsWith('LISTING_') ||
-      code.startsWith('VEHICLE_LISTING_') ||
-      code.startsWith('GEWAEHRLEISTUNG_') ||
-      code.startsWith('FISCAL_') ||
-      code.startsWith('SETTLEMENT_') ||
-      detailKeys[code] !== undefined
-
-    codes[code] = {
-      public: publicWire,
-      params: detailKeys[code] ?? [],
-    }
-
-    if (!messagesEn.has(code)) {
-      messagesEn.set(
-        code,
-        harvestedEn.get(code) ?? humanizeCodeEn(code),
-      )
-    }
-    const params = detailKeys[code] ?? []
-    if (params.length > 0) {
-      const preservedEn = existingEnCodes[code]
-      if (typeof preservedEn === 'string' && preservedEn.includes('{{')) {
-        messagesEn.set(code, preservedEn)
-      }
-      const preservedDe = existingDeCodes[code]
-      if (typeof preservedDe === 'string' && preservedDe.includes('{{')) {
-        // applied in de loop below via existingDeCodes
-      }
-    }
+  const messages = { en: new Map(), de: new Map() }
+  for (const code of [...entries.keys()].sort()) {
+    const { en, de, public: isPublic, params = [], nullableParams, structuredParams } = entries.get(code)
+    // JSON.stringify leaves out the optional lists that are undefined.
+    codes[code] = { public: isPublic, params, nullableParams, structuredParams }
+    messages.en.set(code, en)
+    messages.de.set(code, de)
   }
-
-  const messages = {
-    en: new Map(),
-    de: new Map(),
-  }
-  for (const code of Object.keys(codes)) {
-    const scannedEn = messagesEn.get(code) ?? humanizeCodeEn(code)
-    const harvestedEnText = harvestedEn.get(code)
-    const preservedEn = existingEnCodes[code]
-    messages.en.set(
-      code,
-      CANONICAL_EN_MESSAGES[code] ??
-        (typeof preservedEn === 'string' && preservedEn.trim().length > 0
-          ? preservedEn
-          : undefined) ??
-        harvestedEnText ??
-        scannedEn,
-    )
-    const enText = messages.en.get(code) ?? humanizeCodeEn(code)
-    const systemDe = SYSTEM_WIRE_CODES[code]?.de
-    const handDe = handDeCatalog[code] ?? systemDe
-    if (!handDe || typeof handDe !== 'string' || handDe.trim().length === 0) {
-      throw new Error(
-        `Missing hand-written DE translation for ${code} in tools/error-de-hand-catalog.json`,
-      )
-    }
-    if (deTranslationFailsQualityCheck(handDe, enText, code)) {
-      throw new Error(
-        `DE translation for ${code} still looks like English or equals EN`,
-      )
-    }
-    messages.de.set(code, handDe)
-  }
-
   return { codes, messages }
 }
 
-function parseErrorCodeValuesFromImport() {
-  const file = path.join(CORE_API_SRC, 'import/import.constants.ts')
-  const src = fs.readFileSync(file, 'utf8')
-  return extractErrorCodeObjectValues(src)
+function renderRegistry(model) {
+  return `${JSON.stringify({ version: 1, codes: model.codes }, null, 2)}\n`
 }
 
-/**
- * @param {{ codes: Record<string, { public: boolean, params: string[] }>, messages: { en: Map<string,string>, de: Map<string,string> } }} model
- */
-export function writeGeneratedArtifacts(model) {
-  const registryPath = path.join(
-    CORE_API_SRC,
-    'common/errors/public-error-code-registry.generated.json',
-  )
-  fs.writeFileSync(
-    registryPath,
-    `${JSON.stringify({ version: 1, codes: model.codes }, null, 2)}\n`,
-  )
-
-  const codesTsPath = path.join(
-    REPO_ROOT,
-    'apps/core-web/src/api/generated/public-error-codes.ts',
-  )
+function renderWebCodes(model) {
   const publicCodes = Object.entries(model.codes)
     .filter(([, meta]) => meta.public)
     .map(([code]) => code)
     .sort()
   const paramsEntries = Object.entries(model.codes)
     .filter(([, meta]) => meta.params.length > 0)
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => a.localeCompare(b, 'en'))
 
-  const ts = `/* eslint-disable */
+  return `/* eslint-disable */
 // Generated by tools/generate-public-error-registry.mjs — do not edit.
 export const PUBLIC_API_ERROR_CODES = ${JSON.stringify(publicCodes, null, 2)} as const
 export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number]
@@ -552,67 +399,59 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
 ${paramsEntries.map(([code, meta]) => `  ${code}: ${JSON.stringify(meta.params)},`).join('\n')}
 }
 `
-  fs.mkdirSync(path.dirname(codesTsPath), { recursive: true })
-  fs.writeFileSync(codesTsPath, ts)
+}
 
-  for (const lang of ['de', 'en']) {
-    const errorsPath = path.join(LOCALES_ROOT, lang, 'errors.json')
-    const existing = JSON.parse(fs.readFileSync(errorsPath, 'utf8'))
-    const codeMap = {}
-    for (const code of Object.keys(model.codes).sort()) {
-      codeMap[code] = model.messages[lang].get(code)
-    }
-    const next = {
-      ...existing,
-      generic: existing.generic ?? {
-        unexpected:
-          lang === 'de'
-            ? 'Ein unerwarteter Fehler ist aufgetreten.'
-            : 'An unexpected error occurred.',
-      },
-      codes: codeMap,
-    }
-    fs.writeFileSync(errorsPath, `${JSON.stringify(next, null, 2)}\n`)
-  }
-
-  syncClientSafeAllowlist(model)
-
-  return {
-    registryPath,
-    codesTsPath,
-    codeCount: Object.keys(model.codes).length,
-    publicCount: publicCodes.length,
-  }
+/** Only `codes` is generated; the other keys of errors.json stay hand-written. */
+function renderLocale(model, lang, filePath) {
+  const existing = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+  const next = { ...existing, codes: Object.fromEntries(model.messages[lang]) }
+  return `${JSON.stringify(next, null, 2)}\n`
 }
 
 /**
- * Append missing public wire codes to CLIENT_SAFE_HTTP_ERROR_CODES.
- * @param {{ codes: Record<string, { public: boolean }> }} model
+ * @param {ReturnType<typeof buildRegistryModel>} model
+ * @returns {{ path: string, content: string }[]} every generated file with its expected content
  */
-function syncClientSafeAllowlist(model) {
-  let text = fs.readFileSync(CLIENT_SAFE_FILE, 'utf8')
-  if (text.includes('// AUT-585 generated public wire codes')) {
-    return
-  }
-  const existing = parseClientSafeCodes()
-  const missing = Object.entries(model.codes)
-    .filter(([code, meta]) => meta.public && !existing.has(code))
-    .map(([code]) => code)
-    .sort()
+export function renderGeneratedArtifacts(model) {
+  return [
+    { path: REGISTRY_PATH, content: renderRegistry(model) },
+    { path: WEB_CODES_PATH, content: renderWebCodes(model) },
+    ...['de', 'en'].map((lang) => {
+      const filePath = path.join(LOCALES_ROOT, lang, 'errors.json')
+      return { path: filePath, content: renderLocale(model, lang, filePath) }
+    }),
+  ]
+}
 
-  if (missing.length === 0) {
-    return
-  }
+function readNormalized(filePath) {
+  // A Windows checkout may have CRLF line ends.
+  return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8').replaceAll('\r\n', '\n') : undefined
+}
 
-  const insertion = missing.map((c) => `  '${c}',`).join('\n')
-  text = text.replace(
-    /(\n\]\);)/,
-    `\n  // AUT-585 generated public wire codes\n${insertion}$1`,
-  )
-  fs.writeFileSync(CLIENT_SAFE_FILE, text)
+/**
+ * Compares in memory and writes nothing.
+ * @param {{ path: string, content: string }[]} artifacts
+ * @returns {string[]}
+ */
+export function findStaleArtifacts(artifacts) {
+  return artifacts
+    .filter((artifact) => readNormalized(artifact.path) !== artifact.content)
+    .map(
+      (artifact) =>
+        `${repoPath(artifact.path)} is not up to date with ${repoPath(CATALOG_DIR)}/. Run: npm run error-codes:generate`,
+    )
 }
 
 export function runRegistryGeneration() {
   const model = buildRegistryModel()
-  return writeGeneratedArtifacts(model)
+  const artifacts = renderGeneratedArtifacts(model)
+  for (const artifact of artifacts) {
+    fs.writeFileSync(artifact.path, artifact.content)
+  }
+  const metas = Object.values(model.codes)
+  return {
+    files: artifacts.map((artifact) => repoPath(artifact.path)),
+    codeCount: metas.length,
+    publicCount: metas.filter((meta) => meta.public).length,
+  }
 }

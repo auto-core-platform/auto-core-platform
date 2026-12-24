@@ -1,0 +1,166 @@
+{
+  "CREDIT_AMOUNT_INVALID": {
+    "en": "Credit amount must be a positive decimal number with a dot and up to two decimal places.",
+    "de": "Der Gutschriftsbetrag ist ungültig. Bitte einen Betrag größer als null mit Punkt und höchstens zwei Nachkommastellen eingeben.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_DATE_BEFORE_INVOICE": {
+    "en": "The credit date cannot be before the invoice date.",
+    "de": "Das Gutschriftsdatum darf nicht vor dem Rechnungsdatum liegen.",
+    "public": true
+  },
+  "CREDIT_DATE_IN_FUTURE": {
+    "en": "Credit date cannot be in the future.",
+    "de": "Das Gutschriftsdatum darf nicht in der Zukunft liegen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_LIMIT_EXCEEDED": {
+    "en": "The credit exceeds the remaining creditable amount. For invoices with a negative line (e.g. core deposit return), include the negative line.",
+    "de": "Der Gutschriftsbetrag übersteigt den noch gutschreibbaren Betrag. Bei Minuspositionen (z. B. Altteilpfand) die Minusposition mitnehmen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_LINE_KIND_INVALID": {
+    "en": "Send either a quantity or a net amount for a credit line.",
+    "de": "Pro Gutschriftsposition entweder eine Menge oder einen Betrag angeben.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_MARGIN_PURCHASE_PRICE_MISSING": {
+    "en": "A price reduction needs a recorded purchase price.",
+    "de": "Ohne gespeicherten Einkaufspreis ist kein Preisnachlass möglich.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_ALREADY_REVERSED": {
+    "en": "This credit note is already reversed.",
+    "de": "Diese Gutschrift ist bereits storniert.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_NOT_REVERSIBLE": {
+    "en": "Only an issued credit note can be reversed.",
+    "de": "Nur eine abgeschlossene Gutschrift kann storniert werden.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_NUMBER_ALREADY_USED": {
+    "en": "{{takenNumber}} is already used. Free from {{nextFreeNumber}}.",
+    "de": "{{takenNumber}} ist schon vergeben. Frei ab {{nextFreeNumber}}.",
+    "public": true,
+    "params": [
+      "takenNumber",
+      "nextFreeNumber",
+      "legalEntityId"
+    ],
+    "note": "Credit note number series (AUT-2948): the taken number, the next free one and the legal entity whose series is meant."
+  },
+  "CREDIT_NOTE_PREFIX_INVALID": {
+    "en": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",
+    "de": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
+    "public": true,
+    "note": "Credit note number series (AUT-2948)."
+  },
+  "CREDIT_NOTE_PREFIX_IN_USE": {
+    "en": "Another number series already uses this prefix. Choose a different one.",
+    "de": "Dieses Präfix nutzt bereits ein anderer Nummernkreis. Bitte ein anderes wählen.",
+    "public": true,
+    "note": "Credit note number series (AUT-2948)."
+  },
+  "CREDIT_NOTE_REASON_REQUIRED": {
+    "en": "A credit note requires a reason.",
+    "de": "Für die Gutschrift ist ein Grund erforderlich.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REQUEST_NOT_FOUND": {
+    "en": "Credit note request not found.",
+    "de": "Die Gutschriftsanforderung wurde nicht gefunden.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REQUEST_NOT_OPEN": {
+    "en": "This credit note request has already been decided.",
+    "de": "Diese Anforderung wurde bereits bearbeitet. Bitte die Liste neu laden.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+    "en": "Credit notes are only possible for issued invoices.",
+    "de": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": {
+    "en": "Blocked: the workshop order is not completed.",
+    "de": "Gesperrt: Der Auftrag ist nicht abgeschlossen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": {
+    "en": "Blocked: the order has been billed again.",
+    "de": "Gesperrt: Der Auftrag wurde inzwischen neu abgerechnet.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED": {
+    "en": "Money was paid out. Check the amount and confirm again.",
+    "de": "Es wurde Geld ausbezahlt. Bitte Betrag neu prüfen und bestätigen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD": {
+    "en": "Blocked: the vehicle has been sold again.",
+    "de": "Gesperrt: Das Fahrzeug wurde neu verkauft.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED": {
+    "en": "Blocked: the vehicle is back in stock.",
+    "de": "Gesperrt: Das Fahrzeug ist wieder im Bestand.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_NOTE_STALE": {
+    "en": "The credit note was changed in the meantime. Reload it.",
+    "de": "Die Gutschrift wurde zwischenzeitlich geändert. Bitte neu laden.",
+    "public": true
+  },
+  "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": {
+    "en": "Only {{remaining}} left open on this credit note.",
+    "de": "Nur noch {{remaining}} aus dieser Gutschrift offen.",
+    "public": true,
+    "params": [
+      "remaining"
+    ],
+    "note": "AUT-2949: more than the credited quantity still open for the stock return."
+  },
+  "CREDIT_QUANTITY_INVALID": {
+    "en": "Credit quantity must be a decimal number with a dot and up to three decimal places.",
+    "de": "Die Gutschriftsmenge ist ungültig. Bitte eine Zahl mit Punkt und höchstens drei Nachkommastellen eingeben.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CREDIT_QUANTITY_NOT_POSITIVE": {
+    "en": "The credit quantity must be greater than 0.",
+    "de": "Die Gutschriftsmenge muss größer als 0 sein.",
+    "public": true
+  },
+  "LEGACY_DOCUMENT_UNSUPPORTED": {
+    "en": "Legacy document is not supported.",
+    "de": "Dieser Altbeleg wird nicht unterstützt.",
+    "public": true
+  },
+  "NEGATIVE_LINE_CREDIT_UNSUPPORTED": {
+    "en": "A negative line cannot be credited on its own. Select at least one positive line or credit the whole invoice.",
+    "de": "Eine Minusposition lässt sich nicht allein gutschreiben. Wählen Sie mindestens eine positive Position oder nehmen Sie die ganze Rechnung.",
+    "public": true
+  },
+  "UNSUPPORTED_TAX_PROFILE": {
+    "en": "Margin-scheme invoices only support a full credit or a price reduction.",
+    "de": "Differenzbesteuerte Rechnungen erlauben nur die volle Gutschrift oder einen Preisnachlass.",
+    "public": true
+  }
+}

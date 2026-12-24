@@ -1,0 +1,288 @@
+{
+  "CATALOG_ADAPTER_UNKNOWN": {
+    "en": "Unknown adapter. Pick one from the list.",
+    "de": "Unbekannter Adapter. Bitte aus der Liste wählen.",
+    "public": true
+  },
+  "CATALOG_ITEM_NAME_BLANK": {
+    "en": "The name is required.",
+    "de": "Die Bezeichnung ist ein Pflichtfeld.",
+    "public": true,
+    "note": "AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED)."
+  },
+  "CATALOG_ITEM_NAME_TOO_LONG": {
+    "en": "The name is too long (max. 200 characters).",
+    "de": "Die Bezeichnung ist zu lang (max. 200 Zeichen).",
+    "public": true,
+    "note": "AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED)."
+  },
+  "CATALOG_ITEM_SKU_BLANK": {
+    "en": "The part number is required.",
+    "de": "Die Teilenummer ist ein Pflichtfeld.",
+    "public": true,
+    "note": "AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED)."
+  },
+  "CATALOG_ITEM_SKU_TAKEN": {
+    "en": "This part number is already in use.",
+    "de": "Diese Teilenummer ist bereits vergeben.",
+    "public": true,
+    "note": "AUT-1461: part number already used (case-insensitive, per tenant)."
+  },
+  "CATALOG_ITEM_SKU_TOO_LONG": {
+    "en": "The part number is too long (max. 64 characters).",
+    "de": "Die Teilenummer ist zu lang (max. 64 Zeichen).",
+    "public": true,
+    "note": "AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED)."
+  },
+  "CATALOG_ITEM_UNIT_LOCKED": {
+    "en": "Unit locked: stock or movements exist.",
+    "de": "Einheit gesperrt: Bestand oder Buchungen vorhanden.",
+    "public": true,
+    "note": "AUT-2554: unit is locked after the first booking. The item edit dialog shows the reason under the unit field."
+  },
+  "CATALOG_ITEM_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "note": "AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED)."
+  },
+  "DEFAULT_LOCATION_HOLDS_STOCK": {
+    "en": "The default bin still holds stock of this item.",
+    "de": "Der Standardplatz enthält noch Bestand dieses Artikels.",
+    "public": true
+  },
+  "GUARDED_REQUEST_INVALID": {
+    "en": "Guarded request invalid.",
+    "de": "Die geschützte Preisänderung ist ungültig.",
+    "public": true,
+    "note": "ADR-0037 guarded parts price (AUT-929)."
+  },
+  "INVENTORY_ITEM_SKU_EXISTS": {
+    "en": "{{sku}} already exists.",
+    "de": "{{sku}} existiert bereits.",
+    "public": true,
+    "params": [
+      "sku",
+      "itemId"
+    ],
+    "nullableParams": [
+      "itemId"
+    ],
+    "note": "Names the SKU and the item that already holds it, so the client can link to it."
+  },
+  "INVENTORY_MUTATION_FORBIDDEN": {
+    "en": "You do not have permission for this.",
+    "de": "Dafür fehlt Ihnen die Berechtigung.",
+    "public": true,
+    "note": "AUT-1474: role may not receive, adjust or edit items."
+  },
+  "INVENTORY_REVISION_CONFLICT": {
+    "en": "Inventory revision conflict.",
+    "de": "Der Teilstand hat sich geändert. Bitte Vorschau aktualisieren.",
+    "public": true,
+    "note": "ADR-0037 guarded parts price (AUT-929)."
+  },
+  "INVENTORY_UNIT_INVALID": {
+    "en": "Choose a valid unit: pcs, l, m, kg or set.",
+    "de": "Bitte eine gültige Einheit wählen: Stk., l, m, kg oder Satz.",
+    "public": true,
+    "note": "AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast."
+  },
+  "LOCATION_CODE_EXISTS": {
+    "en": "A storage location with this code already exists.",
+    "de": "Ein Lagerort mit diesem Code existiert bereits.",
+    "public": true,
+    "note": "Bay name / location code duplicates (AUT-2152)."
+  },
+  "LOCATION_CODE_INVALID_CHARS": {
+    "en": "Only A–Z, 0–9 and “-”.",
+    "de": "Nur A–Z, 0–9 und „-“.",
+    "public": true,
+    "note": "AUT-2565: location code outside A-Z, 0-9 and \"-\"."
+  },
+  "LOCATION_FIELD_BLANK": {
+    "en": "The field must not be blank.",
+    "de": "Das Feld darf nicht leer sein.",
+    "public": true,
+    "note": "AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED)."
+  },
+  "LOCATION_FIELD_TOO_LONG": {
+    "en": "The value is too long.",
+    "de": "Der Wert ist zu lang.",
+    "public": true,
+    "note": "AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED)."
+  },
+  "LOCATION_HAS_CHILDREN": {
+    "en": "Location still has sub-locations. Delete or move them first.",
+    "de": "Lagerort hat noch Unterorte. Erst diese löschen oder verschieben.",
+    "public": true,
+    "note": "Storage-location rejections: the locations settings tab shows the reason and the way out."
+  },
+  "LOCATION_HAS_STOCK": {
+    "en": "Location still holds stock ({{stockCount}} lines). Move it first.",
+    "de": "Lagerort hat noch Bestand ({{stockCount}} Positionen). Erst umlagern.",
+    "public": true,
+    "params": [
+      "stockCount"
+    ],
+    "note": "Storage-location rejections: the locations settings tab shows the reason and the way out. Names the number of stock lines so the copy can say what blocks the action."
+  },
+  "LOCATION_INACTIVE": {
+    "en": "Location is inactive or deleted. Booking in is not possible.",
+    "de": "Lagerort ist deaktiviert oder gelöscht. Einbuchen nicht möglich.",
+    "public": true,
+    "note": "Storage-location rejections: the locations settings tab shows the reason and the way out."
+  },
+  "LOCATION_PARENT_TYPE_INVALID": {
+    "en": "This type is not allowed under the chosen location.",
+    "de": "Dieser Typ ist unter dem gewählten Ort nicht erlaubt.",
+    "public": true,
+    "note": "Storage-location rejections: the locations settings tab shows the reason and the way out."
+  },
+  "LOCATION_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED)."
+  },
+  "MARGIN_RULE_MARKUP_REQUIRED": {
+    "en": "Enter a markup, or prefer the supplier RRP.",
+    "de": "Bitte einen Aufschlag angeben oder UVP bevorzugen.",
+    "public": true
+  },
+  "MARGIN_RULE_PRIORITY_DUPLICATE": {
+    "en": "This priority is already taken. Choose a free priority.",
+    "de": "Diese Priorität ist schon vergeben. Bitte eine freie Priorität wählen.",
+    "public": true
+  },
+  "OPERATION_FENCED": {
+    "en": "Operation fenced.",
+    "de": "Der Vorgang wurde als nicht angewendet markiert.",
+    "public": true
+  },
+  "OPERATION_UNRESOLVED": {
+    "en": "Operation unresolved.",
+    "de": "Der Vorgang ist noch nicht abgeschlossen.",
+    "public": true
+  },
+  "OUTCOME_UNAVAILABLE": {
+    "en": "Outcome unavailable.",
+    "de": "Das Ergebnis der Preisänderung ist nicht mehr verfügbar.",
+    "public": true
+  },
+  "PRICE_OUT_OF_RANGE": {
+    "en": "Price too high (max. 9,999,999.99).",
+    "de": "Preis zu hoch (max. 9.999.999,99).",
+    "public": true,
+    "note": "AUT-2495 R8: inventory price decimals/range."
+  },
+  "PRICE_TOO_PRECISE": {
+    "en": "Enter a price with at most 2 decimal places.",
+    "de": "Preis mit höchstens 2 Nachkommastellen angeben.",
+    "public": true,
+    "note": "AUT-2495 R8: inventory price decimals/range."
+  },
+  "STOCK_ADJUST_BELOW_RESERVED": {
+    "en": "{{reserved}} pcs at {{locationName}} are reserved ({{orderNumbers}}). Release the reservation first.",
+    "de": "{{reserved}} Stk. am Platz {{locationName}} sind reserviert ({{orderNumbers}}). Bitte zuerst die Reservierung lösen.",
+    "public": true,
+    "params": [
+      "locationName",
+      "reserved",
+      "orderNumbers",
+      "orderIds"
+    ],
+    "note": "AUT-3123: a correction below the reserved quantity names the orders that hold it. Names the bin, its reserved quantity and the holding orders (comma-joined numbers and ids)."
+  },
+  "STOCK_ADJUST_BOTH_GIVEN": {
+    "en": "Send either quantity or counted quantity, not both.",
+    "de": "Bitte entweder Menge oder gezählte Menge angeben, nicht beides.",
+    "public": true,
+    "note": "AUT-2291: exactly one of quantity / countedQuantity. The correction dialog shows both at the quantity field."
+  },
+  "STOCK_ADJUST_COUNT_CONFLICT": {
+    "en": "Stock at {{locationName}} now {{available}} pcs. Count again.",
+    "de": "Bestand an {{locationName}} jetzt {{available}} Stk. – neu zählen.",
+    "public": true,
+    "params": [
+      "locationName",
+      "available"
+    ],
+    "note": "Count-mode correction: names the bin and its current on-hand quantity."
+  },
+  "STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED": {
+    "en": "Send the expected stock with the counted quantity.",
+    "de": "Bitte den erwarteten Bestand angeben.",
+    "public": true,
+    "note": "AUT-2291: exactly one of quantity / countedQuantity. The correction dialog shows both at the quantity field."
+  },
+  "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
+    "en": "Only {{available}} pcs at {{locationName}}.",
+    "de": "Am Platz {{locationName}} liegen nur {{available}} Stk.",
+    "public": true,
+    "params": [
+      "locationName",
+      "available"
+    ],
+    "note": "AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field. Names the bin and its on-hand quantity so the client can say how much is left."
+  },
+  "STOCK_ADJUST_QUANTITY_REQUIRED": {
+    "en": "Send quantity or counted quantity.",
+    "de": "Bitte Menge oder gezählte Menge angeben.",
+    "public": true,
+    "note": "AUT-2291: exactly one of quantity / countedQuantity. The correction dialog shows both at the quantity field."
+  },
+  "STOCK_ADJUST_ZERO_QUANTITY": {
+    "en": "The correction quantity must not be zero.",
+    "de": "Die Korrekturmenge darf nicht null sein.",
+    "public": true
+  },
+  "STOCK_LOCATION_NOT_STOCKABLE": {
+    "en": "Stock can only be booked to a storage bin.",
+    "de": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
+    "public": true
+  },
+  "STOCK_MOVE_CROSS_SITE": {
+    "en": "Both bins must belong to the same site.",
+    "de": "Beide Lagerplätze müssen zum selben Standort gehören.",
+    "public": true,
+    "note": "AS-1e stock moves (AUT-1187). The move dialog shows the message inline."
+  },
+  "STOCK_MOVE_INSUFFICIENT_AVAILABLE": {
+    "en": "Move quantity exceeds the free stock of the source bin.",
+    "de": "Die Menge übersteigt den freien Bestand am Quellplatz.",
+    "public": true,
+    "note": "AS-1e stock moves (AUT-1187). The move dialog shows the message inline."
+  },
+  "STOCK_MOVE_INVALID": {
+    "en": "Move quantity must be greater than zero.",
+    "de": "Diese Umlagerung ist nicht möglich.",
+    "public": true,
+    "note": "AS-1e stock moves (AUT-1187). The move dialog shows the message inline."
+  },
+  "STOCK_QUANTITY_LIMIT_EXCEEDED": {
+    "en": "Stock at the bin would exceed the maximum.",
+    "de": "Der Bestand am Lagerplatz würde die Höchstmenge überschreiten.",
+    "public": true,
+    "params": [
+      "max"
+    ]
+  },
+  "STOCK_QUANTITY_NOT_WHOLE": {
+    "en": "This item is counted in pieces; enter a whole number.",
+    "de": "Nur ganze Stückzahlen möglich.",
+    "public": true,
+    "note": "AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field."
+  },
+  "STOCK_QUANTITY_TOO_LARGE": {
+    "en": "Quantity too large (max. {{max}} per booking).",
+    "de": "Die Menge ist zu groß (max. {{max}} pro Buchung).",
+    "public": true,
+    "params": [
+      "max"
+    ]
+  }
+}

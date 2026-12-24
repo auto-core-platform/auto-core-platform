@@ -1,0 +1,158 @@
+{
+  "API_KEYS_NOT_CONFIGURED": {
+    "en": "API keys are not configured for this environment.",
+    "de": "API-Schlüssel sind für diese Umgebung nicht konfiguriert.",
+    "public": true
+  },
+  "API_KEY_EXPIRY_INVALID": {
+    "en": "The expiry must be in the future.",
+    "de": "Das Ablaufdatum muss in der Zukunft liegen.",
+    "public": true
+  },
+  "API_KEY_EXPIRY_TOO_LONG": {
+    "en": "The expiry exceeds the maximum key lifetime.",
+    "de": "Das Ablaufdatum liegt über der maximalen Laufzeit.",
+    "public": true
+  },
+  "API_KEY_NOT_RENEWABLE": {
+    "en": "Only active API keys can be renewed.",
+    "de": "Nur aktive API-Schlüssel können erneuert werden.",
+    "public": true
+  },
+  "API_KEY_SCOPE_EXCEEDS_CREATOR": {
+    "en": "You can only grant rights you hold yourself at every active site.",
+    "de": "Sie können nur Rechte vergeben, die Sie selbst an allen aktiven Standorten haben.",
+    "public": true
+  },
+  "PUBLIC_API_APPOINTMENT_INVALID": {
+    "en": "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
+    "de": "Der Terminwunsch ist ungültig (Zeitraster, Öffnungszeiten, Vorlauf oder Terminart).",
+    "public": true,
+    "note": "AUT-1152 public appointment API (ADR-0042 section 11)."
+  },
+  "PUBLIC_API_KEY_REQUIRED": {
+    "en": "The public API accepts tenant API keys only, not user sessions.",
+    "de": "Die öffentliche API akzeptiert nur Mandanten-API-Schlüssel, keine Benutzersitzungen.",
+    "public": true
+  },
+  "PUBLIC_API_SITE_INVALID": {
+    "en": "The site is missing or not active.",
+    "de": "Der Standort fehlt oder ist nicht aktiv.",
+    "public": true,
+    "note": "AUT-1152 public appointment API (ADR-0042 section 11)."
+  },
+  "PUBLIC_API_SLOT_UNAVAILABLE": {
+    "en": "No bay is free for the requested time.",
+    "de": "Für diesen Zeitraum ist kein Platz frei.",
+    "public": true,
+    "note": "AUT-1152 public appointment API (ADR-0042 section 11)."
+  },
+  "PUBLIC_API_WRITE_DISABLED": {
+    "en": "Public API write access is not enabled for this tenant.",
+    "de": "Schreibzugriff über die öffentliche API ist für diesen Mandanten nicht aktiviert.",
+    "public": true
+  },
+  "SCANNER_ALREADY_EXISTS": {
+    "en": "This scanner entry already exists.",
+    "de": "Dieser Scanner-Eintrag existiert bereits.",
+    "public": true,
+    "note": "Scanner integration admin (AUT-1188)."
+  },
+  "SCANNER_ENTRY_IN_USE": {
+    "en": "Already used: block it instead of removing it.",
+    "de": "Bereits benutzt: bitte sperren statt entfernen.",
+    "public": true,
+    "note": "Scanner integration admin (AUT-1188)."
+  },
+  "SCANNER_INSTALLATION_BLOCKED": {
+    "en": "This scanner installation is blocked.",
+    "de": "Diese Scanner-Installation ist gesperrt.",
+    "public": true,
+    "note": "Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes."
+  },
+  "SCANNER_INSTALLATION_UNKNOWN": {
+    "en": "Scanner installation unknown.",
+    "de": "Diese Scanner-Installation ist nicht eingerichtet.",
+    "public": true,
+    "note": "Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes."
+  },
+  "SCANNER_INTEGRATION_REVOKED": {
+    "en": "The scanner integration is revoked.",
+    "de": "Diese Scanner-Integration ist widerrufen.",
+    "public": true,
+    "note": "Scanner integration admin (AUT-1188)."
+  },
+  "SCANNER_MAPPING_LOCATION_INVALID": {
+    "en": "The warehouse root or receiving bin does not belong to the selected site.",
+    "de": "Lagerort oder Wareneingangsplatz gehört nicht zum gewählten Standort.",
+    "public": true,
+    "note": "Scanner integration admin (AUT-1188)."
+  },
+  "SCANNER_MODULE_DISABLED": {
+    "en": "Scanner module disabled.",
+    "de": "Dieses Scanner-Modul ist für die Integration nicht aktiviert.",
+    "public": true,
+    "note": "Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes."
+  },
+  "SCANNER_PERMISSION_DENIED": {
+    "en": "Scanner permission denied.",
+    "de": "Dem zugeordneten Benutzer fehlt die Berechtigung für diese Scanner-Aktion.",
+    "public": true,
+    "note": "Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes."
+  },
+  "SCANNER_SITE_NOT_ALLOWED": {
+    "en": "The linked user has no access to the site of this storage location.",
+    "de": "Der zugeordnete Benutzer hat keinen Zugriff auf den Standort dieses Lagerorts.",
+    "public": true,
+    "note": "Scanner integration admin (AUT-1188)."
+  },
+  "SCANNER_STORAGE_UNKNOWN": {
+    "en": "Storage location is not mapped to this scanner.",
+    "de": "Der Lagerort ist dem Scanner nicht zugeordnet.",
+    "public": true,
+    "note": "Scanner integration admin (AUT-1188)."
+  },
+  "SCANNER_USER_BLOCKED": {
+    "en": "This scanner user is blocked.",
+    "de": "Dieser Scanner-Benutzer ist gesperrt.",
+    "public": true,
+    "note": "Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes."
+  },
+  "SCANNER_USER_INVALID": {
+    "en": "The user is not an active member of this tenant.",
+    "de": "Dieser Benutzer ist kein aktives Mitglied des Mandanten.",
+    "public": true,
+    "note": "Scanner integration admin (AUT-1188)."
+  },
+  "SCANNER_USER_NOT_LINKED": {
+    "en": "Scanner user not linked.",
+    "de": "Dieser Scanner-Benutzer ist keinem aktiven Benutzer zugeordnet.",
+    "public": true,
+    "note": "Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes."
+  },
+  "WEBHOOKS_NOT_CONFIGURED": {
+    "en": "Webhooks are not configured for this environment.",
+    "de": "Webhooks sind für diese Umgebung nicht eingerichtet.",
+    "public": true
+  },
+  "WEBHOOK_ENDPOINT_REVOKED": {
+    "en": "This webhook endpoint has been revoked.",
+    "de": "Dieser Webhook-Endpunkt wurde widerrufen.",
+    "public": true
+  },
+  "WEBHOOK_EVENT_TYPE_UNKNOWN": {
+    "en": "One or more event types are unknown.",
+    "de": "Mindestens ein Ereignistyp ist unbekannt.",
+    "public": true
+  },
+  "WEBHOOK_SECRET_LIMIT_REACHED": {
+    "en": "The old secret is still valid. Confirm that it may stop working now.",
+    "de": "Das alte Secret gilt noch. Bitte bestätigen, dass es jetzt ungültig werden soll.",
+    "public": true
+  },
+  "WEBHOOK_URL_NOT_ALLOWED": {
+    "en": "The webhook URL must be a public HTTPS address.",
+    "de": "Die Webhook-URL muss eine öffentliche HTTPS-Adresse sein.",
+    "public": true
+  }
+}
