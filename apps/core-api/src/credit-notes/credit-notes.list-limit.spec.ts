@@ -17,6 +17,7 @@ function build() {
     tenantContext as never,
     siteContext as never,
     {} as never,
+    {} as never,
   );
   jest.spyOn(service, 'serializeListRows').mockResolvedValue([] as never);
   return { service, findMany };

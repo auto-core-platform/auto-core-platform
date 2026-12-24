@@ -11,6 +11,7 @@ import { ClientValidationError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import { storedSaleSerialized, type VehicleSaleDraftFacts } from './vehicle-sale-draft'
+import { scheduleWhenDatesValid } from '@/components/ui/date-guard'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -61,6 +62,34 @@ async function saveSaleFacts(
   return null
 }
 
+/** Remembers the last refused save with its reason, and how many saves are queued or running. */
+function useSaveOutcome() {
+  const { t } = useTranslation('vehicleStock')
+  const lastFailedSerialized = useRef<string | null>(null)
+  const inFlight = useRef(0)
+  const [failure, setFailure] = useState<{ serialized: string; reason: string } | null>(null)
+
+  const markSucceeded = useCallback(() => {
+    lastFailedSerialized.current = null
+  }, [])
+  const markFailed = useCallback(
+    (serialized: string, error: unknown) => {
+      lastFailedSerialized.current = serialized
+      setFailure({ serialized, reason: getErrorMessage(error, t('sale.saveFailed')) })
+    },
+    [t],
+  )
+  const track = useCallback((save: Promise<void>) => {
+    inFlight.current += 1
+    const settled = () => {
+      inFlight.current -= 1
+    }
+    void save.then(settled, settled)
+  }, [])
+
+  return { lastFailedSerialized, inFlight, failure, markSucceeded, markFailed, track }
+}
+
 /** Saves run one after another, so an older save never overwrites a newer one. Tracks the saved sale and its status. */
 function useVehicleSaleSaves(
   routeSaleId: string,
@@ -77,12 +106,20 @@ function useVehicleSaleSaves(
   const lastSavedSerialized = useRef<string | null>(null)
   const hydratedSaleId = useRef<string | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
+  const { lastFailedSerialized, inFlight, failure, markSucceeded, markFailed, track } = useSaveOutcome()
+  /** After a failed save the server may hold that one: its answer can be lost. Then even the last saved values are sent again. */
+  const isStored = useCallback(
+    (serialized: string) => serialized === lastSavedSerialized.current && lastFailedSerialized.current === null,
+    [lastFailedSerialized],
+  )
 
   const persistSaleFacts = useCallback(async (
     saleFacts: VehicleSaleDraftFacts,
     serialized: string,
   ) => {
     const saveOperation = saveQueue.current.catch(() => undefined).then(async () => {
+      // The save before this one may have stored the same values: the timer starts again when the page re-renders meanwhile.
+      if (isStored(serialized)) return
       setSaveStatus('saving')
       try {
         const createdId = await saveSaleFacts(saleIdRef.current, saleFacts, createSale, updateSale)
@@ -95,17 +132,20 @@ function useVehicleSaleSaves(
           navigate(`/vehicle-stock/sales/${createdId}`, { replace: true })
         }
         lastSavedSerialized.current = serialized
+        markSucceeded()
         setSaveStatus('saved')
         setShorteningSaveError(null)
       } catch (error) {
+        markFailed(serialized, error)
         setSaveStatus('error')
         setShorteningSaveError(shorteningSaveErrorMessage(error))
         throw error
       }
     })
     saveQueue.current = saveOperation
+    track(saveOperation)
     return saveOperation
-  }, [createSale, updateSale, navigate, onCreated])
+  }, [createSale, updateSale, navigate, onCreated, isStored, markSucceeded, markFailed, track])
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return
@@ -122,6 +162,11 @@ function useVehicleSaleSaves(
     shorteningSaveError,
     setShorteningSaveError,
     lastSavedSerialized,
+    lastFailedSerialized,
+    isStored,
+    inFlight,
+    saveQueue,
+    failure,
     persistSaleFacts,
   }
 }
@@ -144,17 +189,30 @@ export function useVehicleSaleAutosave({
   onCreated: (saleId: string) => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const { lastSavedSerialized, persistSaleFacts, ...saves } = useVehicleSaleSaves(routeSaleId, existing, onCreated)
+  const {
+    lastSavedSerialized,
+    lastFailedSerialized,
+    isStored,
+    inFlight,
+    saveQueue,
+    failure,
+    persistSaleFacts,
+    ...saves
+  } = useVehicleSaleSaves(routeSaleId, existing, onCreated)
   const { saleId } = saves
+  const latest = useRef({ facts, enabled })
+  useEffect(() => {
+    latest.current = { facts, enabled }
+  })
   const saveTimer = useRef<number | null>(null)
   const pendingSave = useRef<Promise<void> | null>(null)
 
   useEffect(() => {
     if (!enabled) return
     const serialized = JSON.stringify(facts)
-    if (serialized === lastSavedSerialized.current) return
-    const handle = window.setTimeout(() => {
-      saveTimer.current = null
+    if (isStored(serialized)) return
+    let handle: number | null = null
+    const cancel = scheduleWhenDatesValid(() => {
       const saveRequest = persistSaleFacts(facts, serialized)
       pendingSave.current = saveRequest
       void saveRequest
@@ -162,13 +220,15 @@ export function useVehicleSaleAutosave({
         .finally(() => {
           if (pendingSave.current === saveRequest) pendingSave.current = null
         })
-    }, AUTO_SAVE_DEBOUNCE_MS)
-    saveTimer.current = handle
+    }, AUTO_SAVE_DEBOUNCE_MS, (next) => {
+      handle = next
+      saveTimer.current = next
+    })
     return () => {
-      window.clearTimeout(handle)
+      cancel()
       if (saveTimer.current === handle) saveTimer.current = null
     }
-  }, [enabled, facts, saleId, lastSavedSerialized, persistSaleFacts])
+  }, [enabled, facts, saleId, isStored, persistSaleFacts, t])
 
   /** Cancels a save still inside the debounce window and waits for the one already running. */
   const settlePendingSave = async () => {
@@ -183,10 +243,43 @@ export function useVehicleSaleAutosave({
     // An unclear price would be sent as null and keep the older stored one, e.g. on the invoice.
     if (Number.isNaN(facts.sale_price)) throw new ClientValidationError(t('sale.priceUnclear'))
     const serialized = JSON.stringify(facts)
-    if (serialized !== lastSavedSerialized.current) {
+    if (!isStored(serialized)) {
       await persistSaleFacts(facts, serialized)
     }
   }
 
-  return { ...saves, settlePendingSave, saveIfChanged }
+  /** The shown facts when they differ from the stored ones, else null. */
+  const unsaved = () => {
+    const serialized = JSON.stringify(latest.current.facts)
+    return isStored(serialized) ? null : serialized
+  }
+  const savable = () => (latest.current.enabled ? unsaved() : null)
+
+  /** Stores the shown facts at once, before the page is left; resolves `false` when the save is refused. */
+  const flush = async () => {
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    await saveQueue.current.catch(() => undefined)
+    const serialized = savable()
+    if (serialized === null) return true
+    return persistSaleFacts(latest.current.facts, serialized).then(
+      () => true,
+      () => false,
+    )
+  }
+
+  return {
+    ...saves,
+    settlePendingSave,
+    saveIfChanged,
+    flush,
+    hasPendingSave: () => inFlight.current > 0 || ![null, lastFailedSerialized.current].includes(savable()),
+    saveFailed: () => savable() !== null && savable() === lastFailedSerialized.current,
+    /** An edit of a stored sale that cannot be saved, e.g. the price was emptied. */
+    hasUnsavableEdit: () =>
+      !latest.current.enabled && lastSavedSerialized.current !== null && unsaved() !== null,
+    failureReason: failure && failure.serialized === JSON.stringify(facts) ? failure.reason : null,
+  }
 }

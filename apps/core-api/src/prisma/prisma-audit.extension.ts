@@ -161,6 +161,7 @@ export const AUDITED_MODELS = new Set([
   'VehicleMakeAlias',
   'EmployeeLeaveBalance',
   'EmployeeWorkSchedule',
+  'EmployeeProductivity',
   'LeaveRequest',
   'PartsReservation',
   'PartsRequisition',
@@ -671,15 +672,16 @@ async function fetchBeforeRows(
   return [];
 }
 
-function extractAffectedIds(beforeRows: unknown[]): string[] {
+/** Raw id values for `where`: Int-keyed models such as RevenueGroup reject a string. */
+function extractAffectedIds(beforeRows: unknown[]): unknown[] {
   return beforeRows
-    .map((r) => extractEntityId(r))
-    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    .filter((row) => extractEntityId(row))
+    .map((row) => asRecord(row)?.id);
 }
 
 async function fetchAfterRowsMap(
   modelDelegate: PrismaModelDelegate,
-  affectedIds: string[],
+  affectedIds: unknown[],
 ): Promise<Map<string, unknown>> {
   const afterMap = new Map<string, unknown>();
   if (

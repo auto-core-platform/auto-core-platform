@@ -7,7 +7,11 @@ import {
   MigrationRunStatus,
   type Prisma,
 } from '@prisma/client';
+import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
+import type { ImportAuditWriter } from './import-audit.writer.js';
+import type { RowByRowApplyRunner } from './import-row-apply.runner.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
   ImportApplyInput,
@@ -33,6 +37,18 @@ import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 /** Legacy open items (canonical open_items.csv): a read-only snapshot per run, never invoices or payments. */
 export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
   readonly entityType = ImportEntityType.LEGACY_OPEN_ITEM;
+
+  constructor(
+    prisma: PrismaService,
+    audit: ImportAuditWriter,
+    rowRunner: RowByRowApplyRunner,
+    private readonly realtime: Pick<
+      DashboardRealtimeService,
+      'emitEntityUpdated'
+    >,
+  ) {
+    super(prisma, audit, rowRunner);
+  }
 
   planDryRun(
     input: ImportDryRunInput,
@@ -183,9 +199,18 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
       });
       // A snapshot with a blocked row is incomplete and never replaces the current one.
       if (failed === 0) {
-        await this.prisma.$transaction((tx) =>
+        const published = await this.prisma.$transaction((tx) =>
           publishOpenItemSnapshot(tx, input.tenantId, runId),
         );
+        // After the commit: one event per published snapshot, so open lists reload (AUT-2985).
+        if (published) {
+          this.realtime.emitEntityUpdated(input.tenantId, {
+            type: 'LEGACY_OPEN_ITEM_SNAPSHOT',
+            action: 'UPDATED',
+            entityId: runId,
+            ...(published.asOf ? { asOf: published.asOf } : {}),
+          });
+        }
       }
     }
     return result;

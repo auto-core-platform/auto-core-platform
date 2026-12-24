@@ -47,6 +47,8 @@ const EXPECTED_TECH_VISIBLE: Record<DashboardEntityType, boolean> = {
   CUSTOMER_NOTE: false,
   SIGNATURE_REQUEST: false,
   ESTIMATE: false,
+  WORKSHOP_CAPACITY: false,
+  LEGACY_OPEN_ITEM_SNAPSHOT: false,
 };
 
 const HR_TYPES: DashboardEntityType[] = [

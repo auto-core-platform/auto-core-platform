@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { type LeavePreview, useLeavePreview } from '@/api/hr'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format/display'
 import { FALLBACK_AVG_WORKDAY_MINUTES, approxLeaveDays } from '@/lib/hr-leave-minutes'
 import { type LeaveDayPart, dayPartPayload, effectiveDayPart } from './leave-day-part'
@@ -62,6 +63,19 @@ export function LeaveBookingPreview({ state }: { state: LeaveBookingPreviewState
   return state.preview ? <PreviewSummary preview={state.preview} halfDay={state.halfDay} avg={state.averageWorkdayMinutes} /> : null
 }
 
+/** First six months: booking beyond the leave earned so far is allowed, only said (AUT-4241). */
+function AccruedHint({ parts, avg }: { parts: LeavePreview['parts']; avg: number }) {
+  const { t } = useTranslation('hr')
+  const accrued = parts.find((part) => part.accruedMinutes != null)?.accruedMinutes
+  if (accrued == null) return null
+  return (
+    <div className='flex items-center gap-2 text-sm font-medium' data-testid='leave-preview-accrued'>
+      <span>{t('leave.preview.accrued', { days: dayLabel(accrued, avg) })}</span>
+      <InfoHint label={t('leave.preview.accruedHintLabel')}>{t('leave.preview.accruedHint')}</InfoHint>
+    </div>
+  )
+}
+
 function PreviewSummary({ preview, halfDay, avg }: { preview: LeavePreview; halfDay: boolean; avg: number }) {
   const { t } = useTranslation('hr')
   if (preview.workdays === 0) {
@@ -103,8 +117,11 @@ function PreviewSummary({ preview, halfDay, avg }: { preview: LeavePreview; half
     )
   }
   return (
-    <p className='text-sm' data-testid='leave-preview'>
-      {summary}
-    </p>
+    <div className='space-y-1'>
+      <p className='text-sm' data-testid='leave-preview'>
+        {summary}
+      </p>
+      <AccruedHint parts={preview.parts} avg={avg} />
+    </div>
   )
 }

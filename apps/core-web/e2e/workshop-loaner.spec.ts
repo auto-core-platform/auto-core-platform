@@ -96,6 +96,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   async function setupLoanerRoutes(page: Page, notPickedUp: unknown[] = []) {
     await mockScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/damages'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ atHandover: [], newAtReturn: [] }) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
@@ -320,6 +323,26 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect.poll(() => returnBody?.feeCents).toBe(125000)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-3979: "125.000" at the return is shown grouped and sent as 125000 (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 0)
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    const odometer = page.getByLabel('Kilometerstand')
+    await odometer.fill('125.000')
+    await odometer.blur()
+    await expect(odometer).toHaveValue('125.000')
+    await expect(page.getByTestId('loaner-return-diff')).toContainText('110.000 km')
+    await odometer.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-km-grouped-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.odometerIn).toBe(125000)
     expect(problems).toEqual([])
   })
 
@@ -1771,7 +1794,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
       await page.getByRole('button', { name: 'Übergabe' }).click()
       const odometer = page.getByLabel('Kilometerstand')
-      await expect(odometer).toHaveValue('18712')
+      await expect(odometer).toHaveValue('18.712')
       await expect(page.getByTestId('handover-odometer-last')).toContainText('Zuletzt 18.712 km am')
       await testInfo.attach(`loaner-handover-last-odometer-prefilled-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -1817,6 +1840,43 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-3979: "125 000" at the first hand-over is saved as 125000, "125,5" and letters get a field hint (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    let handOverBody: Record<string, unknown> | undefined
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+      handOverBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], status: 'HANDED_OVER' }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    const odometer = page.getByLabel('Kilometerstand')
+    await expect(odometer).toHaveValue('')
+    await expect(odometer).toHaveAttribute('inputmode', 'numeric')
+    await page.getByRole('radio', { name: '¾' }).click()
+    await page.getByLabel('Führerschein geprüft').check()
+
+    const error = page.locator('#handover-odometer-error')
+    for (const [raw, shot] of [['125,5', 'decimal'], ['abc', 'letters']]) {
+      await odometer.fill(raw)
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect(error).toHaveText('Kilometerstand ungültig')
+      await error.scrollIntoViewIfNeeded()
+      await testInfo.attach(`loaner-handover-km-${shot}-hint-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    }
+    expect(handOverBody).toBeUndefined()
+
+    await odometer.fill('125 000')
+    await odometer.blur()
+    await expect(odometer).toHaveValue('125.000')
+    await odometer.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-handover-km-grouped-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect.poll(() => handOverBody?.odometerOut).toBe(125000)
     expect(problems).toEqual([])
   })
 
@@ -3393,7 +3453,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(alert).toBeVisible()
     await expect(page.getByLabel('Betrag (€)')).toHaveValue('999999999')
     await expect(page.getByLabel('Betrag (€)')).toHaveAttribute('aria-invalid', 'true')
-    await expect(page.getByLabel('Kilometerstand')).toHaveValue('15100')
+    await expect(page.getByLabel('Kilometerstand')).toHaveValue('15.100')
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     await alert.scrollIntoViewIfNeeded()
     await testInfo.attach('aut2513-return-fee-too-large-de-375', {

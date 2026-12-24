@@ -1,11 +1,24 @@
 import { useTranslation } from 'react-i18next'
 
-import { type PlatformTenantMember, usePlatformTenantMembers } from '@/api/platform-tenants'
+import {
+  type PlatformTenant,
+  type PlatformTenantInvite,
+  type PlatformTenantMember,
+  usePlatformTenantMembers,
+} from '@/api/platform-tenants'
+import { PlatformResendInviteButton } from '@/components/platform/PlatformResendInviteButton'
 import { Badge } from '@/components/ui/badge'
 import { formatTenantMemberRole } from '@/lib/i18n/enum-labels'
 
-function MemberRow({ member }: { member: PlatformTenantMember }) {
+type MemberRowProps = {
+  member: PlatformTenantMember
+  tenant: PlatformTenant
+  onInviteResult: (invite: PlatformTenantInvite | null) => void
+}
+
+function MemberRow({ member, tenant, onInviteResult }: MemberRowProps) {
   const { t } = useTranslation('platform')
+  const invitePending = member.isActive && member.invitationStatus === 'INVITED'
   return (
     <li
       className='flex min-h-11 flex-wrap items-center justify-between gap-2 py-2'
@@ -15,19 +28,26 @@ function MemberRow({ member }: { member: PlatformTenantMember }) {
         <p className='truncate text-sm font-medium'>{member.email}</p>
         {member.displayName ? <p className='truncate text-xs text-muted-foreground'>{member.displayName}</p> : null}
       </div>
-      <div className='flex items-center gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>
+        {invitePending ? <Badge variant='outline'>{t('tenants.members.invited')}</Badge> : null}
         <Badge variant='secondary'>{formatTenantMemberRole(member.role)}</Badge>
         <Badge variant={member.isActive ? 'outline' : 'destructive'}>
           {member.isActive ? t('tenants.members.active') : t('tenants.members.inactive')}
         </Badge>
+        {invitePending && tenant.isActive ? (
+          <PlatformResendInviteButton tenantId={tenant.id} memberId={member.id} onResult={onInviteResult} />
+        ) : null}
       </div>
     </li>
   )
 }
 
-export function PlatformTenantMembersSection({ tenantId }: { tenantId: string }) {
+export function PlatformTenantMembersSection({
+  tenant,
+  onInviteResult,
+}: Omit<MemberRowProps, 'member'>) {
   const { t } = useTranslation('platform')
-  const { data, isLoading, isError } = usePlatformTenantMembers(tenantId)
+  const { data, isLoading, isError } = usePlatformTenantMembers(tenant.id)
 
   return (
     <section className='mt-6 space-y-2 border-t border-border pt-6' data-testid='platform-tenant-members'>
@@ -41,7 +61,7 @@ export function PlatformTenantMembersSection({ tenantId }: { tenantId: string })
       ) : data && data.length > 0 ? (
         <ul className='divide-y divide-border'>
           {data.map((member) => (
-            <MemberRow key={member.id} member={member} />
+            <MemberRow key={member.id} member={member} tenant={tenant} onInviteResult={onInviteResult} />
           ))}
         </ul>
       ) : (

@@ -68,7 +68,7 @@ export function TaskPackagePicker({
           <CommandList>
             <CommandEmpty>{packages.isLoading ? t('taskPackage.loading') : t('taskPackage.empty')}</CommandEmpty>
             <CommandGroup>
-              {(packages.data?.items ?? []).map((item) => (
+              {(packages.data?.pages ?? []).flatMap((page) => page.items).map((item) => (
                 <CommandItem
                   key={item.package_id}
                   value={`${item.code} ${item.name}`}
@@ -86,10 +86,17 @@ export function TaskPackagePicker({
                   ) : null}
                 </CommandItem>
               ))}
+              {packages.hasNextPage ? (
+                <CommandItem
+                  value="load-more-packages"
+                  className="min-h-11 justify-center text-muted-foreground"
+                  disabled={packages.isFetchingNextPage}
+                  onSelect={() => void packages.fetchNextPage()}
+                >
+                  {t(packages.isFetchingNextPage ? 'taskPackage.loading' : 'taskPackage.loadMore')}
+                </CommandItem>
+              ) : null}
             </CommandGroup>
-            {packages.data?.hasMore ? (
-              <p className='px-3 py-2 text-xs text-muted-foreground'>{t('taskPackage.more')}</p>
-            ) : null}
           </CommandList>
         </Command>
       </PopoverContent>

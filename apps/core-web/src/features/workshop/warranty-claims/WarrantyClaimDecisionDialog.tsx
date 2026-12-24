@@ -13,6 +13,7 @@ import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label";
 import { TEXTAREA_CLASS_NAME } from "./warranty-claim-form";
 import { Textarea } from '@/components/ui/textarea'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 export type WarrantyClaimDecisionOutcome = "APPROVED" | "REJECTED";
 
@@ -90,11 +91,11 @@ export function WarrantyClaimDecisionDialog({
             {t("warranty.decisionDialog.cancel")}
           </Button>
           <Button
-            onClick={() =>
+            onClick={guardDateSave(() =>
               onConfirm({
                 decisionDate,
                 decisionNote: decisionNote.trim() === "" ? null : decisionNote.trim(),
-              })
+              }))
             }
             disabled={isSubmitting || decisionDate === ""}
           >

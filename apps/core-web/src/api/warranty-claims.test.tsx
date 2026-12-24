@@ -7,6 +7,7 @@ import {
   WARRANTY_CLAIM_PDF_TIMEOUT_MS,
   WARRANTY_CLAIM_SAVE_TIMEOUT_MS,
   createWarrantyClaim,
+  deleteWarrantyClaim,
   downloadWarrantyClaimPdf,
   fetchWarrantyClaims,
   updateWarrantyClaim,
@@ -81,6 +82,19 @@ describe("warranty claim API", () => {
 
     await fetchWarrantyClaims("order-1");
     expect(fetchMock).toHaveBeenLastCalledWith("/api/workshop/orders/order-1/warranty-claims");
+  });
+
+  it("sends the create with its idempotency key and deletes with DELETE", async () => {
+    fetchMock.mockImplementationOnce(async () => jsonResponse(claimFixture(), 201));
+    await createWarrantyClaim("order-1", { type: "GARANTIE" }, "key-1");
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ "Idempotency-Key": "key-1" });
+
+    fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
+    await deleteWarrantyClaim("order-1", "claim-1");
+    expect(fetchMock.mock.calls[1]).toEqual([
+      "/api/workshop/orders/order-1/warranty-claims/claim-1",
+      expect.objectContaining({ method: "DELETE" }),
+    ]);
   });
 
   it("translates 403 refusal without leaking raw backend message", async () => {

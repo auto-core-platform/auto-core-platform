@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AgentActionLogSubjectService } from './agent-action-log-subject.service.js';
 import { AgentActionLogAuthorization } from './agent-action-log.authorization.js';
 import { AgentActionLogService } from './agent-action-log.service.js';
 import {
@@ -14,6 +15,7 @@ export class AgentActionLogController {
   constructor(
     private readonly agentActionLogService: AgentActionLogService,
     private readonly authorization: AgentActionLogAuthorization,
+    private readonly subjects: AgentActionLogSubjectService,
   ) {}
 
   @Get()
@@ -23,11 +25,12 @@ export class AgentActionLogController {
       'Returns cursor-paginated agent action log rows for the authenticated tenant.',
   })
   @ApiOkResponse({ type: AgentActionLogListResponseDto })
-  findAll(
+  async findAll(
     @Query() query: QueryAgentActionsDto,
   ): Promise<AgentActionLogListResponseDto> {
     this.authorization.assertSupervisorOrAdmin();
-    return this.agentActionLogService.findAll(query);
+    const page = await this.agentActionLogService.findAll(query);
+    return { ...page, data: await this.subjects.attach(page.data) };
   }
 
   @Get(':traceId')

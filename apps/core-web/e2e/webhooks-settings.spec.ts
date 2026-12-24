@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { DE_SETTINGS } from "./helpers/de-settings";
+import { DE_COMMON, DE_SETTINGS } from "./helpers/de-settings";
+import { deErrorCode } from "./helpers/de-errors";
 import { clickOutsideExpectPrompt, goBackFromPrompt, pressEscapeExpectPrompt } from "./helpers/one-time-secret";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 import { trackErrors } from "./utils/track-errors";
@@ -16,6 +17,7 @@ type MockEndpoint = {
   enabled: boolean;
   status: "ACTIVE" | "REVOKED";
   previousSecretActive: boolean;
+  previousSecretExpiresAt: string | null;
   createdAt: string;
   createdByEmail: string | null;
   secretRotatedAt: string | null;
@@ -38,6 +40,7 @@ const seeded: MockEndpoint = {
   enabled: true,
   status: "ACTIVE",
   previousSecretActive: false,
+  previousSecretExpiresAt: null,
   createdAt: "2026-11-01T08:00:00.000Z",
   createdByEmail: "owner@example.com",
   secretRotatedAt: null,
@@ -102,6 +105,7 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[], options: { reje
   const endpoints = [...initial];
   const deliveries = [...initialDeliveries];
   const replayBodies: unknown[] = [];
+  const rotateBodies: unknown[] = [];
   // App-shell calls that would otherwise reach the missing dev backend (502) and pollute error tracking.
   for (const shellPath of ["/api/me/sites", "/api/saved-views"]) {
     await page.route(AutoCorePage.apiRouteMatcher(shellPath), (route) =>
@@ -178,12 +182,19 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[], options: { reje
     const target = endpoints.find((endpoint) => path.includes(endpoint.id));
     if (!target) return json(404, { message: "Not found" });
     if (path.endsWith("/rotate")) {
+      const body = request.postDataJSON() as { invalidatePreviousSecret?: boolean };
+      rotateBodies.push(body);
+      if (target.previousSecretActive && !body.invalidatePreviousSecret) {
+        return json(409, { code: "WEBHOOK_SECRET_LIMIT_REACHED", message: "Two signing secrets are already active." });
+      }
       target.previousSecretActive = true;
+      target.previousSecretExpiresAt = "2026-12-03T13:30:00.000Z";
       return json(201, { ...target, secret: ROTATED_SECRET });
     }
     if (path.endsWith("/revoke")) {
       target.status = "REVOKED";
       target.previousSecretActive = false;
+      target.previousSecretExpiresAt = null;
       target.revokedAt = new Date().toISOString();
       return json(200, target);
     }
@@ -196,7 +207,7 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[], options: { reje
     return json(200, { delivered: true, outcome: "DELIVERED", statusCode: 200 });
   });
 
-  return { calls, listBodies, replayBodies };
+  return { calls, listBodies, replayBodies, rotateBodies, endpoints };
 }
 
 async function openSettings(page: Page, path: string) {
@@ -302,6 +313,68 @@ test.describe("Blueprint: webhook settings", () => {
         contentType: "image/png",
       });
       expect(errors).toEqual([]);
+    });
+  }
+
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    const inGrace: MockEndpoint = { ...seeded, previousSecretActive: true, previousSecretExpiresAt: "2026-12-03T13:30:00.000Z" };
+    // 13:30 UTC is 14:30 in Europe/Vienna, the display time zone.
+    const activeText = W.rotateActiveDialog.description.replace("{{name}}", seeded.name).replace("{{until}}", "03.12.2026, 14:30");
+
+    test(`rotating inside the grace period names its end and needs confirmation (${viewport.name}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "ADMIN", true);
+      const { rotateBodies } = await mockWebhooks(page, [inGrace]);
+      await openSettings(page, "/settings/webhooks");
+
+      const rotate = page.getByTestId("webhook-row").getByRole("button", { name: W.actions.rotate });
+      await rotate.click();
+      const dialog = page.getByRole("alertdialog", { name: W.rotateActiveDialog.title });
+      await expect(dialog).toContainText(activeText);
+      const confirm = dialog.getByRole("button", { name: W.rotateActiveDialog.confirm });
+      if (viewport.width < 640) {
+        expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-rotate-grace-warning-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      // Cancelling sends nothing, so the used secret stays.
+      await dialog.getByRole("button", { name: DE_COMMON.actions.cancel }).click();
+      await expect(dialog).toBeHidden();
+      expect(rotateBodies).toEqual([]);
+
+      await rotate.click();
+      await confirm.click();
+      await expect(page.getByRole("dialog", { name: W.secretDialog.rotatedTitle })).toBeVisible();
+      expect(rotateBodies).toEqual([{ invalidatePreviousSecret: true }]);
+      expect(errors).toEqual([]);
+      await testInfo.attach(`webhooks-rotate-grace-confirmed-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+
+    test(`a 409 from a stale list turns the dialog into the warning (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "ADMIN", true);
+      const { rotateBodies, endpoints } = await mockWebhooks(page, [{ ...seeded }]);
+      const errors = trackErrors(page, { status: 409, urlSuffix: "/rotate" });
+      await openSettings(page, "/settings/webhooks");
+
+      await page.getByTestId("webhook-row").getByRole("button", { name: W.actions.rotate }).click();
+      const first = page.getByRole("alertdialog", { name: W.rotateDialog.title });
+      await expect(first).toContainText(W.rotateDialog.description.replace("{{name}}", seeded.name));
+      await testInfo.attach(`webhooks-rotate-first-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+      // Someone else rotated after this page loaded its list.
+      Object.assign(endpoints[0], inGrace);
+      await first.getByRole("button", { name: W.rotateDialog.confirm }).click();
+
+      await expect(page.getByRole("alertdialog", { name: W.rotateActiveDialog.title })).toContainText(activeText);
+      await expect(page.getByText(deErrorCode("WEBHOOK_SECRET_LIMIT_REACHED"))).toBeVisible();
+      expect(rotateBodies).toEqual([{ invalidatePreviousSecret: false }]);
+      expect(errors).toEqual([]);
+      await testInfo.attach(`webhooks-rotate-stale-409-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     });
   }
 

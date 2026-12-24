@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/test";
 import { createPlatformMockTenant, mockPlatformTenants, openTenantDetail, watchForErrors } from "./utils/platform-tenants-mock";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 

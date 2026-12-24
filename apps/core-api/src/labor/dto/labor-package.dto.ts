@@ -222,11 +222,20 @@ export class ApplicableLaborPackagesQueryDto {
   @IsUUID()
   vehicleId!: string;
 
-  @ApiPropertyOptional({ description: 'Matches code or name.' })
+  @ApiPropertyOptional({
+    description: 'Every word matches code or name; an exact code comes first.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(80)
   search?: string;
+
+  @ApiPropertyOptional({
+    description: 'Number of fitting packages to skip (next page).',
+  })
+  @IsOptional()
+  @Matches(/^\d{1,6}$/)
+  offset?: string;
 }
 
 // ── Response DTOs ─────────────────────────────────────────────────────────────
@@ -353,6 +362,8 @@ export class ApplicableLaborPackagesResponseDto {
   @ApiProperty({ type: [ApplicableLaborPackageDto] })
   items!: ApplicableLaborPackageDto[];
 
-  @ApiProperty({ description: 'More matches exist; narrow with search.' })
+  @ApiProperty({
+    description: 'More fitting packages exist; load them with offset.',
+  })
   hasMore!: boolean;
 }

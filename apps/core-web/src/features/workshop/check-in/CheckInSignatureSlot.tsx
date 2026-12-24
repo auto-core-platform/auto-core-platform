@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { CheckInSignaturePad, type CheckInSignaturePadHandle } from './CheckInSignaturePad'
+import type { SignatureInk } from './signature-ink'
 
 type Props = {
   readOnly: boolean
@@ -11,6 +12,8 @@ type Props = {
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
   onInkChange?: (hasInk: boolean) => void
+  inkRef: RefObject<SignatureInk>
+  inkBasis: string
   missing?: { acknowledged: boolean; name: boolean; signature: boolean }
 }
 

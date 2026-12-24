@@ -78,6 +78,7 @@ function makeEstimate(
     overrun_warning: null,
     send_enabled: true,
     customer_send_blockers: [],
+    live_total_gross: '216.00',
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,

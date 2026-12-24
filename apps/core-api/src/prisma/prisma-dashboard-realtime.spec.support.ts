@@ -39,8 +39,16 @@ export function runWithTenant<T>(fn: () => T, tenantId = TENANT_ID): T {
  * `defineExtension` only wraps the definition, so a stub client that returns it unchanged is enough.
  */
 export function buildAllModelsHandlers(emitEntityUpdated = jest.fn()) {
+  // The capacity signal (AUT-3829) rides on the same service method; it is recorded apart from the row events.
+  const emitCapacitySignal = jest.fn();
   const dashboardRealtime = {
-    emitEntityUpdated,
+    emitEntityUpdated: (tenantId: string, payload: { type: string }) => {
+      const record =
+        payload.type === 'WORKSHOP_CAPACITY'
+          ? emitCapacitySignal
+          : emitEntityUpdated;
+      record(tenantId, payload);
+    },
   } as unknown as DashboardRealtimeService;
   const factory = createDashboardRealtimeExtension(
     dashboardRealtime,
@@ -51,5 +59,6 @@ export function buildAllModelsHandlers(emitEntityUpdated = jest.fn()) {
     name: definition.name,
     handlers: definition.query.$allModels,
     emitEntityUpdated,
+    emitCapacitySignal,
   };
 }

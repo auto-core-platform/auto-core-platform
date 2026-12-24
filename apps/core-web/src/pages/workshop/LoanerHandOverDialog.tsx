@@ -8,6 +8,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { parseLoanerKm } from './loaner-km'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
@@ -88,7 +89,7 @@ function LoanerHandOverDialogContent({
       await handOver.mutateAsync({
         id: booking.id,
         data: {
-          odometerOut: Number(odometer.value),
+          odometerOut: parseLoanerKm(odometer.value) as number,
           confirmOdometerJump: odometer.jumpConfirmed || undefined,
           fuelOut: Number(fuel),
           driverLicenceChecked: licenceChecked,

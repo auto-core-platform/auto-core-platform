@@ -7,8 +7,8 @@ import { mockVendorDetailApi } from './utils/vendor-detail-mocks'
 import { collectFlowErrors } from './helpers/flow-errors'
 
 /**
- * AUT-1827: vendors follow vendor.read; DEMO reads but neither creates nor edits. AUT-1826: ACCOUNTING reads and
- * edits bank and tax data, but cannot create or delete. The no-access state is covered by vendors-route-access.test.tsx.
+ * AUT-1827: vendors follow vendor.read; DEMO reads but neither creates nor edits. AUT-1826 / AUT-3257: ACCOUNTING
+ * reads, creates and edits, but cannot delete. The no-access state is covered by vendors-route-access.test.tsx.
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
@@ -16,13 +16,14 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 async function mockAccountingFlow(page: Page) {
   const errors = collectFlowErrors(page)
   const vendor = createMockVendor({ id: 'vendor-acc', name: 'Nordstern Ersatzteile GmbH' })
-  await mockVendorDetailApi(page, [vendor], { deleteMode: 'refuse' })
+  const rows = [vendor]
+  await mockVendorDetailApi(page, rows, { deleteMode: 'refuse' })
   let brandRequests = 0
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => {
     brandRequests += 1
     return route.fulfill({ status: 403, contentType: 'application/json', body: '{}' })
   })
-  return { errors, brandRequests: () => brandRequests }
+  return { errors, rows, brandRequests: () => brandRequests }
 }
 
 async function openAs(page: Page, role: 'ACCOUNTING' | 'DEMO', path: string) {
@@ -49,17 +50,45 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
   test.describe(`Vendor permissions ${label}`, () => {
     test.use({ viewport: { width, height: 812 } })
 
-    test('ACCOUNTING reads the list without a create button', async ({ page }, testInfo) => {
+    test('ACCOUNTING reads the list with a create button', async ({ page }, testInfo) => {
       const flow = await mockAccountingFlow(page)
       const result = await openAs(page, 'ACCOUNTING', '/vendors')
       await expect(page.getByRole('heading', { name: 'Lieferanten', exact: true })).toBeVisible()
       await expect(page.getByText('Nordstern Ersatzteile GmbH').first()).toBeVisible()
       await expect(page.getByRole('status').filter({ hasText: 'Kein Zugriff' })).toHaveCount(0)
-      await expect(page.locator('[data-action-id="vendor.create"]')).toHaveCount(0)
+      await expect(page.locator('[data-action-id="vendor.create"]')).toHaveCount(1)
       expect(result.consoleErrors).toEqual([])
       expect(flow.errors).toEqual([])
       expect(flow.brandRequests()).toBe(0)
       await testInfo.attach(`vendors-accounting-list-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('ACCOUNTING creates a supplier without a brand request', async ({ page }, testInfo) => {
+      const flow = await mockAccountingFlow(page)
+      const posted: unknown[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/duplicates'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        posted.push(route.request().postDataJSON())
+        const created = createMockVendor({ id: 'vendor-new', name: 'Stadtwerke' })
+        flow.rows.unshift(created)
+        return route.fulfill({ status: 201, json: created })
+      })
+      const result = await openAs(page, 'ACCOUNTING', '/vendors')
+      await page.locator('[data-action-id="vendor.create"]').click()
+      const dialog = page.getByRole('dialog')
+      await dialog.locator('#name').fill('Stadtwerke')
+      await testInfo.attach(`vendors-accounting-create-dialog-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Lieferant speichern' }).click()
+      await expect.poll(() => posted.length).toBe(1)
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByText('Eintrag wird angelegt…')).toHaveCount(0)
+      await expect(page.getByText('Stadtwerke').filter({ visible: true }).first()).toBeVisible()
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant angelegt' })).toHaveCSS('opacity', '1')
+      expect(result.consoleErrors).toEqual([])
+      expect(flow.errors).toEqual([])
+      expect(flow.brandRequests()).toBe(0)
+      await testInfo.attach(`vendors-accounting-created-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('ACCOUNTING opens the detail with the bank form and no delete', async ({ page }, testInfo) => {
@@ -69,6 +98,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByRole('status').filter({ hasText: 'Kein Zugriff' })).toHaveCount(0)
       await expect(page.getByTestId('vendor-bank-form')).toBeVisible()
       await expect(page.locator('[data-action-id="vendor.delete"]')).toHaveCount(0)
+      await expect(page.locator('[data-action-id="vendor.newPurchaseBill"]').first()).toBeVisible()
       expect(result.consoleErrors).toEqual([])
       expect(flow.errors).toEqual([])
       expect(flow.brandRequests()).toBe(0)

@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { omitDocumentStorage } from './purchase-invoice-document.helpers.js';
 import { isISO8601 } from 'class-validator';
 import { Prisma } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
 import Decimal = Prisma.Decimal;
@@ -63,16 +64,82 @@ export function withPaymentSummary<
   };
 }
 
-/** List row: summary fields instead of the payment rows. */
+/** Relation a list query loads so each row can carry its net and VAT. */
+export const PURCHASE_INVOICE_LIST_LINES = {
+  select: { quantity: true, unit_price: true },
+} as const;
+
+type LineNetInput = {
+  quantity: Prisma.Decimal.Value;
+  unit_price: Prisma.Decimal.Value;
+};
+
+/** Net = sum of the per line rounded quantity x price (as stored into `line_total`); VAT is the rest of the total. */
+export function netAndTaxAmounts(
+  total: Prisma.Decimal.Value,
+  lines: readonly LineNetInput[],
+): { net_amount: string; tax_amount: string } {
+  const net = lines.reduce(
+    (sum, line) =>
+      sum.plus(
+        new Decimal(line.quantity)
+          .mul(line.unit_price)
+          .toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
+      ),
+    new Decimal(0),
+  );
+  return {
+    net_amount: net.toFixed(2),
+    tax_amount: new Decimal(total).minus(net).toFixed(2),
+  };
+}
+
+/**
+ * Skonto still to be had on a posted bill (AUT-2766): total x percent while the deadline runs (today in
+ * Europe/Vienna included). Null otherwise, and after any payment: a part payment leaves no Skonto.
+ */
+function skontoAtStake(
+  invoice: {
+    total_amount: Prisma.Decimal.Value;
+    status?: string;
+    skonto_percent?: Prisma.Decimal.Value | null;
+    skonto_deadline?: Date | null;
+  },
+  payments: readonly PaymentAmounts[],
+  now: Date = new Date(),
+): string | null {
+  const {
+    status,
+    skonto_percent: percent,
+    skonto_deadline: deadline,
+  } = invoice;
+  if (status !== 'POSTED' || percent == null || !deadline) return null;
+  if (deadline.toISOString().slice(0, 10) < viennaIsoDay(now)) return null;
+  if (payments.some((payment) => !payment.cancelled_at)) return null;
+  const amount = new Decimal(invoice.total_amount)
+    .times(percent)
+    .div(100)
+    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  return amount.gt(0) ? amount.toFixed(2) : null;
+}
+
+/** List row: summary fields instead of the payment and line rows. */
 export function toListRowWithPaymentSummary<
   T extends {
     total_amount: Prisma.Decimal.Value;
     status?: string;
+    skonto_percent?: Prisma.Decimal.Value | null;
+    skonto_deadline?: Date | null;
     payments: readonly PaymentAmounts[];
+    lines: readonly LineNetInput[];
   },
 >(row: T) {
-  const { payments, ...rest } = row;
-  return withPaymentSummary(omitDocumentStorage(rest), payments);
+  const { payments, lines, ...rest } = row;
+  return {
+    ...withPaymentSummary(omitDocumentStorage(rest), payments),
+    ...netAndTaxAmounts(rest.total_amount, lines),
+    skonto_amount: skontoAtStake(row, payments),
+  };
 }
 
 /** Calendar day (UTC) as a Date for a `@db.Date` column. */
