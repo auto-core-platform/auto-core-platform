@@ -262,11 +262,18 @@ export const REFERENCED_INVOICE_REASONS = [
   'OTHER_ENTITY',
   'FOREIGN_CURRENCY',
   'PAYMENT_PENDING',
+  'NO_SITE_ACCESS',
 ] as const;
 
 export class BankReferencedInvoiceDto {
-  @ApiProperty({ format: 'uuid' })
-  invoiceId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'Null for NO_SITE_ACCESS: nothing but the number is disclosed.',
+  })
+  invoiceId!: string | null;
 
   @ApiProperty()
   invoiceNumber!: string;

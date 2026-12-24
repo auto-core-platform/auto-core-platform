@@ -172,7 +172,7 @@ describe('Bank reconciliation: open item of the previous system (AUT-2978, e2e)'
       allocation_count: 0,
       reversal_count: 1,
     });
-    expect(second.csv).toContain('Storno;RE-A-2001;Franz Huber;450,00;');
+    expect(second.csv).toContain('Storno;RE-A-2001;Franz Huber;-450,00;');
 
     expect(await paymentCount()).toBe(payments);
     expect(await snapshot(item.id)).toEqual(before);

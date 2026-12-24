@@ -77,8 +77,10 @@ export interface DraftInvoiceLineItemInput {
   type?: string | null;
   revenue_group_name?: string | null;
   revenueGroupName?: string | null;
-  tax_rate?: Prisma.Decimal | number | string;
+  tax_rate?: Prisma.Decimal | number | string | null;
   taxRate?: Prisma.Decimal | number | string;
+  /** AUT-4368: printed on the invoice for a 0 % line. */
+  tax_reason?: string | null;
   gross_unit_price?: Prisma.Decimal | number | string | null;
   line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | number | string | null;
@@ -181,6 +183,27 @@ function namedGroupColumns(
     : { revenue_group_id: null, revenue_group_name: name };
 }
 
+export const ZERO_RATE_REASON_REQUIRED_CODE =
+  'WORKSHOP_ZERO_RATE_REASON_REQUIRED';
+
+/** AUT-4368: a charged 0 % workshop line cannot be invoiced without a reason. */
+function zeroRateReason(
+  item: DraftInvoiceLineItemInput,
+  taxRate: Prisma.Decimal,
+  net: Prisma.Decimal,
+): string | null {
+  if (!taxRate.isZero()) return null;
+  const reason = item.tax_reason?.trim() || null;
+  if (!reason && !net.isZero()) {
+    throw new BadRequestException({
+      code: ZERO_RATE_REASON_REQUIRED_CODE,
+      message: `Line "${item.description}" has 0 % VAT and needs a reason.`,
+      description: item.description,
+    });
+  }
+  return reason;
+}
+
 export function buildDraftInvoiceLineItem(
   item: DraftInvoiceLineItemInput,
   lineIndex?: number,
@@ -193,6 +216,7 @@ export function buildDraftInvoiceLineItem(
     item.tax_rate ?? item.taxRate ?? DEFAULT_VAT_RATE,
   );
   const net = quantity.mul(unitPrice);
+  const taxReason = zeroRateReason(item, taxRate, net);
 
   const discountType = item.line_discount_type ?? null;
   const discountValue = isPresent(item.line_discount_value)
@@ -223,6 +247,7 @@ export function buildDraftInvoiceLineItem(
       ? { gross_unit_price: item.gross_unit_price }
       : {}),
     tax_rate: taxRate,
+    ...(taxReason ? { tax_reason: taxReason } : {}),
     line_discount_type: discountType,
     line_discount_value: discountValue,
     line_total: net,
@@ -239,7 +264,7 @@ export function calculateInvoiceTotals(
     quantity: Prisma.Decimal | number | string;
     unit_price?: Prisma.Decimal | number | string;
     unitPrice?: Prisma.Decimal | number | string;
-    tax_rate?: Prisma.Decimal | number | string;
+    tax_rate?: Prisma.Decimal | number | string | null;
     taxRate?: Prisma.Decimal | number | string;
     gross_unit_price?: Prisma.Decimal | number | string | null;
     line_discount_type?: DiscountType | null;

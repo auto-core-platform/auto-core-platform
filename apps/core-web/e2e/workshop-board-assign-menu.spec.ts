@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { DE_WORKSHOP, workshopOrderAssignAria } from './helpers/de-workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockBay, createMockEmployee } from './utils/mock-factories'

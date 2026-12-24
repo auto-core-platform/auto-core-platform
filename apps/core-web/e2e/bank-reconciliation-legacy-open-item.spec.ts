@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -45,7 +45,7 @@ async function open(page: Page, { items = [ITEM], fileStatus = 200, lang }: Opti
   return { filed, undone }
 }
 
-async function attach(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
+async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
@@ -137,7 +137,7 @@ test.describe('Bank reconciliation: open item of the previous system (AUT-2978)'
     const link = page.getByRole('link', { name: deFinance.bankReconciliation.legacy.open })
     const info = page.getByRole('button', { name: deFinance.bankReconciliation.legacy.infoLabel })
     for (const target of [button, link, info]) {
-      expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
     await attach(page, testInfo, 'legacy-open-item-hint-de-375')
   })

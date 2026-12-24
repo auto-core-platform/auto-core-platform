@@ -81,6 +81,7 @@ import {
   hasRecordedTransferOfAmount,
   recordedTransferWhere,
 } from './bank-recorded-transfers.js';
+import { exportedAsManual } from './bank-export-csv.js';
 import {
   invoiceMatchEvidence,
   settledTransferPayments,
@@ -109,6 +110,24 @@ type ConfirmCommand = {
 /** A manual transfer (value date set) that was connected to a statement line; bank allocations never carry one. */
 function isLinkedRecordedTransfer(payment: Payment) {
   return payment.transfer_date !== null;
+}
+
+/**
+ * An exported statement link stays. A transfer exported as `Manuell` before it was linked may be unlinked again: the
+ * file never named a statement line, and a linked payment cannot be reversed on the invoice.
+ */
+async function assertUnlinkable(
+  { tx, access }: ActionContext,
+  { id, bank_export_batch_id }: Payment,
+) {
+  if (!bank_export_batch_id) return;
+  const batch = await tx.bankExportBatch.findFirst({
+    where: { tenant_id: access.tenantId, id: bank_export_batch_id },
+    select: { content: true },
+  });
+  if (!batch || !exportedAsManual(batch.content, id)) {
+    throw bankUnlinkExported();
+  }
 }
 
 function fingerprint(value: unknown) {
@@ -911,14 +930,14 @@ export class BankAllocationService {
   }
 
   private async unlink(context: ActionContext, payment: Payment) {
-    if (payment.bank_export_batch_id) throw bankUnlinkExported();
+    await assertUnlinkable(context, payment);
     const result = await context.tx.payment.updateMany({
       where: {
         id: payment.id,
         tenant_id: context.access.tenantId,
         bank_transaction_id: context.transfer.id,
         status: PaymentStatus.SETTLED,
-        bank_export_batch_id: null,
+        bank_export_batch_id: payment.bank_export_batch_id,
       },
       data: { bank_transaction_id: null, bank_confirm_version: null },
     });

@@ -46,12 +46,11 @@ describe('hr employees route (AUT-1390)', () => {
     expect(screen.getByText('page')).toBeInTheDocument()
   })
 
-  it('menu entry uses the same employee.read check', () => {
+  it('menu entry leads to the employee list only with the same employee.read check', () => {
     const item = NAV_GROUPS.flatMap((group) => group.items).find((entry) => entry.id === 'hr')
     expect(item).toBeDefined()
-    for (const role of ['ACCOUNTING', 'TECH'] as const) {
-      expect(item?.isVisible?.({ access: accessForRole(role) } as never)).toBe(false)
-    }
-    expect(item?.isVisible?.({ access: accessForRole('SALES') } as never)).toBe(true)
+    expect(item?.isVisible?.({ access: accessForRole('TECH') } as never)).toBe(false)
+    expect(item?.resolveTo?.({ access: accessForRole('ACCOUNTING') } as never)).toBe('/hr/clock')
+    expect(item?.resolveTo?.({ access: accessForRole('SALES') } as never)).toBe('/hr/employees')
   })
 })

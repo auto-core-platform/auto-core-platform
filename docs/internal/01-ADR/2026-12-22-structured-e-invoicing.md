@@ -95,11 +95,11 @@ Apply the same gate to sales finalization, workshop issue, vehicle sale and cred
 
 ### 6. One renderer and a separate packaging port
 
-Keep [ADR-0007](2026-04-12-async-pdf-pipeline.md), `pdf-worker/pdf-worker.controller.ts` and the existing invoice and credit HTML renderers. Chromium's Playwright output does not establish PDF/A-3b conformance. Use a worker-only port with the existing rendered content, frozen assets and verified XML. First evaluate converting the Chromium output and embedding the XML. Attaching XML alone does not convert an arbitrary PDF to PDF/A-3b. If conversion fails the fixture suite, assess another AGPL-free converter or native PDF/A-3b generator behind the same port. Reuse the same frozen facts and layout contract. Keep ordinary PDFs on the existing HTML pipeline.
+Follow [ADR-0055](2026-12-22-unified-typst-pdf-pipeline.md) for the sole production path. Complete the catalog cutover and remove Chromium before hybrid packaging. Typst 0.15.1 renders native PDF/A-3b from versioned JSON, frozen assets and the same modules as ordinary PDFs. pikepdf/qpdf packages the verified XML inside the existing worker. Preserve [ADR-0007](2026-04-12-async-pdf-pipeline.md) dispatch and immutable archives. No transitional browser path.
 
 For the hybrid, embed fonts and an sRGB ICC output intent, write PDF/A identification and Factur-X XMP extension metadata matching profile, document type, filename and version. Associate `factur-x.xml` through the embedded file name tree and document AF array with `/AFRelationship /Alternative`. Extract it again and compare bytes to the canonical XML. Check the rendered identity, number, dates, lines, VAT and totals against the same snapshot. A mismatch prevents release.
 
-No AGPLv3 dependency, executable or service in the SaaS pipeline, including AGPL Ghostscript. Require an audited dependency and asset license inventory. Select a permissively licensed or separately commercially licensed implementation only after the spike below.
+No AGPLv3 dependency, executable or service is allowed. Require the exact binary, font, ICC and dependency inventory in the release SBOM.
 
 **Mandatory gates.** Pin offline tool versions, rules, transitive schemas, code lists and checksums. CI runs KoSIT Validator with the matching XSD and Schematron configuration for each syntax and profile, including EN 16931 and BR-DE for XRechnung. Supply a separate FeRD-compatible configuration for Factur-X. Do not apply XRechnung-only restrictions to generic CII. Run veraPDF explicitly against PDF/A-3b for every hybrid fixture. Also verify XMP, file association and XML equality independently. Require passing positive fixtures and expected rule failures for negative fixtures. Missing tools or skipped profiles fail CI. Run full XML checks in preflight only. Verify packaging before release without repeating Schematron.
 
@@ -171,11 +171,13 @@ Existing PDF-only history and accounting exports retain their contracts. Any fut
 | Validate only in the worker | Short transaction | Reject. Invalid numbered documents could escape. |
 | Remote converter during issuance | Centralized upgrades | Reject. Network availability would control financial locks. |
 | Second HTML renderer or AGPL Ghostscript | Independent PDF production | Reject. Duplicated layouts or prohibited licensing. |
-| MIT/Apache packaging components or commercial SDK | Local conversion and embedding | Compare both in the same fixture spike. Require verified licenses and reproducible output. |
+| Commercial PDF SDK | Vendor-supported conversion and embedding | Reject. The [spike](../02-Feature-Specs/Finance/structured-e-invoicing-spike.md) selected Typst with pikepdf/qpdf under open licenses. |
 
 ## Open decisions
 
-- Engineering must test branded multipage invoices and credits with transparent ADR-0024 PNG logos, CSS opacity, rgba() colours, shadows and overlapping transparency groups. Require visual comparison, embedded fonts, ICC, XMP, exact XML extraction and veraPDF PDF/A-3b success. If AGPL-free Chromium post-processing fails, evaluate an alternative AGPL-free conversion or generation path behind the same port against the identical fixtures. Record the chosen component, license evidence and failure behaviour before deployment.
+- The [Typst spike](../02-Feature-Specs/Finance/structured-e-invoicing-spike.md) selects Typst 0.15.1 and pikepdf/qpdf per [ADR-0055](2026-12-22-unified-typst-pdf-pipeline.md). Preflight uses a separate prewarmed private KoSIT service. No commercial SDK. Keep the worker JVM-free. Run veraPDF in CI and release qualification only.
+
+- Require [all activation gates](../02-Feature-Specs/Finance/structured-e-invoicing.md#mandatory-production-activation-gates). Qualify the 512 MiB Linux worker, synchronous renders in `core-api` and the 1 GiB validator, the full Factur-X 1.10 bundle, and human layout and tax sign-off. Exercise transparent logos, both bands, long fields, pagination, embedded fonts, ICC, XMP, AF, byte extraction and negative controls.
 - Benchmark preflight time, lock duration and stale-preview retries separately under concurrent numbering. Set a preflight timeout and bounded retry budget. On exhaustion report a retryable conflict without committing. Prove non-reserving previews for each series, including year rollover, before activation.
 - Product and tax advisers must approve recipient eligibility, transitional rules, retention schedules, tested profile releases and delivery channels per seller before activation.
 

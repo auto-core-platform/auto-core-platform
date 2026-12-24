@@ -1,8 +1,8 @@
 /**
- * Two rules against one-off checks in Playwright specs. A one-off check reads a value once, right after an action, and
+ * Rules against flaky Playwright specs. Two of them find one-off checks. A one-off check reads a value once, right after an action, and
  * fails whenever the page is a moment slower. `eslint-e2e-flake.config.js` turns them on; see e2e/README.md.
  *
- * Both rules prefer precision over coverage: they follow variables, parameters and return values inside one file only.
+ * These two prefer precision over coverage: they follow variables, parameters and return values inside one file only.
  */
 
 const FUNCTION_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
@@ -445,7 +445,169 @@ const oneOffCapture = {
   },
 }
 
+const isTypeOnly = (node) => node.importKind === 'type'
+const isTypeOnlyExport = (node) => node.exportKind === 'type'
+
+/** The runtime `test`: named, or reachable through a default or namespace import. */
+function importsTest(specifier) {
+  if (specifier.type !== 'ImportSpecifier') return true
+  return !isTypeOnly(specifier) && specifier.imported.name === 'test'
+}
+
+const isPlaywright = (source) => /^@?playwright\/test$/.test(source?.value)
+
+/** Reads of what is on the page right now. */
+const PRESENCE_READ = /^(count|isVisible|isHidden)$/
+/** These waits say nothing about the content: a list can still be loading. */
+const NO_CONTENT_WAIT = /^waitFor(LoadState|Timeout)$/
+/** Imported helpers that run before the page opens. */
+const SETUP_HELPER = /^(mock|intercept|ensure|seed|stub)[A-Z]/
+
+/** Knows whether a page had shown content before a place in the file. Follows helpers of the file into and out of their calls. */
+class ContentHistory {
+  constructor({ ast, scopeManager, visitorKeys, getText }) {
+    this.resolved = resolveIdentifiers(scopeManager)
+    this.getText = getText
+    this.calls = []
+    walk(ast, visitorKeys, (node) => void (node.type === 'CallExpression' && this.calls.push(node)))
+  }
+
+  definitionOf(call) {
+    const def = call.callee.type === 'Identifier' ? this.resolved.get(call.callee)?.defs[0] : undefined
+    const value = def?.type === 'Variable' ? def.node.init : def?.node
+    return { helper: isFunction(value) ? value : null, imported: def?.type === 'ImportBinding' }
+  }
+
+  /** The calls of `scope` that end before `end`, the latest first. */
+  callsIn(scope, end) {
+    return this.calls
+      .filter((call) => call.range[1] <= end && isWithin(call, scope.body) && !NO_CONTENT_WAIT.test(calleeName(call) ?? ''))
+      .sort((a, b) => b.range[1] - a.range[1])
+  }
+
+  /** true: content was shown since the last action. false: it was not. null: `scope` neither acts nor waits before `end`. */
+  shownIn(scope, end, seen) {
+    const recent = []
+    for (const call of this.callsIn(scope, end)) {
+      const isAction = ACTION.test(calleeName(call) ?? '')
+      const helper = isAction ? null : this.shownByHelper(call, seen)
+      if (isAction || helper === false) return this.showsContent(recent, isAction ? call : undefined)
+      if (helper) return true
+      recent.push(call)
+    }
+    return this.showsContent(recent, undefined) || null
+  }
+
+  showsContent(recent, action) {
+    return recent.some((call) => NETWORK_WAIT.test(calleeName(call) ?? '')) || showsOutcome(recent, action, this.getText)
+  }
+
+  /** An imported helper may wait, so it gets the benefit of the doubt, unless it only prepares answers. */
+  shownByHelper(call, seen) {
+    const { helper, imported } = this.definitionOf(call)
+    if (imported) return call.parent.type === 'AwaitExpression' && !SETUP_HELPER.test(calleeName(call)) ? true : null
+    if (!helper || seen.has(helper)) return null
+    return this.shownIn(helper, helper.range[1], new Set([...seen, helper]))
+  }
+
+  before(node, seen = new Set()) {
+    const scope = enclosingTest(node)
+    if (!scope || seen.has(scope)) return false
+    const shown = this.shownIn(scope, node.range[0], seen)
+    if (shown !== null) return shown
+    const callers = this.calls.filter((call) => this.definitionOf(call).helper === scope)
+    return callers.length > 0 && callers.every((call) => this.before(call, new Set([...seen, scope])))
+  }
+}
+
+const oneOffBranch = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow choosing a branch by a one-off count() or isVisible() before the page has shown anything' },
+    schema: [],
+    messages: {
+      oneOff:
+        'This chooses a branch by what is on the page at this moment. While the page still loads, the test takes the wrong branch. ' +
+        'Wait first for either result: `await expect(row.or(card).first()).toBeVisible()`, for a table row or phone card `isTableRow(page, name)`. ' +
+        'Or choose by what the test knows, e.g. the viewport width.',
+    },
+  },
+  create(context) {
+    const { sourceCode } = context
+    let history
+
+    /** Only branches that act: `if (!(await next.isVisible())) break` or a check of visible buttons takes no wrong way. */
+    function acts(branch) {
+      let found = false
+      walk(branch, sourceCode.visitorKeys, (node) => {
+        found ||= node.type === 'CallExpression' && ACTION.test(calleeName(node) ?? '')
+        return !found
+      })
+      return found
+    }
+
+    function check(condition) {
+      walk(condition, sourceCode.visitorKeys, (node) => {
+        if (isFunction(node)) return false
+        const call = node.type === 'AwaitExpression' ? node.argument : null
+        const isRead = call?.type === 'CallExpression' && call.callee.type === 'MemberExpression' && PRESENCE_READ.test(calleeName(call) ?? '')
+        if (isRead && !isInsideRetry(call) && !history.before(call)) context.report({ node: call, messageId: 'oneOff' })
+        return true
+      })
+    }
+
+    return {
+      Program(ast) {
+        const { scopeManager, visitorKeys } = sourceCode
+        history = new ContentHistory({ ast, scopeManager, visitorKeys, getText: (node) => sourceCode.getText(node) })
+      },
+      IfStatement(node) {
+        if (acts(node.consequent) || (node.alternate && acts(node.alternate))) check(node.test)
+      },
+      ConditionalExpression: (node) => check(node.test),
+    }
+  },
+}
+
+const strictTestImport = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow the `test` of @playwright/test in specs, because it accepts API requests without a mock' },
+    schema: [],
+    messages: {
+      strictTest:
+        "Import `test`, `expect` and the types from './fixtures/test' (apps/core-web/e2e/fixtures/test.ts) instead: " +
+        'the test then fails when an /api request has no mock, and not only now and then. ' +
+        'If that file is missing in your branch, merge main first.',
+    },
+  },
+  create(context) {
+    let reported = false
+    function report(node) {
+      if (reported) return
+      reported = true
+      // Only the module name: the check compares source text with the merge base, and older specs may still change their import list.
+      context.report({ node: node.source, messageId: 'strictTest' })
+    }
+    return {
+      ImportDeclaration(node) {
+        if (!isTypeOnly(node) && isPlaywright(node.source) && node.specifiers.some(importsTest)) report(node)
+      },
+      // A helper that passes the plain `test` on to the specs.
+      ExportNamedDeclaration(node) {
+        const passesTest = node.specifiers.some((specifier) => !isTypeOnlyExport(specifier) && specifier.local.name === 'test')
+        if (!isTypeOnlyExport(node) && isPlaywright(node.source) && passesTest) report(node)
+      },
+      ExportAllDeclaration(node) {
+        if (!isTypeOnlyExport(node) && isPlaywright(node.source)) report(node)
+      },
+    }
+  },
+}
+
 export const e2eFlakeRules = {
+  'strict-test-import': strictTestImport,
   'no-one-off-geometry': oneOffGeometry,
   'no-one-off-capture': oneOffCapture,
+  'no-one-off-branch': oneOffBranch,
 }

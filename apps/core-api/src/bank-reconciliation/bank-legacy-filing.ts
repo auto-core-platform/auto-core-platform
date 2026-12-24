@@ -114,7 +114,8 @@ function toLine(
     invoiceNumber: filing.doc_no,
     customerName,
     referenceText: transfer.reference_text ?? '',
-    amount: transfer.amount.toFixed(2),
+    // Like every Storno line (AUT-2930), so that the column Betrag adds up.
+    amount: (reversal ? transfer.amount.negated() : transfer.amount).toFixed(2),
     currency: transfer.currency,
     transferRemainder: settledRemainder,
     entryAt: reversal ? filing.reversed_at! : filing.createdAt,
