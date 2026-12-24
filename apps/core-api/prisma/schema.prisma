@@ -291,6 +291,7 @@ model Tenant {
   savedViewImports                 SavedViewImport[]
   dashboardWidgets                 DashboardWidget[]
   dashboardWidgetDefaultsOffers    DashboardWidgetDefaultsOffer[]
+  dashboardHiddenCards             DashboardHiddenCards[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
@@ -464,6 +465,7 @@ model User {
   savedViewImports                  SavedViewImport[]
   dashboardWidgets                  DashboardWidget[]
   dashboardWidgetDefaultsOffers     DashboardWidgetDefaultsOffer[]
+  dashboardHiddenCards              DashboardHiddenCards[]
   inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
@@ -8137,6 +8139,21 @@ model DashboardWidgetDefaultsOffer {
   @@unique([tenant_id, user_id])
   @@index([user_id])
   @@map("dashboard_widget_defaults_offers")
+}
+
+/// Fixed dashboard cards a user has hidden in one tenant (AUT-2851): the choice follows the user across devices.
+model DashboardHiddenCards {
+  id        String   @id @default(uuid())
+  tenant_id String
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user_id   String
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  card_keys String[]
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, user_id])
+  @@index([user_id])
+  @@map("dashboard_hidden_cards")
 }
 
 enum CustomFieldEntity {

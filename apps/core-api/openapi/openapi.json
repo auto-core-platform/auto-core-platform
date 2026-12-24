@@ -14979,7 +14979,7 @@
             "description": "Workshop task deleted successfully."
           },
           "400": {
-            "description": "Task cannot be deleted because the order is invoiced or already has a linked invoice.",
+            "description": "Task cannot be deleted because the order has an invoice that is no longer a draft.",
             "content": {
               "application/json": {
                 "schema": {
@@ -35246,6 +35246,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/hidden-cards": {
+      "get": {
+        "operationId": "DashboardWidgetsController_hiddenCards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "put": {
+        "operationId": "DashboardWidgetsController_setCardHidden",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDashboardCardHiddenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
                 }
               }
             }
@@ -87036,6 +87086,61 @@
         "required": [
           "data",
           "defaultsOffered"
+        ]
+      },
+      "DashboardHiddenCardsResponseDto": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pickerl",
+                "gewaehrleistung",
+                "agedStock",
+                "agentSupervision",
+                "bookingRequests",
+                "leaveRequests",
+                "tyrePrepare",
+                "workshopKpi",
+                "revenue",
+                "receivables",
+                "workshopSites"
+              ]
+            }
+          }
+        },
+        "required": [
+          "hidden"
+        ]
+      },
+      "SetDashboardCardHiddenDto": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "string",
+            "enum": [
+              "pickerl",
+              "gewaehrleistung",
+              "agedStock",
+              "agentSupervision",
+              "bookingRequests",
+              "leaveRequests",
+              "tyrePrepare",
+              "workshopKpi",
+              "revenue",
+              "receivables",
+              "workshopSites"
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "card",
+          "hidden"
         ]
       },
       "ImportDashboardWidgetItemDto": {

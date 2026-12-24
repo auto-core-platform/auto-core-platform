@@ -300,7 +300,8 @@
       "vehicle": "Vehicle",
       "dueMonth": "Due month"
     },
-    "removeWidgetAction": "Remove dashboard widget"
+    "removeWidgetAction": "Remove dashboard widget",
+    "cardsSaveFailed": "Could not save the card setting"
   },
   "savedViews": {
     "saveButton": "Save as sidebar view",

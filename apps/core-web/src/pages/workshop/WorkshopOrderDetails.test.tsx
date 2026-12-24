@@ -3087,17 +3087,22 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(mutateAsync).not.toHaveBeenCalled();
       });
 
-      it("disables deletion once a draft invoice is linked", () => {
-        setupDefaultMocks({ ...baseOrder, invoice: { id: "inv-draft-1" } });
+      it.each([
+        ["DRAFT", false, undefined],
+        ["ISSUED", true, undefined],
+        ["ISSUED", true, "INVOICED"],
+      ])("with a linked %s invoice, deletion is disabled: %s %s (AUT-4051)", (status, disabled, orderStatus) => {
+        setupDefaultMocks({ ...baseOrder, status: orderStatus ?? baseOrder.status, invoice: { id: "inv-1" } });
         asMock(salesApi.useInvoice).mockReturnValue({
-          data: { id: "inv-draft-1", status: "DRAFT", invoice_number: "RE-1", items: [] },
+          data: { id: "inv-1", status, invoice_number: "RE-1", items: [] },
           isLoading: false,
         });
         renderComponent();
 
         fireEvent.click(screen.getByText("Oil Change"));
 
-        expect(screen.getByRole("button", { name: taskListCopy.deleteTask })).toBeDisabled();
+        const button = screen.getByRole("button", { name: taskListCopy.deleteTask });
+        expect(button.hasAttribute("disabled")).toBe(disabled);
       });
 
       it("disables the delete button while a deletion is pending", () => {

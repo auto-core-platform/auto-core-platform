@@ -119,7 +119,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
   return (
     <button
       type="button"
-      className="w-full rounded-lg border border-transparent py-8 text-center transition hover:border-border"
+      className="w-full rounded-lg border border-transparent py-8 max-sm:py-1 text-center transition hover:border-border"
       onClick={() => navigate(widget.href)}
       title={t('dashboard.openSourceTitle')}
     >

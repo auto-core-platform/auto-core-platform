@@ -837,6 +837,12 @@
       "serverConfirmedReason": "Creating a saved view assigns the server UUID and initial version and enforces per-list limits and duplicate name checks."
     },
     {
+      "operationId": "dashboard.card.setHidden",
+      "owningHook": "useHiddenDashboardCards",
+      "sourceFile": "api/dashboard-cards.ts",
+      "classification": "optimistic"
+    },
+    {
       "operationId": "saved-view.rename",
       "owningHook": "useRenameSavedView",
       "sourceFile": "api/saved-views.ts",

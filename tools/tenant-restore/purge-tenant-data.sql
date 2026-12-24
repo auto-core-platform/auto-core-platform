@@ -29,6 +29,7 @@ VALUES
   ('catalog_oem_concerns'),
   ('credit_note_sequences'),
   ('custom_field_definitions'),
+  ('dashboard_hidden_cards'),
   ('dashboard_widget_defaults_offers'),
   ('dashboard_widgets'),
   ('decision_shadow_logs'),
@@ -386,6 +387,8 @@ VALUES
   ('customers', 'customers', 'tenant_id,default_bill_to_customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'labor_price_groups', 'tenant_id,labor_price_group_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dashboard_hidden_cards', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
+  ('dashboard_hidden_cards', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
   ('dashboard_widget_defaults_offers', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('dashboard_widget_defaults_offers', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
   ('dashboard_widgets', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
@@ -1666,6 +1669,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."dashboard_widgets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."dashboard_widget_defaults_offers"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dashboard_hidden_cards"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."custom_field_definitions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

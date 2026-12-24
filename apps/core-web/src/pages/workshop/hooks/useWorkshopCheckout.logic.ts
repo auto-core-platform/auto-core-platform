@@ -63,20 +63,49 @@ export interface OpenCheckoutTask {
 }
 
 /** Why "Rechnungsentwurf anlegen" is disabled; null when it is not blocked by the order state. */
-export type DraftBlockReason =
+export type DraftBlockReason = (
   | { kind: 'openTasks'; tasks: OpenCheckoutTask[] }
   | { kind: 'notCompleted' }
+) & {
+  /** Set when it blocks issuing an existing draft instead of creating one. */
+  step?: 'issue'
+}
 
 export function getDraftBlockReason(params: {
   orderStatus?: string
   activeInvoiceId: string | null
   tasks: Array<{ id: string; title: string; status: string }>
 }): DraftBlockReason | null {
-  if (params.activeInvoiceId || !params.orderStatus || params.orderStatus === 'COMPLETED') return null
-  if (params.orderStatus === 'INVOICED' || params.orderStatus === 'CANCELLED') return null
-  const tasks = params.tasks
-    .filter((task) => task.status !== 'DONE')
-    .map(({ id, title }) => ({ id, title }))
+  return params.activeInvoiceId ? null : orderNotCompletedReason(params.orderStatus, params.tasks)
+}
+
+/** AUT-4051: a draft exists but the order was reopened, e.g. by a task added afterwards. */
+export function getIssueBlockReason(params: {
+  orderStatus?: string
+  invoiceStatus: string | null
+  tasks: Array<{ id: string; title: string; status: string }>
+}): DraftBlockReason | null {
+  if (params.invoiceStatus !== 'DRAFT') return null
+  const reason = orderNotCompletedReason(params.orderStatus, params.tasks)
+  return reason && { ...reason, step: 'issue' }
+}
+
+/** The one reason the checkout shows: creating is blocked without a draft, issuing with one. */
+export function getCheckoutBlockReason(params: {
+  orderStatus?: string
+  activeInvoiceId: string | null
+  invoiceStatus: string | null
+  tasks: Array<{ id: string; title: string; status: string }>
+}): DraftBlockReason | null {
+  return params.activeInvoiceId ? getIssueBlockReason(params) : getDraftBlockReason(params)
+}
+
+function orderNotCompletedReason(
+  orderStatus: string | undefined,
+  allTasks: Array<{ id: string; title: string; status: string }>,
+): DraftBlockReason | null {
+  if (!orderStatus || ['COMPLETED', 'INVOICED', 'CANCELLED'].includes(orderStatus)) return null
+  const tasks = allTasks.filter((task) => task.status !== 'DONE').map(({ id, title }) => ({ id, title }))
   return tasks.length > 0 ? { kind: 'openTasks', tasks } : { kind: 'notCompleted' }
 }
 
@@ -92,6 +121,7 @@ export function getCheckoutCapabilities(params: {
   isLocked: boolean
   isCreateDraftPending: boolean
   isIssuePending: boolean
+  orderInvoices?: Array<{ status?: string }> | null
   /** AUT-4049: an invoice of this order was credited in full and no new one exists yet. */
   isCredited?: boolean
 }) {
@@ -115,6 +145,10 @@ export function getCheckoutCapabilities(params: {
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     isInvoicedWithLinkedInvoice,
+    // A draft locks no task (AUT-4051); any other invoice of the order does, credited or not. Unknown status locks.
+    hasIssuedInvoice:
+      (!!params.activeInvoiceId && params.invoiceStatus !== 'DRAFT') ||
+      !!params.orderInvoices?.some((invoice) => invoice.status !== 'DRAFT'),
     primaryCheckoutActionLabel,
   }
 }
@@ -348,8 +382,4 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     )
     return false
   }
-}
-
-export function hasAnyOrderInvoice(activeInvoiceId: string | null | undefined, order: { invoices?: unknown[] | null } | undefined): boolean {
-  return !!activeInvoiceId || !!order?.invoices?.length
 }

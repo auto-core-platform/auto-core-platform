@@ -8,8 +8,9 @@ import { createCustomerPageActions, createPickerlExportAction, createVehiclePage
 import { useDueTyreSets } from '@/api/tyre-storage'
 import { createAutosignPageActions } from '@/features/actions/autosign-connection-actions'
 import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-privacy-actions'
+import { useCanToggleDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
 import { createFinancePeriodUnlockAction } from '@/features/actions/finance-period-unlock-actions'
-import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from '@/features/actions/dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction, createDashboardToggleCardsAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions, createHrMonthExportActions } from '@/features/actions/hr-actions'
 import { createInvoiceListActions } from '@/features/actions/invoice-actions'
@@ -56,6 +57,7 @@ type PageActionsCtx = {
   reportsT: ReturnType<typeof useTranslation<'reports'>>['t']
   settingsT: ReturnType<typeof useTranslation<'settings'>>['t']
   dueCount: number
+  canToggleDashboardCards: boolean
   reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
   /** Global (any page) palette actions, listed before the page's own. */
   scanItems: PaletteContextAction[]
@@ -136,12 +138,17 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
   [APP_ROUTE_PATHS.dashboard]: (c) => {
     const add = createDashboardAddWidgetAction(c.translations.workshop)
+    const cards = createDashboardToggleCardsAction(c.translations.workshop, c.canToggleDashboardCards)
     const reset = createDashboardResetWidgetsAction(c.translations.workshop)
     return mapRegistryActionsToPalette(
-      [add, reset],
+      [add, cards, reset],
       c.access,
       {},
-      { openSourcePicker: () => openDialog(c, add.id), openResetConfirm: () => openDialog(c, reset.id) },
+      {
+        openSourcePicker: () => openDialog(c, add.id),
+        openCardsMenu: () => openDialog(c, cards.id),
+        openResetConfirm: () => openDialog(c, reset.id),
+      },
       () => '',
     )
   },
@@ -333,14 +340,15 @@ function useTyreLabelScanPaletteItems(
 function usePalettePageItems(
   enabled: boolean,
   query: string,
-  base: Omit<PageActionsCtx, 'scanItems' | 'reportsT' | 'settingsT'>,
+  base: Omit<PageActionsCtx, 'scanItems' | 'reportsT' | 'settingsT' | 'canToggleDashboardCards'>,
 ): PaletteItems {
   const scanItems = useTyreLabelScanPaletteItems(base.access, base.inventoryT)
   const { t: reportsT } = useTranslation('reports')
   const { t: settingsT } = useTranslation('settings')
   const mountedItems = useMountedPageActions()
+  const canToggleDashboardCards = useCanToggleDashboardCards()
   return enabled
-    ? filterPaletteContextActions([...listPageActions({ ...base, scanItems, reportsT, settingsT }), ...mountedItems], query)
+    ? filterPaletteContextActions([...listPageActions({ ...base, scanItems, reportsT, settingsT, canToggleDashboardCards }), ...mountedItems], query)
     : []
 }
 
