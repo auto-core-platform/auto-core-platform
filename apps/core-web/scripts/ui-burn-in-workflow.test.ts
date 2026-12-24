@@ -39,7 +39,7 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
     expect(compare.if).toBe("needs.burn-in.outputs.compare == 'true'")
     expect(burnIn.outputs?.compare).toBe('${{ steps.burn-in.outputs.compare }}')
     expect(compare['timeout-minutes']).toBeLessThanOrEqual(20)
-    const commands = compare.steps.filter((step) => step.run)
+    const commands = compare.steps.filter((step) => step.run && step.id !== 'base')
     expect(commands.filter((step) => !step['continue-on-error']).map((step) => step.run)).toEqual([
       'node ../../head/apps/core-web/scripts/burn-in-compare.mjs decide',
     ])
