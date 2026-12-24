@@ -42,13 +42,16 @@ describe('HrAttendanceCorrectionService', () => {
   let identity: { assertOwnerAdmin: jest.Mock };
   let prisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
       create: jest.Mock;
+      update: jest.Mock;
       findFirstOrThrow: jest.Mock;
     };
     site: { findFirst: jest.Mock };
+    employeeWorkSchedule: { findFirst: jest.Mock };
     laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
     workshopTask: { updateMany: jest.Mock };
   };
@@ -58,6 +61,7 @@ describe('HrAttendanceCorrectionService', () => {
   beforeEach(async () => {
     prisma = {
       $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       attendanceEvent: {
         findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([clockIn, autoOut]),
@@ -66,6 +70,7 @@ describe('HrAttendanceCorrectionService', () => {
           .mockImplementation(({ data }) =>
             Promise.resolve({ id: 'evt-new', ...data }),
           ),
+        update: jest.fn().mockResolvedValue({}),
         findFirstOrThrow: jest
           .fn()
           .mockResolvedValue({ ...original, corrections: [] }),
@@ -73,6 +78,7 @@ describe('HrAttendanceCorrectionService', () => {
       site: {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
+      employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
       laborEntry: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -91,7 +97,12 @@ describe('HrAttendanceCorrectionService', () => {
         { provide: DashboardRealtimeService, useValue: realtime },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: {
+            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue({ userId: 'user-owner' }),
+          },
         },
       ],
     }).compile();
@@ -1052,6 +1063,91 @@ describe('HrAttendanceCorrectionService', () => {
         service.cancel('evt-x', { reason: 'Falsch' }),
       ).rejects.toMatchObject({ status: 404 });
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('confirmReview (AUT-3012)', () => {
+    const row = (
+      id: string,
+      type: (typeof T)[keyof typeof T],
+      at: Date,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      ...original,
+      id,
+      type,
+      source: AttendanceEventSource.SELF as AttendanceEventSource,
+      occurred_at: at,
+      review_confirmed_at: null as Date | null,
+      corrections: [],
+      ...extra,
+    });
+
+    it('confirms both entries of a long shift with who and when, and leaves the punches unchanged', async () => {
+      stubOriginal();
+      // Kommen 05:30 to Gehen 21:59 UTC: over the 12 h review threshold.
+      prisma.attendanceEvent.findMany
+        .mockResolvedValueOnce([clockIn, autoOut])
+        .mockResolvedValueOnce([
+          row('evt-in', T.CLOCK_IN, clockIn.occurred_at),
+          row('evt-auto', T.CLOCK_OUT, autoOut.occurred_at, {
+            source: AttendanceEventSource.AUTO_SHIFT_CLOSE,
+          }),
+        ]);
+
+      await service.confirmReview('evt-auto');
+
+      expect(identity.assertOwnerAdmin).toHaveBeenCalled();
+      expect(prisma.attendanceEvent.update.mock.calls).toEqual(
+        ['evt-in', 'evt-auto'].map((id) => [
+          {
+            where: { id, tenant_id: 'tenant-1' },
+            data: {
+              review_confirmed_at: expect.any(Date),
+              review_confirmed_by_user_id: 'user-owner',
+            },
+          },
+        ]),
+      );
+      expect(audit.recordTenantMutation).toHaveBeenCalledTimes(2);
+      expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityId: 'evt-auto',
+          source: 'ATTENDANCE_REVIEW_CONFIRM',
+          after: expect.objectContaining({
+            review_confirmed_by_user_id: 'user-owner',
+            review_confirmed_at: expect.any(String),
+          }),
+        }),
+        expect.anything(),
+      );
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing when the shift is already confirmed', async () => {
+      stubOriginal();
+      prisma.attendanceEvent.findMany
+        .mockResolvedValueOnce([clockIn, autoOut])
+        .mockResolvedValueOnce([
+          row('evt-auto', T.CLOCK_OUT, autoOut.occurred_at, {
+            review_confirmed_at: new Date('2026-08-22T06:00:00Z'),
+          }),
+        ]);
+
+      await service.confirmReview('evt-auto');
+
+      expect(prisma.attendanceEvent.update).not.toHaveBeenCalled();
+      expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for an entry of another tenant and writes nothing', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+
+      await expect(service.confirmReview('evt-other')).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'ATTENDANCE_EVENT_NOT_FOUND' },
+      });
+      expect(prisma.attendanceEvent.update).not.toHaveBeenCalled();
     });
   });
 });

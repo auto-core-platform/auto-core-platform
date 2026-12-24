@@ -1,4 +1,4 @@
-import type { PlannerBooking } from '@/api/workshop'
+import type { PlannerBooking, PlannerGridResponse } from '@/api/workshop'
 import { formatDate, formatTimeInZone } from '@/lib/format/display'
 
 export type IntakeTodayState = 'expected' | 'overdue' | 'accepted'
@@ -17,17 +17,47 @@ export interface IntakeTodayRow {
   state: IntakeTodayState
 }
 
+/** What a day-list row is built from: a bay booking, or a timed order that has no bay yet. */
+export type IntakeAppointment = Pick<PlannerBooking, 'orderId' | 'orderNumber' | 'status' | 'occupancyKind' | 'scheduledStartAt' | 'overdueSince' | 'customer'> & {
+  vehicle: PlannerBooking['vehicle'] | null
+}
+
+/**
+ * The planner lists only orders with a bay under `bookings`. An appointment booked by phone has none yet, so the timed
+ * ones of `unassignedOrders` belong on the day list too (AUT-2836).
+ */
+export function intakeAppointments(planner: Pick<PlannerGridResponse, 'bookings' | 'unassignedOrders'> | undefined): IntakeAppointment[] {
+  const withoutBay = (planner?.unassignedOrders ?? []).flatMap(({ scheduledStartAt, customer, vehicle, ...order }) =>
+    scheduledStartAt
+      ? [{ ...order, scheduledStartAt, customer: customer ?? null, vehicle: vehicle ?? null, occupancyKind: 'BOOKING' as const }]
+      : [],
+  )
+  return [...(planner?.bookings ?? []), ...withoutBay]
+}
+
+/** True when the planner cut off its list of orders without a bay and a hidden one could be an appointment. */
+export function hasHiddenIntakeAppointments(planner: Pick<PlannerGridResponse, 'unassignedOrders' | 'unassignedTotal'> | undefined): boolean {
+  const listed = planner?.unassignedOrders ?? []
+  // Sorted by start with the undated last: once an undated one is listed, every appointment is.
+  return (planner?.unassignedTotal ?? 0) > listed.length && listed.every((order) => Boolean(order.scheduledStartAt))
+}
+
 /** Orders still waiting for check-in; every later status counts as accepted. */
-function stateOf(booking: PlannerBooking, now: number): IntakeTodayState {
+function stateOf(booking: IntakeAppointment, now: number): IntakeTodayState {
   if (booking.status !== 'SCHEDULED') return 'accepted'
   return Date.parse(booking.scheduledStartAt) < now ? 'overdue' : 'expected'
 }
 
-function byStart(a: PlannerBooking, b: PlannerBooking): number {
+function byStart(a: IntakeAppointment, b: IntakeAppointment): number {
   return Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt)
 }
 
-function toRow(booking: PlannerBooking, now: number, timeZone: string): IntakeTodayRow {
+function vehicleColumns(vehicle: IntakeAppointment['vehicle']): Pick<IntakeTodayRow, 'vehicleId' | 'plate' | 'vehicle'> {
+  if (!vehicle) return { vehicleId: '', plate: '', vehicle: '' }
+  return { vehicleId: vehicle.id, plate: vehicle.plate ?? '', vehicle: `${vehicle.make} ${vehicle.model}` }
+}
+
+function toRow(booking: IntakeAppointment, now: number, timeZone: string): IntakeTodayRow {
   return {
     orderId: booking.orderId,
     orderNumber: booking.orderNumber,
@@ -35,16 +65,14 @@ function toRow(booking: PlannerBooking, now: number, timeZone: string): IntakeTo
     date: formatDate(booking.scheduledStartAt, { timeZone }),
     customerId: booking.customer?.id ?? null,
     customerName: booking.customer?.displayName ?? '',
-    vehicleId: booking.vehicle.id,
-    plate: booking.vehicle.plate ?? '',
-    vehicle: `${booking.vehicle.make} ${booking.vehicle.model}`,
+    ...vehicleColumns(booking.vehicle),
     state: stateOf(booking, now),
   }
 }
 
 /** Today's appointments by start time. Floor occupancy and bookings that merely overlap today (started before `fromMs`) are left out. */
 export function buildIntakeTodayRows(
-  bookings: PlannerBooking[],
+  bookings: IntakeAppointment[],
   now: number,
   timeZone: string,
   range: { fromMs: number; toMs: number },
@@ -62,7 +90,7 @@ export function buildIntakeTodayRows(
 
 /** Still-open appointments (SCHEDULED) that started before `beforeMs`: overdue from an earlier day, oldest first. */
 export function buildOverdueIntakeRows(
-  bookings: PlannerBooking[],
+  bookings: IntakeAppointment[],
   now: number,
   timeZone: string,
   beforeMs: number,

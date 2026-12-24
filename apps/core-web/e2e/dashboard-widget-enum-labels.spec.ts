@@ -15,8 +15,8 @@ const WIDGETS = [
   { id: 'a2', name: 'Donut', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-12-05T20:57:24.194Z' },
 ]
 
-function ordersResponse(page: Page) {
-  const list = createMockListResponse(ORDERS)
+function ordersResponse(page: Page, rows: unknown[] = ORDERS) {
+  const list = createMockListResponse(rows)
   return {
     ...list,
     meta: { ...list.meta, nextCursor: null, hasNextPage: false, scopeContextDigest: e2eActiveScopeContextDigest(page) },
@@ -26,7 +26,7 @@ function ordersResponse(page: Page) {
 const PICKERL_WIDGET = { id: 'a3', name: 'Pickerl Liste', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl fällig', href: '/vehicles/pickerl-due', displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' }
 const PICKERL_ROWS = [{ id: 'v1', plate: 'W-PK05', pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } }]
 
-async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]); billRows?: unknown[] | ((url: URL) => unknown[]); customerRows?: (url: URL) => unknown[]; salesOrderRows?: (url: URL) => unknown[] } = {}) {
+async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]); billRows?: unknown[] | ((url: URL) => unknown[]); customerRows?: (url: URL) => unknown[]; salesOrderRows?: (url: URL) => unknown[]; orderRows?: unknown[]; invoiceRows?: unknown[] } = {}) {
   const errors = trackErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: options.widgets ?? WIDGETS }) }),
@@ -58,8 +58,17 @@ async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[
     route.fulfill(json({ count: 3, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ordersResponse(page)) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ordersResponse(page, options.orderRows)) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/capped-count'), (route) =>
+    route.fulfill(json({ count: options.invoiceRows?.length ?? 0, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), (route) => route.fulfill(json(ordersResponse(page, options.invoiceRows ?? []))))
+  // The pointer still rests where the donut segment was, so the opened list prefetches the order row under it.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/o\d(\?.*)?$/), (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop()
+    return route.fulfill(json(ORDERS.find((order) => order.id === id)))
+  })
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
   return errors
@@ -203,5 +212,57 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     await expect(page.getByTestId('widget-unsupported-filter')).toHaveText('Filter wird hier nicht unterstützt: madeUpFilter')
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-widget-unsupported-filter-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+})
+
+const COMPANY = { id: 'c1', type: 'COMPANY', company_name: 'Leitner Bau GmbH', first_name: 'Sepp', last_name: 'Leitner' }
+const PERSON = { id: 'c2', type: 'PRIVATE', company_name: null, first_name: 'Johanna', last_name: 'Huber' }
+const listWidget = (id: string, name: string, sourceKey: string, href: string) =>
+  ({ id, name, sourceKey, sourceLabel: name, href, displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' })
+
+test.describe('AUT-2858 list widgets name customers like the lists (390px)', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  const noHorizontalOverflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+  test('WHEN four sources list company and private customers THEN full names, plate and appointment show without overflow', async ({ page }, testInfo) => {
+    // Only formatted, never compared with today.
+    const orderRows = [{ id: 'o1', order_number: 'WO-2026-0070', status: 'INTAKE', customer: PERSON, vehicle: { plate: 'W-123AB' }, scheduled_start_at: '2026-03-02T07:00:00.000Z' }]
+    const errors = await openDashboardWithOrders(page, {
+      widgets: [
+        listWidget('n1', 'Aufträge', 'workshop-orders', '/workshop/orders'),
+        listWidget('n2', 'Kunden', 'customers', '/customers'),
+        listWidget('n3', 'Rechnungen', 'invoices', '/sales/invoices'),
+        listWidget('n4', 'Kundenaufträge', 'sales-orders', '/sales-orders'),
+      ],
+      orderRows,
+      customerRows: () => [{ ...COMPANY, email: 'buchhaltung-niederlassung@leitner-bau.example.test', address_city: 'Wiener Neudorf' }, PERSON],
+      invoiceRows: [{ id: 'i1', invoice_number: 'RE-2026-0001', status: 'ISSUED', customer: COMPANY, outstanding_amount: '70.00', due_date: '2026-03-16T12:00:00.000Z' }],
+      salesOrderRows: () => [{ id: 's1', order_number: 'KA-2026-0001', status: 'DRAFT', customer: COMPANY }],
+    })
+    await expect(page.getByRole('link', { name: /WO-2026-0070 · W-123AB · Johanna Huber · 02\.03\.2026, 08:00/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Leitner Bau GmbH · buchhaltung/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /RE-2026-0001 · Leitner Bau GmbH · offen .*70,00.* · fällig 16\.03\.2026/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /KA-2026-0001 · Leitner Bau GmbH/ })).toBeVisible()
+    expect(await noHorizontalOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-list-widgets-customer-names-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN two customers share a last name THEN the "Kunde" donut keeps them apart', async ({ page }, testInfo) => {
+    const orderRows = ['Johanna', 'Karl'].map((first_name, index) => ({ id: `o${index + 1}`, order_number: `WO-2026-000${index + 1}`, status: 'INTAKE', customer: { ...PERSON, id: `p${index}`, first_name } }))
+    const errors = await openDashboardWithOrders(page, {
+      widgets: [{ ...listWidget('n5', 'Aufträge je Kunde', 'workshop-orders', '/workshop/orders'), displayType: 'donut', groupByField: 'customer.last_name' }],
+      orderRows,
+    })
+    await expect(page.locator('.recharts-pie-sector')).toHaveCount(2)
+    await expect(page.getByText('Johanna Huber')).toBeVisible()
+    await expect(page.getByText('Karl Huber')).toBeVisible()
+    // The pie grows from a sliver: wait until the two halves fill the circle (each 170 wide at radius 85) before the screenshot.
+    await expect.poll(async () => (await page.locator('.recharts-pie-sector').first().boundingBox())?.width ?? 0).toBeGreaterThan(160)
+    expect(await noHorizontalOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-customer-donut-same-last-name-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

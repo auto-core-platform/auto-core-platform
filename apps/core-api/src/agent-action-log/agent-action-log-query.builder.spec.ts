@@ -32,9 +32,7 @@ describe('agent-action-log-query.builder', () => {
   });
 
   it('filters agent_id with a case-insensitive substring match', () => {
-    expect(
-      buildAgentActionWhere('tenant-1', { agentId: 'qa-fresh' }),
-    ).toEqual({
+    expect(buildAgentActionWhere('tenant-1', { agentId: 'qa-fresh' })).toEqual({
       tenant_id: 'tenant-1',
       agent_id: { contains: 'qa-fresh', mode: 'insensitive' },
     });
@@ -51,6 +49,20 @@ describe('agent-action-log-query.builder', () => {
         contains: 'draft_workshop_order',
         mode: 'insensitive',
       },
+    });
+  });
+
+  it('combines action type lists with the substring search', () => {
+    const where = buildAgentActionWhere('tenant-1', {
+      actionType: 'order',
+      actionTypes: 'workshop_order.create, mcp.draft_workshop_order',
+      excludeActionTypes: 'noop,',
+    });
+    expect(where.action_type).toEqual({
+      contains: 'order',
+      mode: 'insensitive',
+      in: ['workshop_order.create', 'mcp.draft_workshop_order'],
+      notIn: ['noop'],
     });
   });
 

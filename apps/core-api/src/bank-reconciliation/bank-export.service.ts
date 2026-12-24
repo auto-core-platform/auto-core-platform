@@ -17,6 +17,12 @@ import {
   buildBankExportCsv,
   type BankExportLine,
 } from './bank-export-csv.js';
+import {
+  legacyExportLines,
+  loadPendingLegacyFilings,
+  markLegacyFilingsExported,
+} from './bank-legacy-filing.js';
+import { loadTransferRemainders } from './bank-export-remainders.js';
 import type {
   BankExportBatchDto,
   ListBankExportBatchesResponseDto,
@@ -35,6 +41,9 @@ const PAYMENT_SELECT = {
   updatedAt: true,
   bank_export_batch_id: true,
   bank_transaction_id: true,
+  transfer_date: true,
+  transfer_reference: true,
+  reversed_at: true,
   invoice: {
     select: {
       invoice_number: true,
@@ -89,7 +98,10 @@ function toBatchDto(
   };
 }
 
-/** The exportable state of one legal entity (all its sites, whoever exports): never exported allocations, and reversals of exported ones. */
+/**
+ * The exportable state of one legal entity (all its sites, whoever exports): never exported payments, and reversals of
+ * exported ones. Covers bank allocations and transfers recorded by hand on the invoice (value date, no statement line).
+ */
 function pendingWhere(
   tenantId: string,
   legalEntityId: string,
@@ -98,35 +110,61 @@ function pendingWhere(
     tenant_id: tenantId,
     legal_entity_id: legalEntityId,
     method: PaymentMethod.BANK_TRANSFER,
-    bank_transaction_id: { not: null },
-    OR: [
-      { status: PaymentStatus.SETTLED, bank_export_batch_id: null },
+    AND: [
       {
-        status: PaymentStatus.REVERSED,
-        bank_export_batch_id: { not: null },
-        bank_reversal_batch_id: null,
+        OR: [
+          { bank_transaction_id: { not: null } },
+          { transfer_date: { not: null } },
+        ],
+      },
+      {
+        OR: [
+          { status: PaymentStatus.SETTLED, bank_export_batch_id: null },
+          {
+            status: PaymentStatus.REVERSED,
+            bank_export_batch_id: { not: null },
+            bank_reversal_batch_id: null,
+          },
+        ],
       },
     ],
   };
 }
 
-function remainders(
-  settled: { bank_transaction_id: string | null; amount: Prisma.Decimal }[],
-) {
-  const paid = new Map<string, Prisma.Decimal>();
-  for (const { bank_transaction_id, amount } of settled) {
-    if (!bank_transaction_id) continue;
-    paid.set(
-      bank_transaction_id,
-      (paid.get(bank_transaction_id) ?? new Prisma.Decimal(0)).plus(amount),
-    );
+/** The statement fields of a line; a transfer recorded by hand carries its own value date and reference. */
+function sourceFields(payment: ExportPayment) {
+  const statement = payment.bank_transaction;
+  const day = statement?.booking_date ?? payment.transfer_date;
+  return {
+    bankReference: statement?.bank_ref ?? '',
+    referenceText:
+      (statement ? statement.reference_text : payment.transfer_reference) ?? '',
+    bookingDate: day?.toISOString().slice(0, 10) ?? null,
+  };
+}
+
+/** A reversal points at the exported line and takes the amount back with a minus. */
+function entryFields(payment: ExportPayment, reversalOf: Map<string, string>) {
+  const batchId = reversalOf.get(payment.id);
+  if (batchId === undefined) {
+    const entryType = payment.bank_transaction ? 'ALLOCATION' : 'MANUAL';
+    return {
+      entryType,
+      allocationId: payment.id,
+      reversesAllocationId: null,
+      reversesBatchId: null,
+      amount: payment.amount.toFixed(2),
+      entryAt: payment.createdAt,
+    } as const;
   }
-  return (payment: ExportPayment) =>
-    payment
-      .bank_transaction!.amount.minus(
-        paid.get(payment.bank_transaction_id!) ?? 0,
-      )
-      .toFixed(2);
+  return {
+    entryType: 'REVERSAL',
+    allocationId: `${payment.id}:R`,
+    reversesAllocationId: payment.id,
+    reversesBatchId: batchId,
+    amount: payment.amount.negated().toFixed(2),
+    entryAt: reversedAt(payment),
+  } as const;
 }
 
 function toLine(
@@ -134,23 +172,13 @@ function toLine(
   remainder: string,
   reversalOf: Map<string, string>,
 ): BankExportLine {
-  const reversal = reversalOf.has(payment.id);
   return {
-    entryType: reversal ? 'REVERSAL' : 'ALLOCATION',
-    allocationId: reversal ? `${payment.id}:R` : payment.id,
-    reversesAllocationId: reversal ? payment.id : null,
-    reversesBatchId: reversal ? (reversalOf.get(payment.id) ?? null) : null,
-    bankReference: payment.bank_transaction!.bank_ref,
+    ...sourceFields(payment),
+    ...entryFields(payment, reversalOf),
     invoiceNumber: payment.invoice.invoice_number ?? '',
     customerName: customerName(payment.invoice.customer),
-    referenceText: payment.bank_transaction!.reference_text ?? '',
-    amount: payment.amount.toFixed(2),
     currency: payment.currency,
     transferRemainder: remainder,
-    entryAt: reversal ? reversedAt(payment) : payment.createdAt,
-    bookingDate: payment
-      .bank_transaction!.booking_date.toISOString()
-      .slice(0, 10),
   };
 }
 
@@ -164,7 +192,9 @@ async function loadPendingLines(
     select: PAYMENT_SELECT,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  if (!pending.length) throw bankExportNothingNew();
+  const legacy = await loadPendingLegacyFilings(tx, tenantId, legalEntityId);
+  const legacyCount = legacy.filings.length + legacy.reversals.length;
+  if (!pending.length && !legacyCount) throw bankExportNothingNew();
   // A reversal is exported when the allocation was exported before; the rest never left ACP.
   const reversals = pending
     .filter((payment) => Boolean(payment.bank_export_batch_id))
@@ -176,24 +206,32 @@ async function loadPendingLines(
   const allocations = pending.filter(
     (payment) => !payment.bank_export_batch_id,
   );
-  const settled = await tx.payment.findMany({
-    where: {
-      tenant_id: tenantId,
-      bank_transaction_id: {
-        in: [...new Set(pending.map((p) => p.bank_transaction_id!))],
-      },
-      status: PaymentStatus.SETTLED,
-    },
-    select: { bank_transaction_id: true, amount: true },
-  });
-  const remainderOf = remainders(settled);
+  const remainderOf = await loadTransferRemainders(tx, tenantId, [
+    ...pending.flatMap((p) =>
+      p.bank_transaction
+        ? { id: p.bank_transaction_id!, amount: p.bank_transaction.amount }
+        : [],
+    ),
+    ...[...legacy.filings, ...legacy.reversals].map((filing) => ({
+      id: filing.bank_transaction_id,
+      amount: filing.bank_transaction.amount,
+    })),
+  ]);
   const reversalOf = new Map(
     reversals.map((p) => [p.id, p.bank_export_batch_id!]),
   );
-  const lines = [...allocations, ...reversals].map((payment) =>
-    toLine(payment, remainderOf(payment), reversalOf),
-  );
-  return { allocations, reversals, lines };
+  const lines = [...allocations, ...reversals].map((payment) => {
+    const transferId = payment.bank_transaction_id;
+    // A transfer recorded by hand has no statement line and so no remainder.
+    const remainder = transferId ? remainderOf(transferId) : '';
+    return toLine(payment, remainder, reversalOf);
+  });
+  return {
+    allocations,
+    reversals,
+    legacy,
+    lines: [...lines, ...legacyExportLines(legacy, remainderOf)],
+  };
 }
 
 async function markExported(
@@ -230,7 +268,7 @@ async function markExported(
 }
 
 function reversedAt(payment: ExportPayment): Date {
-  return payment.bank_reversed_at ?? payment.updatedAt;
+  return payment.bank_reversed_at ?? payment.reversed_at ?? payment.updatedAt;
 }
 
 @Injectable()
@@ -252,11 +290,13 @@ export class BankExportService {
         tenantId,
         legalEntityId,
       );
-      const { allocations, reversals, lines } = await loadPendingLines(
+      const { allocations, reversals, legacy, lines } = await loadPendingLines(
         tx,
         tenantId,
         legalEntityId,
       );
+      const allocationCount = allocations.length + legacy.filings.length;
+      const reversalCount = reversals.length + legacy.reversals.length;
 
       const last = await tx.bankExportBatch.aggregate({
         where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
@@ -274,19 +314,22 @@ export class BankExportService {
           file_name: bankExportFileName(entityName, new Date(), sequence),
           content,
           content_sha256: createHash('sha256').update(content).digest('hex'),
-          allocation_count: allocations.length,
-          reversal_count: reversals.length,
+          allocation_count: allocationCount,
+          reversal_count: reversalCount,
           created_by_user_id: access.userId,
         },
         select: BATCH_SELECT,
       });
       await markExported(tx, tenantId, id, allocations, reversals);
+      if (!(await markLegacyFilingsExported(tx, tenantId, id, legacy))) {
+        throw bankExportNothingNew();
+      }
       await this.audit(tx, access.userId, tenantId, {
         id,
         legalEntityId,
         sequence,
-        allocations: allocations.length,
-        reversals: reversals.length,
+        allocations: allocationCount,
+        reversals: reversalCount,
       });
       return toBatchDto(batch);
     });

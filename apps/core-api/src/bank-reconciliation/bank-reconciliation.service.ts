@@ -1,5 +1,6 @@
 import {
   screenBankEntries,
+  statementBookingPeriod,
   toImportWarnings,
 } from './bank-import-screening.js';
 import { BadRequestException, Logger, Injectable } from '@nestjs/common';
@@ -10,12 +11,11 @@ import {
   bankStatementInvalidEntry,
   bankStatementUnknownAccount,
   bankStatementUnsupportedFormat,
+  bankStatementUnsupportedEncoding,
 } from './bank-matching.errors.js';
 import {
   type BankStatementImport,
   BankTransactionStatus,
-  PaymentMethod,
-  PaymentStatus,
   Prisma,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -39,8 +39,14 @@ import {
   userDisplayName,
 } from './bank-user-display-name.js';
 import {
-  bankTransactionSearchWhere,
-  bookingDateWhere,
+  bankListWhere,
+  bankStatusWhere,
+  loadSearchRemainders,
+} from './bank-list-where.js';
+import { BankMatchOverviewService } from './bank-match-overview.service.js';
+import {
+  SETTLED_BANK_PAYMENTS,
+  unallocatedRemainder,
 } from './bank-transaction-search.js';
 import type {
   BankStatementImportResponseDto,
@@ -60,6 +66,7 @@ import {
   Camt053ContentError,
   Camt053EmptyError,
 } from './camt053.parser.js';
+import { Camt053EncodingError } from './camt053.encoding.js';
 
 const DEFAULT_LIST_LIMIT = 50;
 
@@ -73,28 +80,13 @@ function listFilterHashInput(
     followUp: query.followUp === true,
     includePartial,
     direction: query.direction ?? null,
+    match: query.match ?? null,
     legal_entity_id: query.legal_entity_id ?? null,
     receiving_iban: query.receiving_iban ?? null,
     q: query.q?.trim() || null,
     dateFrom: query.dateFrom ?? null,
     dateTo: query.dateTo ?? null,
-  };
-}
-
-/** Booking days the file covers: statement `FrToDt` plus every entry date (duplicates included). */
-function statementBookingPeriod(
-  statements: ParsedCamt053Statement[],
-): { from: Date; to: Date } | null {
-  const days = statements.flatMap((stmt) => [
-    ...(stmt.periodFrom ? [stmt.periodFrom] : []),
-    ...(stmt.periodTo ? [stmt.periodTo] : []),
-    ...stmt.entries.map((entry) => entry.bookingDate),
-  ]);
-  if (days.length === 0) return null;
-  days.sort();
-  return {
-    from: new Date(`${days[0]}T00:00:00.000Z`),
-    to: new Date(`${days[days.length - 1]}T00:00:00.000Z`),
+    transaction_id: query.transaction_id ?? null,
   };
 }
 
@@ -209,6 +201,7 @@ function toImportRecord(p: {
   newCount: number;
   duplicateCount: number;
   screened: ReturnType<typeof screenBankEntries>;
+  pendingCount: number;
   bookingPeriod: { from: Date; to: Date } | null;
 }): Prisma.BankStatementImportUncheckedCreateInput {
   return {
@@ -228,6 +221,7 @@ function toImportRecord(p: {
     skipped_zero_count: p.screened.skippedZeroCount,
     rejected_future_count: p.screened.rejectedFutureCount,
     warnings: p.screened.warnings,
+    skipped_pending_count: p.pendingCount,
     booking_from: p.bookingPeriod?.from ?? null,
     booking_to: p.bookingPeriod?.to ?? null,
   };
@@ -367,12 +361,22 @@ function latestPayment(payments: BankPaymentRow[]): BankPaymentRow | null {
   );
 }
 
+const NOT_IGNORED = {
+  reason: null,
+  returnDebitId: null,
+  legacyDocNo: null,
+  by: null,
+  at: null,
+};
+
 function ignoreFields(ignore?: BankIgnoreInfo) {
+  const info = ignore ?? NOT_IGNORED;
   return {
-    ignored_reason: ignore?.reason ?? null,
-    ignored_return_debit_id: ignore?.returnDebitId ?? null,
-    ignored_by: ignore?.by ?? null,
-    ignored_at: ignore?.at.toISOString() ?? null,
+    ignored_reason: info.reason,
+    ignored_return_debit_id: info.returnDebitId,
+    ignored_legacy_doc_no: info.legacyDocNo,
+    ignored_by: info.by,
+    ignored_at: info.at?.toISOString() ?? null,
   };
 }
 
@@ -384,13 +388,62 @@ function directionWhere(direction: ListBankTransactionsQueryDto['direction']) {
   return direction === 'CREDIT' ? { NOT: PLAIN_DEBIT } : PLAIN_DEBIT;
 }
 
-const SETTLED_BANK_PAYMENTS = {
-  method: PaymentMethod.BANK_TRANSFER,
-  status: PaymentStatus.SETTLED,
-} as const;
+/**
+ * A re-upload of a stored file only adds something when entries rejected as
+ * future-dated are acceptable by now (AUT-2927).
+ */
+function recoverableCount(
+  existing: BankStatementImport,
+  screened: ReturnType<typeof screenBankEntries>,
+): number {
+  return Math.max(
+    0,
+    existing.rejected_future_count - screened.rejectedFutureCount,
+  );
+}
+
+/**
+ * Moves the stored counts of a re-uploaded file to what has been taken over
+ * now. The rejected count is part of the filter, so of two parallel re-uploads
+ * only one imports (AUT-2927).
+ */
+async function claimRecovery(
+  tx: Prisma.TransactionClient,
+  existing: BankStatementImport,
+  record: Prisma.BankStatementImportUncheckedCreateInput,
+): Promise<boolean> {
+  const { count } = await tx.bankStatementImport.updateMany({
+    where: {
+      tenant_id: existing.tenant_id,
+      id: existing.id,
+      rejected_future_count: existing.rejected_future_count,
+    },
+    data: {
+      imported_count: { increment: record.imported_count ?? 0 },
+      duplicate_count: { increment: record.duplicate_count ?? 0 },
+      rejected_future_count: record.rejected_future_count,
+      warnings: record.warnings,
+      skipped_pending_count: record.skipped_pending_count,
+      booking_from: record.booking_from,
+      booking_to: record.booking_to,
+    },
+  });
+  return count === 1;
+}
+
+/** Creates the import row, or claims the stored one on a re-upload; null when another upload was first. */
+async function storeImport(
+  tx: Prisma.TransactionClient,
+  existing: BankStatementImport | null,
+  record: Prisma.BankStatementImportUncheckedCreateInput,
+): Promise<BankStatementImport | null> {
+  if (!existing) return tx.bankStatementImport.create({ data: record });
+  return (await claimRecovery(tx, existing, record)) ? existing : null;
+}
 
 function existingImportResult(
   existing: BankStatementImport,
+  pendingCount: number,
 ): BankStatementImportResponseDto {
   return {
     importId: existing.id,
@@ -409,8 +462,23 @@ function existingImportResult(
     skippedZeroCount: existing.skipped_zero_count,
     rejectedFutureCount: existing.rejected_future_count,
     warnings: toImportWarnings(existing.warnings),
+    skippedPendingCount: pendingCount,
     deduplicated: true,
   };
+}
+
+/** The public error code for a file the parser refused. */
+function statementRefusal(error: BadRequestException): BadRequestException {
+  if (error instanceof Camt053EmptyError) return bankStatementEmpty();
+  if (error instanceof Camt053EncodingError) {
+    return bankStatementUnsupportedEncoding();
+  }
+  if (error instanceof Camt053ContentError) {
+    return error.entry === null || error.field === null
+      ? bankStatementAccountMissing()
+      : bankStatementInvalidEntry(error.entry, error.field);
+  }
+  return bankStatementUnsupportedFormat();
 }
 
 @Injectable()
@@ -422,6 +490,7 @@ export class BankReconciliationService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly payables: BankPayableService,
+    private readonly matchOverview: BankMatchOverviewService,
   ) {}
 
   private parseStatementFile(buffer: Buffer) {
@@ -435,13 +504,7 @@ export class BankReconciliationService {
           ? `camt.053 import rejected: entry ${error.entry ?? '-'}, field ${error.field ?? '-'}`
           : 'camt.053 import rejected',
       );
-      if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
-      if (error instanceof Camt053ContentError) {
-        throw error.entry === null || error.field === null
-          ? bankStatementAccountMissing()
-          : bankStatementInvalidEntry(error.entry, error.field);
-      }
-      throw bankStatementUnsupportedFormat();
+      throw statementRefusal(error);
     }
   }
 
@@ -464,6 +527,10 @@ export class BankReconciliationService {
     const creditEntries = allEntries.filter((e) => e.isCredit).length;
     const debitEntries = allEntries.length - creditEntries;
     const bookingPeriod = statementBookingPeriod(parsed.statements);
+    const pendingCount = parsed.statements.reduce(
+      (sum, statement) => sum + statement.pendingCount,
+      0,
+    );
     const currentUser = await resolveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -478,11 +545,14 @@ export class BankReconciliationService {
           file_sha256: fileSha256,
         },
       });
-      if (existingImport) {
-        return existingImportResult(existingImport);
+      const screened = screenBankEntries(allEntries);
+      const recoverable = existingImport
+        ? recoverableCount(existingImport, screened)
+        : 0;
+      if (existingImport && recoverable === 0) {
+        return existingImportResult(existingImport, pendingCount);
       }
 
-      const screened = screenBankEntries(allEntries);
       const newEntries = await this.filterDuplicateEntries(
         tx,
         tenantId,
@@ -490,74 +560,49 @@ export class BankReconciliationService {
         receivingIban,
         screened.accepted,
       );
-      const duplicateCount = screened.accepted.length - newEntries.length;
-
-      const createdImport = await tx.bankStatementImport.create({
-        data: toImportRecord({
-          tenantId,
-          legalEntityId,
-          uploadedByUserId: currentUser?.id,
-          fileName: file.originalname,
-          fileSha256,
-          receivingIban,
-          statementId,
-          allEntries,
-          creditEntries,
-          debitEntries,
-          newCount: newEntries.length,
-          duplicateCount,
-          screened,
-          bookingPeriod,
-        }),
-      });
-
-      // AUT-2914: a debit with a suggestion from the open bills joins the open list; the rest stays skipped.
-      const suggestedDebits = await this.payables.debitsWithSuggestion(
-        tx,
-        tenantId,
-        newEntries.map((entry) =>
-          entry.isCredit || entry.isReturnDebit || entry.currency !== 'EUR'
-            ? null
-            : {
-                amount: new Prisma.Decimal(entry.amount),
-                bookingDate: new Date(`${entry.bookingDate}T00:00:00.000Z`),
-                referenceText: entry.referenceText,
-                counterpartyName: entry.remitterName,
-                ibanFingerprint: entry.remitterIban
-                  ? computeIbanFingerprint(
-                      tenantId,
-                      entry.remitterIban,
-                      ibanHmacSecret,
-                    )
-                  : null,
-              },
-        ),
+      // On a re-upload only the recovered entries count: the rest is stored already.
+      const duplicateCount = Math.max(
+        0,
+        (existingImport ? recoverable : screened.accepted.length) -
+          newEntries.length,
       );
 
-      if (newEntries.length > 0) {
-        await tx.bankTransaction.createMany({
-          data: newEntries.map((entry, index) => ({
-            ...toBankTransactionRow(entry, {
-              tenantId,
-              legalEntityId,
-              importId: createdImport.id,
-              receivingIban,
-              ibanHmacSecret,
-            }),
-            // AUT-2914: a debit with a suggestion from the open bills joins the open list.
-            ...(suggestedDebits.has(index)
-              ? { status: BankTransactionStatus.UNMATCHED }
-              : {}),
-          })),
-        });
+      const record = toImportRecord({
+        tenantId,
+        legalEntityId,
+        uploadedByUserId: currentUser?.id,
+        fileName: file.originalname,
+        fileSha256,
+        receivingIban,
+        statementId,
+        allEntries,
+        creditEntries,
+        debitEntries,
+        newCount: newEntries.length,
+        duplicateCount,
+        screened,
+        pendingCount,
+        bookingPeriod,
+      });
+      const storedImport = await storeImport(tx, existingImport, record);
+      if (!storedImport) {
+        return existingImportResult(existingImport!, pendingCount);
       }
 
+      await this.insertTransactions(tx, newEntries, {
+        tenantId,
+        legalEntityId,
+        importId: storedImport.id,
+        receivingIban,
+        ibanHmacSecret,
+      });
+
       return {
-        importId: createdImport.id,
+        importId: storedImport.id,
         legalEntityId,
         receivingIban,
         statementId,
-        format: createdImport.format,
+        format: storedImport.format,
         totalEntries: allEntries.length,
         creditEntries,
         debitEntries,
@@ -567,9 +612,52 @@ export class BankReconciliationService {
         skippedZeroCount: screened.skippedZeroCount,
         rejectedFutureCount: screened.rejectedFutureCount,
         warnings: screened.warnings,
+        skippedPendingCount: pendingCount,
         deduplicated: false,
       };
     });
+  }
+
+  private async insertTransactions(
+    tx: Prisma.TransactionClient,
+    newEntries: ParsedCamt053Entry[],
+    scope: Parameters<typeof toBankTransactionRow>[1],
+  ): Promise<void> {
+    const { tenantId, ibanHmacSecret } = scope;
+    // AUT-2914: a debit with a suggestion from the open bills joins the open list; the rest stays skipped.
+    const suggestedDebits = await this.payables.debitsWithSuggestion(
+      tx,
+      tenantId,
+      newEntries.map((entry) =>
+        entry.isCredit || entry.isReturnDebit || entry.currency !== 'EUR'
+          ? null
+          : {
+              amount: new Prisma.Decimal(entry.amount),
+              bookingDate: new Date(`${entry.bookingDate}T00:00:00.000Z`),
+              referenceText: entry.referenceText,
+              counterpartyName: entry.remitterName,
+              ibanFingerprint: entry.remitterIban
+                ? computeIbanFingerprint(
+                    tenantId,
+                    entry.remitterIban,
+                    ibanHmacSecret,
+                  )
+                : null,
+            },
+      ),
+    );
+
+    if (newEntries.length > 0) {
+      await tx.bankTransaction.createMany({
+        data: newEntries.map((entry, index) => ({
+          ...toBankTransactionRow(entry, scope),
+          // AUT-2914: a debit with a suggestion from the open bills joins the open list.
+          ...(suggestedDebits.has(index)
+            ? { status: BankTransactionStatus.UNMATCHED }
+            : {}),
+        })),
+      });
+    }
   }
 
   async listTransactions(query: ListBankTransactionsQueryDto) {
@@ -587,9 +675,20 @@ export class BankReconciliationService {
     const statusWhere =
       query.followUp === true
         ? { ...BANK_FOLLOW_UP_WHERE }
-        : this.statusWhere(query, includePartial);
+        : bankStatusWhere(query, includePartial);
+    // AUT-2924: the match quality is computed, so the filter narrows the open list to the ids of that quality.
+    const matchWhere =
+      query.match && query.status === BankTransactionStatus.UNMATCHED
+        ? { id: { in: await this.matchOverview.idsOf(query) } }
+        : {};
+    const remainders = await loadSearchRemainders(
+      this.prisma,
+      tenantId,
+      query.q,
+    );
     const baseWhere = {
-      ...this.listWhere(tenantId, query, statusWhere),
+      ...bankListWhere(tenantId, query, statusWhere, remainders),
+      ...matchWhere,
       ...directionWhere(query.direction),
     };
 
@@ -626,10 +725,15 @@ export class BankReconciliationService {
   ): Promise<BankTransactionSummaryDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const openWhere = this.listWhere(
+    const remainders = await loadSearchRemainders(
+      this.prisma,
       tenantId,
-      query,
-      this.statusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
+      query.q,
+    );
+    const listWhere = (statusWhere: Record<string, unknown>) =>
+      bankListWhere(tenantId, query, statusWhere, remainders);
+    const openWhere = listWhere(
+      bankStatusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
     );
     const [
       unmatchedCount,
@@ -641,19 +745,19 @@ export class BankReconciliationService {
     ] = await Promise.all([
       this.prisma.bankTransaction.count({ where: openWhere }),
       this.prisma.bankTransaction.count({
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.MATCHED,
         }),
       }),
       this.prisma.bankTransaction.count({
         // The Ignored tab lists manually ignored credits and return debits only.
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.IGNORED,
           NOT: PLAIN_DEBIT,
         }),
       }),
       this.prisma.bankTransaction.aggregate({
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.UNMATCHED,
           is_credit: true,
           // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
@@ -662,7 +766,7 @@ export class BankReconciliationService {
         _sum: { amount: true },
       }),
       this.prisma.bankTransaction.findMany({
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.MATCHED,
           has_open_remainder: true,
           non_eur: false,
@@ -676,14 +780,11 @@ export class BankReconciliationService {
         },
       }),
       this.prisma.bankTransaction.count({
-        where: this.listWhere(tenantId, query, { ...BANK_FOLLOW_UP_WHERE }),
+        where: listWhere({ ...BANK_FOLLOW_UP_WHERE }),
       }),
     ]);
     const remainder = partial.reduce(
-      (sum, row) =>
-        sum.plus(
-          row.payments.reduce((paid, p) => paid.minus(p.amount), row.amount),
-        ),
+      (sum, row) => sum.plus(unallocatedRemainder(row)),
       new Prisma.Decimal(0),
     );
     return {
@@ -694,25 +795,6 @@ export class BankReconciliationService {
       matchedCount,
       ignoredCount,
       followUpCount,
-    };
-  }
-
-  private listWhere(
-    tenantId: string,
-    query: BankTransactionFilterQueryDto,
-    statusWhere: Record<string, unknown>,
-  ): Record<string, unknown> {
-    return {
-      tenant_id: tenantId,
-      AND: [
-        statusWhere,
-        bookingDateWhere(query.dateFrom, query.dateTo),
-        ...bankTransactionSearchWhere(query.q),
-      ],
-      ...(query.legal_entity_id
-        ? { legal_entity_id: query.legal_entity_id }
-        : {}),
-      ...(query.receiving_iban ? { receiving_iban: query.receiving_iban } : {}),
     };
   }
 
@@ -742,19 +824,6 @@ export class BankReconciliationService {
       .map((row) => row.id);
     const info = await loadBankIgnoreInfo(this.prisma, tenantId, ignoredIds);
     return rows.map((row) => ({ ...row, ignore: info.get(row.id) }));
-  }
-
-  private statusWhere(
-    query: Pick<ListBankTransactionsQueryDto, 'status'>,
-    includePartial: boolean,
-  ): Record<string, unknown> {
-    if (!includePartial) return query.status ? { status: query.status } : {};
-    return {
-      OR: [
-        { status: BankTransactionStatus.UNMATCHED },
-        { status: BankTransactionStatus.MATCHED, has_open_remainder: true },
-      ],
-    };
   }
 
   private async buildIbanEntityMap(

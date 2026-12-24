@@ -1,9 +1,10 @@
-import { ImportEntityType, ImportRowAction } from '@prisma/client';
+import { ImportEntityType, ImportRowAction, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import type { ParsedCsv } from './csv-parse.util.js';
+import { cell, loadImportMappingRows } from './canonical-csv-cell.util.js';
+import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
 import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
-import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
+import type { DryRunRowResult } from './import.types.js';
 import {
   guardDryRunGroupCap,
   oversizedRowNosFromParsedCsv,
@@ -14,6 +15,7 @@ import {
 } from './labor-operation-make.js';
 import { loadAwMinutesByBrand } from './labor-import-hours.js';
 import {
+  laborImportCode,
   normalizeLaborOperationRow,
   planLaborOperationDryRunRow,
   type LaborMatchContext,
@@ -36,32 +38,82 @@ function mapFitment(fitment: {
   };
 }
 
-async function loadLaborMatchContext(
+/** Values per lookup, far below the PostgreSQL limit of 65,535 parameters. */
+const OPERATION_LOOKUP_CHUNK_SIZE = 1_000;
+
+function lookupChunks(values: string[]): string[][] {
+  // PostgreSQL text cannot contain a null byte, so such cells cannot match.
+  const keys = [
+    ...new Set(values.filter((value) => value !== '' && !value.includes('\0'))),
+  ];
+  const chunks: string[][] = [];
+  for (let i = 0; i < keys.length; i += OPERATION_LOOKUP_CHUNK_SIZE) {
+    chunks.push(keys.slice(i, i + OPERATION_LOOKUP_CHUNK_SIZE));
+  }
+  return chunks;
+}
+
+/**
+ * The tenant's operations, with fitments, that the file can match: by code
+ * ignoring case, or by the id an external id is mapped to.
+ */
+async function loadMatchableOperations(
   prisma: PrismaService,
   tenantId: string,
-  sourceSystem: string,
-  options: ImportJobOptions,
+  codes: string[],
+  mappedIds: string[],
+) {
+  const load = (where: Prisma.LaborOperationWhereInput) =>
+    prisma.laborOperation.findMany({
+      where: { ...where, tenant_id: tenantId },
+      include: { fitments: { where: { tenant_id: tenantId } } },
+    });
+  const operations: Awaited<ReturnType<typeof load>> = [];
+  for (const chunk of lookupChunks(codes)) {
+    operations.push(
+      ...(await load({ code: { in: chunk, mode: 'insensitive' } })),
+    );
+  }
+  const loaded = new Set(operations.map((operation) => operation.id));
+  for (const chunk of lookupChunks(mappedIds.filter((id) => !loaded.has(id)))) {
+    operations.push(...(await load({ id: { in: chunk } })));
+  }
+  return operations;
+}
+
+/** Loads only what the file's rows can match, so the catalog size does not matter. */
+async function loadLaborMatchContext(
+  prisma: PrismaService,
+  input: ImportDryRunInput,
+  parsed: ParsedCsv,
 ): Promise<LaborMatchContext> {
-  const [mappings, operations, categories, makeLookup, awMinutesFor] =
-    await Promise.all([
-      prisma.externalIdMapping.findMany({
-        where: {
-          tenant_id: tenantId,
-          entity_type: ImportEntityType.LABOR_OPERATION,
-          source_system: sourceSystem,
-        },
-      }),
-      prisma.laborOperation.findMany({
-        where: { tenant_id: tenantId },
-        include: { fitments: true },
-      }),
-      prisma.laborCategory.findMany({
-        where: { tenant_id: tenantId, is_active: true },
-        select: { id: true, name: true },
-      }),
-      loadLaborMakeLookup(prisma, tenantId),
-      loadAwMinutesByBrand(prisma, tenantId),
-    ]);
+  const { tenantId, mapping } = input;
+  const [categories, makeLookup, awMinutesFor] = await Promise.all([
+    prisma.laborCategory.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      select: { id: true, name: true },
+    }),
+    loadLaborMakeLookup(prisma, tenantId),
+    loadAwMinutesByBrand(prisma, tenantId),
+  ]);
+  const makeContext = {
+    makePrefixes: normalizeLaborMakePrefixes(input.options.labor_make_prefixes),
+    canonicalMakeByKey: makeLookup.canonicalMakeByKey,
+  };
+  const records = parsed.rows.map((row) => rowToRecord(parsed.headers, row));
+  const mappings = await loadImportMappingRows(
+    prisma,
+    input,
+    ImportEntityType.LABOR_OPERATION,
+    'external_id',
+    records.map((record) => cell(record, mapping, 'external_id')),
+  );
+  const operations = await loadMatchableOperations(
+    prisma,
+    tenantId,
+    records.map((record) => laborImportCode(record, mapping, makeContext)),
+    mappings.map((row) => row.entity_id),
+  );
 
   const operationByCode = new Map<string, string>();
   const operationById = new Map<string, LaborOperationSnapshot>();
@@ -88,6 +140,7 @@ async function loadLaborMatchContext(
   }
 
   return {
+    ...makeContext,
     mappingByExternalId: new Map(
       mappings.map((row) => [row.external_id, row.entity_id]),
     ),
@@ -96,9 +149,7 @@ async function loadLaborMatchContext(
     categoryByName,
     externalIdSeenInFile: new Map<string, number>(),
     codeSeenInFile: new Map<string, number>(),
-    makePrefixes: normalizeLaborMakePrefixes(options.labor_make_prefixes),
     brandIdByMake: makeLookup.brandIdByMake,
-    canonicalMakeByKey: makeLookup.canonicalMakeByKey,
     awMinutesFor,
   };
 }
@@ -137,12 +188,7 @@ export async function planLaborOperationDryRun(
   input: ImportDryRunInput,
   parsed: ParsedCsv,
 ): Promise<DryRunRowResult[]> {
-  const context = await loadLaborMatchContext(
-    prisma,
-    input.tenantId,
-    input.sourceSystem,
-    input.options,
-  );
+  const context = await loadLaborMatchContext(prisma, input, parsed);
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,
     input.mapping,

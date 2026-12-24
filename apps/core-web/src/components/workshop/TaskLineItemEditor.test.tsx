@@ -566,6 +566,92 @@ describe('TaskLineItemEditor labor metadata', () => {
       ])
     })
 
+    const candidate = (fitmentId: string | null, standardHours: number, engineCode: string | null) => ({
+      fitmentId,
+      standardAw: standardHours * 10,
+      standardHours,
+      make: fitmentId ? 'Volkswagen' : null,
+      model: fitmentId ? 'Golf VII' : null,
+      yearFrom: fitmentId ? 2012 : null,
+      yearTo: fitmentId ? 2019 : null,
+      engineCode,
+    })
+
+    it('asks for a time when it is ambiguous and adds the chosen one (AUT-4329)', async () => {
+      ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+        standardAw: null,
+        standardHours: null,
+        hourlyRate: 80,
+        timeSource: 'AMBIGUOUS',
+        rateSource: 'OPERATION',
+        ambiguityReason: 'ENGINE_CODE_MISSING',
+        candidates: [candidate(null, 1, null), candidate('fit-1', 1.8, 'CJSA')],
+      })
+
+      const onLineItemsChange = await stageOperation()
+
+      expect(await screen.findByText(tle.timeChoice.title.ENGINE_CODE_MISSING)).toBeInTheDocument()
+      expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('')
+      expect(screen.getByText(tle.addNeedsTime)).toBeInTheDocument()
+      expect(screen.queryByTestId('staged-not-added')).not.toBeInTheDocument()
+      for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+      fireEvent.keyDown(screen.getByPlaceholderText(tle.qtyPlaceholder), { key: 'Enter' })
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('radio', { name: /Golf VII · 2012–2019 · CJSA/ }))
+      expect(screen.queryByText(tle.addNeedsTime)).not.toBeInTheDocument()
+      expect(screen.getByTestId('staged-not-added')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(onLineItemsChange).toHaveBeenCalledWith([
+        expect.objectContaining({
+          qty: 1.8,
+          standardAw: 1.8,
+          standardTimeSource: 'CHOSEN',
+          standardTimeFitmentId: 'fit-1',
+        }),
+      ])
+    })
+
+    it('records a sure fitment time as the vehicle time (AUT-4329)', async () => {
+      ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+        standardAw: 7.5,
+        standardHours: 0.75,
+        hourlyRate: 80,
+        timeSource: 'FITMENT',
+        rateSource: 'OPERATION',
+      })
+
+      const onLineItemsChange = await stageOperation()
+      await screen.findByText(tle.resolvedHint.fitment)
+      expect(screen.queryByTestId('labor-time-choice')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(onLineItemsChange).toHaveBeenCalledWith([
+        expect.objectContaining({ standardTimeSource: 'VEHICLE' }),
+      ])
+    })
+
+    it.each([
+      ['VEHICLE', tle.timeSource.VEHICLE],
+      ['GENERAL', tle.timeSource.GENERAL],
+      ['CHOSEN', tle.timeSource.CHOSEN],
+    ] as const)('shows the %s source on a saved line (AUT-4329)', (standardTimeSource, label) => {
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[
+            { id: 'l-1', type: 'LABOR', itemNo: 'BRK', description: 'Brakes', qty: 1, unitPrice: 90, standardAw: 1, standardTimeSource },
+          ]}
+          readOnly
+          onLineItemsChange={vi.fn()}
+        />,
+      )
+
+      expect(screen.getByText(label)).toBeInTheDocument()
+    })
+
     it('does not call the resolver without vehicle and customer', async () => {
       const onLineItemsChange = await stageOperation(vi.fn(), false)
 

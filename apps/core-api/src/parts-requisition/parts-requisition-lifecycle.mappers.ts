@@ -21,6 +21,10 @@ import {
   type ShortageLine,
   ZERO,
 } from './parts-requisition-lifecycle.types.js';
+import {
+  emptyVendorHints,
+  type ShortageVendorHints,
+} from './parts-requisition-lifecycle.vendor-hints.js';
 
 export function toRequisitionResponse(
   requisition: RequisitionDetail,
@@ -124,14 +128,7 @@ export function toReservationResponse(
   };
 }
 
-export function toShortageResponse(
-  line: ShortageLine,
-  coverage: ItemCoverage = emptyCoverage(),
-  sources: {
-    otherSites: OtherSiteCoverage[];
-    openTransfers: OpenTransferCoverage[];
-  } = { otherSites: [], openTransfers: [] },
-): PartsShortageResponseDto | null {
+function lineQuantities(line: ShortageLine) {
   const consumedQuantity = line.parts_reservations.reduce(
     (sum, reservation) => sum.add(reservation.quantity_consumed),
     ZERO,
@@ -149,6 +146,25 @@ export function toShortageResponse(
   const shortageQuantity = new Prisma.Decimal(line.quantity)
     .sub(consumedQuantity)
     .sub(activeCommitment);
+  return { consumedQuantity, activeCommitment, shortageQuantity };
+}
+
+/** Whether the line still misses parts, i.e. shows up in the shortage queue. */
+export function hasShortage(line: ShortageLine): boolean {
+  return lineQuantities(line).shortageQuantity.gt(ZERO);
+}
+
+export function toShortageResponse(
+  line: ShortageLine,
+  coverage: ItemCoverage = emptyCoverage(),
+  sources: {
+    otherSites: OtherSiteCoverage[];
+    openTransfers: OpenTransferCoverage[];
+  } = { otherSites: [], openTransfers: [] },
+  vendorHints: ShortageVendorHints = emptyVendorHints(),
+): PartsShortageResponseDto | null {
+  const { consumedQuantity, activeCommitment, shortageQuantity } =
+    lineQuantities(line);
 
   if (shortageQuantity.lte(ZERO)) {
     return null;
@@ -172,6 +188,9 @@ export function toShortageResponse(
     scheduledStartAt: line.workshop_task.workshop_order.scheduled_start_at,
     catalogItemId: line.catalog_item_id,
     suggestedUnitCost: line.catalog_item?.cost_price?.toString() ?? null,
+    vendorCosts: vendorHints.vendorCosts,
+    vendorHistory: vendorHints.vendorHistory,
+    brandHasVendor: vendorHints.brandHasVendor,
     freeQuantity: coverage.freeQuantity.toString(),
     reserveLocationId:
       coverage.bins.find((bin) => bin.available.gte(shortageQuantity))
@@ -184,6 +203,7 @@ export function toShortageResponse(
       orderNumber: order.orderNumber,
       quantity: order.quantity.toString(),
     })),
+    suggestedVendorIds: coverage.vendorIds,
     catalogItemBrandId: line.catalog_item?.brand_id ?? null,
     catalogItemBrandName: line.catalog_item?.brand?.name ?? null,
     catalogItemUnit: line.catalog_item?.unit ?? null,

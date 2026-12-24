@@ -353,6 +353,7 @@ export function useImportJobRows(
     limit?: number
     action?: 'CREATE' | 'UPDATE' | 'SKIP' | 'ERROR'
     hasErrors?: boolean
+    priceCheck?: 'BELOW_COST' | 'NO_MARKUP'
   },
 ) {
   const limit = Math.min(IMPORT_ROWS_PAGE_LIMIT, options?.limit ?? IMPORT_ROWS_PAGE_LIMIT)
@@ -362,6 +363,7 @@ export function useImportJobRows(
     page: String(page),
     action: options?.action,
     hasErrors: options?.hasErrors ? 'true' : undefined,
+    priceCheck: options?.priceCheck,
   }
 
   return useQuery({
@@ -386,6 +388,9 @@ export type ApplyImportJobPayload =
         accept_all_price_jumps?: boolean
         accepted_row_numbers?: number[]
         accept_older_snapshot?: boolean
+        accept_snapshot_replacement?: boolean
+        accept_all_price_losses?: boolean
+        accepted_loss_row_numbers?: number[]
         same_customer_row_numbers?: number[]
       }
     }

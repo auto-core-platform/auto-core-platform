@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import request from 'supertest';
 import {
   createImportTestClient,
   setupImportE2eSuite,
@@ -195,5 +197,125 @@ describe('Labor standard time import (e2e)', () => {
     expect(await tenantFitments()).toHaveLength(0);
     expect(await tenantFitments(suite.otherTenant.tenantId)).toHaveLength(0);
     expect(foreign.tenant_id).toBe(suite.otherTenant.tenantId);
+  });
+
+  it('rejects overlapping years against stored times and within the file (AUT-4329)', async () => {
+    await createOperation(suite.tenant.tenantId);
+    await times.applyJob((await times.dryRun([timeRow()])).id);
+
+    const job = await times.dryRun([
+      timeRow({ external_id: 'O-1', year_from: '2015', year_to: '2018' }),
+      timeRow({ external_id: 'O-2', year_from: '2016', year_to: '2019' }),
+      timeRow({ external_id: 'O-3', year_from: '2019', year_to: '' }),
+      timeRow({ external_id: 'O-4', year_from: '2011', engine_code: 'CJSA' }),
+    ]);
+
+    expect(job.totals).toMatchObject({ create: 1, error: 3 });
+    const rows = await times.rowsOf(job.id);
+    expect(rows.map((row) => row.errors[0]?.code ?? null)).toEqual([
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+      null,
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+    ]);
+  });
+
+  it('refuses at apply what another job made overlapping after the dry run (AUT-4329)', async () => {
+    await createOperation(suite.tenant.tenantId);
+    const first = await times.dryRun([timeRow({ external_id: 'J-1' })]);
+    const second = await times.dryRun([
+      timeRow({ external_id: 'J-2', year_from: '2014', year_to: '2018' }),
+    ]);
+
+    await times.applyJob(first.id);
+    await request(suite.app.getHttpServer())
+      .post(`/api/imports/${second.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(202);
+
+    expect(await tenantFitments()).toHaveLength(1);
+    const [row] = await times.rowsOf(second.id);
+    expect(row.errors[0].code).toBe('IMPORT_LABOR_FITMENT_OVERLAP');
+  });
+
+  it('rejects filling timeless fitments into overlapping times (AUT-4329)', async () => {
+    const operation = await createOperation(suite.tenant.tenantId);
+    const prisma = createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.tenant.tenantId,
+    );
+    for (const [year_from, year_to] of [
+      [2010, 2015],
+      [2014, 2018],
+    ]) {
+      await prisma.laborFitment.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          labor_operation_id: operation.id,
+          make: 'Example Make',
+          model: 'Model A',
+          year_from,
+          year_to,
+        },
+      });
+    }
+
+    const job = await times.dryRun(
+      [
+        timeRow({ external_id: 'F-1' }),
+        timeRow({ external_id: 'F-2', year_from: '2014', year_to: '2018' }),
+      ],
+      { update_existing: true },
+    );
+
+    expect(job.totals).toMatchObject({ update: 1, error: 1 });
+    expect((await times.rowsOf(job.id))[1].errors[0].code).toBe(
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+    );
+  });
+
+  it('lists stored overlaps in the report query without changing them (AUT-4329)', async () => {
+    const operation = await createOperation(suite.tenant.tenantId);
+    const prisma = createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.tenant.tenantId,
+    );
+    for (const [year_from, year_to, standard_aw] of [
+      [2010, 2015, 1],
+      [2014, 2018, 2],
+      [2019, null, 3],
+    ] as const) {
+      await prisma.laborFitment.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          labor_operation_id: operation.id,
+          make: 'Example Make',
+          model: 'Model A',
+          year_from,
+          year_to,
+          standard_aw,
+        },
+      });
+    }
+    const before = await tenantFitments();
+    const query = readFileSync(
+      new URL(
+        '../../../docs/internal/02-Feature-Specs/Labor/labor-time-overlaps.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+
+    const report =
+      await suite.basePrisma.$queryRawUnsafe<
+        Array<{ tenant_id: string; year_from_a: number; year_from_b: number }>
+      >(query);
+
+    const own = report.filter((r) => r.tenant_id === suite.tenant.tenantId);
+    expect(own).toHaveLength(1);
+    expect([own[0].year_from_a, own[0].year_from_b].sort()).toEqual([
+      2010, 2014,
+    ]);
+    expect(await tenantFitments()).toEqual(before);
   });
 });

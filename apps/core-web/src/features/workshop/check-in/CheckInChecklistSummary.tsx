@@ -1,7 +1,10 @@
+import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopCheckIn, useWorkshopCheckInInspection } from '@/api/workshop-check-in'
+import { withChecklistAnswers } from './check-in-checklist'
+import { CheckInChecklistContext } from './useCheckInChecklistSync'
 
-/** Read-only recap of the Annahme-Check: a count plus only the deviations, never the full list again. */
+/** Read-only recap of the Annahme-Check: a count plus only deviations and notes, never the full list again. */
 export function CheckInChecklistSummary({ orderId }: { orderId: string }) {
   const { t } = useTranslation('workshop')
   const checkInQuery = useWorkshopCheckIn(orderId)
@@ -9,11 +12,13 @@ export function CheckInChecklistSummary({ orderId }: { orderId: string }) {
     orderId,
     Boolean(checkInQuery.data?.inspection_id),
   )
-  const items = inspectionQuery.data?.items
-  if (!items || items.length === 0) return null
+  const answers = useContext(CheckInChecklistContext)?.answers
+  const items = withChecklistAnswers(inspectionQuery.data?.items ?? [], answers ?? {})
+  if (items.length === 0) return null
 
   const ok = items.filter((item) => item.passed === true).length
-  const defects = items.filter((item) => item.passed === false)
+  // Deviations plus every noted item: the notes are printed in the signed PDF.
+  const listed = items.filter((item) => item.passed === false || item.notes)
   const unchecked = items.filter((item) => item.passed === null).length
 
   return (
@@ -27,10 +32,10 @@ export function CheckInChecklistSummary({ orderId }: { orderId: string }) {
         {t('checkIn.inspection.summary.okCount', { ok, total: items.length })}
         {unchecked > 0 && ` · ${t('checkIn.inspection.summary.unchecked', { count: unchecked })}`}
       </p>
-      {defects.length > 0 && (
+      {listed.length > 0 && (
         <ul className="space-y-1 text-sm" data-testid="check-in-checklist-summary-defects">
-          {defects.map((item) => (
-            <li key={item.id} className="text-destructive">
+          {listed.map((item) => (
+            <li key={item.id} className={item.passed === false ? 'text-destructive' : undefined}>
               {item.label_snapshot}
               {item.notes ? ` — ${item.notes}` : ''}
             </li>

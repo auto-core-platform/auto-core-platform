@@ -25,6 +25,8 @@ export const AUDIT_FIELD_LABEL_KEYS = {
   labor_price_group_id: 'detail.fieldLabels.labor_price_group_id',
   custom_fields: 'detail.fieldLabels.custom_fields',
   dunning_block: 'detail.fieldLabels.dunning_block',
+  mail_stop: 'detail.fieldLabels.mail_stop',
+  privacy_objection: 'detail.fieldLabels.privacy_objection',
 } as const
 
 export type AuditFieldName = keyof typeof AUDIT_FIELD_LABEL_KEYS

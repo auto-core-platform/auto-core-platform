@@ -74,6 +74,7 @@ export const mockPrisma = {
   },
   legalEntity: {
     create: jest.fn(),
+    findFirst: jest.fn(),
   },
   tenant: {
     findFirst: jest.fn(),

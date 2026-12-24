@@ -3,7 +3,6 @@ import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
-import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { InfoHint } from '@/components/ui/info-hint'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
@@ -12,11 +11,12 @@ import { registerOrderFlush } from './sales-order-edit-flush'
 import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
+import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
-/** Order lines stay editable until an invoice exists for the order. */
+/** Order lines stay editable until the order is cancelled or an invoice exists for it. */
 export function isSalesOrderEditable(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
-  return order.status !== 'INVOICED' && !order.invoice
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
 }
 
 /** Detail-page save body: lines only, so a stale form never overwrites customer or notes edited elsewhere. */
@@ -37,15 +37,15 @@ export function SalesOrderLinesEditor({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, flush, hasUnsavedEntries, discardOnLeave, conflict, saveOwnChanges } =
-    useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
+  const draft = useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
+  const { saveStatus, flush, conflict, saveOwnChanges } = draft
+  const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })
   const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
   useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {
     onBlockedChange(blocked)
     return () => onBlockedChange(false)
   }, [blocked, onBlockedChange])
-  const leaveDialog = useSalesOrderLeaveGuard({ held: Boolean(conflict), flush, hasUnsavedEntries, discardOnLeave })
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])
@@ -62,21 +62,20 @@ export function SalesOrderLinesEditor({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-end gap-2">
-        <DocumentSaveIndicator status={saveStatus} />
-      </div>
+      <SalesOrderSaveState status={saveStatus} canRetry={!conflict} onRetry={() => void flush()} />
+      {leaveDialog}
       {conflict && <SalesOrderConflictNotice conflict={conflict} onSave={saveOwnChanges} />}
       <SalesOrderLinesCard
         form={form}
         lines={lines}
         orderId={order.id}
         initialSkus={initialSkus}
+        siteId={order.site_id}
         picks={{
           storedItems,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
         }}
       />
-      {leaveDialog}
     </div>
   )
 }

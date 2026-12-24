@@ -9,11 +9,15 @@ export type ImportJobOptions = {
   include_returned_history?: boolean;
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
+  accept_all_price_losses?: boolean;
+  accepted_loss_row_numbers?: number[];
   accepted_row_numbers?: number[];
   /** Customer and vendor import: rows merged into the record that already holds their e-mail. */
   same_customer_row_numbers?: number[];
   /** Legacy open items: confirms that an older file replaces the newer current snapshot. */
   accept_older_snapshot?: boolean;
+  /** Legacy open items: confirms a large drop or a change of source system against the current snapshot. */
+  accept_snapshot_replacement?: boolean;
   price_jump_threshold_percent?: number;
   /** The user's answer to "1.200: 1200 or 1,20?", for the columns the file leaves open. */
   ambiguous_number_reading?: 'thousands' | 'decimal';
@@ -71,6 +75,8 @@ export type ImportJobTotals = {
   skip: number;
   error: number;
   flagged_jumps?: number;
+  price_below_cost?: number;
+  price_no_markup?: number;
   /** Stock opening dry-run valuation against the manifest control sum. */
   stock_value?: {
     total: string;
@@ -80,12 +86,31 @@ export type ImportJobTotals = {
   /** Legacy invoice dry-run totals per year-month against the manifest control sums. */
   document_totals?: ImportDocumentTotalsBucket[];
   custom_field_counts?: Record<string, number>;
+  /** Legacy open items: the file compared with the current snapshot of its legal entity. */
+  open_items_comparison?: OpenItemSnapshotComparison;
+};
+
+export type OpenItemSnapshotComparison = {
+  current_count: number;
+  current_sum: string;
+  current_as_of: string | null;
+  current_sources: string[];
+  incoming_count: number;
+  incoming_sum: string;
+  removed: number;
+  added: number;
+  changed: number;
+  /** More than half of the current items are not in the file. */
+  large_drop: boolean;
+  source_changed: boolean;
 };
 
 export type ImportRowIssue = {
   code: string;
   message: string;
   field?: string;
+  /** Values the web interpolates into the translated text of `code`. */
+  params?: Record<string, string>;
 };
 
 export type NormalizedCustomerRow = {
@@ -169,4 +194,6 @@ export type ImportTemplateDefinition = {
   entity_type: ImportEntityType;
   fields: Array<{ key: string; label_de: string; required: boolean }>;
   csv_header: string;
+  /** One filled line below the header of the downloaded template (`;`-separated). */
+  example_row?: string;
 };

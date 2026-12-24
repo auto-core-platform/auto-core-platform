@@ -314,6 +314,21 @@ export function laborRecordsEqual(
   return fitmentsEqual(existing.fitments, desiredFitment, fillEmptyOnly);
 }
 
+/** Code a row is matched and stored under: prefixed per make, empty without a code cell. */
+export function laborImportCode(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  context: Pick<LaborMatchContext, 'makePrefixes' | 'canonicalMakeByKey'>,
+): string {
+  const code = cellValue(record, mapping, 'code');
+  const make = cellValue(record, mapping, 'make');
+  if (!code || !make) {
+    return code;
+  }
+  const keys = canonicalLaborMakeKey(make, context.canonicalMakeByKey);
+  return `${resolveLaborMakePrefix(keys, context.makePrefixes)}${code}`;
+}
+
 export function normalizeLaborOperationRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -347,12 +362,7 @@ export function normalizeLaborOperationRow(
   }
 
   const make = cellValue(record, mapping, 'make') || null;
-  const prefixedCode = make
-    ? `${resolveLaborMakePrefix(
-        canonicalLaborMakeKey(make, context.canonicalMakeByKey),
-        context.makePrefixes,
-      )}${code}`
-    : code;
+  const prefixedCode = laborImportCode(record, mapping, context);
 
   const description = cellValue(record, mapping, 'description');
   if (!description) {

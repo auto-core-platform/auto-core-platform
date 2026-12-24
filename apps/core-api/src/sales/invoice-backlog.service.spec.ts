@@ -101,7 +101,7 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
       site_id: 'site-1',
       status: 'COMPLETED',
       purpose: 'CUSTOMER_REPAIR',
-      invoices: { none: {} },
+      invoices: { none: { fully_credited_at: null } },
     });
     expect(prisma.salesOrder.count.mock.calls[0][0].where).toEqual(
       prisma.salesOrder.findMany.mock.calls[0][0].where,

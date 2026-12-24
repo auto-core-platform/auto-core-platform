@@ -3,6 +3,7 @@ import { AutoCorePage } from "./pom/AutoCorePage";
 import { createMockCustomer } from "./utils/mock-factories";
 import { mockCursorList } from "./utils/cursor-list-mock";
 import { trackErrors } from "./utils/track-errors";
+import { openContactMore } from './utils/open-contact-more';
 
 /** AUT-3531: removing SELECT options that records still hold. */
 const cardDefinition = (overrides: Record<string, unknown> = {}) => ({
@@ -178,6 +179,7 @@ for (const viewport of [
       });
 
       await page.goto("/customers/cust-1");
+      await openContactMore(page);
       const section = page.getByTestId("custom-fields-section-customer");
       const select = section.getByRole("combobox", { name: "Kartentyp" });
       await expect(select).toHaveText("Gold (nicht mehr wählbar)");

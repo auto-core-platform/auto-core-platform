@@ -1072,6 +1072,8 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
     await page.mouse.down()
     await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    // The drop goes to the cell the page has registered as hovered, which can lag behind the pointer: release only once Sunday is it.
+    await expect(sunday).toHaveClass(/(^|\s)bg-muted(\s|$)/)
     await page.mouse.up()
 
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /Werkstatt am .* geschlossen/ })).toBeVisible()

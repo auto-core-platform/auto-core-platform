@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { formatNumber } from '@/lib/format'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
+import { priceLossCount } from './import-price-loss'
 
 export type DataImportApplyDialogProps = {
   open: boolean
@@ -26,6 +27,7 @@ export type DataImportApplyDialogProps = {
   entityType: ImportEntityTypeUi
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
+  priceLosses?: { acceptAll: boolean; acceptedRowNumbers: number[] }
   /** Rows the Inhaber merges into an existing customer instead of creating one. */
   sameCustomerCount?: number
   isApplying: boolean
@@ -33,6 +35,62 @@ export type DataImportApplyDialogProps = {
   olderSnapshotRequired?: boolean
   olderSnapshotAccepted?: boolean
   onOlderSnapshotAcceptedChange?: (accepted: boolean) => void
+  snapshotReplacementRequired?: boolean
+  snapshotReplacementAccepted?: boolean
+  onSnapshotReplacementAcceptedChange?: (accepted: boolean) => void
+}
+
+function ApplyDialogConfirmation(props: {
+  hint: string
+  label: string
+  checked: boolean
+  onCheckedChange?: (accepted: boolean) => void
+}) {
+  return (
+    <div className="space-y-2 rounded-md border bg-muted/50 p-3">
+      <p>{props.hint}</p>
+      <Label className="flex min-h-11 cursor-pointer items-center gap-2 font-normal">
+        <Checkbox
+          checked={props.checked}
+          aria-required
+          onCheckedChange={(checked) => props.onCheckedChange?.(checked === true)}
+        />
+        {props.label} *
+      </Label>
+    </div>
+  )
+}
+
+/** The one reason shown under the disabled confirm button. */
+function useConfirmReason(props: DataImportApplyDialogProps): string | null {
+  const { t } = useTranslation(['settings', 'common'])
+  if (props.olderSnapshotRequired === true && props.olderSnapshotAccepted !== true) {
+    return t('dataImport.confirm.olderSnapshotReason')
+  }
+  if (props.snapshotReplacementRequired === true && props.snapshotReplacementAccepted !== true) {
+    return t('dataImport.confirm.snapshotReplacementReason')
+  }
+  return null
+}
+
+function ApplyDialogLosses(props: {
+  job: ImportJob | null
+  priceLosses: DataImportApplyDialogProps['priceLosses']
+}) {
+  const { t } = useTranslation(['settings', 'common'])
+  const total = priceLossCount(props.job)
+  if (total === 0) return null
+  const confirmed = props.priceLosses?.acceptAll
+    ? total
+    : (props.priceLosses?.acceptedRowNumbers.length ?? 0)
+  return (
+    <li>
+      {t('dataImport.confirm.priceLosses', {
+        confirmed: formatNumber(confirmed),
+        total: formatNumber(total),
+      })}
+    </li>
+  )
 }
 
 /** Dry-run counts with the "same customer" rows moved out of the new ones. */
@@ -49,11 +107,7 @@ function totalsWithChoices(job: ImportJob | null, moved: number) {
 export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
   const { t } = useTranslation(['settings', 'common'])
   const job = props.job
-  const needsOlderConfirmation = props.olderSnapshotRequired === true
-  const confirmReason =
-    needsOlderConfirmation && props.olderSnapshotAccepted !== true
-      ? t('dataImport.confirm.olderSnapshotReason')
-      : null
+  const confirmReason = useConfirmReason(props)
   const totals = totalsWithChoices(job, props.sameCustomerCount ?? 0)
 
   return (
@@ -80,21 +134,23 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
                     })}
                   </li>
                 ) : null}
+                <ApplyDialogLosses job={job} priceLosses={props.priceLosses} />
               </ul>
-              {needsOlderConfirmation ? (
-                <div className="space-y-2 rounded-md border bg-muted/50 p-3">
-                  <p>{t('dataImport.confirm.olderSnapshotHint')}</p>
-                  <Label className="flex min-h-11 cursor-pointer items-center gap-2 font-normal">
-                    <Checkbox
-                      checked={props.olderSnapshotAccepted === true}
-                      aria-required
-                      onCheckedChange={(checked) =>
-                        props.onOlderSnapshotAcceptedChange?.(checked === true)
-                      }
-                    />
-                    {t('dataImport.confirm.olderSnapshotAccept')} *
-                  </Label>
-                </div>
+              {props.olderSnapshotRequired ? (
+                <ApplyDialogConfirmation
+                  hint={t('dataImport.confirm.olderSnapshotHint')}
+                  label={t('dataImport.confirm.olderSnapshotAccept')}
+                  checked={props.olderSnapshotAccepted === true}
+                  onCheckedChange={props.onOlderSnapshotAcceptedChange}
+                />
+              ) : null}
+              {props.snapshotReplacementRequired ? (
+                <ApplyDialogConfirmation
+                  hint={t('dataImport.confirm.snapshotReplacementHint')}
+                  label={t('dataImport.confirm.snapshotReplacementAccept')}
+                  checked={props.snapshotReplacementAccepted === true}
+                  onCheckedChange={props.onSnapshotReplacementAcceptedChange}
+                />
               ) : null}
             </div>
           </AlertDialogDescription>

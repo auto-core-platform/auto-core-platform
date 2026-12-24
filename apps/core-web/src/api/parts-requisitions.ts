@@ -12,10 +12,11 @@ export const partsShortageKeys = {
 }
 
 /** Open part lines of workshop orders that no reservation covers yet, for parts staff. */
-export function usePartsShortages(enabled = true) {
+export function usePartsShortages(enabled = true, refetchInterval?: number) {
   return useQuery<PartsShortage[]>({
     queryKey: partsShortageKeys.all,
     enabled,
+    refetchInterval,
     queryFn: async () => {
       const response = await fetchWithAuth(`${REQUISITIONS_API}/shortages`)
       if (!response.ok) {
@@ -29,9 +30,9 @@ export function usePartsShortages(enabled = true) {
 export type ShortageOrderLine = { shortage: PartsShortage; unitCost: number }
 
 export type ShortageOrderInput = {
-  /** Null when the vehicle make is not linked to a brand; the API then accepts no brand. */
-  vehicleMakeBrandId: number | null
   vendorId: string
+  /** Open draft of the vendor to extend; omitted creates a new order (AUT-2781). */
+  purchaseOrderId?: string
   lines: ShortageOrderLine[]
 }
 
@@ -46,19 +47,19 @@ async function postJson<T>(url: string, body: unknown, fallback: string): Promis
 }
 
 /**
- * Raises the requisition and orders it from one vendor in a single request (AUT-2758): when the order
+ * Raises the requisitions and orders them from one vendor in a single request (AUT-2758, AUT-2781): when the order
  * is rejected nothing is kept, so the shortages stay in the queue for every session.
  */
 export function useOrderShortages() {
   const queryClient = useQueryClient()
   return useMutation<PurchaseOrder, Error, ShortageOrderInput>({
     mutationKey: [...partsShortageKeys.all, 'order'],
-    mutationFn: async ({ vehicleMakeBrandId, vendorId, lines }) => {
+    mutationFn: async ({ vendorId, purchaseOrderId, lines }) => {
       return postJson<PurchaseOrder>(
         `${REQUISITIONS_API}/order`,
         {
-          ...(vehicleMakeBrandId === null ? {} : { vehicleMakeBrandId }),
           vendorId,
+          ...(purchaseOrderId ? { purchaseOrderId } : {}),
           items: lines.map(({ shortage, unitCost }) => ({
             workshopTaskLineItemId: shortage.workshopTaskLineItemId,
             quantity: Number(shortage.shortageQuantity),

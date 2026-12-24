@@ -7,6 +7,9 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { loadLegacyOpenItemHints } from './bank-legacy-filing.js';
 import { scoreBankMatch } from './bank-match-score.js';
 import type { BankSuggestionsDto } from './bank-matching.dto.js';
 import {
@@ -19,9 +22,9 @@ import {
 import { loadReferencedInvoices } from './bank-referenced-invoices.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 import { BankPayableService, isSupplierDebit } from './bank-payable.service.js';
+import { limitSuggestions } from './bank-suggestion-limit.js';
 import { loadRecordedTransfers } from './bank-recorded-transfers.js';
 
-const SUGGESTION_LIMIT = 3;
 const CANDIDATE_PAGE_SIZE = 200;
 
 export function settledTransferPayments(
@@ -176,6 +179,7 @@ export class BankSuggestionsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly payables: BankPayableService,
+    private readonly permissions: PermissionResolver,
   ) {}
 
   async list(id: string): Promise<BankSuggestionsDto> {
@@ -185,6 +189,7 @@ export class BankSuggestionsService {
         data: await this.payables.suggest(this.prisma, debit),
         referencedInvoices: [],
         recordedTransfers: [],
+        legacyOpenItems: [],
       };
     }
     const allocatable = await loadAllocatableTransfer(
@@ -193,7 +198,12 @@ export class BankSuggestionsService {
       id,
     );
     if (!allocatable)
-      return { data: [], referencedInvoices: [], recordedTransfers: [] };
+      return {
+        data: [],
+        referencedInvoices: [],
+        recordedTransfers: [],
+        legacyOpenItems: [],
+      };
     const { access, transfer, available } = allocatable;
 
     const evidenceScope = {
@@ -202,7 +212,7 @@ export class BankSuggestionsService {
       availableAmount: available,
     };
     let afterId: string | undefined;
-    let best: BankSuggestionsDto['data'] = [];
+    let best: Awaited<ReturnType<typeof this.rankPage>> = [];
     do {
       const invoices = await loadBankInvoices(
         this.prisma,
@@ -214,11 +224,7 @@ export class BankSuggestionsService {
       );
       if (!invoices.length) break;
       const page = await this.rankPage(invoices, evidenceScope);
-      best = [...best, ...page]
-        .sort(
-          (a, b) => b.score - a.score || a.invoiceId.localeCompare(b.invoiceId),
-        )
-        .slice(0, SUGGESTION_LIMIT);
+      best = limitSuggestions([...best, ...page]);
       afterId =
         invoices.length === CANDIDATE_PAGE_SIZE
           ? invoices.at(-1)?.id
@@ -230,13 +236,31 @@ export class BankSuggestionsService {
       siteIds: access.siteIds,
     });
     // Only a statement line that is still whole can take over a recorded transfer of its full amount.
-    const recordedTransfers = available.eq(transfer.amount)
+    const whole = available.eq(transfer.amount);
+    const recordedTransfers = whole
       ? await loadRecordedTransfers(this.prisma, {
           transfer,
           siteIds: access.siteIds,
         })
       : [];
-    return { data: best, referencedInvoices, recordedTransfers };
+    const legacyOpenItems = await this.legacyHints(transfer, whole);
+    return {
+      data: best.map(({ suggestion }) => suggestion),
+      referencedInvoices,
+      recordedTransfers,
+      legacyOpenItems,
+    };
+  }
+
+  /** Only for a still untouched credit and a caller who may read the previous system's open items. */
+  private async legacyHints(transfer: BankTransaction, whole: boolean) {
+    if (!whole || transfer.status !== 'UNMATCHED') return [];
+    const allowed = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissions,
+      'legacy_open_item.read',
+    );
+    return allowed ? loadLegacyOpenItemHints(this.prisma, transfer) : [];
   }
 
   private async rankPage(
@@ -252,13 +276,16 @@ export class BankSuggestionsService {
       const applied = Prisma.Decimal.min(available, balance);
       return [
         {
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.invoice_number ?? '',
-          outstandingAmount: balance.toFixed(2),
-          suggestedAmount: applied.toFixed(2),
-          remainingInvoiceAmount: balance.minus(applied).toFixed(2),
-          unallocatedTransferAmount: available.minus(applied).toFixed(2),
-          ...match,
+          dueDate: invoice.due_date,
+          suggestion: {
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.invoice_number ?? '',
+            outstandingAmount: balance.toFixed(2),
+            suggestedAmount: applied.toFixed(2),
+            remainingInvoiceAmount: balance.minus(applied).toFixed(2),
+            unallocatedTransferAmount: available.minus(applied).toFixed(2),
+            ...match,
+          },
         },
       ];
     });

@@ -61,7 +61,7 @@ for (const width of [1280, 375] as const) {
       await expect(main.getByRole('heading', { level: 2, name: deSettings.groups.finance })).toBeVisible()
 
       const tiles = page.locator('[data-testid^="settings-group-"] a')
-      await expect(tiles).toHaveCount(23)
+      await expect(tiles).toHaveCount(24)
       for (const href of await tiles.evaluateAll((links) => links.map((link) => link.getAttribute('href')))) {
         expect(href).toMatch(/^\/settings\/[a-z-]+$/)
       }
@@ -74,7 +74,7 @@ for (const width of [1280, 375] as const) {
       })
     })
 
-    test('admin sees all 23 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
+    test('admin sees all 24 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/settings')
 
@@ -89,7 +89,7 @@ for (const width of [1280, 375] as const) {
       }
 
       const tiles = page.locator('[data-testid^="settings-group-"] a')
-      await expect(tiles).toHaveCount(23)
+      await expect(tiles).toHaveCount(24)
 
       if (width === 375) {
         const firstBox = (await tiles.first().boundingBox())!
@@ -112,7 +112,7 @@ for (const width of [1280, 375] as const) {
           contentType: 'image/png',
         })
         await search.fill('')
-        await expect(tiles).toHaveCount(23)
+        await expect(tiles).toHaveCount(24)
       }
 
       await page.getByRole('link', { name: new RegExp(deSettings.tabs.hours) }).click()
