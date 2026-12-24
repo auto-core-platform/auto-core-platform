@@ -659,7 +659,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     })
   }
 
-  it('WHEN the app stays open past Vienna midnight THEN "Heute in der Werkstatt" and "Überfällig" ask again with the new day', async () => {
+  it('WHEN the app stays open past Vienna midnight THEN "Heute fällig" and "Überfällig" ask again with the new day', async () => {
     // 19.12. 22:30 Vienna (21:30 UTC), still the 19th.
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-19T21:30:00Z') })
     mocks.widgets = [
