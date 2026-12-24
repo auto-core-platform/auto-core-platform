@@ -802,7 +802,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(sent).toEqual([])
       await attachShot(page, testInfo, `loaner-handover-damage-blocked-de-${width}`)
       const clear = page.getByRole('button', { name: 'Eingabe verwerfen' })
-      expect((await clear.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await clear.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await clear.click()
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect(page.getByRole('dialog')).toBeHidden()
@@ -838,7 +838,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
       await page.keyboard.press('Escape')
       await prompt.getByRole('button', { name: 'Weiter bearbeiten' }).click()
-      await expect(page.getByLabel('Kilometerstand')).toHaveValue('15100')
+      await expect(page.getByLabel('Kilometerstand')).toHaveValue('15.100')
       await expect(page.getByTestId('loaner-damage-drafts')).toContainText('Delle')
       await attachShot(page, testInfo, `loaner-return-entries-kept-de-${width}`)
 

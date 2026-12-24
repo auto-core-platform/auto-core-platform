@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 
 const handOver = vi.fn()
+const lastOdometer = vi.hoisted(() => ({ data: undefined as { odometer: number } | undefined }))
 const downscale = vi.hoisted(() => vi.fn<(file: File) => Promise<string>>())
 
 vi.mock('./loaner-damage', async (importOriginal) => ({
@@ -13,7 +14,7 @@ vi.mock('./loaner-damage', async (importOriginal) => ({
 
 vi.mock('@/api/loaner-vehicles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/loaner-vehicles')>()),
-  useLoanerLastOdometer: () => ({ data: undefined }),
+  useLoanerLastOdometer: () => lastOdometer,
   useLoanerVehicleDamages: () => ({ data: { data: [] } }),
   useHandOverLoanerBooking: () => ({ mutateAsync: handOver, isPending: false }),
 }))
@@ -119,6 +120,16 @@ describe('LoanerHandOverDialog begun damage (AUT-3980)', () => {
     renderDialog(onClose)
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes at once when only the last reading is prefilled', () => {
+    lastOdometer.data = { odometer: 15000 }
+    const onClose = vi.fn()
+    renderDialog(onClose)
+    expect(document.getElementById('handover-odometer')).toHaveValue('15.000')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    lastOdometer.data = undefined
   })
 
   it('asks before Escape or Cancel throws entries away', () => {

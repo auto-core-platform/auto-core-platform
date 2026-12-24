@@ -8,7 +8,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
-import { parseLoanerKm } from './loaner-km'
+import { formatLoanerKm, parseLoanerKm } from './loaner-km'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
@@ -59,7 +59,7 @@ function LoanerHandOverDialogContent({
   }
 
   const dirty = [
-    odometer.value !== String(odometer.last?.odometer ?? ''),
+    formatLoanerKm(odometer.value) !== formatLoanerKm(String(odometer.last?.odometer ?? '')),
     fuel,
     licenceChecked,
     damageNotes,
