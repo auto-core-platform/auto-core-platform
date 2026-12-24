@@ -1482,17 +1482,17 @@ describe('Legacy open item import (e2e)', () => {
     const flagsPath = (...ids: string[]) =>
       `/overdue-flags?customerIds=${ids.join(',')}`;
 
-    it('gives SALES only the overdue ids, TECH nothing, and another tenant nothing', async () => {
+    it('gives SALES only the overdue customers, TECH nothing, and another tenant nothing', async () => {
       await importSnapshot(SNAPSHOT());
       const sales = await tokenForRole('SALES');
       const tech = await tokenForRole('TECH');
       const path = flagsPath(customerIds.C001, customerIds.C002);
       expect((await get(path, sales).expect(200)).body).toEqual({
-        customer_ids: [customerIds.C001],
+        customers: [{ customer_id: customerIds.C001, as_of: day(-1) }],
       });
       await get(path, tech).expect(403);
       expect((await get(path, suite.otherToken).expect(200)).body).toEqual({
-        customer_ids: [],
+        customers: [],
       });
       await get(flagsPath('not-a-uuid'), sales).expect(400);
       await get('/overdue-flags', sales).expect(400);
@@ -1516,7 +1516,9 @@ describe('Legacy open item import (e2e)', () => {
       });
       expect(
         (await get(flagsPath(customerIds.C002), sales).expect(200)).body,
-      ).toEqual({ customer_ids: [customerIds.C002] });
+      ).toEqual({
+        customers: [{ customer_id: customerIds.C002, as_of: null }],
+      });
     });
   });
 
