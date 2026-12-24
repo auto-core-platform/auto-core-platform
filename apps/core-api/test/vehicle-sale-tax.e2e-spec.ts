@@ -334,7 +334,7 @@ describe('Vehicle sale tax type from the purchase (e2e)', () => {
         id: randomUUID(),
         expected_stock_purchase_id: purchaseId,
       }).expect(201);
-      expect(created.body.vat_display).toBe(display);
+      expect(created.body.price_display.vat_display).toBe(display);
       const patched = await request(http())
         .patch(`/api/vehicle-stock/${vehicleId}/listing`)
         .set('Authorization', auth())
