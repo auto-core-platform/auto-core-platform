@@ -1,28 +1,15 @@
-import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { WidgetDonutBody } from '@/features/dashboard-widgets/DashboardWidgetDonut'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { OpenOrdersByStatusBars } from '@/features/dashboard-widgets/OpenOrdersByStatusBars'
 import { isOpenOrdersByStatusWidget } from '@/features/dashboard-widgets/open-orders-by-status'
-import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
 import { aggregateSum } from '@/features/dashboard-widgets/widget-aggregate'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { formatCurrency, formatDate, formatDateTime, formatNumber, normalizeForSearch } from '@/lib/format'
-
-/** The five chart tokens of the theme (`--chart-1` … `--chart-5`); they switch with light and dark. */
-const DONUT_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
-
-/** Tooltip and legend follow the theme: Recharts paints them white by default. */
-const TOOLTIP_STYLE = {
-  backgroundColor: 'var(--popover)',
-  color: 'var(--popover-foreground)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius)',
-}
 
 type WidgetBodyProps = {
   widget: DashboardWidget
@@ -108,23 +95,6 @@ function sumValue(widget: DashboardWidget, data: WidgetData): number {
   return data.aggregate ? aggregateSum(data.aggregate, widget.metricField) : sumOfRows(data.rows, widget.metricField ?? '')
 }
 
-type DonutSegment = { raw: string; name: string; value: number }
-
-/** Grouped by wire value; the label is for display only, the click filters with the wire value. */
-function donutSegments(data: WidgetData, source: DashboardWidgetTableSource, field: string, unknownLabel: string): DonutSegment[] {
-  const counts = new Map<string, number>()
-  if (data.aggregate) {
-    for (const group of data.aggregate.groups) counts.set(group.status, group.count)
-  } else {
-    const valueKey = source.fields.find((entry) => entry.key === field)?.valueKey ?? field
-    for (const row of data.rows) {
-      const raw = stringifyValue(getValueByPath(row, valueKey))
-      counts.set(raw, (counts.get(raw) ?? 0) + 1)
-    }
-  }
-  return Array.from(counts, ([raw, value]) => ({ raw, value, name: formatFieldValue(raw, source, field) || unknownLabel }))
-}
-
 function formatMetric(widget: DashboardWidget, value: number, fieldType: string | undefined): string {
   if (widget.metricCalculation !== 'sum') return `${value}`
   if (fieldType !== 'currency') return formatNumber(value)
@@ -158,45 +128,6 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
       </div>
       {showCaption ? <div className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">{caption}</div> : null}
     </button>
-  )
-}
-
-function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
-  const { t } = useTranslation('common')
-  useTranslation('enums')
-  const navigate = useNavigate()
-  const donutData = useMemo(
-    () => (widget.groupByField ? donutSegments(data, source, widget.groupByField, t('dashboard.unknownGroup')) : []),
-    [data, t, source, widget.groupByField],
-  )
-
-  return (
-    <div className="h-[280px]">
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={donutData}
-            dataKey="value"
-            nameKey="name"
-            outerRadius={85}
-            onClick={(entry) => {
-              if (!widget.groupByField) return
-              const raw = (entry.payload as { raw?: string } | undefined)?.raw ?? ''
-              // A segment the list cannot filter by stays inert: it must not open the unfiltered list.
-              if (!canDrillDown(source, widget.groupByField, raw)) return
-              const listParam = source.fields.find((field) => field.key === widget.groupByField)?.listParam
-              navigate(segmentHref(widget.href, widget.groupByField, raw, listParam))
-            }}
-          >
-            {donutData.map((entry, index) => (
-              <Cell key={`${widget.id}-${entry.raw}`} fill={DONUT_COLORS[index % DONUT_COLORS.length]} stroke="var(--card)" />
-            ))}
-          </Pie>
-          <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: 'var(--popover-foreground)' }} />
-          <Legend verticalAlign="bottom" align="center" formatter={(value) => <span className="text-foreground">{value}</span>} />
-        </PieChart>
-      </ResponsiveContainer>
-    </div>
   )
 }
 
@@ -244,7 +175,8 @@ export function WidgetBody(props: WidgetBodyProps) {
       return isOpenOrdersByStatusWidget(props.widget) ? (
         <OpenOrdersByStatusBars href={props.widget.href} source={props.source} rows={props.data.rows} />
       ) : (
-        <WidgetDonutBody {...props} />
+        // A new grouping starts over: no hint or open list of the previous one.
+        <WidgetDonutBody key={props.widget.groupByField} {...props} />
       )
     default:
       return null

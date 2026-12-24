@@ -18,6 +18,7 @@ import { mapDueRow } from '@/pages/vehicles/gewaehrleistung-due-rows'
 import {
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
+  upgradeDueTodayLink,
   WORKSHOP_ORDER_EXACT_FILTER_MAP,
   WORKSHOP_ORDER_STATUS_SCOPE_FIELDS,
 } from '@/api/workshop-order-filters'
@@ -74,7 +75,7 @@ type WidgetSourceDefinition = {
 function withWidgetQuickFilter(queryParams: DataTableQueryParams): DataTableQueryParams {
   return queryParams.filters.some((filter) => filter.field === 'status')
     ? resolveWorkshopOrderQuickFilter(queryParams)
-    : queryParams
+    : upgradeDueTodayLink(queryParams)
 }
 
 /** The list shows open orders by default, so a widget saved from it must say so. */
