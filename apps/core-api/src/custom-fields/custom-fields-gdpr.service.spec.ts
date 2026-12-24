@@ -18,6 +18,7 @@ describe('CustomFieldsGdprService', () => {
         'creditNote',
         'payment',
         'tyreSet',
+        'tyreSetEvent',
         'vehiclePurchase',
         'vehicleSale',
         'workshopEstimate',

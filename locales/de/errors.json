@@ -1186,6 +1186,7 @@
     "TYRE_SET_LABEL_REQUIRED": "Bitte geben Sie eine Bezeichnung für den Reifensatz ein.",
     "TYRE_SET_LOCATION_REQUIRED": "Bitte ein Lagerfach wählen.",
     "TYRE_SET_NOT_FOUND": "Für diesen Code wurde kein Reifensatz gefunden.",
+    "TYRE_SET_OTHER_OWNER": "Der Satz gehört einem anderen Kunden. Bitte die Ausgabe ausdrücklich bestätigen.",
     "TYRE_SET_STATE_CHANGED": "Der Status des Reifensatzes wurde inzwischen geändert. Bitte laden Sie die Seite neu.",
     "TYRE_SET_SWAP_DATE_PAST": "Das Wechseldatum darf nicht in der Vergangenheit liegen. Bitte wählen Sie heute oder ein späteres Datum.",
     "TYRE_SET_VEHICLE_CUSTOMER_MISMATCH": "Das Fahrzeug gehört nicht zum gewählten Kunden.",

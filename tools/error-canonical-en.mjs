@@ -1082,6 +1082,7 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_SALE_PRICE_INVALID: "Sale price must be a number.",
   TYRE_SET_LOCATION_REQUIRED: "Please choose a storage location.",
   TYRE_SET_VEHICLE_CUSTOMER_MISMATCH: "The vehicle does not belong to the selected customer.",
+  TYRE_SET_OTHER_OWNER: "The set belongs to another customer. Please confirm the hand-out explicitly.",
   TYRE_FEE_CHECK_IN_ONLY: "The storage fee can only be billed with a check-in.",
   TYRE_EVENT_IN_FUTURE: "The time cannot be in the future.",
   TYRE_EVENT_BEFORE_LATEST: "The time cannot be earlier than the latest entry.",

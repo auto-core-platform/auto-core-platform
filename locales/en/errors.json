@@ -1186,6 +1186,7 @@
     "TYRE_SET_LABEL_REQUIRED": "Enter a label for the tire set.",
     "TYRE_SET_LOCATION_REQUIRED": "Please choose a storage location.",
     "TYRE_SET_NOT_FOUND": "No tire set found for this code.",
+    "TYRE_SET_OTHER_OWNER": "The set belongs to another customer. Please confirm the hand-out explicitly.",
     "TYRE_SET_STATE_CHANGED": "The tire set status has changed in the meantime. Reload the page.",
     "TYRE_SET_SWAP_DATE_PAST": "The swap date cannot be in the past. Choose today or a later date.",
     "TYRE_SET_VEHICLE_CUSTOMER_MISMATCH": "The vehicle does not belong to the selected customer.",

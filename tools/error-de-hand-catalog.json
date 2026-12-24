@@ -1354,6 +1354,7 @@
   "VEHICLE_SALE_PRICE_INVALID": "Verkaufspreis muss eine Zahl sein.",
   "TYRE_SET_LOCATION_REQUIRED": "Bitte ein Lagerfach wählen.",
   "TYRE_SET_VEHICLE_CUSTOMER_MISMATCH": "Das Fahrzeug gehört nicht zum gewählten Kunden.",
+  "TYRE_SET_OTHER_OWNER": "Der Satz gehört einem anderen Kunden. Bitte die Ausgabe ausdrücklich bestätigen.",
   "TYRE_FEE_CHECK_IN_ONLY": "Die Einlagerungsgebühr kann nur mit einer Einlagerung verrechnet werden.",
   "TYRE_EVENT_IN_FUTURE": "Der Zeitpunkt darf nicht in der Zukunft liegen.",
   "TYRE_EVENT_BEFORE_LATEST": "Der Zeitpunkt darf nicht vor dem letzten Eintrag liegen.",

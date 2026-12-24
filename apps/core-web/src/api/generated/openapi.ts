@@ -25759,7 +25759,7 @@ export interface components {
         /** @enum {string} */
         TyreSetStatus: "NEW" | "IN_STORAGE" | "ON_VEHICLE" | "RETURNED" | "DISPOSED";
         /** @enum {string} */
-        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE";
+        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE" | "OWNER_CHANGED";
         TyreSetEventResponseDto: {
             id: string;
             eventType: components["schemas"]["TyreSetEventType"];
@@ -25769,6 +25769,10 @@ export interface components {
             toLocationId?: string | null;
             odometer?: number | null;
             note?: string | null;
+            /** @description OWNER_CHANGED only; omitted without customer.read. */
+            previousOwnerName?: string;
+            /** @description OWNER_CHANGED only; omitted without customer.read. */
+            newOwnerName?: string;
         };
         TyreThresholdsResponseDto: {
             legalMinimumMm: number;
@@ -25920,6 +25924,8 @@ export interface components {
             /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
             nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
+            /** @description The set's vehicle now has another holder than the set. */
+            otherHolder?: boolean;
             vehiclePlate?: string | null;
             customerPhone?: string | null;
             customerEmail?: string | null;
@@ -25959,6 +25965,12 @@ export interface components {
             sentCount: number;
             skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
         };
+        TyrePrepareOtherOwnerDto: {
+            /** @description The set's customer no longer holds the vehicle. */
+            previousOwner: boolean;
+            /** @description Omitted without customer.read. */
+            name?: string;
+        };
         TyrePrepareItemDto: {
             workshopOrderId: string;
             orderNumber: string;
@@ -25967,6 +25979,8 @@ export interface components {
             plate?: string | null;
             /** @description Omitted without customer.read. */
             customerName?: string;
+            /** @description Set when the set belongs to another customer than the order. */
+            otherOwner?: components["schemas"]["TyrePrepareOtherOwnerDto"];
             tyreSetId: string;
             setLabel: string;
             season: components["schemas"]["TyreSeason"];
@@ -26145,8 +26159,12 @@ export interface components {
             rimType?: components["schemas"]["TyreRimType"];
             /** @description Hands out outgoingId although another set is assigned to workshopOrderId. */
             confirmOtherSet?: boolean;
+            /** @description Hands out outgoingId although it belongs to another customer than the order. */
+            confirmOtherOwner?: boolean;
         };
         UpdateTyreSetDto: {
+            /** @description Reassigns the set to another customer; the history names both. A linked vehicle must not have another holder. */
+            customerId?: string;
             vehicleId?: Record<string, never>;
             label?: string;
             season?: components["schemas"]["TyreSeason"];
@@ -26185,6 +26203,8 @@ export interface components {
             occurredAt?: string;
             /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
             billStorageFee?: boolean;
+            /** @description Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER). */
+            confirmOtherOwner?: boolean;
         };
         BillTyreStorageFeeDto: {
             /** @description Open work order that gets the FEE line. */

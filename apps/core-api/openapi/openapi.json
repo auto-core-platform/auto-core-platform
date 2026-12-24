@@ -82885,7 +82885,8 @@
           "MOVED",
           "INSPECTED",
           "DISPOSED",
-          "IMPORT_BASELINE"
+          "IMPORT_BASELINE",
+          "OWNER_CHANGED"
         ]
       },
       "TyreSetEventResponseDto": {
@@ -82923,6 +82924,14 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "previousOwnerName": {
+            "type": "string",
+            "description": "OWNER_CHANGED only; omitted without customer.read."
+          },
+          "newOwnerName": {
+            "type": "string",
+            "description": "OWNER_CHANGED only; omitted without customer.read."
           }
         },
         "required": [
@@ -83504,6 +83513,10 @@
           "customerName": {
             "type": "string"
           },
+          "otherHolder": {
+            "type": "boolean",
+            "description": "The set's vehicle now has another holder than the set."
+          },
           "vehiclePlate": {
             "type": "string",
             "nullable": true
@@ -83669,6 +83682,22 @@
           "skipped"
         ]
       },
+      "TyrePrepareOtherOwnerDto": {
+        "type": "object",
+        "properties": {
+          "previousOwner": {
+            "type": "boolean",
+            "description": "The set's customer no longer holds the vehicle."
+          },
+          "name": {
+            "type": "string",
+            "description": "Omitted without customer.read."
+          }
+        },
+        "required": [
+          "previousOwner"
+        ]
+      },
       "TyrePrepareItemDto": {
         "type": "object",
         "properties": {
@@ -83692,6 +83721,14 @@
           "customerName": {
             "type": "string",
             "description": "Omitted without customer.read."
+          },
+          "otherOwner": {
+            "description": "Set when the set belongs to another customer than the order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyrePrepareOtherOwnerDto"
+              }
+            ]
           },
           "tyreSetId": {
             "type": "string"
@@ -84294,6 +84331,10 @@
           "confirmOtherSet": {
             "type": "boolean",
             "description": "Hands out outgoingId although another set is assigned to workshopOrderId."
+          },
+          "confirmOtherOwner": {
+            "type": "boolean",
+            "description": "Hands out outgoingId although it belongs to another customer than the order."
           }
         },
         "required": [
@@ -84305,6 +84346,10 @@
       "UpdateTyreSetDto": {
         "type": "object",
         "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "Reassigns the set to another customer; the history names both. A linked vehicle must not have another holder."
+          },
           "vehicleId": {
             "type": "object"
           },
@@ -84417,6 +84462,10 @@
           "billStorageFee": {
             "type": "boolean",
             "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
+          },
+          "confirmOtherOwner": {
+            "type": "boolean",
+            "description": "Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER)."
           }
         }
       },
