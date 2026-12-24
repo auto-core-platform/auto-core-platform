@@ -152,9 +152,12 @@ describe('PaymentJournalPage', () => {
   })
 
   it('sends the filter of the URL to list, totals and CSV', async () => {
-    renderPage('/finance/payment-journal?from=2026-03-01&to=2026-03-09&dateBasis=value&method=CASH')
+    const siteId = '22222222-2222-4222-8222-222222222222'
+    summary = () => json({ ...SUMMARY, sites: [...SUMMARY.sites, { id: siteId, name: 'Graz' }] })
+    const query = `from=2026-03-01&to=2026-03-09&dateBasis=value&method=CASH&siteId=${siteId}`
+    renderPage(`/finance/payment-journal?${query}`)
     fireEvent.click(await screen.findByRole('button', { name: t.export }))
-    const query = 'from=2026-03-01&to=2026-03-09&dateBasis=value&method=CASH'
+    expect(screen.getByRole('combobox', { name: t.filters.site })).toHaveTextContent('Graz')
     await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledWith(expect.anything(), 'zahlungsjournal.csv'))
     const urls = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))
     expect(urls).toContain(`/api/finance/payment-journal/summary?${query}`)

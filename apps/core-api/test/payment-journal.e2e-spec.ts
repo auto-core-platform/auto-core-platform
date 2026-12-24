@@ -265,7 +265,9 @@ describe('Payment journal API (e2e)', () => {
     const [header, line] = response.text.replace('\uFEFF', '').split('\r\n');
     expect(header.startsWith('Datum;Erfasst am;Wertstellung;')).toBe(true);
     const [year, month, date] = day(50).split('-');
-    expect(line.startsWith(`${date}.${month}.${year};${date}.${month}.${year};`)).toBe(true);
+    expect(
+      line.startsWith(`${date}.${month}.${year};${date}.${month}.${year};`),
+    ).toBe(true);
     expect(line).toContain(';Auszahlung Guthaben;Zahlung;-1234,50;EUR;ja;');
   });
 
@@ -305,6 +307,63 @@ describe('Payment journal API (e2e)', () => {
     const foreign = await get('', on(10), otherAdmin).expect(200);
     expect(foreign.body.data).toEqual([]);
     await get('', { siteId: fixture.site.id }, otherAdmin).expect(404);
+  });
+
+  it('narrows list, totals and CSV to the chosen site for a member of two sites', async () => {
+    const second = await prisma.site.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: fixture.site.legal_entity_id,
+        code: 'SECOND',
+        name: 'Second site',
+        timezone: 'Europe/Vienna',
+        slot_minutes: 30,
+        holiday_country_iso: 'AT',
+        is_active: true,
+      },
+    });
+    const member = await base.user.findFirstOrThrow({
+      where: { firebaseUid: `journal-ACCOUNTING-${tenant.tenantId}` },
+      select: { id: true },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: member.id,
+        site_id: second.id,
+        is_active: true,
+      },
+    });
+    await pay(PaymentMethod.CARD, 11, 70);
+    await pay(PaymentMethod.CARD, 22, 70, { site_id: second.id });
+
+    const read = async (siteId?: string) => {
+      const query = { ...on(70), ...(siteId ? { siteId } : {}) };
+      const [list, totals, csv] = await Promise.all(
+        ['', '/summary', '/export.csv'].map((path) =>
+          get(path, query, roles.ACCOUNTING).expect(200),
+        ),
+      );
+      return {
+        rows: (list.body as { data: Row[] }).data.map((row) => row.amount),
+        total: (totals.body as { totals: { total: string }[] }).totals[0].total,
+        csvLines: csv.text.trim().split('\r\n').length - 1,
+      };
+    };
+
+    const all = await read();
+    expect(all.rows.sort()).toEqual(['11.00', '22.00']);
+    expect(all).toMatchObject({ total: '33.00', csvLines: 2 });
+    expect(await read(fixture.site.id)).toEqual({
+      rows: ['11.00'],
+      total: '11.00',
+      csvLines: 1,
+    });
+    expect(await read(second.id)).toEqual({
+      rows: ['22.00'],
+      total: '22.00',
+      csvLines: 1,
+    });
   });
 
   it('rejects a reversed period and a foreign cursor', async () => {
