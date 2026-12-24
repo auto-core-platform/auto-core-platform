@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { AccountingExportDetailDto } from '@/api/useAccountingExports'
 import { Button } from '@/components/ui/button'
 import { formatCurrency, formatDateTime, formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { ChangesDetail } from './accounting-export-changes'
 import { LeftOutRunDetail } from './accounting-export-left-out'
 import { exportTargetLabel } from './accounting-export-target-label'
 
@@ -78,6 +79,7 @@ export function ExportRunDetail({
           <span className="break-all font-mono text-xs">{run.sha256}</span>
         </Field>
       </div>
+      <ChangesDetail changes={run.changesSinceRun} />
       <Button type="button" className="min-h-11 w-full" disabled={isDownloading} onClick={() => onDownload(run)}>
         <Download className="mr-2 h-4 w-4" />
         {t('accountingExport.actions.downloadCsv')}

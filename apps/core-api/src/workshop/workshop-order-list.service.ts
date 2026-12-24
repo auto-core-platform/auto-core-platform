@@ -104,6 +104,7 @@ export class WorkshopOrderListService {
       | 'pickupBefore'
       | 'estimateStates'
       | 'waitingTasks'
+      | 'includeDue'
       | 'readyForPickup'
       | 'matchExactNumber'
       | 'workshopDay'

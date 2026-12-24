@@ -14,7 +14,7 @@ import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePage
 import { createInvoiceListActions } from '@/features/actions/invoice-actions'
 import { createCreditNoteListActions } from '@/features/actions/credit-note-row-actions'
 import { createPurchaseOrderListActions, createVendorListActions, PURCHASE_ORDER_OVERDUE_HREF } from '@/features/actions/purchasing-vendor-actions'
-import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
+import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
 import {
   createAccountingAllocationBackfillAction,
   createAccountingExportReadinessEmptyActions,
@@ -169,7 +169,11 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   },
   [APP_ROUTE_PATHS.legacyOpenItems]: (c) => {
     const action = createLegacyOpenItemsExportAction(c.translations.finance)
-    return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
+    const close = createLegacyOpenItemsCloseAction(c.translations.finance)
+    return [
+      ...mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => ''),
+      ...mapRegistryActionsToPalette([close], c.access, { hasStock: true }, { openClose: () => openDialog(c, close.id) }, () => ''),
+    ]
   },
   [APP_ROUTE_PATHS.vehiclePickerlDue]: (c) => {
     const action = createPickerlExportAction(c.translations.vehicles)
@@ -320,7 +324,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const navigate = useNavigate()
 
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
-  const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
+  const dueCount = useDueTyreSets(open && onTyreList && can(access, 'tyre.set.read')).data?.data.length ?? 0
   const reportsRecord = useVehicleStockReportsPaletteRecord()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)

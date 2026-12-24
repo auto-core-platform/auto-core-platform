@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
@@ -159,6 +160,10 @@ function customerOptions(all: typeof ITEMS, params: URLSearchParams) {
 }
 
 async function mockOpenItems(page: Page, items = ITEMS, status = 200, pageSize = 50) {
+  // The owner and admin page asks what can be closed (AUT-2970): nothing, unless a test says otherwise.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/closure'), (route) =>
+    route.fulfill({ json: { legal_entities: [] } }),
+  )
   for (const [path, respond] of [
     ['customers', customerTotals],
     ['customer-options', customerOptions],
@@ -264,6 +269,9 @@ test.describe('Legacy open items (AUT-630)', () => {
       )
       await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), (route) =>
         route.fulfill({ json: { ...list([], new URLSearchParams()), as_of: null } }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/closure'), (route) =>
+        route.fulfill({ json: { legal_entities: [] } }),
       )
       await page.goto('/finance/legacy-open-items')
       const link = page.getByRole('link', { name: deFinance.legacyOpenItems.importAction })
@@ -932,10 +940,14 @@ test.describe('Legacy open items (AUT-630)', () => {
   const FLAG_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`
   const SUMMARY_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`
 
-  async function openCustomerAsSales(page: Page, flag: { status: number; json: unknown }) {
+  async function openCustomerAsSales(
+    page: Page,
+    flag: { status: number; json: unknown },
+    as: { role: 'SALES' | 'ADMIN'; summary: { status: number; json: unknown } } = { role: 'SALES', summary: { status: 403, json: {} } },
+  ) {
     const errors = trackErrors(page, flag.status >= 400 ? { status: flag.status, urlSuffix: '/overdue-flag' } : undefined)
     const summaryCalls: string[] = []
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await page.addInitScript((role) => window.localStorage.setItem('e2e-active-role', role), as.role)
     await ensureDefaultScopeContextHandshake(page)
     for (const path of ['/api/me/sites', '/api/saved-views']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
@@ -960,7 +972,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     )
     await page.route(AutoCorePage.apiRouteMatcher(SUMMARY_URL), (route) => {
       summaryCalls.push(route.request().url())
-      return route.fulfill({ status: 403, json: {} })
+      return route.fulfill(as.summary)
     })
     await page.route(AutoCorePage.apiRouteMatcher(FLAG_URL), (route) => route.fulfill(flag))
     await page.goto(`/customers/${CUSTOMER_ID}`)
@@ -1001,6 +1013,116 @@ test.describe('Legacy open items (AUT-630)', () => {
       await expect(page.getByTestId('overdue-invoices-hint')).toHaveCount(0)
       expect(errors).toEqual([])
       await attach(page, testInfo, `overdue-invoices-hint-sales-customer-${noHint.shot}-de-1280`)
+    })
+  }
+
+  const CANDIDATE = { legal_entity_id: 'le-1', legal_entity_name: 'Muster Autohaus GmbH', count: 3, remaining_amount: '88.00', as_of: '2026-11-01' }
+  const closeButton = (page: Page) => page.getByRole('button', { name: deFinance.legacyOpenItems.close.action })
+
+  /** A stock that is gone once closed; `postStatus` other than 204 refuses the closure. */
+  async function mockClosableStock(page: Page, postStatus = 204) {
+    const posted: unknown[] = []
+    let closed = false
+    await mockOpenItems(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), (route) =>
+      // Like the backend: without a current snapshot there is no snapshot day.
+      route.fulfill({
+        json: {
+          ...list(closed ? [] : ITEMS, new URL(route.request().url()).searchParams),
+          ...(closed ? { as_of: null, closed: true } : {}),
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/closure'), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: { legal_entities: closed ? [] : [CANDIDATE] } })
+      posted.push(route.request().postDataJSON())
+      if (postStatus !== 204) {
+        return route.fulfill({ status: postStatus, json: { code: 'LEGACY_OPEN_ITEM_CLOSURE_OUTDATED' } })
+      }
+      closed = true
+      return route.fulfill({ status: 204 })
+    })
+    return posted
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`AUT-2970: admin closes the old items and the list is empty at ${viewport.width}px`, async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
+      await page.setViewportSize(viewport)
+      const posted = await mockClosableStock(page)
+      await page.goto('/finance/legacy-open-items')
+      await expect.poll(async () => Math.round((await closeButton(page).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await closeButton(page).click()
+
+      const dialog = page.getByRole('alertdialog')
+      const summary = dialog.getByTestId('legacy-close-summary')
+      await expect(summary).toContainText('3')
+      await expect(summary).toContainText('88,00')
+      await expect(summary).toContainText('2026')
+      const confirm = dialog.getByRole('button', { name: deFinance.legacyOpenItems.close.confirm })
+      await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await attach(page, testInfo, `legacy-open-items-close-confirm-de-${viewport.width}`)
+
+      await confirm.click()
+      await expect(page.getByText(deFinance.legacyOpenItems.empty)).toBeVisible()
+      await expect(page.getByText(deFinance.legacyOpenItems.close.done)).toBeInViewport({ ratio: 1 })
+      await expect(closeButton(page)).toHaveCount(0)
+      expect(posted).toEqual([{ legal_entity_id: 'le-1', expected_count: 3, expected_remaining_amount: '88.00', expected_as_of: '2026-11-01' }])
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `legacy-open-items-closed-empty-de-${viewport.width}`)
+    })
+  }
+
+  test('AUT-2970: a changed stock is refused and the dialog stays with the reason', async ({ page }, testInfo) => {
+    await mockClosableStock(page, 409)
+    await page.goto('/finance/legacy-open-items')
+    await closeButton(page).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: deFinance.legacyOpenItems.close.confirm }).click()
+    await expect(page.getByText(deErrors.codes.LEGACY_OPEN_ITEM_CLOSURE_OUTDATED)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-close-outdated-de-1280')
+  })
+
+  test('AUT-2970: accounting sees the list but no closing action', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+    await mockClosableStock(page)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(closeButton(page)).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-open-items-close-hidden-accounting-de-1280')
+  })
+
+  // Each role sees only one of the two: finance roles the badge, the counter (SALES) the amount-free hint.
+  for (const after of [
+    {
+      role: 'ADMIN' as const,
+      gone: 'badge',
+      testId: 'legacy-open-items-badge',
+      url: SUMMARY_URL,
+      summary: { status: 200, json: { customer_id: CUSTOMER_ID, as_of: null, count: 0, overdue_count: 0, net_open_amount: '0.00', currency: 'EUR' } },
+    },
+    { role: 'SALES' as const, gone: 'hint', testId: 'overdue-invoices-hint', url: FLAG_URL, summary: { status: 403, json: {} } },
+  ]) {
+    test(`AUT-2970: after closing, ${after.role} sees no ${after.gone} on the customer`, async ({ page }, testInfo) => {
+      // The admin's customer page also sums the ACP receivables: none here.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
+        route.fulfill({ json: { referenceDate: '2026-11-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0, nonEurInvoiceCount: 0, buckets: [] } }),
+      )
+      // Absence proves something only once the answer that would show it has arrived.
+      const answered = page.waitForResponse(AutoCorePage.apiRouteMatcher(after.url))
+      const { errors } = await openCustomerAsSales(
+        page,
+        { status: 200, json: { customer_id: CUSTOMER_ID, has_overdue: false } },
+        { role: after.role, summary: after.summary },
+      )
+      await (await answered).finished()
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Smith')
+      await expect(page.getByTestId(after.testId)).toHaveCount(0)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `legacy-open-items-closed-customer-${after.role.toLowerCase()}-de-1280`)
     })
   }
 })

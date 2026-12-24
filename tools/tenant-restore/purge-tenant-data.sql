@@ -150,6 +150,7 @@ VALUES
   ('workshop_kpi_targets'),
   ('workshop_online_booking_settings'),
   ('workshop_opening_hours'),
+  ('bank_legacy_filings'),
   ('catalog_item_default_locations'),
   ('catalog_price_histories'),
   ('document_brand_profiles'),
@@ -306,6 +307,11 @@ VALUES
   ('bank_export_batches', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('bank_legacy_filings', 'bank_export_batches', 'tenant_id,export_batch_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'bank_export_batches', 'tenant_id,reversal_batch_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'bank_transactions', 'tenant_id,bank_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_statement_imports', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_statement_imports', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_statement_imports', 'users', 'uploaded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1398,6 +1404,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_price_histories"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_item_default_locations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."bank_legacy_filings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_opening_hours"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

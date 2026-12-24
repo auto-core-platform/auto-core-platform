@@ -141,8 +141,8 @@ describe('ImportService customer import (characterization)', () => {
           external_id: 'K-1',
           type: 'COMPANY',
           company_name: 'Autohaus Muster',
-          first_name: 'Autohaus Muster',
-          last_name: 'Autohaus Muster',
+          first_name: '',
+          last_name: '',
           email: 'info@muster.at',
           phone: '+43 1',
           vat_id: null,
@@ -1116,6 +1116,10 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
         custom_fields: {
           privacy_objection: true,
           mail_stop: true,
+          mail_stop_origin: 'IMPORT',
+          mail_stop_at: expect.any(String),
+          privacy_objection_origin: 'IMPORT',
+          privacy_objection_at: expect.any(String),
         },
       }),
     });

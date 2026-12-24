@@ -21,6 +21,8 @@ import {
 } from '../accounting-export-codes.js';
 import {
   ACCOUNTING_EXPORT_READINESS_SORT_FIELDS,
+  ACCOUNTING_EXPORT_STATUS_FILTERS,
+  type AccountingExportStatusFilter,
   ACCOUNTING_EXPORT_READINESS_STATUSES,
   type AccountingExportReadinessStatus,
   type AccountingExportReadinessSortDirection,
@@ -68,6 +70,11 @@ export class AccountingExportReadinessQueryDto {
   @IsString()
   @MaxLength(200)
   search?: string;
+
+  @ApiPropertyOptional({ enum: ACCOUNTING_EXPORT_STATUS_FILTERS })
+  @IsOptional()
+  @IsIn([...ACCOUNTING_EXPORT_STATUS_FILTERS])
+  exportStatus?: AccountingExportStatusFilter;
 
   @ApiPropertyOptional({
     enum: ACCOUNTING_EXPORT_READINESS_SORT_FIELDS,
@@ -223,6 +230,19 @@ export class AccountingExportReadinessDocumentDto {
     example: '/sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d',
   })
   href!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Time of the latest export run that wrote this document; null if none did.',
+  })
+  exportedAt!: string | null;
+
+  @ApiProperty({
+    description: 'The document content differs from what that run wrote.',
+  })
+  changedSinceExport!: boolean;
 }
 
 export class AccountingExportReadinessMetaDto {

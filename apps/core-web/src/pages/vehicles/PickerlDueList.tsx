@@ -33,6 +33,7 @@ import {
 } from '@/components/vehicles/pickerl-due-columns'
 import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { useAccess } from '@/access/use-access'
+import { DASHBOARD_WIDGET_SOURCE_PICKERL_DUE } from '@/features/dashboard-widgets/sources'
 import { MAX_VEHICLE_LIST_PAGE_SIZE, VEHICLE_LIST_PAGE_SIZE_OPTIONS } from '@/lib/list-page-size'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -339,6 +340,7 @@ export default function PickerlDueList() {
       <DataTable
         columns={columns}
         data={rows}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_PICKERL_DUE}
         saveViewTitle={t('pickerlDue.title')}
         isLoading={isLoading}
         isFetching={pickerlQuery.isFetching}
