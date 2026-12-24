@@ -148,12 +148,25 @@ test.describe("Bank reconciliation phone invoice facts (AUT-2918)", () => {
     await page.getByRole("searchbox", { name: deFinance.bankReconciliation.manual.searchLabel }).fill("Huber");
     const row = page.getByRole("button", { name: /RE-2026-0004/ });
     await expect(row).toContainText("Johanna Huber-Obermayer Karosseriebau");
-    await row.scrollIntoViewIfNeeded();
+    // At the end of the sheet the pinned actions sit below the hit, not on top of it.
+    const sheet = page.getByTestId("bank-detail-sheet");
+    await sheet.locator("[data-detail-scroll]").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect(async () => {
+      const hit = await row.boundingBox();
+      const actions = await sheet.locator("[data-detail-actions]").boundingBox();
+      expect((hit?.y ?? 999) + (hit?.height ?? 0)).toBeLessThanOrEqual(actions?.y ?? 0);
+    }).toPass();
+    await expect(row).toContainText("01.11.2026");
+    await expect(row).toContainText("15.11.2026");
+    await expect(row).toContainText("300,00");
     const fits = () =>
       page.evaluate(() =>
         [
           document.documentElement,
-          ...document.querySelectorAll<HTMLElement>("[data-suggestion-card], [data-invoice-facts]"),
+          ...document.querySelectorAll<HTMLElement>(
+            "[data-detail-scroll], [data-suggestion-card], [data-candidate-row], [data-invoice-facts]",
+          ),
         ].every((node) => node.scrollWidth <= node.clientWidth),
       );
     await expect.poll(fits).toBe(true);

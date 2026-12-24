@@ -28,6 +28,7 @@ function CandidateRow({
   return (
     // The button's ::after covers the whole row, so a click anywhere but the invoice link picks it.
     <div
+      data-candidate-row
       className={cn(
         'relative flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border p-3 text-sm transition-colors duration-150 has-[button:focus-visible]:ring-1 has-[button:focus-visible]:ring-ring',
         isPicked ? 'border-foreground bg-muted/60' : 'border-border bg-card hover:bg-muted/40',
