@@ -51,16 +51,6 @@ function collectErrors(page: Page, expectedRefusalPath?: string) {
   return errors
 }
 
-/** The undo restores the original slot and names the moved one as the appointment it expects (AUT-4121). */
-function undoBody(move: Record<string, unknown>) {
-  return {
-    ...ORIGINAL,
-    expectedBayId: move.bayId,
-    expectedScheduledStartAt: move.scheduledStartAt,
-    expectedScheduledEndAt: move.scheduledEndAt,
-  }
-}
-
 async function openPlanner(page: Page, bookings: PlannerBooking[]) {
   await page.clock.setFixedTime(new Date('2026-08-17T04:00:00.000Z'))
   const planner = {
@@ -266,6 +256,14 @@ test.describe('AUT-4120: take an accidental move back', () => {
     scheduledStartAt: `${MONDAY}T05:30:00.000Z`,
     scheduledEndAt: `${MONDAY}T07:00:00.000Z`,
   }
+
+  /** The undo restores the original slot and names the moved one as the appointment it expects (AUT-4121). */
+  const undoBody = (move: Record<string, unknown>) => ({
+    ...ORIGINAL,
+    expectedBayId: move.bayId,
+    expectedScheduledStartAt: move.scheduledStartAt,
+    expectedScheduledEndAt: move.scheduledEndAt,
+  })
   const movedToast = (page: Page) =>
     page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /WO-2026-0011 verschoben:/ })
 
