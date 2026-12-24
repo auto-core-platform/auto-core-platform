@@ -64,13 +64,14 @@ Prisma extension hooks intercept mutations (`create`, `update`, `delete`, `updat
 
 ## Supported Endpoints
 
-Dry run is supported on 4 core state-changing endpoints:
+Dry run is supported on these state-changing endpoints:
 
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/api/customers` | Customer creation preview |
 | `POST` | `/api/vehicles` | Vehicle creation preview |
 | `POST` | `/api/workshop/orders` | Workshop order creation preview (numbering sequence rolled back) |
+| `POST` | `/api/workshop/orders/:id/cancel` | Preview of cancelling a scheduled or checked-in order |
 | `PATCH` | `/api/workshop/orders/:orderId/tasks/:taskId/line-items` | Workshop task line items replacement (requires `expectedLineItemsVersion`) |
 
 ## Explicitly Refused Endpoints (`DRY_RUN_NOT_SUPPORTED`)

@@ -51,7 +51,7 @@ Every Markdown file in `02-Feature-Specs/` has a `title` and one `status` in its
 | `draft` | Being written, or no acceptance on record. Code may already exist. |
 | `proposed` | Complete, waits for a decision. |
 | `accepted` | The contract to build against. A named approval, if there is one, is in the text. |
-| `implemented` | The described behaviour is on `main`. Says nothing about legal or expert approval. |
+| `implemented` | The feature is on `main`. Single sentences can be outdated: the code decides. Says nothing about legal or expert approval. |
 | `superseded` | Replaced; `status-note` names the successor. |
 | `reference` | Not a spec: README, notes, guide, evidence, evaluation. |
 

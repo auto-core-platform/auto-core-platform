@@ -22,6 +22,8 @@ Pending actions are simulated, policy-approved operations stored in the existing
 | `customer.create` | `propose_customer_create` | Create a customer master-data record; the proposal checks the tenant for duplicates first |
 | `customer.update` | `propose_customer_update` | Update tenant-scoped customer master data; existing REST proposals keep the legacy payload |
 
+The table shows the first actions. The full list is `PendingActionType` in `apps/core-api/src/pending-action-executor/pending-action-executor.types.ts`.
+
 Unknown action keys fail closed. Policy context is built by the executor from the authenticated tenant and active site; request payloads cannot select a tenant or policy tier.
 
 ## Queue and lifecycle
@@ -49,7 +51,7 @@ OWNER, ADMIN, and SALES (the service advisor) can review and apply proposals. SA
 
 Workshop-order creation stores its server-resolved submission site in the simulation context. Apply requires that same site to remain the caller's active authorized site, preventing a site switch from changing the simulated destination.
 
-Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. The Approvals tab can decide several actions at once through the batch API.
+Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. The Approvals tab can approve several actions at once through the batch API. Proposals with warnings, `HUMAN_ONLY` proposals and those blocked for the user's site or role are left out; rejecting works one at a time.
 
 ```mermaid
 flowchart LR

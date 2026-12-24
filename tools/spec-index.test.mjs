@@ -24,7 +24,7 @@ describe('frontmatter check', () => {
     for (const lines of [['title: "A"'], ['title: "A"', 'status:'], ['title: "A"', 'status: ""'], ['title: "A"', 'status: # draft']]) {
       const errors = errorsOf(spec(...lines))
       assert.equal(errors.length, 1)
-      assert.match(errors[0], /^status is missing; use one of: draft, /)
+      assert.match(errors[0], /^status is missing or not text; use one of: draft, /)
     }
   })
 
@@ -41,9 +41,9 @@ describe('frontmatter check', () => {
   })
 
   it('rejects a missing title, and does not take the heading instead', () => {
-    assert.deepEqual(errorsOf(spec('status: draft')), ['title is missing'])
-    for (const title of ['""', 'null', '"{{title}}"']) {
-      assert.deepEqual(errorsOf(spec(`title: ${title}`, 'status: draft')), ['title is missing'])
+    assert.deepEqual(errorsOf(spec('status: draft')), ['title is missing or not text (put it in quotes)'])
+    for (const title of ['""', 'null', '2026', '"{{title}}"']) {
+      assert.deepEqual(errorsOf(spec(`title: ${title}`, 'status: draft')), ['title is missing or not text (put it in quotes)'])
     }
   })
 
@@ -63,7 +63,10 @@ describe('frontmatter check', () => {
 
 describe('superseded', () => {
   it('needs a note that names the successor', () => {
-    assert.deepEqual(errorsOf(spec('title: "A"', 'status: superseded')), ['superseded needs a status-note that names the successor'])
+    for (const note of ['', 'status-note: [[new-spec]]']) {
+      assert.deepEqual(errorsOf(spec('title: "A"', 'status: superseded', note)), ['superseded needs a status-note in quotes that names the successor'])
+    }
+    assert.deepEqual(errorsOf(spec('title: "A"', 'status: superseded', 'status-note: "[[new-spec]]"')), [])
   })
 })
 

@@ -51,10 +51,10 @@ export function specErrors({ hasFrontmatter, title, status, note }) {
   if (!hasFrontmatter) return ['no valid YAML frontmatter; it needs at least title and status']
   const errors = []
   const allowed = `use one of: ${STATUSES.join(', ')} (docs/internal/README.md, "Spec status")`
-  if (!title || title.includes('{{')) errors.push('title is missing')
-  if (!status) errors.push(`status is missing; ${allowed}`)
+  if (!title || title.includes('{{')) errors.push('title is missing or not text (put it in quotes)')
+  if (!status) errors.push(`status is missing or not text; ${allowed}`)
   else if (!STATUSES.includes(status)) errors.push(`unknown status "${status}"; ${allowed}. Details go into status-note`)
-  else if (status === 'superseded' && !note) errors.push('superseded needs a status-note that names the successor')
+  else if (status === 'superseded' && !note) errors.push('superseded needs a status-note in quotes that names the successor')
   return errors
 }
 
