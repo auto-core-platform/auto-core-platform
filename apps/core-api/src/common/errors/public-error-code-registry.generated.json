@@ -787,6 +787,14 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_MEDIA_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_MEDIA_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_MEDIA_UPLOADER_REQUIRED": {
       "public": true,
       "params": []

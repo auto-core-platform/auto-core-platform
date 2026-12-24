@@ -5131,6 +5131,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/check-in/media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["WorkshopCheckInController_deleteMedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/check-in/complete": {
         parameters: {
             query?: never;
@@ -20220,6 +20236,10 @@ export interface components {
             /** @enum {string} */
             purpose: "CHECK_IN";
             expected_revision: number;
+        };
+        WorkshopCheckInMediaDeleteResponseDto: {
+            /** @description Check-in revision after the photo was removed. */
+            revision: number;
         };
         CompleteWorkshopCheckInDto: {
             expected_revision: number;
@@ -38252,6 +38272,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopCheckInMediaItemDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInController_deleteMedia: {
+        parameters: {
+            query: {
+                expected_revision: number;
+            };
+            header?: never;
+            path: {
+                mediaId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInMediaDeleteResponseDto"];
                 };
             };
         };

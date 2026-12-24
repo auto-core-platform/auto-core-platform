@@ -160,6 +160,8 @@
   "CHECK_IN_CONFLICT": "Die Annahme wurde zwischenzeitlich geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
   "CHECK_IN_DAMAGE_TYPE_INVALID": "Diese Schadensart ist für eine Schadensmarkierung nicht zulässig.",
   "CHECK_IN_EXISTS": "Für diesen Auftrag existiert bereits eine Annahme.",
+  "CHECK_IN_MEDIA_IN_USE": "Das Foto gehört zu einem gespeicherten Reifenbericht.",
+  "CHECK_IN_MEDIA_NOT_FOUND": "Das Foto wurde nicht gefunden.",
   "CHECK_IN_MEDIA_INVALID": "Mindestens ein Foto ist für diese Annahme nicht gültig.",
   "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
   "CHECK_IN_ORDER_STATUS": "Annahme ist nur bei Aufträgen in Annahme oder in Bearbeitung möglich.",

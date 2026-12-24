@@ -193,6 +193,8 @@
     "CHECK_IN_DAMAGE_TYPE_INVALID": "This damage type is not valid for a check-in marker.",
     "CHECK_IN_EXISTS": "A check-in already exists for this order.",
     "CHECK_IN_MEDIA_INVALID": "At least one photo is not valid for this check-in.",
+    "CHECK_IN_MEDIA_IN_USE": "The photo belongs to a saved tyre report.",
+    "CHECK_IN_MEDIA_NOT_FOUND": "The photo was not found.",
     "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
     "CHECK_IN_ORDER_STATUS": "Check-in is only available for orders in intake or in progress.",
     "CHECK_IN_PROTOCOL_EMAIL_MISSING": "The customer has no usable e-mail address.",

@@ -568,6 +568,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopCheckInController.deleteMedia': op(
+    'workshop.check_in.edit',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopCheckInController.complete': op(
     'workshop.check_in.complete',
     BACK_OFFICE,

@@ -17027,6 +17027,52 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/check-in/media/{mediaId}": {
+      "delete": {
+        "operationId": "WorkshopCheckInController_deleteMedia",
+        "parameters": [
+          {
+            "name": "expected_revision",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInMediaDeleteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in/complete": {
       "post": {
         "operationId": "WorkshopCheckInController_complete",
@@ -65019,6 +65065,18 @@
           "client_upload_id",
           "purpose",
           "expected_revision"
+        ]
+      },
+      "WorkshopCheckInMediaDeleteResponseDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "description": "Check-in revision after the photo was removed."
+          }
+        },
+        "required": [
+          "revision"
         ]
       },
       "CompleteWorkshopCheckInDto": {
