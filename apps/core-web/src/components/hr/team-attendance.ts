@@ -1,5 +1,7 @@
 import type { AttendanceDayTotals, AttendanceEvent, LeaveRequest } from '@/api/hr'
 
+import { findShiftReviews, type ShiftReview } from './shift-review'
+
 export type TeamAttendanceStatus =
   | 'CLOCKED_IN'
   | 'PAUSED'
@@ -21,7 +23,8 @@ export type TeamAttendanceRow = {
   workedMinutes: number
   pauseMinutes: number
   onLeave: boolean
-  autoClosed: boolean
+  /** Shift of the day to check; an auto-closed one wins over a long one. */
+  review: ShiftReview | undefined
 }
 
 const STATUS_AFTER: Record<AttendanceEvent['type'], TeamAttendanceStatus> = {
@@ -60,6 +63,10 @@ type BuildRowInput = {
   total: { workMinutes: number; pauseMinutes: number }
 }
 
+function pickReview(reviews: readonly ShiftReview[]): ShiftReview | undefined {
+  return reviews.find((review) => review.reason === 'AUTO') ?? reviews[0]
+}
+
 function buildRow({ employee, events, onLeave, total }: BuildRowInput): TeamAttendanceRow {
   const effective = events
     .filter((event) => event.employeeId === employee.id && !event.voided)
@@ -76,7 +83,7 @@ function buildRow({ employee, events, onLeave, total }: BuildRowInput): TeamAtte
     workedMinutes: total.workMinutes,
     pauseMinutes: total.pauseMinutes,
     onLeave,
-    autoClosed: effective.some((event) => event.needsReview),
+    review: pickReview(findShiftReviews(effective)),
   }
 }
 
@@ -95,10 +102,4 @@ export function buildTeamAttendanceRows(
       total: totals.find((total) => total.employeeId === employee.id && total.day === day) ?? NO_TOTAL,
     }))
     .sort((left, right) => left.name.localeCompare(right.name))
-}
-
-export function formatMinutes(minutes: number): string {
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return `${hours}:${String(rest).padStart(2, '0')}`
 }
