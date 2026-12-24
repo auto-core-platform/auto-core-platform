@@ -1516,6 +1516,26 @@ test.describe('Credit notes UI', () => {
     items: finalizedInvoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })),
   });
 
+  type StockReturnState = { booked: string; remaining: string; lastBookedAt: string | null };
+  const NOTHING_BOOKED: StockReturnState = { booked: '0', remaining: '1', lastBookedAt: null };
+  // Booked "now": the date on screen only has to match the fixture, never the calendar.
+  const BOOKED_AT = new Date().toISOString();
+  const BOOKED_ON = formatLocalDateInZone(new Date(BOOKED_AT), 'Europe/Vienna').split('-').reverse().join('.');
+  const STOCK_ITEM_ID = 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c';
+  const STOCK_LINK = `/inventory/${STOCK_ITEM_ID}/ledger?receive=1&quantity=1&creditNote=${CREDIT_NOTE_ID}`;
+
+  function mockStockReturns(page: Page, state: () => StockReturnState) {
+    return page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}/stock-returns`), (route) => {
+      const { booked, remaining, lastBookedAt } = state();
+      return route.fulfill({
+        json: {
+          creditNumber: 'CN-2026-0001',
+          lines: [{ itemId: STOCK_ITEM_ID, creditedQuantity: String(Number(booked) + Number(remaining)), bookedQuantity: booked, remainingQuantity: remaining, lastBookedAt }],
+        },
+      });
+    });
+  }
+
   async function mockFinalizedCreditNote(page: Page, catalogItemId: string | null) {
     const problems = watchForErrors(page);
     await mockShellApis(page);
@@ -1534,6 +1554,7 @@ test.describe('Credit notes UI', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: stockInvoice(catalogItemId) }),
     );
+    await mockStockReturns(page, () => NOTHING_BOOKED);
     return problems;
   }
 
@@ -1555,7 +1576,7 @@ test.describe('Credit notes UI', () => {
       const hint = page.getByTestId('credit-note-stock-return-hint');
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.title);
       const link = hint.getByRole('link', { name: DE_FINANCE.creditNotes.detail.stockReturn.action });
-      await expect(link).toHaveAttribute('href', '/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/ledger?receive=1&quantity=1');
+      await expect(link).toHaveAttribute('href', STOCK_LINK);
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await testInfo.attach(`credit-note-stock-return-hint-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -1643,6 +1664,160 @@ test.describe('Credit notes UI', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+    expect(problems).toEqual([]);
+  });
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 800 },
+  ]) {
+    test(`AUT-2949 WHEN part of the quantity is booked THEN the hint shows it and links the rest (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const problems = await mockFinalizedCreditNote(page, STOCK_ITEM_ID);
+      await mockStockReturns(page, () => ({ booked: '1', remaining: '1', lastBookedAt: BOOKED_AT }));
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+      const hint = page.getByTestId('credit-note-stock-return-hint');
+      await expect(hint).toContainText(`1 × Oil Filter eingebucht am ${BOOKED_ON}`);
+      await expect(hint).toContainText('Noch offen: 1 × Oil Filter');
+      await expect(hint.getByRole('link')).toHaveAttribute('href', STOCK_LINK);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await hint.scrollIntoViewIfNeeded();
+      await testInfo.attach(`credit-note-stock-partial-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(problems).toEqual([]);
+    });
+  }
+
+  for (const role of ['ADMIN', 'ACCOUNTING'] as const) {
+    test(`AUT-2949 WHEN everything is booked THEN ${role} sees it done without a booking link`, async ({ page }, testInfo) => {
+      await page.addInitScript((activeRole) => {
+        window.localStorage.setItem('e2e-active-role', activeRole);
+      }, role);
+      const problems = await mockFinalizedCreditNote(page, STOCK_ITEM_ID);
+      await mockStockReturns(page, () => ({ booked: '1', remaining: '0', lastBookedAt: BOOKED_AT }));
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+      const hint = page.getByTestId('credit-note-stock-return-hint');
+      await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.doneTitle);
+      await expect(hint).toContainText(`1 × Oil Filter eingebucht am ${BOOKED_ON}`);
+      await expect(hint.getByRole('link')).toHaveCount(0);
+      await testInfo.attach(`credit-note-stock-booked-${role.toLowerCase()}-de-desktop`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test('AUT-2949 WHEN the return is booked THEN the receipt carries the credit note and the hint shows it as booked', async ({ page }, testInfo) => {
+    let state = NOTHING_BOOKED;
+    const sent: unknown[] = [];
+    const problems = await mockFinalizedCreditNote(page, STOCK_ITEM_ID);
+    await mockStockReturns(page, () => state);
+    await mockStockItemLedger(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ json: [{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${STOCK_ITEM_ID}/adjustment-valuation`), (route) =>
+      route.fulfill({ json: { unitCost: '35', valueSource: 'AVG', canOverrideValue: false } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${STOCK_ITEM_ID}/receive`), (route) => {
+      sent.push(route.request().postDataJSON());
+      state = { booked: '1', remaining: '0', lastBookedAt: BOOKED_AT };
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: DE_INVENTORY.dialogs.receiveStock.returnTitle })).toBeVisible();
+    await expect(dialog.getByLabel(DE_INVENTORY.dialogs.receiveStock.reference)).toHaveValue('CN-2026-0001');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: 'F1 — Fach 1' }).click();
+    await testInfo.attach('credit-note-return-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
+    await dialog.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit }).dblclick();
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toEqual([{ locationId: 'bin-1', quantity: 1, creditNoteId: CREDIT_NOTE_ID }]);
+
+    await page.goBack();
+    await expect(page.getByTestId('credit-note-stock-return-hint')).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.doneTitle);
+    await testInfo.attach('credit-note-return-booked-after-receive-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(problems).toEqual([]);
+  });
+
+  test('AUT-2949 WHEN more than the open quantity is typed THEN booking is disabled with a reason', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const problems = await openFinalizedCreditNote(page, STOCK_ITEM_ID);
+    await mockStockItemLedger(page);
+    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+
+    await receiveQuantity(page).fill('2');
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Höchstens 1 offen')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit })).toBeDisabled();
+    await dialog.getByText('Höchstens 1 offen').scrollIntoViewIfNeeded();
+    await testInfo.attach('credit-note-return-dialog-over-limit-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(problems).toEqual([]);
+  });
+
+  test('AUT-2949 WHEN the server refuses a second booking THEN the German reason is shown', async ({ page }, testInfo) => {
+    await openFinalizedCreditNote(page, STOCK_ITEM_ID);
+    await mockStockItemLedger(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ json: [{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${STOCK_ITEM_ID}/adjustment-valuation`), (route) =>
+      route.fulfill({ json: { unitCost: '35', valueSource: 'AVG', canOverrideValue: false } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${STOCK_ITEM_ID}/receive`), (route) =>
+      route.fulfill({ status: 409, json: { statusCode: 409, code: 'CREDIT_NOTE_STOCK_RETURN_EXCEEDED', remaining: '0', message: 'refused' } }),
+    );
+    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: 'F1 — Fach 1' }).click();
+
+    await dialog.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit }).click();
+
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrorCode('CREDIT_NOTE_STOCK_RETURN_EXCEEDED').replace('{{remaining}}', '0') });
+    await expect(toast).toBeInViewport({ ratio: 1 });
+    await expect(toast).toHaveCSS('opacity', '1');
+    await testInfo.attach('credit-note-return-refused-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2949 WHEN the booked state cannot be loaded THEN no booking is offered and reload works', async ({ page }, testInfo) => {
+    let fail = true;
+    await mockFinalizedCreditNote(page, STOCK_ITEM_ID);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}/stock-returns`), (route) =>
+      fail
+        ? route.fulfill({ status: 403, json: { statusCode: 403, message: 'refused' } })
+        : route.fulfill({ json: { creditNumber: 'CN-2026-0001', lines: [{ itemId: STOCK_ITEM_ID, creditedQuantity: '1', bookedQuantity: '0', remainingQuantity: '1', lastBookedAt: null }] } }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const hint = page.getByTestId('credit-note-stock-return-hint');
+    await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.loadError);
+    await expect(hint.getByRole('link')).toHaveCount(0);
+    await testInfo.attach('credit-note-stock-state-error-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
+    fail = false;
+    await hint.getByRole('button', { name: DE_FINANCE.creditNotes.detail.stockReturn.retry }).click();
+    await expect(hint.getByRole('link')).toBeVisible();
+  });
+
+  test('AUT-2949 WHEN the ledger shows a customer return THEN it names and links the credit note', async ({ page }, testInfo) => {
+    const problems = await mockFinalizedCreditNote(page, STOCK_ITEM_ID);
+    await mockStockItemLedger(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${STOCK_ITEM_ID}/history`), (route) =>
+      route.fulfill({
+        json: inventoryHistoryPage([
+          { id: 'tx-return', quantity: '1', type: 'PURCHASE_RECEIPT', reference_id: 'CN-2026-0001', reference: { kind: 'CREDIT_NOTE', number: 'CN-2026-0001', document_id: CREDIT_NOTE_ID }, cost_basis: '35', extended_value: '35', createdAt: BOOKED_AT, item: { sku: 'OF-1454', name: 'Oil Filter', unit: 'pcs' }, location: null },
+        ]),
+      }),
+    );
+    await page.goto(`/inventory/${STOCK_ITEM_ID}/ledger`);
+
+    const link = page.getByRole('link', { name: 'Kundenretoure CN-2026-0001' }).filter({ visible: true });
+    await expect(link).toHaveAttribute('href', `/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    await link.scrollIntoViewIfNeeded();
+    await testInfo.attach('ledger-customer-return-reference-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
     expect(problems).toEqual([]);
   });
 

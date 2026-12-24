@@ -58,6 +58,7 @@ import {
   assertCreditNoteReadAccess,
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
+import { loadStockReturnLines } from './credit-note-stock-return.js';
 import {
   parseCreditNetAmount,
   parseCreditQuantity,
@@ -425,7 +426,7 @@ export class CreditNotesService {
     });
   }
 
-  async findOne(id: string) {
+  private async loadReadableCreditNote(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const creditNote = await this.loadCreditNote(tenantId, id);
     await assertCreditNoteReadAccess(
@@ -434,6 +435,11 @@ export class CreditNotesService {
       tenantId,
       creditNote.site_id,
     );
+    return { tenantId, creditNote };
+  }
+
+  async findOne(id: string) {
+    const { tenantId, creditNote } = await this.loadReadableCreditNote(id);
 
     const [invoice, priorCredits, timeZone] = await Promise.all([
       this.loadOriginalInvoice(tenantId, creditNote.original_invoice_id),
@@ -448,6 +454,15 @@ export class CreditNotesService {
       priorCredits,
       timeZone,
     );
+  }
+
+  /** Stock return state per credited item; visible to every role that may read the note. */
+  async getStockReturns(id: string) {
+    const { tenantId, creditNote } = await this.loadReadableCreditNote(id);
+    return {
+      creditNumber: creditNote.credit_number,
+      lines: await loadStockReturnLines(this.prisma, tenantId, creditNote),
+    };
   }
 
   private async loadWritableDraftCreditNote(

@@ -203,6 +203,7 @@
     "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Credit notes are only possible for issued invoices.",
     "CREDIT_NOTE_STALE": "The credit note was changed in the meantime. Reload it.",
+    "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": "Only {{remaining}} left open on this credit note.",
     "CREDIT_NOT_AVAILABLE": "This invoice has no credit.",
     "CREDIT_OFFSET_TARGET_INVALID": "This invoice cannot be offset.",
     "CREDIT_QUANTITY_INVALID": "Credit quantity must be a decimal number with a dot and up to three decimal places.",

@@ -278,7 +278,12 @@
       "stockReturn": {
         "title": "Book items back into stock?",
         "action": "Book into stock",
-        "readOnlyTitle": "Parts team must restock"
+        "readOnlyTitle": "Parts team must restock",
+        "doneTitle": "Items are back in stock",
+        "booked": "{{quantity}} × {{item}} booked on {{date}}",
+        "open": "Still open: {{line}}",
+        "loadError": "Status not loaded",
+        "retry": "Reload"
       },
       "vehicleReturn": {
         "title": "Take the vehicle back into stock? ({{sale}})",

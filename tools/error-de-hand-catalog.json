@@ -51,6 +51,7 @@
   "PURCHASE_ORDER_NOT_RECEIVABLE": "Auf diese Bestellung kann kein Wareneingang mehr gebucht werden.",
   "DEMO_ACTION_FORBIDDEN": "Diese Aktion ist im Demo-Zugang nicht verfügbar.",
   "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "Höchstens {{remaining}} von {{sku}} noch offen.",
+  "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": "Nur noch {{remaining}} aus dieser Gutschrift offen.",
   "STOCK_TRANSFER_INSUFFICIENT_STOCK": "{{sku}}: auf {{locationCode}} nur {{available}} Stk. verfügbar ({{requested}} benötigt).",
   "STOCK_TRANSFER_DEST_BIN_FROZEN": "{{sku}}: Der Rest muss auf {{locationCode}} gebucht werden.",
   "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": "{{sku}}: Es sind nur noch {{outstanding}} Stk. offen.",

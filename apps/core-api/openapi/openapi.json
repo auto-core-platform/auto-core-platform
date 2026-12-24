@@ -21184,6 +21184,36 @@
         ]
       }
     },
+    "/api/credit-notes/{id}/stock-returns": {
+      "get": {
+        "operationId": "CreditNotesController_getStockReturns",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteStockReturnsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNotes"
+        ]
+      }
+    },
     "/api/credit-notes/{id}": {
       "get": {
         "operationId": "CreditNotesController_findOne",
@@ -37751,6 +37781,7 @@
           "PURCHASE_ORDER",
           "INVENTORY_COUNT",
           "INVOICE",
+          "CREDIT_NOTE",
           "DELIVERY_NOTE",
           "WORK_ORDER",
           "OTHER"
@@ -67397,6 +67428,56 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "CreditNoteStockReturnLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Catalog (stock) item"
+          },
+          "creditedQuantity": {
+            "type": "string"
+          },
+          "bookedQuantity": {
+            "type": "string"
+          },
+          "remainingQuantity": {
+            "type": "string"
+          },
+          "lastBookedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "itemId",
+          "creditedQuantity",
+          "bookedQuantity",
+          "remainingQuantity",
+          "lastBookedAt"
+        ]
+      },
+      "CreditNoteStockReturnsResponseDto": {
+        "type": "object",
+        "properties": {
+          "creditNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteStockReturnLineDto"
+            }
+          }
+        },
+        "required": [
+          "creditNumber",
+          "lines"
         ]
       },
       "CreditNotePartialLineDto": {

@@ -278,7 +278,12 @@
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
-        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
+        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen",
+        "doneTitle": "Ware wieder im Lager",
+        "booked": "{{quantity}} × {{item}} eingebucht am {{date}}",
+        "open": "Noch offen: {{line}}",
+        "loadError": "Stand nicht geladen",
+        "retry": "Erneut laden"
       },
       "vehicleReturn": {
         "title": "Fahrzeug zurück in den Bestand nehmen? ({{sale}})",

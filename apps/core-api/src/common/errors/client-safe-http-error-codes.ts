@@ -494,6 +494,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_ITEM_SKU_EXISTS',
   // AUT-1474: role may not receive, adjust or edit items.
   'INVENTORY_MUTATION_FORBIDDEN',
+  // AUT-2949: more than the credited quantity still open for the stock return.
+  'CREDIT_NOTE_STOCK_RETURN_EXCEEDED',
   // AUT-1461: part number already used (case-insensitive, per tenant).
   'CATALOG_ITEM_SKU_TAKEN',
   // AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED).
@@ -1832,6 +1834,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
+  CREDIT_NOTE_STOCK_RETURN_EXCEEDED: ['remaining'],
   PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: ['sku', 'requested', 'pending'],
   PURCHASE_ORDER_NOT_RECEIVABLE: ['status'],
   // AUT-1674: lineId marks the affected position in the transfer detail.

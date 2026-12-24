@@ -831,6 +831,12 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": {
+      "public": true,
+      "params": [
+        "remaining"
+      ]
+    },
     "CREDIT_NOT_AVAILABLE": {
       "public": true,
       "params": []

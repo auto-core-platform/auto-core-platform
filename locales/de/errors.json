@@ -203,6 +203,7 @@
     "CREDIT_NOTE_REASON_REQUIRED": "Für die Gutschrift ist ein Grund erforderlich.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
     "CREDIT_NOTE_STALE": "Die Gutschrift wurde zwischenzeitlich geändert. Bitte neu laden.",
+    "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": "Nur noch {{remaining}} aus dieser Gutschrift offen.",
     "CREDIT_NOT_AVAILABLE": "Für diese Rechnung gibt es kein Guthaben.",
     "CREDIT_OFFSET_TARGET_INVALID": "Diese Rechnung kann nicht verrechnet werden.",
     "CREDIT_QUANTITY_INVALID": "Die Gutschriftsmenge ist ungültig. Bitte eine Zahl mit Punkt und höchstens drei Nachkommastellen eingeben.",
