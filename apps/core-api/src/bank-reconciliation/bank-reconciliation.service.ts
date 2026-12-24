@@ -361,12 +361,22 @@ function latestPayment(payments: BankPaymentRow[]): BankPaymentRow | null {
   );
 }
 
+const NOT_IGNORED = {
+  reason: null,
+  returnDebitId: null,
+  legacyDocNo: null,
+  by: null,
+  at: null,
+};
+
 function ignoreFields(ignore?: BankIgnoreInfo) {
+  const info = ignore ?? NOT_IGNORED;
   return {
-    ignored_reason: ignore?.reason ?? null,
-    ignored_return_debit_id: ignore?.returnDebitId ?? null,
-    ignored_by: ignore?.by ?? null,
-    ignored_at: ignore?.at.toISOString() ?? null,
+    ignored_reason: info.reason,
+    ignored_return_debit_id: info.returnDebitId,
+    ignored_legacy_doc_no: info.legacyDocNo,
+    ignored_by: info.by,
+    ignored_at: info.at?.toISOString() ?? null,
   };
 }
 

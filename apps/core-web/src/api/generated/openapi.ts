@@ -3347,6 +3347,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/file-legacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_fileLegacy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/accounting-handled": {
         parameters: {
             query?: never;
@@ -16231,11 +16247,20 @@ export interface components {
             reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
             creditNoteNumbers: string[];
         };
+        BankLegacyOpenItemDto: {
+            /** Format: uuid */
+            id: string;
+            docNo: string;
+            customerName: string;
+            remainingAmount: string;
+        };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
             /** @description AUT-2913: transfers recorded by hand on a named invoice with the same amount; linking books nothing again. */
             recordedTransfers: components["schemas"]["BankRecordedTransferDto"][];
             referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
+            /** @description AUT-2978: open items of the previous system named in the reference; only with legacy_open_item.read. */
+            legacyOpenItems: components["schemas"]["BankLegacyOpenItemDto"][];
         };
         BankReturnSuggestionDto: {
             /** Format: uuid */
@@ -16357,6 +16382,20 @@ export interface components {
              */
             transactionVersion?: number;
             reason: string;
+        };
+        FileBankLegacyItemDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /**
+             * Format: uuid
+             * @description Open item of the previous system to file this credit under; nothing is booked.
+             */
+            legacyDocumentId: string;
         };
         HandleBankFollowUpDto: {
             /** @description Required accounting note. */
@@ -16536,6 +16575,8 @@ export interface components {
             ignored_by: string | null;
             /** @description When the credit was ignored (ISO timestamp). */
             ignored_at: string | null;
+            /** @description AUT-2978: document number when filed under an open item of the previous system. */
+            ignored_legacy_doc_no: string | null;
             /**
              * Format: uuid
              * @description The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.
@@ -33625,6 +33666,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["IgnoreBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_fileLegacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileBankLegacyItemDto"];
             };
         };
         responses: {

@@ -10643,6 +10643,46 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/{id}/file-legacy": {
+      "post": {
+        "operationId": "BankReconciliationController_fileLegacy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileBankLegacyItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/accounting-handled": {
       "post": {
         "operationId": "BankReconciliationController_markHandled",
@@ -52217,6 +52257,30 @@
           "creditNoteNumbers"
         ]
       },
+      "BankLegacyOpenItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "docNo": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "remainingAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "docNo",
+          "customerName",
+          "remainingAmount"
+        ]
+      },
       "BankSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -52238,12 +52302,20 @@
             "items": {
               "$ref": "#/components/schemas/BankReferencedInvoiceDto"
             }
+          },
+          "legacyOpenItems": {
+            "description": "AUT-2978: open items of the previous system named in the reference; only with legacy_open_item.read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankLegacyOpenItemDto"
+            }
           }
         },
         "required": [
           "data",
           "recordedTransfers",
-          "referencedInvoices"
+          "referencedInvoices",
+          "legacyOpenItems"
         ]
       },
       "BankReturnSuggestionDto": {
@@ -52576,6 +52648,33 @@
         "required": [
           "expectedVersion",
           "reason"
+        ]
+      },
+      "FileBankLegacyItemDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "legacyDocumentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open item of the previous system to file this credit under; nothing is booked."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "legacyDocumentId"
         ]
       },
       "HandleBankFollowUpDto": {
@@ -53117,6 +53216,11 @@
             "nullable": true,
             "description": "When the credit was ignored (ISO timestamp)."
           },
+          "ignored_legacy_doc_no": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-2978: document number when filed under an open item of the previous system."
+          },
           "ignored_return_debit_id": {
             "type": "string",
             "format": "uuid",
@@ -53153,6 +53257,7 @@
           "ignored_reason",
           "ignored_by",
           "ignored_at",
+          "ignored_legacy_doc_no",
           "ignored_return_debit_id"
         ]
       },

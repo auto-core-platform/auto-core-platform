@@ -722,6 +722,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['business_state'],
   ),
+  'BankReconciliationController.fileLegacy': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
   'BankReconciliationController.importStatement': op(
     'bank_reconciliation.import',
     ADMINS_ACCOUNTING,

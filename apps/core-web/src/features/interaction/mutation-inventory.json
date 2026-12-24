@@ -1069,6 +1069,13 @@
       "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
     },
     {
+      "operationId": "bankReconciliation.fileLegacy",
+      "owningHook": "useFileBankLegacyItem",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Filing a credit under a legacy open item checks the version lock and on the server that the reference still names an open item; it returns the version needed for undo."
+    },
+    {
       "operationId": "bankReconciliation.ignore",
       "owningHook": "useIgnoreBankTransaction",
       "sourceFile": "api/useBankReconciliation.ts",
