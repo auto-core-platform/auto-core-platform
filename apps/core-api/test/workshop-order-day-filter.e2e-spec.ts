@@ -181,7 +181,9 @@ describe('Workshop orders of one day (AUT-2872 e2e)', () => {
   });
 
   it('rejects a malformed or impossible day', async () => {
-    await get(ORDERS, { workshopDay: 'today' }).expect(400);
+    // `today` is the one word the API takes: it resolves it in the site time zone.
+    await get(ORDERS, { workshopDay: 'today' }).expect(200);
+    await get(ORDERS, { workshopDay: 'yesterday' }).expect(400);
     await get(ORDERS, { workshopDay: `${SITE_DAY.slice(0, 4)}-02-30` }).expect(
       400,
     );
