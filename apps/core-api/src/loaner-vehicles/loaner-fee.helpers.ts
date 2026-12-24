@@ -5,6 +5,7 @@ import {
   Prisma,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import { invoicesOfCurrentRound } from '../invoices/invoice-billing-rounds.helpers.js';
 import type { LoanerReturnCost } from './loaner-return-cost.helpers.js';
 import { resolveLoanerFeeLineAmount } from './loaner-return-cost.helpers.js';
 
@@ -22,26 +23,36 @@ export const LOANER_ORDER_CLOSED_FOR_BILLING: readonly WorkshopOrderStatus[] = [
   WorkshopOrderStatus.CANCELLED,
 ];
 
-/** A line added now would never be billed: the order, or its invoice for this bearer, is out. */
+/**
+ * A line added now would never be billed: the order, or its invoice for this bearer, is out.
+ * Invoices of earlier billing rounds and fully credited ones do not count: a reopened order takes new lines.
+ */
 export async function isWorkshopOrderBilled(
   client: Pick<Prisma.TransactionClient, 'invoice'>,
   input: {
     tenantId: string;
     orderId: string;
     status: WorkshopOrderStatus;
+    billingRound: number;
     costBearer: CostBearer;
   },
 ): Promise<boolean> {
   if (input.status === WorkshopOrderStatus.INVOICED) return true;
-  const issued = await client.invoice.count({
+  const issued = await client.invoice.findMany({
     where: {
       tenant_id: input.tenantId,
       workshop_order_id: input.orderId,
       cost_bearer: input.costBearer,
       status: { not: InvoiceStatus.DRAFT },
     },
+    select: { billing_round: true, fully_credited_at: true },
   });
-  return issued > 0;
+  return (
+    invoicesOfCurrentRound({
+      billing_round: input.billingRound,
+      invoices: issued,
+    }).length > 0
+  );
 }
 
 /** What the return keeps of the cost; `lineItemId` is set when it went onto the workshop order. */

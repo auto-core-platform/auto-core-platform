@@ -2381,6 +2381,45 @@
       "save": "Save",
       "saved": "Order linked",
       "unchanged": "Choose a different order"
+    },
+    "actual": {
+      "planned": "Planned: {{from}} – {{to}}",
+      "handedOver": "Handed over: {{time}}",
+      "returned": "Returned: {{time}}",
+      "stillOut": "Not returned yet"
+    },
+    "whoHad": {
+      "title": "Who had the car?",
+      "back": "Loaner vehicles",
+      "vehicle": "Number plate",
+      "vehiclePlaceholder": "Choose a car",
+      "date": "Date",
+      "time": "Time",
+      "search": "Search",
+      "reason": {
+        "missing": "Choose car, date and time",
+        "future": "That time is in the future"
+      },
+      "unknownVehicle": "Car does not belong to this site.",
+      "notLent": "The car was not on loan.",
+      "loading": "Loading…",
+      "failed": "Search failed.",
+      "fleetFailed": "Could not load the vehicles.",
+      "protocol": "Open protocol",
+      "noHistory": "No loans for this car yet.",
+      "exportFailed": "Export failed.",
+      "csv": {
+        "fileName": "loan-history",
+        "plate": "Number plate",
+        "customer": "Customer",
+        "plannedFrom": "Planned from",
+        "plannedTo": "Planned to",
+        "handedOver": "Handed over",
+        "returned": "Returned",
+        "odometerOut": "Km at hand-over",
+        "odometerIn": "Km at return",
+        "order": "Order"
+      }
     }
   },
   "taskList": {
@@ -3338,6 +3377,9 @@
     "loanerFeeInvoice": "Invoice loaner cost",
     "loanerFeeWaive": "Waive loaner cost",
     "loanerLinkOrder": "Link order to loan",
+    "loanerWhoHad": "Who had the car?",
+    "loanerHistoryPrint": "Print answer",
+    "loanerHistoryExport": "History as CSV",
     "bookingRequestRetentionHold": "Legal hold on booking request",
     "bookingRequestHoldSet": "Set legal hold: {{request}}",
     "bookingRequestHoldLift": "Lift legal hold: {{request}}"

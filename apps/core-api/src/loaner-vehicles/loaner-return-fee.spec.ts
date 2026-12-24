@@ -62,16 +62,17 @@ function setup(options: {
         .mockResolvedValue({ split_invoicing_enabled: options.split ?? true }),
     },
     workshopOrder: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue({ status: options.orderStatus ?? 'IN_PROGRESS' }),
+      findFirst: jest.fn().mockResolvedValue({
+        status: options.orderStatus ?? 'IN_PROGRESS',
+        billing_round: 0,
+      }),
     },
     workshopTask: {
       findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
       create: jest.fn(),
     },
     workshopTaskLineItem: { create: lineCreate },
-    invoice: { count: jest.fn().mockResolvedValue(0) },
+    invoice: { findMany: jest.fn().mockResolvedValue([]) },
     loanerVehicleDamage: {
       createMany: jest.fn().mockImplementation(({ data }: { data: unknown[] }) =>
         Promise.resolve({ count: data.length }),
@@ -293,12 +294,37 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     expect(none.updateMany.mock.calls[1][0].data.fee_line_item_id).toBeNull();
 
     const partly = setup({ orderId: 'o-1', orderStatus: 'COMPLETED' });
-    partly.tx.invoice.count.mockResolvedValue(1);
+    partly.tx.invoice.findMany.mockResolvedValue([
+      { billing_round: 0, fully_credited_at: null },
+    ]);
     const result = await partly.service.returnBooking('b-1', dto);
     expect(result.feeOutcome).toBe('ORDER_INVOICED');
     expect(partly.lineCreate).not.toHaveBeenCalled();
     expect(partly.updateMany.mock.calls[1][0].data.fee_line_item_id).toBeNull();
   });
+
+  it.each([
+    ['a fully credited invoice', { billing_round: 1, fully_credited_at: NOW }, false],
+    ['an invoice of an earlier round', { billing_round: 0, fully_credited_at: null }, false],
+    ['an issued invoice of the current round', { billing_round: 1, fully_credited_at: null }, true],
+  ])(
+    'on a reopened order with %s the preview and the return agree (AUT-3985)',
+    async (_case, invoice, billed) => {
+      const { service, tx, lineCreate } = setup({ orderId: 'o-1' });
+      tx.workshopOrder.findFirst.mockResolvedValue({
+        status: 'COMPLETED',
+        billing_round: 1,
+      });
+      tx.invoice.findMany.mockResolvedValue([invoice]);
+
+      const preview = await service.getReturnCostPreview('b-1');
+      const result = await service.returnBooking('b-1', dto);
+
+      expect(preview.orderInvoiced).toBe(billed);
+      expect(result.feeOutcome).toBe(billed ? 'ORDER_INVOICED' : 'ATTACHED');
+      expect(lineCreate).toHaveBeenCalledTimes(billed ? 0 : 1);
+    },
+  );
 
   it('links an order chosen at the return only for the same customer and while billable (AUT-3985)', async () => {
     const linked = setup({ orderId: null });

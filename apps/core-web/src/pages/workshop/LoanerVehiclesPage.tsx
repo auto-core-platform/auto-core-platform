@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
 import { filterFleetRows, sortFleetRows } from './loaner-fleet-search'
-import { Plus } from 'lucide-react'
+import { History, Plus } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
@@ -175,13 +175,23 @@ export default function LoanerVehiclesPage() {
             ) : null}
           </div>
         </div>
-        <RegistryActionByIdButton
-          {...fleetButtonProps}
-          actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
-          variant='default'
-          icon={Plus}
-          label={t('loaner.addVehicle')}
-        />
+        <div className='flex flex-wrap gap-2'>
+          <RegistryActionByIdButton
+            {...fleetButtonProps}
+            actionId={ENTITY_ACTION_IDS.loanerVehicleWhoHad}
+            variant='outline'
+            className='min-h-11'
+            icon={History}
+            label={t('loaner.whoHad.title')}
+          />
+          <RegistryActionByIdButton
+            {...fleetButtonProps}
+            actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
+            variant='default'
+            icon={Plus}
+            label={t('loaner.addVehicle')}
+          />
+        </div>
       </div>
 
       <DataTable

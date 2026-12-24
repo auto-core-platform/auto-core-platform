@@ -493,7 +493,12 @@ export class LoanerVehiclesService {
     const limit = filters.limit;
     const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.loanerBooking.findMany({
-      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
+      where: buildLoanerBookingListWhere(
+        tenantId,
+        siteId,
+        filters,
+        getLoanerNow(),
+      ),
       include: bookingListInclude(canReadCustomer),
       orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
       ...(limit ? { take: limit + 1 } : {}),
@@ -1283,7 +1288,7 @@ export class LoanerVehiclesService {
             id: booking.workshop_order_id,
             site_id: siteId,
           },
-          select: { status: true },
+          select: { status: true, billing_round: true },
         })
       : null;
     const settings = await this.prisma.financeSettings.findFirst({
@@ -1296,6 +1301,7 @@ export class LoanerVehiclesService {
             tenantId,
             orderId: booking.workshop_order_id,
             status: order.status,
+            billingRound: order.billing_round,
             costBearer: CostBearer.CUSTOMER,
           })
         : false;
@@ -1364,13 +1370,14 @@ export class LoanerVehiclesService {
     if (feeCents === 0) return { feeOutcome: 'NOT_CHARGED' };
     const order = await tx.workshopOrder.findFirst({
       where: { tenant_id: tenantId, id: orderId, site_id: params.siteId },
-      select: { status: true },
+      select: { status: true, billing_round: true },
     });
     if (!order) return { feeOutcome: 'NO_ORDER' };
     const billed = await isWorkshopOrderBilled(tx, {
       tenantId,
       orderId,
       status: order.status,
+      billingRound: order.billing_round,
       costBearer,
     });
     if (billed) return { feeOutcome: 'ORDER_INVOICED' };
