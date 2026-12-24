@@ -43,16 +43,16 @@ function renderList(rows: unknown[]) {
 
 describe('warranty-due list widget (AUT-2859)', () => {
   it('WHEN a row has a plate THEN it shows plate, make and model, and the day', () => {
-    expect(renderList([row('DEMO-GW-TODAY')])).toEqual(['DEMO-GW-TODAY · Skoda Octavia · 19.12.2026'])
+    expect(renderList([row('DEMO-GW-TODAY')])).toEqual(['DEMO-GW-TODAY · Skoda Octavia · Steiner · 19.12.2026'])
   })
 
   it('WHEN a row has no plate THEN make and model identify the vehicle', () => {
-    expect(renderList([row(null)])).toEqual(['Skoda Octavia · 19.12.2026'])
+    expect(renderList([row(null)])).toEqual(['Skoda Octavia · Steiner · 19.12.2026'])
   })
 
   it('WHEN the UI is English THEN the day uses the English format', async () => {
     await i18n.changeLanguage('en')
-    expect(renderList([row(null)])).toEqual(['Skoda Octavia · 19/12/2026'])
+    expect(renderList([row(null)])).toEqual(['Skoda Octavia · Steiner · 19/12/2026'])
   })
 
   it('WHEN a row has no vehicle THEN the day still shows and nothing breaks', () => {

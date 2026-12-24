@@ -78,10 +78,33 @@ function orderStatusValue(filters: FilterParam[]): string | undefined {
   return value !== undefined && WORKSHOP_ORDER_STATUSES.includes(value) ? value : undefined
 }
 
-/** The quick filter to show as pressed; none while explicit status filters or a single order status are in the URL. */
+/** Which statuses and days a filter set shows, independent of the order of filters and of listed statuses. */
+function statusScopeSignature(filters: FilterParam[]): string {
+  return filters
+    .filter((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+    .map((filter) => `${filter.field}=${filter.value.split(',').sort().join(',')}`)
+    .sort()
+    .join('&')
+}
+
+/**
+ * The quick filter to show as pressed: the one that asks the API for the same orders as the URL (AUT-2869), so a
+ * dashboard link with `filter_statuses=COMPLETED` presses "ready" too. None when no quick filter shows that list.
+ */
 export function activeWorkshopOrderQuickFilter(filters: FilterParam[]): WorkshopOrderQuickFilter | undefined {
-  if (hasStatusScope(filters) || orderStatusValue(filters)) return undefined
-  return parseWorkshopOrderQuickFilter(filters.find((filter) => filter.field === 'status')?.value)
+  const shown = statusScopeSignature(resolveWorkshopOrderQuickFilter({ page: 1, pageSize: 1, filters }).filters)
+  return WORKSHOP_ORDER_QUICK_FILTERS.find((key) => statusScopeSignature(quickFilterApiFilters(key)) === shown)
+}
+
+/** The URL filters no pressed quick filter stands for: the list shows each as a removable mark (AUT-2869). */
+export function unpressedWorkshopOrderFilters(filters: FilterParam[]): FilterParam[] {
+  const pressed = activeWorkshopOrderQuickFilter(filters) !== undefined
+  const scoped = hasStatusScope(filters)
+  return filters.filter((filter) => {
+    // Next to explicit status filters the API ignores `status`, so it narrows nothing.
+    if (filter.field === 'status') return !pressed && !scoped
+    return !(pressed && WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+  })
 }
 
 /**

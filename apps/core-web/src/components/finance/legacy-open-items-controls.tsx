@@ -1,4 +1,5 @@
 import type { Access } from '@/access/access'
+import { ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -24,6 +25,13 @@ import {
   LegacyOpenItemsTable,
 } from '@/components/finance/legacy-open-items-parts'
 import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
+import { LegacyOpenItemSortSelect, type LegacyOpenItemSortProps } from './legacy-open-items-sort'
+import {
+  parseLegacyOpenItemBucket,
+  parseLegacyOpenItemSort,
+  type LegacyOpenItemAgeBucket,
+  type LegacyOpenItemSort,
+} from '@/lib/legacy-open-items-view'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
 
@@ -49,6 +57,8 @@ export function useLegacyOpenItemFilter() {
   const includeSettled = searchParams.get('settled') === 'true'
   const legalEntityId = readId(searchParams.get('legalEntityId'), ALL_LEGAL_ENTITIES)
   const page = readPage(searchParams.get('page'))
+  const sort = parseLegacyOpenItemSort(searchParams)
+  const bucket = parseLegacyOpenItemBucket(searchParams)
   const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(searchParams)
     for (const [key, value] of Object.entries(changes)) {
@@ -93,8 +103,16 @@ export function useLegacyOpenItemFilter() {
     customerId: pickedId(customerId, ALL_CUSTOMERS),
     legalEntityId: pickedId(legalEntityId, ALL_LEGAL_ENTITIES),
     search: search || undefined,
+    bucket,
+    sort: sort?.field,
+    direction: sort?.direction,
   }
   return {
+    sort,
+    setSort: (value: LegacyOpenItemSort | undefined) =>
+      update({ sort: value?.field ?? null, dir: value?.direction ?? null, page: null }),
+    bucket,
+    setBucket: (value: LegacyOpenItemAgeBucket | undefined) => update({ bucket: value ?? null, page: null }),
     filter,
     page,
     setPage: (value: number) => update({ page: value > 1 ? String(value) : null }),
@@ -245,6 +263,7 @@ export function LegacyOpenItemFilters({
           legalEntities={legalEntities}
         />
       ) : null}
+      <LegacyOpenItemSortSelect sort={state.sort} onSortChange={state.setSort} />
     </div>
   )
 }
@@ -261,18 +280,49 @@ function LegacyOpenItemsPager({
   const { t } = useTranslation('finance')
   const pages = Math.max(1, Math.ceil(data.total / data.page_size))
   if (pages === 1) return null
+  const jump = (target: number, label: string, Icon: typeof ChevronsLeft) => (
+    <Button
+      variant='outline'
+      className='min-h-11 w-11 shrink-0 px-0'
+      aria-label={label}
+      disabled={target === page}
+      onClick={() => onPageChange(target)}
+    >
+      <Icon aria-hidden='true' className='size-4' />
+    </Button>
+  )
   return (
-    <nav className='flex items-center justify-between gap-2' aria-label={t('legacyOpenItems.pageOf', { page, pages })}>
-      <Button variant='outline' className='min-h-11' disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-        {t('legacyOpenItems.previousPage')}
-      </Button>
-      <span className='text-sm text-muted-foreground' data-testid='legacy-open-items-page'>
+    <nav className='flex flex-wrap items-center justify-between gap-2' aria-label={t('legacyOpenItems.pageOf', { page, pages })}>
+      <span className='order-first w-full text-center text-sm text-muted-foreground sm:order-none sm:w-auto' data-testid='legacy-open-items-page'>
         {t('legacyOpenItems.pageOf', { page, pages })}
       </span>
-      <Button variant='outline' className='min-h-11' disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
-        {t('legacyOpenItems.nextPage')}
-      </Button>
+      <div className='flex w-full items-center justify-center gap-1 sm:w-auto sm:gap-2'>
+        {jump(1, t('legacyOpenItems.firstPage'), ChevronsLeft)}
+        <Button variant='outline' className='min-h-11 flex-1 px-2 sm:flex-none sm:px-4' disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+          {t('legacyOpenItems.previousPage')}
+        </Button>
+        <Button variant='outline' className='min-h-11 flex-1 px-2 sm:flex-none sm:px-4' disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
+          {t('legacyOpenItems.nextPage')}
+        </Button>
+        {jump(pages, t('legacyOpenItems.lastPage'), ChevronsRight)}
+      </div>
     </nav>
+  )
+}
+
+/** Open and overdue sum of the current filter, over all pages. */
+function LegacyOpenItemsTotals({ totals }: { totals: LegacyOpenItemList['totals'] }) {
+  const { t } = useTranslation('finance')
+  return (
+    <p className='flex flex-wrap gap-x-2 text-sm font-medium'>
+      <span data-testid='legacy-open-items-total'>
+        {t('legacyOpenItems.total', { amount: formatCurrency(totals.remaining_amount, 'EUR') })}
+      </span>
+      <span aria-hidden='true'>·</span>
+      <span data-testid='legacy-open-items-overdue-total'>
+        {t('legacyOpenItems.overdueTotal', { amount: formatCurrency(totals.overdue_amount, 'EUR') })}
+      </span>
+    </p>
   )
 }
 
@@ -285,7 +335,9 @@ export function LegacyOpenItemsBody({
   page,
   onPageChange,
   selectedLegalEntity,
-}: {
+  sort,
+  onSortChange,
+}: LegacyOpenItemSortProps & {
   selectedLegalEntity: string
   data: LegacyOpenItemList | undefined
   isPending: boolean
@@ -323,14 +375,8 @@ export function LegacyOpenItemsBody({
   }
   return (
     <>
-      {totals ?? (
-        <p className='text-sm font-medium' data-testid='legacy-open-items-total'>
-          {t('legacyOpenItems.total', {
-            amount: formatCurrency(data?.totals.remaining_amount, 'EUR'),
-          })}
-        </p>
-      )}
-      <LegacyOpenItemsTable items={items} withLegalEntity={withLegalEntity} />
+      {totals ?? (data ? <LegacyOpenItemsTotals totals={data.totals} /> : null)}
+      <LegacyOpenItemsTable items={items} sort={sort} onSortChange={onSortChange} withLegalEntity={withLegalEntity} />
       <LegacyOpenItemsCards items={items} withLegalEntity={withLegalEntity} />
       {data ? <LegacyOpenItemsPager data={data} page={page} onPageChange={onPageChange} /> : null}
     </>

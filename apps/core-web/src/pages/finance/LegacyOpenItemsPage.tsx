@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useLegacyOpenItems } from '@/api/useLegacyOpenItems'
 import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { LegacyOpenItemAging } from '@/components/finance/legacy-open-items-aging'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   ExportCsvButton,
@@ -12,7 +13,7 @@ import {
   useLegacyOpenItemFilter,
   useLegacyOpenItemScope,
 } from '@/components/finance/legacy-open-items-controls'
-import { formatDateShort } from '@/lib/format'
+import { LegacyOpenItemsStand } from '@/components/finance/legacy-open-items-stand'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 
@@ -40,11 +41,14 @@ export default function LegacyOpenItemsPage() {
       <PageHeader
         className='mb-0'
         title={t('legacyOpenItems.title')}
-        description={asOf ? t('legacyOpenItems.asOf', { date: formatDateShort(asOf) }) : t('legacyOpenItems.readOnly')}
+        description={asOf ? <LegacyOpenItemsStand asOf={asOf} /> : t('legacyOpenItems.readOnly')}
         actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} access={access} />}
       />
       <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} legalEntities={legalEntities} />
+      <LegacyOpenItemAging list={list} active={state.bucket} onChange={state.setBucket} />
       <LegacyOpenItemsBody
+        sort={state.sort}
+        onSortChange={state.setSort}
         data={list.data}
         isPending={list.isPending}
         isError={list.isError}

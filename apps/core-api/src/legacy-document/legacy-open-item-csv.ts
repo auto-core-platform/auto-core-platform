@@ -25,6 +25,7 @@ type OpenItemsBundle = {
   overdue: string;
   csv: {
     currency: string;
+    daysOverdue: string;
     yes: string;
     no: string;
     nextDue: string;
@@ -92,6 +93,7 @@ export function legacyOpenItemsCsvHeader(
         columns.original,
         columns.remaining,
         labels.overdue,
+        labels.csv.daysOverdue,
         labels.csv.nextDue,
         labels.csv.overdueInstalments,
         labels.csv.overdueAmount,
@@ -118,6 +120,7 @@ export function legacyOpenItemCsvLine(
     amount(item.original_amount, language),
     amount(item.remaining_amount, language),
     item.overdue ? labels.csv.yes : labels.csv.no,
+    String(item.days_overdue),
     day(item.next_due_date, language),
     String(item.overdue_instalment_count),
     amount(item.overdue_amount, language),

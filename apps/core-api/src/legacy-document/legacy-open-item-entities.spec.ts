@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   legalEntitySummaries,
   oldestSnapshotDay,
+  withOverdueAmounts,
 } from './legacy-open-item-entities.js';
 
 describe('oldestSnapshotDay', () => {
@@ -23,6 +24,26 @@ describe('oldestSnapshotDay', () => {
       oldestSnapshotDay([day, { ...day, legal_entity_id: 'b' }]).mixed_as_of,
     ).toBe(false);
     expect(oldestSnapshotDay([])).toEqual({ as_of: null, mixed_as_of: false });
+  });
+});
+
+describe('withOverdueAmounts', () => {
+  it('adds up only the overdue items of each legal entity', () => {
+    const row = (legal_entity_id: string, amount: string) => ({
+      legal_entity_id,
+      remaining_amount: new Prisma.Decimal(amount),
+      payload_json: {},
+    });
+    expect(
+      withOverdueAmounts(
+        [{ legal_entity_id: 'a' }, { legal_entity_id: 'b' }],
+        [row('a', '70'), row('a', '5')],
+        '2026-12-05',
+      ),
+    ).toEqual([
+      { legal_entity_id: 'a', overdue_amount: '75.00' },
+      { legal_entity_id: 'b', overdue_amount: '0.00' },
+    ]);
   });
 });
 
