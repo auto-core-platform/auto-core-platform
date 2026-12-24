@@ -91,6 +91,7 @@ export async function loadCustomerNames(
   tenantId: string,
   customerIds: readonly string[],
 ) {
+  if (!customerIds.length) return new Map<string, string>();
   const customers = await db.customer.findMany({
     where: { tenant_id: tenantId, id: { in: [...new Set(customerIds)] } },
     select: { id: true, company_name: true, first_name: true, last_name: true },
