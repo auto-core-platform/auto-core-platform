@@ -9,13 +9,14 @@ import { createRoleBearer } from './helpers/role-session.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
-/** 2 × 1,068.80 net at 20 % = 2,565.12 gross; the customer pays 2 % less. */
-const UNIT_PRICE = 1068.8;
+/** Net unit price for 2,565.12 gross: 2 × at 20 % (AT), 19 % (DE); the customer pays 2 % less. */
+const UNIT_PRICE = { AT: 1068.8, DE: 1077.78 } as const;
 const PAID = 2513.82;
 
 type BankSuite = {
   suite: AccountingInvoiceSuite;
   bank: Awaited<ReturnType<typeof bankFixture>>;
+  unitPrice: number;
 };
 
 function caseApi(context: () => BankSuite) {
@@ -25,7 +26,10 @@ function caseApi(context: () => BankSuite) {
       .set('Authorization', `Bearer ${token ?? context().suite.authToken}`);
 
   async function openCase(amount = PAID) {
-    const invoice = await context().suite.createInvoice(true, UNIT_PRICE);
+    const invoice = await context().suite.createInvoice(
+      true,
+      context().unitPrice,
+    );
     const number = (
       await context().suite.tenantPrisma.invoice.findFirstOrThrow({
         where: { id: invoice.id, tenant_id: context().suite.tenant.tenantId },
@@ -62,8 +66,8 @@ function caseApi(context: () => BankSuite) {
 }
 
 /** One app with bank reconciliation switched on per describe; `context` is filled before the tests run. */
-function useBankSuite(label: string, countryIso?: 'DE') {
-  const context = {} as BankSuite;
+function useBankSuite(label: string, countryIso: 'AT' | 'DE' = 'AT') {
+  const context = { unitPrice: UNIT_PRICE[countryIso] } as BankSuite;
   beforeAll(async () => {
     context.suite = await setupAccountingInvoiceSuite(label, countryIso);
     const { tenantPrisma, tenant } = context.suite;

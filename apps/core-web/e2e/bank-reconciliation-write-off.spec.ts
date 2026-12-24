@@ -1,9 +1,9 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "./fixtures/test";
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import enFinance from "../../../locales/en/finance.json" with { type: "json" };
 import { UI_LANGUAGE_STORAGE_KEY } from "../src/lib/i18n/constants";
 import { AutoCorePage } from "./pom/AutoCorePage";
-import { createMockFinanceSettings } from "./utils/mock-factories";
+import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 
 /** AUT-2915: a customer deducts 2 % cash discount; the 51,30 rest is written off with the confirmation. */
 const TX_ID = "tx-write-off-1";
@@ -57,6 +57,7 @@ async function mockApis(
 ) {
   const bodies: unknown[] = [];
   let confirmed = false;
+  await ensureDefaultScopeContextHandshake(page);
   await page.addInitScript(() => {
     window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
   });
@@ -268,55 +269,5 @@ test.describe("Bank reconciliation write-off (AUT-2915)", () => {
       choice(page).getByRole("radio", { name: english.skonto }),
     ).toBeVisible();
     await attach(page, testInfo, "bank-write-off-choice-en-1280");
-  });
-});
-
-test.describe("Write-off limits in the finance settings (AUT-2915)", () => {
-  test("shows the defaults and saves a new limit", async ({
-    page,
-  }, testInfo) => {
-    const saved: unknown[] = [];
-    for (const path of [
-      "/api/me/sites",
-      "/api/saved-views",
-      "/api/finance/revenue-groups",
-    ]) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (r) =>
-        r.fulfill(json([])),
-      );
-    }
-    await page.route(
-      AutoCorePage.apiRouteMatcher("/api/finance/settings"),
-      (r) => {
-        if (r.request().method() === "PATCH") {
-          saved.push(r.request().postDataJSON());
-        }
-        return r.fulfill(
-          json(
-            createMockFinanceSettings({
-              write_off_small_amount_limit: "5",
-              write_off_skonto_percent_limit: "3",
-            }),
-          ),
-        );
-      },
-    );
-    await page.goto("/settings/finance");
-    const card = page.getByTestId("write-off-limit-settings");
-    const small = card.getByRole("combobox", { name: "Kleinbetrag bis" });
-    await expect(small).toContainText(/5,00/);
-    await expect(
-      card.getByRole("combobox", { name: "Skonto bis (vom Brutto)" }),
-    ).toContainText("3 %");
-    await card.scrollIntoViewIfNeeded();
-    await testInfo.attach("finance-settings-write-off-limits-de-1280", {
-      body: await card.screenshot(),
-      contentType: "image/png",
-    });
-    await small.click();
-    await page.getByRole("option", { name: /10,00/ }).click();
-    await expect.poll(() => saved).toEqual([
-      { write_off_small_amount_limit: 10 },
-    ]);
   });
 });

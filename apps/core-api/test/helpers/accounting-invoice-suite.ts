@@ -39,6 +39,8 @@ export async function setupAccountingInvoiceSuite(
   }
   await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId, {
     countryIso,
+    // AUT-4368: new workshop lines of a German company are billed at 19 %.
+    taxRate: countryIso === 'DE' ? '19.00' : undefined,
   });
   const accountingToken = await createRoleBearer(
     app,
