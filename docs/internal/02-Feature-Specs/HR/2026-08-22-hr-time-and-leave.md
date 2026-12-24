@@ -128,6 +128,8 @@ These are binding for implementation unless Product Owner overrides them in revi
 14. **Clock-in is allowed on a BOOKED leave day.** No 409 from leave onto attendance.
 17. **`created_by_user_id` is Postgres `User.id`**, not Firebase UID. Nullable; no FK.
 
+**Working time hints (AUT-3010, decision 2026-12-20).** Hints only, punching is never blocked. Limits are preset by country (AT, DE; own youth profile) and stored per tenant in `Tenant.attendance_rules`; `Employee.youth_until` selects the youth profile. Rules and evaluation: `apps/core-api/src/hr/hr-attendance-rules.ts` and `hr-attendance-hints.ts`. A gap under 60 minutes between `CLOCK_OUT` and `CLOCK_IN` is a break, otherwise a new shift; a shift counts on the day it starts.
+
 ### Phase 2 (minutes & schedules)
 
 6. **Remaining minutes = allowance + carryover − sum(`minutes_charged`) of BOOKED leave in that calendar year.** Chargeable minutes use the algorithm in § Workday / minute charging below. `minutes_charged` is snapshotted at book/patch time; later schedule or shop-hour edits do not rewrite old bookings. A booking may not span two calendar years (`400`). Zero chargeable minutes → `400`.
@@ -479,9 +481,10 @@ None. Attendance, schedules, and leave are not invoices and do not touch `lock_d
 | ACCOUNTING | No | No | Read only | Month report and CSV, read only | Own bookings | Absence types in the month report only | No |
 | TECH | No (mechanic shell) | No | Yes | No | API only | No | No |
 
-Decision 2026-12-20 (AUT-3018): ACCOUNTING reads the team month report and both of its CSVs for payroll (`hr.attendance.report.read`: `GET /api/hr/attendance`, `/attendance/day-totals`, `/attendance/calendar`, `/attendance/report-context`). Punching, correcting and the other team attendance reads stay OWNER/ADMIN.
+Decision 2026-12-20 (AUT-3018): ACCOUNTING reads the team month report and both of its CSVs for payroll (`hr.attendance.report.read`: `GET /api/hr/attendance`, `/attendance/day-totals`, `/attendance/calendar`, `/attendance/report-context`, `/attendance/hints`). Punching, correcting and the other team attendance reads stay OWNER/ADMIN.
 
 - Visible and exported: times, work, break, doctor and night hours, holidays, and each employee's absence types per day, **including sick leave**. Absence notes are never loaded.
+- Working time hints (AUT-3010): ACCOUNTING gets the break hints only, which set the "Pause zu kurz" days and CSV text. No other limit hints, no week totals, no hint list and no limit settings (those could tell that someone is a youth).
 - Not returned to ACCOUNTING: entry notes, void reasons and the change history of punches (`note`, `voidReason`, `change` are `null`).
 - Open: the decision names "Monatsauswertung und CSV"; product has not separately confirmed sick leave per person.
 

@@ -4,6 +4,8 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 
+import { MonthHints } from '@/components/hr/AttendanceHints'
+import { useAttendanceHints } from '@/api/hr-attendance-rules'
 import { useHrAttendance, useHrAttendanceCalendar, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -23,6 +25,7 @@ import {
   formatHoursMinutes,
   monthRange,
   sortMonthRows,
+  withConfiguredShortBreaks,
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
 import {
@@ -191,13 +194,14 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
 
   const unknownName = t('clock.month.unknownEmployee')
 
+  const { data: hints } = useAttendanceHints({ from, to })
   const rows = useMemo(
     () => sortMonthRows(
-      buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName, calendar, monthDays: daysOfMonth(from, to) }),
+      withConfiguredShortBreaks(buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName, calendar, monthDays: daysOfMonth(from, to) }), hints),
       queryParams.sortField,
       queryParams.sortDirection,
     ),
-    [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
+    [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, hints, queryParams.sortField, queryParams.sortDirection],
   )
   const [expandedId] = useExpandedEmployee()
   const columns = useMonthColumns({ t, labels, today, linked: Boolean(onOpenDay) })
@@ -219,7 +223,8 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>
           <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
-          <MonthExportButtons rows={rows} month={month} today={today} unavailable={isLoading || Boolean(error)} />
+          {/* The files carry the tenant's break limit (AUT-3010), so they wait for the hints. */}
+          <MonthExportButtons rows={rows} month={month} today={today} unavailable={isLoading || Boolean(error) || !hints} />
         </div>
       </div>
 
@@ -241,6 +246,9 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
           {...tableState}
           />
       )}
+
+      {/* The hint list is for those who act on it; report readers get the break limits in the rows and files. */}
+      {onOpenDay ? <MonthHints from={from} to={to} names={knownNames} /> : null}
     </section>
   )
 }

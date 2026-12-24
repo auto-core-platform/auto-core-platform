@@ -1532,6 +1532,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       `/api/hr/attendance/day-totals?from=${day}&to=${day}`,
       `/api/hr/attendance/calendar?from=${day}&to=${day}`,
       '/api/hr/attendance/report-context',
+      `/api/hr/attendance/hints?from=${day}&to=${day}`,
     ];
 
     beforeAll(async () => {
@@ -1649,6 +1650,12 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         `/api/hr/attendance/${otherEmployeeId}/clock`,
       ).expect(403);
       await get(tokens.ACCOUNTING, '/api/employees').expect(403);
+      await get(tokens.ACCOUNTING, '/api/hr/attendance/rules').expect(403);
+      await request(app.getHttpServer())
+        .put('/api/hr/attendance/rules')
+        .set('Authorization', `Bearer ${tokens.ACCOUNTING}`)
+        .send({})
+        .expect(403);
       await get(tokens.ACCOUNTING, '/api/hr/attendance-requests').expect(403);
       const eventId = '00000000-0000-4000-8000-000000000000';
       for (const url of [

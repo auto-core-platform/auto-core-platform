@@ -7,6 +7,7 @@ import { useInvoice } from '@/api/sales'
 import { useInvoiceCreditContext } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
 import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-dialog-content'
+import { CreditNoteRequestDialog } from '@/components/finance/credit-note-request-dialog'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import { InvoicePaymentsCard } from '@/components/finance/InvoicePaymentsCard'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
@@ -24,8 +25,9 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { formatDateShort } from '@/lib/format'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { canCreateInvoiceCreditNote, invoicePdfConfig } from '@/features/actions/invoice-actions'
+import { canCreateInvoiceCreditNote, canRequestCreditNote, invoicePdfConfig } from '@/features/actions/invoice-actions'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
+import { CreditNoteRequestsCard } from './CreditNoteRequestsCard'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceOtherSiteNotice } from './InvoiceOtherSiteNotice'
 import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
@@ -94,15 +96,21 @@ function useInvoiceCreditNotes(invoiceId: string, invoice: Invoice | undefined) 
   const { data: context } = useInvoiceCreditContext(canRead && invoice && invoice.status !== 'DRAFT' ? invoiceId : '')
   const { open: dialogOpen, onOpenChange: setDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.invoiceCreateCreditNote)
 
+  const { open: requestOpen, onOpenChange: setRequestOpen } = useActionDialogParam(ENTITY_ACTION_IDS.invoiceRequestCreditNote)
+  const creditable = Boolean(invoice && canCreateInvoiceCreditNote({
+    ...invoice,
+    coverageStatus: context?.coverageStatus,
+  }))
+
   return {
     canManage,
+    canRequest: canRequestCreditNote(access),
     access,
     context,
-    dialogOpen: dialogOpen && Boolean(invoice && canCreateInvoiceCreditNote({
-      ...invoice,
-      coverageStatus: context?.coverageStatus,
-    })),
+    dialogOpen: dialogOpen && creditable,
     setDialogOpen,
+    requestOpen: requestOpen && creditable,
+    setRequestOpen,
     openCreditNote: (creditNoteId: string) =>
       navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', creditNoteId)),
   }
@@ -224,6 +232,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
         canManageCreditNote={creditNotes.canManage}
         showSettlement={showSettlement}
         onCreateCreditNote={() => creditNotes.setDialogOpen(true)}
+        onRequestCreditNote={() => creditNotes.setRequestOpen(true)}
         onDownloadPdf={pdf.download}
         isDownloadingPdf={pdf.isLoading}
       />
@@ -236,7 +245,13 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
 
       <InvoiceHandoverCard invoice={invoice} />
 
+      <CreditNoteRequestsCard requests={creditNotes.context?.requests} />
+
       <RelatedCreditNotesCard creditContext={creditNotes.context} />
+
+      {creditNotes.canRequest ? (
+        <CreditNoteRequestDialog invoice={invoice} open={creditNotes.requestOpen} onOpenChange={creditNotes.setRequestOpen} />
+      ) : null}
 
       {creditNotes.canManage ? (
         <CreateCreditNoteDialog

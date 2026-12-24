@@ -36,6 +36,7 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') 
 vi.mock('@/api/employees', () => ({
   useEmployees: () => result({ data: [{ id: 'emp-1', name: 'Grace Hopper', isActive: true }] }),
 }))
+vi.mock('@/api/hr-attendance-rules', () => ({ useAttendanceHints: () => ({ data: undefined, error: null }) }))
 vi.mock('@/api/hr-attendance-requests', () => ({
   useMyAttendanceRequests: () => result([]),
   usePendingAttendanceRequests: () => result([]),

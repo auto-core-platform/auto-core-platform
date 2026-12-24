@@ -24,7 +24,7 @@ export function ReportReaderClockPage({ ownClock }: { ownClock: ReactNode }) {
   const { view, setView } = useAttendanceView()
   return (
     <div className='space-y-4'>
-      <AttendanceViewSwitch view={view} onChange={setView} t={t} />
+      <AttendanceViewSwitch view={view === 'month' ? 'month' : 'day'} onChange={setView} t={t} withRules={false} />
       {view === 'month' ? <AttendanceReportView /> : ownClock}
     </div>
   )

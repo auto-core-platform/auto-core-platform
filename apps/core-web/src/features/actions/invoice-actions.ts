@@ -7,7 +7,7 @@ import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
 import type { Invoice, InvoiceListEntry } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
-import { can } from '@/access/access'
+import { can, type Access } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canCreateInvoiceDraft, canIssueInvoice, canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -17,6 +17,10 @@ const CREDIT_ELIGIBLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
 
 export function isInvoiceCreditEligible(invoice: Invoice) {
   return CREDIT_ELIGIBLE_STATUSES.has(invoice.status)
+}
+
+export function canRequestCreditNote(access: Access | null | undefined): boolean {
+  return can(access, 'credit_note.request') && !can(access, 'credit_note.create')
 }
 
 export function canCreateInvoiceCreditNote(invoice: InvoiceDetailActionRecord) {
@@ -32,6 +36,7 @@ type InvoiceDetailActionRecord = Invoice & {
 type InvoiceDetailRunContext = {
   onDownloadPdf: (invoice: InvoiceListEntry) => Promise<unknown>
   onCreateCreditNote: () => void
+  onRequestCreditNote: () => void
   onOpenPreview: () => void
   switchSite?: (siteId: string) => void
 }
@@ -138,6 +143,16 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onCreateCreditNote }) => onCreateCreditNote(),
   }
+  // AUT-2952: for those who may not create one themselves; accounting and admins create directly.
+  const requestCreditNote: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceRequestCreditNote,
+    kind: 'dialog',
+    label: t('invoices.detail.requestCreditNote'),
+    icon: Plus,
+    isAllowed: canRequestCreditNote,
+    isEnabled: canCreateInvoiceCreditNote,
+    run: (_invoice, { onRequestCreditNote }) => onRequestCreditNote(),
+  }
   const preview: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
     id: ENTITY_ACTION_IDS.invoicePreview,
     kind: 'dialog',
@@ -159,7 +174,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>, siteName?: string | 
       if (invoice.switchableSiteId) doSwitch?.(invoice.switchableSiteId)
     },
   }
-  return { downloadPdf, createCreditNote, preview, switchSite }
+  return { downloadPdf, createCreditNote, requestCreditNote, preview, switchSite }
 }
 
 /** Invoice list: opens the order picker that creates the draft. */
