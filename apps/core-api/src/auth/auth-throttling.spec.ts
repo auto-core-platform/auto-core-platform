@@ -1,12 +1,15 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { configureHttpSecurity } from '../common/http/http-security.js';
+import { AuthThrottlerGuard } from './auth-throttler.guard.js';
 import { AuthController } from './auth.controller.js';
+import { AuthService } from './auth.service.js';
 import { AuthSessionService } from './auth-session.service.js';
 import { ScopeContextResponseHeadersInterceptor } from './scope-context/scope-context-response-headers.interceptor.js';
 import { ScopeContextLogoutService } from './scope-context/scope-context-logout.service.js';
@@ -96,8 +99,13 @@ class CustomersController {
     },
     ScopeContextResponseHeadersInterceptor,
     {
+      provide: AuthService,
+      useFactory: () =>
+        new AuthService({} as never, new JwtService({}), {} as never),
+    },
+    {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: AuthThrottlerGuard,
     },
   ],
 })
@@ -105,6 +113,17 @@ class AuthThrottlingTestModule {}
 
 describe('auth throttling integration', () => {
   let app: INestApplication;
+  const projectId = process.env.FIREBASE_PROJECT_ID;
+
+  // With a project ID a forged token is refused locally, without looking for cloud credentials.
+  beforeAll(() => {
+    process.env.FIREBASE_PROJECT_ID = 'auth-throttling-spec';
+  });
+
+  afterAll(() => {
+    if (projectId === undefined) delete process.env.FIREBASE_PROJECT_ID;
+    else process.env.FIREBASE_PROJECT_ID = projectId;
+  });
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -189,6 +208,64 @@ describe('auth throttling integration', () => {
       .post('/auth/switch-tenant')
       .set('X-Forwarded-For', '1.2.3.4, 8.8.8.8')
       .send({ tenantId: 'tenant-1' })
+      .expect(200);
+  });
+
+  const tokenFor = (userId: string) =>
+    app.get(AuthService).createTestToken({ sub: userId });
+
+  it('lets 60 users behind one address each load 5 full pages within a minute', async () => {
+    const server = app.getHttpServer();
+    const tokens = Array.from({ length: 60 }, (_, i) => tokenFor(`user-${i}`));
+
+    const statuses: number[] = [];
+    for (let page = 0; page < 5; page += 1) {
+      for (const token of tokens) {
+        const auth = { Authorization: `Bearer ${token}` };
+        statuses.push((await request(server).get('/auth/me').set(auth)).status);
+        statuses.push(
+          (await request(server).post('/auth/scope-context').set(auth)).status,
+        );
+      }
+    }
+
+    expect(statuses).toHaveLength(600);
+    expect(statuses.filter((status) => status !== 200)).toEqual([]);
+  }, 60_000);
+
+  it('limits one user with a valid token, without blocking another at the same address', async () => {
+    const server = app.getHttpServer();
+    const busy = { Authorization: `Bearer ${tokenFor('busy-user')}` };
+    for (let attempt = 0; attempt < AUTH_ME_RATE_LIMIT.limit; attempt += 1) {
+      await request(server).get('/auth/me').set(busy).expect(200);
+    }
+
+    const limited = await request(server).get('/auth/me').set(busy).expect(429);
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${tokenFor('other-user')}`)
+      .expect(200);
+  });
+
+  it('counts calls without a valid token per address, even with different forged tokens', async () => {
+    const server = app.getHttpServer();
+    for (let attempt = 0; attempt < AUTH_ME_RATE_LIMIT.limit; attempt += 1) {
+      await request(server)
+        .get('/auth/me')
+        .set('Authorization', `Bearer forged-${attempt}`)
+        .expect(200);
+    }
+
+    await request(server)
+      .get('/auth/me')
+      .set('Authorization', 'Bearer forged-next')
+      .expect(429);
+    await request(server).get('/auth/me').expect(429);
+    // A signed-in user at the same address is not caught by that bucket.
+    await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${tokenFor('signed-in')}`)
       .expect(200);
   });
 });
