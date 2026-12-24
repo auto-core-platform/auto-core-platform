@@ -531,6 +531,43 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     ]);
   });
 
+  it('WHEN the customer’s own request is on another customer’s order THEN request and mails are exported', async () => {
+    const requester = await seedContact('Hanna', 'Anfragt');
+    const owner = await seedContact('Ida', 'Fahrzeug');
+    const order = await seedOrder(owner.id, {
+      notes: 'Interne Notiz zu Ida',
+    });
+    const request = await seedRequest({
+      customer_name: 'Hanna Anfragt',
+      email: requester.email!,
+      phone: '+43 660 5555555',
+      plate: 'W-IDA1',
+      attached_order_id: order.id,
+    });
+    for (const body of ['Termin bestätigt', 'Termin abgesagt']) {
+      await seedMail(requester.email!, {
+        source_entity_type: 'WorkshopBookingRequest',
+        source_entity_id: request.id,
+        workshop_order_id: order.id,
+        body,
+      });
+    }
+
+    const { body, text } = await art15(requester.id).expect(200);
+
+    expect(body.booking_requests).toEqual([
+      expect.objectContaining({
+        customer_name: 'Hanna Anfragt',
+        phone: '+43 660 5555555',
+        plate: 'W-IDA1',
+      }),
+    ]);
+    expect(body.emails).toHaveLength(2);
+    expect(body.workshop_orders).toEqual([]);
+    expect(text).not.toContain('Fahrzeug');
+    expect(text).not.toContain('Interne Notiz');
+  });
+
   it('WHEN a request has no order THEN details show only under the customer’s own name', async () => {
     const holder = await seedContact('Emil', 'Selbst');
     await seedRequest({

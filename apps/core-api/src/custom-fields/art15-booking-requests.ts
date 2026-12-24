@@ -19,7 +19,8 @@ const without = (row: object, ...keys: string[]) =>
  * The requester is the customer when the name matches and either the e-mail address or the phone number does.
  * The staff hint `deviatingRequester` is not used as it stands: it also fires for the customer's new number.
  *
- * - A request whose order belongs to another customer is left out, whatever its e-mail address.
+ * - The customer's own request is exported whoever owns its order; nothing of that order comes with it.
+ * - Another person's request on another customer's order is left out, whatever its e-mail address.
  * - On the customer's own order, another requester loses name, e-mail and phone.
  * - Without any order, a request under another name sent from the customer's address keeps only its status,
  *   dates and that address: the name, phone, plate and message may be another person's.
@@ -132,10 +133,9 @@ function disclose(
       ? [attachedOwners.get(attached_order_id)]
       : []),
   ];
+  if (isCustomer(request, customer)) return { row: shown, withheld: false };
   const onOwnOrder = owners.includes(customerId);
   if (owners.length > 0 && !onOwnOrder) return null;
-
-  if (isCustomer(request, customer)) return { row: shown, withheld: false };
   if (onOwnOrder) {
     return {
       row: {
@@ -206,15 +206,16 @@ export async function fetchBookingRequests(scope: Scope, customer: Customer) {
  * Attaching a request to an order writes `Angefragt von <name> · <phone>` into its note, and accepting or
  * attaching copies the requester's number into the callback number. Neither is cleared with the request.
  */
+// The second branch covers a name that contains `·` itself: then the rest of the line goes.
 const REQUESTER_NOTE =
-  / · Angefragt von ([^·\n]*[^·\s])(?: *· *\+?[\d ()/.-]*\d)?/g;
+  / · Angefragt von (?:([^·\n]*[^·\s])(?: *· *\+?[\d ()/.-]*\d)?(?![^\n]*·)|[^\n]*)/g;
 
 export function discloseOrder<
   T extends { notes: string | null; callback_phone: string | null },
 >(order: T, customer: Customer, withheldPhones: (string | null)[] | undefined) {
   const notes =
-    order.notes?.replace(REQUESTER_NOTE, (note, name: string) =>
-      !withheldPhones && isSameName(name, customer) ? note : '',
+    order.notes?.replace(REQUESTER_NOTE, (note, name?: string) =>
+      !withheldPhones && name && isSameName(name, customer) ? note : '',
     ) ?? null;
   const callback = normalizePhone(order.callback_phone);
   // An unknown origin (null) is withheld unless the number is the customer's own.

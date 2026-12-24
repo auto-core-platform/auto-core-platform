@@ -62,6 +62,25 @@ describe('Art. 15 booking requests (AUT-4414)', () => {
     expect(result.withheldPhones.size).toBe(0);
   });
 
+  it('keeps the customer’s own request on another customer’s order, and nothing of that order', async () => {
+    const result = await exportRequest({ order: { customer_id: 'cust-2' } });
+
+    expect(result.fullIds).toEqual(['request-1']);
+    expect(result.exported[0]).toMatchObject({ customer_name: 'Max Muster' });
+    expect(result.exported[0]).not.toHaveProperty('order');
+    expect(result.withheldPhones.size).toBe(0);
+  });
+
+  it('leaves another person’s request on another customer’s order out', async () => {
+    const result = await exportRequest({
+      customer_name: 'Doris Anfrage',
+      order: { customer_id: 'cust-2' },
+    });
+
+    expect(result.exported).toEqual([]);
+    expect(result.fullIds).toEqual([]);
+  });
+
   it.each([
     ['another name', { customer_name: 'Doris Anfrage' }],
     [
@@ -111,6 +130,15 @@ describe('Art. 15 booking requests (AUT-4414)', () => {
       callback_phone: null,
       requester_withheld: true,
     });
+  });
+
+  it('removes the whole rest of the line for a name that contains a middle dot', () => {
+    const note =
+      'Online-Buchungsanfrage: Service · Angefragt von Marcel·lí Puig · +43 660 1\nReifen';
+
+    expect(discloseOrder(order(note, null), customer, undefined).notes).toBe(
+      'Online-Buchungsanfrage: Service\nReifen',
+    );
   });
 
   it('keeps a note that names the customer', () => {

@@ -16,7 +16,8 @@ const withoutLinks = (body: string | null) =>
 
 /**
  * Same ownership guard as the activity view: never a mail of another customer's order or record. An address
- * match alone counts only for a mail that belongs to no order and no record.
+ * match alone counts only for a mail that belongs to no order and no record. The mails of the customer's own
+ * booking requests went to the requester, so they count even on another customer's order.
  */
 export async function fetchCustomerEmails(
   { prisma, tenantId, customerId }: Scope,
@@ -33,6 +34,10 @@ export async function fetchCustomerEmails(
           OR: [
             { workshop_order_id: null },
             { workshop_order: { customer_id: customerId } },
+            {
+              source_entity_type: 'WorkshopBookingRequest',
+              source_entity_id: { in: owned.bookingRequestIds },
+            },
           ],
         },
         {
