@@ -71,7 +71,7 @@ For a German legal entity:
 - ACP accepts `CASH` and `CARD` only as a reference to a finished receipt of the external register. The server refuses anything else, not only the screen.
 - The wording is "Beleg der Kasse zuordnen", not "Zahlung erfassen". ACP prints no payment receipt.
 - The payout of a customer credit is a bank transfer or refers to a register receipt.
-- A deposit for a reserved car is taken on the register. The deposit field in ACP is a note, not a payment.
+- A deposit for a reserved car is taken on the register. Today the deposit field in ACP is a note. When deposits become payments (AUT-4444), the same rule applies to them.
 - Bank transfers and bank reconciliation are unchanged.
 
 Assigning the receipt by hand (today's function) is allowed for the pilot and for outages **only after the tax adviser has confirmed it in writing**. If the answer is no, ACP takes over daily totals only, and invoices are cleared with data from accounting. That way needs its own issue and must exist before the first German site starts.

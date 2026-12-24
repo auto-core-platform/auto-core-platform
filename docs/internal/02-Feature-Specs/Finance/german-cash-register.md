@@ -49,7 +49,7 @@ To add:
 | Margin-scheme invoices | The external mode also accepts `MARGIN_SCHEME` invoices. Today every settlement needs `STANDARD`, so a used car cannot be paid by cash or card at all. ACP signing for Austria stays `STANDARD` only. The totals check must use `snapshot.total_gross` for margin invoices, because they have no VAT breakdown; today it would compare 0.00 with the total. |
 | Payout of customer credit | Today a payout has a date and a free reference, but does not say how it was paid. It must state "bank transfer" or "register", the latter with payment type, number and date of the receipt. |
 | Refund, full or partial | A credit note creates the customer credit, then the payout above books the money on the day of the refund. The existing reversal stays for an assignment made by mistake and for a receipt that was cancelled on the register on the same day. It is not used for a later refund, because it would change the total of the original day. |
-| Reservation deposit | The field on the stock car stays a note. The screen says that the deposit is taken on the register. |
+| Reservation deposit | Today the field on the stock car is a note. The screen says that the deposit is taken on the register. When deposits become real payments (AUT-4444), a German site needs a bank transfer or a register receipt for them, like every other payment. |
 | Same receipt number twice | Warning when number, site and day are already used. Allowed after confirmation, because one receipt can cover two invoices. |
 | Wording | "Beleg der Kasse zuordnen" instead of "Zahlung erfassen"; no payment receipt from ACP. |
 
