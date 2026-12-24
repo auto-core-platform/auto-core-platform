@@ -1,3 +1,11 @@
+---
+title: "Country pack and effective capabilities"
+date: "2026-10-29"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, legal-entity]
+---
+
 # Country pack and effective capabilities
 
 ## Contract

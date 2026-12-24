@@ -3,6 +3,7 @@ title: "Customer consent and contact preferences"
 date: "2026-10-16"
 module: "Platform"
 status: accepted
+status-note: "text still records Product Owner approval as pending; consent ledger is on main"
 linear-project: "Austria Market Roadmap"
 tags:
   - feature-spec

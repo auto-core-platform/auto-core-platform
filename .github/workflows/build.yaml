@@ -121,6 +121,11 @@ jobs:
       - name: Verify Mintlify excludes app assets
         run: npm run docs:verify-mintignore
 
+      - name: Verify title and status of the feature specs
+        run: |
+          npm run docs:specs:check
+          npm run docs:specs:check:test
+
       - name: Verify spec quality guard
         if: github.event_name != 'pull_request'
         run: npm run spec-quality:check

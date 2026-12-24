@@ -2,7 +2,7 @@
 title: "Procurement & Purchase Orders"
 date: "2026-04-12"
 module: "Purchase"
-status: approved
+status: accepted
 linear-project: "N/A"
 linear-milestone: "N/A"
 tags:

@@ -1,3 +1,11 @@
+---
+title: "Loaner vehicles (Ersatzmobilität)"
+date: "2026-10-02"
+module: "Workshop"
+status: implemented
+tags: [feature-spec, workshop, loaner]
+---
+
 # Loaner vehicles (Ersatzmobilität)
 
 ## Summary

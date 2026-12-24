@@ -1,3 +1,11 @@
+---
+title: "Dry Run Support (AUT-396)"
+date: "2026-10-05"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Dry Run Support (AUT-396)
 
 ## Overview

@@ -2,7 +2,7 @@
 title: "Workshop Planner Calendar"
 date: "2026-08-21"
 module: "Workshop"
-status: approved
+status: accepted
 linear-project: "Workshop Planner Calendar"
 linear-milestone: "Spec review"
 tags:

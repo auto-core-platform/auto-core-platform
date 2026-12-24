@@ -1,3 +1,11 @@
+---
+title: "Pending Actions"
+date: "2026-10-06"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Pending Actions
 
 Pending actions are simulated, policy-approved operations stored in the existing `AgentProposal` queue. REST and MCP submissions share the typed executor registry. A pending response means the business operation has not been applied.
@@ -41,7 +49,7 @@ OWNER, ADMIN, and SALES (the service advisor) can review and apply proposals. SA
 
 Workshop-order creation stores its server-resolved submission site in the simulation context. Apply requires that same site to remain the caller's active authorized site, preventing a site switch from changing the simulated destination.
 
-Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. Approvals multi-select remains a follow-up; the batch API is available now.
+Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. The Approvals tab can decide several actions at once through the batch API.
 
 ```mermaid
 flowchart LR

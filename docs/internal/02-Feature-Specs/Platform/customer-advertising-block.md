@@ -1,3 +1,12 @@
+---
+title: "Customer advertising block and privacy objection (AUT-4333)"
+date: "2026-12-24"
+module: "Platform"
+status: implemented
+status-note: "amends customer-consent-and-contact-preferences.md"
+tags: [feature-spec, privacy, customer]
+---
+
 # Customer advertising block and privacy objection (AUT-4333)
 
 Amends [customer consent and contact preferences](customer-consent-and-contact-preferences.md).

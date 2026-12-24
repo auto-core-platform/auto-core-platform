@@ -1,3 +1,11 @@
+---
+title: "AUT-306 · Typst 0.15.1 qualification harness"
+date: "2026-12-23"
+module: "Finance"
+status: reference
+tags: [finance, spike, pdf]
+---
+
 # AUT-306 · Typst 0.15.1 qualification harness
 
 Local Windows x64 experiment, synthetic German fixtures only. Copy these source files to a fresh `.spike/standard-v1` under the repository root. Run only there. Do not copy outputs into source control. The local evidence ZIP additionally includes PDFs, page previews, XML and the veraPDF report. No production authorization or production sandbox is implied.

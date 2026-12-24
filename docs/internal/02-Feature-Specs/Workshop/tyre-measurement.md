@@ -1,3 +1,11 @@
+---
+title: "Tyre measurement (Reifenmessung)"
+date: "2026-10-29"
+module: "Workshop"
+status: implemented
+tags: [feature-spec, workshop, tyre]
+---
+
 # Tyre measurement (Reifenmessung)
 
 ## Summary

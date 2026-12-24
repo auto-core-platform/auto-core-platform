@@ -2,7 +2,7 @@
 title: "Sales & CRM Workflows"
 date: "2026-04-12"
 module: "Sales"
-status: approved
+status: accepted
 linear-project: "N/A"
 linear-milestone: "N/A"
 tags:

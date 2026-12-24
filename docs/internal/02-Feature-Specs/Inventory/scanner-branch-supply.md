@@ -2,7 +2,7 @@
 title: "Scanner Branch Supply, Accepting Overages, and Transfer Slip Printing (AS-6a)"
 date: "2026-12-06"
 module: "Inventory"
-status: approved
+status: accepted
 linear-project: "Lager-Scanner: autoscan-Integration"
 linear-milestone: "Phase 6"
 tags:

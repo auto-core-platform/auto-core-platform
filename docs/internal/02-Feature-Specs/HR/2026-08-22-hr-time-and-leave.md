@@ -2,7 +2,7 @@
 title: "HR Time and Leave"
 date: "2026-08-22"
 module: "HR"
-status: approved
+status: accepted
 linear-project: "HR Time and Leave"
 linear-milestone: "Minutes & schedules amendment"
 tags:
