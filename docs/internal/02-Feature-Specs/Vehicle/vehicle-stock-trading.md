@@ -460,3 +460,64 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 - **Visual fixtures.** `apps/core-api/scripts/document-branding-visual-fixtures.ts` adds `at-margin-square-logo` (AT margin invoice, branded), `at-margin-credit-note` and `de-margin-credit-note` (unbranded Stornorechnungen). The render suite asserts the country's note, the absence of the other country's note and the absence of VAT lines, and writes the artifacts with an approval manifest that stays `PENDING`.
 - **Accountant gate (ADR-0023).** AT and DE margin wording and fixtures still need accountant approval before the margin profile is activated for production. Recording the reviewer, date and evidence in the manifest is the gate; nothing in the code waits for it.
 - **E2E.** `vehicle-stock-sale-invoicing.e2e-spec.ts` runs an AT dealer sale through finalize, renders the invoice with the real renderer, asserts the AT note and the absence of VAT amounts, issues a full Stornorechnung and asserts its snapshot.
+
+## Opening balance for cars already in stock (AUT-4384)
+
+**Status: proposed, not implemented.** Decision: [ADR-0016 amendment of 2026-12-24](../../01-ADR/2026-08-15-vehicle-stock-not-parts-inventory.md).
+
+**Model:** new value `OPENING_BALANCE` in `VehicleAcquisitionKind`. New nullable `opening_import_job_id` on `VehiclePurchase`. New import type `VEHICLE_STOCK_OPENING`. `VehiclePurchase.year` accepts "year unknown" in the same way as the vehicle import (AUT-4306).
+
+**Files.** Proposed for a later revision of the [canonical format](../Platform/migration-csv-format.md); version 1.1 stays unchanged.
+
+`vehicle_stock_opening.csv`
+
+| Column | Value | Rule |
+|---|---|---|
+| external_id | required id | One purchase |
+| vehicle_external_id | required id | Vehicle from `vehicles.csv`; one open stock row per vehicle |
+| site_code | required code | Site that owns the car |
+| inventory_role | required enum | `USED`, `NEW`, `DEMO` |
+| tax_basis | required enum | `PRIVATE_SELLER`, `VAT_SHOWN`, `DEALER_MARGIN`, `EXEMPT_NO_VAT`, `EU_TAX_FREE`. New and demo cars never use a margin basis. |
+| received_on | required date | Original receipt date, not after the cutover date |
+| purchase_price | required money | 0.00 is allowed with a warning. The amount follows the tax basis exactly like a normal purchase. |
+| seller_vendor_external_id | optional id | Not together with a customer |
+| seller_customer_external_id | optional id | Not together with a vendor |
+| seller_invoice_number | conditional text | Required for `EXEMPT_NO_VAT` and `EU_TAX_FREE`, like a normal purchase |
+
+`vehicle_stock_opening_costs.csv`
+
+| Column | Value | Rule |
+|---|---|---|
+| external_id | required id | One cost row |
+| opening_external_id | required id | Row in `vehicle_stock_opening.csv` |
+| posting_date | required date | Not before `received_on`, not after the cutover date |
+| amount | required money | Net |
+| cost_category | required enum | `PAINT`, `TRANSPORT`, `INSPECTION`, `REPAIR`, `OTHER` |
+| notes | optional text | |
+
+**Rules**
+
+- The tax basis must fit the seller, with the same check as a normal purchase (`vehicle-tax.ts`).
+- If the old system has no seller, the row is imported with a warning. The seller type follows the tax basis (`PRIVATE_SELLER` = customer, otherwise vendor), and the page shows "seller unknown". A sale stays possible because the tax basis is known.
+- Own rental and courtesy cars are fleet, not trading stock (`LoanerVehicle`). They are not part of this file; the row is an error with this hint, never a demo car.
+- The import sets the stock status to in stock. A car that already has stock rows, or that is sold in ACP, is refused.
+- The import does not clear or change the previous owner in the vehicle parties.
+- Closed accounting periods do not block opening rows with older dates, because nothing is posted. The normal purchase keeps its check.
+- The dry run shows number, purchase value and later costs by site, role and tax basis. A person compares them with the accounts of the old system before the import is applied.
+- A second run of the same file changes nothing.
+- The purchase page shows "Anfangsbestand" and the import job. Prices and dates cannot be edited there; a correction is an adjustment row with a reason, or an undo and a new import.
+
+**Acceptance cases**
+
+| # | Case | Expected |
+|---|---|---|
+| 1 | Used car received 100 days before the cutover | 100 days in stock on the cutover day |
+| 2 | Purchase 10,000.00 and paint 500.00, margin basis | Cost for gross profit 10,500.00; margin VAT uses 10,000.00 |
+| 3 | New car with `PRIVATE_SELLER` | Row error |
+| 4 | Missing tax basis | Row error |
+| 5 | Same file twice | No new rows |
+| 6 | Undo with one car sold | Refused, the car is named |
+| 7 | Accounting export for the cutover month | No opening row |
+| 8 | Unknown model year | Imported with a warning |
+| 9 | `EU_TAX_FREE` without invoice number | Row error |
+| 10 | No seller known, `VAT_SHOWN` | Imported with a warning, sold with standard VAT |

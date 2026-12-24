@@ -1,0 +1,166 @@
+---
+title: "ADR-0057: German Cash Payments Use a Connected External Register First"
+date: "2026-12-24"
+status: proposed
+deciders: "Product Owner (open); tax adviser review required"
+linear-project: ""
+linear-milestone: ""
+tags:
+  - adr
+  - finance
+  - cash-register
+  - germany
+  - compliance
+---
+
+# ADR-0057: German Cash Payments Use a Connected External Register First
+
+## Status
+
+**Proposed** (2026-12-24). Recommendation for [AUT-4362](https://linear.app/auto-core-platform/issue/AUT-4362). The Product Owner decides the direction. The legal part is own research and **not reviewed by a tax adviser**. No schema or runtime change ships with this record. The contract is in the [feature spec](../02-Feature-Specs/Finance/german-cash-register.md).
+
+Austria is not affected: it keeps the signing path of [at-settlement-rksv](../02-Feature-Specs/Finance/at-settlement-rksv.md).
+
+## Context
+
+A German dealership takes cash and card payments many times a day. ACP signs receipts for Austria only. For a German legal entity it can store the receipt number and date of an external register (`REQUIRED_EXTERNAL_KASSE`). There is no cash book, no till count and no daily closing in ACP.
+
+### Legal position (sources read 2026-12-24)
+
+| Topic | Finding | Source |
+|---|---|---|
+| Protection | Electronic recording systems need a certified technical security device (TSE). | [§ 146a (1) AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) |
+| Cash function | A system has a cash function when it **can** serve to record and process payments that are at least partly in cash. A cash drawer is not needed. | [AEAO on § 146a, no. 1.2 (30.6.2023)](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Elektronische_Kassensysteme/2023-06-30-AEAO-Par-146-AO.pdf) |
+| Vendor | Commercially advertising or distributing systems that do not meet the rules is forbidden. | [§ 146a (1) AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) |
+| Reporting | Purchase and decommissioning are reported to the tax office within one month. | [§ 146a (4) AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) |
+| Receipt | A receipt is mandatory for every business transaction. | [§ 146a (2) AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) |
+| Retention | Books and records 10 years, booking vouchers 8 years, other records 6 years. | [§ 147 (3) AO](https://www.gesetze-im-internet.de/ao_1977/__147.html) |
+| Audit export | DSFinV-K 3.0 is mandatory for records after 31.12.2028 and may be used for records after 31.12.2027. | [BZSt](https://www.bzst.de/DE/Unternehmen/Aussenpruefungen/DigitaleSchnittstelleFinV/digitaleschnittstellefinv_node.html) |
+
+**New law of 21 December 2026** ([BGBl. 2026 I no. 412](https://www.recht.bund.de/bgbl/1/2026/412/VO.html); text read in the [buzer.de copy](https://www.buzer.de/gesetz/17897/index.htm), not in the official PDF):
+
+- An electronic register becomes mandatory above EUR 100,000 total turnover per calendar year, except with less than EUR 12,000 cash turnover. For businesses above the limit in 2026 this applies from 1 January 2028. For a limit first exceeded in 2027 or later it applies from 1 July of the following year.
+- From 1 January 2028 the electronic receipt in a standard format is the rule. A paper receipt remains allowed.
+- From 1 January 2028 a change of the TSE must be reported too.
+
+**Effect on ACP:** software that lets staff record a cash payment for a German site may itself become a system with a cash function. "Mark invoice as paid in cash" is therefore not a harmless feature.
+
+## Decision Drivers
+
+- No German site goes live with a legal gap.
+- Counter staff should not type amounts twice.
+- ACP should not take on permanent register compliance before the first German customer runs.
+
+## Decision
+
+### 1. Phase 1: a connected external register
+
+- The register product, not ACP, records the cash transaction, signs it, prints the receipt, counts the till, closes the day and creates the audit export.
+- ACP sends the invoice number and the amount to pay. It gets back receipt number, date, payment type, amount and register number, and the daily closing totals.
+- ACP stores this as `SETTLED_EXTERNAL`, the status that exists today.
+- The connection is a small port (`ExternalRegisterPort`). The first adapter is written for the product the first German customer uses. No product is chosen here.
+
+### 2. No own cash recording for German sites
+
+For a German legal entity ACP does not offer `CASH` or card terminal payments without the reference of an external receipt. The server refuses it, not only the screen. Bank transfers and bank reconciliation are unchanged.
+
+Entering the receipt number by hand (today's function) stays as a fallback for the pilot and for outages.
+
+### 3. Requirements for the external register
+
+1. TSE on the [BSI list](https://www.bsi.bund.de/DE/Themen/Unternehmen-und-Organisationen/Standards-und-Zertifizierung/Zertifizierung-und-Anerkennung/Listen/Zertifizierte-Produkte-nach-TR/Technische_Sicherheitseinrichtungen/TSE_node.html) with a valid certificate.
+2. DSFinV-K export, and a written plan for version 3.0.
+3. Daily closing with totals per payment type.
+4. A documented interface that accepts amount and invoice number and returns the receipt data.
+5. Handles payments on an existing invoice (customer pays a debt, no new sale), partial payments, deposits and refunds.
+6. The customer reports the register to the tax office. ACP does not do this.
+
+### 4. Phase 2 is a separate decision
+
+An own German register on a cloud TSE is decided after the pilot, in a new ADR. Triggers: at least two German customers ask for it, or no suitable register offers a usable interface. ACP already uses fiskaly for Austria, so its German services are the first to check. Cash book, till count, daily closing, receipt, outage handling and long-term archive would still be built by us. According to their service descriptions, storage beyond three months is not included.
+
+## Consequences
+
+### Positive
+
+- Smallest legal risk for the first German customer.
+- Existing settlement status and tables are reused.
+- The port allows an own register later without changing the invoice screens.
+
+### Negative
+
+- Staff work with two systems, and the customer pays for a second product.
+- ACP depends on the interface of the chosen product.
+- Differences between ACP and the register must be found and explained every day.
+
+### Neutral
+
+- The accounting export of register takings stays with the register in phase 1, to avoid booking twice.
+- `RksvMode` has an Austrian name but already carries the external mode for Germany. Renaming is not part of this decision.
+
+## Alternatives Considered
+
+### Direction
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Connected external register** | Low legal risk, medium effort | Two systems. **Chosen for phase 1.** |
+| Receipt number by hand only | Nothing to build | Typing errors, no closing totals. Fallback only. |
+| Own register with cloud TSE now | Best work flow | High effort, permanent legal upkeep, new rules from 2028 |
+
+### Open source first
+
+Read on 2026-12-24 from repositories, package registries and documentation. Nothing was installed.
+
+| Project | Finding | Result |
+|---|---|---|
+| [Odoo](https://github.com/odoo/odoo) | German register support is documented through a commercial TSE service; the German register modules were not found in the public repository. | Not usable alone |
+| [OCA point of sale](https://github.com/OCA/pos) (AGPL-3.0) | No German TSE module found | No |
+| [erpnext_tse](https://github.com/Rocket-Quack/erpnext_tse) (GPL-3.0) | Works inside ERPNext only | No |
+| [jotti](https://github.com/nicograef/jotti) | Covers most functions, but the source may not be used or copied | No |
+| [vetsoft](https://github.com/vetsoft-de/vetsoft) (GPL-2.0) | Cash book and TSE in PHP; repository two weeks old | No |
+| [fiskaltrust launcher](https://github.com/fiskaltrust/middleware-launcher) (EUPL-1.2) | Hosts middleware packages; it could not be verified that the German signing code is public | Check in phase 2 |
+| [TWEECORE/dsfinvk](https://github.com/TWEECORE/dsfinvk) (Apache-2.0) | Creates and checks DSFinV-K 2.4, new, Go | Test tool for phase 2 |
+| [Portalum.Zvt](https://github.com/Portalum/Portalum.Zvt) (MIT) | Card terminal protocol, C# | Local helper for phase 2 |
+
+**Result:** no open source register covers the German rules and fits ACP. A certified TSE is a commercial product in every option.
+
+## Implementation Strategy
+
+1. Server rule: no own cash recording for German legal entities without an external receipt.
+2. Daily comparison of register totals and ACP payments per site, first with typed or uploaded totals.
+3. `ExternalRegisterPort` and the first adapter, after the product is known.
+
+## Validation
+
+Before the first German site goes live:
+
+- [ ] Product Owner accepted this direction.
+- [ ] Tax adviser confirmed in writing: when recording a payment on an existing invoice gives ACP a cash function; card-only payments; deposits; margin-scheme vehicles; money collected for others; retention period per record type; whether publishing the source code counts as distribution.
+- [ ] The current AEAO text was checked. Only the version of 30.6.2023 was read here; a newer version exists.
+- [ ] The register product meets all points of section 3, with evidence.
+- [ ] One test day was closed and the totals match ACP.
+
+## Pragmatic Enforcer Analysis
+
+| Aspect | Score | Note |
+|---|---|---|
+| Necessity | 9/10 | A German dealership cannot go live without a legal way to take cash. |
+| Complexity | 3/10 | One server rule, one comparison, one port. |
+| Ratio | 0.33 | Appropriate. |
+
+Simpler option: keep typing the receipt number. It is legal only as far as the register records the sale itself, and gives no daily control.
+
+## References
+
+- [German cash register spec](../02-Feature-Specs/Finance/german-cash-register.md)
+- [AT settlement and RKSV](../02-Feature-Specs/Finance/at-settlement-rksv.md), [Country pack](../02-Feature-Specs/Platform/country-pack.md)
+- [ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md), [ADR-0040](2026-11-18-bank-reconciliation.md), [ADR-0031](2026-10-19-incadea-migration-hard-cutover.md)
+
+---
+
+## Linear Tracking
+
+| Field | Value |
+|-------|-------|
+| Issues | AUT-4362; related AUT-4344, AUT-4346 |

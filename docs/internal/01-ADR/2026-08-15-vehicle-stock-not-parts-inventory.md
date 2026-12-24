@@ -221,6 +221,31 @@ The original ADR sentences above are retained as historical context; product PDF
 
 ---
 
+## Amendment (2026-12-24, AUT-4384): opening balance for cars already in stock
+
+**Status: proposed.** The Product Owner accepts or changes it. No code ships with this amendment.
+
+A dealer who moves to ACP already has cars in stock. The normal purchase is not suitable for them: the receipt date would be today, the days in stock would start at zero, and the value is already in the books.
+
+1. **An opening car is a `VehiclePurchase` with `acquisition_kind = OPENING_BALANCE`** (new enum value). Sale, days in stock, tax scheme and gross profit then work without special cases.
+2. **Dates and costs are the real ones.** `received_at` is the original receipt date. The purchase price is one `PURCHASE` row. Each later cost is its own `ADJUSTMENT` row with its category and date. They are never added to the purchase price, because costs do not reduce the margin VAT (AUT-3568).
+3. **The tax basis is required** (`VehiclePurchase.tax_basis`, AUT-3579). A missing value is an error for the row, never a silent default.
+4. **Never in the accounting export.** Purchases are not exported today. Any future export of purchases or vehicle costs must leave out opening purchases and their rows. The mark is the enum value and the import job, not an empty "exported at" field, which a later job could fill.
+5. **Undo** is possible while the car has no later activity (sale, reservation, workshop cost, move). Otherwise the import lists what blocks it.
+6. **Order:** customers, vendors and vehicles first, then opening stock.
+
+**Open source first** (read 2026-12-24, nothing installed): no mature open source dealer system with an opening import for stock cars was found. [AutoDS](https://github.com/agilasoftph/autods) (MIT, for ERPNext) marks opening cost rows and does not post them; [ERPNext](https://github.com/frappe/erpnext) (GPL-3.0) refuses an opening row when the item already has movements; [Dealer AI](https://github.com/clwest/dealer-ai) (MIT) has a repeatable CSV import with a dry run. These ideas are used, no code is copied. ACP has the import engine, dry run, undo and external IDs already. **Result: build a handler in the existing import.**
+
+| Alternative | Reason rejected |
+|---|---|
+| Ledger row without a purchase | Sale and tax need the purchase; every report would need a second path |
+| Normal purchase, typed by hand | Wrong dates, too slow for hundreds of cars |
+| Boolean `is_opening` next to `acquisition_kind` | Two fields that can contradict each other |
+
+Details: [spec section "Opening balance"](../02-Feature-Specs/Vehicle/vehicle-stock-trading.md#opening-balance-for-cars-already-in-stock-aut-4384).
+
+---
+
 ## Linear Tracking
 
 | Field | Value |

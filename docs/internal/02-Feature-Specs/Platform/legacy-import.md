@@ -14,6 +14,8 @@ Historical documents require separate read-only `LegacyDocument` tables and writ
 
 The [canonical migration CSV 1.1 specification and manifest schema](migration-csv-format.md) extends the [preserved 1.0 contract](migration-csv-format-v1.0.md) (AUT-621) with complete vehicle (AUT-647), tyre (AUT-648), open-order (AUT-649) and history/open-item (AUT-650) dictionaries; validator, fixtures and preset implementation belong to [AUT-645](https://linear.app/auto-core-platform/issue/AUT-645). [AUT-634](https://linear.app/auto-core-platform/issue/AUT-634) owns the planned cutover runbook at `docs/internal/05-Runbooks/incadea-cutover.md`, including the real-data DPA gate, archive evidence, GDPR filtering, per-entity RKSV readiness and business sign-offs.
 
+The operational steps for any old system are in the [dealer cutover runbook](../../05-Runbooks/dealer-cutover.md).
+
 ## Settings UI
 
 The shipped five-step wizard is available to users who can manage team settings:

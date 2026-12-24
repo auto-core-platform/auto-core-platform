@@ -167,7 +167,52 @@ Before cutover, evidence must prove tenant/site isolation, company separation, s
 - [ADR-0022: Site Operational Scope](2026-08-31-site-operational-scope.md); [ADR-0002: Ledger-Based Inventory](2026-04-12-ledger-based-inventory.md).
 - ACP implementation evidence: `apps/core-api/prisma/schema.prisma` (`ExternalIdMapping`, `LegalEntity`, `FiscalRegister`, `FiscalReceipt`); `apps/core-api/src/import/import.constants.ts` and `import-retention.helpers.ts`.
 - [Canonical CSV v1 specification and manifest schema](../02-Feature-Specs/Platform/migration-csv-format.md): AUT-621; implementation AUT-645.
-- Cutover runbook: AUT-634 (planned `docs/internal/05-Runbooks/incadea-cutover.md`).
+- Cutover runbook: [dealer-cutover](../05-Runbooks/dealer-cutover.md) (AUT-634).
+
+## Amendment (2026-12-24, AUT-4479, AUT-4480, AUT-4481): other old systems, Germany and open processes
+
+**Status: proposed.** The Product Owner accepts or changes it.
+
+### A. Scope
+
+The strategy (hard cutover, one writer, canonical files, fix forward) applies to **every** old dealer system and to Germany, not only to the first source. Where this ADR names one product, read "the old system". The visible label of legacy documents names the actual old system. Differences for Germany:
+
+| Topic | Austria | Germany |
+|---|---|---|
+| Register | Section 7 of this ADR | [ADR-0057](2026-12-24-german-cash-register.md) |
+| Retention of documents | Section 5 of this ADR | 8 years for booking vouchers, 10 for books, 6 for letters (AUT-4346) |
+| Extra archive evidence | As in section 5 | The tax adviser confirms the data access for a tax audit to the old system after the switch |
+
+### B. Processes that are open on the cutover day
+
+| Process | Rule for the first sites | When an import is built instead |
+|---|---|---|
+| Open workshop orders | Import (AUT-631) | – |
+| Partly invoiced orders | Finish in the old system (section 4) | – |
+| Open purchase orders (AUT-4479) | Receive as much as possible, close dead orders in the old system, retype the live rest | A rehearsal shows more live orders than staff can retype in the freeze window |
+| Open parts sales orders (AUT-4480) | Invoice everything delivered in the old system, retype orders that wait for parts | Same measure |
+| Booked appointments (AUT-4481) | From a set day, book new appointments for the time after the switch in ACP; retype the earlier ones. An appointment is a planned workshop order; until go-live such orders are only planned, never started, booked or invoiced. This limited early use is the only exception to "one writer" (section 1), because the old system no longer takes appointments for that time. | Several sites switch on the same day |
+| Cars in stock (AUT-4384) | Import as opening balance, [ADR-0016](2026-08-15-vehicle-stock-not-parts-inventory.md) | – |
+| Open vendor bills | Stay in accounting, like open receivables (section 6) | – |
+| Customer deposits | Stay in accounting. The retyped or imported order carries a note with amount and old document number, so that the final invoice is checked by a person. | – |
+
+"Live" means: a named person confirms that the delivery or sale is still expected. Age alone does not decide.
+
+A retyped order carries the old number as reference. A second person compares the list from the old system with ACP and signs it. A part ordered for an imported workshop order is linked to it, so that it is not ordered twice.
+
+### C. Open source check
+
+Repositories and documentation read on 2026-12-24, nothing installed.
+
+| Need | Finding | Result |
+|---|---|---|
+| Move data | [Airbyte](https://github.com/airbytehq/airbyte), [Meltano](https://github.com/meltano/meltano), [dlt](https://github.com/dlt-hub/dlt) (Apache-2.0), [pgloader](https://github.com/dimitri/pgloader) write tables directly | Not for ACP: business rules, ledgers and audit would be skipped. Allowed in the external extractor for staging. |
+| Compare source and target | [data-diff](https://github.com/datafold/data-diff) archived; [Reladiff](https://github.com/erezsh/reladiff) (MIT) needs both sides in SQL; [Soda Core](https://github.com/sodadata/soda-core) no longer open source since version 4; [Great Expectations](https://github.com/fivetran/great_expectations) (Apache-2.0) too large | Keep the manifest with control totals |
+| Method | [ERPNext migration check](https://docs.frappe.io/erpnext/validate-the-migration): source, target, difference, explanation, preparer, reviewer | Used in the [runbook](../05-Runbooks/dealer-cutover.md) |
+
+**Result: keep the own import** and use the reconciliation sheet as a template.
+
+---
 
 ## Linear Tracking
 
