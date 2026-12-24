@@ -15,7 +15,7 @@ import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
 import { todayInZone } from './attendance-entry-form'
-import { needsReturnTime, requestBlockReason, toRequestPayload, type AttendanceRequestDraft } from './attendance-request'
+import { needsEndTime, requestBlockReason, toRequestPayload, type AttendanceRequestDraft } from './attendance-request'
 
 const EVENT_TYPES = ['CLOCK_IN', 'PAUSE', 'DOCTOR', 'CLOCK_OUT'] as const
 const BLOCK_REASON_ID = 'attendance-request-block-reason'
@@ -65,14 +65,15 @@ function EntryFields({ draft, timezone, patch }: DraftProps) {
   )
 }
 
-function TimeFields({ draft, patch }: Omit<DraftProps, 'timezone'>) {
+function TimeFields({ draft, timezone, patch }: DraftProps) {
   const { t } = useTranslation('hr')
+  const withEnd = needsEndTime(draft, timezone)
   return (
     <div className='grid grid-cols-2 gap-3'>
-      <Field id='request-time' label={t(needsReturnTime(draft) ? 'clock.request.from' : 'clock.request.time')} required>
+      <Field id='request-time' label={t(withEnd ? 'clock.request.from' : 'clock.request.time')} required>
         <Input id='request-time' type='time' className='min-h-11' aria-required='true' value={draft.time} onChange={(event) => patch({ time: event.target.value })} />
       </Field>
-      {needsReturnTime(draft) ? (
+      {withEnd ? (
         <Field id='request-end-time' label={t('clock.request.until')} required>
           <Input id='request-end-time' type='time' className='min-h-11' aria-required='true' value={draft.endTime} onChange={(event) => patch({ endTime: event.target.value })} />
         </Field>
@@ -107,7 +108,7 @@ function RequestForm({ timezone, onClose }: { timezone: string; onClose: () => v
         <DialogTitle>{t('clock.request.open')}</DialogTitle>
       </DialogHeader>
       <EntryFields draft={draft} timezone={timezone} patch={patch} />
-      <TimeFields draft={draft} patch={patch} />
+      <TimeFields draft={draft} timezone={timezone} patch={patch} />
       <Field id='request-reason' label={t('clock.entry.reason')} required>
         <Input id='request-reason' className='min-h-11' aria-required='true' maxLength={500} value={draft.reason} onChange={(event) => patch({ reason: event.target.value })} />
       </Field>

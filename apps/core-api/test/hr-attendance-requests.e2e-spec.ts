@@ -26,6 +26,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
   let otherTenantId: string;
   let employeeId: string;
   let colleagueEventId: string;
+  let ownerUserId: string;
   const tokens: Record<'tech' | 'owner' | 'sales' | 'otherOwner', string> = {
     tech: '',
     owner: '',
@@ -83,6 +84,23 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
       }),
     );
 
+  /** One audit row per booked punch, with the reason and the admin who approved. */
+  async function expectApprovedAudit(eventIds: string[], reason: string) {
+    const rows = await runWithTenantContext(tenantId, () =>
+      prisma.auditLog.findMany({
+        where: { tenant_id: tenantId, entity_id: { in: eventIds } },
+      }),
+    );
+    expect(rows).toHaveLength(eventIds.length);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        source: 'ATTENDANCE_REQUEST_APPROVED',
+        actor_user_id: ownerUserId,
+        after: expect.objectContaining({ reason }),
+      });
+    }
+  }
+
   beforeAll(async () => {
     app = await createE2eApp();
     prisma = app.get(PrismaService);
@@ -94,7 +112,9 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
     await runWithTenantContext(tenantId, async () => {
       const tech = await member(tenantId, 'TECH');
       tokens.tech = tech.token;
-      tokens.owner = (await member(tenantId, 'OWNER')).token;
+      const owner = await member(tenantId, 'OWNER');
+      tokens.owner = owner.token;
+      ownerUserId = owner.userId;
       tokens.sales = (await member(tenantId, 'SALES')).token;
       employeeId = (
         await seedTestEmployee(prisma, {
@@ -169,6 +189,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
     );
     expect(JSON.stringify(audit)).toContain('Forgot to clock out');
     expect(JSON.stringify(audit)).toContain(employeeId);
+    expect(audit?.actor_user_id).toBe(ownerUserId);
 
     const mine = await send(
       tokens.tech,
@@ -218,14 +239,67 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
       'CLOCK_IN',
       'CLOCK_OUT',
     ]);
+    await expectApprovedAudit(
+      [day.body[1].id, day.body[2].id],
+      'Forgot the break',
+    );
+  });
+
+  it('WHEN a forgotten past shift is requested THEN Kommen alone or Gehen alone is refused and both together are booked', async () => {
+    const body = {
+      type: 'CLOCK_IN',
+      occurredAt: at(10, '07:00'),
+      reason: 'No',
+    };
+    await send(tokens.tech, 'post', '/me/attendance-requests', body)
+      .expect(400)
+      .expect((res) =>
+        expect(res.body.code).toBe('ATTENDANCE_REQUEST_INVALID'),
+      );
+    await send(tokens.tech, 'post', '/me/attendance-requests', {
+      ...body,
+      type: 'CLOCK_OUT',
+    })
+      .expect(409)
+      .expect((res) =>
+        expect(res.body.code).toBe('ATTENDANCE_SEQUENCE_INVALID'),
+      );
+
+    const created = await send(tokens.tech, 'post', '/me/attendance-requests', {
+      ...body,
+      endsAt: at(10, '15:00'),
+      reason: 'Forgot the whole shift',
+    }).expect(201);
+    await send(
+      tokens.owner,
+      'post',
+      `/attendance-requests/${created.body.id}/approve`,
+    ).expect(200);
+
+    const day = await send(
+      tokens.tech,
+      'get',
+      `/me/attendance?day=${at(10, '07:00').slice(0, 10)}`,
+    ).expect(200);
+    expect(day.body.map((e: { type: string }) => e.type)).toEqual([
+      'CLOCK_IN',
+      'CLOCK_OUT',
+    ]);
+    await expectApprovedAudit(
+      day.body.map((e: { id: string }) => e.id),
+      'Forgot the whole shift',
+    );
   });
 
   it('WHEN the requested time does not fit THEN approval fails and the request stays open', async () => {
+    await event(employeeId, 'CLOCK_IN', at(8, '07:00'));
     const created = await send(tokens.tech, 'post', '/me/attendance-requests', {
       type: 'CLOCK_OUT',
       occurredAt: at(8, '16:00'),
-      reason: 'No clock-in exists',
+      reason: 'Forgot to clock out',
     }).expect(201);
+    // Booked by the office meanwhile: a second Gehen no longer fits.
+    await event(employeeId, 'CLOCK_OUT', at(8, '15:00'));
 
     await send(
       tokens.owner,
@@ -283,8 +357,9 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
   it('WHEN a non-admin or another tenant reaches for the review list THEN it is refused or empty', async () => {
     const created = await send(tokens.tech, 'post', '/me/attendance-requests', {
       type: 'CLOCK_IN',
-      occurredAt: at(1, '07:00'),
-      reason: 'Forgot to clock in',
+      occurredAt: at(6, '07:00'),
+      endsAt: at(6, '15:00'),
+      reason: 'Forgot the shift',
     }).expect(201);
     const { id } = created.body;
 

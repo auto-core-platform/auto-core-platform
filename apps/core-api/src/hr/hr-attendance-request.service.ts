@@ -39,6 +39,7 @@ import {
   findSequenceViolation,
   loadAttendanceTimezone,
   loadSequenceWindow,
+  localDay,
   requireNote,
   requireValidDay,
   sequenceInvalid,
@@ -85,19 +86,48 @@ function isAway(type: AttendanceEventType): boolean {
   );
 }
 
-/** A forgotten break or doctor visit needs the return time, otherwise the rest of the shift would count as away. */
-function returnTime(
+/**
+ * The second punch of a missing one: the return from a break or doctor visit (otherwise the rest of the shift would
+ * count as away), or the Gehen of a Kommen forgotten on a past day (neither of the two fits alone).
+ */
+function closingTime(
   type: AttendanceEventType,
   occurredAt: Date,
   endsAt: string | undefined,
+  timezone: string,
 ): Date | null {
-  if (!isAway(type)) return null;
-  if (!endsAt) throw invalid('endsAt is required for a missing break');
+  const isClockIn = type === AttendanceEventType.CLOCK_IN;
+  if (!isAway(type) && !isClockIn) return null;
+  if (!endsAt) {
+    if (isAway(type)) throw invalid('endsAt is required for a missing break');
+    if (localDay(occurredAt, timezone) < localDay(new Date(), timezone)) {
+      throw invalid('endsAt is required for a clock-in on a past day');
+    }
+    return null;
+  }
   const end = parseInstant(endsAt);
   if (end.getTime() <= occurredAt.getTime()) {
     throw invalid('endsAt must be after occurredAt');
   }
   return end;
+}
+
+/** The punches a request without a wrong entry adds. */
+function missingEvents(request: {
+  type: AttendanceEventType;
+  occurred_at: Date;
+  ends_at: Date | null;
+}): SequenceEvent[] {
+  const closing =
+    request.type === AttendanceEventType.CLOCK_IN
+      ? AttendanceEventType.CLOCK_OUT
+      : AttendanceEventType.CLOCK_IN;
+  return [
+    { type: request.type, occurredAt: request.occurred_at },
+    ...(request.ends_at
+      ? [{ type: closing, occurredAt: request.ends_at }]
+      : []),
+  ].map((e) => ({ ...e, createdAt: new Date() }));
 }
 
 function toResponse(row: RequestRow): HrAttendanceRequestResponseDto {
@@ -190,7 +220,7 @@ export class HrAttendanceRequestService {
     const occurredAt = parseInstant(dto.occurredAt);
     const target = dto.eventId
       ? await this.ownWrongEntry(tenantId, me.id, dto.eventId)
-      : this.missingEntry(dto, occurredAt);
+      : await this.missingEntry(tenantId, me.id, dto, occurredAt);
     const row = await this.prisma.attendanceCorrectionRequest.create({
       data: {
         tenant_id: tenantId,
@@ -281,13 +311,31 @@ export class HrAttendanceRequestService {
     return { event_id: event.id, type: event.type, ends_at: null };
   }
 
-  private missingEntry(dto: CreateHrAttendanceRequestDto, occurredAt: Date) {
+  /** Refused right away when it cannot be booked as the history stands, instead of failing at approval. */
+  private async missingEntry(
+    tenantId: string,
+    employeeId: string,
+    dto: CreateHrAttendanceRequestDto,
+    occurredAt: Date,
+  ) {
     if (!dto.type) throw invalid('type or eventId is required');
-    return {
-      event_id: null,
-      type: dto.type,
-      ends_at: returnTime(dto.type, occurredAt, dto.endsAt),
-    };
+    const timezone = await loadAttendanceTimezone(
+      this.prisma,
+      tenantId,
+      employeeId,
+    );
+    const endsAt = closingTime(dto.type, occurredAt, dto.endsAt, timezone);
+    await this.checkedRun(
+      this.prisma,
+      tenantId,
+      employeeId,
+      missingEvents({
+        type: dto.type,
+        occurred_at: occurredAt,
+        ends_at: endsAt,
+      }),
+    );
+    return { event_id: null, type: dto.type, ends_at: endsAt };
   }
 
   private async requirePending(tenantId: string, id: string) {
@@ -344,7 +392,7 @@ export class HrAttendanceRequestService {
     };
   }
 
-  /** Books a forgotten punch (break: with its return) into the history; the whole run must stay valid. */
+  /** Books a forgotten punch (with its second one, if any) into the history; the whole run must stay valid. */
   private async addMissing(
     tenantId: string,
     request: {
@@ -357,17 +405,7 @@ export class HrAttendanceRequestService {
     },
     claim: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<void> {
-    const added: SequenceEvent[] = [
-      { type: request.type, occurredAt: request.occurred_at },
-      ...(request.ends_at
-        ? [
-            {
-              type: AttendanceEventType.CLOCK_IN,
-              occurredAt: request.ends_at,
-            },
-          ]
-        : []),
-    ].map((e) => ({ ...e, createdAt: new Date() }));
+    const added = missingEvents(request);
     let pausedTasks: PausedTaskWithSite[] = [];
     await runSerializableWithRetry(() =>
       this.prisma.$transaction(

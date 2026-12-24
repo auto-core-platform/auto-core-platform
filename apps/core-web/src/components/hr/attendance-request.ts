@@ -1,7 +1,7 @@
 import type { AttendanceRequest, CreateAttendanceRequestPayload } from '@/api/hr-attendance-requests'
 import { formatIsoDateOnly, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
-import { isOccurredAtInFuture, toOccurredAt } from './attendance-entry-form'
+import { isOccurredAtInFuture, todayInZone, toOccurredAt } from './attendance-entry-form'
 
 export type AttendanceRequestDraft = {
   day: string
@@ -13,8 +13,11 @@ export type AttendanceRequestDraft = {
   reason: string
 }
 
-export function needsReturnTime(draft: AttendanceRequestDraft): boolean {
-  return draft.eventId === '' && (draft.type === 'PAUSE' || draft.type === 'DOCTOR')
+/** A missing break needs its return; a Kommen missing on a past day needs its Gehen. */
+export function needsEndTime(draft: AttendanceRequestDraft, timezone: string): boolean {
+  if (draft.eventId !== '') return false
+  if (draft.type === 'CLOCK_IN') return draft.day < todayInZone(timezone)
+  return draft.type === 'PAUSE' || draft.type === 'DOCTOR'
 }
 
 export type AttendanceRequestBlock = 'time' | 'endTime' | 'endOrder' | 'future' | 'reason'
@@ -22,10 +25,10 @@ export type AttendanceRequestBlock = 'time' | 'endTime' | 'endOrder' | 'future' 
 /** Why the request cannot be sent yet; `null` when it can. */
 export function requestBlockReason(draft: AttendanceRequestDraft, timezone: string): AttendanceRequestBlock | null {
   if (!toOccurredAt(timezone, draft.day, draft.time)) return 'time'
-  const withReturn = needsReturnTime(draft)
-  if (withReturn && !toOccurredAt(timezone, draft.day, draft.endTime)) return 'endTime'
-  if (withReturn && draft.endTime <= draft.time) return 'endOrder'
-  if (isOccurredAtInFuture(timezone, draft.day, withReturn ? draft.endTime : draft.time)) return 'future'
+  const withEnd = needsEndTime(draft, timezone)
+  if (withEnd && !toOccurredAt(timezone, draft.day, draft.endTime)) return 'endTime'
+  if (withEnd && draft.endTime <= draft.time) return 'endOrder'
+  if (isOccurredAtInFuture(timezone, draft.day, withEnd ? draft.endTime : draft.time)) return 'future'
   return draft.reason.trim() ? null : 'reason'
 }
 
@@ -35,7 +38,7 @@ export function toRequestPayload(draft: AttendanceRequestDraft, timezone: string
       ? { eventId: draft.eventId }
       : { type: draft.type as CreateAttendanceRequestPayload['type'] }),
     occurredAt: toOccurredAt(timezone, draft.day, draft.time) ?? '',
-    ...(needsReturnTime(draft) ? { endsAt: toOccurredAt(timezone, draft.day, draft.endTime) ?? '' } : {}),
+    ...(needsEndTime(draft, timezone) ? { endsAt: toOccurredAt(timezone, draft.day, draft.endTime) ?? '' } : {}),
     reason: draft.reason.trim(),
   }
 }

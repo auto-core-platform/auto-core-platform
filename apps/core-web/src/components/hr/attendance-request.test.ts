@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { todayInZone } from './attendance-entry-form'
 import { requestBlockReason, toRequestPayload, type AttendanceRequestDraft } from './attendance-request'
 
 const ZONE = 'Europe/Vienna'
@@ -27,5 +28,12 @@ describe('attendance correction request draft', () => {
       occurredAt: '2026-12-04T11:00:00.000Z',
       reason: 'Pause vergessen',
     })
+  })
+
+  it('asks for the Gehen with a Kommen missing on a past day, not with one of today', () => {
+    const shift = { ...draft, type: 'CLOCK_IN', time: '00:00', endTime: '' }
+    expect(requestBlockReason(shift, ZONE)).toBe('endTime')
+    expect(toRequestPayload({ ...shift, time: '08:00', endTime: '17:00' }, ZONE).endsAt).toBe('2026-12-04T16:00:00.000Z')
+    expect(requestBlockReason({ ...shift, day: todayInZone(ZONE) }, ZONE)).toBeNull()
   })
 })
