@@ -148,8 +148,9 @@ export class VehiclePurchaseTaxService {
   }
 
   /**
-   * The stock vehicle takes the answer of its current purchase only: an earlier one, answered after the car was
-   * bought back, leaves the new stock cycle as it is. A standard-VAT vehicle stays one.
+   * The vehicle takes the answer of its current purchase only: an earlier one, answered after the car was bought
+   * back, leaves the new stock cycle as it is. A sold car takes it too, as a take-back after a credit note returns
+   * it to stock. A standard-VAT vehicle stays one.
    */
   private async applyToVehicle(
     tx: Prisma.TransactionClient,
@@ -173,7 +174,6 @@ export class VehiclePurchaseTaxService {
       where: {
         id: purchase.vehicle_id,
         tenant_id: tenantId,
-        stock_status: { not: null },
         OR: [{ tax_scheme: null }, { tax_scheme: VehicleTaxScheme.MARGIN }],
       },
       data: { tax_scheme: taxScheme },

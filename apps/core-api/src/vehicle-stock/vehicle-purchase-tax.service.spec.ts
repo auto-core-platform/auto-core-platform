@@ -46,6 +46,10 @@ describe('VehiclePurchaseTaxService.confirm', () => {
         data: { tax_scheme: VehicleTaxScheme.STANDARD },
       }),
     );
+    // A sold car takes it too: a take-back returns it to stock with this tax type.
+    expect(tx.vehicle.updateMany.mock.calls[0][0].where).not.toHaveProperty(
+      'stock_status',
+    );
   });
 
   it('WHEN the car was bought again since THEN only the old purchase is answered', async () => {

@@ -323,6 +323,44 @@ describe('Vehicle sale tax type from the purchase (e2e)', () => {
     }
   });
 
+  it('keeps the tax type answered while the car was sold, after it is taken back', async () => {
+    const { vehicleId, purchaseId } = await stock('TAKEBACK', {
+      tax_basis: 'DEALER_MARGIN',
+    });
+    const saleId = await draftSale(vehicleId);
+    const invoiceId = (await finalize(saleId).expect(201)).body.invoice
+      .id as string;
+    // Sold before the question existed.
+    await suite.prisma.vehiclePurchase.updateMany({
+      where: { id: purchaseId, tenant_id: suite.tenantId },
+      data: { tax_basis: null },
+    });
+
+    await post(`/api/vehicle-purchases/${purchaseId}/tax-basis`, {
+      tax_basis: 'VAT_SHOWN',
+    }).expect(201);
+    const { date } = await suite.prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId, tenant_id: suite.tenantId },
+      select: { date: true },
+    });
+    const creditId = (
+      await post(`/api/invoices/${invoiceId}/credit-notes`, {
+        date: date.toISOString().slice(0, 10),
+        reason: 'Rücktritt',
+        mode: 'FULL',
+      }).expect(201)
+    ).body.id as string;
+    await post(`/api/credit-notes/${creditId}/finalize`, {
+      expectedVersion: 1,
+      idempotencyKey: `aut-3579-${invoiceId}`,
+    }).expect(201);
+    await post(`/api/vehicle-sales/${saleId}/reverse`).expect(201);
+
+    const next = await finalize(await draftSale(vehicleId)).expect(201);
+    expect(next.body.invoice.tax_mode).toBe('STANDARD');
+    expect(Number(next.body.invoice.total_tax)).toBe(3000);
+  });
+
   it('leaves a bought-back car margin stock when its earlier purchase is answered', async () => {
     const first = await stock('BUYBACK', { tax_basis: 'DEALER_MARGIN' });
     await finalize(await draftSale(first.vehicleId)).expect(201);
