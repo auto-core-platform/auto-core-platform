@@ -51,7 +51,7 @@ OWNER, ADMIN, and SALES (the service advisor) can review and apply proposals. SA
 
 Workshop-order creation stores its server-resolved submission site in the simulation context. Apply requires that same site to remain the caller's active authorized site, preventing a site switch from changing the simulated destination.
 
-Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. The Approvals tab can approve several actions at once through the batch API. Proposals with warnings, `HUMAN_ONLY` proposals and those blocked for the user's site or role are left out; rejecting works one at a time.
+Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. The Approvals tab can approve several actions at once through the batch API. Left out are proposals with warnings, `HUMAN_ONLY` proposals, those of another site or closed to the user's role, and those whose order can no longer be edited; rejecting works one at a time.
 
 ```mermaid
 flowchart LR
