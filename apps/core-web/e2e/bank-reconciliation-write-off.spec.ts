@@ -71,6 +71,9 @@ async function mockApis(
     matchedCount: confirmed ? 1 : 0,
     ignoredCount: 0,
   }));
+  await route("/api/bank-reconciliation/transactions/match-overview", () => ({
+    data: [],
+  }));
   await route("/api/bank-reconciliation/imports/accounts", () => ({
     data: [],
   }));
