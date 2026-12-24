@@ -308,6 +308,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceRecordTransfer: 'invoice.recordTransfer',
   invoicePayoutCredit: 'invoice.payoutCredit',
   invoiceOffsetCredit: 'invoice.offsetCredit',
+  invoicePrintWriteOffReceipt: 'invoice.printWriteOffReceipt',
   invoiceReconcileSettlement: 'invoice.reconcileSettlement',
   invoiceCancelFiscalReceipt: 'invoice.cancelFiscalReceipt',
   purchaseInvoiceRecordPayment: 'purchaseInvoice.recordPayment',

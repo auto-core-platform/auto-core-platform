@@ -316,6 +316,8 @@
   "EXPORT_INVALID_RANGE": "Der Exportzeitraum enthält ein ungültiges Datum.",
   "API_KEY_EXPIRY_INVALID": "Das Ablaufdatum muss in der Zukunft liegen.",
   "API_KEY_EXPIRY_TOO_LONG": "Das Ablaufdatum liegt über der maximalen Laufzeit.",
+  "BANK_WRITE_OFF_LIMIT_EXCEEDED": "Rest liegt über der Ausbuchungsgrenze. Gutschrift erstellen oder Grenze in den Finanzeinstellungen ändern.",
+  "BANK_WRITE_OFF_NOT_POSSIBLE": "Ausbuchen nicht möglich: nur wenn die Überweisung ganz zugeordnet ist und ein Rest offen bleibt.",
   "BANK_BOOKING_DATE_IN_FUTURE": "Eine Buchung mit Datum in der Zukunft kann noch nicht zugeordnet werden.",
   "DATE_INVALID": "Dieses Datum gibt es im Kalender nicht.",
   "DATE_RANGE_REVERSED": "Das Enddatum liegt vor dem Startdatum.",

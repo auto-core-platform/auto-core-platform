@@ -40,8 +40,13 @@ export function useUpdateFinanceSettings(legalEntityId?: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationFn: async (
-            data: Omit<Partial<FinanceSettings>, 'estimate_overrun_threshold_pct'> & {
+            data: Omit<
+                Partial<FinanceSettings>,
+                'estimate_overrun_threshold_pct' | 'write_off_small_amount_limit' | 'write_off_skonto_percent_limit'
+            > & {
                 estimate_overrun_threshold_pct?: number | string
+                write_off_small_amount_limit?: number | string
+                write_off_skonto_percent_limit?: number | string
             },
         ) => {
             const response = await fetchWithAuth(financeSettingsUrl(legalEntityId), {

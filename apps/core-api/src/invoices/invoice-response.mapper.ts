@@ -11,6 +11,7 @@ import {
   type DecimalInput,
   type InvoiceBalanceCreditNote,
   type InvoiceBalancePayment,
+  type InvoiceBalanceWriteOff,
   type InvoicePaymentState,
 } from '../finance/receivables/invoice-balance.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
@@ -38,6 +39,7 @@ type InvoiceResponseWithPrivateFields = {
   total_gross?: DecimalInput;
   credit_notes?: readonly InvoiceBalanceCreditNote[];
   payments?: readonly InvoiceBalancePayment[];
+  write_offs?: readonly InvoiceBalanceWriteOff[];
   draft_number_seq?: unknown;
   date_day?: unknown;
   tax_mode?: InvoiceTaxMode | null;
@@ -65,6 +67,7 @@ type PrivateInvoiceResponseField =
   | 'snapshot'
   | 'credit_notes'
   | 'payments'
+  | 'write_offs'
   | 'draft_number_seq'
   | 'date_day'
   | 'legal_entity'
@@ -222,6 +225,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     snapshot: _snapshot,
     credit_notes: _creditNotes,
     payments: _payments,
+    write_offs: _writeOffs,
     draft_number_seq: _draftNumberSeq,
     date_day: _dateDay,
     legal_entity: _legalEntity,
@@ -264,6 +268,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
         total_gross: invoice.total_gross!,
         credit_notes: _creditNotes,
         payments: _payments,
+        write_offs: _writeOffs,
       })
     : undefined;
 

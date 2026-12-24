@@ -109,6 +109,8 @@
     "BANK_UNDO_NOT_LATEST": "Undo the most recently allocated payment of this invoice first.",
     "BANK_UNLINK_EXPORTED": "The linked transfer was already exported. Correct it on the invoice.",
     "BANK_VERSION_MISMATCH": "expectedVersion and transactionVersion differ. Send only expectedVersion.",
+    "BANK_WRITE_OFF_LIMIT_EXCEEDED": "The rest is above the limit for this write-off. Use a credit note or raise the limit in the finance settings.",
+    "BANK_WRITE_OFF_NOT_POSSIBLE": "The rest cannot be written off: it needs a transfer that is fully allocated and an issued invoice with VAT details.",
     "BAY_NAME_EXISTS": "A bay with this name already exists.",
     "BAY_NOT_FOUND": "Bay not found.",
     "BLOCKED_SELLER_INCOMPLETE": "Blocked seller incomplete.",

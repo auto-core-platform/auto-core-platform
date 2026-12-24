@@ -109,6 +109,8 @@
     "BANK_UNDO_NOT_LATEST": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",
     "BANK_UNLINK_EXPORTED": "Die verbundene Überweisung ist schon exportiert. Auf der Rechnung korrigieren.",
     "BANK_VERSION_MISMATCH": "expectedVersion und transactionVersion weichen ab. Nur expectedVersion senden.",
+    "BANK_WRITE_OFF_LIMIT_EXCEEDED": "Rest liegt über der Ausbuchungsgrenze. Gutschrift erstellen oder Grenze in den Finanzeinstellungen ändern.",
+    "BANK_WRITE_OFF_NOT_POSSIBLE": "Ausbuchen nicht möglich: nur wenn die Überweisung ganz zugeordnet ist und ein Rest offen bleibt.",
     "BAY_NAME_EXISTS": "Ein Arbeitsplatz mit diesem Namen existiert bereits.",
     "BAY_NOT_FOUND": "Arbeitsplatz nicht gefunden.",
     "BLOCKED_SELLER_INCOMPLETE": "Verkäuferdaten sind unvollständig (Sperre).",

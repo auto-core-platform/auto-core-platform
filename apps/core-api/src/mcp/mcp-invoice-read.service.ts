@@ -55,6 +55,7 @@ const LIST_SELECT = (tenantId: string) => ({
   customer: { select: CUSTOMER_SELECT },
   credit_notes: invoiceBalanceSelect(tenantId).credit_notes,
   payments: invoiceBalanceSelect(tenantId).payments,
+  write_offs: invoiceBalanceSelect(tenantId).write_offs,
 });
 
 function decodeCursorOrThrow(cursor: string): McpKeysetCursor {
@@ -170,6 +171,7 @@ export class McpInvoiceReadService {
         sales_order_id: true,
         customer: { select: CUSTOMER_SELECT },
         payments: invoiceBalanceSelect(tenantId).payments,
+        write_offs: invoiceBalanceSelect(tenantId).write_offs,
         items: {
           where: { tenant_id: tenantId },
           orderBy: [...INVOICE_ITEM_LINE_ORDER],

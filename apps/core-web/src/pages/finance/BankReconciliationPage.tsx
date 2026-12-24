@@ -298,6 +298,7 @@ export default function BankReconciliationPage() {
                     checks={review.checks}
                     availableAmount={review.availableAmount}
                     manual={review.manual}
+                    writeOff={review.writeOff}
                     canConfirm={review.canConfirm}
                     tiedCount={review.tiedCount}
                     onConfirm={() => void review.handleConfirm()}

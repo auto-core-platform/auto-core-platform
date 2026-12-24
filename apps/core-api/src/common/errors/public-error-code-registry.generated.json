@@ -423,6 +423,14 @@
       "public": true,
       "params": []
     },
+    "BANK_WRITE_OFF_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": []
+    },
+    "BANK_WRITE_OFF_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
     "BAY_NAME_EXISTS": {
       "public": true,
       "params": []

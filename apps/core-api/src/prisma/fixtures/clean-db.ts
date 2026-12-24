@@ -264,6 +264,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.externalIdMapping.deleteMany(),
   },
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
+  {
+    table: 'invoice_write_offs',
+    clean: (p) => p.invoiceWriteOff.deleteMany(),
+  },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
   {
     table: 'bank_legacy_filings',

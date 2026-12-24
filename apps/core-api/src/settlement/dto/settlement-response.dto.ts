@@ -72,6 +72,50 @@ export class SettlementPaymentSummaryDto {
   fiscalReceipts!: FiscalReceiptSummaryDto[];
 }
 
+class PaymentWriteOffDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: ['SKONTO', 'SMALL_AMOUNT'] })
+  reason!: string;
+
+  @ApiProperty()
+  amount!: string;
+
+  @ApiProperty()
+  net!: string;
+
+  @ApiProperty({ description: 'VAT correction contained in the amount.' })
+  tax!: string;
+
+  @ApiProperty({ description: 'Booking date of the payment (YYYY-MM-DD).' })
+  bookedOn!: string;
+
+  @ApiProperty()
+  createdAt!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  createdByName!: string | null;
+
+  @ApiProperty({ description: 'Taken back with the bank allocation.' })
+  reversed!: boolean;
+
+  @ApiProperty({ description: 'Company that issues the correction receipt.' })
+  issuerName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  issuerVatId!: string | null;
+
+  @ApiProperty({
+    description:
+      'Margin-scheme invoice: the customer receipt shows neither net nor VAT.',
+  })
+  marginScheme!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  marginSchemeLegalNote!: string | null;
+}
+
 class BankPaymentHistoryItemDto {
   @ApiProperty()
   id!: string;
@@ -126,6 +170,12 @@ class BankPaymentHistoryItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   reversalReason!: string | null;
+
+  @ApiPropertyOptional({
+    type: PaymentWriteOffDto,
+    description: 'Rest written off with this allocation (AUT-2915).',
+  })
+  writeOff?: PaymentWriteOffDto;
 
   @ApiPropertyOptional({
     type: String,

@@ -61,8 +61,17 @@ describe('resolveMarginCredit', () => {
   const original = createMarginSchemeSnapshotV2('AT');
   const invoice = { id: 'inv-1', vehicle_id: 'veh-1', vehicle_sale_id: 'vs-1' };
 
-  function db(prior: unknown[] = [], ledger: unknown[] = []) {
+  function db(
+    prior: unknown[] = [],
+    ledger: unknown[] = [],
+    writtenOff: { amount: Prisma.Decimal; tax: Prisma.Decimal } | null = null,
+  ) {
     return {
+      invoiceWriteOff: {
+        aggregate: jest
+          .fn<() => Promise<unknown>>()
+          .mockResolvedValue({ _sum: writtenOff ?? {} }),
+      },
       creditNote: {
         findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(prior),
       },
@@ -118,6 +127,13 @@ describe('resolveMarginCredit', () => {
     await expect(resolve(db(prior), 14700, true)).resolves.toMatchObject({
       margin_tax: '450.00',
     });
+  });
+
+  it('counts a standing write-off as tax already taken back (AUT-2915)', async () => {
+    const writtenOff = { amount: dec(300), tax: dec(50) };
+    await expect(
+      resolve(db([], [], writtenOff), 14700, true),
+    ).resolves.toMatchObject({ margin_tax: '450.00' });
   });
 
   it('rejects more than the rest of the invoice', async () => {
