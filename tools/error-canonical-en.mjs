@@ -1,5 +1,10 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  AGENT_PROPOSAL_ACTION_UNAVAILABLE: "This action cannot be run again.",
+  AGENT_PROPOSAL_CUSTOMER_CHANGED: "The customer data changed in the meantime.",
+  AGENT_PROPOSAL_DATA_CHANGED: "The data changed in the meantime.",
+  AGENT_PROPOSAL_EMAIL_TAKEN: "The email address or VAT ID is already taken.",
+  AGENT_PROPOSAL_VEHICLE_EXISTS: "The vehicle already exists.",
   WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING: "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
   WORKSHOP_STOCK_PREP_PART_COST_MISSING: "Purchase cost missing for used parts: {{lines}}.",
   WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",

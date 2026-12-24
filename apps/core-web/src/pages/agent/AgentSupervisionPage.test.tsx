@@ -65,6 +65,7 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+  useResubmitAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 

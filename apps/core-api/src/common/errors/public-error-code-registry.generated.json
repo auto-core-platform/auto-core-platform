@@ -52,7 +52,27 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ACTION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ALREADY_RESUBMITTED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_CUSTOMER_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_DATA_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EMAIL_TAKEN": {
       "public": true,
       "params": []
     },
@@ -65,6 +85,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXPIRED": {
       "public": true,
       "params": []
     },
@@ -85,6 +109,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_TARGET_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_VEHICLE_EXISTS": {
       "public": true,
       "params": []
     },

@@ -470,6 +470,7 @@ export const ENTITY_ACTION_IDS = {
   salesOrderSaveOwnChanges: 'salesOrder.saveOwnChanges',
   agentProposalApprove: 'agentProposal.approve',
   agentProposalReject: 'agentProposal.reject',
+  agentProposalResubmit: 'agentProposal.resubmit',
   agentProposalComplete: 'agentProposal.complete',
   dashboardAddCurrentList: 'dashboard.addCurrentList',
   dashboardWidgetRemove: 'dashboardWidget.remove',

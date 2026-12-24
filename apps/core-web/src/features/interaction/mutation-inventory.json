@@ -996,6 +996,13 @@
       "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
     },
     {
+      "operationId": "agentProposal.resubmit",
+      "owningHook": "useResubmitAgentProposal",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the expired proposal's payload and simulates it against the current target before it stores a new proposal; it refuses a changed target or a second successor."
+    },
+    {
       "operationId": "agentSupervision.markSeen",
       "owningHook": "useMarkTriageSeen",
       "sourceFile": "api/agent-supervision-triage.ts",

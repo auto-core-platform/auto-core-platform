@@ -21740,6 +21740,38 @@
         ]
       }
     },
+    "/api/agent-proposals/{id}/resubmit": {
+      "post": {
+        "description": "Checks the target as it is now and stores a new pending proposal that refers to the expired one (preview_json.resubmitted_from). The expired proposal stays expired.",
+        "operationId": "AgentProposalController_resubmitProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit an expired agent proposal again",
+        "tags": [
+          "Agent Proposals"
+        ]
+      }
+    },
     "/api/agent-proposals/{id}/reject": {
       "post": {
         "description": "Transitions proposal to REJECTED with reason and logs the rejection in agent action audit logs.",
@@ -69601,6 +69633,33 @@
           "model"
         ]
       },
+      "AgentProposalSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at"
+        ]
+      },
       "AgentProposalEffectiveSummaryDto": {
         "type": "object",
         "properties": {
@@ -69856,6 +69915,16 @@
               "EXPIRED",
               "EXECUTED",
               "FAILED"
+            ]
+          },
+          "resubmitted_as": {
+            "nullable": true,
+            "description": "Set on list and detail reads of an expired proposal that was submitted again: the new proposal. Such a proposal cannot be submitted a second time.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSuccessorDto"
+              }
             ]
           },
           "payload_json": {

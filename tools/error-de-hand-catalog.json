@@ -10,6 +10,11 @@
   "AGENT_PROPOSAL_MANUAL_ONLY": "Nur manuell ausführbar.",
   "AGENT_PROPOSAL_NOT_EXECUTABLE": "Keine automatische Ausführung möglich.",
   "AGENT_PROPOSAL_ORDER_CANCELLED": "Der Auftrag ist storniert.",
+  "AGENT_PROPOSAL_ACTION_UNAVAILABLE": "Diese Aktion kann nicht erneut ausgeführt werden.",
+  "AGENT_PROPOSAL_CUSTOMER_CHANGED": "Die Kundendaten wurden inzwischen geändert.",
+  "AGENT_PROPOSAL_DATA_CHANGED": "Die Daten wurden inzwischen geändert.",
+  "AGENT_PROPOSAL_EMAIL_TAKEN": "E-Mail-Adresse oder UID ist bereits vergeben.",
+  "AGENT_PROPOSAL_VEHICLE_EXISTS": "Das Fahrzeug existiert bereits.",
   "AGENT_PROPOSAL_ORDER_INVOICED": "Der Auftrag ist bereits abgerechnet.",
   "AGENT_PROPOSAL_ORDER_LOCKED": "Der Auftrag ist nicht mehr änderbar.",
   "AGENT_PROPOSAL_PAYLOAD_INVALID": "Die Angaben der Aktion sind ungültig oder unvollständig.",
@@ -1436,5 +1441,7 @@
   "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
   "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
   "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben.",
+  "AGENT_PROPOSAL_ALREADY_RESUBMITTED": "Dieser Vorschlag wurde bereits erneut vorgelegt.",
+  "AGENT_PROPOSAL_NOT_EXPIRED": "Dieser Vorschlag ist noch nicht abgelaufen.",
   "WORKSHOP_ORDER_AT_OTHER_SITE": "Dieser Auftrag gehört zum Standort {{siteName}}."
 }
