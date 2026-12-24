@@ -360,6 +360,17 @@ describe('InvoicePdfRenderer with Typst', () => {
     expect(runs.filter((run) => run.text.trim() && run.y < 0)).toEqual([]);
   });
 
+  it('still prints a credit note whose invoice line holds an uncovered character', async () => {
+    const items = [{ ...legacy().items[0], description: 'Tausch A → B' }];
+
+    const text = await textOf({ ...creditNote(), items });
+
+    expect(text).toContain('Tausch A \uFFFD B');
+    await expect(
+      renderer.render(TENANT, localized('de', { items }), {}),
+    ).rejects.toMatchObject({ status: 422 });
+  });
+
   it('paints the letterhead of a branded invoice with its transparent logo', async () => {
     const { pages } = await read(branded(), { logoPng });
 

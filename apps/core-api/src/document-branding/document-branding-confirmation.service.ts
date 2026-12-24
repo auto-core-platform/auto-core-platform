@@ -63,6 +63,13 @@ export class DocumentBrandingConfirmationService {
 
         const currentUser = await this.profiles.requireActiveUser(tenantId);
         const draftTheme = loadDraftTheme(profile);
+        // A confirmed letterhead is printed on every later document; a reset drops the draft.
+        if (!reset && draftTheme) {
+          assertPdfRenderableText([
+            draftTheme.headerText,
+            draftTheme.footerText,
+          ]);
+        }
         await requireReadyLogo(
           tx.documentBrandAsset,
           tenantId,
@@ -112,11 +119,9 @@ export class DocumentBrandingConfirmationService {
 }
 
 function loadDraftTheme(profile: DocumentBrandProfile): DraftTheme | null {
-  if (!profile.draft_theme) return null;
-  const theme = validateDocumentBrandTheme(profile.draft_theme);
-  // A confirmed letterhead is printed on every later document.
-  assertPdfRenderableText([theme.headerText, theme.footerText]);
-  return theme;
+  return profile.draft_theme
+    ? validateDocumentBrandTheme(profile.draft_theme)
+    : null;
 }
 
 function confirmedLogoAssetId(reset: boolean, draftTheme: DraftTheme | null) {

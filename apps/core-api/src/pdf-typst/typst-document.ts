@@ -16,6 +16,7 @@ export type TypstDocument = {
   snapshot: TypstSnapshot;
   logoPng?: Buffer;
   images?: Record<string, Buffer>;
+  substituteUnsupported?: boolean;
 };
 
 type BrandingSource = {

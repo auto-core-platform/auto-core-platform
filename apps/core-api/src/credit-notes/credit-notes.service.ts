@@ -63,6 +63,7 @@ import {
 } from './credit-note-quantity.js';
 import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
 import { customerLabel } from '../search/providers/search-format.js';
+import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
@@ -139,6 +140,8 @@ function requireCreditNoteReason(reason: string | null | undefined): string {
       message: 'A credit note requires a reason.',
     });
   }
+  // Printed on the document and frozen with it: refused while it can still be changed (422).
+  assertPdfRenderableText(trimmed);
   return trimmed;
 }
 
@@ -660,6 +663,8 @@ export class CreditNotesService {
           priorCreditTaxBuckets,
         });
 
+        // The row read inside the transaction is what gets frozen.
+        requireCreditNoteReason(creditNote.reason);
         const committedAt = new Date();
         const snapshot = buildCreditNoteSnapshot({
           originalSnapshot,

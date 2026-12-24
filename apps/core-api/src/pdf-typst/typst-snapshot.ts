@@ -155,7 +155,15 @@ export type TypstSnapshotInput = {
   logoPng?: Buffer;
   /** Pictures referenced by `image` and `signature` blocks, keyed by file name. */
   images?: Record<string, Buffer>;
+  /**
+   * Prints a visible substitute for characters no font covers instead of refusing them. Only for
+   * documents whose text is already frozen and that nobody can correct any more.
+   */
+  substituteUnsupported?: boolean;
 };
+
+/** U+FFFD, the replacement character: covered by the bundled fonts. */
+const REPLACEMENT = '\uFFFD';
 
 function invalid(detail: string): never {
   throw new TypstRenderError('INVALID_SNAPSHOT', detail);
@@ -172,38 +180,54 @@ const SUBSTITUTES: [RegExp, string][] = [
 ];
 
 /** Line breaks become `\n`, tabs a space; other control characters and unknown glyphs are rejected. */
-function normalizeText(value: string, ranges: [number, number][]): string {
+function normalizeText(
+  value: string,
+  ranges: [number, number][],
+  substitute: boolean,
+): string {
   const normalized = SUBSTITUTES.reduce(
     (current, [pattern, replacement]) => current.replace(pattern, replacement),
     value,
   ).normalize('NFC');
+  let result = '';
   for (const character of normalized) {
     const codePoint = character.codePointAt(0) ?? 0;
+    const invisible = character !== '\n' && /[\p{Cc}\p{Cf}]/u.test(character);
     const covered =
       character === '\n' ||
-      (!/[\p{Cc}\p{Cf}]/u.test(character) &&
+      (!invisible &&
         ranges.some(([from, to]) => codePoint >= from && codePoint <= to));
-    if (!covered) {
+    if (covered) {
+      result += character;
+    } else if (!substitute) {
       throw new TypstRenderError(
         'INVALID_SNAPSHOT',
         'unsupported character',
         character,
       );
+    } else if (!invisible && !/\p{Variation_Selector}/u.test(character)) {
+      result += REPLACEMENT;
     }
   }
-  return normalized;
+  return result;
 }
 
-function normalizeStrings(value: unknown, ranges: [number, number][]): unknown {
-  if (typeof value === 'string') return normalizeText(value, ranges);
+function normalizeStrings(
+  value: unknown,
+  ranges: [number, number][],
+  substitute = false,
+): unknown {
+  if (typeof value === 'string') {
+    return normalizeText(value, ranges, substitute);
+  }
   if (Array.isArray(value)) {
-    return value.map((entry) => normalizeStrings(entry, ranges));
+    return value.map((entry) => normalizeStrings(entry, ranges, substitute));
   }
   if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value).map(([key, entry]) => [
         key,
-        normalizeStrings(entry, ranges),
+        normalizeStrings(entry, ranges, substitute),
       ]),
     );
   }
@@ -336,6 +360,7 @@ export function validateTypstSnapshot(
   const snapshot = normalizeStrings(
     { ...parsed.data, branding: { ...parsed.data.branding, tokens } },
     glyphRanges,
+    input.substituteUnsupported,
   ) as TypstSnapshot;
   if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) {
     invalid('snapshot too large');
