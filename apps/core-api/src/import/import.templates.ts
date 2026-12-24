@@ -17,11 +17,27 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
     { key: 'address_zip', label_de: 'PLZ', required: false },
     { key: 'address_city', label_de: 'Ort', required: false },
     { key: 'address_country', label_de: 'Land', required: false },
+    { key: 'salutation', label_de: 'Anrede', required: false },
+    { key: 'title', label_de: 'Titel', required: false },
+    { key: 'title_suffix', label_de: 'Titel nachgestellt', required: false },
+    { key: 'letter_salutation', label_de: 'Briefanrede', required: false },
+    { key: 'block_level', label_de: 'Sperrstufe', required: false },
+    { key: 'block_reason', label_de: 'Sperrgrund', required: false },
+    {
+      key: 'payment_terms_days',
+      label_de: 'Zahlungsziel Tage',
+      required: false,
+    },
+    {
+      key: 'payment_terms_text',
+      label_de: 'Zahlungsbedingung',
+      required: false,
+    },
   ],
   csv_header:
-    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land',
+    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung',
   example_row:
-    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich',
+    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;',
 };
 
 export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {

@@ -2556,7 +2556,7 @@
       "templateAllowedValues": "Allowed values:",
       "allowedValues": {
         "LEGACY_OPEN_ITEM": "Amounts: 1.234,56, 1234,56 or 1234.56 (not 1.234). Type: INVOICE, CREDIT_MEMO, PAYMENT, REFUND, REMINDER_FEE or German words. Currency: EUR. Hold: true/false, blank = no.",
-        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT.",
+        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT. Salutation: MR, MS, NEUTRAL, COMPANY. Block level: NONE, INVOICING, ALL.",
         "VEHICLE": "Mileage: e.g. 45.000. First registration: DD.MM.YYYY or MM/YYYY.",
         "SUPPLIER_PRICE_LIST": "Amounts: 12,50 or 1.234,56. Unit: pcs, l, m, kg, set.",
         "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",

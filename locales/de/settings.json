@@ -2556,7 +2556,7 @@
       "templateAllowedValues": "Erlaubte Werte:",
       "allowedValues": {
         "LEGACY_OPEN_ITEM": "Beträge: 1.234,56, 1234,56 oder 1234.56 (nicht 1.234). Belegart: Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr. Währung: EUR. Sperre: Ja/Nein, leer = Nein.",
-        "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT.",
+        "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT. Anrede: MR, MS, NEUTRAL, COMPANY. Sperrstufe: NONE, INVOICING, ALL.",
         "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
         "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",
         "LABOR_OPERATION": "AW und Stundensatz: z. B. 8 oder 120,00.",

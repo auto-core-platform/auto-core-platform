@@ -81,6 +81,8 @@ Apply stages follow ADR-0031: master data → parties/notices → labor/parts �
 
 For 1.1 actual source-evidence business dates use the approved source legal entity timezone (AT Europe/Vienna; DE Europe/Berlin), never the host clock. Actual performed/document/storage/activity dates cannot postdate that calendar date of extracted_at or cutover_date, whichever is earlier. Future due/planned dates are expressly exempt. The mapping is approved configuration, not user-supplied authorization. Open-item snapshots additionally declare their actual as-of date as specified by AUT-650; a future rehearsal cutover is not evidence of future accounting balances.
 
+Every dry run of every import type names, as a row warning, each filled column that the import does not read (today: vehicles `engine_code` and `inventory_role`, labor operations `is_active`).
+
 ## Defined file dictionaries
 
 Table order is the exact header order. Optional text/date/reference values default to null unless otherwise stated. Defaults for updates follow scalar rule 3.
@@ -102,13 +104,13 @@ Table order is the exact header order. Optional text/date/reference values defau
 | address_city | O text | Address. |
 | address_country | O country | No guessed default in the wire format; target creation may use its documented AT default when blank. |
 | salutation | O enum | MR, MS, NEUTRAL, COMPANY; AUT-624/639. |
-| title | O text | Academic/personal title. |
-| title_suffix | O text | Post-name title. |
-| letter_salutation | O text | Explicit greeting override; no embedded newline. |
-| block_level | O enum | NONE, INVOICING, ALL; creation default NONE. |
-| block_reason | O text | Required when supplied block_level is INVOICING or ALL. |
-| payment_terms_days | O integer | 0–3650; no guessed payment term when blank. |
-| payment_terms_text | O text | Agreed payment wording. |
+| title | O text | Academic/personal title; up to 60, one line. |
+| title_suffix | O text | Post-name title; up to 60, one line. |
+| letter_salutation | O text | Explicit greeting override; up to 200, no embedded newline. |
+| block_level | O enum | NONE, INVOICING, ALL; creation default NONE. An import sets or raises a block and never lowers or removes one (row warning). With `fill_empty_only`, a stored block stays. |
+| block_reason | O text | Required when supplied block_level is INVOICING or ALL; up to 500. Without such a level it is not imported (row warning). |
+| payment_terms_days | O integer | 0–365 (the bound of the customer record); no guessed payment term when blank. |
+| payment_terms_text | O text | Agreed payment wording; up to 1,000. |
 | bill_to_external_id | O id | CUSTOMER reference; no self, cycles or chains longer than one edge (AUT-638). |
 | labor_price_group_code | O code | Resolve unique labor_price_groups.code of the tenant at apply time. Unknown code: row warning, customer imported without group. Import `labor_price_groups.csv` first. |
 | last_activity_date | O date | Latest qualifying business activity, not extraction timestamp; must not be after cutover_date. |

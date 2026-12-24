@@ -395,6 +395,9 @@ export const CANONICAL_EN_MESSAGES = {
     'The import was interrupted. Restart it to continue.',
   IMPORT_ARTICLE_NOT_FOUND:
     'The item was not found. Check the item number or allow new items to be created.',
+  IMPORT_COLUMN_NOT_IMPORTED: 'Not imported: {{columns}}',
+  IMPORT_CUSTOMER_BLOCK_KEPT:
+    'The existing customer block is kept. An import never lowers it.',
   IMPORT_CONSENT_COLUMN_IGNORED:
     'Consent and marketing columns are not imported.',
   IMPORT_CORE_PART_PENDING_TAX_REVIEW:

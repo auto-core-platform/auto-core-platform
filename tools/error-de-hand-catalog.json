@@ -436,6 +436,8 @@
   "IMPORT_APPLY_INTERRUPTED": "Der Import wurde unterbrochen. Bitte starten Sie ihn erneut, um fortzufahren.",
   "IMPORT_APPLY_IN_PROGRESS": "Der Import läuft bereits. Bitte warten Sie, bis er abgeschlossen ist.",
   "IMPORT_ARTICLE_NOT_FOUND": "Der Artikel wurde nicht gefunden. Bitte prüfen Sie die Artikelnummer oder erlauben Sie die Neuanlage.",
+  "IMPORT_COLUMN_NOT_IMPORTED": "Nicht importiert: {{columns}}",
+  "IMPORT_CUSTOMER_BLOCK_KEPT": "Die bestehende Kundensperre bleibt. Ein Import senkt sie nie.",
   "IMPORT_CONSENT_COLUMN_IGNORED": "Einwilligungs- und Werbespalten werden nicht importiert.",
   "IMPORT_CORE_PART_PENDING_TAX_REVIEW": "Pfand- und Altteilbeträge werden nur als Merkmal gespeichert. Die steuerliche Behandlung folgt nach Prüfung.",
   "IMPORT_CUSTOMER_ANONYMIZED": "Der Kunde ist anonymisiert und wurde übersprungen.",

@@ -268,7 +268,7 @@ async function installImportMocks(
       action: string
       entity_id: string | null
       errors: Array<{ code: string; field?: string; message: string }>
-      warnings: Array<{ code: string; message: string; params?: Record<string, string> }>
+      warnings: Array<{ code: string; message: string; field?: string; params?: Record<string, string> }>
       normalized?: Record<string, unknown> | null
     }>
     onApply?: () => void
@@ -652,6 +652,57 @@ test.describe('Data import settings wizard', () => {
     })
     await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
     expect(getApplyCount()).toBe(1)
+  })
+
+  test('AUT-4313: the dry run names unimported columns, a kept block and a missing block reason (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {
+      job: createMockImportJob({ totals: { rows: 2, create: 0, update: 1, skip: 0, error: 1 } }),
+      rows: [
+        {
+          row_no: 1,
+          external_id: '100',
+          action: 'UPDATE',
+          entity_id: 'customer-1',
+          errors: [],
+          warnings: [
+            { code: 'IMPORT_CUSTOMER_BLOCK_KEPT', field: 'block_level', message: 'Block kept' },
+            { code: 'IMPORT_COLUMN_NOT_IMPORTED', params: { columns: 'Fax' }, message: 'Not imported' },
+          ],
+        },
+        {
+          row_no: 2,
+          external_id: '101',
+          action: 'ERROR',
+          entity_id: null,
+          errors: [{ code: 'IMPORT_VALUE_REQUIRED', field: 'block_reason', message: 'block_reason is required' }],
+          warnings: [],
+        },
+      ],
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;Nachname;Fax\n100;Demo;1\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+    const kept = page.getByText(deErrors.codes.IMPORT_CUSTOMER_BLOCK_KEPT)
+    await expect(kept).toContainText(deEnums.importField.customer.block_level)
+    await expect(kept).toContainText(deErrors.codes.IMPORT_COLUMN_NOT_IMPORTED.replace('{{columns}}', 'Fax'))
+    const missingReason = page.getByText(deEnums.importField.customer.block_reason)
+    await expect(missingReason).toContainText(deErrors.codes.IMPORT_VALUE_REQUIRED)
+    await missingReason.evaluate((cell) => cell.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('import-dry-run-customer-issues-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('AUT-3476: a shared email shows both names and merges only on "Derselbe Kunde" (375px)', async ({ page }, testInfo) => {
@@ -2217,6 +2268,22 @@ test.describe('AUT-3483: columns the import leaves out', () => {
 
     expect(flowErrors.consoleErrors).toEqual([])
     expect(failedImportCalls).toEqual([])
+  })
+
+  test('AUT-4313: maps the block and salutation headings of the customer template by itself', async ({ page }, testInfo) => {
+    const { getUploadBody } = await openMapping(page, 'Kdnr;Zuname;Anrede;Sperrstufe;Sperrgrund\n100;Demo;MS;ALL;Offen\n')
+
+    await expect(trigger(page, 'Anrede')).toHaveText('Anrede')
+    await expect(trigger(page, 'Sperrstufe')).toHaveText('Sperrstufe')
+    await expect(trigger(page, 'Sperrgrund')).toHaveText('Sperrgrund')
+    await expect(page.getByText(/nicht übernommen/)).toHaveCount(0)
+    await attachAt(page, testInfo, 'data-import-customer-block-mapping-de-375', trigger(page, 'Sperrgrund'))
+
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    const uploaded = getUploadBody()?.toString('utf8')
+    expect(uploaded).toContain('"block_level":"Sperrstufe"')
+    expect(uploaded).toContain('"block_reason":"Sperrgrund"')
   })
 
   test('shows no notice when every filled column is imported', async ({ page }, testInfo) => {

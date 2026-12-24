@@ -267,7 +267,15 @@
       "address_street": "Street",
       "address_zip": "Postal code",
       "address_city": "City",
-      "address_country": "Country"
+      "address_country": "Country",
+      "salutation": "Salutation",
+      "title": "Title",
+      "title_suffix": "Title suffix",
+      "letter_salutation": "Letter greeting",
+      "block_level": "Block level",
+      "block_reason": "Block reason",
+      "payment_terms_days": "Payment term (days)",
+      "payment_terms_text": "Payment terms"
     },
     "vehicle": {
       "external_id": "Vehicle number",
