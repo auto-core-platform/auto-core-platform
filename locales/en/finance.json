@@ -1366,6 +1366,10 @@
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
     "combinedBadge": "Best combination",
+    "namedDifference": {
+      "over": "Named invoices: {{sum}} · {{difference}} above payment",
+      "under": "Named invoices: {{sum}} · {{difference}} below payment"
+    },
     "selection": {
       "summary": "Selected {{selected}} of {{total}}",
       "remaining": "Remaining {{amount}}",
