@@ -5554,6 +5554,22 @@ export interface paths {
         patch: operations["VehiclePurchaseController_updateDraft"];
         trace?: never;
     };
+    "/api/vehicle-purchases/{id}/tax-basis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_confirmTaxBasis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchases/{id}/receive": {
         parameters: {
             query?: never;
@@ -5648,6 +5664,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["VehicleSaleController_updateDraft"];
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/margin-waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleSaleController_setMarginWaiver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/vehicle-sales/{id}/finalize": {
@@ -20199,6 +20231,14 @@ export interface components {
             fuel_type?: string;
             power_kw?: number;
             purchase_price: number;
+            /**
+             * @description AUT-3579: how the car was bought; required to receive it from a business.
+             * @enum {string|null}
+             */
+            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
+            seller_invoice_number?: string | null;
+            /** @enum {string} */
+            inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: string;
         };
         PatchVehiclePurchaseDto: {
@@ -20221,6 +20261,14 @@ export interface components {
             fuel_type?: string | null;
             power_kw?: number | null;
             purchase_price?: number;
+            /**
+             * @description AUT-3579: how the car was bought; required to receive it from a business.
+             * @enum {string|null}
+             */
+            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
+            seller_invoice_number?: string | null;
+            /** @enum {string} */
+            inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
             site_id?: string;
@@ -20228,6 +20276,11 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+        };
+        ConfirmVehiclePurchaseTaxDto: {
+            /** @enum {string} */
+            tax_basis: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE";
+            seller_invoice_number?: string;
         };
         ReceiveVehiclePurchaseDto: {
             /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
@@ -20290,6 +20343,9 @@ export interface components {
             /** @description Voluntary Garantie duration in months. Null removes the Garantie block (DRAFT only). */
             garantie_months?: number | null;
             garantie_terms?: string | null;
+        };
+        SetVehicleSaleMarginWaiverDto: {
+            waived: boolean;
         };
         ConfirmedTradeInDto: {
             /** @description VIN of the confirmed trade-in vehicle. */
@@ -20510,6 +20566,10 @@ export interface components {
             gross_margin_total: string;
             sale_price_total: string;
         };
+        VehicleStockMarginTaxSchemeTotalsDto: {
+            MARGIN: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+            STANDARD: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+        };
         VehicleStockMarginReportTotalsDto: {
             count: number;
             gross_margin_known_count: number;
@@ -20526,6 +20586,7 @@ export interface components {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
             by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
+            by_tax_scheme: components["schemas"]["VehicleStockMarginTaxSchemeTotalsDto"];
         };
         VehicleStockMarginReportResponseDto: {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
@@ -38353,6 +38414,29 @@ export interface operations {
             };
         };
     };
+    VehiclePurchaseController_confirmTaxBasis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmVehiclePurchaseTaxDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehiclePurchaseController_receive: {
         parameters: {
             query?: never;
@@ -38493,6 +38577,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PatchVehicleSaleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_setMarginWaiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehicleSaleMarginWaiverDto"];
             };
         };
         responses: {

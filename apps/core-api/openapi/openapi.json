@@ -18115,6 +18115,39 @@
         ]
       }
     },
+    "/api/vehicle-purchases/{id}/tax-basis": {
+      "post": {
+        "operationId": "VehiclePurchaseController_confirmTaxBasis",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmVehiclePurchaseTaxDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
     "/api/vehicle-purchases/{id}/receive": {
       "post": {
         "operationId": "VehiclePurchaseController_receive",
@@ -18305,6 +18338,39 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PatchVehicleSaleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/margin-waiver": {
+      "put": {
+        "operationId": "VehicleSaleController_setMarginWaiver",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehicleSaleMarginWaiverDto"
               }
             }
           }
@@ -65255,6 +65321,31 @@
           "purchase_price": {
             "type": "number"
           },
+          "tax_basis": {
+            "type": "string",
+            "enum": [
+              "PRIVATE_SELLER",
+              "VAT_SHOWN",
+              "DEALER_MARGIN",
+              "EXEMPT_NO_VAT",
+              "EU_TAX_FREE"
+            ],
+            "nullable": true,
+            "description": "AUT-3579: how the car was bought; required to receive it from a business."
+          },
+          "seller_invoice_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "USED",
+              "NEW",
+              "DEMO"
+            ]
+          },
           "location_id": {
             "type": "string"
           }
@@ -65335,6 +65426,31 @@
           "purchase_price": {
             "type": "number"
           },
+          "tax_basis": {
+            "type": "string",
+            "enum": [
+              "PRIVATE_SELLER",
+              "VAT_SHOWN",
+              "DEALER_MARGIN",
+              "EXEMPT_NO_VAT",
+              "EU_TAX_FREE"
+            ],
+            "nullable": true,
+            "description": "AUT-3579: how the car was bought; required to receive it from a business."
+          },
+          "seller_invoice_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "USED",
+              "NEW",
+              "DEMO"
+            ]
+          },
           "location_id": {
             "type": "object"
           },
@@ -65351,6 +65467,28 @@
             "description": "Expected site ID for optimistic concurrency checks"
           }
         }
+      },
+      "ConfirmVehiclePurchaseTaxDto": {
+        "type": "object",
+        "properties": {
+          "tax_basis": {
+            "type": "string",
+            "enum": [
+              "PRIVATE_SELLER",
+              "VAT_SHOWN",
+              "DEALER_MARGIN",
+              "EXEMPT_NO_VAT",
+              "EU_TAX_FREE"
+            ]
+          },
+          "seller_invoice_number": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "tax_basis"
+        ]
       },
       "ReceiveVehiclePurchaseDto": {
         "type": "object",
@@ -65527,6 +65665,17 @@
             "maxLength": 2000
           }
         }
+      },
+      "SetVehicleSaleMarginWaiverDto": {
+        "type": "object",
+        "properties": {
+          "waived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "waived"
+        ]
       },
       "ConfirmedTradeInDto": {
         "type": "object",
@@ -66407,6 +66556,21 @@
           "sale_price_total"
         ]
       },
+      "VehicleStockMarginTaxSchemeTotalsDto": {
+        "type": "object",
+        "properties": {
+          "MARGIN": {
+            "$ref": "#/components/schemas/VehicleStockMarginRoleTotalsDto"
+          },
+          "STANDARD": {
+            "$ref": "#/components/schemas/VehicleStockMarginRoleTotalsDto"
+          }
+        },
+        "required": [
+          "MARGIN",
+          "STANDARD"
+        ]
+      },
       "VehicleStockMarginReportTotalsDto": {
         "type": "object",
         "properties": {
@@ -66459,6 +66623,9 @@
             "items": {
               "$ref": "#/components/schemas/VehicleStockMarginSellerTotalsDto"
             }
+          },
+          "by_tax_scheme": {
+            "$ref": "#/components/schemas/VehicleStockMarginTaxSchemeTotalsDto"
           }
         },
         "required": [
@@ -66474,7 +66641,8 @@
           "cost_basis_average",
           "days_to_sell_average",
           "by_inventory_role",
-          "by_seller"
+          "by_seller",
+          "by_tax_scheme"
         ]
       },
       "VehicleStockMarginReportResponseDto": {

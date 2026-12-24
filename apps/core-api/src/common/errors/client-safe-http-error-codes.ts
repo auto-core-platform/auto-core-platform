@@ -184,6 +184,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Pickerl dialog shows these at the date / month field.
   'INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE',
   'INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION',
+  'VEHICLE_PURCHASE_TAX_BASIS_MISSING',
+  'VEHICLE_PURCHASE_TAX_BASIS_MISMATCH',
+  'VEHICLE_PURCHASE_SELLER_INVOICE_MISSING',
+  'VEHICLE_PURCHASE_TAX_ALREADY_SET',
+  'VEHICLE_SALE_TAX_BASIS_UNCONFIRMED',
+  'VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED',
+  'VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE',
   'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
@@ -626,7 +633,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
-  // New and demo vehicles cannot be sold yet (margin scheme only): the sale page explains it.
+  // Only dealer stock can be sold: the sale page explains it.
   'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
   // AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it.
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
@@ -1203,6 +1210,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_THRESHOLDS_INVALID',
   'TYRE_TREAD_INVALID',
   'VEHICLE_LISTING_ID_CONFLICT',
+  'VEHICLE_LISTING_MARGIN_NOT_APPLICABLE',
   'VEHICLE_LISTING_PHOTO_INVALID',
   'VEHICLE_LISTING_PLATFORM_INVALID',
   'VEHICLE_LISTING_REVISION_CONFLICT',
@@ -1721,6 +1729,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'openOrders',
   ],
   // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
+  VEHICLE_SALE_TAX_BASIS_UNCONFIRMED: ['purchaseId'],
   VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
   // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [

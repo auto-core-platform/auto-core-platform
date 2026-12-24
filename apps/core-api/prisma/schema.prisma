@@ -3470,6 +3470,14 @@ enum VehicleTaxScheme {
   STANDARD
 }
 
+enum VehiclePurchaseTaxBasis {
+  PRIVATE_SELLER
+  VAT_SHOWN
+  DEALER_MARGIN
+  EXEMPT_NO_VAT
+  EU_TAX_FREE
+}
+
 enum VehiclePurchaseSellerType {
   VENDOR
   CUSTOMER
@@ -3556,6 +3564,12 @@ model VehiclePurchase {
   fuel_type                   String?                        @map("fuel_type")
   power_kw                    Int?                           @map("power_kw")
   purchase_price              Decimal                        @db.Decimal(12, 2)
+  /// AUT-3579: answer to "how was this bought" (decides the tax scheme); null = not answered.
+  tax_basis                   VehiclePurchaseTaxBasis?
+  /// AUT-3579: the seller's invoice for this purchase.
+  seller_invoice_number       String?
+  /// AUT-3579: used, new or demo car; new and demo cars are always sold with standard VAT.
+  inventory_role              VehicleInventoryRole           @default(USED)
   location_id                 String?
   received_at                 DateTime?
   // Vehicle.customer_id that the stock intake cleared; the cancellation gives it back (AUT-3576).
@@ -3597,6 +3611,10 @@ model VehicleSale {
   /// AUT-3568 Einkaufspreis for the margin VAT, apart from the cost basis; null before `vehicle-margin-v2`.
   purchase_price_snapshot              Decimal?              @db.Decimal(12, 2)
   margin_vat_snapshot                  Decimal?              @db.Decimal(12, 2)
+  /// AUT-3579: the seller waived the margin scheme for this sale; the whole price is taxed.
+  margin_waived                        Boolean               @default(false)
+  /// AUT-3579: deductible input VAT of the purchase; `cost_basis_snapshot` is net of it.
+  input_vat_snapshot                   Decimal?              @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
   inventory_role_snapshot              VehicleInventoryRole?
   contract_concluded_at                DateTime?             @db.Date

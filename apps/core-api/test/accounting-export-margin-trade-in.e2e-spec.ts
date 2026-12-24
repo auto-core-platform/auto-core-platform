@@ -115,6 +115,7 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
       model: 'Golf',
       year: 2018,
       purchase_price: 10000,
+      tax_basis: 'DEALER_MARGIN',
     }).expect(201);
     const received = await post(
       `/vehicle-purchases/${purchase.body.id}/receive`,

@@ -525,6 +525,12 @@
       "serverConfirmedReason": "Receiving books the vehicle into stock and writes the vehicle ledger; a financial and stock effect the client cannot predict."
     },
     {
+      "operationId": "vehicle-stock.purchase.tax-basis",
+      "owningHook": "useConfirmVehiclePurchaseTax",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tax case decides how the car is invoiced and cannot change once stored; the server validates and audits it."
+    },
+    {
       "operationId": "vehicle-stock.purchase.delete",
       "owningHook": "useDeleteVehiclePurchase",
       "classification": "server-confirmed",
@@ -541,6 +547,12 @@
       "owningHook": "useUpdateVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
+    },
+    {
+      "operationId": "vehicle-stock.sale.margin-waiver",
+      "owningHook": "useSetVehicleSaleMarginWaiver",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Waiving the margin scheme changes the VAT of the sale; the server recalculates every figure and audits it."
     },
     {
       "operationId": "vehicle-stock.sale.finalize",
