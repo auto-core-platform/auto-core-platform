@@ -72,7 +72,7 @@ Dry run is supported on these state-changing endpoints:
 | `POST` | `/api/vehicles` | Vehicle creation preview |
 | `POST` | `/api/workshop/orders` | Workshop order creation preview (numbering sequence rolled back) |
 | `POST` | `/api/workshop/orders/:id/cancel` | Preview of cancelling a scheduled or checked-in order |
-| `POST` | `/public/v1/appointments` | Partner API: appointment request preview; the route handles dry run itself (`@DryRunSelfHandled()`) |
+| `POST` | `/api/public/v1/appointments` | Partner API: appointment request preview; the route handles dry run itself (`@DryRunSelfHandled()`) |
 | `PATCH` | `/api/workshop/orders/:orderId/tasks/:taskId/line-items` | Workshop task line items replacement (requires `expectedLineItemsVersion`) |
 
 ## Explicitly Refused Endpoints (`DRY_RUN_NOT_SUPPORTED`)

@@ -32,7 +32,10 @@ AUT-802 T1 defined append-only tyre evidence on workshop orders and reception ch
 - Resolve tenant/site through authenticated context and validate every parent/media reference within that scope. Derive the document's site from its parent and require it to match the active site; recheck site activity when creating.
 - Capture `country` from the site's `LegalEntity`, never from a request default. The current shared fiscal schema permits only `AT`/`DE`; this feature does not expand it. The capture payload supports other countries (tested with `ES`): valid facts retain state/reason `UNSUPPORTED_COUNTRY` and **null status and thresholds**, without an Austrian fallback. This path becomes reachable through the API when legal entities support those countries.
 - `Vehicle` has no authoritative permissible gross-weight field. Never infer this class from kerb mass or a vehicle name. Explicit `weightClass` is `UP_TO_3500_KG` or `OVER_3500_KG`, with provenance `CAPTURE`; omission uses `UP_TO_3500_KG` with provenance `DEFAULT`.
-- Optional wheel photos reference only existing **images** of the same tenant/site and parent. Check-in measurement: `WorkshopMedia` with purpose `CHECK_IN` of that check-in. Order measurement: check-in photos of the order or photos uploaded with `POST /api/workshop-orders/:id/tyre-measurements/media`, also without a check-in. Tyre hotel `CHECK_IN`: photos uploaded with `POST /api/tyre-storage/tyre-measurements/media`. Reject signatures, videos, unattached media and mismatched parents.
+- Optional wheel photos reference only existing **images** of the same tenant/site. Everything else, such as signatures, videos or photos of another parent, is rejected:
+  - Check-in measurement: photos of that check-in (`WorkshopMedia`, purpose `CHECK_IN`).
+  - Order measurement: photos uploaded with `POST /api/workshop-orders/:id/tyre-measurements/media` (also without a check-in), and check-in photos that a tyre measurement of the order already uses.
+  - Tyre hotel `CHECK_IN`: photos uploaded with `POST /api/tyre-storage/tyre-measurements/media` that no wheel reading uses yet. Only `OWNER`/`ADMIN`/`SALES` can upload them.
 
 ## API Contract Changes
 
@@ -140,7 +143,7 @@ These are UI acceptance checks, not a claim that the backend fixtures below exer
 - Shared report tests cover server snapshot status/reasons/thresholds, amber recommendation wording, lowest/worst tread highlighting, DOT age versus legacy minimum age, unsupported evaluation and blank missing fields.
 - Form tests cover all wheel positions and optional spare, numeric range/invalid values, three tread points, metadata and weight class, copy-only brand/model/size, pending/error save handling and no offline measurement persistence.
 - Order/check-in integration checks cover the registry action and Cmd+K role parity, condition-step placement with three steps unchanged, existing offline photo queuing, and blocking measurement save until referenced photos upload.
-- Hotel integration checks cover latest report rendering, opt-in capture on all three supported events, unchanged actions without readings, required vehicle, `TECH` gating (no storage fee, no disposal), and photos only on check-in.
+- Hotel integration checks cover latest report rendering, opt-in capture on all three supported events, unchanged actions without readings, required vehicle, `TECH` gating (no storage fee, no disposal), and photo controls only in the guided check-in, not in the plain event dialog.
 
 ## Verification
 
