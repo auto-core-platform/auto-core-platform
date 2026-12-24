@@ -1,14 +1,19 @@
 import {
+  InvoiceTaxMode,
   PaymentMethod,
   type BankTransaction,
   type FiscalReceipt,
+  type InvoiceWriteOff,
+  type LegalEntity,
   type FiscalReceiptState,
   type Invoice,
   type Payment,
   type PaymentStatus,
   type User,
 } from '@prisma/client';
+import { resolveInvoiceMarginSchemeLegalNote } from '../invoices/invoice-margin-scheme-legal-note.helpers.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import type { BankDisplayUser } from '../bank-reconciliation/bank-user-display-name.js';
 
 export type FiscalReceiptSummaryDto = {
   id: string;
@@ -163,6 +168,22 @@ type PaymentHistoryRow = Pick<
     BankTransaction,
     'booking_date' | 'bank_ref' | 'status'
   > | null;
+  write_off?:
+    | (Pick<
+        InvoiceWriteOff,
+        | 'id'
+        | 'reason'
+        | 'amount'
+        | 'net'
+        | 'tax'
+        | 'booked_on'
+        | 'reversed_on'
+        | 'createdAt'
+      > & {
+        created_by_user: BankDisplayUser | null;
+        legal_entity: Pick<LegalEntity, 'name' | 'vat_id'>;
+      })
+    | null;
 };
 
 const CREDIT_METHODS: PaymentMethod[] = [
@@ -203,8 +224,37 @@ function historyReference(row: PaymentHistoryRow): string | null {
   );
 }
 
+type WriteOffInvoiceFacts = {
+  tax_mode: InvoiceTaxMode | null;
+  snapshot: unknown;
+};
+
+/** AUT-2915: who wrote off which rest, why and with which VAT correction. */
+function mapWriteOff(
+  writeOff: NonNullable<PaymentHistoryRow['write_off']>,
+  invoice: WriteOffInvoiceFacts,
+) {
+  return {
+    // A margin-scheme receipt must not disclose net or VAT to the customer.
+    marginScheme: invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME,
+    marginSchemeLegalNote: resolveInvoiceMarginSchemeLegalNote(invoice) ?? null,
+    id: writeOff.id,
+    reason: writeOff.reason,
+    amount: writeOff.amount.toFixed(2),
+    net: writeOff.net.toFixed(2),
+    tax: writeOff.tax.toFixed(2),
+    bookedOn: writeOff.booked_on.toISOString().slice(0, 10),
+    createdAt: writeOff.createdAt.toISOString(),
+    createdByName: userDisplayName(writeOff.created_by_user),
+    reversed: writeOff.reversed_on !== null,
+    issuerName: writeOff.legal_entity.name,
+    issuerVatId: writeOff.legal_entity.vat_id,
+  };
+}
+
 export function mapPaymentHistoryItem(
   row: PaymentHistoryRow,
+  invoice: WriteOffInvoiceFacts,
   reversedByName?: string,
 ) {
   const manual = isManualEntry(row);
@@ -223,5 +273,6 @@ export function mapPaymentHistoryItem(
     reversalReason:
       manual || row.bank_transaction_id === null ? row.reversal_reason : null,
     ...(reversedByName ? { reversedByName } : {}),
+    ...(row.write_off ? { writeOff: mapWriteOff(row.write_off, invoice) } : {}),
   };
 }

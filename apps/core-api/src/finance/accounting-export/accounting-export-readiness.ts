@@ -6,6 +6,7 @@ import {
 import { manifestKey } from './accounting-export-changes.js';
 import type { ExportedDocument } from './accounting-export-exported-documents.js';
 import type {
+  AccountingExportBlockedLine,
   AccountingExportBlocker,
   AccountingExportBlockerCode,
   AccountingExportCandidate,
@@ -46,6 +47,8 @@ export type AccountingExportStatusFilter =
 export type AccountingExportReadinessBlocker = {
   code: AccountingExportBlockerCode;
   message: string;
+  /** Lines without a frozen account, when that is (one of) the causes. */
+  lines?: AccountingExportBlockedLine[];
 };
 
 export type AccountingExportReadinessDocument = {
@@ -94,6 +97,7 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE: '/finance/credit-notes/:id',
   STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
   PURCHASE_INVOICE: '/purchase-bills/:id',
+  WRITE_OFF: '/sales/invoices/:id',
 };
 
 export function accountingExportDocumentHref(
@@ -143,6 +147,7 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE: 'credit note',
   STOCK_ADJUSTMENT: 'stock adjustment',
   PURCHASE_INVOICE: 'purchase invoice',
+  WRITE_OFF: 'write-off',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.
@@ -251,7 +256,12 @@ function toReadinessDocument(
     grossTotal: candidate.grossTotal ?? null,
     status: blockers.length > 0 ? 'BLOCKED' : 'EXPORTABLE',
     blockers,
-    href: hrefFor(candidate.kind, candidate.id, candidate.inventoryItemId),
+    // A write-off has no page of its own: the link opens its invoice.
+    href: hrefFor(
+      candidate.kind,
+      candidate.invoiceId ?? candidate.id,
+      candidate.inventoryItemId,
+    ),
     ...exportState(candidate, exported),
   };
 }
@@ -279,13 +289,18 @@ function matchesExportStatus(
 function uniqueBlockersByCode(
   blockers: AccountingExportBlocker[],
 ): AccountingExportReadinessBlocker[] {
-  const firstByCode = new Map<AccountingExportBlockerCode, string>();
-  for (const blocker of blockers) {
-    if (!firstByCode.has(blocker.code)) {
-      firstByCode.set(blocker.code, blocker.message);
-    }
+  const byCode = new Map<
+    AccountingExportBlockerCode,
+    AccountingExportReadinessBlocker
+  >();
+  for (const { code, message, line } of blockers) {
+    const entry = byCode.get(code) ?? { code, message };
+    byCode.set(
+      code,
+      line ? { ...entry, lines: [...(entry.lines ?? []), line] } : entry,
+    );
   }
-  return [...firstByCode].map(([code, message]) => ({ code, message }));
+  return [...byCode.values()];
 }
 
 function matchesFilters(

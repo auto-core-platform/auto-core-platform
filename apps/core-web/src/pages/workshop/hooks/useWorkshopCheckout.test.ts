@@ -33,6 +33,9 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/api/sales')
 vi.mock('@/api/invoices')
+vi.mock('@/api/workshop-billing-preview', () => ({
+  useWorkshopBillingPreview: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}))
 // AUT-4047: needs a QueryClient and the member's permissions; its helpers and the E2E spec cover it.
 vi.mock('./useOrderCostBearerView', () => ({ useOrderCostBearerView: () => null }))
 vi.mock('sonner', () => ({

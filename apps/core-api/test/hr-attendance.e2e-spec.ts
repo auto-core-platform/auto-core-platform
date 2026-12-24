@@ -6,10 +6,15 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createTestTenant,
+  resolveTestMainSiteId,
   runWithTenantContext,
   seedTestEmployee,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
+import {
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from '../src/workshop/workshop-planner.time.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 function utcDateOnly(daysFromToday: number): string {
@@ -21,6 +26,7 @@ function utcDateOnly(daysFromToday: number): string {
 describe('HR Attendance Clock & Management (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
+  let authService: AuthService;
   let tenantId: string;
   let fixtureTenant: Awaited<ReturnType<typeof createTestTenant>>;
   let crossTenant: Awaited<ReturnType<typeof createTestTenant>>;
@@ -36,7 +42,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     app = await createE2eApp();
 
     basePrisma = app.get<PrismaService>(PrismaService);
-    const authService = app.get<AuthService>(AuthService);
+    authService = app.get<AuthService>(AuthService);
 
     fixtureTenant = await createTestTenant(basePrisma, 'hr-attend');
     tenantId = fixtureTenant.tenantId;
@@ -319,6 +325,145 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         leaveConflict: false,
       });
     });
+
+    it('TECH receives 403 on GET /api/hr/attendance/calendar (AUT-3015)', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance/calendar?from=${utcDateOnly(-30)}&to=${utcDateOnly(-1)}`,
+        )
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(403);
+    });
+
+    it('OWNER gets absences, holidays and night minutes of the own tenant only (AUT-3015)', async () => {
+      // A Monday and Tuesday at least 60 days back: the clocks never change on these days.
+      const back = new Date(`${utcDateOnly(-60)}T00:00:00Z`).getUTCDay();
+      const monday = -60 - ((back + 6) % 7);
+      const holidayDay = utcDateOnly(monday);
+      const sickDay = utcDateOnly(monday + 1);
+      const viennaAt = (day: string, hour: number) => {
+        const { year, month, day: date } = parseLocalDate(day);
+        return zonedWallClockToUtc('Europe/Vienna', year, month, date, hour, 0);
+      };
+      const employeeId = await runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Calendar Employee',
+          role: 'MECHANIC',
+        });
+        const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+        await basePrisma.workshopHoliday.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            name: 'Mariä Empfängnis',
+            observed_on: new Date(`${holidayDay}T00:00:00Z`),
+          },
+        });
+        await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            start_on: new Date(`${sickDay}T00:00:00Z`),
+            end_on: new Date(`${sickDay}T00:00:00Z`),
+            leave_type: 'SICK',
+            minutes_charged: 462,
+            note: 'Diagnose',
+          },
+        });
+        await basePrisma.attendanceEvent.createMany({
+          data: [
+            { type: 'CLOCK_IN' as const, at: viennaAt(holidayDay, 22) },
+            { type: 'CLOCK_OUT' as const, at: viennaAt(sickDay, 7) },
+          ].map(({ type, at }) => ({
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            type,
+            source: 'MANAGER' as const,
+            occurred_at: at,
+          })),
+        });
+        return employee.id;
+      });
+      const get = (path: string) =>
+        request(app.getHttpServer())
+          .get(`/api/hr/attendance/${path}?from=${holidayDay}&to=${sickDay}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+      const calendar = (await get('calendar')).body as Array<{
+        employeeId: string;
+        day: string;
+        absences: unknown[];
+        holidayName: string | null;
+      }>;
+      const own = calendar.filter((row) => row.employeeId === employeeId);
+      expect(own).toMatchObject([
+        { day: holidayDay, holidayName: 'Mariä Empfängnis', absences: [] },
+        { day: sickDay, absences: [{ type: 'SICK', minutes: 462 }] },
+      ]);
+      expect(JSON.stringify(calendar)).not.toContain('Diagnose');
+      expect(calendar.map((row) => row.employeeId)).not.toContain(
+        crossTenantEmployeeId,
+      );
+
+      const totals = (await get('day-totals')).body as Array<{
+        employeeId: string;
+      }>;
+      expect(totals.filter((row) => row.employeeId === employeeId)).toEqual([
+        expect.objectContaining({ day: holidayDay, nightMinutes: 120 }),
+        expect.objectContaining({ day: sickDay, nightMinutes: 360 }),
+      ]);
+    });
+
+    it.each(['TIME_OFF_IN_LIEU', 'SICK'] as const)(
+      'work on a %s day is a conflict and clocking in stays allowed',
+      async (leaveType) => {
+        const day = utcDateOnly(-30);
+        const employeeId = await runWithTenantContext(tenantId, async () => {
+          const employee = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name: `Absent ${leaveType}`,
+            role: 'MECHANIC',
+          });
+          await basePrisma.leaveRequest.create({
+            data: {
+              tenant_id: tenantId,
+              employee_id: employee.id,
+              start_on: new Date(`${day}T00:00:00Z`),
+              end_on: new Date(`${day}T00:00:00Z`),
+              leave_type: leaveType,
+              minutes_charged: 480,
+            },
+          });
+          return employee.id;
+        });
+        const punch = (type: string, time: string) =>
+          request(app.getHttpServer())
+            .post('/api/hr/attendance')
+            .set('Authorization', `Bearer ${ownerAuthToken}`)
+            .send({
+              employeeId,
+              type,
+              occurredAt: `${day}T${time}:00Z`,
+              note: 'Nachtrag',
+            })
+            .expect(201);
+        await punch('CLOCK_IN', '07:00');
+        await punch('CLOCK_OUT', '15:00');
+
+        const res = await request(app.getHttpServer())
+          .get(`/api/hr/attendance/summary?employeeId=${employeeId}&day=${day}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+        expect(res.body).toMatchObject({
+          workMinutes: 480,
+          leaveDayPart: 'FULL',
+          leaveConflict: true,
+        });
+      },
+    );
 
     it('OWNER can read the current clock state for an active employee', async () => {
       const res = await request(app.getHttpServer())
@@ -1030,6 +1175,52 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       }
     });
 
+    it('AUT-3006 adds a break in one step: day totals 8:30 h work and 0:30 h break, all or nothing, tenant scoped', async () => {
+      const day = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      // UTC hours inside one Vienna day: 06:00-15:00 UTC is a 9 h shift.
+      const at = (time: string) => `${day}T${time}:00.000Z`;
+      await post(ownerAuthToken, '/api/hr/attendance/shift', {
+        employeeId,
+        clockInAt: at('06:00'),
+        clockOutAt: at('15:00'),
+        note: 'Schicht',
+      }).expect(201);
+      const pause = {
+        employeeId,
+        startAt: at('10:00'),
+        endAt: at('10:30'),
+        note: 'Mittag vergessen',
+      };
+      const totals = () =>
+        request(app.getHttpServer())
+          .get(`/api/hr/attendance/summary?employeeId=${employeeId}&day=${day}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+      await post(techAuthToken, '/api/hr/attendance/break', pause).expect(403);
+      await post(ownerAuthToken, '/api/hr/attendance/break', {
+        ...pause,
+        employeeId: '99999999-9999-4999-8999-999999999999',
+      }).expect(404);
+      await post(ownerAuthToken, '/api/hr/attendance/break', {
+        ...pause,
+        startAt: at('14:30'),
+        endAt: at('15:30'),
+      }).expect(409);
+      expect((await totals()).body).toMatchObject({
+        workMinutes: 540,
+        pauseMinutes: 0,
+      });
+
+      await post(ownerAuthToken, '/api/hr/attendance/break', pause).expect(201);
+      expect((await totals()).body).toMatchObject({
+        workMinutes: 510,
+        pauseMinutes: 30,
+      });
+    });
+
     it('AUT-2399 adds a whole shift into a gap before later entries, rejects an overlap with the blocking entry and cancels the shift with its partner', async () => {
       const at = (hour: number) => {
         const d = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
@@ -1210,6 +1401,125 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .expect((res) => {
           expect(res.body.code).toBe('ATTENDANCE_EVENT_NOT_FOUND');
         });
+    });
+  });
+
+  describe('My Attendance (/api/hr/me/attendance/events, AUT-3021)', () => {
+    // Far enough back that no other test of this file writes into the range.
+    const day = utcDateOnly(-200);
+    const range = `from=${day}&to=${day}`;
+    let salesToken: string;
+    let salesEmployeeId: string;
+
+    const get = (token: string, url: string) =>
+      request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${token}`);
+
+    async function seedShift(tenant: string, employeeId: string, out: string) {
+      await runWithTenantContext(tenant, async () => {
+        await basePrisma.attendanceEvent.createMany({
+          data: [
+            { type: 'CLOCK_IN' as const, at: '08:00' },
+            { type: 'CLOCK_OUT' as const, at: out },
+          ].map(({ type, at }) => ({
+            tenant_id: tenant,
+            employee_id: employeeId,
+            type,
+            source: 'SELF' as const,
+            occurred_at: new Date(`${day}T${at}:00Z`),
+          })),
+        });
+      });
+    }
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const uid = `e2e-sales-hr-${Date.now()}`;
+        const user = await basePrisma.user.create({
+          data: { firebaseUid: uid, email: `${uid}@test.local` },
+        });
+        await seedTestTenantMember(basePrisma, {
+          tenantId,
+          userId: user.id,
+          role: 'SALES',
+        });
+        salesToken = authService.createTestToken({
+          sub: uid,
+          email: user.email,
+          tenantId,
+          role: 'SALES',
+        });
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Sales Advisor',
+          role: 'SERVICE_ADVISOR',
+          userId: user.id,
+        });
+        salesEmployeeId = employee.id;
+      });
+      await seedShift(tenantId, techEmployeeId, '16:00');
+      await seedShift(tenantId, salesEmployeeId, '12:00');
+      await seedShift(crossTenant.tenantId, crossTenantEmployeeId, '18:00');
+    });
+
+    it.each([
+      ['TECH', () => techAuthToken, () => techEmployeeId, 480],
+      ['SALES', () => salesToken, () => salesEmployeeId, 240],
+    ])(
+      '%s gets only their own past day and totals',
+      async (_role, token, employeeId, minutes) => {
+        const events = await get(token(), `/api/hr/me/attendance/events?${range}`);
+        expect(events.status).toBe(200);
+        expect(
+          events.body.map((e: { employeeId: string }) => e.employeeId),
+        ).toEqual([employeeId(), employeeId()]);
+
+        const totals = await get(
+          token(),
+          `/api/hr/me/attendance/day-totals?${range}`,
+        ).expect(200);
+        expect(totals.body).toEqual([
+          expect.objectContaining({
+            employeeId: employeeId(),
+            day,
+            workMinutes: minutes,
+          }),
+        ]);
+      },
+    );
+
+    it('a foreign employeeId in the query never widens the result', async () => {
+      for (const path of ['attendance', 'attendance/day-totals']) {
+        const res = await get(
+          techAuthToken,
+          `/api/hr/me/${path}?${range}&employeeId=${salesEmployeeId}`,
+        );
+        expect(JSON.stringify(res.body)).not.toContain(salesEmployeeId);
+      }
+    });
+
+    it('SALES receives 403 on the times of other people', async () => {
+      await get(salesToken, `/api/hr/attendance?${range}`).expect(403);
+      await get(salesToken, `/api/hr/attendance/day-totals?${range}`).expect(403);
+      await get(
+        salesToken,
+        `/api/hr/attendance/summary?employeeId=${techEmployeeId}&day=${day}`,
+      ).expect(403);
+      await get(
+        salesToken,
+        `/api/hr/attendance/${techEmployeeId}/clock`,
+      ).expect(403);
+    });
+
+    it('returns an empty list for a range without events and 403 without an employee record', async () => {
+      const empty = utcDateOnly(-300);
+      const res = await get(
+        techAuthToken,
+        `/api/hr/me/attendance/day-totals?from=${empty}&to=${empty}`,
+      ).expect(200);
+      expect(res.body).toEqual([]);
+      await get(unlinkedTechToken, `/api/hr/me/attendance/events?${range}`).expect(403);
     });
   });
 });

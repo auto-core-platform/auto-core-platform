@@ -81,6 +81,7 @@ describe('CustomerContactCard', () => {
     tyreSummary.hidden = false
     signedIn.role = 'ADMIN'
     mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
+    vi.mocked(customersApi.useUpdateCustomerPaymentTerms).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
   })
 
   afterEach(() => {

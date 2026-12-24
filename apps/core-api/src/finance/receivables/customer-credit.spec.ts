@@ -11,16 +11,19 @@ function prismaWith(opts: {
     _sum: { total_gross: Prisma.Decimal };
   }[];
   invoices?: { id: string; total_gross: Prisma.Decimal }[];
+  writtenOff?: { invoice_id: string; _sum: { amount: Prisma.Decimal } }[];
 }) {
   const mocks = {
     paymentGroupBy: jest.fn().mockResolvedValue(opts.paid ?? []),
     creditGroupBy: jest.fn().mockResolvedValue(opts.credited ?? []),
     invoiceFindMany: jest.fn().mockResolvedValue(opts.invoices ?? []),
+    writeOffGroupBy: jest.fn().mockResolvedValue(opts.writtenOff ?? []),
   };
   const prisma = {
     payment: { groupBy: mocks.paymentGroupBy },
     creditNote: { groupBy: mocks.creditGroupBy },
     invoice: { findMany: mocks.invoiceFindMany },
+    invoiceWriteOff: { groupBy: mocks.writeOffGroupBy },
   } as unknown as PrismaService;
   return { prisma, ...mocks };
 }
@@ -42,6 +45,20 @@ describe('sumCustomerCredit', () => {
     });
     await expect(sumCustomerCredit(prisma, 't1', 'c1', ['s1'])).resolves.toBe(
       '161.40',
+    );
+  });
+
+  it('counts a written-off rest as settled, but never as money to refund (AUT-2915)', async () => {
+    const { prisma } = prismaWith({
+      paid: [{ invoice_id: 'a', _sum: { amount: dec('97.00') } }],
+      credited: [
+        { original_invoice_id: 'a', _sum: { total_gross: dec('10.00') } },
+      ],
+      writtenOff: [{ invoice_id: 'a', _sum: { amount: dec('3.00') } }],
+      invoices: [{ id: 'a', total_gross: dec('100.00') }],
+    });
+    await expect(sumCustomerCredit(prisma, 't1', 'c1', ['s1'])).resolves.toBe(
+      '10.00',
     );
   });
 

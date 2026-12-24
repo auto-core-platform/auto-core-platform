@@ -141,12 +141,12 @@ export class AttendanceDaySummaryDto {
     enum: ['FULL', 'MORNING', 'AFTERNOON'],
     nullable: true,
     description:
-      'Booked vacation on this day (AUT-2685); only set by the day summary of a manager',
+      'Booked absence of any type on this day; only set by the day summary of a manager',
   })
   leaveDayPart?: 'FULL' | 'MORNING' | 'AFTERNOON' | null;
 
   @ApiPropertyOptional({
-    description: 'Vacation and worked time on the same day (AUT-2685)',
+    description: 'Absence of any type and worked time on the same day',
   })
   leaveConflict?: boolean;
 }

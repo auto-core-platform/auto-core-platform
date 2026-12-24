@@ -68,7 +68,8 @@ export class InvoiceListService {
           },
           {
             findMany: (where, orderBy, take) => {
-              const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
+              const { credit_notes, payments, write_offs } =
+                invoiceBalanceSelect(tenantId);
               return tx.invoice.findMany({
                 where,
                 include: {
@@ -80,6 +81,7 @@ export class InvoiceListService {
                   workshop_order: { select: { order_number: true } },
                   credit_notes,
                   payments,
+                  write_offs,
                 },
                 orderBy,
                 take,

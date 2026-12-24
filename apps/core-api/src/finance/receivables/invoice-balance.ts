@@ -14,8 +14,16 @@ export type InvoiceBalancePayment = {
   amount: DecimalInput;
 };
 
+/** AUT-2915: a rest written off (Skonto/Kleinbetrag) together with a payment; reversed ones do not count. */
+export type InvoiceBalanceWriteOff = {
+  payment_id?: string;
+  reversed_on?: Date | null;
+  amount: DecimalInput;
+};
+
 export type InvoiceBalanceInput = {
   total_gross: DecimalInput;
+  write_offs?: readonly InvoiceBalanceWriteOff[];
   credit_notes?: readonly InvoiceBalanceCreditNote[];
   payments?: readonly InvoiceBalancePayment[];
 };
@@ -24,6 +32,7 @@ export type InvoiceBalance = {
   gross: Prisma.Decimal;
   credited: Prisma.Decimal;
   paid: Prisma.Decimal;
+  writtenOff: Prisma.Decimal;
   pending: Prisma.Decimal;
   outstanding: Prisma.Decimal;
   signedBalance: Prisma.Decimal;
@@ -34,6 +43,7 @@ export type InvoiceBalanceSqlRow = {
   gross: DecimalInput;
   credited: DecimalInput;
   paid: DecimalInput;
+  written_off?: DecimalInput;
   pending: DecimalInput;
   outstanding: DecimalInput;
   signed_balance: DecimalInput;
@@ -57,6 +67,23 @@ function toMoneyDecimal(value: DecimalInput): Prisma.Decimal {
     return new Prisma.Decimal(value.toFixed(2)).toDecimalPlaces(2);
   }
   return new Prisma.Decimal(value).toDecimalPlaces(2);
+}
+
+/** Standing write-offs; rows loaded without the relation have none, every reader of real invoices selects it. */
+function sumWriteOffs(
+  invoice: InvoiceBalanceInput,
+  excludePaymentId: string | undefined,
+): Prisma.Decimal {
+  return (invoice.write_offs ?? [])
+    .filter(
+      (writeOff) =>
+        !writeOff.reversed_on &&
+        !(excludePaymentId && writeOff.payment_id === excludePaymentId),
+    )
+    .reduce(
+      (sum, writeOff) => sum.plus(toMoneyDecimal(writeOff.amount)),
+      new Prisma.Decimal(0),
+    );
 }
 
 export function computeInvoiceBalance(
@@ -88,13 +115,20 @@ export function computeInvoiceBalance(
   paid = paid.toDecimalPlaces(2);
   pending = pending.toDecimalPlaces(2);
 
-  const signedBalance = gross.minus(credited).minus(paid).toDecimalPlaces(2);
+  const writtenOff = sumWriteOffs(invoice, options?.excludePaymentId);
+
+  const signedBalance = gross
+    .minus(credited)
+    .minus(paid)
+    .minus(writtenOff)
+    .toDecimalPlaces(2);
   const outstanding = Prisma.Decimal.max(0, signedBalance).toDecimalPlaces(2);
 
   return {
     gross,
     credited,
     paid,
+    writtenOff,
     pending,
     outstanding,
     signedBalance,
@@ -135,6 +169,10 @@ export function invoiceBalanceSelect(tenantId: string) {
         amount: true,
       },
     },
+    write_offs: {
+      where: { tenant_id: tenantId, reversed_on: null },
+      select: { payment_id: true, amount: true, reversed_on: true },
+    },
   } satisfies Prisma.InvoiceSelect;
 }
 
@@ -149,12 +187,13 @@ export function invoiceBalanceSql(tenantId: string): Prisma.Sql {
       ROUND(i.total_gross, 2) AS gross,
       ROUND(COALESCE(cn.credited, 0), 2) AS credited,
       ROUND(COALESCE(p.paid, 0), 2) AS paid,
+      ROUND(COALESCE(w.written_off, 0), 2) AS written_off,
       ROUND(COALESCE(p.pending, 0), 2) AS pending,
       GREATEST(
         0::numeric,
-        ROUND(i.total_gross - COALESCE(cn.credited, 0) - COALESCE(p.paid, 0), 2)
+        ROUND(i.total_gross - COALESCE(cn.credited, 0) - COALESCE(p.paid, 0) - COALESCE(w.written_off, 0), 2)
       ) AS outstanding,
-      ROUND(i.total_gross - COALESCE(cn.credited, 0) - COALESCE(p.paid, 0), 2) AS signed_balance
+      ROUND(i.total_gross - COALESCE(cn.credited, 0) - COALESCE(p.paid, 0) - COALESCE(w.written_off, 0), 2) AS signed_balance
     FROM invoices i
     LEFT JOIN (
       SELECT
@@ -184,6 +223,13 @@ export function invoiceBalanceSql(tenantId: string): Prisma.Sql {
       WHERE tenant_id = ${tenantId}
       GROUP BY invoice_id
     ) p ON p.invoice_id = i.id
+    LEFT JOIN (
+      SELECT invoice_id, SUM(amount) AS written_off
+      FROM invoice_write_offs
+      WHERE tenant_id = ${tenantId}
+        AND reversed_on IS NULL
+      GROUP BY invoice_id
+    ) w ON w.invoice_id = i.id
     WHERE i.tenant_id = ${tenantId}
   `;
 }
@@ -195,17 +241,22 @@ export function mapInvoiceBalanceSqlRow(
     gross: toMoneyDecimal(row.gross),
     credited: toMoneyDecimal(row.credited),
     paid: toMoneyDecimal(row.paid),
+    writtenOff: toMoneyDecimal(row.written_off ?? 0),
     pending: toMoneyDecimal(row.pending),
     outstanding: toMoneyDecimal(row.outstanding),
     signedBalance: toMoneyDecimal(row.signed_balance),
   };
 }
 
-/** Customer credit (overpayment) of one invoice: what is left after paying more than gross minus credit notes. */
+/**
+ * Customer credit (overpayment) of one invoice: what is left after paying more than gross minus credit notes.
+ * Never more than the money received: a written-off rest (AUT-2915) is not refundable.
+ */
 export function computeInvoiceCredit(balance: InvoiceBalance): Prisma.Decimal {
-  return Prisma.Decimal.max(0, balance.signedBalance.negated()).toDecimalPlaces(
-    2,
-  );
+  return Prisma.Decimal.max(
+    0,
+    Prisma.Decimal.min(balance.paid, balance.signedBalance.negated()),
+  ).toDecimalPlaces(2);
 }
 
 export const INVOICE_PAYMENT_STATES = [

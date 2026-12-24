@@ -2,6 +2,7 @@ import { escapeLike } from '../common/utils/like-escape.util.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { loadWriteOffLimitFormatter } from '../finance/write-off/write-off-limits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { parseSearchAmount } from './bank-transaction-search.js';
 import type { BankCandidatesDto } from './bank-matching.dto.js';
@@ -109,6 +110,10 @@ export class BankCandidatesService {
       transfer.tenant_id,
       hits.map(({ customer_id }) => customer_id),
     );
+    const writeOffLimits = await loadWriteOffLimitFormatter(
+      this.prisma,
+      transfer.tenant_id,
+    );
     return {
       data: hits.map((invoice) => {
         const balance = outstanding(invoice);
@@ -119,6 +124,7 @@ export class BankCandidatesService {
           ...invoiceDays(invoice.date, invoice.due_date),
           outstandingAmount: balance.toFixed(2),
           suggestedAmount: Prisma.Decimal.min(available, balance).toFixed(2),
+          writeOffLimits: writeOffLimits(invoice.total_gross),
         };
       }),
     };

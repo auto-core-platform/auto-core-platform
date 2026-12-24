@@ -125,6 +125,10 @@ export function loadBankInvoices(
         orderBy: { id: 'asc' },
         select: { id: true, status: true, amount: true },
       },
+      write_offs: {
+        where: { ...ownership, reversed_on: null },
+        select: { payment_id: true, amount: true, reversed_on: true },
+      },
     },
   });
 }
@@ -135,6 +139,7 @@ function toBalanceInput(invoice: BankInvoice) {
   return {
     total_gross: invoice.total_gross,
     payments: invoice.payments,
+    write_offs: invoice.write_offs,
     credit_notes: invoice.credit_notes.map(({ total_gross }) => ({
       status: CreditNoteStatus.FINALIZED,
       total_gross,

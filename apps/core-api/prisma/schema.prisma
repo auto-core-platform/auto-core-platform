@@ -289,11 +289,13 @@ model Tenant {
   savedViewImports                 SavedViewImport[]
   dashboardWidgets                 DashboardWidget[]
   dashboardWidgetDefaultsOffers    DashboardWidgetDefaultsOffer[]
+  dashboardHiddenCards             DashboardHiddenCards[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
   creditNoteRequests               CreditNoteRequest[]
+  invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSettings                 LegalEntityEInvoiceSetting[]
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
@@ -463,11 +465,13 @@ model User {
   savedViewImports                  SavedViewImport[]
   dashboardWidgets                  DashboardWidget[]
   dashboardWidgetDefaultsOffers     DashboardWidgetDefaultsOffer[]
+  dashboardHiddenCards              DashboardHiddenCards[]
   inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
   salesOrderItemPicks               SalesOrderItemPick[]
   creditNoteRequests                CreditNoteRequest[]
+  created_write_offs                InvoiceWriteOff[]                   @relation("InvoiceWriteOffCreatedBy")
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -751,6 +755,7 @@ model LegalEntity {
   inventoryValuations              InventoryValuation[]
   createdAt                        DateTime                              @default(now())
   updatedAt                        DateTime                              @updatedAt
+  invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSetting                  LegalEntityEInvoiceSetting?
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
@@ -847,6 +852,8 @@ model Payment {
   bank_reversal_batch_id  String?
   bank_reversal_batch     BankExportBatch? @relation("BankExportReversal", fields: [tenant_id, bank_reversal_batch_id], references: [tenant_id, id], onDelete: Restrict)
   fiscal_receipts         FiscalReceipt[]
+  /// AUT-2915: rest of the invoice written off together with this bank allocation.
+  write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt
 
@@ -857,6 +864,47 @@ model Payment {
   @@index([tenant_id, bank_transaction_id, status])
   @@index([tenant_id, legal_entity_id, bank_export_batch_id])
   @@map("payments")
+}
+
+enum InvoiceWriteOffReason {
+  SKONTO
+  SMALL_AMOUNT
+}
+
+/// AUT-2915: a small rest written off as price reduction (Skonto or Kleinbetrag) in the same step as a bank
+/// allocation. It settles the invoice like a payment and lowers VAT on the day of the payment; `tax_lines` freezes
+/// the split per VAT rate and account. Undoing the allocation reverses it (`reversed_on`); once an accounting export
+/// contains it (`exported_at`), the reversal is exported as counter booking.
+model InvoiceWriteOff {
+  id                 String                @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant                @relation(fields: [tenant_id], references: [id])
+  invoice_id         String
+  invoice            Invoice               @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  payment_id         String
+  payment            Payment               @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
+  site_id            String
+  site               Site                  @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity_id    String
+  legal_entity       LegalEntity           @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  reason             InvoiceWriteOffReason
+  amount             Decimal               @db.Decimal(10, 2)
+  net                Decimal               @db.Decimal(10, 2)
+  tax                Decimal               @db.Decimal(10, 2)
+  tax_lines          Json
+  booked_on          DateTime              @db.Date
+  created_by_user_id String?
+  created_by_user    User?                 @relation("InvoiceWriteOffCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  reversed_on        DateTime?             @db.Date
+  exported_at        DateTime?
+  createdAt          DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, payment_id])
+  @@index([tenant_id, invoice_id])
+  @@index([tenant_id, legal_entity_id, booked_on])
+  @@index([tenant_id, legal_entity_id, reversed_on])
+  @@map("invoice_write_offs")
 }
 
 /// AUT-1331 (ADR-0040): immutable incremental reconciliation CSV per legal entity; `content` is the exact file served on every re-download.
@@ -1356,6 +1404,7 @@ model Site {
   updatedAt                      DateTime                              @updatedAt
   putawayLines                   PutawayLine[]
   creditNoteRequests             CreditNoteRequest[]
+  invoice_write_offs             InvoiceWriteOff[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -1440,6 +1489,9 @@ model FinanceSettings {
   dunning_enabled                Boolean   @default(false)
   /// AUT-2122: a stocktake may not be posted by the user who completed it.
   inventory_count_four_eyes      Boolean   @default(false)
+  /// AUT-2915: highest rest a bank allocation may write off as Kleinbetrag (EUR) or as Skonto (% of the invoice).
+  write_off_small_amount_limit            Decimal   @default(5) @db.Decimal(6, 2)
+  write_off_skonto_percent_limit          Decimal   @default(3) @db.Decimal(5, 2)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
   /// AUT-2595: default revenue group per fixed source (RevenueGroup.id of the tenant; checked on save).
@@ -4740,6 +4792,7 @@ model Invoice {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   creditNoteRequests CreditNoteRequest[]
+  write_offs InvoiceWriteOff[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -6346,6 +6399,7 @@ enum TyreSetEventType {
   INSPECTED
   DISPOSED
   IMPORT_BASELINE
+  OWNER_CHANGED
 }
 
 enum TyreWheelPosition {
@@ -6593,6 +6647,9 @@ model TyreSetEvent {
   created_by_user_id  String?
   createdAt           DateTime         @default(now())
 
+  /// AUT-4161 OWNER_CHANGED only: customer ids before and after; names are resolved for customer.read.
+  from_customer_id    String?
+  to_customer_id      String?
   /// Fach at event time (never the set's current value).
   bin_label                  String?
   /// Frozen Einlagerungsschein PDF (CHECK_IN only), set once on first generate.
@@ -7896,6 +7953,8 @@ model WarrantyClaim {
   external_reference String?
   decision_date      DateTime?           @db.Date
   decision_note      String?
+  /// APPROVED or REJECTED once the OEM decided. Stays set after the claim is closed.
+  decision_outcome   WarrantyClaimStatus?
   submitted_at       DateTime?
   closed_at          DateTime?
   lines              WarrantyClaimLine[]
@@ -8092,6 +8151,21 @@ model DashboardWidgetDefaultsOffer {
   @@unique([tenant_id, user_id])
   @@index([user_id])
   @@map("dashboard_widget_defaults_offers")
+}
+
+/// Fixed dashboard cards a user has hidden in one tenant (AUT-2851): the choice follows the user across devices.
+model DashboardHiddenCards {
+  id        String   @id @default(uuid())
+  tenant_id String
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user_id   String
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  card_keys String[]
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, user_id])
+  @@index([user_id])
+  @@map("dashboard_hidden_cards")
 }
 
 enum CustomFieldEntity {

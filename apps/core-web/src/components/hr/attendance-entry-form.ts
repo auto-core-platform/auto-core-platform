@@ -4,7 +4,33 @@ export type AttendanceEntryDraft = {
   type: string
   date: string
   time: string
+  /** "Bis" of a break added in one step (AUT-3006); unused otherwise. */
+  endTime: string
   reason: string
+}
+
+/** A missing Pause is added with both times in one step, so the time after it never counts as break (AUT-3006). */
+export function isBreakEntry(mode: string, type: string): boolean {
+  return mode === 'add' && type === 'PAUSE'
+}
+
+/** An end up to 12 h "before" the start would be a typo; further back it is a break over midnight (23:45 to 00:15). */
+const OVERNIGHT_MIN_GAP_MINUTES = 12 * 60
+
+function minutesOfDay(time: string): number {
+  const match = TIME_RE.exec(time)
+  return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN
+}
+
+/** Day on which a break that starts on `date` ends, or null when the end does not lie after the start. */
+export function breakEndDate(date: string, from: string, to: string): string | null {
+  const gap = minutesOfDay(to) - minutesOfDay(from)
+  if (gap > 0) return date
+  if (!(gap < -OVERNIGHT_MIN_GAP_MINUTES)) return null
+  const next = new Date(`${date}T00:00:00Z`)
+  if (Number.isNaN(next.getTime())) return null
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -37,18 +63,14 @@ export function expectedNextType(
   return last?.type === 'CLOCK_IN' ? 'CLOCK_OUT' : 'CLOCK_IN'
 }
 
-export type EntryBlockReason = 'time' | 'reason' | 'future'
+export type EntryBlockReason = 'time' | 'order' | 'reason' | 'future'
 
 /** Why the entry cannot be saved yet (first missing thing), or null when it can. */
-export function entryBlockReason(draft: AttendanceEntryDraft, withTime: boolean, inFuture: boolean): EntryBlockReason | null {
-  if (withTime && (!draft.type || !draft.date || !draft.time)) return 'time'
+export function entryBlockReason(draft: AttendanceEntryDraft, withTime: boolean, inFuture: boolean, isBreak = false): EntryBlockReason | null {
+  if (withTime && (!draft.type || !draft.date || !draft.time || (isBreak && !draft.endTime))) return 'time'
+  if (isBreak && breakEndDate(draft.date, draft.time, draft.endTime) === null) return 'order'
   if (!draft.reason.trim()) return 'reason'
   return inFuture ? 'future' : null
-}
-
-export function isDraftComplete(draft: AttendanceEntryDraft, withTime: boolean): boolean {
-  if (!draft.reason.trim()) return false
-  return !withTime || Boolean(draft.type && draft.date && draft.time)
 }
 
 /** Same tolerance as the API (HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE): clock skew between client and server. */

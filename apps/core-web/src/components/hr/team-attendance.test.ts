@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent, LeaveRequest } from '@/api/hr'
 import { formatMinutes } from './format-minutes'
-import { buildTeamAttendanceRows, isOnLeaveOn } from './team-attendance'
+import { absencesOn, buildTeamAttendanceRows } from './team-attendance'
 
 const base = { source: 'SELF', createdAt: '2026-08-23T00:00:00Z', voided: false, needsReview: false } as const
 
@@ -11,7 +11,7 @@ function ev(id: string, employeeId: string, type: AttendanceEvent['type'], at: s
 }
 
 const dayTotal = (employeeId: string, day: string, workMinutes: number, pauseMinutes = 0): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes, doctorMinutes: 0, breakMissing: false, incomplete: false, shifts: [],
+  employeeId, day, workMinutes, pauseMinutes, doctorMinutes: 0, nightMinutes: 0, breakMissing: false, incomplete: false, shifts: [],
 })
 
 const people = [{ id: 'b', name: 'Bea' }, { id: 'a', name: 'Anna' }]
@@ -63,7 +63,7 @@ describe('buildTeamAttendanceRows', () => {
     const rows = buildTeamAttendanceRows(people, events, leave, '2026-08-23', [])
 
     expect(rows[0].review).toMatchObject({ reason: 'AUTO' })
-    expect(rows[1]).toMatchObject({ status: 'ON_LEAVE', onLeave: true })
+    expect(rows[1]).toMatchObject({ status: 'ON_LEAVE', absences: leave })
   })
 })
 
@@ -104,8 +104,8 @@ describe('leave status', () => {
 describe('helpers', () => {
   it('checks the leave range inclusively and formats minutes', () => {
     const leave = [{ employeeId: 'a', status: 'BOOKED', startOn: '2026-08-20', endOn: '2026-08-22' }] as LeaveRequest[]
-    expect(isOnLeaveOn(leave, 'a', '2026-08-22')).toBe(true)
-    expect(isOnLeaveOn(leave, 'a', '2026-08-23')).toBe(false)
+    expect(absencesOn(leave, 'a', '2026-08-22')).toHaveLength(1)
+    expect(absencesOn(leave, 'a', '2026-08-23')).toEqual([])
     expect(formatMinutes(485)).toBe('8:05')
   })
 })

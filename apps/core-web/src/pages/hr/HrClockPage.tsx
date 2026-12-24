@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { buildActiveStaff, buildDayStaff } from './clock-staff'
 import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -31,6 +31,7 @@ import { canReadEmployees } from '@/features/actions/action-role-predicates'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { AddBreakButton } from '@/components/hr/AddBreakButton'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { AttendanceChangeNote, OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
@@ -39,6 +40,7 @@ import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { shiftReviewNotes } from '@/components/hr/shift-review'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
+import { MyAttendanceSection } from '@/components/hr/MyAttendanceSection'
 import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
 import { PendingAttendanceRequests } from '@/components/hr/PendingAttendanceRequests'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
@@ -192,11 +194,12 @@ function EventNote({ row, reviewLabel, timezone, t }: { row: AttendanceTableRow;
   )
 }
 
-function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
+function SelectedDaySummary({ day, employeeId, timezone, t, onAction }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'>; onAction: (target: AttendanceEntryTarget) => void }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
+  const addBreak = useCallback(() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' }), [onAction, employeeId, day])
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} breakAction={<AddBreakButton onAddBreak={addBreak} />} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}
@@ -475,7 +478,7 @@ function ManagerAttendanceSection({
         </h3>
       ) : null}
 
-      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} onAction={setEntryTarget} />
 
       <div ref={historyRef} className='space-y-4 [&_[data-review-target]]:scroll-mb-24 [&_[data-review-target]]:bg-primary/15'>
         <AttendanceDetailSection
@@ -815,6 +818,17 @@ function TodayTimelineSection({ events, changes, summary, timezone, t }: { event
   )
 }
 
+/** The non-manager view: today's timeline and the own past days (AUT-3021). */
+function OwnAttendance(props: { events: readonly AttendanceEvent[]; changes?: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
+  return (
+    <>
+      <TodayTimelineSection {...props} />
+      <MyAttendanceRequests timezone={props.timezone} />
+      <MyAttendanceSection today={getTenantLocalToday(props.events, props.timezone)} timezone={props.timezone} />
+    </>
+  )
+}
+
 type ClockPageContentProps = {
   t: TFunction<'hr'>
   hasOwnClock: boolean
@@ -868,12 +882,7 @@ function ClockPageContent({
 
   return (
     <>
-      {hasOwnClock && !isManager ? (
-        <>
-          <TodayTimelineSection events={todayEvents} changes={ownChanges} summary={todaySummary} timezone={timezone} t={t} />
-          <MyAttendanceRequests timezone={timezone} />
-        </>
-      ) : null}
+      {hasOwnClock && !isManager ? <OwnAttendance events={todayEvents} changes={ownChanges} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
       {isManager ? (
         <ManagerAttendanceView

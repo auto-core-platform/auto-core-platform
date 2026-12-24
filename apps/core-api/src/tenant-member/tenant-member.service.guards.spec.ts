@@ -1,4 +1,5 @@
 import { TenantMemberRole } from '@prisma/client';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -186,16 +187,55 @@ describe('TenantMemberService membership guards', () => {
     expect(systemPrisma.tenantMember.findFirst).not.toHaveBeenCalled();
   });
 
-  it('applies the same guards when an invite would demote the last admin', async () => {
-    const { service } = setup(
-      OWNER,
-      membership({ role: TenantMemberRole.ADMIN }),
-      0,
-    );
-    await rejectsWith(
-      service.invite({ email: 't@x.de', role: TenantMemberRole.TECH }),
-      TENANT_MEMBER_ERROR_CODES.LAST_ADMIN,
-    );
+  // AUT-3222: an invite never writes to an existing membership, on either route.
+  it.each([
+    ['the last owner', TenantMemberRole.OWNER, true],
+    ['a deactivated member', TenantMemberRole.TECH, false],
+  ])('leaves %s untouched when invited again', async (_name, role, active) => {
+    const member = membership({ role, active });
+    // No sign-in account: the team route has no open invitation to report.
+    const existing = { ...member, user: { ...member.user, firebaseUid: null } };
+    for (const run of [
+      (s: TenantMemberService) =>
+        s.invite({ email: 't@x.de', role: TenantMemberRole.ADMIN }),
+      (s: TenantMemberService) =>
+        s.inviteIntoTenantAsPlatformAdmin(
+          'tenant-a',
+          { email: 't@x.de', role: TenantMemberRole.ADMIN },
+          { userId: 'fb-support', email: 's@x.de' } as AuthenticatedUser,
+        ),
+    ]) {
+      const { service, tx } = setup(OWNER, existing);
+      await expect(run(service)).rejects.toMatchObject({
+        response: {
+          code: TENANT_MEMBER_ERROR_CODES.ALREADY_EXISTS,
+          memberId: 'm-target',
+          role,
+          isActive: String(active),
+        },
+      });
+      expect(tx.tenantMember.upsert).not.toHaveBeenCalled();
+      expect(tx.tenantMember.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it('looks up reactivation and resend targets in the given tenant only', async () => {
+    const actor = { userId: 'fb-support' } as AuthenticatedUser;
+    for (const run of [
+      (s: TenantMemberService) =>
+        s.reactivateAsPlatformAdmin('tenant-b', 'm-target', actor),
+      (s: TenantMemberService) =>
+        s.resendInviteAsPlatformAdmin('tenant-b', 'm-target', actor),
+    ]) {
+      const { service, tx } = setup(OWNER, null);
+      await expect(run(service)).rejects.toThrow('not found');
+      expect(tx.tenantMember.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'm-target', tenant_id: 'tenant-b' },
+        }),
+      );
+      expect(tx.tenantMember.update).not.toHaveBeenCalled();
+    }
   });
 
   it('lets an admin change another member whose database id equals the caller UID', async () => {

@@ -33,6 +33,12 @@ import {
 } from './accounting-export-period.js';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
+import {
+  buildWriteOffRows,
+  loadWriteOffExportEntries,
+  type WriteOffExportEntry,
+} from './accounting-export-write-offs.js';
+import { signedWriteOffAmount } from './accounting-export-write-off-ids.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -212,7 +218,11 @@ export function collectBlockersForInvoice(
     legal_entity_id: string | null;
     tax_mode: InvoiceTaxMode;
     snapshot: unknown;
-    items: { id: string; accounting_snapshot: unknown }[];
+    items: {
+      id: string;
+      accounting_snapshot: unknown;
+      description?: string;
+    }[];
   },
   rules: AccountingExportAllocationRules,
 ): AccountingExportBlocker[] {
@@ -276,7 +286,7 @@ export function collectBlockersForInvoice(
     });
   }
 
-  for (const item of invoice.items) {
+  for (const [index, item] of invoice.items.entries()) {
     const allocation =
       parseAllocation(item.accounting_snapshot) ??
       parseAllocation(
@@ -290,6 +300,11 @@ export function collectBlockersForInvoice(
         documentId: invoice.id,
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
+        line: {
+          itemId: item.id,
+          lineNumber: index + 1,
+          description: item.description ?? '',
+        },
       });
       continue;
     }
@@ -688,6 +703,41 @@ function withDocumentRounding(
   };
 }
 
+/** AUT-2915: checked and booked with the credit-note rules, listed as its own document kind. */
+function buildWriteOffCandidate(
+  entry: WriteOffExportEntry,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blockers = collectBlockersForCreditNote(
+    {
+      id: entry.id,
+      credit_number: entry.invoiceNumber,
+      snapshot: entry.snapshot,
+    },
+    rules,
+  ).map((blocker) => ({ ...blocker, documentKind: 'WRITE_OFF' as const }));
+
+  return withRowAmountBlocker(
+    withRowTextBlocker(
+      {
+        id: entry.id,
+        kind: 'WRITE_OFF' as const,
+        number: entry.invoiceNumber,
+        date: entry.date,
+        siteId: entry.siteId,
+        invoiceId: entry.invoiceId,
+        snapshotHash: computeSnapshotHash({ ...entry.snapshot }),
+        rows: blockers.length > 0 ? [] : buildWriteOffRows(entry, rules),
+        blockers,
+        partyName: documentFacts(entry.invoiceSnapshot, 1).partyName,
+        grossTotal: signedWriteOffAmount(entry.amount, entry.isReversal),
+      },
+      rules,
+    ),
+    rules,
+  );
+}
+
 export async function loadAccountingExportCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -698,60 +748,72 @@ export async function loadAccountingExportCandidates(
   authorizedSiteIds?: Set<string>,
 ): Promise<AccountingExportCandidate[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
-  const [invoices, creditNotes, stockAdjustments, purchaseCandidates] =
-    await Promise.all([
-      prisma.invoice.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          date: dateFilter,
-          status: {
-            in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+  const [
+    invoices,
+    creditNotes,
+    stockAdjustments,
+    purchaseCandidates,
+    writeOffs,
+  ] = await Promise.all([
+    prisma.invoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        date: dateFilter,
+        status: {
+          in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+        },
+      },
+      include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
+      orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.creditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        status: 'FINALIZED',
+        date: dateFilter,
+      },
+      include: { items: true },
+      orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: authorizedSiteIds
+          ? { in: [...authorizedSiteIds] }
+          : { not: '' },
+        type: TransactionType.ADJUSTMENT,
+        cost_basis: { not: null },
+        createdAt: buildExportInstantFilter(dateFrom, dateTo),
+        location: {
+          site: {
+            legal_entity_id: legalEntityId,
           },
         },
-        include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
-        orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.creditNote.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          status: 'FINALIZED',
-          date: dateFilter,
-        },
-        include: { items: true },
-        orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.inventoryTransaction.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: authorizedSiteIds
-            ? { in: [...authorizedSiteIds] }
-            : { not: '' },
-          type: TransactionType.ADJUSTMENT,
-          cost_basis: { not: null },
-          createdAt: buildExportInstantFilter(dateFrom, dateTo),
-          location: {
-            site: {
-              legal_entity_id: legalEntityId,
-            },
-          },
-        },
-        include: {
-          item: { select: { sku: true, name: true } },
-          reversed_by: { select: { id: true } },
-        },
-        orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
-      }),
-      loadPurchaseInvoiceCandidates(
-        prisma,
-        tenantId,
-        legalEntityId,
-        dateFrom,
-        dateTo,
-        rules,
-      ),
-    ]);
+      },
+      include: {
+        item: { select: { sku: true, name: true } },
+        reversed_by: { select: { id: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
+    }),
+    loadPurchaseInvoiceCandidates(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      rules,
+    ),
+    loadWriteOffExportEntries(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    ),
+  ]);
 
   const invoiceCandidates = invoices
     .map(orderItemsBySnapshot)
@@ -868,9 +930,14 @@ export async function loadAccountingExportCandidates(
       );
     });
 
+  const writeOffCandidates = writeOffs.map((entry) =>
+    buildWriteOffCandidate(entry, rules),
+  );
+
   return [
     ...invoiceCandidates,
     ...creditCandidates,
+    ...writeOffCandidates,
     ...stockAdjustmentCandidates,
     ...purchaseCandidates.map((candidate) =>
       withPurchaseNumberBlocker(candidate, rules),

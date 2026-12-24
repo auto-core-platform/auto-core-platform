@@ -42,6 +42,7 @@ import {
 } from '@/features/interaction/undo-eligible-entry-store'
 import { bankImportToast } from './bankImportResultToast'
 import { useBankFilteredSummary } from './useBankTransactionFilters'
+import { useBankWriteOffChoice } from './useBankWriteOffChoice'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
 import { useBankSuggestionSelection } from './useBankSuggestionSelection'
@@ -94,6 +95,7 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
     status: tx.status,
     remitterName: tx.remitter_name,
     amount: tx.status === 'MATCHED' ? (tx.latest_allocation_amount ?? tx.amount) : tx.amount,
+    currency: tx.currency,
     invoiceNumber:
       tx.status === 'MATCHED' && tx.latest_allocation_amount
         ? (tx.latest_allocation_invoice_number ?? undefined)
@@ -206,6 +208,7 @@ function buildFallbackUndoTarget(
     status: current.status,
     remitterName: lastMeta?.remitterName ?? current.label,
     amount: lastMeta?.amount ?? '0',
+    currency: lastMeta?.currency,
   }
 }
 
@@ -316,6 +319,7 @@ function useBankReconciliationUndo(
         status: 'MATCHED' | 'IGNORED'
         remitterName: string | null
         amount: string
+        currency?: string
         allocations?: BankUndoAllocation[]
       },
       message: string,
@@ -330,6 +334,7 @@ function useBankReconciliationUndo(
       lastUndoMetaRef.current = {
         remitterName: entry.remitterName,
         amount: entry.amount,
+        currency: entry.currency,
       }
       setBankUndoEligibleEntry({
         actionId: ENTITY_ACTION_IDS.bankTransactionUndo,
@@ -558,6 +563,7 @@ function useBankReconciliationMutations(params: {
       status: 'MATCHED' | 'IGNORED'
       remitterName: string | null
       amount: string
+      currency?: string
       allocations?: BankUndoAllocation[]
     },
     message: string,
@@ -583,6 +589,7 @@ function useBankReconciliationMutations(params: {
         invoiceId: confirmTarget.invoiceId,
         amount: confirmTarget.amount ?? undefined,
         allocations: stripAllocationNumbers(confirmTarget),
+        writeOff: confirmTarget.writeOff,
         acknowledgeRecordedTransfer,
       })
       setDuplicateDialogOpen(false)
@@ -652,6 +659,7 @@ function useBankReconciliationMutations(params: {
           status: 'IGNORED',
           remitterName: selectedTx.remitter_name,
           amount: selectedTx.amount,
+          currency: selectedTx.currency,
         },
         t('bankReconciliation.toast.ignored'),
       )
@@ -918,12 +926,18 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
     selectSuggestionIndex: data.setSelectedSuggestionIndex,
     clearManualPick: manual.clear,
   })
+  const writeOff = useBankWriteOffChoice(
+    data.selectedTx?.id ?? null,
+    manual.pick ? manual.target : picking.target,
+    { suggestions: data.suggestions, pick: manual.pick, available: transferRemainder(data.selectedTx) },
+  )
   return {
     manual,
+    writeOff,
     checks: picking.checks,
     selectSuggestion: picking.selectSuggestion,
     toggleSuggestion: picking.toggleSuggestion,
-    confirmTarget: manual.pick ? manual.target : picking.target,
+    confirmTarget: writeOff.confirmTarget,
     // A manual pick or checked invoices (incl. the pre-checked exact-sum combination) skip the weak-suggestion Enter gate.
     canEnterConfirm: manual.pick || picking.isMulti ? true : data.canEnterConfirm,
     tiedCount: manual.pick || picking.isMulti ? 0 : data.tiedCount,
@@ -1035,7 +1049,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     filterState.filters.tx,
   )
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
-  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount, selectedSuggestionIndex } =
+  const { manual, writeOff, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount, selectedSuggestionIndex } =
     useBankConfirmTarget(data)
   const showOpenTransactions = useCallback(() => setStatusFilter('UNMATCHED'), [setStatusFilter])
   const mutations = useBankReconciliationMutations({
@@ -1119,6 +1133,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     checks,
     availableAmount: transferRemainder(data.selectedTx),
     manual,
+    writeOff,
     canConfirm: Boolean(confirmTarget),
     tiedCount,
     canUndoTransaction,

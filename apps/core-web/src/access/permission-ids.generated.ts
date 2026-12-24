@@ -51,6 +51,7 @@ export type PermissionId =
   | 'customer.gdpr_export'
   | 'customer.note.manage'
   | 'customer.note.read'
+  | 'customer.payment_terms.update'
   | 'customer.privacy.signature.request'
   | 'customer.privacy_objection.lift'
   | 'customer.read'

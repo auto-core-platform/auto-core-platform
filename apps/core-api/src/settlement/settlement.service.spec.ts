@@ -118,12 +118,10 @@ describe('SettlementService', () => {
           findMany: jest.fn().mockResolvedValue([]),
         },
         legalEntity: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              country_iso: 'AT',
-              rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            country_iso: 'AT',
+            rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
+          }),
         },
         site: {
           findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
@@ -198,12 +196,10 @@ describe('SettlementService', () => {
         findFirstOrThrow: jest.fn().mockResolvedValue(payment),
       },
       legalEntity: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            country_iso: 'AT',
-            rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          country_iso: 'AT',
+          rksv_mode: RksvMode.REQUIRED_ACP_RKSV,
+        }),
       },
       fiscalRegister: {
         findFirst: jest.fn().mockResolvedValue({
@@ -888,20 +884,16 @@ describe('SettlementService', () => {
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       creditNote: { count: jest.fn().mockResolvedValue(0) },
       legalEntity: {
-        findFirstOrThrow: jest
-          .fn()
-          .mockResolvedValue({
-            id: 'le-1',
-            country_iso: 'AT',
-            rksv_mode: mode,
-          }),
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: 'le-1',
-            country_iso: 'AT',
-            rksv_mode: mode,
-          }),
+        findFirstOrThrow: jest.fn().mockResolvedValue({
+          id: 'le-1',
+          country_iso: 'AT',
+          rksv_mode: mode,
+        }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'le-1',
+          country_iso: 'AT',
+          rksv_mode: mode,
+        }),
       },
       fiscalRegister: {
         findFirst: jest.fn().mockResolvedValue({

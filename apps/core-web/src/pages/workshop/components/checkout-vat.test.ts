@@ -14,6 +14,10 @@ describe('checkoutVatBuckets', () => {
     ])
   })
 
+  it('counts the shop supplies surcharge into its rate (AUT-4048)', () => {
+    expect(checkoutVatBuckets([group([[208.5, 20]])], 42.9, { net: 6, taxRate: 20 })).toEqual([{ rate: 20, tax: 42.9 }])
+  })
+
   it('returns one bucket for a single rate', () => {
     expect(checkoutVatBuckets([group([[100, 20]])], 20)).toEqual([{ rate: 20, tax: 20 }])
   })

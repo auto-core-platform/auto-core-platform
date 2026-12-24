@@ -125,6 +125,12 @@
     "openHr": "Zu Personal"
   },
   "finance": {
+    "writeOffLimits": {
+      "title": "Ausbuchungsgrenzen",
+      "smallAmount": "Kleinbetrag bis",
+      "skontoPercent": "Skonto bis (vom Brutto)",
+      "info": "Bis zu diesen Grenzen kann ein Rest beim Bankabgleich ausgebucht werden. Höhere Reste: Gutschrift."
+    },
     "subTabs": {
       "fiscal": "Fiskalsteuerung",
       "accountingExport": "Buchhaltungsexport"
@@ -2486,7 +2492,8 @@
       "previewFirst": "Zuerst die Vorschau erstellen.",
       "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
-      "blocked": "Vorschau enthält Blocker."
+      "blocked": "Vorschau enthält Blocker.",
+      "overlap": "Überlappung bestätigen."
     },
     "leftOut": {
       "summary_one": "{{count}} Beleg fehlt in der Datei ({{amount}}), bitte manuell buchen.",
@@ -2507,7 +2514,8 @@
         "INVOICE": "Rechnung",
         "CREDIT_NOTE": "Gutschrift",
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
-        "PURCHASE_INVOICE": "Eingangsrechnung"
+        "PURCHASE_INVOICE": "Eingangsrechnung",
+        "WRITE_OFF": "Ausbuchung"
       }
     },
     "changes": {
@@ -2522,6 +2530,22 @@
     }
   },
   "dataImport": {
+    "restore": {
+      "title": "Vorherigen Stand wiederherstellen",
+      "hintLabel": "Hinweis zum Wiederherstellen",
+      "keepsRows": "Es werden keine Zeilen gelöscht.",
+      "current": "Aktuell (wird ersetzt)",
+      "previous": "Vorher (wird aktuell)",
+      "asOf": "Stichtag",
+      "count": "Anzahl",
+      "sum": "Summe offen",
+      "cancel": "Abbrechen",
+      "submit": "Wiederherstellen",
+      "noPrevious": "Kein früherer Stand vorhanden",
+      "done": "Vorheriger Stand wiederhergestellt",
+      "loadFailed": "Stände nicht geladen",
+      "failed": "Wiederherstellen fehlgeschlagen"
+    },
     "stepsNavAria": "Schritte des Import-Assistenten",
     "steps": {
       "source": "Quelle",
@@ -2556,7 +2580,7 @@
       "templateAllowedValues": "Erlaubte Werte:",
       "allowedValues": {
         "LEGACY_OPEN_ITEM": "Beträge: 1.234,56, 1234,56 oder 1234.56 (nicht 1.234). Belegart: Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr. Währung: EUR. Sperre: Ja/Nein, leer = Nein.",
-        "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT.",
+        "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT. Anrede: MR, MS, NEUTRAL, COMPANY. Sperrstufe: NONE, INVOICING, ALL.",
         "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
         "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",
         "LABOR_OPERATION": "AW und Stundensatz: z. B. 8 oder 120,00.",
@@ -2744,6 +2768,7 @@
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
       },
+      "laborHours": "{{hours}} Std.",
       "priceLosses": {
         "accept_one": "Verlustzeile bestätigen ({{count}})",
         "accept_other": "Verlustzeilen bestätigen ({{count}})",
@@ -2840,6 +2865,7 @@
         "createdAt": "Datum"
       },
       "actions": {
+        "restorePrevious": "Vorherigen Stand wiederherstellen",
         "open": "Öffnen",
         "resume": "Fortsetzen",
         "cancel": "Abbrechen",

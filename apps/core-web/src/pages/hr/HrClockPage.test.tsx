@@ -25,7 +25,10 @@ const apiMocks = vi.hoisted(() => ({
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
   useHrAttendanceDayTotals: vi.fn(),
+  useHrAttendanceCalendar: vi.fn(),
   useHrAttendanceSummary: vi.fn(),
+  useHrMyAttendance: vi.fn(),
+  useHrMyAttendanceDayTotals: vi.fn(),
   useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
@@ -47,9 +50,13 @@ vi.mock('@/api/hr', () => ({
   useHrMeClock: apiMocks.useHrMeClock,
   usePunchClock: apiMocks.usePunchClock,
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
+  useCreateAttendanceBreak: () => ({ mutate: vi.fn(), isPending: false }),
   useHrAttendance: apiMocks.useHrAttendance,
   useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
+  useHrAttendanceCalendar: apiMocks.useHrAttendanceCalendar,
   useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
+  useHrMyAttendance: apiMocks.useHrMyAttendance,
+  useHrMyAttendanceDayTotals: apiMocks.useHrMyAttendanceDayTotals,
   useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
   useConfirmAttendanceReview: () => ({ mutate: vi.fn(), isPending: false }),
@@ -172,7 +179,10 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'SALES') 
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
   apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(undefined))
   apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
+  apiMocks.useHrMyAttendance.mockReturnValue(createQueryResult([]))
+  apiMocks.useHrMyAttendanceDayTotals.mockReturnValue(createQueryResult([]))
   apiMocks.useHrAttendanceDayTotals.mockReturnValue(createQueryResult([]))
+  apiMocks.useHrAttendanceCalendar.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
     createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }),
   )
@@ -207,12 +217,28 @@ describe('HrClockPage', () => {
     setupMocks()
   })
 
+  it('shows a member without attendance rights their own past days (AUT-3021)', () => {
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: deHr.clock.myTimes.days })).toBeTruthy()
+    expect(screen.getByTestId('my-month-work').textContent).toBe(`${deHr.clock.summary.work}0:00 h`)
+    expect(screen.getByText(deHr.clock.myTimes.empty)).toBeTruthy()
+  })
+
+  it.each(['OWNER', 'ADMIN'] as const)('adds no own-days section for %s, who has the team month view', (role) => {
+    setupMocks(role)
+    renderPage()
+
+    expect(screen.queryByRole('heading', { name: deHr.clock.myTimes.days })).toBeNull()
+    expect(apiMocks.useHrMyAttendance).not.toHaveBeenCalled()
+  })
+
   it('renders the linked employee state, four punch buttons, the correction request, and tenant-local timeline', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: deHr.clock.pageTitle })).toBeInTheDocument()
     expect(screen.getByText('Eingestempelt')).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(5)
+    expect(within(screen.getByTestId('hr-clock-header')).getAllByRole('button')).toHaveLength(4)
     expect(screen.getByRole('button', { name: deHr.clock.request.open })).toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: punch.clockIn })).toBeInTheDocument()
@@ -1028,6 +1054,22 @@ describe('HrClockPage page states and side effects', () => {
       ? [...todayEvents, { ...todayEvents[0], id: 'event-former', employeeId: inactiveEmployee.id }]
       : todayEvents
     apiMocks.useHrAttendance.mockReturnValue(createQueryResult(events))
+    // The API returns a day total with its shift for every clock-in; the CSV takes its times from there.
+    apiMocks.useHrAttendanceDayTotals.mockReturnValue(
+      createQueryResult(
+        events.map(({ employeeId, occurredAt }) => ({
+          employeeId,
+          day: occurredAt.slice(0, 10),
+          shifts: [{ startAt: occurredAt, endAt: null, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, running: true }],
+          workMinutes: 0,
+          pauseMinutes: 0,
+          doctorMinutes: 0,
+          nightMinutes: 0,
+          breakMissing: false,
+          incomplete: false,
+        })),
+      ),
+    )
     const times = hasEntry ? 1 : 0
 
     renderPage()

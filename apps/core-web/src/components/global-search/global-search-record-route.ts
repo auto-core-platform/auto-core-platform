@@ -36,6 +36,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'hr_employee'; id: string }
   /** A focused holiday row of the workshop hours settings. */
   | { entity: 'workshop_holiday'; id: string }
+  /** A focused row of the import history. */
+  | { entity: 'import_job'; id: string }
   | { entity: 'stock_transfer'; id: string }
   /** A count's detail page publishes one recount action per visible line (`usePublishMountedRecordActions`). */
   | { entity: 'inventory_count'; id: string }
@@ -99,6 +101,7 @@ const FOCUSED_LIST_ROUTES = [
   { path: APP_ROUTE_PATHS.hrLeave, entity: 'hr_leave' },
   { path: APP_ROUTE_PATHS.hrEmployees, entity: 'hr_employee' },
   { path: `${APP_ROUTE_PATHS.settings}/hours`, entity: 'workshop_holiday' },
+  { path: `${APP_ROUTE_PATHS.settings}/data-import`, entity: 'import_job' },
 ] as const
 
 function focusedListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
@@ -145,7 +148,7 @@ export function parseGlobalSearchRecordRef(
   for (const route of DETAIL_ROUTE_ENTITIES) {
     const id = matchPath({ path: route.path, end: true }, pathname)?.params.id
     if (id && !route.reservedSegments?.has(id)) {
-      return { entity: route.entity, id }
+      return { entity: route.entity, id } as GlobalSearchRecordRef
     }
   }
 

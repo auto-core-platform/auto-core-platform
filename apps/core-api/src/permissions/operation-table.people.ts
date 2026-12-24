@@ -60,6 +60,16 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'employee_identity',
     'own_record',
   ]),
+  'HrController.myAttendance': op('hr.self.clock.read', EVERY_ROLE, 'self', [
+    'employee_identity',
+    'own_record',
+  ]),
+  'HrController.myAttendanceDayTotals': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.punch': op('hr.self.clock.punch', BACK_OFFICE_TECH, 'self', [
     'employee_identity',
     'own_record',
@@ -105,9 +115,15 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'HrController.attendanceCalendarDays': op(
+    'hr.attendance.read',
+    ADMINS,
+    'tenant',
+  ),
   'HrController.attendanceSummary': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.employeeClock': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.punchEmployee': op('hr.attendance.punch', ADMINS, 'tenant'),
+  'HrController.createBreak': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.createShift': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.cancelAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.correctAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),

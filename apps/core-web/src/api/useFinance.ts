@@ -22,9 +22,10 @@ function financeSettingsUrl(legalEntityId: string | undefined) {
 }
 
 /** Without a legal entity the server answers for the one of the active site. */
-export function useFinanceSettings(legalEntityId?: string) {
+export function useFinanceSettings(legalEntityId?: string, options: { enabled?: boolean } = {}) {
     return useQuery<FinanceSettings>({
         queryKey: financeKeys.entitySettings(legalEntityId),
+        enabled: options.enabled ?? true,
         // Switching the legal entity keeps the picker (and its options) on screen while the next entity loads.
         placeholderData: legalEntityId ? keepPreviousData : undefined,
         queryFn: async () => {
@@ -39,8 +40,13 @@ export function useUpdateFinanceSettings(legalEntityId?: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationFn: async (
-            data: Omit<Partial<FinanceSettings>, 'estimate_overrun_threshold_pct'> & {
+            data: Omit<
+                Partial<FinanceSettings>,
+                'estimate_overrun_threshold_pct' | 'write_off_small_amount_limit' | 'write_off_skonto_percent_limit'
+            > & {
                 estimate_overrun_threshold_pct?: number | string
+                write_off_small_amount_limit?: number | string
+                write_off_skonto_percent_limit?: number | string
             },
         ) => {
             const response = await fetchWithAuth(financeSettingsUrl(legalEntityId), {

@@ -53,12 +53,15 @@ function tabCount(summary: BankTransactionSummary | undefined, status: BankTrans
 function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined }) {
   const { t } = useTranslation('finance')
   if (!summary) return null
+  // The count stands beside the Euro sum, so foreign bookings are named only in the addition (AUT-2920).
+  const foreignCount = summary.unmatchedForeignCount ?? 0
   return (
     <p className="text-sm font-medium lg:mb-2" data-testid="bank-open-summary">
       {t('bankReconciliation.openSummary', {
-        count: summary.unmatchedCount,
+        count: summary.unmatchedCount - foreignCount,
         amount: formatCurrency(Number(summary.unmatchedOpenAmount)),
       })}
+      {foreignCount > 0 ? ` ${t('bankReconciliation.openSummaryForeign', { count: foreignCount })}` : null}
     </p>
   )
 }
@@ -295,6 +298,7 @@ export default function BankReconciliationPage() {
                     checks={review.checks}
                     availableAmount={review.availableAmount}
                     manual={review.manual}
+                    writeOff={review.writeOff}
                     canConfirm={review.canConfirm}
                     tiedCount={review.tiedCount}
                     onConfirm={() => void review.handleConfirm()}

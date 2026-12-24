@@ -51,6 +51,11 @@ import {
 import { customerCountry } from './customer-company-country.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
+  assertCanChangeCustomerPaymentTerms,
+  withoutUnpermittedPaymentTerms,
+} from './customer-payment-terms.access.js';
+import type { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
+import {
   assertCanEditCustomerBlock,
   resolveCustomerBlockUpdate,
 } from './customer-block.helpers.js';
@@ -340,6 +345,11 @@ export class CustomerService {
         this.tenantContext.getAuthenticatedUser()?.role,
       );
     }
+    assertCanChangeCustomerPaymentTerms(
+      createCustomerDto,
+      {},
+      this.tenantContext.getAuthenticatedUser()?.role,
+    );
     assertCustomerFullNamePresent(createCustomerDto);
     const country = await customerCountry(
       this.prisma,
@@ -568,6 +578,10 @@ export class CustomerService {
       throw customerNotFound();
     }
 
+    const role = this.tenantContext.getAuthenticatedUser?.()?.role;
+    assertCanChangeCustomerPaymentTerms(updateCustomerDto, existing, role);
+    const write = withoutUnpermittedPaymentTerms(updateCustomerDto, role);
+
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
     assertCustomerAddressOnUpdate(
@@ -607,7 +621,7 @@ export class CustomerService {
       withPhoneDigits(
         buildCustomerUpdateData(
           existing,
-          updateCustomerDto,
+          write,
           blockUpdate,
           validatedCustomFields,
         ),
@@ -631,6 +645,26 @@ export class CustomerService {
       updateCustomerDto.email,
       id,
     );
+    return this.maskCustomerCustomFields(updated);
+  }
+
+  /** AUT-2827: writes only the payment terms; the route's permission decides who may. */
+  async updatePaymentTerms(id: string, terms: UpdateCustomerPaymentTermsDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const existing = await this.prisma.customer.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw customerNotFound();
+    }
+    const updated = await this.prisma.customer.update({
+      where: { id, tenant_id: tenantId },
+      data: {
+        payment_terms_days: terms.payment_terms_days,
+        payment_terms_text: terms.payment_terms_text,
+      },
+    });
     return this.maskCustomerCustomFields(updated);
   }
 
@@ -709,7 +743,7 @@ export class CustomerService {
       throw new BadRequestException({
         code: CUSTOMER_HAS_ACTIVE_REFERENCES_CODE,
         message:
-          'Customer cannot be deleted because it has linked orders or invoices. Block the customer (block level ALL) or use GDPR erasure instead.',
+          'Customer cannot be deleted because it has linked orders, invoices or tyre sets. Block the customer (block level ALL) or use GDPR erasure instead.',
       });
     }
 

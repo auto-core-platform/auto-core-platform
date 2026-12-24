@@ -443,16 +443,25 @@ export function useImportBankStatement() {
   })
 }
 
+type ConfirmWriteOff = { invoiceId: string; reason: 'SKONTO' | 'SMALL_AMOUNT' }
+
+function withWriteOff(allocations: { invoiceId: string; amount: string }[], writeOff?: ConfirmWriteOff) {
+  return allocations.map((allocation) =>
+    allocation.invoiceId === writeOff?.invoiceId ? { ...allocation, writeOff: writeOff.reason } : allocation,
+  )
+}
+
 function confirmSelection(input: {
   invoiceId?: string
   amount?: string
   allocations?: { invoiceId: string; amount: string }[]
+  writeOff?: ConfirmWriteOff
 }) {
-  if (input.allocations) return { allocations: input.allocations }
+  if (input.allocations) return { allocations: withWriteOff(input.allocations, input.writeOff) }
   if (input.amount && input.invoiceId) {
-    return { allocations: [{ invoiceId: input.invoiceId, amount: input.amount }] }
+    return { allocations: withWriteOff([{ invoiceId: input.invoiceId, amount: input.amount }], input.writeOff) }
   }
-  return { invoiceId: input.invoiceId }
+  return { invoiceId: input.invoiceId, writeOff: input.writeOff?.reason }
 }
 
 export async function postBankConfirm(input: {
@@ -465,6 +474,8 @@ export async function postBankConfirm(input: {
   allocations?: { invoiceId: string; amount: string }[]
   /** Deliberate second booking although the invoice holds a recorded transfer of the same amount (AUT-2913). */
   acknowledgeRecordedTransfer?: boolean
+  /** Write off the rest of one of these invoices in the same step (AUT-2915). */
+  writeOff?: ConfirmWriteOff
   /** `RULES` marks a bulk booking of unambiguous matches in the audit log. */
   source?: 'MANUAL' | 'RULES'
 }) {

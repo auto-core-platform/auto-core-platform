@@ -5,6 +5,14 @@
       "public": true,
       "params": []
     },
+    "ACCOUNTING_ALLOCATION_NOT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
       "params": [
@@ -52,7 +60,27 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ACTION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ALREADY_RESUBMITTED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_CUSTOMER_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_DATA_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EMAIL_TAKEN": {
       "public": true,
       "params": []
     },
@@ -65,6 +93,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXPIRED": {
       "public": true,
       "params": []
     },
@@ -85,6 +117,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_TARGET_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_VEHICLE_EXISTS": {
       "public": true,
       "params": []
     },
@@ -384,6 +420,14 @@
       "params": []
     },
     "BANK_VERSION_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "BANK_WRITE_OFF_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": []
+    },
+    "BANK_WRITE_OFF_NOT_POSSIBLE": {
       "public": true,
       "params": []
     },
@@ -977,6 +1021,13 @@
         "reservations"
       ]
     },
+    "CUSTOMER_ERASE_TYRE_SETS_STORED": {
+      "public": true,
+      "params": [
+        "count",
+        "numbers"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
@@ -1034,6 +1085,10 @@
       "params": []
     },
     "CUSTOMER_NO_CHANGES": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
       "public": true,
       "params": []
     },
@@ -1782,6 +1837,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COLUMN_NOT_IMPORTED": {
+      "public": true,
+      "params": [
+        "columns"
+      ]
+    },
     "IMPORT_CONSENT_COLUMN_IGNORED": {
       "public": true,
       "params": []
@@ -1791,6 +1852,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_ANONYMIZED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_BLOCK_KEPT": {
       "public": true,
       "params": []
     },
@@ -2116,6 +2181,14 @@
       "params": []
     },
     "IMPORT_SNAPSHOT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_NOT_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_NO_PREVIOUS": {
       "public": true,
       "params": []
     },
@@ -2474,6 +2547,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ISSUE_ORDER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -2514,6 +2591,10 @@
         "nextFreeNumber",
         "legalEntityId"
       ]
+    },
+    "INVOICE_ORDER_HAS_UNBILLED_LINES": {
+      "public": true,
+      "params": []
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
@@ -2618,6 +2699,10 @@
       "params": []
     },
     "LABOR_PRICE_GROUP_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_TIME_UNLIKELY": {
       "public": false,
       "params": []
     },
@@ -4803,6 +4888,14 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "memberId",
+        "role",
+        "isActive"
+      ]
+    },
     "TENANT_MEMBER_IDP_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -5024,6 +5117,10 @@
       "params": []
     },
     "TYRE_SET_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_OTHER_OWNER": {
       "public": true,
       "params": []
     },
@@ -5774,6 +5871,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_COST_BEARER_BILLED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
@@ -6085,6 +6186,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "bayId",
+        "startAt",
+        "endAt"
+      ]
+    },
     "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,
       "params": []
@@ -6146,6 +6256,10 @@
       "params": [
         "mechanicName"
       ]
+    },
+    "WORKSHOP_TASK_ORDER_INVOICED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TASK_PARTS_INCOMPLETE": {
       "public": true,

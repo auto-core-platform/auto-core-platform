@@ -67,6 +67,10 @@ Invoices book the revenue account from the accounting profile mapping rule of ea
 
 ---
 
+### Missing Line Accounts on Issued Invoices (AUT-2899)
+
+The export books each invoice line with the account frozen when the invoice was issued. A line without one blocks the invoice on `/finance/accounting-export-readiness`. ACCOUNTING, ADMIN and OWNER can add it there ("Konto nachtragen"), with the current export profile's account as suggestion. Only the line's `accounting_snapshot` is filled; the invoice, its snapshot and existing accounts stay unchanged, and the entry is written to the audit log. Credit note lines are not covered.
+
 ## UX Compliance
 
 ### Settings Consolidation

@@ -16,6 +16,7 @@ import {
   useApproveAgentProposal,
   useBatchApplyAgentProposals,
   useRejectAgentProposal,
+  useResubmitAgentProposal,
   fetchAgentProposalsList,
   useCompleteAgentProposal,
 } from '@/api/agent-proposals'
@@ -52,6 +53,7 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+  useResubmitAgentProposal: vi.fn(),
   fetchAgentProposalsList: vi.fn(),
   useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
@@ -74,6 +76,7 @@ vi.mock('@/api/agent-supervision-triage', () => ({
 const mutateApprove = vi.fn()
 const mutateReject = vi.fn()
 const mutateBatch = vi.fn()
+const mutateResubmit = vi.fn()
 const refetchProposals = vi.fn()
 const refetchTriage = vi.fn()
 const fetchMoreTriage = vi.fn()
@@ -201,6 +204,11 @@ function setupHooks({
     variables: undefined,
     ...approve,
   } as unknown as ReturnType<typeof useApproveAgentProposal>)
+  vi.mocked(useResubmitAgentProposal).mockReturnValue({
+    mutateAsync: mutateResubmit,
+    isPending: false,
+    variables: undefined,
+  } as unknown as ReturnType<typeof useResubmitAgentProposal>)
   vi.mocked(useRejectAgentProposal).mockReturnValue({
     mutateAsync: mutateReject,
     isPending: false,
@@ -1725,6 +1733,75 @@ describe('ApprovalsTab failure reasons and locked orders (AUT-2323)', () => {
     expect(screen.queryByTestId('approve-group-order-1')).not.toBeInTheDocument()
     expect(screen.getByTestId('approve-btn-line-a')).toBeDisabled()
     expect(screen.getByTestId('reject-btn-line-a')).toBeEnabled()
+  })
+})
+
+describe('ApprovalsTab expiry (AUT-2799)', () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
+  const expired = (over: Overrides = {}) =>
+    proposal({ id: 'old-prop', status: 'EXPIRED', expires_at: hoursFromNow(-48), ...over })
+
+  afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+  })
+
+  it('shows when an expired proposal lapsed and submits it again', async () => {
+    mutateResubmit.mockResolvedValue({})
+    renderTab({ proposals: [expired()], triageItems: [] })
+    fireEvent.click(screen.getByTestId('filter-all-btn'))
+
+    expect(screen.getByTestId('expired-at-old-prop').textContent).toContain('Abgelaufen am')
+    fireEvent.click(screen.getByTestId('resubmit-btn-old-prop'))
+
+    await waitFor(() => expect(mutateResubmit).toHaveBeenCalledWith('old-prop'))
+  })
+
+  it('says why a locked order cannot be submitted again', () => {
+    renderTab({
+      proposals: [expired({ workshop_order_summary: { id: 'order-1', in_active_site: true, is_locked: true } })],
+      triageItems: [],
+    })
+    fireEvent.click(screen.getByTestId('filter-all-btn'))
+
+    expect((screen.getByTestId('resubmit-btn-old-prop') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('Auftrag nicht mehr änderbar')
+  })
+
+  it.each([
+    ['PENDING', true],
+    ['REJECTED', false],
+  ] as const)('says that a resubmitted proposal is handled (successor %s)', (status, linked) => {
+    renderTab({
+      proposals: [expired({ resubmitted_as: { id: 'new-prop', status, created_at: hoursFromNow(-1) } })],
+      triageItems: [],
+    })
+    fireEvent.click(screen.getByTestId('filter-all-btn'))
+    expect(screen.queryByTestId('resubmit-btn-old-prop')).toBeNull()
+    const state = screen.getByTestId('resubmitted-old-prop')
+    expect(state.textContent).toContain('Bereits erneut vorgelegt')
+    expect(Boolean(state.querySelector('a[href="/agent/supervision"]'))).toBe(linked)
+  })
+
+  it('offers nothing on an expired HUMAN_ONLY proposal', () => {
+    renderTab({ proposals: [expired({ tier: 'HUMAN_ONLY' })], triageItems: [] })
+    fireEvent.click(screen.getByTestId('filter-all-btn'))
+
+    expect(screen.queryByTestId('resubmit-btn-old-prop')).toBeNull()
+  })
+
+  it('marks an open proposal with under 24 hours and lists it first', () => {
+    renderTab({
+      proposals: [
+        proposal({ id: 'later-prop', expires_at: hoursFromNow(72) }),
+        proposal({ id: 'soon-prop', expires_at: hoursFromNow(2) }),
+      ],
+    })
+
+    expect(screen.getByTestId('expiring-soon-soon-prop').textContent).toMatch(/Läuft (heute|morgen) ab/)
+    expect(screen.queryByTestId('expiring-soon-later-prop')).toBeNull()
+    const cards = screen.getAllByTestId(/^proposal-card-/).map((card) => card.getAttribute('data-testid'))
+    expect(cards).toEqual(['proposal-card-soon-prop', 'proposal-card-later-prop'])
   })
 })
 

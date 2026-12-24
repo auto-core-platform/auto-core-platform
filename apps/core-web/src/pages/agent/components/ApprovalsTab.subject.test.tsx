@@ -9,6 +9,10 @@ import { ProposalCard } from './ApprovalsTab.proposalCard'
 vi.mock('@/features/actions/use-action-access', () => ({
   useActionAccess: vi.fn(),
 }))
+// An expired card brings its own "submit again" mutation.
+vi.mock('@/api/agent-proposals', () => ({
+  useResubmitAgentProposal: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 
 const proposal = (overrides: Record<string, unknown>): AgentProposal =>
   ({

@@ -81,6 +81,7 @@ import {
 import {
   assertCreditRefundsMoney,
   assertCreditWithinInvoiceTotals,
+  assertCreditLeavesWriteOff,
 } from './credit-note-limits.js';
 import {
   assertMarginDraftLines,
@@ -752,6 +753,11 @@ export class CreditNotesService {
           originalLines,
           isFullCredit,
           priorCreditTaxBuckets,
+        });
+        await assertCreditLeavesWriteOff(tx, {
+          tenantId,
+          invoice,
+          creditGross: totals.gross,
         });
 
         const margin = await resolveMarginCredit(tx, {

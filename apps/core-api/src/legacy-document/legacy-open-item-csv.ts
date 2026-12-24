@@ -11,6 +11,7 @@ const SEPARATOR = ';';
 
 type OpenItemsBundle = {
   columns: Record<
+    | 'legalEntity'
     | 'customer'
     | 'docType'
     | 'docNo'
@@ -75,12 +76,14 @@ function line(cells: readonly string[]): string {
 
 export function legacyOpenItemsCsvHeader(
   labels: LegacyOpenItemCsvLabels,
+  withEntity = false,
 ): string {
   const { columns } = labels;
   return (
     BOM +
     line(
       [
+        ...(withEntity ? [columns.legalEntity] : []),
         columns.customer,
         columns.docType,
         columns.docNo,
@@ -103,9 +106,11 @@ export function legacyOpenItemsCsvHeader(
 export function legacyOpenItemCsvLine(
   item: LegacyOpenItemView,
   labels: LegacyOpenItemCsvLabels,
+  withEntity = false,
 ): string {
   const { language } = labels;
   return line([
+    ...(withEntity ? [csvCell(item.legal_entity_name)] : []),
     csvCell(item.customer_name),
     csvCell(labels.docType[item.doc_type] ?? item.doc_type),
     csvCell(item.doc_no),

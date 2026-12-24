@@ -109,6 +109,11 @@ async function loadPriorMarginCredits(
     },
     select: { total_gross: true, snapshot: true },
   });
+  // AUT-2915: a standing write-off is a price reduction that already took its share of the margin VAT.
+  const writtenOff = await db.invoiceWriteOff.aggregate({
+    where: { tenant_id: tenantId, invoice_id: invoiceId, reversed_on: null },
+    _sum: { amount: true, tax: true },
+  });
   return credits.reduce(
     (sum, credit) => {
       const snapshot = credit.snapshot as {
@@ -119,7 +124,10 @@ async function loadPriorMarginCredits(
         tax: sum.tax.add(snapshot?.margin?.margin_tax ?? 0),
       };
     },
-    { gross: ZERO, tax: ZERO },
+    {
+      gross: writtenOff._sum.amount ?? ZERO,
+      tax: writtenOff._sum.tax ?? ZERO,
+    },
   );
 }
 
