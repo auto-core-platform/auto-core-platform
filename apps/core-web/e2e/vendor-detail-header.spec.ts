@@ -4,6 +4,7 @@ import { createMockBrand, createMockListResponse, createMockVendor } from './uti
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import { NO_VENDOR_CREDITS } from './utils/vendor-credit-mock'
 
 /** AUT-1846: the supplier header shows account number and brands, never a UUID fragment; AUT-2437: no open counts. */
 const VENDOR_ID = 'c2447829-1846-4000-8000-000000001846'
@@ -17,6 +18,7 @@ async function mockVendor(page: Page, opts: { bare?: boolean } = {}) {
     supportedBrands: opts.bare ? [] : ([{ id: 1, name: 'Bosch' }] as never),
   })
   await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json(NO_VENDOR_CREDITS)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))

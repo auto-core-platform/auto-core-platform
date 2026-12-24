@@ -7,6 +7,7 @@ const LINK_KEYS = [
   ['purchaseInvoices', 'vendors.list.linkPurchaseInvoices'],
   ['vehiclePurchases', 'vendors.list.linkVehiclePurchases'],
   ['vendorArticles', 'vendors.list.linkVendorArticles'],
+  ['vendorCreditNotes', 'vendors.list.linkVendorCreditNotes'],
 ] as const
 
 /** Toast text for a failed vendor delete: only the non-zero link types plus the next step. */

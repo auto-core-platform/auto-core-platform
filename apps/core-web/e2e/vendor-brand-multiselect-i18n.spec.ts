@@ -4,6 +4,7 @@ import { createMockBrand, createMockListResponse, createMockVendor } from './uti
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import { NO_VENDOR_CREDITS } from './utils/vendor-credit-mock'
 
 /** AUT-1845: the brand picker on /vendors never shows raw `brands.multiSelect.*` keys (settings namespace loads on its own). */
 const BOSCH = createMockBrand({ id: 1, name: 'Bosch' })
@@ -14,6 +15,7 @@ async function mockCommon(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([BOSCH]) }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill({ json: NO_VENDOR_CREDITS }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/payables'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/capped-count'), (route) => route.fulfill({ json: { count: 0, isCapped: false } }))
 }

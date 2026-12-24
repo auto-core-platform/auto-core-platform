@@ -336,7 +336,7 @@ export function carryOverExportTaxRates(
   });
 }
 
-function resolveExportTaxRate(
+export function resolveExportTaxRate(
   taxCode: PurchaseTaxCode,
   exportTaxRate: number | null | undefined,
   policy: PurchaseTaxPolicy,

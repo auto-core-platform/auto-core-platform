@@ -169,6 +169,7 @@ export function buildRzlFibuImportBookingFields(
   // so are negative lines of sales documents (AUT-2942).
   if (
     row.documentKind !== 'PURCHASE_INVOICE' &&
+    row.documentKind !== 'VENDOR_CREDIT_NOTE' &&
     !row.lineReversed &&
     row.polarity !== expectedPolarity
   ) {
@@ -179,7 +180,14 @@ export function buildRzlFibuImportBookingFields(
   if (row.buKey !== null) {
     throw new Error('RZL rows must not carry DATEV BU keys');
   }
-  const opReference = isCredit ? row.originalInvoiceNumber : row.documentNumber;
+  // A supplier credit note without bill reference has no item to reduce.
+  const unlinkedVendorCredit =
+    row.documentKind === 'VENDOR_CREDIT_NOTE' && !row.originalInvoiceNumber;
+  const opReference = isCredit
+    ? row.originalInvoiceNumber
+    : row.documentKind === 'VENDOR_CREDIT_NOTE'
+      ? (row.originalInvoiceNumber ?? row.documentNumber)
+      : row.documentNumber;
   if (!opReference) {
     throw new Error('RZL credit rows require the original invoice number');
   }
@@ -197,7 +205,9 @@ export function buildRzlFibuImportBookingFields(
       row.roundingSteuercode ?? resolveRzlSteuercode(row.taxRate, steuercodes),
     BUCHUNGSTEXT: quoteRzlText(row.bookingText),
     OP_BELEGNUMMER: quoteRzlText(opReference),
-    OP_MODUS: RZL_OP_MODUS_BY_DOCUMENT_KIND[row.documentKind],
+    OP_MODUS: unlinkedVendorCredit
+      ? 'E'
+      : RZL_OP_MODUS_BY_DOCUMENT_KIND[row.documentKind],
     KOSTENSTELLE: '',
   };
 

@@ -3544,6 +3544,187 @@
         ]
       }
     },
+    "/api/vendor-credit-notes": {
+      "get": {
+        "operationId": "VendorCreditNoteController_list",
+        "parameters": [
+          {
+            "name": "forBillId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "openOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Supplier credit notes (AUT-2779)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      },
+      "post": {
+        "operationId": "VendorCreditNoteController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVendorCreditNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a supplier credit note with its document (PDF, JPG, PNG)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/{id}/document": {
+      "get": {
+        "operationId": "VendorCreditNoteController_downloadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open the supplier credit note document",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/{id}/offsets": {
+      "post": {
+        "operationId": "VendorCreditNoteController_offset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OffsetVendorCreditNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set part of the credit against a posted bill",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
     "/api/parts-reservations": {
       "post": {
         "operationId": "PartsRequisitionController_createReservation",
@@ -10148,6 +10329,7 @@
                 "CREDIT_NOTE_REVERSAL",
                 "STOCK_ADJUSTMENT",
                 "PURCHASE_INVOICE",
+                "VENDOR_CREDIT_NOTE",
                 "WRITE_OFF"
               ]
             }
@@ -42877,6 +43059,17 @@
           "email"
         ]
       },
+      "PurchaseInvoicePaymentCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "credit_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "credit_number"
+        ]
+      },
       "PurchaseInvoicePaymentResponseDto": {
         "type": "object",
         "properties": {
@@ -42905,6 +43098,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "vendor_credit_note": {
+            "nullable": true,
+            "description": "Set when the row is a supplier credit offset (AUT-2779).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentCreditNoteDto"
               }
             ]
           },
@@ -43398,6 +43601,190 @@
           "quantityPending",
           "lastUnitCost",
           "unit"
+        ]
+      },
+      "VendorCreditNoteResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vendor_id": {
+            "type": "string"
+          },
+          "vendor_name": {
+            "type": "string"
+          },
+          "credit_number": {
+            "type": "string"
+          },
+          "credit_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "remaining_amount": {
+            "type": "string",
+            "description": "Decimal string, not yet offset"
+          },
+          "tax_rate": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "tax_code": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "purchase_invoice_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchase_invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_filename": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vendor_id",
+          "vendor_name",
+          "credit_number",
+          "credit_date",
+          "total_amount",
+          "remaining_amount",
+          "tax_rate",
+          "tax_code",
+          "purchase_invoice_id",
+          "purchase_invoice_number",
+          "document_filename"
+        ]
+      },
+      "VendorCreditNotePageMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "pageCount",
+          "hasMore"
+        ]
+      },
+      "VendorCreditNoteListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VendorCreditNotePageMetaDto"
+          },
+          "open_total": {
+            "type": "string",
+            "description": "Decimal string: open credit of all matching notes, not only of this page"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "open_total"
+        ]
+      },
+      "CreateVendorCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "purchaseInvoiceId": {
+            "type": "string",
+            "description": "Bill the credit note belongs to."
+          },
+          "creditNumber": {
+            "type": "string",
+            "description": "Number printed by the supplier."
+          },
+          "creditDate": {
+            "type": "string",
+            "example": "2026-12-19"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Gross amount, positive."
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "taxCode": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "exportTaxRate": {
+            "type": "number",
+            "enum": [
+              19,
+              7
+            ],
+            "description": "DATEV rate of intra-community and reverse-charge notes."
+          }
+        },
+        "required": [
+          "vendorId",
+          "creditNumber",
+          "creditDate",
+          "amount",
+          "taxRate"
+        ]
+      },
+      "OffsetVendorCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "purchaseInvoiceId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Amount of the credit to set against the bill."
+          }
+        },
+        "required": [
+          "purchaseInvoiceId",
+          "amount"
         ]
       },
       "CreatePartsReservationDto": {
@@ -46156,7 +46543,7 @@
         "properties": {
           "open_amount": {
             "type": "string",
-            "description": "Open amount of all posted bills"
+            "description": "Open amount of all posted bills minus the open supplier credit; negative = credit balance"
           },
           "overdue_amount": {
             "type": "string",
@@ -46168,6 +46555,10 @@
           "overdue_count": {
             "type": "number"
           },
+          "credit_amount": {
+            "type": "string",
+            "description": "Supplier credit not yet offset, already subtracted"
+          },
           "vendor_id": {
             "type": "string"
           }
@@ -46177,6 +46568,7 @@
           "overdue_amount",
           "open_count",
           "overdue_count",
+          "credit_amount",
           "vendor_id"
         ]
       },
@@ -46256,7 +46648,7 @@
         "properties": {
           "open_amount": {
             "type": "string",
-            "description": "Open amount of all posted bills"
+            "description": "Open amount of all posted bills minus the open supplier credit; negative = credit balance"
           },
           "overdue_amount": {
             "type": "string",
@@ -46267,13 +46659,18 @@
           },
           "overdue_count": {
             "type": "number"
+          },
+          "credit_amount": {
+            "type": "string",
+            "description": "Supplier credit not yet offset, already subtracted"
           }
         },
         "required": [
           "open_amount",
           "overdue_amount",
           "open_count",
-          "overdue_count"
+          "overdue_count",
+          "credit_amount"
         ]
       },
       "VendorInvoiceRowDto": {
@@ -53338,6 +53735,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -53460,6 +53858,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -53490,6 +53889,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -53841,6 +54241,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -54061,6 +54462,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -54240,6 +54642,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },

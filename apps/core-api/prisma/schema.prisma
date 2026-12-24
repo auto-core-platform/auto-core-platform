@@ -298,6 +298,7 @@ model Tenant {
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
+  vendorCreditNotes VendorCreditNote[]
   creditNoteRequests               CreditNoteRequest[]
   invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSettings                 LegalEntityEInvoiceSetting[]
@@ -474,6 +475,7 @@ model User {
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
   salesOrderItemPicks               SalesOrderItemPick[]
+  vendorCreditNotesCreated VendorCreditNote[] @relation("VendorCreditNoteCreatedBy")
   creditNoteRequests                CreditNoteRequest[]
   created_write_offs                InvoiceWriteOff[]                   @relation("InvoiceWriteOffCreatedBy")
 
@@ -759,6 +761,7 @@ model LegalEntity {
   inventoryValuations              InventoryValuation[]
   createdAt                        DateTime                              @default(now())
   updatedAt                        DateTime                              @updatedAt
+  vendorCreditNotes VendorCreditNote[]
   invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSetting                  LegalEntityEInvoiceSetting?
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
@@ -2655,6 +2658,7 @@ model Vendor {
   bankConfirmations VendorBankConfirmation[]
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
+  vendorCreditNotes VendorCreditNote[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5115,6 +5119,7 @@ model PurchaseInvoice {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  vendorCreditNotes VendorCreditNote[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -5151,6 +5156,9 @@ model PurchaseInvoicePayment {
   bank_transaction     BankTransaction? @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-2914: the payment existed before the debit was matched; undo only unlinks it instead of cancelling it.
   bank_linked_existing Boolean          @default(false)
+  /// AUT-2779: the row is an offset of this supplier credit note, not a money payment.
+  vendor_credit_note_id String?
+  vendor_credit_note    VendorCreditNote? @relation(fields: [tenant_id, vendor_credit_note_id], references: [tenant_id, id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5158,7 +5166,54 @@ model PurchaseInvoicePayment {
   @@index([tenant_id])
   @@index([tenant_id, purchase_invoice_id])
   @@index([tenant_id, bank_transaction_id])
+  @@index([tenant_id, vendor_credit_note_id])
   @@map("purchase_invoice_payments")
+}
+
+/// AUT-2779 credit note of a supplier (return, bonus). Offset against bills through payment rows.
+model VendorCreditNote {
+  id                       String           @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant           @relation(fields: [tenant_id], references: [id])
+  vendor_id                String
+  vendor                   Vendor           @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id])
+  /// Optional reference to the bill the credit note belongs to.
+  purchase_invoice_id      String?
+  purchase_invoice         PurchaseInvoice? @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity_id          String?
+  legal_entity             LegalEntity?     @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  credit_number            String
+  credit_number_normalized String
+  credit_date              DateTime         @db.Date
+  /// Gross amount, always positive.
+  total_amount             Decimal          @db.Decimal(10, 2)
+  /// Total minus the active offsets; changed together with every offset and its cancellation.
+  remaining_amount         Decimal          @db.Decimal(10, 2)
+  tax_rate                 Decimal          @db.Decimal(5, 2)
+  tax_code                 PurchaseTaxCode  @default(DOMESTIC)
+  /// DATEV reference rate (19/7) of intra-community and reverse-charge notes, as on bill lines.
+  export_tax_rate          Decimal?         @db.Decimal(5, 2)
+
+  document_storage_bucket String
+  document_storage_key    String
+  document_sha256         String
+  document_filename       String
+  document_content_type   String
+  document_size_bytes     Int
+
+  created_by_user_id String?
+  created_by_user    User?    @relation("VendorCreditNoteCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+
+  offsets PurchaseInvoicePayment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, vendor_id, credit_number_normalized])
+  @@index([tenant_id])
+  @@index([tenant_id, credit_date])
+  @@map("vendor_credit_notes")
 }
 
 /// AUT-1536 VAT treatment of an incoming bill line (Steuerkennzeichen).
