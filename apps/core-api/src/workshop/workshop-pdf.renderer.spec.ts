@@ -325,6 +325,39 @@ describe('WorkshopPdfRenderer', () => {
     });
   });
 
+  const printedText = async (order: WorkshopOrderForPdf) =>
+    (await render(order)).pages
+      .map((page) => page.text)
+      .join(' ')
+      .replace(/\s/g, ' ');
+
+  it('states that no damage was recorded and prints the unmarked photo', async () => {
+    const order = await checkInOrder();
+    order.check_in!.snapshot.damage_markers = [];
+
+    const text = await printedText(order);
+    const { pages } = await render(order);
+
+    expect(text).toContain('Keine Schäden aufgenommen');
+    // The photo and the signature.
+    expect(pages.reduce((sum, page) => sum + page.images, 0)).toBe(2);
+  });
+
+  it('prints signed check-in text that no font covers with a substitute', async () => {
+    const order = await checkInOrder();
+    order.check_in!.snapshot.damage_markers[0]!.note = 'Links → rechts';
+
+    expect(await printedText(order)).toContain('Links \uFFFD rechts');
+  });
+
+  it('refuses the same character on a job card without a signed check-in', async () => {
+    const order = buildWorkshopPdfFixtureOrder({
+      reported_issue: 'Links → rechts',
+    });
+
+    await expect(render(order)).rejects.toMatchObject({ status: 422 });
+  });
+
   it('leaves out an undecodable photo but refuses an undecodable signature', async () => {
     const order = await checkInOrder();
     order.check_in!.embedded.photoDataUrls['photo-1'] =

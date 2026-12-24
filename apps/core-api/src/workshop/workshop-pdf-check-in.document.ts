@@ -197,7 +197,14 @@ export async function buildWorkshopCheckInBlocks(
     blocks: [
       { type: 'section', text: copy.sectionTitle },
       ...conditionBlocks(checkIn, copy),
-      ...damageBlocks(checkIn, photos, copy),
+      // The job card states that none were recorded, as step 3 did before signing (AUT-3918).
+      // The customer protocol leaves the section out.
+      ...(checkIn.snapshot.damage_markers.length
+        ? damageBlocks(checkIn, photos, copy)
+        : [
+            subtitle(copy.damageMarkersTitle),
+            { type: 'text', text: copy.noDamageLabel } as const,
+          ]),
       ...(loosePhotos.length
         ? [subtitle(copy.photosTitle), ...loosePhotos]
         : []),

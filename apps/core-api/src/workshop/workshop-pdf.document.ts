@@ -228,6 +228,8 @@ export async function buildWorkshopOrderDocument(
   return {
     logoPng: branding?.logo ? options.logoPng : undefined,
     images: checkIn.images,
+    // A signed check-in is frozen: nobody can correct its text, and it is archived as evidence.
+    substituteUnsupported: Boolean(order.check_in),
     snapshot: {
       schema_version: 2,
       tenant_id: options.tenantId,
