@@ -5,23 +5,131 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
   assertPurchaseInvoiceTotalPositive,
+  normalizeVendorInvoiceNumber,
   sumLineTotals,
 } from './purchase-invoice.helpers.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
+import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
+import { resolveLegalEntityId } from '../finance/legal-entity-finance-settings.helpers.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
   NOT_CANCELLABLE: 'PURCHASE_INVOICE_NOT_CANCELLABLE',
   HAS_PAYMENTS: 'PURCHASE_INVOICE_HAS_PAYMENTS',
   REASON_REQUIRED: 'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
   NOT_COPYABLE: 'PURCHASE_INVOICE_NOT_COPYABLE',
+  NOT_REVERSIBLE: 'PURCHASE_INVOICE_NOT_REVERSIBLE',
+  ALREADY_REVERSED: 'PURCHASE_INVOICE_ALREADY_REVERSED',
+  COUNTER_ENTRY_DATE_INVALID: 'PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID',
 } as const;
+
+/**
+ * AUT-2878: posting or cancelling a bill changes the books of the bill's period, so the lock date applies.
+ * The owner is resolved like in the accounting export: the legal entity stored on the bill (AUT-2882); older bills
+ * without one use the entities of the sites of their purchase orders (a bill spanning several entities must be open
+ * in every one of them), and a bill without order sites falls back to the tenant's primary entity.
+ */
+async function assertBillPeriodOpen(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+  invoiceDate: Date,
+): Promise<void> {
+  const entityIds = await billLegalEntityIds(tx, tenantId, invoiceId);
+  if (entityIds.size === 0) {
+    await lockFinanceSettingsAndAssertOpen(tx, tenantId, invoiceDate, null);
+    return;
+  }
+  for (const entityId of entityIds) {
+    await lockFinanceSettingsAndAssertOpen(tx, tenantId, invoiceDate, entityId);
+  }
+}
+
+async function billLegalEntityIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+): Promise<Set<string>> {
+  const bill = await tx.purchaseInvoice.findFirst({
+    where: { id: invoiceId, tenant_id: tenantId },
+    select: { legal_entity_id: true },
+  });
+  if (bill?.legal_entity_id) return new Set([bill.legal_entity_id]);
+  const lines = await tx.purchaseInvoiceLine.findMany({
+    where: { purchase_invoice_id: invoiceId, tenant_id: tenantId },
+    select: {
+      purchase_order_item: {
+        select: {
+          purchase_order: {
+            select: { site: { select: { legal_entity_id: true } } },
+          },
+        },
+      },
+    },
+  });
+  const entityIds = new Set(
+    (lines ?? []).flatMap((line) => {
+      const id = line.purchase_order_item?.purchase_order.site?.legal_entity_id;
+      return id ? [id] : [];
+    }),
+  );
+  if (entityIds.size === 0) {
+    const primary = await resolveLegalEntityId(tx, tenantId);
+    if (primary) entityIds.add(primary);
+  }
+  return entityIds;
+}
 
 function fail(code: string, message: string): never {
   throw new BadRequestException({ code, message });
+}
+
+/** Touch-lock the bill in one of the statuses; concurrent payments/cancels serialize here. */
+async function lockBillOrFail(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  statuses: PurchaseInvoiceStatus[],
+  code: string,
+  message: string,
+  now: Date,
+): Promise<void> {
+  const locked = await tx.purchaseInvoice.updateMany({
+    where: { id, tenant_id: tenantId, status: { in: statuses } },
+    data: { updatedAt: now },
+  });
+  if (locked.count > 0) return;
+  const exists = await tx.purchaseInvoice.findFirst({
+    where: { id, tenant_id: tenantId },
+    select: { id: true },
+  });
+  if (!exists) throw new NotFoundException('Invoice not found');
+  fail(code, message);
+}
+
+/** Gives the invoiced quantities of the bill lines back to their order items. */
+async function releaseOrderQuantities(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  lines: Array<{
+    purchase_order_item_id: string | null;
+    quantity: Prisma.Decimal;
+  }>,
+): Promise<void> {
+  await chunkedPromiseAll(
+    lines.filter((l) => l.purchase_order_item_id),
+    async (line) =>
+      tx.purchaseOrderItem.updateMany({
+        where: {
+          id: line.purchase_order_item_id as string,
+          tenant_id: tenantId,
+        },
+        data: { quantity_invoiced: { decrement: line.quantity } },
+      }),
+  );
 }
 
 @Injectable()
@@ -55,6 +163,8 @@ export class PurchaseInvoiceLifecycleService {
             'The bill total differs from the total on the document. Confirm to post anyway.',
         });
       }
+
+      await assertBillPeriodOpen(tx, tenantId, id, invoice.invoice_date);
 
       // 2. Count lines atomically
       const lineCount = await tx.purchaseInvoiceLine.count({
@@ -107,26 +217,41 @@ export class PurchaseInvoiceLifecycleService {
       );
     }
     await this.prisma.$transaction(async (tx) => {
-      // Touch-lock: only POSTED bills, and concurrent payments/cancels serialize here.
-      const locked = await tx.purchaseInvoice.updateMany({
-        where: {
-          id,
-          tenant_id: tenantId,
-          status: PurchaseInvoiceStatus.POSTED,
-        },
-        data: { updatedAt: now },
+      await lockBillOrFail(
+        tx,
+        tenantId,
+        id,
+        [PurchaseInvoiceStatus.POSTED],
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
+        'Only posted, unpaid bills can be cancelled.',
+        now,
+      );
+
+      const bill = await tx.purchaseInvoice.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+        select: { invoice_date: true, reverses_invoice_id: true },
       });
-      if (locked.count === 0) {
-        const exists = await tx.purchaseInvoice.findFirst({
-          where: { id, tenant_id: tenantId },
-          select: { id: true },
-        });
-        if (!exists) throw new NotFoundException('Invoice not found');
+      if (bill.reverses_invoice_id) {
         fail(
           PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
-          'Only posted, unpaid bills can be cancelled.',
+          'A counter-entry cannot be cancelled.',
         );
       }
+      const activeReversal = await tx.purchaseInvoice.findFirst({
+        where: {
+          tenant_id: tenantId,
+          reverses_invoice_id: id,
+          status: { not: PurchaseInvoiceStatus.CANCELLED },
+        },
+        select: { id: true },
+      });
+      if (activeReversal) {
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.ALREADY_REVERSED,
+          'The bill has a counter-entry and cannot be cancelled.',
+        );
+      }
+      await assertBillPeriodOpen(tx, tenantId, id, bill.invoice_date);
 
       const activePayments = await tx.purchaseInvoicePayment.count({
         where: {
@@ -145,17 +270,7 @@ export class PurchaseInvoiceLifecycleService {
       const lines = await tx.purchaseInvoiceLine.findMany({
         where: { purchase_invoice_id: id, tenant_id: tenantId },
       });
-      await chunkedPromiseAll(
-        lines.filter((l) => l.purchase_order_item_id),
-        async (line) =>
-          tx.purchaseOrderItem.updateMany({
-            where: {
-              id: line.purchase_order_item_id as string,
-              tenant_id: tenantId,
-            },
-            data: { quantity_invoiced: { decrement: line.quantity } },
-          }),
-      );
+      await releaseOrderQuantities(tx, tenantId, lines);
 
       const result = await tx.purchaseInvoice.updateMany({
         where: {
@@ -176,6 +291,133 @@ export class PurchaseInvoiceLifecycleService {
           'Only posted, unpaid bills can be cancelled.',
         );
       }
+    });
+  }
+
+  /**
+   * AUT-2878: creates a posted counter-entry (Gegenbuchung) dated in an open fiscal period
+   * for a posted or paid bill (typically one whose original period is locked).
+   * Negates quantities and totals, links via reverses_invoice_id, and releases PO item invoiced quantities.
+   */
+  async createCounterEntry(
+    tenantId: string,
+    id: string,
+    invoiceDateRaw: string,
+    reason: string,
+    now: Date = new Date(),
+  ): Promise<{ id: string }> {
+    const trimmedReason = reason.trim();
+    if (!trimmedReason) {
+      fail(
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.REASON_REQUIRED,
+        'A reason is required to create a counter-entry.',
+      );
+    }
+    const day = invoiceDateRaw.trim().slice(0, 10);
+    const invoiceDate = new Date(`${day}T00:00:00.000Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+      Number.isNaN(invoiceDate.getTime()) ||
+      invoiceDate.toISOString().slice(0, 10) !== day
+    ) {
+      fail(
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.COUNTER_ENTRY_DATE_INVALID,
+        'A valid counter-entry date (YYYY-MM-DD) is required.',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await lockBillOrFail(
+        tx,
+        tenantId,
+        id,
+        [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_REVERSIBLE,
+        'Only posted or paid bills can be reversed with a counter-entry.',
+        now,
+      );
+
+      const original = await tx.purchaseInvoice.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+        include: { lines: true },
+      });
+      if (original.reverses_invoice_id) {
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_REVERSIBLE,
+          'A counter-entry cannot be reversed again.',
+        );
+      }
+
+      const existingReversal = await tx.purchaseInvoice.findFirst({
+        where: {
+          tenant_id: tenantId,
+          reverses_invoice_id: id,
+          status: { not: PurchaseInvoiceStatus.CANCELLED },
+        },
+        select: { id: true },
+      });
+      if (existingReversal) {
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.ALREADY_REVERSED,
+          'A counter-entry already exists for this bill.',
+        );
+      }
+
+      const activePayments = await tx.purchaseInvoicePayment.count({
+        where: {
+          purchase_invoice_id: id,
+          tenant_id: tenantId,
+          cancelled_at: null,
+        },
+      });
+      if (activePayments > 0) {
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.HAS_PAYMENTS,
+          'Cancel the payments first, then reverse the bill.',
+        );
+      }
+
+      // Check that the target booking date is in an open fiscal period for the bill's legal entity/entities.
+      await assertBillPeriodOpen(tx, tenantId, id, invoiceDate);
+
+      const invoiceNumber = await allocatePurchaseInvoiceNumber(tx, tenantId);
+      const vendorInvoiceNumber = `STORNO-${original.vendor_invoice_number}`;
+
+      const created = await tx.purchaseInvoice.create({
+        data: {
+          tenant_id: tenantId,
+          vendor_id: original.vendor_id,
+          invoice_number: invoiceNumber,
+          vendor_invoice_number: vendorInvoiceNumber,
+          vendor_invoice_number_normalized:
+            normalizeVendorInvoiceNumber(vendorInvoiceNumber),
+          status: PurchaseInvoiceStatus.POSTED,
+          invoice_date: invoiceDate,
+          due_date: invoiceDate,
+          total_amount: new Prisma.Decimal(original.total_amount).neg(),
+          legal_entity_id: original.legal_entity_id,
+          reverses_invoice_id: original.id,
+          cancel_reason: trimmedReason,
+          lines: {
+            create: original.lines.map((line) => ({
+              tenant_id: tenantId,
+              purchase_order_item_id: line.purchase_order_item_id,
+              description: line.description,
+              quantity: new Prisma.Decimal(line.quantity).neg(),
+              unit_price: line.unit_price,
+              tax_rate: line.tax_rate,
+              tax_code: line.tax_code,
+              export_tax_rate: line.export_tax_rate,
+              line_total: new Prisma.Decimal(line.line_total).neg(),
+            })),
+          },
+        },
+        select: { id: true },
+      });
+
+      await releaseOrderQuantities(tx, tenantId, original.lines);
+
+      return created;
     });
   }
 

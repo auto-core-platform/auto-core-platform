@@ -58,6 +58,7 @@ import {
 import {
   CancelPurchaseInvoiceDto,
   CancelPurchaseInvoicePaymentDto,
+  CounterEntryPurchaseInvoiceDto,
   RecordPurchaseInvoicePaymentDto,
 } from './dto/purchase-invoice-payment.dto.js';
 import {
@@ -368,6 +369,19 @@ export class PurchaseInvoiceController {
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
   cancel(@Param('id') id: string, @Body() dto: CancelPurchaseInvoiceDto) {
     return this.service.cancel(id, dto.reason);
+  }
+
+  @Post(':id/counter-entry')
+  @ApiOperation({
+    summary:
+      'Create a posted counter-entry (Gegenbuchung) in an open fiscal period (AUT-2878)',
+  })
+  @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
+  counterEntry(
+    @Param('id') id: string,
+    @Body() dto: CounterEntryPurchaseInvoiceDto,
+  ) {
+    return this.service.createCounterEntry(id, dto);
   }
 
   @Post(':id/copy-as-draft')

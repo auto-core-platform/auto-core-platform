@@ -21,6 +21,7 @@ import {
   type WorkshopBookingRequest,
   AuditLogAction,
 } from '@prisma/client';
+import { resolveCompanyCountry } from '../customer/customer-company-country.js';
 import { AuditService } from '../audit/audit.service.js';
 import { isApiKeyPrincipal } from '../auth/types/authenticated-user.js';
 import {
@@ -1153,6 +1154,7 @@ export class OnlineBookingDecisionService {
         last_name: company ? '' : last,
         email: request.email_normalized,
         phone: request.phone,
+        address_country: await resolveCompanyCountry(tx, tenantId),
       }),
       select: { id: true },
     });

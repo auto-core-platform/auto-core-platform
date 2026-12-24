@@ -63,7 +63,8 @@
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
     "scanner": "Scanner-Integration mit autoscan einrichten.",
     "webhooks": "Webhook-Endpunkte für Ereignisse verwalten.",
-    "autosign": "Digitale Unterschrift mit autosign einrichten."
+    "autosign": "Digitale Unterschrift mit autosign einrichten.",
+    "assistant": "Erlaubte Aktionen des Assistenten festlegen."
   },
   "keywords": {
     "finance": "Rechnungsnummer, Rechnungsnummern, Nummernkreis, Sperrdatum, Buchhaltung, Export, DATEV, Zahlungsziel, Skonto, Mahnung",
@@ -89,7 +90,8 @@
     "tyreStorage": "Reifen, Reifeneinlagerung, Einlagerung, Räder, Radsatz, Reifenhotel, QR",
     "scanner": "autoscan, Barcode, Scan, Strichcode, Duplikate",
     "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle",
-    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag"
+    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag",
+    "assistant": "Assistent, Agent, KI, Regeln, Freigabe"
   },
   "tabs": {
     "finance": "Finanzen",
@@ -115,7 +117,8 @@
     "tyreStorage": "Reifenlager",
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
-    "autosign": "autosign"
+    "autosign": "autosign",
+    "assistant": "Was darf der Assistent?"
   },
   "employees": {
     "movedHint": "Mitarbeiter werden unter Personal gepflegt.",
@@ -1465,6 +1468,7 @@
       "empty": "Keine Kategorien vorhanden. Mit Formular anlegen.",
       "notSet": "Nicht festgelegt",
       "invalidRate": "Ungültiges Format für den Stundensatz",
+      "invalidCostRate": "Ungültiges Format für den Kostensatz",
       "tree": {
         "collapse": "Einklappen",
         "expand": "Ausklappen",
@@ -1497,7 +1501,10 @@
         "activeAria": "Aktiv: {{state}}",
         "stateOn": "ein",
         "stateOff": "aus",
-        "submit": "Kategorie hinzufügen"
+        "submit": "Kategorie hinzufügen",
+        "costRate": "Interner Kostensatz (€/h)",
+        "costRateInfoAria": "Info zum internen Kostensatz",
+        "costRateInfo": "Kosten je Stunde, wenn Arbeitswert oder Zeile keinen eigenen Satz hat. Freie Zeilen nehmen die Standard-Arbeitskategorie (Fahrzeugdaten)."
       },
       "editDialog": {
         "title": "Kategorie bearbeiten",
@@ -1632,7 +1639,8 @@
         "description": "Beschreibung angeben",
         "aw": "AW ab 0 angeben",
         "rate": "Stundensatz über 0 angeben",
-        "duplicate": "Code bereits vergeben"
+        "duplicate": "Code bereits vergeben",
+        "internalCost": "Kostensatz ab 0 angeben"
       },
       "bulk": {
         "open": "Stundensatz ändern",
@@ -1649,7 +1657,8 @@
         "saveFailed": "Arbeitswert nicht gespeichert",
         "loadFailed": "Arbeitswerte nicht geladen",
         "bulkFailed": "Stundensatz nicht geändert"
-      }
+      },
+      "internalCost": "Interner Kostensatz (€/h)"
     },
     "priceGroups": {
       "title": "Preisgruppen",
@@ -2369,6 +2378,8 @@
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
       "assumedTaxRate": "Für {{count}} IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: {{numbers}}. Steuerschlüssel mit der Kanzlei abstimmen. Ist für eine Rechnung 7 % richtig: Rechnung stornieren, als Entwurf kopieren, dort 7 % wählen und neu buchen.",
+      "reasonCount_one": "{{reason}}: {{count}} Beleg",
+      "reasonCount_other": "{{reason}}: {{count}} Belege",
       "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
@@ -3588,5 +3599,21 @@
     "emailRequired": "E-Mail eingeben.",
     "emailInvalid": "Gültige E-Mail eingeben.",
     "missing": "Fehlt: {{fields}}"
+  },
+  "assistant": {
+    "intro": "„Nur Vorschlag“: Ein Mensch gibt frei.",
+    "introHintLabel": "Info zu den Regeln",
+    "introHint": "„Aus“: Der Assistent lehnt die Aktion ab. „Nur Vorschlag“: Er legt einen Vorschlag an, der in der Agentenüberwachung freigegeben wird.",
+    "off": "Aus",
+    "propose": "Nur Vorschlag",
+    "auto": "Derzeit ohne Freigabe",
+    "manualTitle": "Nur manuell",
+    "manualLine": "Immer von einem Menschen. Nicht abschaltbar.",
+    "manualHintLabel": "Info zu Nur manuell",
+    "manualHint": "Zahlungen, Belege, Löschen, Rollen und Einwilligungen sind gesetzlich vorgeschrieben oder sicherheitsrelevant. Der Assistent führt sie nie aus.",
+    "empty": "Keine einstellbaren Aktionen.",
+    "saved": "Regel gespeichert",
+    "saveFailed": "Regel konnte nicht gespeichert werden",
+    "loadFailed": "Regeln konnten nicht geladen werden"
   }
 }

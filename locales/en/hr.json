@@ -365,7 +365,7 @@
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every shift per employee with a total row. Shifts across midnight are counted per calendar day. Running days count towards the total only after clocking out.",
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
@@ -378,7 +378,8 @@
         "status": "Status",
         "breakHint": "Break hint",
         "total": "Total",
-        "incomplete": "Incomplete"
+        "incomplete": "Incomplete",
+        "running": "still running"
       },
       "unknownEmployee": "Former employee"
     },
@@ -414,6 +415,21 @@
       "approved": "Correction applied",
       "rejected": "Request rejected",
       "decideFailed": "Decision not saved"
+    },
+    "change": {
+      "ownTitle": "Changed times",
+      "previous": "before {{value}}",
+      "reason": "Reason: {{reason}}",
+      "by": {
+        "CHANGED": "Changed by {{name}}, {{at}}",
+        "CANCELLED": "Cancelled by {{name}}, {{at}}",
+        "ADDED": "Entered by {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Changed, {{at}}",
+        "CANCELLED": "Cancelled, {{at}}",
+        "ADDED": "Entered, {{at}}"
+      }
     }
   },
   "punchBar": {

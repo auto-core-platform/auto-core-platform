@@ -147,7 +147,9 @@ function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
 }
 
 function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {
-  if (input.tab === 'registration-document') return 'registration'
+  if (input.tab === 'registration-document') {
+    return input.selectedVehicleId ? existingVehicleReason(input) : 'registration'
+  }
   if (input.tab === 'existing') return existingVehicleReason(input)
   if (newVehicleProblem(input.newVehicle)) return 'vehicleData'
   if (input.customerMode === 'existing') return existingCustomerReason(input)

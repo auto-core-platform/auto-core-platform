@@ -63,7 +63,8 @@
     "tyreStorage": "QR scan, prepare list, storage receipt.",
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events.",
-    "autosign": "Set up e-signatures with autosign."
+    "autosign": "Set up e-signatures with autosign.",
+    "assistant": "Choose which actions the assistant may take."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -89,7 +90,8 @@
     "tyreStorage": "Tires, Tyres, Tyre storage, Storage, Wheels, Wheel set, Tyre hotel, QR",
     "scanner": "autoscan, Barcode, Scan, Duplicates",
     "webhooks": "Webhook, Event, Callback, URL, Interface",
-    "autosign": "autosign, signature, tablet, AVV, estimate"
+    "autosign": "autosign, signature, tablet, AVV, estimate",
+    "assistant": "assistant, agent, AI, rules, approval"
   },
   "tabs": {
     "finance": "Finance",
@@ -115,7 +117,8 @@
     "tyreStorage": "Tyre storage",
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
-    "autosign": "autosign"
+    "autosign": "autosign",
+    "assistant": "What may the assistant do?"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
@@ -1465,6 +1468,7 @@
       "empty": "No categories yet. Create one with the form.",
       "notSet": "Not set",
       "invalidRate": "Invalid hourly rate format",
+      "invalidCostRate": "Invalid cost rate format",
       "tree": {
         "collapse": "Collapse",
         "expand": "Expand",
@@ -1497,7 +1501,10 @@
         "activeAria": "Active: {{state}}",
         "stateOn": "on",
         "stateOff": "off",
-        "submit": "Add Category"
+        "submit": "Add Category",
+        "costRate": "Internal cost rate (€/h)",
+        "costRateInfoAria": "About the internal cost rate",
+        "costRateInfo": "Cost per hour when the labor operation or line has none. Free lines use the default labor category (Vehicle data)."
       },
       "editDialog": {
         "title": "Edit Category",
@@ -1632,7 +1639,8 @@
         "description": "Enter a description",
         "aw": "Enter AW of 0 or more",
         "rate": "Enter a rate above 0",
-        "duplicate": "Code already in use"
+        "duplicate": "Code already in use",
+        "internalCost": "Enter a cost rate of 0 or more"
       },
       "bulk": {
         "open": "Change hourly rate",
@@ -1649,7 +1657,8 @@
         "saveFailed": "Labor value not saved",
         "loadFailed": "Labor values not loaded",
         "bulkFailed": "Hourly rate not changed"
-      }
+      },
+      "internalCost": "Internal cost rate (€/h)"
     },
     "priceGroups": {
       "title": "Price groups",
@@ -2369,6 +2378,8 @@
       "summary": "Profile v{{version}} · {{documents}} documents · {{rows}} booking rows",
       "blockers": "Blocking issues",
       "assumedTaxRate": "No export tax rate is stored for {{count}} IG/§ 13b bill(s), 19% was assumed: {{numbers}}. Agree the tax keys with your tax advisor. If a bill is actually 7%: cancel the bill, copy it as a draft, choose 7% there and post it again.",
+      "reasonCount_one": "{{reason}}: {{count}} document",
+      "reasonCount_other": "{{reason}}: {{count}} documents",
       "blockersNote": "Fixable problems block the export. Documents the profile cannot book are missing from the file and listed in the block “Documents are missing from the file”.",
       "blockersInfoAria": "Show blocker info",
       "emptyPeriod": "No exportable documents in this period.",
@@ -3588,5 +3599,21 @@
     "emailRequired": "Enter an email.",
     "emailInvalid": "Enter a valid email.",
     "missing": "Missing: {{fields}}"
+  },
+  "assistant": {
+    "intro": "“Propose only”: a person approves.",
+    "introHintLabel": "About the rules",
+    "introHint": "“Off”: the assistant refuses the action. “Propose only”: it creates a suggestion that is approved in Agent supervision.",
+    "off": "Off",
+    "propose": "Propose only",
+    "auto": "Currently runs without approval",
+    "manualTitle": "Manual only",
+    "manualLine": "Always done by a person. Cannot be changed.",
+    "manualHintLabel": "About manual only",
+    "manualHint": "Payments, receipts, deletions, roles and consent are legally or security relevant. The assistant never performs them.",
+    "empty": "No adjustable actions.",
+    "saved": "Rule saved",
+    "saveFailed": "Rule could not be saved",
+    "loadFailed": "Rules could not be loaded"
   }
 }
