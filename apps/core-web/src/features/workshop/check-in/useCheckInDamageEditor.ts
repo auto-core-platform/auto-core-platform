@@ -34,10 +34,12 @@ export function useCheckInDamageEditor({
   markers,
   onPatch,
   rejected,
+  isPhotoAvailable = () => true,
 }: {
   markers: CheckInDamageMarker[]
   onPatch: (patch: CheckInDraftPatch) => void
   rejected: Parameters<typeof useDamagePhotoSelection>[0]
+  isPhotoAvailable?: (mediaId: string) => boolean
 }) {
   const { t } = useTranslation('workshop')
   const [form, setForm] = useState<DamageForm>(EMPTY_FORM)
@@ -53,6 +55,14 @@ export function useCheckInDamageEditor({
     selection.clear()
   }
 
+  /** Links the damage already had stay, also while the photo list cannot be loaded. */
+  const savablePhotoIds = (editingId: string | null) => {
+    const linked = markers.find((marker) => marker.id === editingId)?.media_ids ?? []
+    return selection.selectedIds.filter(
+      (id) => !removedPhotoIdsRef.current.has(id) && (linked.includes(id) || isPhotoAvailable(id)),
+    )
+  }
+
   const save = () => {
     const { zoneId, damageType, editingId } = form
     if (!zoneId || !damageType) return
@@ -61,7 +71,7 @@ export function useCheckInDamageEditor({
       zone_id: zoneId,
       type: damageType,
       note: form.note.trim(),
-      media_ids: selection.selectedIds.filter((id) => !removedPhotoIdsRef.current.has(id)),
+      media_ids: savablePhotoIds(editingId),
     }
     onPatch((draft) => ({
       damage_markers: editingId

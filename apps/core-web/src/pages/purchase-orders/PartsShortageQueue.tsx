@@ -8,16 +8,17 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import type { PartsShortage, Vendor } from '@/api/types'
+import type { PartsShortage } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { AlreadyOrderedLine } from './already-ordered'
 import { AlreadyOrderedNotice } from './AlreadyOrderedNotice'
-import { groupShortagesByMake, groupShortagesByVendor, shortageGroupKey, suggestVendors } from './shortage-groups'
+import { groupShortagesByMake, groupShortagesByVendor, shortageGroupKey, suggestVendors, vendorPool, type VendorChoice } from './shortage-groups'
 import { ShortageGroupCard } from './ShortageGroupCard'
 import { ShortageTransferDialog } from './ShortageTransferDialog'
 import { useShortageOrderEntries, useShortageReservePalette, type RegisterShortageOrder } from './use-shortage-reserve'
 import { useShortageSelection } from './use-shortage-selection'
 import { useShortageTransferTarget, type StartShortageTransfer } from './use-shortage-transfer'
+import { toChoice } from './use-shortage-vendor'
 
 type ShortageView = 'vendor' | 'make'
 
@@ -40,11 +41,11 @@ function ViewToggle({ value, onChange }: { value: ShortageView; onChange: (value
 }
 
 /** The queue as one card per vendor (default) or per vehicle make; both order through the same card. */
-function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading, onTransfer, onOrderReady, onAlreadyOrdered }: {
+function ShortageCards({ view, shortages, listedVendors, vendorsLoading, onTransfer, onOrderReady, onAlreadyOrdered }: {
   view: ShortageView
   shortages: PartsShortage[]
-  vendors: Vendor[]
-  vendorsLoaded: boolean
+  /** First page of the vendor list; the cards search the rest on the server (AUT-2782). */
+  listedVendors: VendorChoice[]
   vendorsLoading: boolean
   onTransfer: StartShortageTransfer
   onOrderReady: RegisterShortageOrder
@@ -52,9 +53,9 @@ function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading
 }) {
   const { t } = useTranslation('finance')
   const selection = useShortageSelection()
-  const [makeVendors, setMakeVendors] = useState<Record<string, string>>({})
+  const [makeVendors, setMakeVendors] = useState<Record<string, VendorChoice>>({})
   const drafts = usePurchaseOrders({ page: 1, pageSize: 100, sortField: 'createdAt', sortDirection: 'desc', filters: [{ field: 'status', value: 'DRAFT' }] })
-  const shared = { selection, vendors, vendorsLoaded, onTransfer, onOrderReady, onAlreadyOrdered, drafts: drafts.data?.data ?? [] }
+  const shared = { selection, onTransfer, onOrderReady, onAlreadyOrdered, drafts: drafts.data?.data ?? [] }
 
   if (view === 'make') {
     return groupShortagesByMake(shortages).map((group) => {
@@ -66,8 +67,8 @@ function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading
           cardId={`shortage-${key}`}
           title={group.make}
           shortages={group.shortages}
-          vendorId={makeVendors[key] ?? ''}
-          onVendorChange={(vendorId) => setMakeVendors((previous) => ({ ...previous, [key]: vendorId }))}
+          vendor={makeVendors[key] ?? null}
+          onVendorChange={(vendor) => setMakeVendors((previous) => ({ ...previous, [key]: vendor }))}
         />
       )
     })
@@ -75,22 +76,23 @@ function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading
 
   // Proposals need the vendor list; grouping while it loads would move every line a moment later.
   if (vendorsLoading) return null
+  const vendors = vendorPool(listedVendors, shortages, selection.movedVendors)
   const suggestions = suggestVendors(shortages, vendors)
-  const vendorOf = (shortage: PartsShortage) => {
-    const id = selection.lineVendor(shortage) ?? suggestions.get(shortage.workshopTaskLineItemId)
-    return vendors.some((vendor) => vendor.id === id) ? (id ?? null) : null
-  }
-  return groupShortagesByVendor(shortages, vendorOf).map((group) => (
-    <ShortageGroupCard
-      {...shared}
-      key={group.vendorId ?? 'none'}
-      cardId={`shortage-vendor-${group.vendorId ?? 'none'}`}
-      title={vendors.find((vendor) => vendor.id === group.vendorId)?.name ?? t('shortages.noVendorGroup')}
-      shortages={group.shortages}
-      vendorId={group.vendorId ?? ''}
-      onVendorChange={(vendorId, moved) => selection.moveToVendor(moved, vendorId)}
-    />
-  ))
+  const vendorOf = (shortage: PartsShortage) => selection.lineVendor(shortage)?.id ?? suggestions.get(shortage.workshopTaskLineItemId) ?? null
+  return groupShortagesByVendor(shortages, vendorOf).map((group) => {
+    const vendor = vendors.find((candidate) => candidate.id === group.vendorId) ?? null
+    return (
+      <ShortageGroupCard
+        {...shared}
+        key={group.vendorId ?? 'none'}
+        cardId={`shortage-vendor-${group.vendorId ?? 'none'}`}
+        title={vendor?.name ?? t('shortages.noVendorGroup')}
+        shortages={group.shortages}
+        vendor={vendor}
+        onVendorChange={(picked, moved) => selection.moveToVendor(moved, picked)}
+      />
+    )
+  })
 }
 
 /** Loading, load error and empty state of the queue; otherwise the order groups. */
@@ -130,7 +132,7 @@ function ShortageQueueContent({ shortages, onTransfer, onOrderReady, onAlreadyOr
     // `failed` is the first load only: a failed re-read keeps the list, and with it the vendor, costs and ticks the user entered.
     <ShortageQueueBody isLoading={shortages.isLoading} failed={shortages.isLoadingError} isEmpty={lines.length === 0}>
       <ViewToggle value={view} onChange={(next) => setSearchParams(next === 'make' ? { view: next } : {}, { replace: true })} />
-      <ShortageCards view={view} shortages={lines} vendors={vendors.data?.data ?? []} vendorsLoaded={vendors.isSuccess} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} onOrderReady={onOrderReady} onAlreadyOrdered={onAlreadyOrdered} />
+      <ShortageCards view={view} shortages={lines} listedVendors={(vendors.data?.data ?? []).filter((vendor) => vendor.is_active !== false).map(toChoice)} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} onOrderReady={onOrderReady} onAlreadyOrdered={onAlreadyOrdered} />
     </ShortageQueueBody>
   )
 }

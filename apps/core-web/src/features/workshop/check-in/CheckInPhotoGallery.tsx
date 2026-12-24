@@ -18,6 +18,8 @@ type Props = {
   localPreviewUrls: Record<string, string>
   pendingUploadIds: string[]
   selectedMediaIds: string[]
+  /** Photos a damage marker shows; the others are labelled. */
+  assignedMediaIds: Set<string>
   removingMediaIds: string[]
   readOnly: boolean
   onToggle: (mediaId: string) => void
@@ -60,7 +62,7 @@ function PhotoThumbnail({ src, pendingUpload }: { src: string | undefined; pendi
 }
 
 export function CheckInPhotoGallery(props: Props) {
-  const { media, localPreviewUrls, pendingUploadIds, selectedMediaIds, removingMediaIds, readOnly, onToggle } = props
+  const { media, localPreviewUrls, pendingUploadIds, selectedMediaIds, assignedMediaIds, removingMediaIds, readOnly, onToggle } = props
   const { t } = useTranslation('workshop')
   const removal = usePhotoRemoval(props)
   if (media.length === 0) return null
@@ -70,7 +72,7 @@ export function CheckInPhotoGallery(props: Props) {
         const selected = selectedMediaIds.includes(item.id)
         const removing = removingMediaIds.includes(item.id)
         return (
-          <li key={item.id} className={removing ? 'relative opacity-50' : 'relative'} aria-busy={removing} data-testid="check-in-photo">
+          <li key={item.id} className={removing ? 'relative w-28 space-y-1 opacity-50' : 'relative w-28 space-y-1'} aria-busy={removing} data-testid="check-in-photo">
             <button
               type="button"
               className={`h-28 w-28 overflow-hidden rounded-md border-2 ${
@@ -102,6 +104,11 @@ export function CheckInPhotoGallery(props: Props) {
                 className="absolute -right-2 -top-2 h-11 w-11 rounded-full bg-background"
                 aria-label={t('checkIn.media.removeOption', { index: index + 1 })}
               />
+            )}
+            {!assignedMediaIds.has(item.id) && (
+              <span className="block text-xs text-muted-foreground" data-testid="check-in-photo-unassigned">
+                {t('checkIn.media.unassigned')}
+              </span>
             )}
           </li>
         )

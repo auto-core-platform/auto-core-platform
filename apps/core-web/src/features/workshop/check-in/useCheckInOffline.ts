@@ -227,6 +227,9 @@ export function useCheckInOffline({
         onPhotoUploadedRef.current(media)
         void refreshQueuedPhotos()
       },
+      onPassSettled: () => {
+        void refreshQueuedPhotos()
+      },
       isPaused: () => queuePausedRef.current,
       onAuthError: () => {
         setQueuePaused(true)

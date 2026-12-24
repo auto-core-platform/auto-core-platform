@@ -44,6 +44,7 @@ import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
 import { useCheckInConflict } from './useCheckInConflict'
 import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
+import { checkInPhotoState, liveSessionMedia } from './check-in-review-photos'
 import {
   buildOrderOfflineScopeKey,
   clearPendingCheckInCreate,
@@ -188,6 +189,7 @@ function useCheckInTyrePhotos(enqueueOfflinePhoto: (file: File, id: string) => P
   }, [])
 
   const registerPreview = (mediaId: string, objectUrl: string) => {
+    previewUrlsRef.current.add(objectUrl)
     setLocalPreviewUrls((previous) => ({ ...previous, [mediaId]: objectUrl }))
   }
 
@@ -388,6 +390,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     orderPrefill: orderPrefillFrom(orderQuery.data),
     sendTurn,
     pendingMediaIds,
+    givenUpMediaIds: () => checkInPhotoState(offlineRef.current?.queuedPhotos ?? [], mediaQuery).givenUp,
   })
 
   const onApplyLocalDraft = useCallback(
@@ -543,12 +546,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sessionQuery.data,
   ])
 
+  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery)
+
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
   const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, signatureMediaId)
   const checkInMedia = useMemo(
-    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, sessionMedia),
-    [mediaQuery.isError, mediaQuery.data, sessionMedia],
+    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, liveSessionMedia(sessionMedia, offline.queuedPhotos)),
+    [mediaQuery.isError, mediaQuery.data, sessionMedia, offline.queuedPhotos],
   )
 
   const waitingPhotos = useMemo(
@@ -663,6 +668,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     readOnly,
     online,
     odometerPending,
+    photoBlock: photos.block,
   })
 
   const handleNext = () =>
@@ -859,8 +865,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             missing={missingFields}
             signatureInkRef={signatureInkRef}
             signatureBasis={checkInSignatureBasis(draft, answeredInspection(inspectionQuery.data, checklist.answers), [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
-            media={gallery.media}
+            media={checkInMedia}
             localPreviewUrls={gallery.previewUrls}
+            {...photos.summary}
           />
         )}
 

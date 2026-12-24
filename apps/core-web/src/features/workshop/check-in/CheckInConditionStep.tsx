@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createRetryCheckInUploadsAction } from '@/features/actions/page-control-actions'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +12,7 @@ import { CheckInDamageSection } from './CheckInDamageSection'
 import { CheckInPhotoGallery } from './CheckInPhotoGallery'
 import { CheckInRejectedPhotos } from './CheckInRejectedPhotos'
 import { withoutRejected } from './check-in-queued-photos'
+import { markedMediaIds } from './check-in-review-photos'
 import { useCheckInDamageEditor } from './useCheckInDamageEditor'
 import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 
@@ -59,17 +60,13 @@ export function CheckInConditionStep({
   const { t } = useTranslation('workshop')
   const [isCapturing, setIsCapturing] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const damage = useCheckInDamageEditor({ markers: draft.damage_markers, onPatch, rejected })
-  const previewUrlsRef = useRef<Set<string>>(new Set())
-
-  useEffect(() => {
-    return () => {
-      for (const url of previewUrlsRef.current) {
-        URL.revokeObjectURL(url)
-      }
-      previewUrlsRef.current.clear()
-    }
-  }, [])
+  const damage = useCheckInDamageEditor({
+    markers: draft.damage_markers,
+    onPatch,
+    rejected,
+    // A selected photo can be gone meanwhile (discarded draft).
+    isPhotoAvailable: (id) => pendingUploadIds.includes(id) || media.some((item) => item.id === id),
+  })
 
   const handleCapture = async (file: File) => {
     if (readOnly) {
@@ -78,9 +75,8 @@ export function CheckInConditionStep({
     const clientUploadId = generateId()
     setIsCapturing(true)
     try {
-      const preview = URL.createObjectURL(file)
-      previewUrlsRef.current.add(preview)
-      onRegisterPreview(clientUploadId, preview)
+      // The flow owns the URL: step 3 still shows it after this step is gone.
+      onRegisterPreview(clientUploadId, URL.createObjectURL(file))
       await onQueuePhoto(file, clientUploadId)
       // Selected only once it is queued, so a marker never points at a photo nobody holds.
       damage.selectPhoto(clientUploadId)
@@ -170,6 +166,7 @@ export function CheckInConditionStep({
         <CheckInPhotoGallery
           orderId={orderId}
           media={allMedia}
+          assignedMediaIds={markedMediaIds(draft.damage_markers)}
           localPreviewUrls={localPreviewUrls}
           pendingUploadIds={pendingUploadIds}
           selectedMediaIds={damage.form.mediaIds}

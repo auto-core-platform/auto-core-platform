@@ -10,7 +10,9 @@ import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 import type { SignatureInk } from './signature-ink'
 import type { CheckInMissingField } from './check-in-complete-blocker'
-import type { CheckInZoneId } from './check-in-zones'
+import type { CheckInTyreSeason, CheckInZoneId } from './check-in-zones'
+import { CheckInReviewMediaAlert, CheckInReviewThumbnails, type CheckInReviewPhotoSources } from './CheckInReviewPhotos'
+import { unassignedPhotoIds, type CheckInPendingPhotos } from './check-in-review-photos'
 import type { RefObject } from 'react'
 
 type Props = {
@@ -31,6 +33,9 @@ type Props = {
   localPreviewUrls: Record<string, string>
   onInkChange?: (hasInk: boolean) => void
   missing: CheckInMissingField[]
+  pendingPhotos?: CheckInPendingPhotos
+  mediaUnavailable?: boolean
+  onReloadMedia?: () => void
   signatureInkRef: RefObject<SignatureInk>
   signatureBasis: string
 }
@@ -69,52 +74,61 @@ function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
   )
 }
 
-type DamageListProps = {
-  draft: CheckInDraftSnapshot
-  media: WorkshopCheckInMedia[]
-  localPreviewUrls: Record<string, string>
+function ConditionFacts({ draft }: { draft: CheckInDraftSnapshot }) {
+  const { t } = useTranslation('workshop')
+  const { tyre_season, exterior_notes, interior_notes } = draft.condition
+  const notes = [
+    { label: t('checkIn.fields.exteriorNotes'), value: exterior_notes },
+    { label: t('checkIn.fields.interiorNotes'), value: interior_notes },
+  ].filter((note) => note.value)
+  return (
+    <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.tyreSeason')}</dt>
+        <dd className="text-base">{t(`checkIn.tyreSeason.${tyre_season as CheckInTyreSeason}`)}</dd>
+      </div>
+      {notes.map((note) => (
+        <div key={note.label} className="sm:col-span-2">
+          <dt className="text-sm text-muted-foreground">{note.label}</dt>
+          <dd className="whitespace-pre-wrap text-base">{note.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }
 
-function DamageList({ draft, media, localPreviewUrls }: DamageListProps) {
+function DamageList({ draft, ...photos }: CheckInReviewPhotoSources & { draft: CheckInDraftSnapshot }) {
   const { t } = useTranslation('workshop')
-  if (draft.damage_markers.length === 0) return null
+  if (draft.damage_markers.length === 0) {
+    return <p className="mt-4 text-base font-medium">{t('checkIn.review.noDamage')}</p>
+  }
   return (
-          <ul className="mt-4 space-y-3 text-sm" aria-label={t('checkIn.damageListAria')}>
-            {draft.damage_markers.map((marker) => (
-                <li key={marker.id} className="space-y-1">
-                  <div>
-                    {t(`checkIn.zones.${marker.zone_id as CheckInZoneId}`)} —{' '}
-                    {t(`checkIn.damageTypes.${marker.type}`)}
-                    {marker.note ? ` — ${marker.note}` : ''}
-                  </div>
-                  {marker.media_ids.length > 0 && (
-                    <ul className="flex flex-wrap gap-2" aria-label={t('checkIn.review.markerPhotosAria')}>
-                      {marker.media_ids.map((mediaId) => {
-                        const item = media.find((entry) => entry.id === mediaId)
-                        const src = localPreviewUrls[mediaId] ?? item?.preview_url ?? undefined
-                        return (
-                          <li key={mediaId}>
-                            {src ? (
-                              <img
-                                src={src}
-                                alt={t('checkIn.review.markerPhotoAlt')}
-                                className="h-16 w-16 rounded-md border object-cover"
-                              />
-                            ) : (
-                              <span
-                                className="flex h-16 w-16 items-center justify-center rounded-md border bg-muted px-1 text-center text-xs text-muted-foreground"
-                              >
-                                {t('checkIn.review.markerPhotoAttached')}
-                              </span>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-                </li>
-            ))}
-          </ul>
+    <ul className="mt-4 space-y-3 text-sm" aria-label={t('checkIn.damageListAria')}>
+      {draft.damage_markers.map((marker) => (
+        <li key={marker.id} className="space-y-1">
+          <div>
+            {t(`checkIn.zones.${marker.zone_id as CheckInZoneId}`)} —{' '}
+            {t(`checkIn.damageTypes.${marker.type}`)}
+            {marker.note ? ` — ${marker.note}` : ''}
+          </div>
+          {marker.media_ids.length > 0 && (
+            <CheckInReviewThumbnails {...photos} ids={marker.media_ids} label={t('checkIn.review.markerPhotosAria')} />
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function UnassignedPhotos({ draft, ...photos }: CheckInReviewPhotoSources & { draft: CheckInDraftSnapshot }) {
+  const { t } = useTranslation('workshop')
+  const ids = unassignedPhotoIds(photos.media, photos.pending, draft.damage_markers)
+  if (ids.length === 0) return null
+  return (
+    <div className="mt-4 space-y-2">
+      <h3 className="text-base font-semibold">{t('checkIn.steps.condition.photosTitle')}</h3>
+      <CheckInReviewThumbnails {...photos} ids={ids} label={t('checkIn.review.photosAria')} />
+    </div>
   )
 }
 
@@ -136,10 +150,15 @@ export function CheckInReviewStep({
   localPreviewUrls,
   onInkChange,
   missing,
+  pendingPhotos = {},
+  mediaUnavailable = false,
+  onReloadMedia = () => undefined,
   signatureInkRef,
   signatureBasis,
 }: Props) {
   const { t } = useTranslation('workshop')
+  // A completed check-in shows the frozen record; whatever is still queued never became part of it.
+  const photos = { media, localPreviewUrls, pending: readOnly ? {} : pendingPhotos }
 
   return (
     <div className="space-y-8" data-testid="check-in-step-review">
@@ -153,7 +172,10 @@ export function CheckInReviewStep({
             : t('checkIn.steps.review.subtitleNoVehicle', { orderNumber })}
         </p>
         <VehicleFacts draft={draft} />
-        <DamageList draft={draft} media={media} localPreviewUrls={localPreviewUrls} />
+        <ConditionFacts draft={draft} />
+        <DamageList draft={draft} {...photos} />
+        <CheckInReviewMediaAlert show={mediaUnavailable} onReload={onReloadMedia} />
+        <UnassignedPhotos draft={draft} {...photos} />
         {record.status === 'COMPLETED' && record.completed_at && (
           <p className="mt-4 text-sm text-success" data-testid="check-in-completed-banner">
             {t('checkIn.review.completedAt', {

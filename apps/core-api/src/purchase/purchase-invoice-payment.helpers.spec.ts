@@ -36,6 +36,16 @@ describe('purchase invoice payment helpers', () => {
     });
   });
 
+  it('treats a bill with an active counter-entry, and the counter-entry itself, as settled (AUT-2878)', () => {
+    expect(
+      withPaymentSummary({ total_amount: '150.00', reversals: [{ id: 'rev-1' }] }, []).open_amount,
+    ).toBe('0.00');
+    expect(
+      withPaymentSummary({ total_amount: '-150.00', reverses_invoice_id: 'inv-1' }, []).open_amount,
+    ).toBe('0.00');
+    expect(withPaymentSummary({ total_amount: '150.00', reversals: [] }, []).open_amount).toBe('150.00');
+  });
+
   it('replaces the payment rows by the summary in list rows', () => {
     const row = toListRowWithPaymentSummary({ total_amount: '150.00', payments, lines: [] });
     expect(row).not.toHaveProperty('payments');

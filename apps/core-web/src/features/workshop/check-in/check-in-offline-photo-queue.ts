@@ -29,6 +29,8 @@ export type PhotoQueueUploadContext = {
   onAuthError?: () => void
   onUploadConflict?: () => void
   onRejected?: () => void
+  /** After each pass, also the timer-driven retries: rows may have changed state. */
+  onPassSettled?: () => void
 }
 
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -279,6 +281,10 @@ async function settleFinalUploadError(
   return null
 }
 
+function notifyPassSettled(context: PhotoQueueUploadContext): void {
+  context.onPassSettled?.()
+}
+
 /** Keeps the photo for a later try and schedules one while automatic retries are left. */
 async function keepForRetry(
   context: PhotoQueueUploadContext,
@@ -406,6 +412,7 @@ export async function processCheckInPhotoQueue(
     }
   } finally {
     processingScopeKeys.delete(scopeKey)
+    notifyPassSettled(context)
     if (pendingRerunByScope.get(scopeKey)) {
       pendingRerunByScope.delete(scopeKey)
       void processCheckInPhotoQueue(context)

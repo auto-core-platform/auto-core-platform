@@ -40,4 +40,18 @@ describe('AUT-3908: damage editor and a pending photo removal', () => {
     act(() => result.current.editor.save())
     expect(result.current.markers[0].media_ids).toEqual([])
   })
+
+  it('leaves out a selected photo that is gone, and keeps the links a damage already had', () => {
+    const rejected = { photos: [], onRemove: vi.fn() }
+    const marker: CheckInDamageMarker = { id: 'marker-1', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: ['linked'] }
+    const onPatch = vi.fn()
+    const { result } = renderHook(() =>
+      useCheckInDamageEditor({ markers: [marker], onPatch, rejected, isPhotoAvailable: () => false }),
+    )
+    act(() => result.current.edit(marker))
+    act(() => result.current.selectPhoto('gone'))
+    act(() => result.current.save())
+    const patch = onPatch.mock.lastCall?.[0] as (draft: CheckInDraftSnapshot) => Partial<CheckInDraftSnapshot>
+    expect(patch({ damage_markers: [marker] } as CheckInDraftSnapshot).damage_markers?.[0].media_ids).toEqual(['linked'])
+  })
 })

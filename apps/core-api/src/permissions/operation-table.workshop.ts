@@ -221,6 +221,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.confirmPickBoxReturned': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.releaseOrderedPickLine': op(
     'workshop.parts.pick',
     BACK_OFFICE,
@@ -730,6 +736,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'LoanerBookingsController.returnBooking': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerBookingsController.correctReturn': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerVehiclesController.lastReturn': op(
     'loaner.booking.return',
     BACK_OFFICE,
     'site',
