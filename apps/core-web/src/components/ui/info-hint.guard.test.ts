@@ -66,9 +66,9 @@ describe('InfoHint guard', () => {
       ],
       'components/settings/legal-entities-settings-tab.tsx': [
         'legalEntities.profile.mappings.description',
-        'legalEntities.seller.countryInfo',
         'legalEntities.create.countryInfo',
       ],
+      'components/settings/legal-entities/seller-form.tsx': ['legalEntities.seller.countryInfo'],
       'pages/agent/AgentSupervisionPage.tsx': ['banner.infoAria', 'banner.description'],
       'components/settings/VoiceTranslationSettingsTab.tsx': ['voiceTranslation.credentialInfoAria', 'voiceTranslation.credentialInfo'],
       'components/vehicles/VehicleGewaehrleistungSection.tsx': ['gewaehrleistungSection.repairsNoteAria', 'gewaehrleistungSection.repairsNote'],
