@@ -22106,7 +22106,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */

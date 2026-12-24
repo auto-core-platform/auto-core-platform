@@ -192,6 +192,7 @@
   "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED": "Gesperrt: Das Fahrzeug ist wieder im Bestand.",
   "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD": "Gesperrt: Das Fahrzeug wurde neu verkauft.",
   "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": "Gesperrt: Der Auftrag wurde inzwischen neu abgerechnet.",
+  "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": "Gesperrt: Der Auftrag ist nicht abgeschlossen.",
   "CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED": "Es wurde Geld ausbezahlt. Bitte Betrag neu prüfen und bestätigen.",
   "CREDIT_QUANTITY_INVALID": "Die Gutschriftsmenge ist ungültig. Bitte eine Zahl mit Punkt und höchstens drei Nachkommastellen eingeben.",
   "CRUISE_CONTROL": "Tempomat.",

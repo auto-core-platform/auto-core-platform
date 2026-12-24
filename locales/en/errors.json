@@ -225,6 +225,7 @@
     "CREDIT_NOTE_PREFIX_IN_USE": "Another number series already uses this prefix. Choose a different one.",
     "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Credit notes are only possible for issued invoices.",
+    "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": "Blocked: the workshop order is not completed.",
     "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": "Blocked: the order has been billed again.",
     "CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED": "Money was paid out. Check the amount and confirm again.",
     "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD": "Blocked: the vehicle has been sold again.",

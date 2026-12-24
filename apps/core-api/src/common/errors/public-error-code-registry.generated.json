@@ -919,6 +919,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": {
       "public": true,
       "params": []

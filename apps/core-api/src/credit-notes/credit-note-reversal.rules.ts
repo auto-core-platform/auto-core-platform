@@ -3,6 +3,7 @@ import {
   PaymentStatus,
   Prisma,
   VehicleSaleStatus,
+  WorkshopOrderStatus,
   type CreditNote,
   type Invoice,
 } from '@prisma/client';
@@ -20,6 +21,8 @@ export const CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES = {
     'The vehicle of this sale has been sold again.',
   CREDIT_NOTE_REVERSAL_ORDER_REBILLED:
     'The workshop order has been billed again since this credit note.',
+  CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED:
+    'The workshop order is not completed.',
 } as const;
 
 export type CreditNoteReversalBlockCode =
@@ -66,6 +69,25 @@ async function isOrderRebilled(
   return !!credited && isCreditedInvoiceRebilled(credited, orderInvoices);
 }
 
+/** Restoring the invoice under open work would leave the order stuck or closed with work unbilled. */
+async function isOrderUnfinished(
+  db: Prisma.TransactionClient,
+  invoice: Invoice,
+): Promise<boolean> {
+  if (!invoice.workshop_order_id || !invoice.fully_credited_at) return false;
+  const unfinished = await db.workshopOrder.count({
+    where: {
+      id: invoice.workshop_order_id,
+      tenant_id: invoice.tenant_id,
+      site_id: invoice.site_id!,
+      status: {
+        notIn: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+      },
+    },
+  });
+  return unfinished > 0;
+}
+
 export async function findCreditNoteReversalBlock(
   db: Prisma.TransactionClient,
   creditNote: Pick<CreditNote, 'status'>,
@@ -82,8 +104,11 @@ export async function findCreditNoteReversalBlock(
     );
     if (vehicle) return vehicle;
   }
-  return (await isOrderRebilled(db, invoice))
-    ? 'CREDIT_NOTE_REVERSAL_ORDER_REBILLED'
+  if (await isOrderRebilled(db, invoice)) {
+    return 'CREDIT_NOTE_REVERSAL_ORDER_REBILLED';
+  }
+  return (await isOrderUnfinished(db, invoice))
+    ? 'CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED'
     : null;
 }
 

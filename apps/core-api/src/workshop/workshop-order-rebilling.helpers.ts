@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { workshopOrderNotInvoiced } from '../common/errors/invoice-state-errors.js';
+import { hasLineOnNoValidInvoice } from './workshop-billed-lines.js';
 import { appendWorkshopOrderStatusChangedIfSited } from './workshop-domain-event.helpers.js';
 
 /**
@@ -127,7 +128,8 @@ export function billedInvoiceSelect(tenantId: string) {
 
 /**
  * AUT-2954: undoes the release above when the credit note is reversed: the invoice counts again and
- * its order returns to the round of its latest invoice. The caller has refused a rebilled invoice.
+ * its order returns to the round of its latest invoice. The caller has refused a rebilled invoice and
+ * an order that is not completed or invoiced.
  */
 export async function restoreReversedCreditInvoice(
   tx: Prisma.TransactionClient,
@@ -155,6 +157,8 @@ export async function restoreReversedCreditInvoice(
       !isCreditedInvoiceRebilled(invoice, invoices),
   );
   if (waiting) return;
+  // Work added since the credit note: the order stays in the raised round and only that gets billed.
+  if (await hasLineOnNoValidInvoice(tx, tenantId, orderId, invoices)) return;
   // A supplementary invoice lives in a later round than the restored one.
   const billingRound = Math.max(
     0,

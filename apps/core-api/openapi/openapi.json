@@ -71508,7 +71508,8 @@
               "CREDIT_NOTE_ALREADY_REVERSED",
               "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
               "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
-              "CREDIT_NOTE_REVERSAL_ORDER_REBILLED"
+              "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
+              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED"
             ]
           },
           "paidOutAmount": {

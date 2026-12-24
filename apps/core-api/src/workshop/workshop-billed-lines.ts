@@ -308,3 +308,54 @@ export async function assertNoLineMissingOnIssuedInvoices(
     lines: missing.slice(0, 5).map((line) => line.description),
   });
 }
+
+/** AUT-2954: whether a line of the order is on none of these invoices that still count, drafts included. */
+export async function hasLineOnNoValidInvoice(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  invoices: Array<{
+    status: InvoiceStatus;
+    fully_credited_at: Date | null;
+    items: Array<{ workshop_task_line_item_id: string | null }>;
+  }>,
+): Promise<boolean> {
+  const billed = new Set(
+    invoices
+      .filter(
+        (invoice) =>
+          invoice.status !== InvoiceStatus.CANCELLED &&
+          !invoice.fully_credited_at,
+      )
+      .flatMap((invoice) => invoice.items)
+      .map((item) => item.workshop_task_line_item_id),
+  );
+  const tasks = await tx.workshopTask.findMany({
+    where: { tenant_id: tenantId, workshop_order_id: orderId },
+    select: {
+      cost_bearer: true,
+      line_items: {
+        where: { tenant_id: tenantId },
+        select: {
+          id: true,
+          description: true,
+          quantity: true,
+          unit_price: true,
+          gross_unit_price: true,
+          cost_bearer: true,
+          customer_share_pct: true,
+          part_execution_status: true,
+        },
+      },
+    },
+  });
+  return tasks.some((task) =>
+    task.line_items.some(
+      (line) =>
+        line.part_execution_status !==
+          WorkshopPartLineExecutionStatus.CANCELLED &&
+        invoicedParts(task, line).length > 0 &&
+        !billed.has(line.id),
+    ),
+  );
+}

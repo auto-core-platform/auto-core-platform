@@ -1,4 +1,4 @@
-import { CostBearer, InvoiceStatus, type Prisma } from '@prisma/client';
+import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   isCreditedInvoiceRebilled,
@@ -63,8 +63,28 @@ describe('isCreditedInvoiceRebilled (AUT-2954)', () => {
 });
 
 describe('restoreReversedCreditInvoice (AUT-2954)', () => {
-  const run = async (invoices: ReturnType<typeof invoice>[]) => {
+  const run = async (
+    invoices: ReturnType<typeof invoice>[],
+    lineIds: string[] = [],
+  ) => {
+    const line = (id: string) => ({
+      id,
+      description: id,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(10),
+      gross_unit_price: null,
+      cost_bearer: null,
+      customer_share_pct: null,
+      part_execution_status: null,
+    });
     const tx = {
+      workshopTask: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { cost_bearer: null, line_items: lineIds.map(line) },
+          ]),
+      },
       invoice: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findMany: jest.fn().mockResolvedValue(invoices),
@@ -96,6 +116,12 @@ describe('restoreReversedCreditInvoice (AUT-2954)', () => {
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { billing_round: 1 } }),
     );
+  });
+
+  it('keeps the raised round while a line is on no invoice', async () => {
+    const update = await run([invoice({}, ['line-1'])], ['line-1', 'line-new']);
+
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('keeps the order open while another credited invoice is not billed again', async () => {

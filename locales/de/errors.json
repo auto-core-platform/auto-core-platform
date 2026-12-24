@@ -225,6 +225,7 @@
     "CREDIT_NOTE_PREFIX_IN_USE": "Dieses Präfix nutzt bereits ein anderer Nummernkreis. Bitte ein anderes wählen.",
     "CREDIT_NOTE_REASON_REQUIRED": "Für die Gutschrift ist ein Grund erforderlich.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
+    "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": "Gesperrt: Der Auftrag ist nicht abgeschlossen.",
     "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": "Gesperrt: Der Auftrag wurde inzwischen neu abgerechnet.",
     "CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED": "Es wurde Geld ausbezahlt. Bitte Betrag neu prüfen und bestätigen.",
     "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD": "Gesperrt: Das Fahrzeug wurde neu verkauft.",
