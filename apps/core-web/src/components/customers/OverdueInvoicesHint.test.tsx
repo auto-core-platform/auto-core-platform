@@ -18,8 +18,8 @@ vi.mock('@/access/use-access', () => ({
 
 const FLAG_URL = '/api/finance/legacy-open-items/customers/c1/overdue-flag'
 
-const answer = (has_overdue: boolean, status = 200) =>
-  vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ customer_id: 'c1', has_overdue }), { status }))
+const answer = (has_overdue: boolean, status = 200, as_of: string | null = null) =>
+  vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ customer_id: 'c1', has_overdue, as_of }), { status }))
 
 function renderHint({ customerId }: { customerId?: string } = { customerId: 'c1' }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -48,6 +48,15 @@ describe('OverdueInvoicesHint', () => {
     expect(hint()).not.toHaveTextContent(/\d/)
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
     expect(fetchWithAuth).toHaveBeenCalledWith(FLAG_URL)
+  })
+
+  it('names the snapshot date of legacy items, still without amounts', async () => {
+    answer(true, 200, '2026-07-22')
+    renderHint()
+    expect(await screen.findByTestId('overdue-invoices-hint')).toHaveTextContent(
+      'Überfällige Rechnungen – Buchhaltung klären · Vorsystem-Stand 22. Juli 2026',
+    )
+    expect(hint()).not.toHaveTextContent(/€|EUR|\d,\d{2}/)
   })
 
   it.each([
@@ -103,10 +112,10 @@ describe('IntakePaymentHint', () => {
 describe('useOverdueCustomers', () => {
   function List({ ids }: { ids: (string | undefined)[] }) {
     const overdue = useOverdueCustomers(ids)
-    return <output>{[...overdue].join()}</output>
+    return <output>{[...overdue.values()].map((customer) => `${customer.customer_id} ${customer.as_of}`).join()}</output>
   }
   const flags = (status = 200) =>
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ customer_ids: ['c2'] }), { status }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ customers: [{ customer_id: 'c2', as_of: '2026-07-22' }] }), { status }))
 
   beforeEach(() => {
     session.role = 'SALES'
@@ -117,7 +126,7 @@ describe('useOverdueCustomers', () => {
   it('loads the whole list in one request, without duplicates', async () => {
     flags()
     renderWithClient(<List ids={['c2', 'c1', undefined, 'c2']} />)
-    expect(await screen.findByText('c2')).toBeInTheDocument()
+    expect(await screen.findByText('c2 2026-07-22')).toBeInTheDocument()
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items/overdue-flags?customerIds=c1,c2')
   })
@@ -127,7 +136,7 @@ describe('useOverdueCustomers', () => {
     const client = renderWithClient(<List ids={['c2']} />)
     await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
     await settled(client)
-    expect(screen.queryByText('c2')).not.toBeInTheDocument()
+    expect(screen.queryByText(/c2/)).not.toBeInTheDocument()
   })
 
   it.each([

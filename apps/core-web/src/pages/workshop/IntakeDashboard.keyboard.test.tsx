@@ -37,7 +37,7 @@ describe('resolveKeyAction (AUT-1965)', () => {
 })
 
 const mocks = vi.hoisted(() => ({ dialog: vi.fn() }))
-vi.mock('@/components/customers/use-overdue-customers', () => ({ useOverdueCustomers: () => new Set<string>() }))
+vi.mock('@/components/customers/use-overdue-customers', () => ({ useOverdueCustomers: () => new Map() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ACCOUNTING') }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal<typeof import('@tanstack/react-query')>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
 vi.mock('@/api/vehicles', () => ({ useUpdateVehicle: () => ({ mutateAsync: vi.fn(), isPending: false }) }))

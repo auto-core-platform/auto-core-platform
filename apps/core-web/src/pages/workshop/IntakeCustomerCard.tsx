@@ -3,6 +3,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import type { WorkshopSearchResponse } from '@/api/types'
+import type { LegacyOpenItemOverdueCustomer } from '@/api/useLegacyOpenItems'
 import { PaymentHintBadge } from '@/components/customers/OverdueInvoicesHint'
 import { IntakeWriteGate } from './IntakeWriteGate'
 import { IntakeActiveOrderLine, IntakeVehicleAction } from './IntakeVehicleOrder'
@@ -12,7 +13,7 @@ type SearchCustomer = WorkshopSearchResponse['data']['customers'][number]
 
 interface IntakeCustomerCardProps {
   customer: SearchCustomer
-  paymentHint: boolean
+  paymentHint: LegacyOpenItemOverdueCustomer | undefined
   canRegister: boolean
   canCreateOrder: boolean
   /** "+ Fahrzeug": opens the quick registration with this customer preselected. */
@@ -29,7 +30,7 @@ export function IntakeCustomerCard({ customer, paymentHint, canRegister, canCrea
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="font-bold">{customer.first_name} {customer.last_name}</div>
-            {paymentHint && <PaymentHintBadge />}
+            {paymentHint && <PaymentHintBadge asOf={paymentHint.as_of} />}
             <div className="flex flex-wrap items-center gap-x-3 text-sm">
               <IntakePhoneLink phone={customer.phone} />
               {customer.email && (

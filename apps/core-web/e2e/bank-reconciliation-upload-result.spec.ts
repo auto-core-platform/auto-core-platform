@@ -174,4 +174,69 @@ test.describe("Bank statement upload result (AUT-1325)", () => {
       });
     });
   }
+
+  for (const viewport of [
+    { name: "375", width: 375, height: 812 },
+    { name: "1280", width: 1280, height: 800 },
+  ]) {
+    test(`pending entries are counted and a re-upload reports the recovered booking (AUT-2927, ${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
+      });
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockBankReconciliationApis(page, {
+        transaction: bankTransaction({ id: "tx-res-3", bank_ref: "REF-RES-3" }),
+        suggestions: [],
+      });
+      const counts = [
+        { importedCount: 1, importedCreditCount: 1, rejectedFutureCount: 1 },
+        { importedCount: 1, importedCreditCount: 1, rejectedFutureCount: 0 },
+      ];
+      let call = 0;
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/imports"),
+        (route) => {
+          if (route.request().method() !== "POST") return route.fallback();
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              ...RESULTS[0],
+              ...counts[Math.min(call++, counts.length - 1)],
+              importedDebitCount: 0,
+              skippedPendingCount: 1,
+              warnings: [],
+            }),
+          });
+        },
+      );
+      await page.goto("/finance/bank-reconciliation");
+      const input = page.getByLabel(deFinance.bankReconciliation.aria.uploadInput);
+      const file = { name: "statement.xml", mimeType: "application/xml", buffer: Buffer.from("x") };
+      const toast = (text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
+
+      await input.setInputFiles(file);
+      const first = toast(
+        "1 Zahlungseingang zum Abgleich, 1 Buchung mit Zukunftsdatum abgelehnt, 1 Vormerkung nicht übernommen.",
+      );
+      await expect(first).toHaveAttribute("data-mounted", "true");
+      await expect(first).toHaveCSS("opacity", "1");
+      await testInfo.attach(`upload-result-pending-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await page.reload();
+      await input.setInputFiles(file);
+      const recovered = toast("1 Zahlungseingang zum Abgleich, 1 Vormerkung nicht übernommen.");
+      await expect(recovered).toHaveAttribute("data-mounted", "true");
+      await expect(recovered).toHaveCSS("opacity", "1");
+      await testInfo.attach(`upload-result-recovered-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
 });

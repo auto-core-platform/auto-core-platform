@@ -26,7 +26,7 @@ export function IntakeSearchResults({ results, canRegister, canCreateOrder, canA
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t('intakeDashboard.vehicles')}</h2>
           {results.vehicles.map(vehicle => (
-            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} active={vehicle.id === activeVehicleId} paymentHint={overdue.has(vehicle.customer?.id ?? '')} />
+            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} active={vehicle.id === activeVehicleId} paymentHint={overdue.get(vehicle.customer?.id ?? '')} />
           ))}
         </div>
       )}
@@ -38,7 +38,7 @@ export function IntakeSearchResults({ results, canRegister, canCreateOrder, canA
             <IntakeCustomerCard
               key={customer.id}
               customer={customer}
-              paymentHint={overdue.has(customer.id)}
+              paymentHint={overdue.get(customer.id)}
               canRegister={canRegister}
               canCreateOrder={canCreateOrder}
               onAddVehicle={onAddVehicle}

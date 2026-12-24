@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' }
@@ -39,12 +39,13 @@ async function setup(page: Page, { overdueIds = [OVERDUE.id], lang = 'de' }: { o
   await page.route(AutoCorePage.apiRouteMatcher(FLAGS), (route) => {
     const ids = new URL(route.request().url()).searchParams.get('customerIds') ?? ''
     calls.batch.push(ids)
-    return route.fulfill({ json: { customer_ids: ids.split(',').filter((id) => overdueIds.includes(id)) } })
+    const customers = ids.split(',').filter((id) => overdueIds.includes(id)).map((id) => ({ customer_id: id, as_of: null }))
+    return route.fulfill({ json: { customers } })
   })
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp('/api/finance/legacy-open-items/customers/[^/]+/overdue-flag')), (route) => {
     calls.single += 1
     const id = new URL(route.request().url()).pathname.split('/').at(-2) ?? ''
-    return route.fulfill({ json: { customer_id: id, has_overdue: overdueIds.includes(id) } })
+    return route.fulfill({ json: { customer_id: id, has_overdue: overdueIds.includes(id), as_of: null } })
   })
   return calls
 }

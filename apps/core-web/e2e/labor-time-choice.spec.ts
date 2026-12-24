@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { revealSettled } from './utils/reveal';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const WORKSHOP_ORDER_ID = 'WS-LABOR-CHOICE-001';
@@ -141,7 +142,7 @@ for (const viewport of [
             standardTimeFitmentId: scenario.fitmentId,
           }),
         ]);
-        await badge.scrollIntoViewIfNeeded();
+        await revealSettled(badge);
         await testInfo.attach(`labor-time-chosen-${scenario.key}-de-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -167,7 +168,7 @@ for (const viewport of [
         const badge = page.getByText(tle.timeSource[sure.source]);
         await expect(badge).toBeVisible();
         expect(patched).toEqual([expect.objectContaining({ standardTimeSource: sure.source })]);
-        await badge.scrollIntoViewIfNeeded();
+        await revealSettled(badge);
         await testInfo.attach(`labor-time-source-${sure.key}-de-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',

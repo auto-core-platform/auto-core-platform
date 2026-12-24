@@ -23,9 +23,9 @@ const withOrder = (order: unknown) => ({
   customers: [{ ...WITH_CUSTOMER.customers[0], vehicles: [{ ...WITH_CUSTOMER.customers[0].vehicles[0], active_order: order }] }],
 })
 
-const mocks = vi.hoisted(() => ({ role: 'SALES' as string, result: null as unknown }))
+const mocks = vi.hoisted(() => ({ role: 'SALES' as string, result: null as unknown, overdue: new Map<string, { customer_id: string, as_of: string | null }>() }))
 
-vi.mock('@/components/customers/use-overdue-customers', () => ({ useOverdueCustomers: () => new Set<string>() }))
+vi.mock('@/components/customers/use-overdue-customers', () => ({ useOverdueCustomers: () => mocks.overdue }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
 vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: () => ({ ownerlessVehicle: null }) }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal<typeof import('@tanstack/react-query')>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
@@ -126,5 +126,18 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
       renderWithRouter()
       expect(screen.queryByRole('button', { name: 'Termin annehmen' })).toBeNull()
     })
+  })
+})
+
+describe('IntakeDashboard payment hint (AUT-2981)', () => {
+  it('dates the hint on the vehicle and customer hit of a customer with overdue legacy items', async () => {
+    mocks.role = 'SALES'
+    mocks.result = WITH_CUSTOMER
+    mocks.overdue = new Map([['c1', { customer_id: 'c1', as_of: '2026-07-22' }]])
+    render(<IntakeDashboard />)
+    const hints = await screen.findAllByTestId('overdue-invoices-hint')
+    expect(hints).toHaveLength(2)
+    for (const hint of hints) expect(hint).toHaveTextContent('Vorsystem-Stand 22. Juli 2026')
+    mocks.overdue = new Map()
   })
 })
