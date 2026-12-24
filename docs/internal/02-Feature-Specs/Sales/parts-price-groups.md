@@ -42,7 +42,7 @@ Customers can have a parts price group with ordered rules. Every document line g
 - `invoices/invoice-creation.helpers.ts` knows discounts; check that the workshop path passes them
 - Web: line editor, board and other screens with line totals; PDFs of order and estimate
 
-Rules: workshop lines accept only `PERCENT` in the first version. On a line with a gross price the percentage applies to the gross line total. When a goodwill line is split, the net after discount is split and the two parts carry no discount of their own.
+Rules: workshop lines accept only `PERCENTAGE` (`DiscountType`) in the first version. On a line with a gross price the percentage applies to the gross line total. When a goodwill line is split, the net after discount is split and the two parts carry no discount of their own.
 
 ## Database Impact (proposed)
 
@@ -72,6 +72,8 @@ Input: part (brand, revenue group, `CatalogItem.cost_price`, base price), decidi
    - `MARKUP_ON_COST`: `unit_price` = cost × (1 + percent / 100), no line discount
    - `DISCOUNT_ON_SALES_PRICE`: `unit_price` = base price, line discount = percent
 5. Without a match: `unit_price` = base price, line discount = the customer's fixed discount, if any.
+
+**Limits.** A discount is more than 0 and at most 100 percent. A markup is 0 or more; a price below cost is only possible as a manual price or through a discount. Values outside are refused on save and are a row error on import.
 
 `range_basis = SALES_PRICE` tests the base price of step 2. Cost is `CatalogItem.cost_price`, the value the part shows. The average cost of the stock valuation is deliberately not used, because it would change prices with every goods receipt.
 

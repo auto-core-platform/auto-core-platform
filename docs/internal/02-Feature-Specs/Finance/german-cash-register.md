@@ -71,6 +71,7 @@ Port operations: `requestPayment(invoice number, amount, currency, reference)`, 
 - If the answer is missing, the payment stays "open at the register". ACP asks again and does not guess. The invoice is not marked as paid.
 - **The register's result is always stored**, because the money has already been taken. New table `external_register_results`: reference (unique per tenant), site, invoice, requested amount, state (`OPEN`, `DONE`, `CANCELLED`), receipt number and date, register number, payment type, received amount, assigned amount.
 - The payment is created from this row for the assigned amount, at most the open balance. Received minus assigned is "to clarify". It is listed and counts on ACP's side in the daily comparison. A person decides: **customer credit** – the assigned amount rises by it, so it is counted once; **paid back on the register** – number, date and payment type of the refund receipt are stored, and the amount counts as negative on that day.
+- Reversing the payment lowers the assigned amount. The money returns to "to clarify" and still counts on its receipt day.
 - A partial payment leaves the rest open.
 - A refund happens on the register first and is booked in ACP as in slice 1.
 - Credentials are stored like other integration secrets and never logged. Card numbers are never requested or stored.

@@ -21,7 +21,7 @@ tags:
 
 ## Context
 
-| Current implementation (`main` eef7928f) | Consequence |
+| Current implementation (`main` 4377fd60) | Consequence |
 |---|---|
 | `CatalogItem.retail_price` is the only sales price of a part. | Trade customers, fleets and other workshops with agreed prices need a manual price on every line. |
 | `Customer.labor_price_group_id` exists for labor only. | There is no counterpart for parts. |

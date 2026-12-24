@@ -503,7 +503,7 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 | 24,000.00 (correct) | 20,000.00 | 5,000.00 |
 | 20,000.00 (wrong) | 16,666.67 | 8,333.33 |
 
-Many old systems and the stock account hold the net value. The extractor adds the VAT for `VAT_SHOWN`; the dry run shows both values.
+Many old systems and the stock account hold the net value. The extractor adds the VAT for `VAT_SHOWN`; the dry run shows both values. ACP takes the input VAT out with the rate valid at the sale. For a car bought at another rate (Germany, second half of 2020: 16 %) the extractor therefore uses the current rate, so that the net cost stays right; the row gets a warning, because the gross value then differs from the seller's invoice.
 
 **Rules**
 
@@ -519,6 +519,7 @@ Many old systems and the stock account hold the net value. The extractor adds th
 - Closed accounting periods do not block opening rows with older dates, because nothing is posted. The normal purchase keeps its check.
 - A second run of the same file changes nothing.
 - The purchase page shows "Anfangsbestand" and the import job. Prices and dates cannot be edited there. A later cost correction is an adjustment row with a reason.
+- **No batch undo:** both new import types are added to `DOC_OR_FINANCIAL_IMPORT_TYPES` in `import-undo.guard.ts`.
 - **Cancelling one car:** by counter entries dated on the day of the cancellation, without the period check for the old receipt date, while the car has no sale, reservation, workshop cost or move. The purchase and its imported cost rows are all reversed. If the files are then imported again, a row whose purchase is cancelled counts as new: the mapping moves to the new purchase, and its cost rows are booked again for it.
 
 **Cars in a special state**
@@ -529,7 +530,7 @@ Many old systems and the stock account hold the net value. The extractor adds th
 | Invoiced, not handed over | Not stock; hand over with the old papers |
 | Ordered, not received | Not in the file; separate list, receive in ACP as a normal purchase |
 
-**Dry run totals** by site, role and tax basis: number, purchase price as in the file, **net book value** (purchase price without deductible VAT, plus later costs), number of cars without a price. A person compares the net book value with the accounts of the old system before the import is applied.
+**Dry run totals** by site, role and tax basis: number, purchase price as in the file, **net book value** (purchase price without deductible VAT, plus later costs), number of cars without a price. A person compares the net book value with the accounts of the old system before the import is applied. Cars that accounting has written down differ from the accounts; this is explained in the reconciliation sheet, and the purchase price is not changed.
 
 **Acceptance cases**
 

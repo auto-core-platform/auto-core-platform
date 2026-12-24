@@ -32,6 +32,7 @@ How a dealership moves from an old dealer system to ACP. Strategy: [ADR-0031](..
 | Data scope and age limits agreed | | | ☐ |
 | Required interfaces checked in the [interface register](../02-Feature-Specs/Platform/interface-register.md) | | | ☐ |
 | Register path decided per legal entity (section 6); Germany: written answer of the tax adviser is there | | | ☐ |
+| Way back for ACP after a no-go decided with engineering and tried in a rehearsal (section 5, No-go) | | | ☐ |
 | Import of open workshop orders exists and is part of the rehearsal (AUT-631) | | | ☐ |
 | Way for old invoices after the switch agreed with accounting and tax adviser (section 8) | | | ☐ |
 | Germany: process documentation for ACP written (GoBD) | | | ☐ |
@@ -108,6 +109,7 @@ The switch is at a month and VAT period boundary.
 | Users of the old system set to read only | | | ☐ |
 | Backup of the old system, restore tested | | | ☐ |
 | Final extract, files checked against the manifest | | | ☐ |
+| Restore point of ACP taken, immediately before the final import; time noted | | | ☐ |
 | Import and reconciliation sheet complete | | | ☐ |
 | Price sample check repeated | | | ☐ |
 | Live orders retyped and checked | | | ☐ |
@@ -117,7 +119,13 @@ The switch is at a month and VAT period boundary.
 | **After Go only:** old register retired, new register in use (section 6) | | | ☐ |
 | Mail, push and interfaces switched on, one after the other | | | ☐ |
 
-No-go: open the old system for writing again, note the reason, set a new date. The old register stays in use; that is why it is retired only after Go.
+**No-go:** open the old system for writing again, note the reason, set a new date. The old register stays in use; that is why it is retired only after Go.
+
+ACP must go back to the state before the final import. **Never import the next final extract on top of the failed one.** Opening stock is posted per cutover date: a second import with a new date adds the full quantity again and doubles the stock, and the dry run does not report it. Opening stock and open orders cannot be undone as a batch.
+
+- Engineering restores ACP to the restore point. Customers, vehicles and early appointments entered before it are kept. This restores the whole database, so it is only allowed while no other dealership works in it.
+- Otherwise use a new, empty tenant: set it up again, import everything again, and retype the early appointments. The failed tenant is locked and its data is deleted under the processing agreement.
+- Before the next attempt, check that parts stock, cars in stock and imported orders in ACP are zero.
 
 ## 6. Register
 
