@@ -144,6 +144,11 @@ function holderEvidence(holder: { firstName: string; lastName: string }) {
 
 function buildApplyService(holder: { firstName: string; lastName: string }) {
   const tx = {
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'DE' } }),
+    },
     registrationDocumentIntake: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -213,6 +218,7 @@ describe('RegistrationIntakeApplyService customer name rule (AUT-2229)', () => {
     expect(tx.customer.create).toHaveBeenCalledWith({
       data: {
         tenant_id: TENANT_ID,
+        address_country: 'DE',
         first_name: 'Max',
         last_name: 'Muster',
         type: 'PRIVATE',

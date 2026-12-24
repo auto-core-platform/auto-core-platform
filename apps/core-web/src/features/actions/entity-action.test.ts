@@ -16,6 +16,7 @@ import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
+import { createRevenueExportAction } from './revenue-actions'
 import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
@@ -378,6 +379,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
+      createRevenueExportAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
       createFinancePeriodUnlockAction(passthroughT as TFunction<'settings'>),
       ...createAutosignPageActions(passthroughT as TFunction<'settings'>),

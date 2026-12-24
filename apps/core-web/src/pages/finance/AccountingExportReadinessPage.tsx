@@ -126,7 +126,15 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
 
   return (
     <>
-      <ReadinessSummary response={response} />
+      <ReadinessSummary
+        response={response}
+        selectedStatus={state.status}
+        onStatusToggle={(next) => {
+          state.showStatus(next)
+          if (next && state.tableState.globalFilter) state.changeSearch('')
+          resetToFirstPage()
+        }}
+      />
       <ReasonChips
         reasons={response?.summary.reasons ?? []}
         selectedReason={state.reason}
