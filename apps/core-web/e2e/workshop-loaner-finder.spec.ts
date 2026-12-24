@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page, type TestInfo } from './fixtures
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { heightOf } from './utils/height-of'
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
 
 /** AUT-3983: "which car is free from … to …" on /workshop/loaner-vehicles with a fleet of 22. */
@@ -199,7 +200,7 @@ for (const viewport of [
       await shot(page, testInfo, `loaner-finder-week-${viewport.name}`)
 
       const gap = week.getByRole('button', { name: /^Ersatz 05 am/ }).last()
-      await expect.poll(async () => Math.round((await gap.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(gap)).toBeGreaterThanOrEqual(44)
       await gap.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByTestId('booking-vehicle')).toContainText('W-ERS 05')
