@@ -142,7 +142,7 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     );
   });
 
-  it('rejects callers who are not owner or admin', async () => {
+  it('rejects callers who are not report readers', async () => {
     identity.assertAttendanceReportReader.mockImplementation(() => {
       throw new ForbiddenException();
     });

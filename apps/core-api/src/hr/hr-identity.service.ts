@@ -61,9 +61,13 @@ export class HrIdentityService {
     }
   }
 
-  assertOwnerAdmin(): void {
+  isOwnerAdmin(): boolean {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    if (role !== 'OWNER' && role !== 'ADMIN') {
+    return role === 'OWNER' || role === 'ADMIN';
+  }
+
+  assertOwnerAdmin(): void {
+    if (!this.isOwnerAdmin()) {
       throw new ForbiddenException('Tenant admin access is required.');
     }
   }

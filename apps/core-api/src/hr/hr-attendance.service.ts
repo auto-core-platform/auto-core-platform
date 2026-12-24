@@ -665,7 +665,15 @@ export class HrAttendanceService {
   ): Promise<AttendanceEventResponseDto[]> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    return this.loadAttendance(tenantId, query);
+    const events = await this.loadAttendance(tenantId, query);
+    if (this.identity.isOwnerAdmin()) return events;
+    // The month report needs times only: entry notes, void reasons and the change history stay with OWNER/ADMIN (AUT-3018).
+    return events.map((event) => ({
+      ...event,
+      note: null,
+      voidReason: null,
+      change: null,
+    }));
   }
 
   private async loadAttendance(

@@ -1525,7 +1525,8 @@ describe('HR Attendance Clock & Management (e2e)', () => {
 
   describe('AUT-3018 month report per role', () => {
     const tokens: Record<string, string> = {};
-    const day = utcDateOnly(-2);
+    // Far enough back that no other test of this file writes into the day.
+    const day = utcDateOnly(-240);
     const reads = () => [
       `/api/hr/attendance?from=${day}&to=${day}`,
       `/api/hr/attendance/day-totals?from=${day}&to=${day}`,
@@ -1553,6 +1554,27 @@ describe('HR Attendance Clock & Management (e2e)', () => {
             role,
           });
         }
+        await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: otherEmployeeId,
+            start_on: new Date(`${day}T00:00:00Z`),
+            end_on: new Date(`${day}T00:00:00Z`),
+            leave_type: 'SICK',
+            minutes_charged: 480,
+            note: 'Diagnose',
+          },
+        });
+        await basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: otherEmployeeId,
+            type: 'CLOCK_IN',
+            source: 'MANAGER',
+            occurred_at: new Date(`${day}T08:00:00Z`),
+            note: 'Nachtrag',
+          },
+        });
       });
     });
 
@@ -1578,6 +1600,33 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(
         context.body.employees.map((e: { id: string }) => e.id),
       ).not.toContain(crossTenantEmployeeId);
+    });
+
+    it('ACCOUNTING sees the sick day and the punch, but no absence or entry texts', async () => {
+      const calendar = await get(
+        tokens.ACCOUNTING,
+        `/api/hr/attendance/calendar?from=${day}&to=${day}`,
+      ).expect(200);
+      expect(calendar.body).toContainEqual(
+        expect.objectContaining({
+          employeeId: otherEmployeeId,
+          day,
+          absences: [{ type: 'SICK', minutes: 480 }],
+        }),
+      );
+      expect(JSON.stringify(calendar.body)).not.toContain('Diagnose');
+      const events = await get(
+        tokens.ACCOUNTING,
+        `/api/hr/attendance?from=${day}&to=${day}`,
+      ).expect(200);
+      expect(events.body).toEqual([
+        expect.objectContaining({
+          employeeId: otherEmployeeId,
+          note: null,
+          voidReason: null,
+          change: null,
+        }),
+      ]);
     });
 
     it.each(['SALES', 'TECH'])(

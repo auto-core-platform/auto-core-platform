@@ -51,6 +51,7 @@ describe('HrAttendanceService', () => {
     resolveMe: jest.Mock;
     assertOwnerAdmin: jest.Mock;
     assertAttendanceReportReader: jest.Mock;
+    isOwnerAdmin: jest.Mock;
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -102,6 +103,7 @@ describe('HrAttendanceService', () => {
       }),
       assertOwnerAdmin: jest.fn(),
       assertAttendanceReportReader: jest.fn(),
+      isOwnerAdmin: jest.fn().mockReturnValue(true),
     };
     tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -1693,6 +1695,33 @@ describe('HrAttendanceService', () => {
       expect(identity.assertAttendanceReportReader).toHaveBeenCalled();
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('evt-1');
+    });
+
+    it.each([
+      ['OWNER/ADMIN', true, 'Nachtrag'],
+      ['ACCOUNTING', false, null],
+    ])('returns the entry note to %s: %#', async (_role, admin, note) => {
+      identity.isOwnerAdmin.mockReturnValue(admin);
+      prisma.attendanceEvent.findMany.mockResolvedValue([
+        {
+          id: 'evt-1',
+          tenant_id: 'tenant-1',
+          employee_id: 'emp-1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: AttendanceEventSource.SELF,
+          occurred_at: new Date('2026-08-22T08:00:00Z'),
+          note: 'Nachtrag',
+          createdAt: new Date('2026-08-22T08:00:00Z'),
+        },
+      ]);
+
+      const [event] = await service.getAttendance({
+        from: '2026-08-01',
+        to: '2026-08-22',
+        employeeId: 'emp-1',
+      });
+
+      expect(event).toMatchObject({ id: 'evt-1', note });
     });
 
     it('throws BadRequestException if date range exceeds 31 days', async () => {
