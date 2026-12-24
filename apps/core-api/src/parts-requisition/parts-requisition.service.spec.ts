@@ -73,6 +73,7 @@ function buildTransactionClient() {
     partsRequisitionLine: {
       create: jest.fn(),
     },
+    invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findMany: jest.fn(),

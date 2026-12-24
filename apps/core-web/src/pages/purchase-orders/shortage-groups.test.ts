@@ -71,6 +71,13 @@ describe('shortage-groups', () => {
     ['', null],
     ['-1', null],
     ['abc', null],
+    ['-3', null],
+    ['12,345', null],
+    ['99999,99', 99999.99],
+    ['99.999,99', 99999.99],
+    ['99999,999', null],
+    ['100000', null],
+    ['99999999999', null],
   ])('parses unit cost %j as %j', (raw, expected) => {
     expect(parseUnitCost(raw)).toBe(expected)
   })

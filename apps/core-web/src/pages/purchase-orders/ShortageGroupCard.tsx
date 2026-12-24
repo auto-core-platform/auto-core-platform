@@ -12,12 +12,12 @@ import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
 import { alreadyOrderedLines, type AlreadyOrderedLine } from './already-ordered'
 import { ShortageDraftPicker, type DraftOrder } from './ShortageDraftPicker'
+import { ShortageUnitCostField } from './ShortageUnitCostField'
 import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
 import { ShortageVendorPicker } from './ShortageVendorPicker'
@@ -96,18 +96,7 @@ function ShortageRow({
         {t('shortages.missing', { quantity: formatQuantity(Number(shortage.shortageQuantity)) })}
       </div>
       {orderable ? (
-        <div className="flex items-center gap-2">
-          <Label htmlFor={`cost-${shortage.workshopTaskLineItemId}`} className="text-sm">
-            {t('columns.unitCost')}
-          </Label>
-          <Input
-            id={`cost-${shortage.workshopTaskLineItemId}`}
-            inputMode="decimal"
-            className="w-24 text-right max-sm:min-h-11"
-            value={unitCost}
-            onChange={(event) => onUnitCost(event.target.value)}
-          />
-        </div>
+        <ShortageUnitCostField shortage={shortage} required={selected} value={unitCost} onChange={onUnitCost} />
       ) : null}
     </li>
   )

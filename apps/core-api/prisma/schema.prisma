@@ -291,6 +291,9 @@ model Tenant {
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
+  eInvoiceSettings                 LegalEntityEInvoiceSetting[]
+  eInvoiceApprovals                LegalEntityEInvoiceApproval[]
+  eInvoiceRecipients               EInvoiceRecipientRequirement[]
 
   @@map("tenants")
 }
@@ -743,6 +746,9 @@ model LegalEntity {
   inventoryValuations              InventoryValuation[]
   createdAt                        DateTime                              @default(now())
   updatedAt                        DateTime                              @updatedAt
+  eInvoiceSetting                  LegalEntityEInvoiceSetting?
+  eInvoiceApprovals                LegalEntityEInvoiceApproval[]
+  eInvoiceRecipients               EInvoiceRecipientRequirement[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -2849,6 +2855,7 @@ model Customer {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  eInvoiceRequirements EInvoiceRecipientRequirement[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -5359,6 +5366,10 @@ model AttendanceEvent {
   corrects_event    AttendanceEvent?  @relation("AttendanceCorrection", fields: [tenant_id, corrects_event_id], references: [tenant_id, id], onDelete: Restrict)
   corrections       AttendanceEvent[] @relation("AttendanceCorrection")
   voids_original    Boolean           @default(false)
+
+  // AUT-3012: the office confirmed a flagged shift as right; the punch itself (type, time, source, note) stays unchanged.
+  review_confirmed_at         DateTime?
+  review_confirmed_by_user_id String?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -8698,4 +8709,78 @@ model CustomerPrivacyNoticeReceipt {
   @@unique([tenant_id, signature_request_id], map: "privacy_notice_receipts_request_uq")
   @@index([tenant_id, customer_id, controller_legal_entity_id, supplied_at], map: "privacy_notice_receipts_customer_idx")
   @@map("customer_privacy_notice_receipts")
+}
+
+/// ADR-0054: approved classification of the seller's transactions.
+enum EInvoiceClassification {
+  MANDATORY_EN16931
+  EXEMPT_TRANSITIONAL
+  OUT_OF_SCOPE
+}
+
+/// ADR-0054: billing classification of a recipient, separate from the CRM customer type.
+enum EInvoiceCustomerType {
+  B2C
+  B2B
+  B2G
+}
+
+/// ADR-0054: entitlement and activation of structured e-invoicing; a missing row means both are off.
+model LegalEntityEInvoiceSetting {
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id String      @id
+  legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  entitled        Boolean     @default(false)
+  enabled         Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id])
+  @@map("legal_entity_e_invoice_settings")
+}
+
+/// ADR-0054: one version of the compliance decision of a seller. A change is a new version.
+model LegalEntityEInvoiceApproval {
+  id                  String                 @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                 @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity            @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  version             Int
+  classification      EInvoiceClassification
+  valid_from          DateTime               @db.Date
+  valid_until         DateTime               @db.Date
+  /// Total turnover (§ 19 (2) UStG) of the business in `turnover_year`; never derived from ACP sales.
+  prior_year_turnover Decimal?               @db.Decimal(14, 2)
+  turnover_year       Int?
+  evidence_reference  String
+  approved_by         String
+  createdAt           DateTime               @default(now())
+
+  @@unique([tenant_id, legal_entity_id, version])
+  @@map("legal_entity_e_invoice_approvals")
+}
+
+/// ADR-0054: what one recipient requires from one seller.
+model EInvoiceRecipientRequirement {
+  id                     String               @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant               @relation(fields: [tenant_id], references: [id])
+  legal_entity_id        String
+  legal_entity           LegalEntity          @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  customer_id            String
+  customer               Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Cascade)
+  customer_type          EInvoiceCustomerType
+  /// null: unknown, the buyer's address country decides only when it is DE.
+  established_in_germany Boolean?
+  /// Profile key the recipient mandates; null without a mandate.
+  required_profile       String?
+  pdf_consent_at         DateTime?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  @@unique([tenant_id, legal_entity_id, customer_id])
+  @@index([tenant_id, customer_id])
+  @@map("e_invoice_recipient_requirements")
 }

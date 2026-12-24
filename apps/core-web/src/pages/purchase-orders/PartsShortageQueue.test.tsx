@@ -228,6 +228,49 @@ describe('PartsShortageQueue', () => {
     expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
   })
 
+  describe('unit cost limits at the field (AUT-2785)', () => {
+    const second: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-7', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }
+    const field = (itemNo: string) => screen.getByRole('textbox', { name: `Stückkosten ${itemNo}` })
+    const chooseVendor = async () => {
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    }
+
+    it.each(['', 'abc', '-3', '12,345', '100000', '99999999999'])('marks only the field holding %j and blocks the order without a call', async (value) => {
+      setShortages({ data: [brakePads, second] })
+      renderPage()
+      await chooseVendor()
+      fireEvent.change(field('AF-1030-AUD'), { target: { value } })
+      expect(field('AF-1030-AUD')).toHaveAttribute('aria-invalid', 'true')
+      expect(field('AF-1030-AUD')).toHaveAccessibleDescription(text.unitCostError)
+      expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
+      const order = screen.getByRole('button', { name: text.order })
+      expect(order).toBeDisabled()
+      fireEvent.click(order)
+      expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it.each([['0', 0], ['99.999,99', 99999.99]])('accepts %j', async (value, unitCost) => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      await chooseVendor()
+      fireEvent.change(field('BP-1'), { target: { value } })
+      expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
+      expect(screen.queryByTestId('field-error')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ shortage: brakePads, unitCost }] }), expect.any(Object))
+    })
+
+    it('does not mark the field of a line that is not selected for ordering', () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.change(field('BP-1'), { target: { value: 'abc' } })
+      fireEvent.click(screen.getByRole('checkbox'))
+      expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
+      expect(field('BP-1')).toHaveAttribute('aria-required', 'false')
+    })
+  })
+
   it('says "Lieferant wählen" under the disabled order button, and drops the line once a vendor is chosen', async () => {
     setShortages({ data: [brakePads] })
     renderPage()
@@ -412,11 +455,11 @@ describe('PartsShortageQueue', () => {
     renderPage()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '99999999999' } })
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '99999' } })
     fireEvent.click(screen.getByRole('button', { name: text.order }))
     expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
     expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
-    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('99999999999')
+    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('99999')
 
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: text.order }))

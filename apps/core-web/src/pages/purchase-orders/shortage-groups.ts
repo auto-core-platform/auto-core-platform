@@ -58,9 +58,13 @@ export function groupShortagesByMake(shortages: PartsShortage[]): ShortageGroup[
   return [...groups.values()]
 }
 
-/** Parses a unit-cost input in German or English style ("1.234,50" = 1234.5); null when empty, negative or malformed. */
+/** Mirrors MAX_PURCHASE_ORDER_UNIT_COST in core-api (purchase/purchase-order-limits.ts). */
+const MAX_UNIT_COST = 99999.99
+
+/** Parses a unit-cost input in German or English style ("1.234,50" = 1234.5); null when empty, malformed or outside 0–99999.99. */
 export function parseUnitCost(raw: string): number | null {
-  return parseEuroInput(raw)
+  const value = parseEuroInput(raw)
+  return value === null || value > MAX_UNIT_COST ? null : value
 }
 
 /** AUT-2757: the backend checks the brand of the article, not of the vehicle; an article without a brand fits every vendor. */
