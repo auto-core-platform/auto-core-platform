@@ -45,7 +45,7 @@ secrets/gsm-mapping.json
 
 # playwright test artifacts
 apps/core-web/playwright-report/
-apps/core-web/burn-in-results.json
+apps/core-web/burn-in-*.json
 apps/core-web/test-results/
 apps/core-web/blob-report/
 apps/core-web/first-attempt/
