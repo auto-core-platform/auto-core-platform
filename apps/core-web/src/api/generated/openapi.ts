@@ -11730,6 +11730,8 @@ export interface components {
             /** @example de-AT */
             formatLocale: string;
             effectiveCapabilities: components["schemas"]["EffectiveCapabilitiesDto"] | null;
+            /** @enum {string|null} */
+            companyCountryIso?: "AT" | "DE" | null;
             bankReconciliationEnabled: boolean;
             tyreQrScanEnabled: boolean;
             tyrePrepareListEnabled: boolean;
