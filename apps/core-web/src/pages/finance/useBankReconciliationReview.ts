@@ -94,6 +94,7 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
     status: tx.status,
     remitterName: tx.remitter_name,
     amount: tx.status === 'MATCHED' ? (tx.latest_allocation_amount ?? tx.amount) : tx.amount,
+    currency: tx.currency,
     invoiceNumber:
       tx.status === 'MATCHED' && tx.latest_allocation_amount
         ? (tx.latest_allocation_invoice_number ?? undefined)
@@ -206,6 +207,7 @@ function buildFallbackUndoTarget(
     status: current.status,
     remitterName: lastMeta?.remitterName ?? current.label,
     amount: lastMeta?.amount ?? '0',
+    currency: lastMeta?.currency,
   }
 }
 
@@ -316,6 +318,7 @@ function useBankReconciliationUndo(
         status: 'MATCHED' | 'IGNORED'
         remitterName: string | null
         amount: string
+        currency?: string
         allocations?: BankUndoAllocation[]
       },
       message: string,
@@ -330,6 +333,7 @@ function useBankReconciliationUndo(
       lastUndoMetaRef.current = {
         remitterName: entry.remitterName,
         amount: entry.amount,
+        currency: entry.currency,
       }
       setBankUndoEligibleEntry({
         actionId: ENTITY_ACTION_IDS.bankTransactionUndo,
@@ -558,6 +562,7 @@ function useBankReconciliationMutations(params: {
       status: 'MATCHED' | 'IGNORED'
       remitterName: string | null
       amount: string
+      currency?: string
       allocations?: BankUndoAllocation[]
     },
     message: string,
@@ -652,6 +657,7 @@ function useBankReconciliationMutations(params: {
           status: 'IGNORED',
           remitterName: selectedTx.remitter_name,
           amount: selectedTx.amount,
+          currency: selectedTx.currency,
         },
         t('bankReconciliation.toast.ignored'),
       )

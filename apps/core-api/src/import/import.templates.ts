@@ -17,11 +17,27 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
     { key: 'address_zip', label_de: 'PLZ', required: false },
     { key: 'address_city', label_de: 'Ort', required: false },
     { key: 'address_country', label_de: 'Land', required: false },
+    { key: 'salutation', label_de: 'Anrede', required: false },
+    { key: 'title', label_de: 'Titel', required: false },
+    { key: 'title_suffix', label_de: 'Titel nachgestellt', required: false },
+    { key: 'letter_salutation', label_de: 'Briefanrede', required: false },
+    { key: 'block_level', label_de: 'Sperrstufe', required: false },
+    { key: 'block_reason', label_de: 'Sperrgrund', required: false },
+    {
+      key: 'payment_terms_days',
+      label_de: 'Zahlungsziel Tage',
+      required: false,
+    },
+    {
+      key: 'payment_terms_text',
+      label_de: 'Zahlungsbedingung',
+      required: false,
+    },
   ],
   csv_header:
-    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land',
+    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung',
   example_row:
-    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich',
+    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;',
 };
 
 export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {
@@ -59,7 +75,7 @@ export const LABOR_OPERATION_TEMPLATE: ImportTemplateDefinition = {
     { key: 'external_id', label_de: 'Arbeitswert-Nr', required: true },
     { key: 'code', label_de: 'AW-Code', required: true },
     { key: 'description', label_de: 'Beschreibung', required: true },
-    { key: 'standard_aw', label_de: 'AW', required: true },
+    { key: 'standard_aw', label_de: 'Vorgabezeit (Std.)', required: true },
     { key: 'hourly_rate', label_de: 'Stundensatz', required: true },
     { key: 'internal_cost', label_de: 'Interner Kostensatz', required: false },
     { key: 'category_name', label_de: 'Kategorie', required: false },
@@ -70,9 +86,9 @@ export const LABOR_OPERATION_TEMPLATE: ImportTemplateDefinition = {
     { key: 'fitment_engine_code', label_de: 'Motorcode', required: false },
   ],
   csv_header:
-    'Arbeitswert-Nr;AW-Code;Beschreibung;AW;Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode',
+    'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode',
   example_row:
-    'AW-1;BR-VA;Bremsbeläge vorne erneuern;8;120,00;60,00;Bremsen;VW;Golf;2015;2020;',
+    'AW-1;BR-VA;Bremsbeläge vorne erneuern;0,8;120,00;60,00;Bremsen;VW;Golf;2015;2020;',
 };
 
 export const VEHICLE_PARTY_TEMPLATE: ImportTemplateDefinition = {
@@ -327,7 +343,7 @@ export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
     { key: 'year_from', label_de: 'Baujahr von', required: false },
     { key: 'year_to', label_de: 'Baujahr bis', required: false },
     { key: 'engine_code', label_de: 'Motorcode', required: false },
-    { key: 'standard_aw', label_de: 'Vorgabezeit', required: true },
+    { key: 'standard_aw', label_de: 'Vorgabezeit (Std.)', required: true },
   ],
   csv_header:
     'external_id;make;code;model;year_from;year_to;engine_code;standard_aw',

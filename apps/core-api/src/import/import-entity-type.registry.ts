@@ -6,6 +6,10 @@ import type { DecisionUseCaseHooksService } from '../decision/decision-use-case-
 import type { LedgerService } from '../inventory/ledger.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { CustomerImportHandler } from './customer-import.handler.js';
+import {
+  addColumnWarnings,
+  type ImportedFields,
+} from './import-column-warnings.js';
 import type { ImportApplySequenceOrderKey } from './import-apply-sequence-order.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import type { RowByRowApplyRunner } from './import-row-apply.runner.js';
@@ -250,13 +254,27 @@ export type ImportEntityTypeSummary = {
   required_fields: string[];
 };
 
+/** Every dry run, of any type, names the filled columns it does not import. */
+function warnAboutIgnoredColumns(
+  handler: ImportTypeHandler,
+  imported: ImportedFields,
+): ImportTypeHandler {
+  const planDryRun = handler.planDryRun.bind(handler);
+  handler.planDryRun = async (input, parsed) =>
+    addColumnWarnings(imported, input, parsed, await planDryRun(input, parsed));
+  return handler;
+}
+
 export function createImportHandlers(
   deps: ImportHandlerDeps,
 ): Record<ImplementedImportEntityType, ImportTypeHandler> {
   const handlers = {} as Record<ImplementedImportEntityType, ImportTypeHandler>;
   for (const entityType of IMPLEMENTED_IMPORT_ENTITY_TYPES) {
-    handlers[entityType] =
-      IMPORT_ENTITY_TYPE_REGISTRY[entityType].createHandler(deps);
+    const { createHandler, template } = IMPORT_ENTITY_TYPE_REGISTRY[entityType];
+    handlers[entityType] = warnAboutIgnoredColumns(createHandler(deps), {
+      entityType,
+      templateKeys: template.fields.map((field) => field.key),
+    });
   }
   return handlers;
 }

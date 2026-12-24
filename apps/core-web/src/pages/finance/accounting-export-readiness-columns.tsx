@@ -4,10 +4,14 @@ import type { TFunction } from 'i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { AccountingExportReadinessDocument } from '@/api/useAccountingExportReadiness'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { useAccess } from '@/access/use-access'
+import { createAccountingAllocationBackfillAction } from '@/features/actions/accounting-export-readiness-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { csvDecimal } from '@/lib/csv'
 import { formatCurrency, formatDateShort } from '@/lib/format'
 import type { CreditorAccountVendor } from '@/features/actions/accounting-export-readiness-actions'
+import type { BackfillTarget } from './accounting-allocation-backfill-dialog'
 import { BlockerAction } from './accounting-export-creditor-account'
 import { useWhatToDoTexts } from './accounting-export-readiness-actions'
 
@@ -15,6 +19,22 @@ import { useWhatToDoTexts } from './accounting-export-readiness-actions'
 const GROSS_CURRENCY = 'EUR'
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
+
+/** Reads the access itself: as a column dependency it would rebuild the cells on every render and close "Was tun?". */
+function BackfillButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  return (
+    <RegistryActionButton
+      className="my-1 min-h-11"
+      size="sm"
+      action={createAccountingAllocationBackfillAction(t)}
+      record={{}}
+      runContext={{ openBackfill: onClick }}
+      access={access}
+    />
+  )
+}
 
 function exportedText(row: AccountingExportReadinessDocument, t: TFunction<'finance'>): string {
   return row.exportedAt
@@ -25,6 +45,7 @@ function exportedText(row: AccountingExportReadinessDocument, t: TFunction<'fina
 /** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden on tablets only and stays in the CSV. */
 export function useReadinessColumns(
   legalEntityId: string,
+  onBackfill: (target: BackfillTarget) => void,
   onSetCreditorAccount: (vendor: CreditorAccountVendor) => void,
 ): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
@@ -69,9 +90,37 @@ export function useReadinessColumns(
                     <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0 sm:pointer-coarse:min-h-11">
                       {t('accountingExportReadiness.whatToDoLabel')}
                     </summary>
-                    <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
+                    <p className="whitespace-normal">
+                      {blocker.lines?.length
+                        ? t('accountingExportReadiness.missingAccount.whatToDo', {
+                            positions: blocker.lines
+                              .map((line) =>
+                                t('accountingExportReadiness.missingAccount.position', {
+                                  number: line.lineNumber,
+                                  description: line.description,
+                                }),
+                              )
+                              .join(', '),
+                          })
+                        : whatToDo[blocker.code]}
+                    </p>
                   </details>
                   </div>
+                  {blocker.lines?.length ? (
+                    <div
+                      role="presentation"
+                      data-csv-skip
+                      className="pointer-coarse:mt-2"
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+                      }}
+                    >
+                      <BackfillButton
+                        onClick={() => onBackfill({ id: row.original.id, number: row.original.number })}
+                      />
+                    </div>
+                  ) : null}
                   <div
                     role="presentation"
                     data-csv-skip
@@ -173,6 +222,6 @@ export function useReadinessColumns(
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
     ],
-    [t, missing, whatToDo, legalEntityId, onSetCreditorAccount],
+    [t, missing, whatToDo, legalEntityId, onBackfill, onSetCreditorAccount],
   )
 }

@@ -14,7 +14,7 @@ export async function loadCheckOutOrders(
     where: {
       ...events,
       tenant_id: tenantId,
-      event_type: { not: 'INSPECTED' },
+      event_type: { notIn: ['INSPECTED', 'OWNER_CHANGED'] },
     },
     orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
     distinct: ['tyre_set_id'],

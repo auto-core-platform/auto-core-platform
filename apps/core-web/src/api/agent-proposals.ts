@@ -187,6 +187,29 @@ export function useApproveAgentProposal() {
   })
 }
 
+/** Puts an expired proposal in the queue again; the server checks the target as it is now. */
+export function useResubmitAgentProposal() {
+  const queryClient = useQueryClient()
+
+  return useMutation<AgentProposal, Error, string>({
+    mutationKey: ['agent-proposals', 'resubmit'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`/api/agent-proposals/${id}/resubmit`, {
+        method: 'POST',
+      })
+
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('agent:approvals.resubmitError'))
+      }
+
+      return response.json()
+    },
+    onSettled: () => {
+      invalidateProposalQueries(queryClient)
+    },
+  })
+}
+
 async function postBatchApply(ids: string[]): Promise<BatchApplyAgentProposalResult[]> {
   const response = await fetchWithAuth('/api/agent-proposals/batch-apply', {
     method: 'POST',

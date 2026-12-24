@@ -11,12 +11,16 @@ import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-pr
 import { createFinancePeriodUnlockAction } from '@/features/actions/finance-period-unlock-actions'
 import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
-import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
+import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions, createHrMonthExportActions } from '@/features/actions/hr-actions'
 import { createInvoiceListActions } from '@/features/actions/invoice-actions'
 import { createCreditNoteListActions } from '@/features/actions/credit-note-row-actions'
 import { createPurchaseOrderListActions, createVendorListActions, PURCHASE_ORDER_OVERDUE_HREF } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
-import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
+import {
+  createAccountingAllocationBackfillAction,
+  createAccountingExportCreateAction,
+  createAccountingExportReadinessEmptyActions,
+} from '@/features/actions/accounting-export-readiness-actions'
 import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
 import { createPaymentJournalExportAction } from '@/features/actions/payment-journal-actions'
@@ -103,6 +107,21 @@ function vehicleStockReportsActions(c: PageActionsCtx): PaletteItems {
   )
 }
 
+/** The exports live in the month view, so the palette switches to it and the view runs them. */
+function hrClockActions(c: PageActionsCtx): PaletteItems {
+  const search = new URLSearchParams(c.location.search)
+  search.set('view', 'month')
+  const open = (id: string) => () => c.navigate(buildActionDialogHref(c.location.pathname, id, search.toString()), { replace: true })
+  const actions = createHrMonthExportActions(c.translations.hr)
+  return mapRegistryActionsToPalette(
+    Object.values(actions),
+    c.access,
+    { hasRecords: true },
+    { exportDays: open(actions.days.id), exportTotals: open(actions.totals.id) },
+    () => '',
+  )
+}
+
 function tyreStorageActions(c: PageActionsCtx): PaletteItems {
   const actions = createTyreStorageListActions(c.inventoryT, c.dueCount)
   return mapRegistryActionsToPalette(actions, c.access, { dueCount: c.dueCount }, {
@@ -161,13 +180,17 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   },
   [APP_ROUTE_PATHS.accountingExportReadiness]: (c) => {
     const actions = createAccountingExportReadinessEmptyActions(c.translations.finance)
+    const create = createAccountingExportCreateAction(c.translations.finance)
+    const backfill = createAccountingAllocationBackfillAction(c.translations.finance)
     return mapRegistryActionsToPalette(
-      [actions.currentMonth, actions.resetFilters],
+      [create, actions.currentMonth, actions.resetFilters, backfill],
       c.access,
-      {},
+      { exportable: true },
       {
+        createExport: () => openDialog(c, create.id),
         showCurrentMonth: () => openDialog(c, actions.currentMonth.id),
         resetFilters: () => openDialog(c, actions.resetFilters.id),
+        openBackfill: () => openDialog(c, backfill.id),
       },
       () => '',
     )
@@ -184,6 +207,7 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
     const action = createPickerlExportAction(c.translations.vehicles)
     return mapRegistryActionsToPalette([action], c.access, {}, { exportCsv: async () => openDialog(c, action.id) }, () => '')
   },
+  [APP_ROUTE_PATHS.hrClock]: hrClockActions,
   [APP_ROUTE_PATHS.hrEmployees]: (c) => mapNavigateActions(c, [createHrEmployeeActions(c.translations.hr).create], {}),
   [APP_ROUTE_PATHS.hrLeave]: (c) =>
     areHrLeavePageActionsHidden() ? [] : mapNavigateActions(c, Object.values(createHrLeavePageActions(c.translations.hr)), {}),

@@ -52,6 +52,9 @@ describe('usePlannerPendingReschedule', () => {
       bayId: 'bay-1',
       scheduledStartAt: '2026-08-21T11:00:00.000Z',
       scheduledEndAt: '2026-08-21T12:00:00.000Z',
+      expectedBayId: 'bay-0',
+      expectedScheduledStartAt: '2026-08-20T08:00:00.000Z',
+      expectedScheduledEndAt: '2026-08-20T10:00:00.000Z',
     })
   })
 
@@ -89,6 +92,9 @@ describe('usePlannerPendingReschedule', () => {
       bayId: 'bay-0',
       scheduledStartAt: '2026-12-08T08:00:00.000Z',
       scheduledEndAt: '2026-12-09T08:30:00.000Z',
+      expectedBayId: 'bay-0',
+      expectedScheduledStartAt: '2026-12-08T08:00:00.000Z',
+      expectedScheduledEndAt: '2026-12-08T10:00:00.000Z',
     })
     const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as { action: { onClick: () => void } }
     await act(async () => options.action.onClick())
@@ -97,6 +103,9 @@ describe('usePlannerPendingReschedule', () => {
       bayId: 'bay-0',
       scheduledStartAt: '2026-12-08T08:00:00.000Z',
       scheduledEndAt: '2026-12-08T10:00:00.000Z',
+      expectedBayId: 'bay-0',
+      expectedScheduledStartAt: '2026-12-08T08:00:00.000Z',
+      expectedScheduledEndAt: '2026-12-09T08:30:00.000Z',
     })
   })
 
@@ -169,6 +178,9 @@ describe('usePlannerPendingReschedule', () => {
       bayId: 'bay-0',
       scheduledStartAt: '2026-08-20T08:00:00.000Z',
       scheduledEndAt: '2026-08-20T10:00:00.000Z',
+      expectedBayId: 'bay-1',
+      expectedScheduledStartAt: '2026-08-21T11:00:00.000Z',
+      expectedScheduledEndAt: '2026-08-21T12:00:00.000Z',
     })
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('planner.page.rescheduleUndone'))
   })
@@ -211,6 +223,79 @@ describe('usePlannerPendingReschedule', () => {
     })
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('WO-2026-0001 08:00–10:00'))
+  })
+
+  const stale = {
+    status: 409,
+    data: {
+      code: 'WORKSHOP_SCHEDULE_CHANGED',
+      orderNumber: 'WO-1',
+      bayId: 'bay-1',
+      startAt: '2026-01-14T14:00:00.000Z',
+      endAt: '2026-01-14T16:00:00.000Z',
+    },
+  }
+  const tStale = ((key: string, options?: { target?: string }) => (options?.target ? `${key} ${options.target}` : key)) as never
+
+  it('AUT-4121: names the current appointment when a move or an undo is stale', async () => {
+    const { result } = renderHook(() => usePlannerPendingReschedule(tStale, context))
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
+    })
+    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as { action: { onClick: () => void } }
+    mutateAsync.mockRejectedValue(stale)
+
+    await act(async () => options.action.onClick())
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-0', '2026-08-22T11:00:00.000Z', 3_600_000)
+    })
+
+    expect(vi.mocked(toast.error).mock.calls).toHaveLength(2)
+    for (const [message] of vi.mocked(toast.error).mock.calls) {
+      expect(message).toMatch(/^planner\.page\.scheduleChanged Bay 1, .*14\. Jän\.? 2026 15:00–17:00$|^planner\.page\.scheduleChanged Bay 1, .*14\. Jan\.? 2026 15:00–17:00$/)
+    }
+    expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-4121: says only that the appointment changed when the order has no slot anymore', async () => {
+    mutateAsync.mockRejectedValue({ status: 409, data: { code: 'WORKSHOP_SCHEDULE_CHANGED', orderNumber: 'WO-1' } })
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
+    })
+
+    expect(toast.error).toHaveBeenCalledWith('planner.page.scheduleRemoved')
+  })
+
+  it('AUT-4121: sends the appointment seen before a dialog, not the refreshed one', async () => {
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
+    const seen = { bayId: 'bay-9', startIso: '2026-08-19T08:00:00.000Z', endIso: '2026-08-19T09:00:00.000Z' }
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000, undefined, seen)
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedBayId: 'bay-9',
+        expectedScheduledStartAt: seen.startIso,
+        expectedScheduledEndAt: seen.endIso,
+      }),
+    )
+  })
+
+  it('AUT-4121: expects no stored window for an unscheduled order on the floor', async () => {
+    const floor = { ...booking, occupancyKind: 'UNSCHEDULED_ON_FLOOR' }
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, { ...context, bookings: [floor] as never }))
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedScheduledStartAt: null, expectedScheduledEndAt: null }),
+    )
   })
 
   it('AUT-4120: hands the toast to the caller, which shows it with a longer undo window', async () => {

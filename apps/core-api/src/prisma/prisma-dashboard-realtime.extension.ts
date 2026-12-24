@@ -119,7 +119,7 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   SIGNATURE_REQUEST: true,
   ESTIMATE: true,
   WORKSHOP_CAPACITY: true,
-  // No model of that name: the import emits it itself once per publish.
+  // No model of that name: import publish and snapshot restore each emit it once themselves.
   LEGACY_OPEN_ITEM_SNAPSHOT: true,
 };
 

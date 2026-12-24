@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { openContactMore } from './utils/open-contact-more'
@@ -62,7 +63,9 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
     expect(errors).toEqual([])
     // AUT-2826: ACCOUNTING reads the file only, so an empty UID is a dash and no "add" button.
     await expect(page.getByRole('button', { name: /UID hinzufügen/ })).toHaveCount(0)
-    await expect(page.getByTestId('customer-payment-terms-readonly')).toBeVisible()
+    // AUT-2827: the payment terms are the one part of the file that ACCOUNTING may edit.
+    await openContactMore(page)
+    await expect(page.getByRole('button', { name: deCustomers.dialog.paymentTerms.save, exact: true })).toBeVisible()
     await testInfo.attach('customer-tyre-card-accounting-hidden-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 

@@ -19,7 +19,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { undoIssuedLineQuantity } from './workshop-part-issue-undo.js';
 import { returnStagedLineQuantity } from './workshop-part-return-staged.js';
 import type { ReturnStagedPartLineDto } from './dto/return-staged-part-line.dto.js';
-import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
+import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
 import { releaseEmptyPlannedOrderTote } from './workshop-planned-tote-release.js';
 import {
@@ -146,7 +146,10 @@ export class WorkshopPartLineActionsService {
           },
         },
       });
-      if (line) await assertPartLinesNotBilled(tx, tenantId, [line.id]);
+      if (line) {
+        await lockRequisitionTask(tx, tenantId, taskId);
+        await assertLinesNotBilled(tx, tenantId, [line.id]);
+      }
       assertOpenPartLine(line, lineItemId);
       const undone = await undoIssuedLineQuantity(tx, {
         tenantId,
@@ -219,7 +222,7 @@ export class WorkshopPartLineActionsService {
           },
         },
       });
-      if (line) await assertPartLinesNotBilled(tx, tenantId, [line.id]);
+      if (line) await assertLinesNotBilled(tx, tenantId, [line.id]);
       assertOpenPartLine(line, lineItemId);
       const order = line.workshop_task.workshop_order;
       const isPlanned = order.status === WorkshopOrderStatus.SCHEDULED;

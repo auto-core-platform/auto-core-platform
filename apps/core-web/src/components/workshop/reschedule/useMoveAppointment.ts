@@ -15,6 +15,11 @@ import {
   type MoveWindow,
 } from '@/features/workshop/reschedule/move-appointment'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
+import {
+  expectedSlotPayload,
+  scheduleChangedMessage,
+  slotLabel,
+} from '@/features/workshop/planner/planner-schedule-changed'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { formatTimeInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -53,14 +58,18 @@ export function useMoveAppointment(input: {
   target: MoveAppointmentTarget
   timezone: string
   onMoved: (window: MoveWindow) => void
+  /** Someone else changed the appointment: what the dialog shows is outdated. */
+  onConflict: () => void
 }) {
-  const { target, timezone, onMoved } = input
+  const { target, timezone, onMoved, onConflict } = input
   const { t } = useTranslation('workshop')
   const [fields, setFields] = React.useState(() => moveFieldsFrom(target, timezone))
   const [dateInvalid, setDateInvalid] = React.useState(false)
   const [timeInvalid, setTimeInvalid] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const update = useUpdateWorkshopOrder()
+  // What the user saw when the dialog opened: a background reload must not become the expected appointment.
+  const [seen] = React.useState(() => ({ bayId: target.bayId, startIso: target.startIso, endIso: target.endIso }))
 
   const window = moveWindow(fields, timezone)
   const range = moveDayRange(window, timezone)
@@ -94,8 +103,18 @@ export function useMoveAppointment(input: {
         ...(fields.mechanicId !== target.mechanicId && { mechanicId: fields.mechanicId }),
         scheduledStartAt: window.startAt,
         scheduledEndAt: window.endAt,
+        ...expectedSlotPayload(seen),
       })
     } catch (failure: unknown) {
+      const changed = scheduleChangedMessage(failure, t, (slot) =>
+        slotLabel(slot, { bays: planner.data?.bays, plannerTimezone: timezone }),
+      )
+      if (changed) {
+        // Every retry from this dialog would be refused again.
+        toast.error(changed)
+        onConflict()
+        return
+      }
       setError(
         bayOccupiedMessage(failure, t, timezone) ??
           getErrorMessage(failure, t('planner.page.rescheduleFailed')),

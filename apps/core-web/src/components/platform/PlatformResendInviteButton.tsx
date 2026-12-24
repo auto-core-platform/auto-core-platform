@@ -11,9 +11,11 @@ type Props = {
   tenantId: string
   memberId: string
   onResult: (invite: PlatformTenantInvite | null) => void
+  /** Longer text where the button stands without a member row. */
+  label?: string
 }
 
-export function PlatformResendInviteButton({ tenantId, memberId, onResult }: Props) {
+export function PlatformResendInviteButton({ tenantId, memberId, onResult, label }: Props) {
   const { t } = useTranslation('platform')
   const resendMutation = useResendPlatformTenantInvite()
 
@@ -36,7 +38,7 @@ export function PlatformResendInviteButton({ tenantId, memberId, onResult }: Pro
       onClick={() => void resend()}
       disabled={resendMutation.isPending}
     >
-      {t('tenants.members.resend')}
+      {label ?? t('tenants.members.resend')}
     </Button>
   )
 }

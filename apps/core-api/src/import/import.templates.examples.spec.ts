@@ -55,6 +55,7 @@ describe('import templates (AUT-3481)', () => {
       categoryByName: new Map(),
       externalIdSeenInFile: new Map(),
       codeSeenInFile: new Map(),
+      awMinutesFor: () => 6,
     });
     expect(result.issues).toEqual([]);
   });
