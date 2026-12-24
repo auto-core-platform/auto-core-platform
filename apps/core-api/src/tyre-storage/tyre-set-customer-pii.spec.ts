@@ -167,16 +167,33 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
       role: string,
       resolver?: PermissionResolver,
       rows: unknown[] = [row()],
+      found: unknown = row(),
     ) {
+      const tx = {
+        tyreSet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        tyreSetEvent: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'event-1' }),
+        },
+        site: { findFirst: jest.fn().mockResolvedValue({ id: 's1' }) },
+        $queryRaw: jest.fn().mockResolvedValue([]),
+      };
       const prisma = {
+        storageLocation: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'loc-1', type: 'customer_storage' }),
+        },
         tyreSet: {
-          findFirst: jest.fn().mockResolvedValue(row()),
+          findFirst: jest.fn().mockResolvedValue(found),
           findMany: jest.fn().mockResolvedValue(rows),
           count: jest.fn().mockResolvedValue(1),
         },
         tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
-        $transaction: jest.fn(async (ops: Promise<unknown>[]) =>
-          Promise.all(ops),
+        $transaction: jest.fn(async (ops: unknown) =>
+          typeof ops === 'function'
+            ? (ops as (client: unknown) => unknown)(tx)
+            : Promise.all(ops as Promise<unknown>[]),
         ),
         tyreStorageSettings: {
           upsert: jest.fn().mockResolvedValue({
@@ -238,6 +255,49 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
         false,
       );
       expectNoPii(custom);
+    });
+
+    it.each(['checkIn', 'checkOut', 'move'] as const)(
+      '%s for TECH answers without customer fields and storage fee (AUT-4182)',
+      async (action) => {
+        const stored = { ...row(), storage_fee_period: '2030-W' };
+        const service = build('TECH', undefined, [stored], {
+          ...stored,
+          status: action === 'checkIn' ? 'ON_VEHICLE' : 'IN_STORAGE',
+          location_id: 'loc-1',
+        });
+        const result = await service[action]('set-1', { binLabel: 'B2' });
+        expectNoPii(result);
+        expect(Object.hasOwn(result, 'storageFeePeriod')).toBe(false);
+      },
+    );
+
+    it('findOne keeps the storage fee season for the desk only (AUT-4182)', async () => {
+      const stored = {
+        ...row(),
+        storage_fee_period: '2030-W',
+        storage_fee_line: {
+          workshop_task: { workshop_order: { status: 'IN_PROGRESS' } },
+        },
+      };
+      const desk = await build('SALES', undefined, [stored], stored).findOne(
+        'set-1',
+      );
+      expect(desk.storageFeePeriod).toBe('2030-W');
+      const tech = await build('TECH', undefined, [stored], stored).findOne(
+        'set-1',
+      );
+      expect(Object.hasOwn(tech, 'storageFeePeriod')).toBe(false);
+    });
+
+    it('refuses dispose and fee billing for TECH (AUT-4182)', async () => {
+      const service = build('TECH');
+      await expect(service.dispose('set-1', {})).rejects.toThrow(
+        'workshop desk roles',
+      );
+      await expect(
+        service.checkIn('set-1', { billStorageFee: true }),
+      ).rejects.toThrow('workshop desk roles');
     });
 
     it('findByVehicle for TECH returns 200-shaped data without customer fields', async () => {

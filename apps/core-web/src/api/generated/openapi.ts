@@ -9702,6 +9702,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workshop-floor search by plate, rack or bin and TS number, without customer data */
+        get: operations["TyreStorageController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/racks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer tyre racks of the active site */
+        get: operations["TyreStorageController_racks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/bin-occupancy": {
         parameters: {
             query?: never;
@@ -17860,6 +17894,14 @@ export interface components {
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };
+        WorkshopOrderBlockerDto: {
+            /** @enum {string} */
+            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START";
+            /** @description Null while the appointment is still ahead. */
+            since: string | null;
+            count?: number;
+            total?: number;
+        };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopCustomerSummaryDto: {
@@ -18072,6 +18114,8 @@ export interface components {
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
+            /** @description AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders. */
+            blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -24506,6 +24550,19 @@ export interface components {
             /** @description At most 200 of them, orders without lines first. */
             orders: components["schemas"]["ImportOpenOrderDifferenceDto"][];
         };
+        ImportOpenItemsComparisonDto: {
+            current_count: number;
+            current_sum: string;
+            current_as_of: string | null;
+            current_sources: string[];
+            incoming_count: number;
+            incoming_sum: string;
+            removed: number;
+            added: number;
+            changed: number;
+            large_drop: boolean;
+            source_changed: boolean;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -24522,6 +24579,7 @@ export interface components {
             custom_field_counts?: {
                 [key: string]: number;
             };
+            open_items_comparison?: components["schemas"]["ImportOpenItemsComparisonDto"];
         };
         ImportWrittenCountsDto: {
             create: number;
@@ -25014,6 +25072,11 @@ export interface components {
              * @example true
              */
             accept_older_snapshot?: boolean;
+            /**
+             * @description Confirm that an open items file replaces the current snapshot although more than half of its items drop out or the source system changes
+             * @example true
+             */
+            accept_snapshot_replacement?: boolean;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {
@@ -25304,6 +25367,28 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreSetSearchHitDto: {
+            id: string;
+            /** @example TS-000042 */
+            number: string;
+            season: components["schemas"]["TyreSeason"];
+            status: components["schemas"]["TyreSetStatus"];
+            vehiclePlate: string | null;
+            locationCode: string | null;
+            binLabel: string | null;
+        };
+        TyreSetSearchResponseDto: {
+            data: components["schemas"]["TyreSetSearchHitDto"][];
+            /** @description More sets match than are listed. */
+            hasMore: boolean;
+        };
+        TyreRackDto: {
+            id: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "customer_storage";
         };
         TyreBinOccupantDto: {
             /** Format: uuid */
@@ -34924,6 +35009,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
+                /** @description AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day. */
+                includeDue?: "true";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
@@ -34954,7 +35041,7 @@ export interface operations {
                 statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
-                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
                 /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
                 workshopDay?: string;
@@ -35016,6 +35103,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
+                /** @description AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day. */
+                includeDue?: "true";
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
                 matchExactNumber?: "true";
                 /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
@@ -35034,7 +35123,7 @@ export interface operations {
                 statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
-                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
                 /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
                 workshopDay?: string;
@@ -45630,6 +45719,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_search: {
+        parameters: {
+            query?: {
+                /** @description Licence plate, rack or bin, or TS number. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetSearchResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_racks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreRackDto"][];
                 };
             };
         };

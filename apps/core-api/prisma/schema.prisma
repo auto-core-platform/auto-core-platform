@@ -6629,6 +6629,8 @@ model WorkshopTask {
   media              WorkshopMedia[]
   voice_note_drafts  WorkshopVoiceNoteDraft[]
   line_items_version Int                      @default(0)
+  /// AUT-4022: when the status last changed; kept by a database trigger (line-item writes do not move it).
+  status_changed_at  DateTime                 @default(now())
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

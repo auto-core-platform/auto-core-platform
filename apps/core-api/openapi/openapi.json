@@ -12907,6 +12907,18 @@
             }
           },
           {
+            "name": "includeDue",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -13061,7 +13073,7 @@
             "name": "waitingTasks",
             "required": false,
             "in": "query",
-            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "description": "AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered.",
             "schema": {
               "type": "string",
               "enum": [
@@ -13147,6 +13159,18 @@
             "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "includeDue",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -13240,7 +13264,7 @@
             "name": "waitingTasks",
             "required": false,
             "in": "query",
-            "description": "AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.",
+            "description": "AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered.",
             "schema": {
               "type": "string",
               "enum": [
@@ -31048,6 +31072,64 @@
             }
           }
         },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/search": {
+      "get": {
+        "operationId": "TyreStorageController_search",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Licence plate, rack or bin, or TS number.",
+            "schema": {
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetSearchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Workshop-floor search by plate, rack or bin and TS number, without customer data",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/racks": {
+      "get": {
+        "operationId": "TyreStorageController_racks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TyreRackDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Customer tyre racks of the active site",
         "tags": [
           "tyre-sets"
         ]
@@ -57409,6 +57491,44 @@
           "vehicleId"
         ]
       },
+      "WorkshopOrderBlockerDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN_OPEN",
+              "AWAITING_APPROVAL",
+              "OVER_APPROVAL",
+              "WAITING_PARTS",
+              "WAITING_CUSTOMER",
+              "PARTS_MISSING",
+              "READY_FOR_BILLING",
+              "PICKUP_OVERDUE",
+              "NO_MECHANIC",
+              "NO_TASKS",
+              "WORK_RUNNING",
+              "WAITING_FOR_ARRIVAL",
+              "WAITING_TO_START"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null while the appointment is still ahead."
+          },
+          "count": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "since"
+        ]
+      },
       "WorkshopOrderPriority": {
         "type": "string",
         "enum": [
@@ -58146,6 +58266,16 @@
             ],
             "nullable": true,
             "description": "KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035)."
+          },
+          "blocker": {
+            "nullable": true,
+            "description": "AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderBlockerDto"
+              }
+            ]
           },
           "customer_id": {
             "type": "string",
@@ -79330,6 +79460,61 @@
           "orders"
         ]
       },
+      "ImportOpenItemsComparisonDto": {
+        "type": "object",
+        "properties": {
+          "current_count": {
+            "type": "number"
+          },
+          "current_sum": {
+            "type": "string"
+          },
+          "current_as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "current_sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "incoming_count": {
+            "type": "number"
+          },
+          "incoming_sum": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "number"
+          },
+          "added": {
+            "type": "number"
+          },
+          "changed": {
+            "type": "number"
+          },
+          "large_drop": {
+            "type": "boolean"
+          },
+          "source_changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current_count",
+          "current_sum",
+          "current_as_of",
+          "current_sources",
+          "incoming_count",
+          "incoming_sum",
+          "removed",
+          "added",
+          "changed",
+          "large_drop",
+          "source_changed"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -79379,6 +79564,9 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "open_items_comparison": {
+            "$ref": "#/components/schemas/ImportOpenItemsComparisonDto"
           }
         },
         "required": [
@@ -80564,6 +80752,11 @@
             "type": "boolean",
             "description": "Confirm that an open items file older than the current snapshot replaces it",
             "example": true
+          },
+          "accept_snapshot_replacement": {
+            "type": "boolean",
+            "description": "Confirm that an open items file replaces the current snapshot although more than half of its items drop out or the source system changes",
+            "example": true
           }
         }
       },
@@ -81665,6 +81858,98 @@
           "leadWorkingDays",
           "state",
           "items"
+        ]
+      },
+      "TyreSetSearchHitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "TS-000042"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetStatus"
+              }
+            ]
+          },
+          "vehiclePlate": {
+            "type": "string",
+            "nullable": true
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "season",
+          "status",
+          "vehiclePlate",
+          "locationCode",
+          "binLabel"
+        ]
+      },
+      "TyreSetSearchResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetSearchHitDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More sets match than are listed."
+          }
+        },
+        "required": [
+          "data",
+          "hasMore"
+        ]
+      },
+      "TyreRackDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer_storage"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "type"
         ]
       },
       "TyreBinOccupantDto": {

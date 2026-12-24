@@ -315,7 +315,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const navigate = useNavigate()
 
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
-  const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
+  const dueCount = useDueTyreSets(open && onTyreList && can(access, 'tyre.set.read')).data?.data.length ?? 0
   const reportsRecord = useVehicleStockReportsPaletteRecord()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)

@@ -1108,7 +1108,9 @@
         "plate": "Plate",
         "scheduled": "Appointment",
         "mechanic": "Mechanic",
-        "total": "Total (net)"
+        "total": "Total (net)",
+        "pickup": "Pickup",
+        "reason": "Reason"
       },
       "overdue": "Overdue",
       "quickFilters": {
@@ -1122,6 +1124,21 @@
       },
       "noAppointment": "No appointment",
       "emptyFiltered": "No orders in this view.",
+      "blocker": {
+        "overApproval": "Clarify extra costs with customer",
+        "waitingParts": "Waiting for parts",
+        "waitingCustomer": "Waiting for customer",
+        "pickupOverdue": "Pickup overdue",
+        "noMechanic": "No mechanic"
+      },
+      "since": {
+        "minutes_one": "for {{count}} min",
+        "minutes_other": "for {{count}} min",
+        "hours_one": "for {{count}} h",
+        "hours_other": "for {{count}} h",
+        "days_one": "for {{count}} d",
+        "days_other": "for {{count}} d"
+      },
       "emptyOpenElsewhere_one": "No open orders. {{formatted}} match in all orders.",
       "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
       "emptyViewElsewhere_one": "Nothing in this view. {{formatted}} match in all orders.",
@@ -3730,7 +3747,7 @@
     "pickSourceDescription": "Pick a source. Change filters later in the list.",
     "pickSourceEmpty": "No source available.",
     "templates": {
-      "workshopToday": "In the workshop today",
+      "workshopToday": "Due today",
       "workshopReady": "Ready for pickup",
       "workshopPickupToday": "Pickup promised today",
       "workshopEstimatePending": "Estimate awaiting reply",

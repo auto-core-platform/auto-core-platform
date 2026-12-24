@@ -116,6 +116,8 @@ export interface ImportTypeHandler {
     rows: ImportApplyRow[];
     applyOptions?: ImportJobOptions;
     effectiveOptions: ImportJobOptions;
+    /** Set when a worker prepares one row batch of a job that already passed the pre-lock checks. */
+    inWorker?: boolean;
   }): Promise<ImportApplyPreparation>;
 
   /**

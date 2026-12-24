@@ -14,9 +14,9 @@ export function canDrillDown(source: DashboardWidgetTableSource, fieldKey: strin
   return listFilter === false ? false : listFilter(value)
 }
 
-/** The list URL of one donut segment: the widget list with the segment's value as `filter_<field>`. */
-export function segmentHref(href: string, field: string, value: string): string {
+/** The list URL of one donut segment: the widget list with the segment's value as the list filters by it. */
+export function segmentHref(href: string, field: string, value: string, listParam = `filter_${field}`): string {
   const url = new URL(href, 'http://localhost')
-  url.searchParams.set(`filter_${field}`, value)
+  url.searchParams.set(listParam, value)
   return `${url.pathname}${url.search}`
 }

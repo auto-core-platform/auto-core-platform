@@ -55,7 +55,8 @@
     "punchNotYou": "Nicht Sie?",
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
     "punchLoading": "Zeiterfassung wird geladen …",
-    "tyrePrepare": "Reifen"
+    "tyrePrepare": "Reifen",
+    "tyreStorage": "Lager"
   },
   "install": {
     "installApp": "App installieren",
@@ -318,6 +319,10 @@
       "createEstimate": {
         "label": "Neuer Kostenvoranschlag",
         "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
+      },
+      "tyreSearch": {
+        "label": "Reifensatz suchen",
+        "description": "Kennzeichen, Fach oder TS-Nummer"
       }
     }
   },

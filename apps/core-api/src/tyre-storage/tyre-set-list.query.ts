@@ -120,6 +120,14 @@ function plateClauses(term: string): Prisma.VehicleWhereInput[] {
   ];
 }
 
+/** TS-42 / ts42 is shorthand for TS-000042. */
+export function tyreSetNumberFilter(term: string): Prisma.StringFilter {
+  const short = /^ts-?(\d{1,6})$/i.exec(term);
+  return short
+    ? { equals: formatTyreSetNumber(Number(short[1])) }
+    : textClause(term);
+}
+
 /** Every word must hit first name, last name or company name, so "markus gruber" works in either order. */
 function customerWordsWhere(terms: string[]): Prisma.CustomerWhereInput {
   return {
@@ -142,16 +150,10 @@ function applyNumberSearchFilter(
   if (!term) {
     return;
   }
-  // TS-42 / ts42 is shorthand for TS-000042.
-  const short = /^ts-?(\d{1,6})$/i.exec(term);
   const words = term.split(/\s+/);
   const searchClause: Prisma.TyreSetWhereInput = {
     OR: [
-      {
-        number: short
-          ? { equals: formatTyreSetNumber(Number(short[1])) }
-          : textClause(term),
-      },
+      { number: tyreSetNumberFilter(term) },
       { label: textClause(term) },
       { bin_label: textClause(term) },
       { brand: textClause(term) },
