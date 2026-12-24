@@ -42,6 +42,7 @@ describe('VehicleSaleService', () => {
     };
     vehicle: { findFirst: jest.Mock; updateMany: jest.Mock };
     vehicleParty: { findMany: jest.Mock; create: jest.Mock };
+    loanerBooking: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock };
     employee: { findFirst: jest.Mock; count: jest.Mock };
     workshopOrder: { count: jest.Mock };
@@ -106,6 +107,7 @@ describe('VehicleSaleService', () => {
       vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleListingChannel: { update: jest.fn() },
       customer: { findFirst: jest.fn() },
+      loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
       employee: {
         findFirst: jest.fn().mockResolvedValue(null),
         count: jest.fn().mockResolvedValue(1),
@@ -639,11 +641,20 @@ describe('VehicleSaleService', () => {
     prisma.customer.findFirst.mockResolvedValue(customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('80'),
+        posting_date: stockReceivedAt,
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.site.findFirst.mockResolvedValue({
       id: 'site-1',
       legal_entity_id: 'le-1',
+      legal_entity: { country_iso: 'AT' },
     });
     prisma.invoice.create.mockResolvedValue({
       id: 'invoice-1',
@@ -777,11 +788,20 @@ describe('VehicleSaleService', () => {
     prisma.customer.findFirst.mockResolvedValue(customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('80'),
+        posting_date: new Date(),
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.site.findFirst.mockResolvedValue({
       id: 'site-1',
       legal_entity_id: 'le-1',
+      legal_entity: { country_iso: 'AT' },
     });
     prisma.invoice.create.mockResolvedValue({
       id: 'invoice-1',

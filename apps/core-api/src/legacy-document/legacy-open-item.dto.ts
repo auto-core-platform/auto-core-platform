@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -10,6 +11,16 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import {
+  LEGACY_OPEN_ITEM_AGE_BUCKETS,
+  type LegacyOpenItemAgeBucket,
+} from './legacy-open-item-aging.js';
+import {
+  LEGACY_OPEN_ITEM_SORT_DIRECTIONS,
+  LEGACY_OPEN_ITEM_SORT_FIELDS,
+  type LegacyOpenItemSortDirection,
+  type LegacyOpenItemSortField,
+} from './legacy-open-item-sort.js';
 
 export class LegacyOpenItemQueryDto {
   @ApiPropertyOptional({ description: 'Only items past their due date' })
@@ -34,7 +45,7 @@ export class LegacyOpenItemQueryDto {
   @ApiPropertyOptional({
     maxLength: 100,
     description:
-      'Document number (prefix) or customer name (first name, last name or company)',
+      'Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount',
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
@@ -43,6 +54,27 @@ export class LegacyOpenItemQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+
+  @ApiPropertyOptional({
+    enum: LEGACY_OPEN_ITEM_AGE_BUCKETS,
+    description: 'Only overdue items of this age group (days past due)',
+  })
+  @IsOptional()
+  @IsIn(LEGACY_OPEN_ITEM_AGE_BUCKETS)
+  bucket?: LegacyOpenItemAgeBucket;
+
+  @ApiPropertyOptional({
+    enum: LEGACY_OPEN_ITEM_SORT_FIELDS,
+    description: 'Sort column over all pages; also orders the CSV export',
+  })
+  @IsOptional()
+  @IsIn(LEGACY_OPEN_ITEM_SORT_FIELDS)
+  sort?: LegacyOpenItemSortField;
+
+  @ApiPropertyOptional({ enum: LEGACY_OPEN_ITEM_SORT_DIRECTIONS })
+  @IsOptional()
+  @IsIn(LEGACY_OPEN_ITEM_SORT_DIRECTIONS)
+  direction?: LegacyOpenItemSortDirection;
 }
 
 export class LegacyOpenItemListQueryDto extends LegacyOpenItemQueryDto {
@@ -80,6 +112,8 @@ export class LegacyOpenItemResponseDto {
   @ApiProperty() original_amount!: string;
   @ApiProperty() remaining_amount!: string;
   @ApiProperty() overdue!: boolean;
+  @ApiProperty({ description: 'Days past due; 0 when not overdue' })
+  days_overdue!: number;
   @ApiProperty({ nullable: true, type: String }) next_due_date!: string | null;
   @ApiProperty({ type: [LegacyOpenItemInstalmentDto] })
   instalments!: LegacyOpenItemInstalmentDto[];
@@ -87,22 +121,23 @@ export class LegacyOpenItemResponseDto {
   @ApiProperty() overdue_amount!: string;
 }
 
-export class LegacyOpenItemCustomerTotalDto {
-  @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
-  @ApiProperty() customer_name!: string;
-  @ApiProperty() count!: number;
-  @ApiProperty() remaining_amount!: string;
-}
-
 export class LegacyOpenItemTotalsDto {
   @ApiProperty() remaining_amount!: string;
-  @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
-  by_customer!: LegacyOpenItemCustomerTotalDto[];
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
 }
 
-export class LegacyOpenItemCustomerOptionDto {
-  @ApiProperty() customer_id!: string;
-  @ApiProperty() customer_name!: string;
+export class LegacyOpenItemAgeGroupDto {
+  @ApiProperty({ enum: LEGACY_OPEN_ITEM_AGE_BUCKETS })
+  bucket!: LegacyOpenItemAgeBucket;
+  @ApiProperty() count!: number;
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
+}
+
+export class LegacyOpenItemAgingDto {
+  @ApiProperty({ type: [LegacyOpenItemAgeGroupDto] })
+  buckets!: LegacyOpenItemAgeGroupDto[];
 }
 
 export class LegacyOpenItemListResponseDto {
@@ -111,12 +146,62 @@ export class LegacyOpenItemListResponseDto {
   @ApiProperty() page_size!: number;
   @ApiProperty({ description: 'Items in the filtered snapshot' })
   total!: number;
-  @ApiProperty({ type: [LegacyOpenItemCustomerOptionDto] })
-  customers!: LegacyOpenItemCustomerOptionDto[];
   @ApiProperty({ type: [LegacyOpenItemResponseDto] })
   items!: LegacyOpenItemResponseDto[];
   @ApiProperty({ type: LegacyOpenItemTotalsDto })
   totals!: LegacyOpenItemTotalsDto;
+  @ApiProperty({ type: LegacyOpenItemAgingDto })
+  aging!: LegacyOpenItemAgingDto;
+}
+
+export class LegacyOpenItemCustomerTotalDto {
+  @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
+  @ApiProperty() customer_name!: string;
+  @ApiProperty() count!: number;
+  @ApiProperty() remaining_amount!: string;
+  @ApiProperty() overdue_amount!: string;
+}
+
+export class LegacyOpenItemCustomerTotalListResponseDto {
+  @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
+  items!: LegacyOpenItemCustomerTotalDto[];
+  @ApiProperty() page!: number;
+  @ApiProperty() page_size!: number;
+  @ApiProperty({ description: 'Customers in the filtered snapshot' })
+  total!: number;
+  @ApiProperty({ type: LegacyOpenItemTotalsDto })
+  totals!: LegacyOpenItemTotalsDto;
+  @ApiProperty({ type: LegacyOpenItemAgingDto })
+  aging!: LegacyOpenItemAgingDto;
+}
+
+export class LegacyOpenItemCustomerOptionsQueryDto {
+  @ApiPropertyOptional({ maxLength: 100, description: 'Customer name part' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only this customer, to name a preselected filter',
+  })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+}
+
+export class LegacyOpenItemCustomerOptionDto {
+  @ApiProperty() customer_id!: string;
+  @ApiProperty() customer_name!: string;
+}
+
+export class LegacyOpenItemCustomerOptionsResponseDto {
+  @ApiProperty({ type: [LegacyOpenItemCustomerOptionDto] })
+  options!: LegacyOpenItemCustomerOptionDto[];
+  @ApiProperty({ description: 'More customers match than are listed' })
+  has_more!: boolean;
 }
 
 export class LegacyOpenItemCustomerSummaryDto {
@@ -132,4 +217,10 @@ export class LegacyOpenItemCustomerSummaryDto {
 export class LegacyOpenItemOverdueFlagDto {
   @ApiProperty() customer_id!: string;
   @ApiProperty() has_overdue!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Snapshot date, set only when legacy items are overdue',
+  })
+  as_of!: string | null;
 }

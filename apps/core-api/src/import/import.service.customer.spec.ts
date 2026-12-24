@@ -141,8 +141,8 @@ describe('ImportService customer import (characterization)', () => {
           external_id: 'K-1',
           type: 'COMPANY',
           company_name: 'Autohaus Muster',
-          first_name: 'Autohaus Muster',
-          last_name: 'Autohaus Muster',
+          first_name: '',
+          last_name: '',
           email: 'info@muster.at',
           phone: '+43 1',
           vat_id: null,
@@ -262,7 +262,9 @@ describe('ImportService customer import (characterization)', () => {
       expect(first.normalized_json).toMatchObject({ email: 'familie@x.at' });
       expect(second).toMatchObject({
         action: ImportRowAction.CREATE,
-        warnings_json: [expect.objectContaining({ code: 'CUSTOMER_EMAIL_IN_USE' })],
+        warnings_json: [
+          expect.objectContaining({ code: 'CUSTOMER_EMAIL_IN_USE' }),
+        ],
         normalized_json: expect.objectContaining({
           email: null,
           email_match: {
@@ -558,65 +560,71 @@ describe('ImportService customer import (characterization)', () => {
       });
     });
 
-    it('creates the customer from the planned row, defaults the country to AT and maps the external id', async () => {
-      arrangeApply(
-        h,
-        importJobRecord({ entity_type: ImportEntityType.CUSTOMER }),
-        [
-          createRow(1, 'K-1', {
+    it.each(['AT', 'DE'])(
+      'creates the customer from the planned row, defaults the country to the company country %s and maps the external id',
+      async (companyCountry) => {
+        h.prisma.site.findFirst.mockResolvedValue({
+          legal_entity: { country_iso: companyCountry },
+        });
+        arrangeApply(
+          h,
+          importJobRecord({ entity_type: ImportEntityType.CUSTOMER }),
+          [
+            createRow(1, 'K-1', {
+              type: 'COMPANY',
+              company_name: 'Autohaus Muster',
+              first_name: 'Autohaus Muster',
+              last_name: 'Autohaus Muster',
+              email: 'info@muster.at',
+              phone: null,
+              vat_id: null,
+              address_street: null,
+              address_zip: null,
+              address_city: null,
+              address_country: null,
+            }),
+          ],
+        );
+
+        await h.service.applyJob(JOB_ID);
+
+        expect(h.prisma.externalIdMapping.findFirst).toHaveBeenCalledWith({
+          where: {
+            tenant_id: TENANT_ID,
+            entity_type: ImportEntityType.CUSTOMER,
+            source_system: SOURCE_SYSTEM,
+            external_id: 'K-1',
+          },
+        });
+        expect(h.prisma.customer.create).toHaveBeenCalledWith({
+          data: {
+            tenant_id: TENANT_ID,
             type: 'COMPANY',
             company_name: 'Autohaus Muster',
             first_name: 'Autohaus Muster',
             last_name: 'Autohaus Muster',
             email: 'info@muster.at',
             phone: null,
+            phone_digits: null,
             vat_id: null,
             address_street: null,
             address_zip: null,
             address_city: null,
-            address_country: null,
-          }),
-        ],
-      );
-
-      await h.service.applyJob(JOB_ID);
-
-      expect(h.prisma.externalIdMapping.findFirst).toHaveBeenCalledWith({
-        where: {
-          tenant_id: TENANT_ID,
-          entity_type: ImportEntityType.CUSTOMER,
-          source_system: SOURCE_SYSTEM,
-          external_id: 'K-1',
-        },
-      });
-      expect(h.prisma.customer.create).toHaveBeenCalledWith({
-        data: {
-          tenant_id: TENANT_ID,
-          type: 'COMPANY',
-          company_name: 'Autohaus Muster',
-          first_name: 'Autohaus Muster',
-          last_name: 'Autohaus Muster',
-          email: 'info@muster.at',
-          phone: null,
-          phone_digits: null,
-          vat_id: null,
-          address_street: null,
-          address_zip: null,
-          address_city: null,
-          address_country: 'AT',
-        },
-      });
-      expect(h.prisma.externalIdMapping.create).toHaveBeenCalledWith({
-        data: {
-          tenant_id: TENANT_ID,
-          entity_type: ImportEntityType.CUSTOMER,
-          source_system: SOURCE_SYSTEM,
-          external_id: 'K-1',
-          entity_id: 'cust-new',
-          first_seen_import_job_id: JOB_ID,
-        },
-      });
-    });
+            address_country: companyCountry,
+          },
+        });
+        expect(h.prisma.externalIdMapping.create).toHaveBeenCalledWith({
+          data: {
+            tenant_id: TENANT_ID,
+            entity_type: ImportEntityType.CUSTOMER,
+            source_system: SOURCE_SYSTEM,
+            external_id: 'K-1',
+            entity_id: 'cust-new',
+            first_seen_import_job_id: JOB_ID,
+          },
+        });
+      },
+    );
 
     it('writes a Customer CREATE audit entry with the new snapshot and no diff', async () => {
       arrangeApply(
@@ -1114,6 +1122,10 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
         custom_fields: {
           privacy_objection: true,
           mail_stop: true,
+          mail_stop_origin: 'IMPORT',
+          mail_stop_at: expect.any(String),
+          privacy_objection_origin: 'IMPORT',
+          privacy_objection_at: expect.any(String),
         },
       }),
     });

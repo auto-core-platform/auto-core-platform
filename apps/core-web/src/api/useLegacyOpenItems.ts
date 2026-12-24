@@ -3,12 +3,15 @@ import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import type { components } from '@/api/generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import type { LegacyOpenItemAgeBucket, LegacyOpenItemSort, LegacyOpenItemSortField } from '@/lib/legacy-open-items-view'
 import { fetchWithAuth } from './client'
 
 const LEGACY_OPEN_ITEMS_API = '/api/finance/legacy-open-items'
 
 export type LegacyOpenItem = components['schemas']['LegacyOpenItemResponseDto']
 export type LegacyOpenItemList = components['schemas']['LegacyOpenItemListResponseDto']
+export type LegacyOpenItemCustomerTotals = components['schemas']['LegacyOpenItemCustomerTotalListResponseDto']
+export type LegacyOpenItemCustomerOptions = components['schemas']['LegacyOpenItemCustomerOptionsResponseDto']
 export type LegacyOpenItemOverdueFlag = components['schemas']['LegacyOpenItemOverdueFlagDto']
 export type LegacyOpenItemCustomerSummary = components['schemas']['LegacyOpenItemCustomerSummaryDto']
 
@@ -17,6 +20,9 @@ export interface LegacyOpenItemFilter {
   includeSettled?: boolean
   customerId?: string
   search?: string
+  bucket?: LegacyOpenItemAgeBucket
+  sort?: LegacyOpenItemSortField
+  direction?: LegacyOpenItemSort['direction']
 }
 
 export const LEGACY_OPEN_ITEMS_PAGE_SIZE = 50
@@ -24,6 +30,9 @@ export const LEGACY_OPEN_ITEMS_PAGE_SIZE = 50
 export const legacyOpenItemKeys = {
   all: ['legacy-open-items'] as const,
   list: (filter: LegacyOpenItemFilter, page: number) => [...legacyOpenItemKeys.all, 'list', filter, page] as const,
+  customers: (filter: LegacyOpenItemFilter, page: number) =>
+    [...legacyOpenItemKeys.all, 'customers', filter, page] as const,
+  customerOptions: (query: string) => [...legacyOpenItemKeys.all, 'customer-options', query] as const,
   overdueFlag: (customerId: string) => [...legacyOpenItemKeys.all, 'overdue-flag', customerId] as const,
   summary: (customerId: string) => [...legacyOpenItemKeys.all, 'summary', customerId] as const,
 }
@@ -38,19 +47,57 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
   if (filter.includeSettled) params.set('includeSettled', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
   if (filter.search) params.set('search', filter.search)
+  if (filter.bucket) params.set('bucket', filter.bucket)
+  if (filter.sort) params.set('sort', filter.sort)
+  if (filter.direction) params.set('direction', filter.direction)
   return params.toString()
 }
 
-export function useLegacyOpenItems(filter: LegacyOpenItemFilter, page: number) {
+async function readLegacyOpenItemJson<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t('finance:legacyOpenItems.loadFailed'))
+  }
+  return response.json() as Promise<T>
+}
+
+export function useLegacyOpenItems(filter: LegacyOpenItemFilter, page: number, enabled = true) {
   return useQuery<LegacyOpenItemList>({
     queryKey: legacyOpenItemKeys.list(filter, page),
+    enabled,
     placeholderData: keepPreviousData,
+    queryFn: async () =>
+      readLegacyOpenItemJson(await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}?${buildLegacyOpenItemQuery(filter, page)}`)),
+  })
+}
+
+/** Per-customer totals, one page at a time; only the customer view loads them. */
+export function useLegacyOpenItemCustomers(filter: LegacyOpenItemFilter, page: number, enabled: boolean) {
+  return useQuery<LegacyOpenItemCustomerTotals>({
+    queryKey: legacyOpenItemKeys.customers(filter, page),
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      readLegacyOpenItemJson(
+        await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/customers?${buildLegacyOpenItemQuery(filter, page)}`),
+      ),
+  })
+}
+
+/** Customer filter choices from the server: by typed name, or the one preselected `customerId`. */
+export function useLegacyOpenItemCustomerOptions(
+  query: { search?: string; customerId?: string },
+  enabled: boolean,
+) {
+  const params = new URLSearchParams()
+  if (query.search) params.set('search', query.search)
+  if (query.customerId) params.set('customerId', query.customerId)
+  const queryString = params.toString()
+  return useQuery<LegacyOpenItemCustomerOptions>({
+    queryKey: legacyOpenItemKeys.customerOptions(queryString),
+    enabled,
     queryFn: async () => {
-      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}?${buildLegacyOpenItemQuery(filter, page)}`)
-      if (!response.ok) {
-        await throwHttpError(response, i18n.t('finance:legacyOpenItems.loadFailed'))
-      }
-      return response.json() as Promise<LegacyOpenItemList>
+      const suffix = queryString ? `?${queryString}` : ''
+      return readLegacyOpenItemJson(await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/customer-options${suffix}`))
     },
   })
 }

@@ -202,6 +202,8 @@ async function installAccountingExportMocks(
           ...generatedRun,
           profileSnapshot: {},
           documentManifest: [],
+          documents: [],
+          grossTotal: null,
           siteIds: [],
           leftOutDocuments: preview.leftOut.documents,
         }),
@@ -279,7 +281,7 @@ test.describe('Accounting export settings', () => {
           route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
         );
       }
-      await installAccountingExportMocks(page, {
+      const { generatedRun: run } = await installAccountingExportMocks(page, {
         profileCode: 'ACP-RZL-AT-EUR-1',
         onGenerate: (body) => generated.push(body),
         preview: {
@@ -321,12 +323,17 @@ test.describe('Accounting export settings', () => {
       expect((await download.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       const generate = page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate });
       await expect(generate).toBeEnabled();
-      // AUT-2877: the notice links to the readiness page of the same period.
-      const readinessLink = page.getByTestId('accounting-export-left-out-notice').getByRole('link', {
+      // AUT-2877/AUT-2889: each reason links to the readiness page of the same period.
+      const readinessLinks = page.getByTestId('accounting-export-left-out-notice').getByRole('link', {
         name: DE_SETTINGS.accountingExport.leftOut.showInReadiness,
       });
-      await expect(readinessLink).toHaveAttribute('href', /accounting-export-readiness\?.*dateFrom=/);
-      expect((await readinessLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(readinessLinks).toHaveCount(2);
+      await expect(list.getByText('Nicht unterstützter Steuermodus: 1 Beleg', { exact: true })).toBeVisible();
+      for (const [index, reason] of ['CANCELLED_DOCUMENT', 'UNSUPPORTED_EXPORT_TAX_MODE'].entries()) {
+        const readinessLink = readinessLinks.nth(index);
+        await expect(readinessLink).toHaveAttribute('href', new RegExp(`accounting-export-readiness\\?.*dateFrom=.*reason=${reason}`));
+        await expect.poll(async () => Math.round((await readinessLink.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      }
       await expectNoPageScroll(page);
       await list.scrollIntoViewIfNeeded();
       await testInfo.attach(`aut-2877-left-out-notice-readiness-link-de-${width}`, {
@@ -358,7 +365,7 @@ test.describe('Accounting export settings', () => {
       }
 
       // The run detail names count, amount and numbers of the left-out documents (also on phones).
-      await page.getByText('Werkstatt GmbH').last().click();
+      await page.getByText(run.filename).last().click();
       const sheet = page.getByRole('dialog');
       await expect(sheet.getByText(/2 Belege nicht in der Datei \(€\s16\.675,20\)/)).toBeVisible();
       await expect(sheet.getByText('RE-2026-0075')).toBeVisible();

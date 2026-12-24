@@ -63,7 +63,8 @@
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
     "scanner": "Scanner-Integration mit autoscan einrichten.",
     "webhooks": "Webhook-Endpunkte für Ereignisse verwalten.",
-    "autosign": "Digitale Unterschrift mit autosign einrichten."
+    "autosign": "Digitale Unterschrift mit autosign einrichten.",
+    "assistant": "Erlaubte Aktionen des Assistenten festlegen."
   },
   "keywords": {
     "finance": "Rechnungsnummer, Rechnungsnummern, Nummernkreis, Sperrdatum, Buchhaltung, Export, DATEV, Zahlungsziel, Skonto, Mahnung",
@@ -89,7 +90,8 @@
     "tyreStorage": "Reifen, Reifeneinlagerung, Einlagerung, Räder, Radsatz, Reifenhotel, QR",
     "scanner": "autoscan, Barcode, Scan, Strichcode, Duplikate",
     "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle",
-    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag"
+    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag",
+    "assistant": "Assistent, Agent, KI, Regeln, Freigabe"
   },
   "tabs": {
     "finance": "Finanzen",
@@ -115,7 +117,8 @@
     "tyreStorage": "Reifenlager",
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
-    "autosign": "autosign"
+    "autosign": "autosign",
+    "assistant": "Was darf der Assistent?"
   },
   "employees": {
     "movedHint": "Mitarbeiter werden unter Personal gepflegt.",
@@ -151,7 +154,11 @@
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
       "prefixPlaceholder": "RE-{YYYY}-",
-      "nextNumberTooHigh": "Höchstens 999999999."
+      "nextNumberTooHigh": "Höchstens 999999999.",
+      "creditNotePrefix": "Gutschrift-Nummernkreis",
+      "creditNotePrefixHintLabel": "Hinweis zum Gutschrift-Präfix",
+      "creditNotePrefixHint": "Eigenes Präfix je Firma. {YYYY} = laufendes Jahr; die Nummer zählt weiter.",
+      "creditNotePreview": "Nächste Gutschrift: {{number}}"
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -212,6 +219,11 @@
         "manual": "Manuelle Positionen"
       }
     },
+    "estimateOverrun": {
+      "title": "Kostenvoranschlag",
+      "label": "Rückfrage ab Mehrkosten",
+      "info": "Brutto über der freigegebenen Summe. Ab diesem Wert braucht es die Zustimmung des Kunden. Neue Arbeiten brauchen sie immer."
+    },
     "jumpDialog": {
       "title": "Nummern überspringen?",
       "skipped": "{{skipped}} Nummern werden übersprungen.",
@@ -263,7 +275,8 @@
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "openMapping": "Zuordnung öffnen",
-      "openMappingAria": "Zuordnung öffnen: {{entity}}"
+      "openMappingAria": "Zuordnung öffnen: {{entity}}",
+      "deviatingAt": "{{entity}}: Abweichend, Profil {{account}}"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
@@ -279,6 +292,16 @@
       "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
       "cancel": "Abbrechen",
       "confirm": "Deaktivieren"
+    },
+    "profileSync": {
+      "apply": "Konto auch im Buchhaltungsprofil ändern: {{names}}",
+      "entity": "{{entity}} (Profil {{account}})",
+      "loading": "Buchhaltungsprofile werden geladen …",
+      "loadFailed": "Profile nicht geladen; sie bleiben unverändert.",
+      "saveFailed": "Gruppe gespeichert, Profil nicht geändert: {{names}}",
+      "blocked": "Buchhaltungsprofil bleibt unverändert.",
+      "blockedHintLabel": "Hinweis zum Buchhaltungsprofil",
+      "blockedHint": "Rechnungen buchen auf das Konto im Buchhaltungsprofil. Bitte einen Admin, es dort zu ändern."
     }
   },
   "brands": {
@@ -386,7 +409,8 @@
       "customer_storage": "Kundenlager",
       "staging_tote": "Bereitstellungsbehälter",
       "vehicle_lot": "Fahrzeugstellplatz",
-      "in_transit": "Unterwegs"
+      "in_transit": "Unterwegs",
+      "blocked": "Sperrlager"
     },
     "deleteConfirm": "{{name}} löschen?",
     "deleteAria": "Lagerort {{name}} ({{code}}) löschen",
@@ -688,6 +712,7 @@
     "emptyState": "Noch keine Integration. Legen Sie eine an.",
     "usernameLabel": "Benutzername",
     "lastUsed": "Zuletzt verwendet",
+    "blocked": "Gesperrt",
     "never": "Nie",
     "sections": {
       "modules": "Module",
@@ -708,6 +733,8 @@
       "rotate": "Schlüssel erneuern",
       "revoke": "Widerrufen",
       "remove": "Entfernen",
+      "block": "Sperren",
+      "unblock": "Entsperren",
       "copy": "Kopieren"
     },
     "toast": {
@@ -1188,6 +1215,7 @@
       "InventoryCount": "Inventur",
       "Invoice": "Rechnung",
       "InvoiceItem": "Rechnungsposition",
+      "CreditNote": "Gutschrift",
       "LaborCategory": "Arbeitskategorie",
       "LaborEntry": "Arbeitszeit",
       "LaborEntryCorrection": "Korrektur Arbeitszeit",
@@ -1440,6 +1468,7 @@
       "empty": "Keine Kategorien vorhanden. Mit Formular anlegen.",
       "notSet": "Nicht festgelegt",
       "invalidRate": "Ungültiges Format für den Stundensatz",
+      "invalidCostRate": "Ungültiges Format für den Kostensatz",
       "tree": {
         "collapse": "Einklappen",
         "expand": "Ausklappen",
@@ -1472,7 +1501,10 @@
         "activeAria": "Aktiv: {{state}}",
         "stateOn": "ein",
         "stateOff": "aus",
-        "submit": "Kategorie hinzufügen"
+        "submit": "Kategorie hinzufügen",
+        "costRate": "Interner Kostensatz (€/h)",
+        "costRateInfoAria": "Info zum internen Kostensatz",
+        "costRateInfo": "Kosten je Stunde, wenn Arbeitswert oder Zeile keinen eigenen Satz hat. Freie Zeilen nehmen die Standard-Arbeitskategorie (Fahrzeugdaten)."
       },
       "editDialog": {
         "title": "Kategorie bearbeiten",
@@ -1607,7 +1639,8 @@
         "description": "Beschreibung angeben",
         "aw": "AW ab 0 angeben",
         "rate": "Stundensatz über 0 angeben",
-        "duplicate": "Code bereits vergeben"
+        "duplicate": "Code bereits vergeben",
+        "internalCost": "Kostensatz ab 0 angeben"
       },
       "bulk": {
         "open": "Stundensatz ändern",
@@ -1624,7 +1657,8 @@
         "saveFailed": "Arbeitswert nicht gespeichert",
         "loadFailed": "Arbeitswerte nicht geladen",
         "bulkFailed": "Stundensatz nicht geändert"
-      }
+      },
+      "internalCost": "Interner Kostensatz (€/h)"
     },
     "priceGroups": {
       "title": "Preisgruppen",
@@ -2114,6 +2148,14 @@
         "stockLabel": "Bestandskonto",
         "counterLabel": "Gegenkonto Bestandsveränderung"
       },
+      "fieldErrors": {
+        "digits": "Nur Ziffern, höchstens {{max}}.",
+        "range": "Ganze Zahl von {{min}} bis {{max}}.",
+        "rejected": "Nicht gespeichert: Wert prüfen.",
+        "chart": "Erlaubt: {{options}}.",
+        "buKey": "BU-Schlüssel fehlt.",
+        "otherField": "weitere Einstellung"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
         "label": "Aufwandskonto Eingangsrechnungen",
@@ -2212,6 +2254,13 @@
         "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
         "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
         "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      },
+      "rounding": {
+        "title": "Rundung",
+        "infoAria": "Hinweis zum Rundungskonto",
+        "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
+        "accountLabel": "Rundungskonto",
+        "steuercodeLabel": "Steuercode ohne USt"
       }
     },
     "shopSupplies": {
@@ -2320,7 +2369,8 @@
       "finance": "Finanzeinstellungen öffnen",
       "legalEntities": "Einstellungen für Rechtsträger öffnen",
       "sites": "Standorteinstellungen öffnen",
-      "default": "Einstellungen öffnen"
+      "default": "Einstellungen öffnen",
+      "roundingAccount": "Rundungskonto eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {
@@ -2328,6 +2378,8 @@
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
       "assumedTaxRate": "Für {{count}} IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: {{numbers}}. Steuerschlüssel mit der Kanzlei abstimmen. Ist für eine Rechnung 7 % richtig: Rechnung stornieren, als Entwurf kopieren, dort 7 % wählen und neu buchen.",
+      "reasonCount_one": "{{reason}}: {{count}} Beleg",
+      "reasonCount_other": "{{reason}}: {{count}} Belege",
       "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
@@ -2358,15 +2410,14 @@
       "title": "Exportlauf-Verlauf",
       "info": "Ein Download bestätigt keinen DATEV-Import.",
       "infoAria": "Hinweis zu Export-Downloads anzeigen",
-      "searchPlaceholder": "ID, Rechtsträger, Prüfsumme",
+      "searchPlaceholder": "Dateiname suchen",
       "empty": "Noch keine autorisierten Exportläufe.",
       "columns": {
-        "legalEntity": "Rechtsträger",
+        "filename": "Dateiname",
         "period": "Zeitraum",
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "checksum": "Prüfsumme",
         "leftOut": "Ausgelassen"
       }
     },
@@ -2378,7 +2429,11 @@
       "generatedBy": "Erstellt von:",
       "sha256": "SHA-256:",
       "created": "Erstellt:",
-      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus."
+      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus.",
+      "filename": "Dateiname:",
+      "profile": "Profil:",
+      "total": "Summe (brutto):",
+      "documents": "Belege"
     },
     "toast": {
       "downloaded": "Export heruntergeladen",
@@ -2405,6 +2460,7 @@
     "generateReason": {
       "period": "Zeitraum korrigieren.",
       "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
       "blocked": "Vorschau enthält Blocker."
     },
@@ -2463,7 +2519,17 @@
       "noSources": "Legen Sie zuerst unter „Quellsysteme“ eine Quelle an.",
       "manageSources": "Quellsysteme verwalten",
       "templateRequired": "Pflichtfelder: {{fields}}",
-      "templateAllowedValues": "Typ (Kunde): PRIVATE oder COMPANY (auch PRIVAT, FIRMA). Land: ISO-Code, z. B. AT. Anrede: MR, MS, NEUTRAL, COMPANY. Sperrstufe: NONE, INVOICING, ALL.",
+      "templateAllowedValues": "Erlaubte Werte:",
+      "allowedValues": {
+        "LEGACY_OPEN_ITEM": "Beträge: 1.234,56, 1234,56 oder 1234.56 (nicht 1.234). Belegart: Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr. Währung: EUR. Sperre: Ja/Nein, leer = Nein.",
+        "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT. Anrede: MR, MS, NEUTRAL, COMPANY. Sperrstufe: NONE, INVOICING, ALL.",
+        "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
+        "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",
+        "LABOR_OPERATION": "AW und Stundensatz: z. B. 8 oder 120,00.",
+        "VENDOR": "Land: Name oder Code, z. B. Österreich oder AT. Marken mit Komma: VW, Audi.",
+        "PART": "Beträge: 12,50, 1.200 oder 1.234,56. Einheit: Stk, l, m, kg, Set. Pfandteil: Ja/Nein.",
+        "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ)."
+      },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
     },
@@ -2616,7 +2682,9 @@
         "error": "Fehler",
         "create": "Neu",
         "update": "Aktualisieren",
-        "skip": "Überspringen"
+        "skip": "Überspringen",
+        "belowCost": "VK unter EK",
+        "noMarkup": "Ohne Aufschlag"
       },
       "errorRowsCsv": "Fehlerzeilen CSV",
       "showing": "Angezeigt {{shown}} von {{total}} Zeilen (Seite {{page}} von {{pages}})",
@@ -2642,10 +2710,26 @@
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
       },
+      "priceLosses": {
+        "accept_one": "Verlustzeile bestätigen ({{count}})",
+        "accept_other": "Verlustzeilen bestätigen ({{count}})",
+        "acceptedRows": "({{rows}} Zeilen bestätigt)",
+        "acceptRow": "Verlust bestätigen"
+      },
       "rowState": {
         "created": "Angelegt",
         "notCreated": "Nicht angelegt"
       }
+    },
+    "openItems": {
+      "title": "Vergleich mit aktuellem Stand",
+      "before_one": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "before_other": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "after_one": "Neu: {{value}} Posten, {{sum}}",
+      "after_other": "Neu: {{value}} Posten, {{sum}}",
+      "delta": "Wegfallend: {{removed}} · neu: {{added}} · geändert: {{changed}}",
+      "largeDrop": "Mehr als die Hälfte fällt weg",
+      "sourceChanged": "Anderes Quellsystem (bisher: {{sources}})"
     },
     "errorReport": {
       "unknownError": "Die Zeile konnte nicht importiert werden. Bitte prüfen Sie die Werte und versuchen Sie es erneut.",
@@ -2674,7 +2758,11 @@
       "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
       "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
       "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
-      "confirm": "Bestätigen"
+      "snapshotReplacementHint": "Viele Posten fallen weg oder das Quellsystem wechselt. Das Anwenden ersetzt den Bestand.",
+      "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
+      "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
+      "confirm": "Bestätigen",
+      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
     },
     "toast": {
       "csvReadFailed": "CSV-Datei konnte nicht gelesen werden",
@@ -2704,6 +2792,7 @@
       "loadFailed": "Importverlauf konnte nicht geladen werden.",
       "notApplied": "Nicht übernommen",
       "currentSnapshot": "Aktueller Stand",
+      "partiallyUndone": "Teilweise rückgängig ({{open}} offen)",
       "anonymousUser": "Unbekannt",
       "rowAria": "Import {{file}}",
       "totals": "Neu {{create}} · Aktualisiert {{update}} · Übersprungen {{skip}} · Fehler {{error}}",
@@ -2797,6 +2886,12 @@
         "partial": "Import teilweise rückgängig gemacht ({{blockedCount}} Datensätze blockiert).",
         "started": "Import wird rückgängig gemacht.",
         "failed": "Import konnte nicht rückgängig gemacht werden."
+      },
+      "prices": {
+        "title": "Preise",
+        "cost": "EK",
+        "retail": "VK",
+        "removed": "Neuer Artikel wird entfernt"
       }
     }
   },
@@ -3135,6 +3230,7 @@
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Erledigte Buchungsanfragen",
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
     "allSites": "Für alle Standorte",
@@ -3225,7 +3321,19 @@
     "turnedOn": "Online-Buchung eingeschaltet.",
     "turnedOff": "Online-Buchung ausgeschaltet.",
     "turnedOffCancelled_one": "Online-Buchung ausgeschaltet. {{count}} Anfrage abgesagt.",
-    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt."
+    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt.",
+    "retention": {
+      "title": "Löschfristen",
+      "infoLabel": "Info zu Löschfristen",
+      "info": "Nie bestätigte Anfragen werden {{unverified}} Tage nach Ablauf gelöscht, entschiedene nach {{decided}} Tagen anonymisiert. Ein Sperrvermerk an der Anfrage verhindert das.",
+      "due": "Fällig: {{toDelete}} zu löschen, {{toAnonymize}} zu anonymisieren",
+      "approve": "Löschung freigeben",
+      "approved": "Löschung freigegeben",
+      "confirmTitle": "Löschung freigeben?",
+      "confirmBody": "Gelöschte Daten kommen nicht zurück.",
+      "loadFailed": "Löschfristen nicht geladen",
+      "approveFailed": "Freigabe nicht gespeichert"
+    }
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",
@@ -3504,5 +3612,21 @@
     "emailRequired": "E-Mail eingeben.",
     "emailInvalid": "Gültige E-Mail eingeben.",
     "missing": "Fehlt: {{fields}}"
+  },
+  "assistant": {
+    "intro": "„Nur Vorschlag“: Ein Mensch gibt frei.",
+    "introHintLabel": "Info zu den Regeln",
+    "introHint": "„Aus“: Der Assistent lehnt die Aktion ab. „Nur Vorschlag“: Er legt einen Vorschlag an, der in der Agentenüberwachung freigegeben wird.",
+    "off": "Aus",
+    "propose": "Nur Vorschlag",
+    "auto": "Derzeit ohne Freigabe",
+    "manualTitle": "Nur manuell",
+    "manualLine": "Immer von einem Menschen. Nicht abschaltbar.",
+    "manualHintLabel": "Info zu Nur manuell",
+    "manualHint": "Zahlungen, Belege, Löschen, Rollen und Einwilligungen sind gesetzlich vorgeschrieben oder sicherheitsrelevant. Der Assistent führt sie nie aus.",
+    "empty": "Keine einstellbaren Aktionen.",
+    "saved": "Regel gespeichert",
+    "saveFailed": "Regel konnte nicht gespeichert werden",
+    "loadFailed": "Regeln konnten nicht geladen werden"
   }
 }

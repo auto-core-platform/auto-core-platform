@@ -1,6 +1,7 @@
-import { Prisma, WorkshopOrderStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
+  buildLineReservationsInclude,
   buildWorkshopOrderFindAllWhere,
   buildWorkshopOrderOrderBy,
   ORDER_WITH_RELATIONS,
@@ -10,12 +11,14 @@ import {
   normalizeWorkshopOrder,
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
-
-/** AUT-2051: orders in these statuses can still be picked (mirrors the pick queue in the web app). */
-export const PICK_ELIGIBLE_ORDER_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-];
+import {
+  pickStageOfRow,
+  pickableStatusWhere,
+  resolvePickWindow,
+  returnOrderWhere,
+  type PickListWhen,
+  type PickWindow,
+} from './workshop-pick-window.js';
 
 /** Lines already staged, issued or cancelled need no further picking (AUT-2042). */
 const CLOSED_PART_STATUSES = ['STAGED', 'CONSUMED', 'CANCELLED'] as const;
@@ -28,6 +31,8 @@ export interface PickListParams {
   sortDirection?: 'asc' | 'desc';
   /** Comma-separated facet: `open` (no line staged yet) and/or `partial` (some lines staged). */
   pickState?: string;
+  /** Day filter (AUT-4079): `today`, `tomorrow` (next working day) or `all` (default). */
+  when?: PickListWhen;
 }
 
 /** A PART line from the catalog with quantity left to pick. Free-text lines cannot be picked (AUT-988). */
@@ -71,17 +76,14 @@ function pickStateWhere(
   return states.has('partial') ? hasStagedLine : { NOT: hasStagedLine };
 }
 
-export function buildPickListWhere(
+/** Pickable rows (open catalog lines) plus, except for "tomorrow", the boxes to put back (AUT-4079). */
+function queueRowsWhere(
   tenantId: string,
-  siteId: string,
-  search?: string,
-  pickState?: string,
+  window: PickWindow,
+  when: PickListWhen = 'all',
 ): Prisma.WorkshopOrderWhereInput {
-  const facet = pickStateWhere(tenantId, pickState);
-  return {
-    ...(Object.keys(facet).length > 0 ? { AND: [facet] } : {}),
-    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, search),
-    status: { in: PICK_ELIGIBLE_ORDER_STATUSES },
+  const pickable: Prisma.WorkshopOrderWhereInput = {
+    ...pickableStatusWhere(window, when),
     tasks: {
       some: {
         tenant_id: tenantId,
@@ -89,13 +91,43 @@ export function buildPickListWhere(
       },
     },
   };
+  return when === 'tomorrow'
+    ? pickable
+    : { OR: [pickable, returnOrderWhere(tenantId, window)] };
+}
+
+export function buildPickListWhere(
+  tenantId: string,
+  siteId: string,
+  window: PickWindow,
+  params: Pick<PickListParams, 'search' | 'pickState' | 'when'> = {},
+): Prisma.WorkshopOrderWhereInput {
+  const facet = pickStateWhere(tenantId, params.pickState);
+  const queueRows = queueRowsWhere(tenantId, window, params.when);
+  return {
+    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
+    AND: Object.keys(facet).length > 0 ? [queueRows, facet] : [queueRows],
+  };
 }
 
 /** The pick queue shows open lines per order; sorting by it needs the lines, so it ranks in memory. */
-const PICK_LIST_INCLUDE = {
-  ...ORDER_WITH_RELATIONS,
-  mechanic: { select: { name: true } },
-} as const;
+function buildPickListInclude(tenantId: string) {
+  return {
+    ...ORDER_WITH_RELATIONS,
+    tasks: {
+      include: {
+        line_items: {
+          ...ORDER_WITH_RELATIONS.tasks.include.line_items,
+          include: {
+            // AUT-4076: the queue shows "2 von 3" from `pickedQty`; one batched query per page.
+            parts_reservations: buildLineReservationsInclude(tenantId),
+          },
+        },
+      },
+    },
+    mechanic: { select: { name: true } },
+  } as const;
+}
 
 const AGGREGATE_SORT_FIELDS = new Set(['partLines', 'pickProgress']);
 
@@ -136,10 +168,7 @@ export function buildPickListOrderBy(
     case 'customer':
     case 'vehicle':
     case 'status':
-      return [
-        buildWorkshopOrderOrderBy(sortField, sortDirection),
-        { id: 'asc' },
-      ];
+      return buildWorkshopOrderOrderBy(sortField, sortDirection);
     default:
       return urgencyOrderBy('asc');
   }
@@ -203,12 +232,8 @@ export async function executePickList(
     params.page,
     params.pageSize,
   );
-  const where = buildPickListWhere(
-    tenantId,
-    siteId,
-    params.search,
-    params.pickState,
-  );
+  const window = await resolvePickWindow(prisma, tenantId, siteId);
+  const where = buildPickListWhere(tenantId, siteId, window, params);
 
   let orders: PickListOrder[];
   let total: number;
@@ -224,7 +249,7 @@ export async function executePickList(
     );
     const loaded = await prisma.workshopOrder.findMany({
       where: { tenant_id: tenantId, site_id: siteId, id: { in: ranked.ids } },
-      include: PICK_LIST_INCLUDE,
+      include: buildPickListInclude(tenantId),
     });
     const byId = new Map(loaded.map((order) => [order.id, order]));
     orders = ranked.ids.flatMap((id) => byId.get(id) ?? []);
@@ -233,7 +258,7 @@ export async function executePickList(
     const [data, count] = await Promise.all([
       prisma.workshopOrder.findMany({
         where: { ...where, tenant_id: tenantId, site_id: siteId },
-        include: PICK_LIST_INCLUDE,
+        include: buildPickListInclude(tenantId),
         skip,
         take: pageSize,
         orderBy: buildPickListOrderBy(params.sortField, params.sortDirection),
@@ -250,6 +275,7 @@ export async function executePickList(
     data: orders.map(({ mechanic, ...order }) => ({
       ...normalizeWorkshopOrder(order),
       mechanic_name: mechanic?.name ?? null,
+      pick_stage: pickStageOfRow(order, window),
     })),
     meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
   };

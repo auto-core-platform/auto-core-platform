@@ -68,10 +68,10 @@
       "cardsFormulas": "Formeln",
       "cardsHintLabel": "Erklärung: Kennzahlen",
       "hints": {
-        "available": "Soll-Zeit laut Arbeitszeitmodell minus Urlaub, Feiertage und Schließtage.",
+        "available": "Soll-Zeit × Produktivanteil, minus Urlaub, Feiertage und Schließtage.",
         "clocked": "Auf Aufträge gestempelte Zeit (Stempeluhr), nicht Termin- oder Buchhaltungsbuchung.",
         "sold": "Auf Rechnungen fakturierte Arbeitsstunden (Verkaufszeit).",
-        "utilisation": "Auslastung = gestempelte Zeit ÷ verfügbare Zeit.",
+        "utilisation": "Auslastung = gestempelte Zeit ÷ verfügbare Zeit. Nur Zeit produktiver Personen.",
         "productivity": "Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit, ab 1 h gestempelt. Mehrere an einer Aufgabe: Aufteilung nach gestempelter Zeit, ohne Stempel nach Zuweisung.",
         "laborNet": "Netto-Arbeitserlös aus Rechnungen im Zeitraum.",
         "orders": "Anzahl fakturierter oder abgeschlossener Aufträge im Zeitraum.",
@@ -160,6 +160,7 @@
     "compare": {
       "label": "Vergleich",
       "previous": "Vorperiode",
+      "month": "Gleicher Zeitraum im Vormonat",
       "year": "Vorjahr",
       "off": "Aus",
       "ppUnit": "Prozentpunkte",
@@ -201,6 +202,8 @@
       "goal": "Ziel: {{target}} %",
       "missing": "Kein Ziel hinterlegt.",
       "set": "Ziel festlegen"
-    }
+    },
+    "apprentice": "Lehrling {{percent}} %",
+    "notProductive": "nicht produktiv"
   }
 }

@@ -9,6 +9,7 @@ import { deSales } from '@/test/de-sales'
 import InvoiceListPage from './InvoiceListPage'
 import { SalesInvoiceNewRedirect } from './invoice-order-picker-state'
 
+vi.mock('@/features/dashboard-widgets/AddToDashboardButton', () => ({ AddToDashboardButton: () => null }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ claims: { role: 'ADMIN' } }) }))

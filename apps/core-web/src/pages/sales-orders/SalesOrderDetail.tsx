@@ -15,7 +15,9 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SalesOrderCancelControl } from './SalesOrderCancelControl'
 import {
+  SalesOrderCancelledCard,
   SalesOrderCustomerCard,
   SalesOrderInvoiceCard,
   SalesOrderItemsCard,
@@ -23,6 +25,7 @@ import {
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import { SalesOrderShortageAlert } from './SalesOrderShortageAlert'
 import {
   isSalesOrderEditable,
   SalesOrderLinesEditor,
@@ -138,13 +141,14 @@ function SalesOrderItemsWithPicking({
 }) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
-  const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
+  const cancelled = order.status === 'CANCELLED'
+  const canRelease = order.status !== 'INVOICED' && !cancelled && canUpdateSalesOrder(access)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
-      {!isSalesOrderEditable(order) && <SalesOrderLockedNotice />}
+      {!isSalesOrderEditable(order) && !cancelled && <SalesOrderLockedNotice />}
       <SalesOrderItemsCard
         order={order}
         onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
@@ -226,6 +230,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />
+            <SalesOrderCancelControl order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
@@ -236,8 +241,11 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         }
       />
 
+      <SalesOrderShortageAlert order={order} />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">
+          <SalesOrderCancelledCard order={order} />
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}

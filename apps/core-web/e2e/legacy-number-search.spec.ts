@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomerDetailResponse, createMockVehicle } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import vehiclesDe from '../../../locales/de/vehicles.json' with { type: 'json' };
+import { openContactMore } from './utils/open-contact-more';
 
 const legacyIds = [
   { source_system: 'legacy_system:company_a', external_id: '00123' },
@@ -51,6 +52,7 @@ for (const width of [390]) {
     await searched;
     await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'Mira Example' })).toBeVisible();
     await page.goto(`/customers/${customer.id}`);
+    await openContactMore(page);
     await expect(page.getByText('Alte Kundennr. (Vorsystem) — legacy_system:company_a')).toBeVisible();
     await expect(page.getByText('Alte Kundennr. (Vorsystem) — legacy_system:company_b')).toBeVisible();
     await expect(page.getByText('00123', { exact: true })).toHaveCount(2);

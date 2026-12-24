@@ -213,6 +213,18 @@ export class BoardVehicleDto {
   plate?: string | null;
 }
 
+export class BoardMechanicHoursDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Null: the order's mechanic.",
+  })
+  mechanicId!: string | null;
+
+  @ApiProperty({ example: 2.5 })
+  hours!: number;
+}
+
 export class BoardOrderDto {
   @ApiProperty()
   id!: string;
@@ -269,9 +281,16 @@ export class BoardOrderDto {
     required: false,
     example: 1.5,
     description:
-      "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
+      "Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
   })
   plannedLaborHoursOnDay?: number;
+
+  @ApiProperty({
+    required: false,
+    type: [BoardMechanicHoursDto],
+    description: 'plannedLaborHoursOnDay split by the mechanic of each task.',
+  })
+  mechanicHoursOnDay?: BoardMechanicHoursDto[];
 
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];

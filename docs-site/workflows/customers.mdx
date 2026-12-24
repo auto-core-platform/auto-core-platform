@@ -42,6 +42,16 @@ Löschen schlägt fehl, wenn der Kunde noch einen Kundenauftrag, eine Rechnung, 
 
 Weiter: [Fahrzeuge](/workflows/vehicles), wenn ein Auto auf der Zufahrt steht, oder [Kundenaufträge](/workflows/sales-orders) für Thekenverkauf.
 
+## Datenschutz
+
+Nur **OWNER** und **ADMIN** sehen in der Kundenakte die Karte **Datenschutz**: **Auskunft herunterladen** (Art. 15), **Daten exportieren** (Art. 20) und **Daten löschen**. Die drei Aktionen finden Sie auch über **Strg+K** (z. B. **DSGVO** oder **Auskunft**). Vor dem Löschen zeigt der Dialog offene Rechnungen und Aufträge und verlangt den Namen des Kunden. Das Löschen anonymisiert die Kundendaten und lässt sich nicht rückgängig machen; Belege bleiben erhalten. Andere Rollen sehen beim Löschen eines Kunden mit Historie: **Bitte Administrator fragen.**
+
+## Doppelte Kunden zusammenführen
+
+Auf der Karte der doppelten Akte klicken Sie **Zusammenführen** (auch über Strg+K) und wählen den **Zielkunden**. Abweichende Stammdaten stehen nebeneinander, darunter die Anzahl der Fahrzeuge, Aufträge und Rechnungen. **Endgültig zusammenführen** hängt alles an die Zielakte und löst die andere auf. Ausgestellte Belege bleiben unverändert, ein Widerruf gilt weiter, alte Links führen zur Zielakte. Nicht rückgängig zu machen. Erlaubt für **OWNER**, **ADMIN** und **SALES**.
+
+Nicht möglich, wenn beide eine Rechnung zum selben Auftrag haben, beide eine offene Datenschutz-Unterschrift haben oder eine Akte per DSGVO gelöscht wurde.
+
 ## Name, Anrede und Rechnung
 
 Ohne Namen speichert das Formular nicht: **Bitte Nachnamen oder Vornamen eingeben.** bzw. **Bitte Firmennamen eingeben.** Der Hinweis lautet *** Pflichtfeld**.
@@ -55,3 +65,7 @@ Auf der Karte zeigt **Offen** den Saldo aus [Offene Posten](/workflows/receivabl
 **Fahrzeug** auf der Kundenkarte legt ein Fahrzeug an und bleibt auf der Karte. Fehlt das Recht: **Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.**
 
 Die Suche **Name, Telefon, Kennzeichen oder FIN…** und die Annahme finden Kennzeichen und FIN auch mit Leerzeichen oder anderer Großschreibung.
+
+## Werbesperre und DSGVO-Widerspruch
+
+Gesperrte Kunden zeigen oben auf der Karte **Werbung gesperrt** mit Herkunft (**Import** oder Person) und Datum, falls bekannt. Aufträge und Rechnungsnachrichten sind nicht betroffen. Setzen: **Kontaktpräferenzen** → **Werbesperre setzen**. **Sperre aufheben** braucht einen Grund oder eine neue Einwilligung; eine neue Einwilligung hebt die Sperre nie selbst auf. **Widerspruch aufheben** dürfen nur Inhaber und Admin, mit neuer Einwilligung **und** Grund. In der Kundenliste filtert **Werbung gesperrt**.

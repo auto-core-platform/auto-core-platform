@@ -42,6 +42,8 @@ const FIELDS_BEYOND_TEMPLATE: Partial<
     'anonymized',
   ],
   [ImportEntityType.LABOR_OPERATION]: ['make'],
+  // The template offers one column per wheel instead.
+  [ImportEntityType.TYRE_SET]: ['positions_json'],
   // labor_package_items.csv
   [ImportEntityType.LABOR_PACKAGE]: [
     'package_version_external_id',

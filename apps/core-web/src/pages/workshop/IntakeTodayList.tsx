@@ -17,6 +17,8 @@ import {
   buildIntakeTodayRows,
   buildOverdueIntakeRows,
   filterIntakeTodayRows,
+  hasHiddenIntakeAppointments,
+  intakeAppointments,
   type IntakeTodayRow,
   type IntakeTodayState,
 } from './intake-today'
@@ -54,7 +56,7 @@ function IntakeTodayRowContent({ row, showDate }: { row: IntakeTodayRow; showDat
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{row.customerName}</span>
         <span className="block truncate text-sm text-muted-foreground">
-          {row.plate} · {row.vehicle}
+          {[row.plate, row.vehicle].filter(Boolean).join(' · ')}
         </span>
       </span>
       <Badge variant={BADGE_VARIANT[row.state]}>{t(`intakeDashboard.today.state.${row.state}`)}</Badge>
@@ -111,7 +113,7 @@ function IntakeTodaySection({
         ) : (
           <ul className="divide-y">
             {rows.map((row) => (
-              <IntakeTodayRowItem key={row.orderId} row={row} showDate={showDate} onAccept={row.customerId ? onAccept : undefined} />
+              <IntakeTodayRowItem key={row.orderId} row={row} showDate={showDate} onAccept={row.customerId && row.vehicleId ? onAccept : undefined} />
             ))}
           </ul>
         )}
@@ -148,14 +150,15 @@ function useIntakeDay(search: string) {
   const now = useMinuteClock()
 
   const rows = useMemo(
-    () => filterIntakeTodayRows(buildIntakeTodayRows(data?.bookings ?? [], now, data?.timezone ?? timeZone, { fromMs: Date.parse(from), toMs: Date.parse(to) }), search),
+    () => filterIntakeTodayRows(buildIntakeTodayRows(intakeAppointments(data), now, data?.timezone ?? timeZone, { fromMs: Date.parse(from), toMs: Date.parse(to) }), search),
     [data, now, timeZone, from, to, search],
   )
   const overdue = useMemo(
-    () => (isToday ? filterIntakeTodayRows(buildOverdueIntakeRows(earlier?.bookings ?? [], now, earlier?.timezone ?? timeZone, Date.parse(from)), search) : []),
+    () => (isToday ? filterIntakeTodayRows(buildOverdueIntakeRows(intakeAppointments(earlier), now, earlier?.timezone ?? timeZone, Date.parse(from)), search) : []),
     [isToday, earlier, now, timeZone, from, search],
   )
-  return { date, isToday, setPickedDate, rows, overdue, isLoading, isError }
+  const truncated = hasHiddenIntakeAppointments(data) || (isToday && hasHiddenIntakeAppointments(earlier))
+  return { date, isToday, setPickedDate, rows, overdue, truncated, isLoading, isError }
 }
 
 function IntakeDayPicker({ date, isToday, onChange }: { date: string; isToday: boolean; onChange: (date: string | null) => void }) {
@@ -186,6 +189,14 @@ function IntakeDaySections({ day, search, onAccept }: { day: IntakeDay; search: 
       <IntakeTodaySection title={t('intakeDashboard.today.overdueTitle')} rows={day.overdue} emptyText="" hideWhenEmpty showDate onAccept={onAccept} />
       <IntakeTodaySection title={t(`intakeDashboard.today.expectedTitle${suffix}`)} rows={day.rows.filter((row) => row.state !== 'accepted')} emptyText={t('intakeDashboard.today.expectedEmpty')} hideWhenEmpty={searching} onAccept={onAccept} />
       <IntakeTodaySection title={t(`intakeDashboard.today.acceptedTitle${suffix}`)} rows={day.rows.filter((row) => row.state === 'accepted')} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
+      {day.truncated ? (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          {t('intakeDashboard.today.truncated')}
+          <Link to={APP_ROUTE_PATHS.workshopOrders} className="inline-flex min-h-11 items-center underline">
+            {t('intakeDashboard.today.allOrders')}
+          </Link>
+        </p>
+      ) : null}
     </>
   )
 }

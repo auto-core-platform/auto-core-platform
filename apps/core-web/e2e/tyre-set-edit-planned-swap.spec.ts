@@ -37,8 +37,8 @@ function makeSet(plannedSwapOn: string | null) {
   }
 }
 
-async function mockDetailPage(page: Page, { failPastDate = false } = {}) {
-  let current = makeSet('2027-10-01')
+async function mockDetailPage(page: Page, { failPastDate = false, rimType = 'ALLOY' as string | null } = {}) {
+  let current = { ...makeSet('2027-10-01'), rimType }
   const patches: Array<Record<string, unknown>> = []
 
   await page.addInitScript(() => {
@@ -61,7 +61,10 @@ async function mockDetailPage(page: Page, { failPastDate = false } = {}) {
       if (failPastDate) {
         return json({ statusCode: 400, code: 'TYRE_SET_SWAP_DATE_PAST', message: 'Past date' }, 400)
       }
-      current = makeSet((body.plannedSwapOn as string | null) ?? current.plannedSwapOn)
+      current = {
+        ...makeSet((body.plannedSwapOn as string | null) ?? current.plannedSwapOn),
+        rimType: (body.rimType as string | undefined) ?? current.rimType,
+      }
       return json(current)
     }
     if (path === '/api/tyre-storage/settings') {
@@ -147,4 +150,43 @@ test.describe('AUT-4157 Geplanter Wechsel in Reifensatz bearbeiten', () => {
       contentType: 'image/png',
     })
   })
+})
+
+test.describe('AUT-4164 Felge in Reifensatz bearbeiten und auf der Satzseite', () => {
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 }]) {
+    test(`WHEN nobody said the rim type THEN the set page says nicht angegeben until it is chosen in Bearbeiten (${viewport.width})`, async ({ page }, testInfo) => {
+      const errors: string[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(msg.text())
+      })
+      const { patches } = await mockDetailPage(page, { rimType: null })
+      await page.setViewportSize(viewport)
+      const ready = waitForDeNamespace(page, 'inventory', 1000)
+      await new AutoCorePage(page, 'Sommer 18"').navigate(`/workshop/tyre-storage/${SET_ID}`)
+      await ready
+
+      const unknown = page.getByText(deInventory.tyreStorage.detail.rimType.UNKNOWN, { exact: true })
+      await expect(unknown).toBeVisible()
+      await unknown.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-4164-set-page-rim-not-stated-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: deInventory.actions.edit, exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: FORM.editTitle })
+      const rim = dialog.getByRole('group', { name: deInventory.tyreStorage.detail.recorded.rim })
+      await expect(rim.getByRole('radio', { checked: true })).toHaveCount(0)
+      const tyresOnly = rim.getByText(deInventory.tyreStorage.detail.rimType.NONE)
+      expect((await tyresOnly.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await tyresOnly.click()
+      await testInfo.attach(`aut-4164-edit-dialog-rim-picked-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: deCommon.actions.save, exact: true }).click()
+
+      await expect(dialog).not.toBeVisible()
+      expect(patches).toEqual([{ label: 'Sommer 18"', season: 'SUMMER', rimType: 'NONE' }])
+      const saved = page.getByText(deInventory.tyreStorage.detail.rimType.NONE, { exact: true })
+      await expect(saved).toBeVisible()
+      await saved.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-4164-set-page-rim-saved-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
 })

@@ -122,6 +122,8 @@ export type CanSubmitInput = {
   fuelLevel: string
   /** §57a from the list: km and fuel are not known on the phone, the real intake records them. */
   pickerlMode?: boolean
+  /** AUT-2836: a planned order (future appointment): km and fuel may stay empty until the car is accepted. */
+  planned?: boolean
   /** The picked existing customer still lacks names or address (AUT-2479): completed inline first. */
   customerIncomplete?: boolean
 }
@@ -131,20 +133,23 @@ export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 've
 
 function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
   const complete = Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim())
-  return !complete || vehicleYearProblem(newVehicle.year) !== null
+  // The year may stay empty (AUT-2836); a typed one must be plausible.
+  return !complete || vehicleYearProblem(newVehicle.year) === 'range'
 }
 
 function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
   if (input.pickerlMode) return null
   const odometer = parseOdometer(input.odometer)
   if (!odometer.valid) return 'odometerInvalid'
-  if (odometer.value === undefined) return 'odometer'
+  if (odometer.value === undefined && !input.planned) return 'odometer'
   if (isFuelLevelOutOfRange(input.fuelLevel)) return 'fuelRange'
-  return isFuelLevelInRange(input.fuelLevel) ? null : 'fuel'
+  return input.planned || isFuelLevelInRange(input.fuelLevel) ? null : 'fuel'
 }
 
 function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {
-  if (input.tab === 'registration-document') return 'registration'
+  if (input.tab === 'registration-document') {
+    return input.selectedVehicleId ? existingVehicleReason(input) : 'registration'
+  }
   if (input.tab === 'existing') return existingVehicleReason(input)
   if (newVehicleProblem(input.newVehicle)) return 'vehicleData'
   if (input.customerMode === 'existing') return existingCustomerReason(input)
@@ -189,7 +194,7 @@ export function buildRegisterPayload(
     ...(newVehicle.plate.trim() ? { plate: newVehicle.plate.trim() } : {}),
     make: newVehicle.make.trim(),
     model: newVehicle.model.trim(),
-    year: Number(newVehicle.year),
+    ...(newVehicle.year.trim() ? { year: Number(newVehicle.year) } : {}),
   }
   if (customerMode === 'existing') {
     payload.customerId = selectedCustomerId

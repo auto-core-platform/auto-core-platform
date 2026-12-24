@@ -109,6 +109,7 @@ function storedValue(customer: Customer, key: string): unknown {
 export function assertCustomerProposalFieldsValid(
   customer: Customer | null,
   fields: CustomerProposalFields,
+  companyCountry: string,
 ): void {
   if (customer === null) {
     assertCustomerFullNamePresent({
@@ -117,8 +118,9 @@ export function assertCustomerProposalFieldsValid(
       first_name: fields.first_name,
       last_name: fields.last_name,
     });
-    assertCustomerVatIdFormat(fields.address?.country, fields.vat_id);
-    assertCustomerZipForCountry(fields.address?.country, fields.address?.zip);
+    const country = fields.address?.country?.trim() || companyCountry;
+    assertCustomerVatIdFormat(country, fields.vat_id);
+    assertCustomerZipForCountry(country, fields.address?.zip);
     return;
   }
   assertCustomerFullNameOnUpdate(customer, {
@@ -127,12 +129,16 @@ export function assertCustomerProposalFieldsValid(
     first_name: fields.first_name,
     last_name: fields.last_name,
   });
-  assertCustomerAddressOnUpdate(customer, {
-    type: fields.customer_type,
-    address_country: fields.address?.country,
-    address_zip: fields.address?.zip,
-    vat_id: fields.vat_id,
-  });
+  assertCustomerAddressOnUpdate(
+    customer,
+    {
+      type: fields.customer_type,
+      address_country: fields.address?.country,
+      address_zip: fields.address?.zip,
+      vat_id: fields.vat_id,
+    },
+    companyCountry,
+  );
 }
 
 /** Warning code of a create proposal without a complete address: the order needs it, the customer does not (AUT-2711). */
@@ -158,8 +164,9 @@ export function customerProposalWarnings(
 export function toCustomerCreateData(
   fields: CustomerCreateFields,
   tenantId: string,
+  companyCountry: string,
 ): Prisma.CustomerUncheckedCreateInput {
-  assertCustomerProposalFieldsValid(null, fields);
+  assertCustomerProposalFieldsValid(null, fields, companyCountry);
   const data: Prisma.CustomerUncheckedCreateInput = {
     tenant_id: tenantId,
     type: fields.customer_type as CustomerType,
@@ -172,6 +179,7 @@ export function toCustomerCreateData(
   assignOptional(data, 'vat_id', normalizeCustomerVatId(fields.vat_id));
   assignOptional(data, 'preferred_language', fields.preferred_language);
   assignAddress(data, fields.address);
+  data.address_country = fields.address?.country?.trim() || companyCountry;
   return withPhoneDigits(data);
 }
 
@@ -182,8 +190,9 @@ export function toCustomerCreateData(
 export function toCustomerUpdateData(
   customer: Customer,
   changes: CustomerProposalFields,
+  companyCountry: string,
 ): Prisma.CustomerUncheckedUpdateInput {
-  assertCustomerProposalFieldsValid(customer, changes);
+  assertCustomerProposalFieldsValid(customer, changes, companyCountry);
   const data: Prisma.CustomerUncheckedUpdateInput = {};
   if (changes.customer_type !== undefined) {
     data.type = changes.customer_type as CustomerType;

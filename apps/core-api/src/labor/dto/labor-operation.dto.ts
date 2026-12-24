@@ -15,6 +15,13 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
+import {
+  LABOR_TIME_AMBIGUITIES,
+  LABOR_TIME_SOURCES,
+  type LaborTimeAmbiguity,
+  type LaborTimeSource,
+} from '../labor-resolve.helpers.js';
+import { LaborTimeCandidateDto } from './labor-time-candidate.dto.js';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -88,12 +95,15 @@ export class CreateLaborOperationDto {
 
   @ApiPropertyOptional({
     description:
-      'Internal cost per operation (overrides category default for cost tracking)',
+      'Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set',
+    type: Number,
+    nullable: true,
   })
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  internalCost?: number;
+  @Max(99_999_999.99)
+  internalCost?: number | null;
 
   @ApiPropertyOptional({ description: 'Category ID', format: 'uuid' })
   @IsOptional()
@@ -391,11 +401,21 @@ export class ResolveLaborOperationQueryDto {
 }
 
 export class ResolvedLaborOperationResponseDto {
-  @ApiProperty() standardAw!: number;
-  @ApiProperty() standardHours!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null when the time is ambiguous',
+  })
+  standardAw!: number | null;
+  @ApiProperty({ type: Number, nullable: true })
+  standardHours!: number | null;
   @ApiProperty() hourlyRate!: number;
-  @ApiProperty({ enum: ['FITMENT', 'OPERATION'] })
-  timeSource!: 'FITMENT' | 'OPERATION';
+  @ApiProperty({ enum: LABOR_TIME_SOURCES })
+  timeSource!: LaborTimeSource;
   @ApiProperty({ enum: ['PRICE_GROUP', 'OPERATION'] })
   rateSource!: 'PRICE_GROUP' | 'OPERATION';
+  @ApiProperty({ enum: LABOR_TIME_AMBIGUITIES, required: false })
+  ambiguityReason?: LaborTimeAmbiguity;
+  @ApiProperty({ type: () => [LaborTimeCandidateDto], required: false })
+  candidates?: LaborTimeCandidateDto[];
 }

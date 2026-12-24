@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AgentProposalStatus, WorkshopTaskStatus } from '@prisma/client';
 import {
   createAgentProposalSpecHarness,
@@ -6,6 +6,7 @@ import {
   tenantId,
   userId,
 } from './agent-proposal.spec.support.js';
+import { encodeProposalCursor } from './agent-proposal-page.js';
 
 describe('AgentProposalReadService', () => {
   let h: ReturnType<typeof createAgentProposalSpecHarness>;
@@ -80,7 +81,58 @@ describe('AgentProposalReadService', () => {
       data: { status: AgentProposalStatus.EXPIRED },
     });
     expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { tenant_id: tenantId }, take: 10 }),
+      expect.objectContaining({ where: { tenant_id: tenantId }, take: 11 }),
+    );
+  });
+
+  it('returns the total and a cursor that continues after the last row', async () => {
+    const createdAt = new Date('2026-01-02T00:00:00.000Z');
+    const rows = ['p-3', 'p-2', 'p-1'].map((id) =>
+      createMockProposal({ id, createdAt }),
+    );
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue(rows);
+    h.mockPrisma.agentProposal.count.mockResolvedValue(147);
+
+    const first = await h.reads.listProposals({ limit: 2 });
+
+    expect(first.data.map((p) => p.id)).toEqual(['p-3', 'p-2']);
+    expect(first.total).toBe(147);
+    expect(h.mockPrisma.agentProposal.count).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId },
+    });
+
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([rows[2]]);
+    h.mockPrisma.agentProposal.count.mockClear();
+    const second = await h.reads.listProposals({
+      limit: 2,
+      status: AgentProposalStatus.REJECTED,
+      cursor: first.next_cursor!,
+    });
+
+    expect(h.mockPrisma.agentProposal.findMany).toHaveBeenLastCalledWith({
+      where: {
+        tenant_id: tenantId,
+        status: AgentProposalStatus.REJECTED,
+        AND: [
+          {
+            OR: [
+              { createdAt: { lt: createdAt } },
+              { createdAt, id: { lt: 'p-2' } },
+            ],
+          },
+        ],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 3,
+    });
+    expect(second.next_cursor).toBeNull();
+    expect(second.total).toBeNull();
+    expect(h.mockPrisma.agentProposal.count).not.toHaveBeenCalled();
+  });
+
+  it('rejects a cursor it did not issue', async () => {
+    await expect(h.reads.listProposals({ cursor: 'nonsense' })).rejects.toThrow(
+      BadRequestException,
     );
   });
 
@@ -392,7 +444,7 @@ describe('AgentProposalReadService', () => {
         where: expect.objectContaining({
           id: { in: ['p-target', 'p-missing'] },
         }),
-        take: 2,
+        take: 3,
       }),
     );
   });
@@ -436,6 +488,38 @@ describe('AgentProposalReadService', () => {
   });
 
   describe('search and filters (AUT-1246)', () => {
+    type FindManyArgs = {
+      select?: Record<string, boolean>;
+      where: Record<string, unknown>;
+    };
+    /** Answers the order search's reads by their shape, not by call order. */
+    function mockSearchReads(rows: {
+      text: unknown[];
+      orderBatches: unknown[][];
+      page: unknown[];
+    }) {
+      const batches = [...rows.orderBatches];
+      h.mockPrisma.agentProposal.findMany.mockImplementation(
+        async (args: FindManyArgs) => {
+          if (args.select?.action_type) return []; // subject search scan
+          if (args.select?.payload_json) return batches.shift() ?? [];
+          if (args.select) return rows.text;
+          return rows.page;
+        },
+      );
+    }
+    const findManyCalls = (): FindManyArgs[] =>
+      h.mockPrisma.agentProposal.findMany.mock.calls.map(
+        (call: [FindManyArgs]) => call[0],
+      );
+    const textSearchWhere = () =>
+      findManyCalls().find(
+        ({ select }: FindManyArgs) =>
+          select && !select.payload_json && !select.action_type,
+      )!.where;
+    const pageWhere = () =>
+      findManyCalls().find(({ select }: FindManyArgs) => !select)!.where;
+
     it('resolves the search to tenant- and site-scoped orders and filters proposals by them', async () => {
       h.mockPrisma.workshopOrder.findMany
         .mockResolvedValueOnce([{ id: 'wo-1' }])
@@ -458,15 +542,84 @@ describe('AgentProposalReadService', () => {
           },
         ]),
       );
-      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      const where = textSearchWhere();
       expect(where.tenant_id).toBe(tenantId);
       expect(where.OR).toEqual(
         expect.arrayContaining([
-          { payload_json: { path: ['workshop_order_id'], equals: 'wo-1' } },
-          { payload_json: { path: ['order_id'], equals: 'wo-1' } },
           { reason: { contains: 'WO-2026-0001', mode: 'insensitive' } },
         ]),
       );
+    });
+
+    it('AUT-2800: returns and counts proposals on every matching order, not only the newest 50', async () => {
+      const orders = Array.from({ length: 80 }, (_, n) => ({ id: `wo-${n}` }));
+      h.mockPrisma.workshopOrder.findMany
+        .mockResolvedValueOnce(orders)
+        .mockResolvedValue([]);
+      const at = (day: number) => new Date(Date.UTC(2026, 0, day));
+      const onOldestOrder = createMockProposal({
+        id: 'p-oldest',
+        createdAt: at(1),
+        payload_json: { orderId: 'wo-79' },
+      });
+      const unrelated = createMockProposal({
+        id: 'p-other',
+        createdAt: at(2),
+        payload_json: { order_id: 'wo-999' },
+      });
+      const byText = createMockProposal({ id: 'p-text', createdAt: at(3) });
+      mockSearchReads({
+        text: [byText],
+        orderBatches: [[byText, unrelated, onOldestOrder]],
+        page: [byText, onOldestOrder],
+      });
+
+      const result = await h.reads.listProposals({ q: 'Fleet GmbH' });
+
+      expect(
+        h.mockPrisma.workshopOrder.findMany.mock.calls[0][0],
+      ).not.toHaveProperty('take');
+      expect(pageWhere()).toEqual({
+        tenant_id: tenantId,
+        id: { in: ['p-text', 'p-oldest'] },
+      });
+      expect(result.data.map((p) => p.id)).toEqual(['p-text', 'p-oldest']);
+      expect(result.total).toBe(2);
+      expect(result.next_cursor).toBeNull();
+    });
+
+    it('AUT-2800: reads every batch of a long history and continues after the cursor', async () => {
+      h.mockPrisma.workshopOrder.findMany
+        .mockResolvedValueOnce([{ id: 'wo-1' }])
+        .mockResolvedValue([]);
+      const row = (n: number, orderId: string) =>
+        createMockProposal({
+          id: `p-${String(n).padStart(4, '0')}`,
+          createdAt: new Date(Date.UTC(2026, 0, 1) + n * 1000),
+          payload_json: { order_id: orderId },
+        });
+      const full = Array.from({ length: 1000 }, (_, n) =>
+        row(2000 - n, n === 0 ? 'wo-1' : 'wo-other'),
+      );
+      const oldest = row(1, 'wo-1');
+      mockSearchReads({
+        text: [],
+        orderBatches: [full, [oldest]],
+        page: [oldest],
+      });
+
+      const result = await h.reads.listProposals({
+        q: 'x',
+        limit: 1,
+        cursor: encodeProposalCursor(full[0]),
+      });
+
+      expect(pageWhere()).toEqual({
+        tenant_id: tenantId,
+        id: { in: ['p-0001'] },
+      });
+      expect(result.data.map((p) => p.id)).toEqual(['p-0001']);
+      expect(result.next_cursor).toBeNull();
     });
 
     it('matches a full customer name across first and last name', async () => {
@@ -524,7 +677,7 @@ describe('AgentProposalReadService', () => {
       await h.reads.listProposals({ q: 'Bremsbelag' });
 
       expect(h.mockPrisma.workshopOrder.findMany).not.toHaveBeenCalled();
-      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      const where = h.mockPrisma.agentProposal.findMany.mock.lastCall[0].where;
       expect(where.tenant_id).toBe(tenantId);
       expect(where.OR).toEqual(
         expect.arrayContaining([

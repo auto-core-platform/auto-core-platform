@@ -289,7 +289,8 @@
       "confirm": "Wechseln und öffnen",
       "cancel": "Abbrechen",
       "failed": "Standort konnte nicht gewechselt werden."
-    }
+    },
+    "planReason": "§57a-Begutachtung"
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -453,6 +454,7 @@
       "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
       "annualVehicle": "Jährlich fällig: 1 Jahr",
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
+      "cappedAtTenthYear": "Höchstens {{years}} Jahre, danach jährlich",
       "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"
     },
@@ -703,6 +705,7 @@
     "resubmission": "Wiedervorlage {{date}}",
     "workOrder": "Auftrag {{number}}",
     "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "appointmentMissing": "Termin fehlt",
     "filterLabel": "Stand",
     "filterAria": "Stand filtern",
     "columns": {
@@ -711,7 +714,8 @@
     "stand": {
       "OPEN": "Offen",
       "IN_PROGRESS": "In Bearbeitung",
-      "DONE": "Erledigt"
+      "DONE": "Erledigt",
+      "BOOKED": "Termin gebucht"
     },
     "filter": {
       "ACTIVE": "Offen und in Bearbeitung",
