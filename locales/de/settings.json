@@ -2721,6 +2721,16 @@
         "notCreated": "Nicht angelegt"
       }
     },
+    "openItems": {
+      "title": "Vergleich mit aktuellem Stand",
+      "before_one": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "before_other": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "after_one": "Neu: {{value}} Posten, {{sum}}",
+      "after_other": "Neu: {{value}} Posten, {{sum}}",
+      "delta": "Wegfallend: {{removed}} · neu: {{added}} · geändert: {{changed}}",
+      "largeDrop": "Mehr als die Hälfte fällt weg",
+      "sourceChanged": "Anderes Quellsystem (bisher: {{sources}})"
+    },
     "errorReport": {
       "unknownError": "Die Zeile konnte nicht importiert werden. Bitte prüfen Sie die Werte und versuchen Sie es erneut.",
       "normalizedFallback": "Die Originaldatei ist nicht mehr verfügbar. Diese Zeile enthält nur die gespeicherten, aufbereiteten Werte."
@@ -2748,6 +2758,9 @@
       "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
       "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
       "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
+      "snapshotReplacementHint": "Viele Posten fallen weg oder das Quellsystem wechselt. Das Anwenden ersetzt den Bestand.",
+      "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
+      "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen",
       "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
     },

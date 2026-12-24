@@ -79277,6 +79277,61 @@
           "difference"
         ]
       },
+      "ImportOpenItemsComparisonDto": {
+        "type": "object",
+        "properties": {
+          "current_count": {
+            "type": "number"
+          },
+          "current_sum": {
+            "type": "string"
+          },
+          "current_as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "current_sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "incoming_count": {
+            "type": "number"
+          },
+          "incoming_sum": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "number"
+          },
+          "added": {
+            "type": "number"
+          },
+          "changed": {
+            "type": "number"
+          },
+          "large_drop": {
+            "type": "boolean"
+          },
+          "source_changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current_count",
+          "current_sum",
+          "current_as_of",
+          "current_sources",
+          "incoming_count",
+          "incoming_sum",
+          "removed",
+          "added",
+          "changed",
+          "large_drop",
+          "source_changed"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -79318,6 +79373,9 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "open_items_comparison": {
+            "$ref": "#/components/schemas/ImportOpenItemsComparisonDto"
           }
         },
         "required": [
@@ -80483,6 +80541,11 @@
           "accept_older_snapshot": {
             "type": "boolean",
             "description": "Confirm that an open items file older than the current snapshot replaces it",
+            "example": true
+          },
+          "accept_snapshot_replacement": {
+            "type": "boolean",
+            "description": "Confirm that an open items file replaces the current snapshot although more than half of its items drop out or the source system changes",
             "example": true
           }
         }

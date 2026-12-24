@@ -24503,6 +24503,19 @@ export interface components {
             control: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
             difference: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
         };
+        ImportOpenItemsComparisonDto: {
+            current_count: number;
+            current_sum: string;
+            current_as_of: string | null;
+            current_sources: string[];
+            incoming_count: number;
+            incoming_sum: string;
+            removed: number;
+            added: number;
+            changed: number;
+            large_drop: boolean;
+            source_changed: boolean;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -24517,6 +24530,7 @@ export interface components {
             custom_field_counts?: {
                 [key: string]: number;
             };
+            open_items_comparison?: components["schemas"]["ImportOpenItemsComparisonDto"];
         };
         ImportWrittenCountsDto: {
             create: number;
@@ -24991,6 +25005,11 @@ export interface components {
              * @example true
              */
             accept_older_snapshot?: boolean;
+            /**
+             * @description Confirm that an open items file replaces the current snapshot although more than half of its items drop out or the source system changes
+             * @example true
+             */
+            accept_snapshot_replacement?: boolean;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {

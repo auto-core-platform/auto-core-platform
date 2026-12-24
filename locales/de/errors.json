@@ -499,6 +499,7 @@
     "IMPORT_SKU_TOO_LONG": "Die Teilenummer ist zu lang (max. 64 Zeichen). Bitte kürzen Sie sie in dieser Zeile.",
     "IMPORT_SNAPSHOT_DATE_IN_FUTURE": "Das Stichtagsdatum liegt in der Zukunft. Bitte geben Sie ein Datum bis heute an.",
     "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": "Die aktuellen offenen Posten sind neuer als diese Datei. Beim Anwenden werden sie nur nach Bestätigung ersetzt.",
+    "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": "Viele Posten fallen weg oder das Quellsystem wechselt. Bitte bestätigen Sie das Ersetzen.",
     "IMPORT_SOURCE_ALREADY_EXISTS": "Eine Importquelle mit diesem Schlüssel existiert bereits. Bitte wählen Sie einen anderen Schlüssel.",
     "IMPORT_SOURCE_NOT_FOUND": "Die Importquelle wurde nicht gefunden. Bitte prüfen Sie die konfigurierten Importquellen.",
     "IMPORT_STORAGE_UNAVAILABLE": "Die Importdatei konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
