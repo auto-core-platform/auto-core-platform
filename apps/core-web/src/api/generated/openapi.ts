@@ -4207,6 +4207,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-box-returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm that the staged box of a cancelled order went back to stock (frees its tote) */
+        post: operations["WorkshopController_confirmPickBoxReturned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/staging-totes": {
         parameters: {
             query?: never;
@@ -17745,6 +17762,11 @@ export interface components {
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
+            /**
+             * @description Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock.
+             * @enum {string|null}
+             */
+            pick_stage?: "PLANNED" | "RETURN" | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
             reschedule_notice_from_start_at?: string | null;
@@ -34388,6 +34410,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description orderNo, customer, vehicle, status, partLines, requiredQty; default createdAt */
                 sortField?: string;
+                /** @description Day filter: today (jobs in the shop and appointments today), tomorrow (next working day), all */
+                when?: "today" | "tomorrow" | "all";
             };
             header?: never;
             path?: never;
@@ -34913,6 +34937,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReleaseOrderedPickLineResponseDto"];
                 };
+            };
+        };
+    };
+    WorkshopController_confirmPickBoxReturned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tote is free again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

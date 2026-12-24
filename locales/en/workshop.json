@@ -976,6 +976,20 @@
           "open": "Open",
           "partial": "Partial"
         }
+      },
+      "when": {
+        "label": "Appointment day",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "all": "All"
+      },
+      "stage": {
+        "planned": "Planned",
+        "return": "Return to stock",
+        "confirmReturn": "Put back",
+        "confirmReturnFor": "Put back: {{orderNo}}",
+        "returned": "Box is free again",
+        "returnFailed": "Confirmation failed"
       }
     },
     "drawer": {

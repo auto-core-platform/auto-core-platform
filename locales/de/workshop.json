@@ -976,6 +976,20 @@
           "open": "Offen",
           "partial": "Teilweise"
         }
+      },
+      "when": {
+        "label": "Termintag",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "all": "Alle"
+      },
+      "stage": {
+        "planned": "Geplant",
+        "return": "Zurück ins Lager",
+        "confirmReturn": "Zurückgelegt",
+        "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
+        "returned": "Behälter ist wieder frei",
+        "returnFailed": "Bestätigen fehlgeschlagen"
       }
     },
     "drawer": {

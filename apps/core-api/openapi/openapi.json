@@ -12888,6 +12888,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "when",
+            "required": false,
+            "in": "query",
+            "description": "Day filter: today (jobs in the shop and appointments today), tomorrow (next working day), all",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "tomorrow",
+                "all"
+              ]
+            }
           }
         ],
         "responses": {
@@ -13710,6 +13724,30 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/pick-box-returned": {
+      "post": {
+        "operationId": "WorkshopController_confirmPickBoxReturned",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tote is free again."
+          }
+        },
+        "summary": "Confirm that the staged box of a cancelled order went back to stock (frees its tote)",
         "tags": [
           "Workshop"
         ]
@@ -57080,6 +57118,15 @@
             "type": "string",
             "nullable": true,
             "description": "Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035)."
+          },
+          "pick_stage": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "RETURN"
+            ],
+            "nullable": true,
+            "description": "Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock."
           },
           "scheduled_start_at": {
             "type": "string",
