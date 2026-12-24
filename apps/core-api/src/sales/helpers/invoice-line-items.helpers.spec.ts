@@ -455,4 +455,35 @@ describe('invoice-line-items.helpers', () => {
       expect(result.totalGross).toEqual(new Prisma.Decimal(120));
     });
   });
+
+  // AUT-3985: 7 x 35.00 agreed incl. VAT; 7 x 29.17 net + 20 % alone would be 245.03.
+  it.each([
+    ['an unchanged line keeps', 29.17, 20, '35', 245],
+    ['a changed net price drops', 30, 20, undefined, 252],
+    ['a changed tax rate drops', 29.17, 10, undefined, 224.61],
+  ])(
+    '%s the price incl. VAT when a draft is saved',
+    async (_case, unitPrice, taxRate, kept, gross) => {
+      const result = await buildFormattedInvoiceItems(
+        scoped,
+        'tenant-1',
+        [{ description: 'Leihwagen', quantity: 7, unitPrice, taxRate }],
+        {
+          existingItems: [
+            {
+              description: 'Leihwagen',
+              unit_price: new Prisma.Decimal(29.17),
+              tax_rate: new Prisma.Decimal(20),
+              gross_unit_price: new Prisma.Decimal(35),
+            },
+          ],
+        },
+      );
+
+      expect(result.formattedItems[0].gross_unit_price).toEqual(
+        kept === undefined ? undefined : new Prisma.Decimal(kept),
+      );
+      expect(Number(result.totalGross)).toBe(gross);
+    },
+  );
 });

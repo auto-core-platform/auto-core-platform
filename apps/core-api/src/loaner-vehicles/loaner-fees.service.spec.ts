@@ -1,4 +1,6 @@
-import { CostBearer, SalesOrderStatus } from '@prisma/client';
+import { CostBearer, Prisma, SalesOrderStatus } from '@prisma/client';
+import { computeStandardInvoiceTotals } from '../invoices/invoice-snapshot-v2.js';
+import { loanerFeeGrossUnitPrices } from '../sales/helpers/sales-order-loaner-fee.helpers.js';
 import { LoanerFeesService } from './loaner-fees.service.js';
 
 function openBooking(orderStatus: SalesOrderStatus) {
@@ -9,7 +11,7 @@ function openBooking(orderStatus: SalesOrderStatus) {
     planned_to: new Date('2026-10-12T08:00:00.000Z'),
     handed_over_at: new Date('2026-10-10T09:00:00.000Z'),
     returned_at: new Date('2026-10-12T09:00:00.000Z'),
-    loaner_vehicle: { display_name: 'Pool Golf' },
+    loaner_vehicle: { display_name: 'Pool Golf', site_id: 's-1' },
     fee_quantity_days: 2,
     fee_unit_price_cents: 3900,
     fee_cost_bearer: CostBearer.CUSTOMER,
@@ -18,8 +20,13 @@ function openBooking(orderStatus: SalesOrderStatus) {
   };
 }
 
-function setup(orderStatus: SalesOrderStatus) {
+function setup(orderStatus: SalesOrderStatus, country = 'AT') {
   const prisma = {
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: country } }),
+    },
     loanerBooking: {
       findFirst: jest.fn().mockResolvedValue(openBooking(orderStatus)),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -54,6 +61,42 @@ describe('LoanerFeesService.createInvoice', () => {
 
       expect(salesOrders.create).toHaveBeenCalledTimes(created);
       expect(salesOrders.createInvoiceFromOrder).toHaveBeenCalledWith(invoiced);
+    },
+  );
+
+  // The order stores net at the legal entity's rate; the draft must still charge the listed 2 x 39.00.
+  it.each([
+    ['AT', 20, 32.5],
+    ['DE', 19, 32.77],
+  ])(
+    'at a %s company charges the listed amount (AUT-3985)',
+    async (country, taxRate, netPrice) => {
+      const { service, salesOrders } = setup(
+        SalesOrderStatus.CANCELLED,
+        country,
+      );
+
+      await service.createInvoice('b-1');
+
+      const [line] = salesOrders.create.mock.calls[0][0].items;
+      expect(line).toMatchObject({ unit_price: netPrice, tax_rate: taxRate });
+      const stored = {
+        unit_price: new Prisma.Decimal(line.unit_price),
+        tax_rate: new Prisma.Decimal(line.tax_rate),
+      };
+      const [grossUnitPrice] = loanerFeeGrossUnitPrices([stored], 3900);
+      const totals = computeStandardInvoiceTotals([
+        {
+          id: 'line',
+          quantity: new Prisma.Decimal(line.quantity),
+          unitPrice: stored.unit_price,
+          grossUnitPrice,
+          taxRate: stored.tax_rate,
+          lineDiscountType: null,
+          lineDiscountValue: null,
+        },
+      ]);
+      expect(Number(totals.totalGross)).toBe(78);
     },
   );
 });

@@ -9,8 +9,12 @@ import {
   LOANER_ORDER_NOT_OPEN,
 } from '../src/loaner-vehicles/loaner.constants.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  bootstrapE2eApp,
+  deleteDocumentBrandRows,
+} from './helpers/e2e-suite.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import {
   cleanupTestTenantGraph,
@@ -37,8 +41,8 @@ describe('Open loaner cost (e2e)', () => {
   let loanerVehicleId: string;
 
   beforeAll(async () => {
-    app = await createE2eApp();
-    basePrisma = app.get(PrismaService);
+    // Issuing an invoice archives it: the suite runs with the archive fake.
+    ({ app, basePrisma } = await bootstrapE2eApp());
     authService = app.get(AuthService);
   });
 
@@ -68,6 +72,7 @@ describe('Open loaner cost (e2e)', () => {
   });
 
   afterEach(async () => {
+    await deleteDocumentBrandRows(basePrisma, prisma, tenant.tenantId);
     await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(
       () => undefined,
     );
@@ -78,7 +83,7 @@ describe('Open loaner cost (e2e)', () => {
   });
 
   function api(
-    method: 'get' | 'post' | 'patch' | 'delete',
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     path: string,
     token = authToken,
   ) {
@@ -219,21 +224,65 @@ describe('Open loaner cost (e2e)', () => {
     ).resolves.toBe(1);
   });
 
-  it('invoices several days at the agreed amount incl. VAT', async () => {
+  /** A returned loan of seven days at 35.00 incl. VAT that no order took. */
+  async function returnSevenDayLoan() {
     const id = await handOver();
-    // 7 x 35.00: net unit price 29.17 plus 20 % alone would give 245.03.
     await returnLoan(id).expect(201);
     await prisma.loanerBooking.update({
       where: { id },
       data: { fee_quantity_days: 7, fee_unit_price_cents: 3500 },
     });
+    return id;
+  }
+
+  const draftInvoice = () =>
+    prisma.invoice.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+      include: { items: true },
+    });
+
+  // 7 x 35.00: net unit price 29.17 plus 20 % alone would give 245.03.
+  it('keeps the agreed amount incl. VAT through saving and issuing the draft', async () => {
+    await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId);
+    const id = await returnSevenDayLoan();
+
+    await invoiceFee(id).expect(201);
+    const draft = await draftInvoice();
+    expect(Number(draft.total_gross)).toBe(245);
+
+    // What the draft editor sends before it issues: no gross price in it.
+    await api('patch', `/api/sales/invoices/${draft.id}`)
+      .send({
+        customerId,
+        notes: 'Danke',
+        items: draft.items.map((item) => ({
+          description: item.description,
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unit_price),
+          taxRate: Number(item.tax_rate),
+        })),
+      })
+      .expect(200);
+    expect(Number((await draftInvoice()).total_gross)).toBe(245);
+
+    await api('put', `/api/sales/invoices/${draft.id}/finalize`).expect(200);
+    const issued = await draftInvoice();
+    expect(issued.status).toBe('FINALIZED');
+    expect(Number(issued.total_gross)).toBe(245);
+  });
+
+  it('charges the listed amount at a German company (19 % VAT)', async () => {
+    await prisma.legalEntity.updateMany({
+      where: { tenant_id: tenant.tenantId },
+      data: { country_iso: 'DE' },
+    });
+    const id = await returnSevenDayLoan();
 
     await invoiceFee(id).expect(201);
 
-    const invoice = await prisma.invoice.findFirstOrThrow({
-      where: { tenant_id: tenant.tenantId },
-    });
-    expect(Number(invoice.total_gross)).toBe(245);
+    const draft = await draftInvoice();
+    expect(Number(draft.items[0].tax_rate)).toBe(19);
+    expect(Number(draft.total_gross)).toBe(245);
   });
 
   it('lists a return after the order was invoiced', async () => {

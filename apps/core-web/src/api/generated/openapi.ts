@@ -14646,6 +14646,11 @@ export interface components {
             quantity: string;
             /** @example 10.00 */
             unit_price: string;
+            /**
+             * @description Price incl. VAT of a line agreed gross; the totals follow it to the cent.
+             * @example 35.00
+             */
+            gross_unit_price?: string | null;
             tax_rate: number;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             line_discount_value?: string | null;

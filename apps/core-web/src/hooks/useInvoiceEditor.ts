@@ -4,6 +4,7 @@ import type { Customer } from '../api/types'
 import type { DiscountType } from '@/api/types'
 import { dueBeforeInvoiceDate } from '@/lib/invoice-due-date'
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
+import { centsToMoney, computeMoneyTotals } from '@/lib/money'
 import { DEFAULT_INVOICE_TAX_RATES, invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
 
 export interface InvoiceEditorItem {
@@ -17,6 +18,8 @@ export interface InvoiceEditorItem {
     quantity: number
     unit_price: number
     tax_rate: number
+    /** Read-only: price incl. VAT of a line agreed gross (AUT-3985); it goes when price or rate change. */
+    gross_unit_price?: number | null
     /** Read-only: the discount stored on the draft line (e.g. taken over from a sales order). */
     line_discount_type?: DiscountType | null
     line_discount_value?: number | string | null
@@ -28,6 +31,28 @@ export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
         item.quantity * item.unit_price || 0,
         item.line_discount_type,
         parseDiscountValue(item.line_discount_value),
+    )
+}
+
+/** What the lines agreed incl. VAT add to net + VAT, rounded as the server saves it. */
+function grossPriceDifference(items: InvoiceEditorItem[]): number {
+    if (!items.some(item => item.gross_unit_price != null)) return 0
+    const totals = computeMoneyTotals(items.map(item => ({
+        id: item.tempId,
+        quantity: item.quantity || 0,
+        unitPrice: item.unit_price || 0,
+        grossUnitPrice: item.gross_unit_price,
+        taxRate: item.tax_rate,
+        discountType: item.line_discount_type,
+        discountValue: parseDiscountValue(item.line_discount_value),
+    })))
+    return centsToMoney(totals.grossCents - totals.netCents - totals.taxCents)
+}
+
+/** True when the server would no longer keep the line's price incl. VAT after this change. */
+function losesGrossPrice(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): boolean {
+    return (['unit_price', 'tax_rate', 'description'] as const).some(
+        key => updates[key] !== undefined && updates[key] !== current[key]
     )
 }
 
@@ -85,7 +110,7 @@ export function useInvoiceEditor() {
         return {
             subtotal,
             taxTotal,
-            total: subtotal + taxTotal
+            total: subtotal + taxTotal + grossPriceDifference(items)
         }
     }, [items])
 
@@ -116,6 +141,7 @@ export function useInvoiceEditor() {
                 ...current,
                 ...updates,
                 ...(loseDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
+                ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
             }
             return newItems
         })

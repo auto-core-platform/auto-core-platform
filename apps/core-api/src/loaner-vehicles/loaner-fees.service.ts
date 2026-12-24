@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CostBearer, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
 import { convertGrossUnitPriceToNet } from '../invoices/invoice-snapshot-v2.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { resolveSalesOrderTaxPolicy } from '../sales/helpers/sales-order-update.helpers.js';
 import { SalesOrderService } from '../sales/sales-order/sales-order.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { LOANER_FEE_DESCRIPTION } from '../workshop/workshop-loaner-fee.helpers.js';
@@ -112,19 +112,24 @@ export class LoanerFeesService {
     const day = (value: Date) => formatLoanerPeriodBound(value).slice(0, 10);
     const from = booking.handed_over_at ?? booking.planned_from;
     const to = booking.returned_at ?? booking.planned_to;
+    // The rate includes VAT and the order stores net, at the rate of the site's legal entity.
+    const { defaultRate } = await resolveSalesOrderTaxPolicy(
+      this.prisma,
+      tenantId,
+      booking.loaner_vehicle.site_id,
+    );
+    const netUnitPrice = convertGrossUnitPriceToNet(
+      new Prisma.Decimal(booking.fee_unit_price_cents ?? 0).div(100),
+      new Prisma.Decimal(defaultRate),
+    );
     const order = await this.salesOrders.create({
       customer_id: booking.customer_id,
       items: [
         {
           description: `${LOANER_FEE_DESCRIPTION} ${booking.loaner_vehicle.display_name}, ${day(from)}–${day(to)}`,
           quantity: booking.fee_quantity_days ?? 1,
-          // The rate includes VAT, the order stores net; the invoice draft restores the gross price.
-          unit_price: Number(
-            convertGrossUnitPriceToNet(
-              new Prisma.Decimal(booking.fee_unit_price_cents ?? 0).div(100),
-              DEFAULT_VAT_RATE,
-            ),
-          ),
+          unit_price: Number(netUnitPrice),
+          tax_rate: defaultRate,
         },
       ],
     });

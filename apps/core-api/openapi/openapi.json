@@ -46674,6 +46674,12 @@
             "type": "string",
             "example": "10.00"
           },
+          "gross_unit_price": {
+            "type": "string",
+            "nullable": true,
+            "example": "35.00",
+            "description": "Price incl. VAT of a line agreed gross; the totals follow it to the cent."
+          },
           "tax_rate": {
             "type": "number"
           },
