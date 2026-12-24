@@ -30,11 +30,9 @@ const REMOVE_URLS: Record<BlockFlag, (customerId: string) => string> = {
   privacy_objection: (customerId) => `/api/customers/${customerId}/privacy-objection/remove`,
 }
 
-export const advertisingBlockKey = (customerId: string) => ['customer-advertising-block', customerId] as const
-
 export function advertisingBlockQuery(customerId: string) {
   return queryOptions({
-    queryKey: advertisingBlockKey(customerId),
+    queryKey: consentKeys.advertisingBlock(customerId),
     queryFn: () =>
       fetchJsonWithAuth<AdvertisingBlockResponse>(
         `/api/customers/${customerId}/advertising-block`,
@@ -59,8 +57,12 @@ function useBlockMutation<TInput>(customerId: string, request: (input: TInput) =
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) },
       )
     },
+    // A refused removal means the shown state is old (for example a revoked consent): read it again.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: consentKeys.advertisingBlock(customerId) })
+    },
     onSuccess: (state) => {
-      queryClient.setQueryData(advertisingBlockKey(customerId), state)
+      queryClient.setQueryData(consentKeys.advertisingBlock(customerId), state)
       for (const queryKey of [
         consentKeys.preferencesCustomer(customerId),
         customerKeys.detail(customerId),
