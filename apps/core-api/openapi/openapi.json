@@ -7114,6 +7114,47 @@
         ]
       }
     },
+    "/api/customers/duplicate-check": {
+      "get": {
+        "operationId": "CustomerController_duplicateCheck",
+        "parameters": [
+          {
+            "name": "phone",
+            "required": false,
+            "in": "query",
+            "description": "Phone number in any spelling",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vat_id",
+            "required": false,
+            "in": "query",
+            "description": "UID, spaces and case are ignored",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDuplicateCheckResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Existing customers with the same phone number (any spelling) or UID",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
     "/api/customers/capped-count": {
       "get": {
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
@@ -46337,6 +46378,56 @@
             "description": "Tenant-defined custom field values keyed by definition key."
           }
         }
+      },
+      "CustomerDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "match_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "phone",
+                "vat_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "phone",
+          "vat_id",
+          "match_reasons"
+        ]
+      },
+      "CustomerDuplicateCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerDuplicateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "CustomerActivityItemDto": {
         "type": "object",

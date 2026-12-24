@@ -335,6 +335,11 @@
     "refresh": "Refresh",
     "retry": "Retry"
   },
+  "duplicateHint": {
+    "phone": "Phone number already used by {{initials}}",
+    "vat_id": "UID already used by {{initials}}",
+    "open": "Open this customer"
+  },
   "changePreview": {
     "ops": {
       "create": "Create",
