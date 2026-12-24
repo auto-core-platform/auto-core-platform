@@ -95,12 +95,12 @@ describe('AgentRulesSettingsTab', () => {
 
   it('shows the message when saving fails and keeps the old choice', () => {
     const failed = vi.spyOn(toast, 'error')
-    state.mutate.mockImplementation((_variables, options: { onError: (error: unknown) => void }) => options.onError(new Error('Nicht erlaubt')))
+    state.mutate.mockImplementation((_variables, options: { onError: (error: unknown) => void }) => options.onError({}))
     render(<AgentRulesSettingsTab />)
 
     fireEvent.click(row('customer.create').getByRole('radio', { name: 'Nur Vorschlag' }))
 
-    expect(failed).toHaveBeenCalledWith('Nicht erlaubt')
+    expect(failed).toHaveBeenCalledWith('Regel konnte nicht gespeichert werden')
     expect(row('customer.create').getByRole('radio', { name: 'Aus' })).toBeChecked()
   })
 
