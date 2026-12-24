@@ -11,6 +11,9 @@ const ss = deWorkshop.startService
 const mockNavigate = vi.fn()
 const createRegistrationOrder = vi.fn()
 
+vi.mock('@/components/customers/OverdueInvoicesHint', () => ({
+  IntakePaymentHint: ({ customer }: { customer: { id: string } | null }) => (customer ? <span data-testid="payment-hint">{customer.id}</span> : null),
+}))
 vi.mock('@/api/workshop')
 vi.mock('@/api/vehicles')
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
@@ -104,6 +107,13 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
   })
 
   afterEach(() => cleanup())
+
+  it('asks for the payment hint of the document holder before the order is created (AUT-2981)', () => {
+    openRegistrationTab()
+
+    expect(screen.getByTestId('payment-hint')).toHaveTextContent('cus-doc')
+    expect(createRegistrationOrder).not.toHaveBeenCalled()
+  })
 
   it('sends every visible field of the dialog with the order and opens the check-in', async () => {
     openRegistrationTab()

@@ -66,6 +66,7 @@ describe('people attendance month report (AUT-3018)', () => {
     'employeeClock',
     'punchEmployee',
     'createShift',
+    'createBreak',
     'cancelAttendance',
     'correctAttendance',
     'confirmAttendanceReview',

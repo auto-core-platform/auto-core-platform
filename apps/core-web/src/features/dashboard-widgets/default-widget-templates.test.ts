@@ -11,7 +11,7 @@ const keys = (access: Parameters<typeof defaultWidgetsForAccess>[0]) => defaultW
 describe('defaultWidgetsForAccess', () => {
   it('WHEN a member may read and work workshop orders THEN the service advisor set is put in, in order', () => {
     const access = toAccess({ permissions: ['workshop.order.read', 'workshop.order.update'], uiProfile: 'STANDARD', permissionsVersion: 'v1' })
-    expect(keys(access)).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
+    expect(keys(access)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting'])
   })
 
   it('WHEN a member may read nothing THEN no default widget is put in (role matrix)', () => {
@@ -48,10 +48,10 @@ describe('defaultWidgetsForAccess', () => {
     expect(keys(accessForRole('SALES'))).toEqual([
       'workshopToday',
       'workshopReady',
+      'workshopOverdue',
       'workshopPickupToday',
       'workshopEstimatePending',
       'workshopWaiting',
-      'workshopOverdue',
       'workshopByStatus',
       'gewaehrleistungDue',
     ])

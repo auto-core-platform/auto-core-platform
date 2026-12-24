@@ -914,6 +914,67 @@ describe('Dashboard widgets (AUT-1256)', () => {
     },
   );
 
+  describe('hidden fixed cards (AUT-2851)', () => {
+    const setHidden = (token: string, body: object, status = 200) =>
+      request(app.getHttpServer())
+        .put('/api/dashboard-widgets/hidden-cards')
+        .set(auth(token))
+        .send(body)
+        .expect(status);
+    const hiddenCards = async (token: string) =>
+      (
+        await request(app.getHttpServer())
+          .get('/api/dashboard-widgets/hidden-cards')
+          .set(auth(token))
+          .expect(200)
+      ).body as { hidden: string[] };
+
+    it('stores hide and show per user and tenant, visible on another device', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-cards');
+      tenantIds.push(tenant.tenantId);
+      const owner = await createMember(tenant.tenantId, 'ADMIN', 'dw-cards-a');
+      const other = await createMember(tenant.tenantId, 'SALES', 'dw-cards-b');
+
+      expect(await hiddenCards(owner.token)).toEqual({ hidden: [] });
+      await setHidden(owner.token, { card: 'pickerl', hidden: true });
+      await setHidden(owner.token, { card: 'agedStock', hidden: true });
+      await setHidden(owner.token, { card: 'pickerl', hidden: true });
+
+      expect(await hiddenCards(owner.tokenFor(tenant.tenantId))).toEqual({
+        hidden: ['agedStock', 'pickerl'],
+      });
+      expect(await hiddenCards(other.token)).toEqual({ hidden: [] });
+
+      await setHidden(owner.token, { card: 'pickerl', hidden: false });
+      expect(await hiddenCards(owner.token)).toEqual({ hidden: ['agedStock'] });
+    });
+
+    it('rejects an unknown card', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-cards-bad');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-cards-c');
+
+      await setHidden(member.token, { card: 'nope', hidden: true }, 400);
+    });
+
+    it('lets the read-only DEMO role read but answers 403 on a change', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-cards-demo');
+      tenantIds.push(tenant.tenantId);
+      const demo = await createMember(tenant.tenantId, 'DEMO', 'dw-cards-demo');
+      const cleanupDemoGrant = await grantDemoSignIn(
+        systemPrisma,
+        prisma,
+        demo.user.firebaseUid ?? '',
+      );
+      try {
+        await hiddenCards(demo.token);
+        await setHidden(demo.token, { card: 'pickerl', hidden: true }, 403);
+      } finally {
+        await cleanupDemoGrant();
+      }
+    });
+  });
+
   it('rejects unauthenticated access with 401', async () => {
     await request(app.getHttpServer())
       .get('/api/dashboard-widgets')

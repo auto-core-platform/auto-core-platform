@@ -115,9 +115,10 @@ export function canIssueWorkOrderInvoice(record: WorkOrderDetailRecord): boolean
   return record.invoiceStatus === undefined || record.invoiceStatus === 'DRAFT'
 }
 
-/** Mirrors `canDeleteTasks` of the page: no task is deleted from an invoiced order or once an invoice is linked. */
+/** Mirrors `canDeleteTasks` of the page: a draft locks no task, an issued (or unknown) invoice does (AUT-4051). */
 export function canDeleteWorkOrderTasks(record: WorkOrderDetailRecord): boolean {
-  return !isWorkshopOrderLockedStatus(record.status) && !linkedInvoiceId(record)
+  if (isWorkshopOrderLockedStatus(record.status)) return false
+  return !linkedInvoiceId(record) || record.invoiceStatus === 'DRAFT'
 }
 
 function isOrderOpen(record: WorkOrderDetailRecord): boolean {
@@ -223,7 +224,8 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       label: t('checkoutSummary.issue'),
       icon: Receipt,
       isAllowed: canOpenBackOfficeDetail,
-      isEnabled: canIssueWorkOrderInvoice,
+      // AUT-4051: an open task blocks issuing, but not regenerating or discarding the draft.
+      isEnabled: (record) => record.status === 'COMPLETED' && canIssueWorkOrderInvoice(record),
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderIssueInvoice, (page) => page.issueInvoice),
     },
     {

@@ -297,15 +297,22 @@
         "blocker": {
           "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
           "order": "Gehen muss nach Kommen liegen.",
-          "future": "Gehen liegt in der Zukunft."
-        }
+          "future": "Gehen liegt in der Zukunft.",
+          "breakPair": "Pause von und bis ausfüllen.",
+          "breakRange": "Pause muss innerhalb der Schicht liegen."
+        },
+        "breakFrom": "Pause von",
+        "breakTo": "Pause bis"
       },
       "titleFor": "{{title}} – {{name}}",
       "original": "Original: {{entry}}, {{date}}, {{source}}",
       "blocked": {
         "time": "Uhrzeit fehlt",
-        "future": "Zeitpunkt liegt in der Zukunft"
-      }
+        "future": "Zeitpunkt liegt in der Zukunft",
+        "order": "Bis muss nach Von liegen"
+      },
+      "from": "Von",
+      "to": "Bis"
     },
     "addEntry": "Nachtragen",
     "correctEntry": "Korrigieren",
@@ -358,7 +365,8 @@
       "running": "Läuft seit {{time}} ({{duration}})",
       "breakMissing": "Pause zu kurz: {{pause}} von 0:30 h",
       "leaveConflict": "Abwesenheit + Arbeit an diesem Tag.",
-      "unavailable": "Tagessummen nicht verfügbar."
+      "unavailable": "Tagessummen nicht verfügbar.",
+      "addBreak": "Pause nachtragen"
     },
     "view": {
       "label": "Ansicht",

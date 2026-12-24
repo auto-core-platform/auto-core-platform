@@ -39,15 +39,18 @@ export function entrySuccessMessage(
   t: TFunction<'hr'>,
   mode: EntryMode,
   employeeName: string | undefined,
-  entry: { type: string; occurredAt: string | undefined },
+  entry: { type: string; occurredAt: string | undefined; endAt?: string },
   timezone: string,
   language: string,
 ): string {
   if (!employeeName || !entry.occurredAt) return t(`clock.entry.${mode}.success`)
   const { date } = toLocalParts(entry.occurredAt, timezone)
+  const time = [entry.occurredAt, entry.endAt]
+    .flatMap((instant) => (instant ? [formatTimeInZone(instant, timezone) ?? ''] : []))
+    .join('–')
   return t(`clock.entry.${mode}.successFor`, {
     name: employeeName,
-    entry: entryTypeAndTime(entry.type, formatTimeInZone(entry.occurredAt, timezone) ?? ''),
+    entry: entryTypeAndTime(entry.type, time),
     date: formatDayMonth(date, language),
   })
 }

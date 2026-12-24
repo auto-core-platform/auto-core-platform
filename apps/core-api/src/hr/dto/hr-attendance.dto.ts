@@ -114,6 +114,18 @@ export class HrAttendanceShiftBreakDto {
   endAt!: string;
 }
 
+export class CreateHrAttendanceBreakDto extends HrAttendanceShiftBreakDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  employeeId!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
+  note!: string;
+}
+
 export class CreateHrAttendanceShiftDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

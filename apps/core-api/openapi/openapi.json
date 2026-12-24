@@ -10811,6 +10811,37 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items/overdue-flags": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOverdueFlags",
+        "parameters": [
+          {
+            "name": "customerIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated customer ids, at most 200",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemOverdueFlagsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/finance/legacy-open-items/customers/{customerId}/summary": {
       "get": {
         "operationId": "LegacyOpenItemController_customerSummary",
@@ -14979,7 +15010,7 @@
             "description": "Workshop task deleted successfully."
           },
           "400": {
-            "description": "Task cannot be deleted because the order is invoiced or already has a linked invoice.",
+            "description": "Task cannot be deleted because the order has an invoice that is no longer a draft.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27354,6 +27385,38 @@
         ]
       }
     },
+    "/api/hr/attendance/break": {
+      "post": {
+        "operationId": "HrController_createBreak",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHrAttendanceBreakDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/{eventId}/cancel": {
       "post": {
         "operationId": "HrController_cancelAttendance",
@@ -35107,6 +35170,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/hidden-cards": {
+      "get": {
+        "operationId": "DashboardWidgetsController_hiddenCards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "put": {
+        "operationId": "DashboardWidgetsController_setCardHidden",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDashboardCardHiddenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
                 }
               }
             }
@@ -53938,6 +54051,37 @@
         "required": [
           "options",
           "has_more"
+        ]
+      },
+      "LegacyOpenItemOverdueCustomerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true,
+            "description": "Snapshot date, set only when legacy items are overdue"
+          }
+        },
+        "required": [
+          "customer_id",
+          "as_of"
+        ]
+      },
+      "LegacyOpenItemOverdueFlagsDto": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemOverdueCustomerDto"
+            }
+          }
+        },
+        "required": [
+          "customers"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {
@@ -77373,6 +77517,32 @@
           "note"
         ]
       },
+      "CreateHrAttendanceBreakDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "employeeId",
+          "note"
+        ]
+      },
       "CancelHrAttendanceDto": {
         "type": "object",
         "properties": {
@@ -86713,6 +86883,61 @@
         "required": [
           "data",
           "defaultsOffered"
+        ]
+      },
+      "DashboardHiddenCardsResponseDto": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pickerl",
+                "gewaehrleistung",
+                "agedStock",
+                "agentSupervision",
+                "bookingRequests",
+                "leaveRequests",
+                "tyrePrepare",
+                "workshopKpi",
+                "revenue",
+                "receivables",
+                "workshopSites"
+              ]
+            }
+          }
+        },
+        "required": [
+          "hidden"
+        ]
+      },
+      "SetDashboardCardHiddenDto": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "string",
+            "enum": [
+              "pickerl",
+              "gewaehrleistung",
+              "agedStock",
+              "agentSupervision",
+              "bookingRequests",
+              "leaveRequests",
+              "tyrePrepare",
+              "workshopKpi",
+              "revenue",
+              "receivables",
+              "workshopSites"
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "card",
+          "hidden"
         ]
       },
       "ImportDashboardWidgetItemDto": {

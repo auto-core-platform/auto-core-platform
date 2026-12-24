@@ -19,7 +19,7 @@ interface UseWorkshopTaskActionsOptions {
   order: WorkshopOrder
   isLocked: boolean
   tasks: WorkshopTask[]
-  hasLinkedInvoice: boolean
+  hasIssuedInvoice: boolean
   expandedTaskId: string | null
   onExpandedTaskIdChange: (taskId: string | null) => void
   clearTaskLineItemOverrides: (taskId: string) => void
@@ -46,7 +46,7 @@ export function useWorkshopTaskActions({
   order,
   isLocked,
   tasks,
-  hasLinkedInvoice,
+  hasIssuedInvoice,
   expandedTaskId,
   onExpandedTaskIdChange,
   clearTaskLineItemOverrides,
@@ -63,7 +63,7 @@ export function useWorkshopTaskActions({
   const [isAddingTask, setIsAddingTask] = useState(false)
   const isAddingRef = useRef(false)
 
-  const canDeleteTasks = !isLocked && !hasLinkedInvoice
+  const canDeleteTasks = !isLocked && !hasIssuedInvoice
 
   const addTask = async () => {
     if (isLocked || isAddingRef.current || isAddingTask) return

@@ -24,6 +24,7 @@ import {
   CancelHrAttendanceDto,
   CorrectHrAttendanceDto,
   CreateHrAttendanceDto,
+  CreateHrAttendanceBreakDto,
   CreateHrAttendanceShiftDto,
   QueryHrAttendanceDto,
   QueryMyAttendanceDto,
@@ -304,6 +305,18 @@ export class HrController {
     @Body() dto: CreateHrAttendanceShiftDto,
   ): Promise<PunchResponseDto> {
     return this.attendanceShift.createShift(dto);
+  }
+
+  @Post('attendance/break')
+  @ApiOperation({
+    summary:
+      'Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 201, type: PunchResponseDto })
+  async createBreak(
+    @Body() dto: CreateHrAttendanceBreakDto,
+  ): Promise<PunchResponseDto> {
+    return this.attendanceShift.createBreak(dto);
   }
 
   @Post('attendance/:eventId/cancel')

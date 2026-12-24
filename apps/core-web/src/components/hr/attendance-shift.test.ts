@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shiftBlocker, shiftEndDate, shiftMinutes } from './attendance-shift'
+import { shiftBlocker, shiftEndDate, shiftMinutes, shiftBreaks } from './attendance-shift'
 
 const ZONE = 'Europe/Vienna'
 const night = { date: '2025-12-14', from: '22:00', to: '06:00', reason: 'Pannendienst' }
@@ -24,5 +24,14 @@ describe('attendance shift helpers (AUT-3005)', () => {
     expect(shiftMinutes({ ...night, date: '2026-03-28' }, ZONE)).toBe(420)
     expect(shiftMinutes({ ...night, to: '22:00' }, ZONE)).toBeNull()
     expect(shiftMinutes({ ...night, from: '' }, ZONE)).toBeNull()
+  })
+
+  it('AUT-3006: takes a break inside a night shift, also after midnight', () => {
+    const night = { date: '2025-12-14', from: '22:00', to: '06:00', reason: 'x', breakFrom: '01:00', breakTo: '01:30' }
+    expect(shiftBlocker(night, 'Europe/Vienna')).toBeNull()
+    expect(shiftBreaks(night, 'Europe/Vienna')).toEqual([{ startAt: '2025-12-15T00:00:00.000Z', endAt: '2025-12-15T00:30:00.000Z' }])
+    expect(shiftBlocker({ ...night, breakFrom: '23:45', breakTo: '00:15' }, 'Europe/Vienna')).toBeNull()
+    expect(shiftBlocker({ ...night, breakFrom: '12:00', breakTo: '12:30' }, 'Europe/Vienna')).toBe('breakRange')
+    expect(shiftBlocker({ ...night, breakTo: '' }, 'Europe/Vienna')).toBe('breakPair')
   })
 })

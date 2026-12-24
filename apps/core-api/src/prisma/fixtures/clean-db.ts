@@ -630,6 +630,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'dashboard_widget_defaults_offers',
     clean: (p) => p.dashboardWidgetDefaultsOffer.deleteMany(),
   },
+  {
+    table: 'dashboard_hidden_cards',
+    clean: (p) => p.dashboardHiddenCards.deleteMany(),
+  },
   { table: 'dashboard_widgets', clean: (p) => p.dashboardWidget.deleteMany() },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },
   { table: 'saved_view_imports', clean: (p) => p.savedViewImport.deleteMany() },
