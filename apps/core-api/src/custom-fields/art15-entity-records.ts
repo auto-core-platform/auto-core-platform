@@ -90,14 +90,22 @@ export async function fetchCustomerEmails(
   return mails.map((mail) => ({ ...mail, body: withoutLinks(mail.body) }));
 }
 
-/** Another customer who holds the same address is named in these two keys; they are never disclosed. */
+/**
+ * Another customer who holds the same address is named in `email_match` and `name_change`; they are never
+ * disclosed. The address itself was imported for this person and stays.
+ */
 function withoutOtherHolder(row: unknown) {
   if (typeof row !== 'object' || row === null) return row;
-  return Object.fromEntries(
+  const { email_match: match, email } = row as {
+    email_match?: { email?: unknown };
+    email?: unknown;
+  };
+  const own = Object.fromEntries(
     Object.entries(row).filter(
       ([key]) => key !== 'email_match' && key !== 'name_change',
     ),
   );
+  return match?.email ? { ...own, email: email ?? match.email } : own;
 }
 
 export async function fetchImportRecords({

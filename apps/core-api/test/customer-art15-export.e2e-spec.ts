@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
+import { ERASED_BOOKING_EMAIL } from '../src/custom-fields/customer-erasure-residue.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -465,7 +466,11 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     const { body, text } = await art15(owner.id).expect(200);
 
     expect(body.booking_requests).toEqual([
-      expect.objectContaining({ id: request.id, plate: 'W-CARLA1' }),
+      expect.objectContaining({
+        id: request.id,
+        plate: 'W-CARLA1',
+        requester_withheld: true,
+      }),
     ]);
     expect(body.emails).toEqual([
       expect.objectContaining({ body: 'Ihr Termin: [link]' }),
@@ -473,6 +478,57 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     for (const secret of ['Doris', 'doris-4414', '7777777', 'SECRET-TOKEN']) {
       expect(text).not.toContain(secret);
     }
+
+    // Retention or erasure anonymises the request; the number on the order stays behind.
+    await db.workshopBookingRequest.update({
+      where: { id: request.id },
+      data: {
+        customer_name: 'Anonymisiert',
+        email: ERASED_BOOKING_EMAIL,
+        email_normalized: ERASED_BOOKING_EMAIL,
+        phone: null,
+        anonymized_at: new Date(),
+      },
+    });
+    const anonymised = await art15(owner.id).expect(200);
+    expect(anonymised.text).not.toContain('7777777');
+    expect(anonymised.text).not.toContain('Doris');
+  });
+
+  it('WHEN the customer books with a new phone number THEN request, callback number and mail are exported', async () => {
+    const customer = await seedContact('Max', 'Muster');
+    const request = await seedRequest({
+      customer_name: 'Max Muster',
+      email: customer.email!,
+      phone: '+43 664 1234567',
+      plate: 'W-MAX1',
+    });
+    const order = await seedOrder(customer.id, {
+      online_booking_request_id: request.id,
+      callback_phone: '+43 664 1234567',
+    });
+    await seedMail(customer.email!, {
+      source_entity_type: 'WorkshopBookingRequest',
+      source_entity_id: request.id,
+      workshop_order_id: order.id,
+      body: 'Termin bestätigt',
+    });
+
+    const { body } = await art15(customer.id).expect(200);
+
+    expect(body.booking_requests).toEqual([
+      expect.objectContaining({
+        customer_name: 'Max Muster',
+        email: customer.email,
+        phone: '+43 664 1234567',
+      }),
+    ]);
+    expect(body.workshop_orders).toEqual([
+      expect.objectContaining({ callback_phone: '+43 664 1234567' }),
+    ]);
+    expect(body.emails).toEqual([
+      expect.objectContaining({ body: 'Termin bestätigt' }),
+    ]);
   });
 
   it('WHEN a request has no order THEN details show only under the customer’s own name', async () => {
@@ -510,7 +566,8 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
         entity_id: contact.id,
         normalized_json: {
           last_name: 'Import',
-          email_match: { name: 'Hans Anderer' },
+          email: null,
+          email_match: { name: 'Hans Anderer', email: contact.email },
         },
       },
     });
@@ -529,7 +586,9 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     const { body, text } = await art15(contact.id).expect(200);
 
     expect(body.import_rows).toEqual([
-      expect.objectContaining({ normalized_json: { last_name: 'Import' } }),
+      expect.objectContaining({
+        normalized_json: { last_name: 'Import', email: contact.email },
+      }),
     ]);
     expect(body.external_ids).toEqual([
       expect.objectContaining({ external_id: 'ALT-77' }),

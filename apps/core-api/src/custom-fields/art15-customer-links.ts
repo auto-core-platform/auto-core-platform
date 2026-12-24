@@ -46,6 +46,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
     leftOut:
       'Short-lived keys against duplicate requests; they hold no data about the person.',
   },
+  // Without `errors_json` / `warnings_json`: import checks, whose texts can name other customers.
   'ImportJobRow.entity_id': { section: 'import_rows' },
   'NotificationOutbox.source_entity_id': { section: 'emails' },
   'Invoice.customer_id': { section: 'invoices' },

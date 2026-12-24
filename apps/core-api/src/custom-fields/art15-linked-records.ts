@@ -546,5 +546,5 @@ export async function fetchArt15LinkedRecords(
     ...customerRecords,
     ...vehicleContactRecords,
   };
-  return { sections, otherRequesterOrderIds: booking.otherRequesterOrderIds };
+  return { sections, withheldPhones: booking.withheldPhones };
 }

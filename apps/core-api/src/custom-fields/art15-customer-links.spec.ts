@@ -153,20 +153,4 @@ describe('Art. 15 export covers every customer link (AUT-4414)', () => {
       { id: 'many', bank_transaction: null },
     ]);
   });
-
-  it('removes the other requester from an order note', async () => {
-    const { pkg } = await runExport({
-      workshopOrder: [
-        {
-          id: 'order-1',
-          notes:
-            'Online-Buchungsanfrage: Service · Angefragt von Doris Anfrage · +43 1\nReifen prüfen',
-        },
-      ],
-    });
-
-    expect(pkg.workshop_orders[0].notes).toBe(
-      'Online-Buchungsanfrage: Service\nReifen prüfen',
-    );
-  });
 });

@@ -4,8 +4,13 @@ import {
   deviatingRequester,
   type RequesterCustomer,
 } from '../online-booking/online-booking-requester.js';
+import { normalizePhone } from '../customer/customer-phone.util.js';
+import { ERASED_BOOKING_EMAIL } from './customer-erasure-residue.js';
 
-const REQUESTER_FIELDS = new Set(['customer_name', 'email', 'phone']);
+const without = (row: object, ...keys: string[]) =>
+  Object.fromEntries(
+    Object.entries(row).filter(([key]) => !keys.includes(key)),
+  );
 
 const withoutRequester = (request: object) =>
   Object.fromEntries(
@@ -13,20 +18,19 @@ const withoutRequester = (request: object) =>
   );
 
 /**
- * Attaching a request to an existing order writes `Angefragt von <name> · <phone>` to the end of its note line
- * when the requester differs from the customer. That part names the other person and is not disclosed.
- */
-export const withoutRequesterNote = (notes: string | null) =>
-  notes?.replace(/ · Angefragt von [^\n]*/g, '') ?? null;
-
-/**
  * Online booking requests in the Art. 15 package (AUT-4414). Deliberately narrower than the erasure matcher:
  * erasing too much is safe, disclosing another person's data is not (Art. 15(4) GDPR).
  *
+ * The requester is the customer when the name matches and either the e-mail address or the phone number does.
+ * The staff hint `deviatingRequester` is not used as it stands: it also fires for the customer's new number.
+ *
  * - A request whose order belongs to another customer is left out, whatever its e-mail address.
- * - On the customer's own order, a requester who differs from the customer record loses name, e-mail and phone.
+ * - On the customer's own order, another requester loses name, e-mail and phone.
  * - Without any order, a request under another name sent from the customer's address keeps only its status,
  *   dates and that address: the name, phone, plate and message may be another person's.
+ * - An anonymised request says nothing about who sent it, so it counts as another requester.
+ *
+ * Whatever is withheld is marked with `requester_withheld: true`.
  */
 type Scope = {
   prisma: PrismaService;
@@ -99,6 +103,19 @@ async function loadCandidates(
   return { ownOrders, requests, attachedOwners };
 }
 
+const isSameName = (name: string, customer: Customer) =>
+  deviatingRequester({ customer_name: name, phone: null }, customer) === null;
+
+function isCustomer(request: Request, customer: Customer): boolean {
+  if (request.email_normalized === ERASED_BOOKING_EMAIL) return false;
+  if (!isSameName(request.customer_name, customer)) return false;
+  const phone = normalizePhone(request.phone);
+  return (
+    request.email_normalized === customer.email?.trim().toLowerCase() ||
+    (phone !== null && phone === normalizePhone(customer.phone))
+  );
+}
+
 /** What of one request may be disclosed; null when it belongs to another customer. */
 function disclose(
   request: Request,
@@ -106,33 +123,34 @@ function disclose(
   customerId: string,
   customer: Customer,
 ) {
-  const { order, attached_order_id, email_normalized, ...shown } = request;
+  const { order, attached_order_id } = request;
+  const shown = without(
+    request,
+    'order',
+    'attached_order_id',
+    'email_normalized',
+  );
   const owners = [
     ...(order ? [order.customer_id] : []),
-    ...(attached_order_id
-      ? [attachedOwners.get(attached_order_id) ?? null]
+    // `attached_order_id` has no foreign key: an order that no longer exists names no owner.
+    ...(attached_order_id && attachedOwners.has(attached_order_id)
+      ? [attachedOwners.get(attached_order_id)]
       : []),
   ];
   const onOwnOrder = owners.includes(customerId);
   if (owners.length > 0 && !onOwnOrder) return null;
 
-  const requester = {
-    customer_name: request.customer_name,
-    // Without an order, only the name decides whether it is the same person.
-    phone: onOwnOrder ? request.phone : null,
-    email_normalized,
-  };
-  if (deviatingRequester(requester, customer) === null) {
-    return { row: shown, full: true, otherRequester: false };
-  }
+  if (isCustomer(request, customer)) return { row: shown, withheld: false };
   if (onOwnOrder) {
     return {
-      row: withoutRequester(shown),
-      full: false,
-      otherRequester: true,
+      row: {
+        ...without(shown, 'customer_name', 'email', 'phone'),
+        requester_withheld: true,
+      },
+      withheld: true,
     };
   }
-  const { id, status, email, requested_start_at, scheduled_start_at } = shown;
+  const { id, status, email, requested_start_at, scheduled_start_at } = request;
   return {
     row: {
       id,
@@ -140,10 +158,10 @@ function disclose(
       email,
       requested_start_at,
       scheduled_start_at,
-      createdAt: shown.createdAt,
+      createdAt: request.createdAt,
+      requester_withheld: true,
     },
-    full: false,
-    otherRequester: false,
+    withheld: true,
   };
 }
 
@@ -155,8 +173,8 @@ export async function fetchBookingRequests(scope: Scope, customer: Customer) {
   const exported: object[] = [];
   /** Requests shown with all their details: only their e-mails are exported too. */
   const fullIds: string[] = [];
-  /** Own orders whose callback number may be the deviating requester's. */
-  const otherRequesterOrderIds = new Set<string>();
+  /** Per own order: the numbers of withheld requesters, null for an anonymised one. */
+  const withheldPhones = new Map<string, (string | null)[]>();
   for (const request of requests) {
     const result = disclose(
       request,
@@ -166,14 +184,55 @@ export async function fetchBookingRequests(scope: Scope, customer: Customer) {
     );
     if (!result) continue;
     exported.push(result.row);
-    if (result.full) fullIds.push(request.id);
-    if (!result.otherRequester) continue;
+    if (!result.withheld) {
+      fullIds.push(request.id);
+      continue;
+    }
+    const phone =
+      request.email_normalized === ERASED_BOOKING_EMAIL
+        ? null
+        : (normalizePhone(request.phone) ?? '');
     for (const own of ownOrders) {
       const linked =
         own.online_booking_request_id === request.id ||
         own.id === request.attached_order_id;
-      if (linked) otherRequesterOrderIds.add(own.id);
+      if (linked) {
+        withheldPhones.set(own.id, [
+          ...(withheldPhones.get(own.id) ?? []),
+          phone,
+        ]);
+      }
     }
   }
-  return { exported, fullIds, otherRequesterOrderIds };
+  return { exported, fullIds, withheldPhones };
+}
+
+/**
+ * Attaching a request to an order writes `Angefragt von <name> · <phone>` into its note, and accepting or
+ * attaching copies the requester's number into the callback number. Neither is cleared with the request.
+ */
+const REQUESTER_NOTE =
+  / · Angefragt von ([^·\n]*[^·\s])(?: *· *\+?[\d ()/.-]*\d)?/g;
+
+export function discloseOrder<
+  T extends { notes: string | null; callback_phone: string | null },
+>(order: T, customer: Customer, withheldPhones: (string | null)[] | undefined) {
+  const notes =
+    order.notes?.replace(REQUESTER_NOTE, (note, name: string) =>
+      !withheldPhones && isSameName(name, customer) ? note : '',
+    ) ?? null;
+  const callback = normalizePhone(order.callback_phone);
+  // An unknown origin (null) is withheld unless the number is the customer's own.
+  const hideCallback =
+    callback !== null &&
+    callback !== normalizePhone(customer.phone) &&
+    (withheldPhones ?? []).some((p) => p === null || p === callback);
+  return {
+    ...order,
+    notes,
+    callback_phone: hideCallback ? null : order.callback_phone,
+    ...((hideCallback || notes !== order.notes) && {
+      requester_withheld: true,
+    }),
+  };
 }
