@@ -321,11 +321,11 @@
       "confirm": "Stimmt so",
       "confirmed": "Schicht bestätigt",
       "confirmFailed": "Bestätigen fehlgeschlagen",
-      "none": "Keine automatisch beendeten Schichten zu prüfen.",
       "reason": {
         "auto": "Automatisch beendet",
         "long": "Lange Schicht ({{hours}} h)",
-        "longUnknown": "Lange Schicht"
+        "longUnknown": "Lange Schicht",
+        "open": "Schicht prüfen"
       }
     },
     "team": {

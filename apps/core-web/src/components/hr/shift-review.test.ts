@@ -40,6 +40,12 @@ describe('findShiftReviews', () => {
     expect(findShiftReviews(tail)).toMatchObject([{ reason: 'LONG', minutes: null }])
   })
 
+  it('claims no reason when the end of the shift is not loaded', () => {
+    const head = [longShift[0]]
+    expect(findShiftReviews(head)).toMatchObject([{ reason: 'OPEN', minutes: null }])
+    expect([...shiftReviewNotes(i18n.getFixedT('de', 'hr'), head).values()]).toEqual(['Schicht prüfen'])
+  })
+
   it('is empty without flagged entries and ignores voided ones', () => {
     expect(findShiftReviews([])).toEqual([])
     expect(findShiftReviews(longShift.map((event) => ({ ...event, voided: true })))).toEqual([])

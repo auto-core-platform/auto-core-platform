@@ -321,11 +321,11 @@
       "confirm": "Looks right",
       "confirmed": "Shift confirmed",
       "confirmFailed": "Could not confirm",
-      "none": "No auto-closed shifts to review.",
       "reason": {
         "auto": "Closed automatically",
         "long": "Long shift ({{hours}} h)",
-        "longUnknown": "Long shift"
+        "longUnknown": "Long shift",
+        "open": "Review shift"
       }
     },
     "team": {
