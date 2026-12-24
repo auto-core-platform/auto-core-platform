@@ -32555,7 +32555,7 @@ export interface operations {
                 overdue?: boolean;
                 page?: number;
                 pageSize?: number;
-                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
                 search?: string;
                 /** @description Sort column over all pages; also orders the CSV export */
                 sort?: "customer" | "dueDate" | "remaining";
@@ -32587,7 +32587,7 @@ export interface operations {
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
-                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
                 search?: string;
                 /** @description Sort column over all pages; also orders the CSV export */
                 sort?: "customer" | "dueDate" | "remaining";

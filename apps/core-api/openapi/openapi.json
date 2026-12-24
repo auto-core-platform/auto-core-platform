@@ -9685,7 +9685,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "description": "Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount",
             "schema": {
               "maxLength": 100,
               "type": "string"
@@ -9794,7 +9794,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "description": "Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount",
             "schema": {
               "maxLength": 100,
               "type": "string"
