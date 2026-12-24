@@ -563,8 +563,7 @@ export class HrAttendanceService {
             lt: rangeStart,
           },
         },
-        orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-        distinct: ['employee_id'],
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
         select,
       }),
       this.prisma.attendanceEvent.findMany({
@@ -581,7 +580,6 @@ export class HrAttendanceService {
           },
         },
         orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-        distinct: ['employee_id'],
         select,
       }),
     ]);

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import {
   Prisma,
   TransactionType,
@@ -20,6 +20,7 @@ import {
   releaseConsumedReservations,
   settleSalesPicks,
 } from './invoice-sales-picks.helpers.js';
+import { salesStockInsufficientError } from './sales-stock-errors.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -126,7 +127,7 @@ export async function processSaleInventoryDeduction({
   });
   await addPickStockUpdates(tx, tenantId, pickPlan, stockUpdatesMap);
 
-  for (const item of invoiceItems) {
+  for (const [index, item] of invoiceItems.entries()) {
     if (!item.catalog_item_id) continue;
 
     const quantityToDeduct = new Decimal(item.quantity);
@@ -157,10 +158,14 @@ export async function processSaleInventoryDeduction({
     });
 
     if (remainingQuantity.gt(0)) {
-      const availableQuantity = quantityToDeduct.sub(remainingQuantity);
-      throw new ConflictException(
-        `Insufficient ATP for item ${item.description} (Req: ${quantityToDeduct.toString()}, Available: ${availableQuantity.toString()})`,
-      );
+      throw await salesStockInsufficientError({
+        tx,
+        tenantId,
+        invoiceItems,
+        failedIndex: index,
+        missing: remainingQuantity,
+        pickPlan,
+      });
     }
   }
 

@@ -16,9 +16,11 @@ function createServices(overrides?: {
   defaultBinId?: string | null;
 }) {
   const bins = new Map(
-    (overrides?.bins ?? [{ id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' }]).map(
-      (b) => [b.id, b],
-    ),
+    (
+      overrides?.bins ?? [
+        { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+      ]
+    ).map((b) => [b.id, b]),
   );
   const tx = {
     workshopOrder: {
@@ -41,6 +43,13 @@ function createServices(overrides?: {
     },
     partsReservation: {
       findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
+      count: jest
+        .fn()
+        .mockResolvedValue(
+          (overrides?.reservations ?? []).filter(
+            (r) => Number(r.quantity_staged) > 0,
+          ).length,
+        ),
     },
     storageLocation: {
       findFirst: jest.fn().mockImplementation(({ where }) => {
@@ -126,9 +135,17 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
         description: 'Bremsbelagsatz',
         quantity: 2,
         unit: 'pcs',
-        originLocation: { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+        originLocation: {
+          id: 'bin-a1',
+          code: 'A-01',
+          name: 'Regal A, Fach 01',
+        },
         defaultLocation: null,
-        resolvedLocation: { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+        resolvedLocation: {
+          id: 'bin-a1',
+          code: 'A-01',
+          name: 'Regal A, Fach 01',
+        },
         resolutionSource: 'origin',
       },
     ]);
@@ -159,8 +176,16 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
 
     expect(preview.stagedParts[0]).toMatchObject({
       originLocation: null,
-      defaultLocation: { id: 'bin-def', code: 'DEF-01', name: 'Standardfach 01' },
-      resolvedLocation: { id: 'bin-def', code: 'DEF-01', name: 'Standardfach 01' },
+      defaultLocation: {
+        id: 'bin-def',
+        code: 'DEF-01',
+        name: 'Standardfach 01',
+      },
+      resolvedLocation: {
+        id: 'bin-def',
+        code: 'DEF-01',
+        name: 'Standardfach 01',
+      },
       resolutionSource: 'default',
     });
   });
@@ -197,6 +222,17 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       },
       select: { id: true, code: true, name: true },
     });
+    // AUT-4079: the box is physically still full, so the order keeps its tote until the desk confirms.
+    expect(tx.workshopOrder.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { staging_location_id: null } }),
+    );
+  });
+
+  it('frees the tote on cancel when nothing was staged (AUT-4079)', async () => {
+    const { services, tx } = createServices({ reservations: [] });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
     expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith({
       where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
       data: { staging_location_id: null },
@@ -240,7 +276,9 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       defaultBinId: null,
     });
 
-    await expect(executeCancelWorkshopOrder(services, 'wo-1')).rejects.toMatchObject({
+    await expect(
+      executeCancelWorkshopOrder(services, 'wo-1'),
+    ).rejects.toMatchObject({
       response: { code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED' },
     });
     expect(releaseReservation).not.toHaveBeenCalled();
