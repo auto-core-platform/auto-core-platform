@@ -1,11 +1,10 @@
 import {
   CostBearer,
-  InvoiceStatus,
   LoanerBookingStatus,
   Prisma,
   WorkshopOrderStatus,
 } from '@prisma/client';
-import { invoicesOfCurrentRound } from '../invoices/invoice-billing-rounds.helpers.js';
+import { isCostBearerBilled } from '../workshop/workshop-billed-lines.js';
 import type { LoanerReturnCost } from './loaner-return-cost.helpers.js';
 import { resolveLoanerFeeLineAmount } from './loaner-return-cost.helpers.js';
 
@@ -25,34 +24,29 @@ export const LOANER_ORDER_CLOSED_FOR_BILLING: readonly WorkshopOrderStatus[] = [
 
 /**
  * A line added now would never be billed: the order, or its invoice for this bearer, is out.
- * Invoices of earlier billing rounds and fully credited ones do not count: a reopened order takes new lines.
+ * Which invoices count is decided by the workshop's billed-line rule (AUT-4050).
  */
 export async function isWorkshopOrderBilled(
-  client: Pick<Prisma.TransactionClient, 'invoice'>,
+  client: Prisma.TransactionClient,
   input: {
     tenantId: string;
     orderId: string;
     status: WorkshopOrderStatus;
-    billingRound: number;
     costBearer: CostBearer;
   },
 ): Promise<boolean> {
   if (input.status === WorkshopOrderStatus.INVOICED) return true;
-  const issued = await client.invoice.findMany({
-    where: {
-      tenant_id: input.tenantId,
-      workshop_order_id: input.orderId,
-      cost_bearer: input.costBearer,
-      status: { not: InvoiceStatus.DRAFT },
-    },
-    select: { billing_round: true, fully_credited_at: true },
+  return isCostBearerBilled(client, input.tenantId, input.orderId, {
+    cost_bearer: input.costBearer,
+    customer_share_pct: loanerCustomerSharePct(input.costBearer),
   });
-  return (
-    invoicesOfCurrentRound({
-      billing_round: input.billingRound,
-      invoices: issued,
-    }).length > 0
-  );
+}
+
+/** A loaner cost is borne whole: goodwill or warranty leaves nothing for the customer. */
+export function loanerCustomerSharePct(
+  costBearer: CostBearer,
+): Prisma.Decimal | null {
+  return costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0);
 }
 
 /** What the return keeps of the cost; `lineItemId` is set when it went onto the workshop order. */

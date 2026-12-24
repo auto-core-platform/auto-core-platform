@@ -384,7 +384,9 @@
         "integer": "Bitte eine ganze Zahl eingeben.",
         "range": "Bitte 0 bis {{max}} Tage eingeben."
       },
-      "save": "Speichern"
+      "save": "Speichern",
+      "readOnlyHint": "Ändern: Buchhaltung, Admin oder Inhaber.",
+      "readOnlyHintLabel": "Wer ändert das Zahlungsziel?"
     },
     "priceGroup": {
       "label": "Preisgruppe",
@@ -744,6 +746,7 @@
       "tyreSets": "Reifensätze",
       "notes": "Notizen"
     },
+    "paymentTermsKept": "Die Zielakte behält ihre Werte.",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage"
   }

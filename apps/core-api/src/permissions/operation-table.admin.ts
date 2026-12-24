@@ -620,6 +620,12 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
     ['agent_policy'],
   ),
+  'AgentProposalController.resubmitProposal': op(
+    'agent.proposal.submit',
+    BACK_OFFICE,
+    'tenant',
+    ['agent_policy'],
+  ),
   'AgentProposalController.rejectProposal': op(
     'agent.proposal.reject',
     BACK_OFFICE,

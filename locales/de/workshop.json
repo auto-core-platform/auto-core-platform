@@ -762,6 +762,8 @@
       "rescheduledNoNumber": "Verschoben: {{target}}",
       "undo": "Rückgängig",
       "rescheduleUndone": "Verschieben rückgängig gemacht",
+      "scheduleChanged": "Inzwischen auf {{target}} verschoben",
+      "scheduleRemoved": "Termin wurde inzwischen geändert",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {
@@ -1918,6 +1920,10 @@
     }
   },
   "checkoutSummary": {
+    "shopSupplies": "Kleinmaterial",
+    "shopSuppliesPercent": "Kleinmaterial {{percent}}",
+    "shopSuppliesError": "Kleinmaterial nicht geladen: Summe evtl. zu niedrig",
+    "shopSuppliesRetry": "Erneut laden",
     "title": "Abrechnung",
     "titleDraft": "Rechnungsentwurf {{number}}",
     "titleIssued": "Rechnung {{number}}",

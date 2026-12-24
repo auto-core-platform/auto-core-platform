@@ -1,6 +1,7 @@
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
+import { createPlatformTenantMemberActions } from './platform-tenant-member-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
 import { createVehiclePurchaseConfirmTaxAction, createVehicleSaleMarginWaiverAction } from './vehicle-tax-actions'
@@ -15,7 +16,13 @@ import { createWorkshopPickBoxReturnedAction } from './workshop-pick-box-actions
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
-import { createAccountingExportCloseMonthAction, createAccountingExportCreateAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
+import {
+  createAccountingAllocationBackfillAction,
+  createAccountingExportCloseMonthAction,
+  createAccountingExportCreateAction,
+  createAccountingExportReadinessEmptyActions,
+  createSetCreditorAccountAction,
+} from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
 import { createPaymentJournalExportAction } from './payment-journal-actions'
 import { createRevenueExportAction } from './revenue-actions'
@@ -128,6 +135,7 @@ import {
   createHrLeaveCancelAction,
   createHrLeaveEditAction,
   createHrLeavePageActions,
+  createHrMonthExportActions,
 } from './hr-actions'
 import { createAttendanceRequestAction, createAttendanceRequestDecisionActions } from './hr-attendance-request-actions'
 import { createHrLeaveApproveAction, createHrLeaveNoticeDismissAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
@@ -342,6 +350,7 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      ...Object.values(createHrMonthExportActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
       createAttendanceRequestAction(passthroughT as TFunction<'hr'>),
@@ -400,6 +409,7 @@ describe('entity action registry helpers', () => {
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...createCustomerGdprActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
+      createAccountingAllocationBackfillAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCreateAction(passthroughT as TFunction<'finance'>),
       createSetCreditorAccountAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),
@@ -431,6 +441,7 @@ describe('entity action registry helpers', () => {
       createVehiclePurchaseConfirmTaxAction(passthroughT as TFunction<'vehicleStock'>),
       createVehicleSaleMarginWaiverAction(passthroughT as TFunction<'vehicleStock'>),
       createAttendanceConfirmReviewAction(passthroughT as TFunction<'hr'>),
+      ...Object.values(createPlatformTenantMemberActions(passthroughT as TFunction<'platform'>)),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

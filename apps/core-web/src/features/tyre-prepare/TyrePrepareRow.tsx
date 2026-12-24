@@ -6,6 +6,8 @@ import type { TyrePrepareItem } from '@/api/tyre-prepare'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { prepareOwnerNotice } from '@/features/tyre-storage/tyre-owner'
+import { TyreOwnerWarning } from '@/features/tyre-storage/TyreOwnerWarning'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
@@ -76,6 +78,7 @@ export function TyrePrepareRow({ item, setChoice, selected, onSelect, onToggle }
         {item.customerName ? <> · {item.customerName}</> : null}
       </p>
       <p className="text-sm">{item.setLabel}</p>
+      <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
       <TyrePrepareSetChoice item={item} choice={setChoice} />
       <div className="flex flex-wrap items-center gap-2">
         <TyrePrepareCondition item={item} />

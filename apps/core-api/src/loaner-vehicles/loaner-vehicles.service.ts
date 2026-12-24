@@ -87,6 +87,7 @@ import {
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
   isWorkshopOrderBilled,
+  loanerCustomerSharePct,
   LOANER_ORDER_CLOSED_FOR_BILLING,
   LOANER_ORDER_CLOSED_FOR_NEW_LOAN,
   toLoanerFeeColumns,
@@ -1389,7 +1390,7 @@ export class LoanerVehiclesService {
             id: booking.workshop_order_id,
             site_id: siteId,
           },
-          select: { status: true, billing_round: true },
+          select: { status: true },
         })
       : null;
     const settings = await this.prisma.financeSettings.findFirst({
@@ -1402,7 +1403,6 @@ export class LoanerVehiclesService {
             tenantId,
             orderId: booking.workshop_order_id,
             status: order.status,
-            billingRound: order.billing_round,
             costBearer: CostBearer.CUSTOMER,
           })
         : false;
@@ -1471,14 +1471,13 @@ export class LoanerVehiclesService {
     if (feeCents === 0) return { feeOutcome: 'NOT_CHARGED' };
     const order = await tx.workshopOrder.findFirst({
       where: { tenant_id: tenantId, id: orderId, site_id: params.siteId },
-      select: { status: true, billing_round: true },
+      select: { status: true },
     });
     if (!order) return { feeOutcome: 'NO_ORDER' };
     const billed = await isWorkshopOrderBilled(tx, {
       tenantId,
       orderId,
       status: order.status,
-      billingRound: order.billing_round,
       costBearer,
     });
     if (billed) return { feeOutcome: 'ORDER_INVOICED' };
@@ -1493,8 +1492,7 @@ export class LoanerVehiclesService {
       data: {
         ...line,
         cost_bearer: costBearer,
-        customer_share_pct:
-          costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0),
+        customer_share_pct: loanerCustomerSharePct(costBearer),
         fitment_notes: feeReason,
       },
     });

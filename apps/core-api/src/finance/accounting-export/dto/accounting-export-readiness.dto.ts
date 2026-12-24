@@ -32,7 +32,10 @@ import type {
   AccountingExportBlockerCode,
   AccountingExportDocumentKind,
 } from '../accounting-export.types.js';
-import { AccountingExportBlockerDto } from './accounting-export.dto.js';
+import {
+  AccountingExportBlockedLineDto,
+  AccountingExportBlockerDto,
+} from './accounting-export.dto.js';
 
 export class AccountingExportReadinessQueryDto {
   @ApiProperty()
@@ -172,6 +175,13 @@ export class AccountingExportReadinessDocumentBlockerDto {
 
   @ApiProperty()
   message!: string;
+
+  @ApiPropertyOptional({
+    type: [AccountingExportBlockedLineDto],
+    description:
+      'Invoice lines without a frozen account; an account can be added.',
+  })
+  lines?: AccountingExportBlockedLineDto[];
 }
 
 export class AccountingExportReadinessDocumentDto {
