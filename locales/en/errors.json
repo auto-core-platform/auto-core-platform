@@ -970,6 +970,7 @@
     "REVENUE_GROUP_TAX_RATE_INVALID": "Tax rate not allowed in your country.",
     "REVENUE_GROUP_VALIDATION_FAILED": "Some fields are invalid.",
     "REVIEW_REQUIRED": "The preview expired or changed. Please review again.",
+    "ROUNDING_ACCOUNT_MISSING": "The rounding account is missing. Enter it in the export profile; RZL and BMD also need the tax code.",
     "RRP_MISSING_FOR_MARGIN_RULE": "The recommended retail price is missing for the price calculation. Enter it or set a markup.",
     "SALES_ORDER_CANCELLED": "The sales order is cancelled.",
     "SALES_ORDER_HAS_INVOICE": "Order already has an invoice",

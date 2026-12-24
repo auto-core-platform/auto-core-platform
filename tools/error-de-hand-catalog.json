@@ -1289,6 +1289,7 @@
   "PURCHASE_NUMBER_UNWRITABLE": "Die Rechnungsnummer des Lieferanten kann nicht in die Exportdatei geschrieben werden.",
   "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
   "PURCHASE_EXPORT_TAX_KEY_MISSING": "Der Steuerschlüssel für IG oder § 13b fehlt. Im DATEV-Profil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für 19 % oder 7 % ausfüllen.",
+  "ROUNDING_ACCOUNT_MISSING": "Das Rundungskonto fehlt. Im Exportprofil eintragen, bei RZL und BMD auch den Steuercode.",
   "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
   "TRADE_IN_ACCOUNT_MISSING": "Das Inzahlungnahme-Konto (marginScheme.tradeInAccount) fehlt im Exportprofil.",
   "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere IG-, § 13b- oder Drittland-Rechnung mit Umsatzsteuer: nicht exportierbar. Bitte manuell buchen.",

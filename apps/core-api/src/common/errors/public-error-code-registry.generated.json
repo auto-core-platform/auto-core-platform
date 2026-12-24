@@ -4067,6 +4067,10 @@
       "public": true,
       "params": []
     },
+    "ROUNDING_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "RRP_MISSING_FOR_MARGIN_RULE": {
       "public": true,
       "params": []
