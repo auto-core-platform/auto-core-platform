@@ -67,6 +67,7 @@ jobs:
           # A name typed by hand must exist. On a pull request an unknown name is a deleted spec.
           BURN_IN_REJECT_UNKNOWN: ${{ github.event_name == 'workflow_dispatch' }}
           BURN_IN_CHANGED_SPECS: ${{ inputs.specs || steps.filter.outputs.ui_smoke_changed_specs }}
+          BURN_IN_LIMIT: ${{ inputs.limit }}
         run: node apps/core-web/scripts/run-burn-in.mjs plan
 
   burn-in:
@@ -169,8 +170,9 @@ jobs:
           fetch-depth: 0
 
       - name: Go to the base commit and keep the scripts of the pull request
-        # A pull request runs on its merge commit: the first parent is main without the pull request. The merge base can be
-        # older, then a test that main broke in the meantime would count against the pull request.
+        # A pull request runs on its merge commit: the first parent is its target branch without the pull request. The
+        # merge base can be older, then a test that the target broke in the meantime would count against the pull request.
+        # A manual run has no target branch and compares with main.
         id: base
         env:
           IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
