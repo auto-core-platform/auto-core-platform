@@ -7,6 +7,7 @@ import { StagedLineRemoveDialog } from '@/components/workshop/StagedLineRemoveDi
 import { changeUiLanguage, initI18n, i18n } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
 import { ReturnStagedLineDialog } from './ReturnStagedLineDialog'
+import { UndoIssueBinDialog } from './UndoIssueBinDialog'
 
 vi.mock('@/api/workshop-part-lines')
 vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
@@ -62,6 +63,35 @@ describe('return staged dialogs (AUT-3125)', () => {
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.change(quantity, { target: { value: '2' } })
     expect(screen.getByText(i18n.t('partBlockers.returnDialog.quantityInvalid', { ns: 'workshop', max: 1 }))).toBeInTheDocument()
+  })
+
+  it('undoes an issue from before the cutover into the chosen bin, without asking for a quantity (AUT-631)', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    vi.mocked(partLinesApi.useUndoIssueWorkshopPartLine).mockReturnValue({ mutateAsync, isPending: false } as never)
+    const onClose = vi.fn()
+    render(
+      <UndoIssueBinDialog orderId='order-1' taskId='task-1' line={{ ...line, consumedQty: 3 }} onClose={onClose} />,
+    )
+    expect(screen.getByRole('dialog')).toHaveTextContent('3 Stk. wurden vor der Übernahme entnommen')
+    expect(screen.queryByLabelText(texts.quantityLabel)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: texts.confirmReturn }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(mutateAsync).toHaveBeenCalledWith({
+      orderId: 'order-1',
+      taskId: 'task-1',
+      lineItemId: 'line-1',
+      returnLocationId: 'bin-1',
+    })
+  })
+
+  it('names the unit of the part, so litres are not shown as pieces (AUT-631)', () => {
+    vi.mocked(partLinesApi.useUndoIssueWorkshopPartLine).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    render(
+      <UndoIssueBinDialog orderId='order-1' taskId='task-1' line={{ ...line, consumedQty: 1.5, unit: 'l' }} onClose={vi.fn()} />,
+    )
+    expect(screen.getByRole('dialog')).toHaveTextContent('1,5 l wurden vor der Übernahme entnommen')
   })
 
   function renderReturnDialog() {

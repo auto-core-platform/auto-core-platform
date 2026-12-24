@@ -30,6 +30,33 @@ import {
 import { toReservationResponse } from './parts-requisition-lifecycle.mappers.js';
 import { ZERO } from './parts-requisition-lifecycle.types.js';
 
+/** A part goes back into an active bin of the site only. */
+export async function assertReturnBinAvailable(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  locationId: string,
+): Promise<void> {
+  const location = await tx.storageLocation.findFirst({
+    where: {
+      id: locationId,
+      tenant_id: tenantId,
+      site_id: siteId,
+      deletedAt: null,
+      is_active: true,
+      type: LocationType.bin,
+      site: { is_active: true },
+    },
+    select: { id: true },
+  });
+  if (!location) {
+    throw new UnprocessableEntityException({
+      code: 'PARTS_RETURN_LOCATION_UNAVAILABLE',
+      message: 'Return location is not available in the active site.',
+    });
+  }
+}
+
 export async function handleToteReturnStock(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -54,24 +81,7 @@ export async function handleToteReturnStock(
       message: 'returnLocationId is required when staged quantity is present.',
     });
   }
-  const returnLocation = await tx.storageLocation.findFirst({
-    where: {
-      id: returnLocationId,
-      tenant_id: tenantId,
-      site_id: siteId,
-      deletedAt: null,
-      is_active: true,
-      type: LocationType.bin,
-      site: { is_active: true },
-    },
-    select: { id: true },
-  });
-  if (!returnLocation) {
-    throw new UnprocessableEntityException({
-      code: 'PARTS_RETURN_LOCATION_UNAVAILABLE',
-      message: 'Return location is not available in the active site.',
-    });
-  }
+  await assertReturnBinAvailable(tx, tenantId, siteId, returnLocationId);
   const toteId = line.workshop_task.workshop_order.staging_location_id;
   if (!toteId || !line.catalog_item_id) {
     throw new UnprocessableEntityException(
@@ -91,7 +101,7 @@ export async function handleToteReturnStock(
       },
       {
         itemId: line.catalog_item_id,
-        locationId: returnLocation.id,
+        locationId: returnLocationId,
         quantity: staged,
         type: TransactionType.TRANSFER_IN,
         referenceId: `WO-RELEASE-${reservation.id}`,

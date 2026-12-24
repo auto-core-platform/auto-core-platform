@@ -10,10 +10,15 @@ import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 import type { UndoWorkshopOrderNotesDto } from './dto/undo-workshop-order-notes.dto.js';
-import type { Prisma } from '@prisma/client';
+import { ImportEntityType, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import {
+  attachLegacyIds,
+  type LegacyId,
+} from '../import/import-external-id.store.js';
+import { originalOrderNumbers } from '../import/open-workshop-order-import.types.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 import {
@@ -217,30 +222,39 @@ export class WorkshopIntakeService {
       siteId,
       id,
     );
-    const { tasks } = await this.withTrackedHours(order);
+    const { tasks, legacy_ids } = await this.withDetailExtras(order);
     return {
       ...order,
       tasks,
+      legacy_ids,
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
     };
   }
 
   /**
-   * AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand. Every
-   * endpoint whose response the web writes into the order detail cache adds it, so an edit
-   * never drops it.
+   * AUT-2468: clocked time is shown as "Ist" when no actual hours were entered by hand. AUT-631: an imported
+   * order shows its number of the old system. Every endpoint whose response the web writes into the order
+   * detail cache adds both, so an edit never drops them.
    */
-  private async withTrackedHours<T extends { tasks?: Array<{ id: string }> }>(
+  private async withDetailExtras<
+    T extends { id: string; tasks?: Array<{ id: string }> },
+  >(
     order: T,
   ): Promise<
     Omit<T, 'tasks'> & {
+      legacy_ids: LegacyId[];
       tasks: Array<NonNullable<T['tasks']>[number] & { trackedHours: number }>;
     }
   > {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const orderTasks = order.tasks ?? [];
+    const [{ legacy_ids }] = await attachLegacyIds(
+      services.prisma,
+      { tenantId, entityType: ImportEntityType.OPEN_WORKSHOP_ORDER },
+      [{ id: order.id }],
+    );
     const trackedHours = sumTrackedHoursByTask(
       await services.prisma.laborEntry.findMany({
         where: {
@@ -253,6 +267,7 @@ export class WorkshopIntakeService {
     );
     return {
       ...order,
+      legacy_ids: originalOrderNumbers(legacy_ids),
       tasks: orderTasks.map((task) => ({
         ...task,
         trackedHours: trackedHours.get(task.id) ?? 0,
@@ -262,7 +277,7 @@ export class WorkshopIntakeService {
 
   async updateOrder(id: string, dto: UpdateWorkshopOrderDto) {
     const updated = await executeUpdateOrder(this.getServices(), id, dto);
-    return this.withTrackedHours(normalizeWorkshopOrder(updated));
+    return this.withDetailExtras(normalizeWorkshopOrder(updated));
   }
 
   async undoOrderNotes(id: string, dto: UndoWorkshopOrderNotesDto) {
@@ -271,7 +286,7 @@ export class WorkshopIntakeService {
       id,
       dto,
     );
-    return this.withTrackedHours(normalizeWorkshopOrder(updated));
+    return this.withDetailExtras(normalizeWorkshopOrder(updated));
   }
 
   async getCancelPreview(id: string) {
@@ -285,7 +300,7 @@ export class WorkshopIntakeService {
       id,
       dto,
     );
-    return this.withTrackedHours(normalizeWorkshopOrder(cancelled));
+    return this.withDetailExtras(normalizeWorkshopOrder(cancelled));
   }
 
   async search(query: string) {

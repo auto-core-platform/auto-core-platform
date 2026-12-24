@@ -104,6 +104,30 @@ describe('useOrderPartLinePalette', () => {
     expect(partLinesApi.useReturnStagedWorkshopPartLine).not.toHaveBeenCalled()
   })
 
+  it('asks for a bin only when the server needs one to undo an issue (AUT-631)', async () => {
+    const issued = {
+      id: 'order-1',
+      tasks: [{ id: 'task-1', lineItems: [{ id: 'issued', type: 'PART', qty: 1, consumedQty: 1, itemNo: 'OF-1' }] }],
+    } as never
+    const mutateAsync = vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(
+        Object.assign(new Error('refused'), { data: { code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED' } }),
+      )
+    vi.mocked(partLinesApi.useUndoIssueWorkshopPartLine).mockReturnValue({ mutateAsync, isPending: false } as never)
+    vi.mocked(toast.error).mockClear()
+    const { result } = renderHook(() => useOrderPartLinePalette(issued, false))
+    await waitFor(() => expect(getSelectionPaletteSection()).not.toBeNull())
+    const undo = () => act(async () => getSelectionPaletteSection()!.items[0]!.children![0]!.onSelect())
+
+    await undo()
+    expect(result.current.undoBinTarget).toBeNull()
+    await undo()
+    await waitFor(() => expect(result.current.undoBinTarget?.line.id).toBe('issued'))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   it('offers one Entnehmen entry per staged part and one cancel entry per open request', async () => {
     renderHook(() => useOrderPartLinePalette(order, false))
 

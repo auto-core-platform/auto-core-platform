@@ -19319,6 +19319,8 @@ export interface components {
             loanerBooking?: components["schemas"]["WorkshopOrderLoanerBookingSummaryDto"] | null;
             /** @description Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0. */
             labor_summary?: components["schemas"]["WorkshopLaborSummaryDto"];
+            /** @description Order numbers of the system the order was imported from (AUT-631); empty for an order created in ACP. Order detail only. */
+            legacy_ids?: components["schemas"]["LegacyIdDto"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -19556,6 +19558,13 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        UndoIssuePartLineDto: {
+            /**
+             * Format: uuid
+             * @description Bin the part goes back into. Only read, and then required, when the part was issued before the cutover (open order import): it has no booking to reverse. Any other issue goes back to the job tote.
+             */
+            returnLocationId?: string;
         };
         ReturnStagedPartLineDto: {
             /** Format: uuid */
@@ -25967,6 +25976,34 @@ export interface components {
             control: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
             difference: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
         };
+        /**
+         * @description LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason.
+         * @enum {string}
+         */
+        ImportOpenOrderReason: "LINE_REFUSED" | "NO_LINES" | "ROUNDING";
+        ImportOpenOrderDifferenceDto: {
+            /** @description External id of the order in the import file. */
+            external_id: string;
+            /** @description ACP order number. */
+            order_number: string;
+            /** @description Net total the order file announced (two decimals); null when its rows are no longer stored. */
+            expected_net: string | null;
+            /** @description Net total of the lines at the prices ACP will bill, internal work included. */
+            planned_net: string;
+            task_count: number;
+            /** @description Lines with a price, in ACP and in this file. */
+            line_count: number;
+            /** @description LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason. */
+            reason: components["schemas"]["ImportOpenOrderReason"] | null;
+        };
+        ImportOpenOrderCheckDto: {
+            /** @description Imported orders that are still open, and those without lines that are not cancelled. */
+            checked: number;
+            /** @description Orders without a priced line or with another net total. An order without any amount counts only when a row of it was refused. */
+            differing: number;
+            /** @description At most 200 of them, orders without lines first. */
+            orders: components["schemas"]["ImportOpenOrderDifferenceDto"][];
+        };
         ImportOpenItemsComparisonDto: {
             current_count: number;
             current_sum: string;
@@ -25991,6 +26028,8 @@ export interface components {
             price_no_markup?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
+            /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
+            open_orders?: components["schemas"]["ImportOpenOrderCheckDto"];
             custom_field_counts?: {
                 [key: string]: number;
             };
@@ -26147,7 +26186,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -26269,6 +26308,24 @@ export interface components {
              *           "type",
              *           "title",
              *           "status"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "OPEN_WORKSHOP_ORDER",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "original_order_no",
+             *           "original_order_date",
+             *           "kind",
+             *           "source_status",
+             *           "partially_invoiced",
+             *           "site_code",
+             *           "customer_external_id",
+             *           "vehicle_external_id",
+             *           "currency",
+             *           "expected_net_total",
+             *           "order_discount_net"
              *         ]
              *       },
              *       {
@@ -37574,9 +37631,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UndoIssuePartLineDto"];
+            };
+        };
         responses: {
-            /** @description The issued quantity is staged again. */
+            /** @description The issued quantity is staged again, or back in the given bin when it was issued before the cutover. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -47641,7 +47702,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -47676,7 +47737,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -47748,7 +47809,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;

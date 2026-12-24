@@ -62,6 +62,8 @@ describe('import column warnings', () => {
     ['LABOR_PACKAGE', 'labor_package_items.csv'],
     ['LEGACY_INVOICE', 'legacy_document_lines.csv'],
     ['LEGACY_SERVICE_ORDER', 'legacy_document_lines.csv'],
+    ['OPEN_WORKSHOP_ORDER', 'open_order_tasks.csv'],
+    ['OPEN_WORKSHOP_ORDER', 'open_order_lines.csv'],
   ] as const)('reads the line file of %s', (entityType, file) => {
     const headers = expectedHeadersForFile(file);
     const mapping = Object.fromEntries(headers.map((h) => [h, h]));

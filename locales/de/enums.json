@@ -236,6 +236,7 @@
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
     "LEGACY_INVOICE": "Altbelege Rechnungen",
     "LEGACY_SERVICE_ORDER": "Altbelege Aufträge",
+    "OPEN_WORKSHOP_ORDER": "Offene Werkstattaufträge",
     "VEHICLE_NOTICE": "Fahrzeughinweise",
     "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
