@@ -704,6 +704,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN',
   'CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED',
   'CUSTOMER_HAS_ACTIVE_REFERENCES',
+  'CUSTOMER_ERASE_TYRE_SETS_STORED',
   'CUSTOMER_HAS_VEHICLES',
   'CUSTOMER_HAS_VEHICLE_PARTIES',
   'CUSTOMER_MERGE_CHANGED',
@@ -1535,6 +1536,35 @@ function sanitizeClientSafeConflictVehicle(
   return picked;
 }
 
+/** Stored tyre sets that block an erasure (AUT-4169): id, number and page link only. */
+function sanitizeClientSafeTyreSetLinks(
+  value: unknown,
+): Array<Record<string, string>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows: Array<Record<string, string>> = [];
+  for (const row of value) {
+    if (
+      isRecord(row) &&
+      typeof row.id === 'string' &&
+      typeof row.number === 'string' &&
+      typeof row.href === 'string' &&
+      typeof row.siteId === 'string' &&
+      typeof row.siteName === 'string'
+    ) {
+      rows.push({
+        id: row.id,
+        number: row.number,
+        href: row.href,
+        siteId: row.siteId,
+        siteName: row.siteName,
+      });
+    }
+  }
+  return rows.length > 0 ? rows : undefined;
+}
+
 /**
  * Structured response fragments forwarded for specific client-safe codes. Values are validated before
  * inclusion so operational gates can return field-level guidance without exposing arbitrary internals.
@@ -1543,6 +1573,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  CUSTOMER_ERASE_TYRE_SETS_STORED: ['tyreSets'],
   SHORTAGE_ALREADY_ORDERED: ['alreadyOrdered'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
@@ -1793,6 +1824,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'vehiclePurchases',
     'vendorArticles',
   ],
+  // AUT-4169: number and numbers of the stored tyre sets that block a GDPR erasure.
+  CUSTOMER_ERASE_TYRE_SETS_STORED: ['count', 'numbers'],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   // AUT-3190: number of checklist points without a verdict.
@@ -2035,6 +2068,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,
   vehicle: sanitizeClientSafeConflictVehicle,
+  tyreSets: sanitizeClientSafeTyreSetLinks,
 };
 
 export function pickClientSafeHttpErrorStructuredDetails(
