@@ -1003,6 +1003,23 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_cancel"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/counter-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a posted counter-entry (Gegenbuchung) in an open fiscal period (AUT-2878) */
+        post: operations["PurchaseInvoiceController_counterEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/copy-as-draft": {
         parameters: {
             query?: never;
@@ -12655,6 +12672,13 @@ export interface components {
             /** @example 2026-12-09T10:00:00.000Z */
             uploadedAt: string;
         };
+        PurchaseInvoiceRefDto: {
+            id: string;
+            invoice_number?: string | null;
+            vendor_invoice_number: string;
+            /** Format: date-time */
+            invoice_date?: string;
+        };
         PurchaseInvoiceResponseDto: {
             id: string;
             vendor_id: string;
@@ -12706,6 +12730,12 @@ export interface components {
             payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
             /** @description Original supplier document (detail only). */
             document?: components["schemas"]["PurchaseInvoiceDocumentResponseDto"] | null;
+            /** @description Original bill reversed by this counter-entry (AUT-2878). */
+            reverses_invoice_id?: string | null;
+            /** @description Summary of the reversed bill (detail only). */
+            reverses_invoice?: components["schemas"]["PurchaseInvoiceRefDto"] | null;
+            /** @description Counter-entries reversing this bill (detail only). */
+            reversals?: components["schemas"]["PurchaseInvoiceRefDto"][];
             /** Format: date-time */
             createdAt: string;
         };
@@ -12747,6 +12777,18 @@ export interface components {
         };
         CancelPurchaseInvoiceDto: {
             /** @description Why the posted bill is reversed. */
+            reason: string;
+        };
+        CounterEntryPurchaseInvoiceDto: {
+            /**
+             * @description Booking date in an open fiscal period (YYYY-MM-DD).
+             * @example 2026-12-01
+             */
+            invoiceDate: string;
+            /**
+             * @description Why the counter-entry is created.
+             * @example Zahlendreher im gesperrten Monat
+             */
             reason: string;
         };
         RecordPurchaseInvoicePaymentDto: {
@@ -29148,6 +29190,31 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_counterEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterEntryPurchaseInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

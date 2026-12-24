@@ -1254,6 +1254,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_HAS_PAYMENTS',
   'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
   'PURCHASE_INVOICE_NOT_COPYABLE',
+  // Counter-entry in an open fiscal period (AUT-2878).
+  'PURCHASE_INVOICE_NOT_REVERSIBLE',
+  'PURCHASE_INVOICE_ALREADY_REVERSED',
+  'PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID',
   // Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation.
   'PURCHASE_INVOICE_TOTAL_MISMATCH',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.

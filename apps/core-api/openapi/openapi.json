@@ -3313,6 +3313,47 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/counter-entry": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_counterEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterEntryPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a posted counter-entry (Gegenbuchung) in an open fiscal period (AUT-2878)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/copy-as-draft": {
       "post": {
         "operationId": "PurchaseInvoiceController_copyAsDraft",
@@ -40271,6 +40312,29 @@
           "uploadedAt"
         ]
       },
+      "PurchaseInvoiceRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_invoice_number": {
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vendor_invoice_number"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -40393,6 +40457,28 @@
                 "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
               }
             ]
+          },
+          "reverses_invoice_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Original bill reversed by this counter-entry (AUT-2878)."
+          },
+          "reverses_invoice": {
+            "nullable": true,
+            "description": "Summary of the reversed bill (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceRefDto"
+              }
+            ]
+          },
+          "reversals": {
+            "description": "Counter-entries reversing this bill (detail only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceRefDto"
+            }
           },
           "createdAt": {
             "format": "date-time",
@@ -40552,6 +40638,25 @@
           }
         },
         "required": [
+          "reason"
+        ]
+      },
+      "CounterEntryPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceDate": {
+            "type": "string",
+            "description": "Booking date in an open fiscal period (YYYY-MM-DD).",
+            "example": "2026-12-01"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the counter-entry is created.",
+            "example": "Zahlendreher im gesperrten Monat"
+          }
+        },
+        "required": [
+          "invoiceDate",
           "reason"
         ]
       },

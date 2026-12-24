@@ -806,6 +806,8 @@
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Offen",
+      "statusReversed": "Korrigiert",
+      "statusCounterEntry": "Gegenbuchung",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
       "vendorFilterAll": "Alle Lieferanten",
@@ -918,6 +920,7 @@
         "createFailedHint": "Bitte Eingaben prüfen und erneut versuchen.",
         "billPosted": "Eingangsrechnung erfolgreich gebucht",
         "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
+        "periodLockedHint": "Rechnungsdatum im offenen Monat wählen.",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "itemAdded": "Position zur Rechnung hinzugefügt",
@@ -1015,6 +1018,7 @@
       "confirm": "Stornieren",
       "done": "Rechnung storniert",
       "failed": "Rechnung konnte nicht storniert werden",
+      "periodLockedHint": "Stattdessen Gegenbuchung im offenen Monat erstellen.",
       "copyAsDraft": "Als Entwurf kopieren",
       "copied": "Entwurf angelegt",
       "copyFailed": "Entwurf konnte nicht angelegt werden",
@@ -1022,6 +1026,14 @@
       "cancelledBy": "Storniert am {{date}} von {{user}}",
       "paidHintLabel": "Hinweis zum Stornieren",
       "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
+    },
+    "counterEntry": {
+      "dateLabel": "Belegdatum im offenen Monat",
+      "confirm": "Gegenbuchung erstellen",
+      "done": "Gegenbuchung im offenen Monat gebucht",
+      "failed": "Gegenbuchung konnte nicht erstellt werden",
+      "reversesNotice": "Gegenbuchung zu Rechnung {{number}}",
+      "reversedByNotice": "Korrigiert durch Gegenbuchung {{number}}"
     },
     "document": {
       "title": "Originalbeleg",
