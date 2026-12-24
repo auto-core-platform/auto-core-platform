@@ -39,6 +39,7 @@ import {
   SettingsTabLoadingState,
 } from '@/components/settings/settings-tab-shared'
 import { LegalEntityAccountingProfileForm } from '@/components/settings/LegalEntitiesSettingsTab'
+import { RoundingFieldLink } from '@/components/settings/rounding-account-fields'
 import { DataTable } from '@/components/data-table/DataTable'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
@@ -786,6 +787,7 @@ export function AccountingExportSettingsPanel({
                       {blocker.documentNumber ? (
                         <p className="mt-1 font-mono text-xs">{blocker.documentNumber}</p>
                       ) : null}
+                      <RoundingFieldLink code={blocker.code} hidden={hideProfile} />
                       {settingsTab ? (
                         <Button
                           type="button"
