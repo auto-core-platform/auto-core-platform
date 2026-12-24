@@ -18,7 +18,7 @@ type WidgetBodyProps = {
 }
 
 /** Only status fields are left out when shared: other values (customer type, due month) carry information in every row. */
-const STATUS_ENUM_FORMATS = new Set(['status', 'pickerlStatus'])
+const STATUS_ENUM_FORMATS = new Set(['status', 'pickerlStatus', 'estimateStatus'])
 
 /** Preview fields of a list; a status field every row shares is left out, as it would repeat in each line. */
 function visiblePreviewFields(rows: unknown[], source: DashboardWidgetTableSource): string[] {

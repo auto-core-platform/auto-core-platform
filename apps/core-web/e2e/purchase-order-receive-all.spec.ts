@@ -130,7 +130,7 @@ for (const { width, height } of VIEWPORTS) {
       await expectNoPageScroll(page);
       await testInfo.attach(`po-receive-all-filled-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
       await confirm.click();
-      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible();
       expect(bodies[0].items).toEqual([
         { itemId: "i1", quantity: 6 },
         { itemId: "i2", quantity: 1.3 },
@@ -193,7 +193,7 @@ test.describe("AUT-3289: one booking per dialog (de-375)", () => {
     await testInfo.attach("po-receive-offline-queued-de-375", { body: await page.screenshot(), contentType: "image/png" });
 
     await context.setOffline(false);
-    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received, { exact: true })).toBeVisible();
     expect(keys).toHaveLength(2);
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
     expect(keys[1]).toBe(keys[0]);

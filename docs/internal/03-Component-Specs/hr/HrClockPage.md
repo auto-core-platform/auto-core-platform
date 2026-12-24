@@ -93,6 +93,8 @@ Icons: `lucide-react` only (`LogIn`, `Pause`, `Stethoscope`, `LogOut`).
 - Timeline: today's events, newest last, time in tenant timezone.
 - OWNER/ADMIN: employee filter + `GET /api/hr/attendance` table for the selected day (DataTable). SALES/self: own timeline only.
 
+- Correction requests (AUT-3022, spec ruling 24): `MyAttendanceRequests` ("Korrektur beantragen" and own states) below the own timeline, also in the phone punch sheet and the mechanic queue head; `PendingAttendanceRequests` (review list with "Übernehmen" / "Ablehnen") above the manager view.
+
 Empty state if `/api/hr/me` is 403: Card "No employee record linked" + link to HR Employees / Settings Team.
 
 ## HrLeavePage

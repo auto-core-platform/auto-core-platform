@@ -1,5 +1,8 @@
 import { AgentSupervisionDashboardWidget } from '@/components/dashboard/AgentSupervisionDashboardWidget'
+import { ReceivablesDashboardCard } from '@/components/dashboard/ReceivablesDashboardCard'
+import { RevenueDashboardCard } from '@/components/dashboard/RevenueDashboardCard'
 import { useFixedDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
+import { WorkshopSitesDashboardCard } from '@/components/dashboard/WorkshopSitesDashboardCard'
 import { LeaveRequestsDashboardWidget } from '@/components/hr/LeaveRequestsDashboardWidget'
 import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
 import { AgedStockDashboardWidget } from '@/components/vehicles/AgedStockDashboardWidget'
@@ -12,6 +15,9 @@ export function DashboardKpiRow() {
   const { shown } = useFixedDashboardCards()
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
+      <RevenueDashboardCard />
+      <ReceivablesDashboardCard />
+      <WorkshopSitesDashboardCard />
       {shown.has('pickerl') && <PickerlDueDashboardWidget />}
       {shown.has('gewaehrleistung') && <GewaehrleistungDueDashboardWidget />}
       {shown.has('agedStock') && <AgedStockDashboardWidget />}

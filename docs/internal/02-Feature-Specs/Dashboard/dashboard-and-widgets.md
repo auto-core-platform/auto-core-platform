@@ -65,6 +65,17 @@ The Dashboard does **not** have dedicated backend API endpoints. It consumes the
 | Vendors | `GET /vendors` | `name`, `email`, `account_number` |
 | Vehicles | `GET /vehicles` | `make`, `model`, `plate`, `year` |
 
+### Parts clerk template (AUT-2861)
+
+`GET /dashboard-widgets` returns `employeeRole` of the member's own active employee record in the active tenant. A new `PARTS_CLERK` gets these count widgets instead of the general role templates (each only with its read permission); an existing or adjusted dashboard is not changed. "Reset to default" puts the same function templates back. "Reifen vorbereiten" stays the separate tyre card.
+
+| Widget | Endpoint | Target list |
+|--------|----------|-------------|
+| Fehlteile | `GET /parts-requisitions/shortages` | `/purchase-orders/shortages` |
+| Bestellungen überfällig | `GET /purchase-orders?status=OVERDUE` | `/purchase-orders?filter_status=OVERDUE` |
+| Heute zu kommissionieren | `GET /workshop/pick-list?when=today` | `/workshop/pick-list?when=today` |
+| Umlagerungen offen | `GET /stock-transfers` (list filter for the active site) | `/stock-transfers?filter_todo=1` |
+
 ### WebSocket Events
 
 The Dashboard subscribes to the `entity_updated` WebSocket event on the `/dashboard-realtime` namespace (ADR-0001):

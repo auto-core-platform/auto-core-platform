@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../../../locales/en/common.json' with { type: 'json' }
-import { templateKeyOfWidget } from './default-widget-templates'
+import { widgetTemplateKey } from './default-widget-templates'
 import type {
   DashboardWidget,
   DashboardWidgetDisplayType,
@@ -173,11 +173,13 @@ export function builtInWidgetTitle(
 
 export function resolveDashboardWidgetDisplayName(
   widget: DashboardWidget,
-  source: DashboardWidgetTableSource,
+  /** Undefined for the finance cards, which have no widget source: they are always role defaults. */
+  source: DashboardWidgetTableSource | undefined,
   t: TFunction<'common'>,
 ): string {
-  const templateKey = templateKeyOfWidget(widget)
+  const templateKey = widgetTemplateKey(widget)
   if (templateKey) return t(`dashboard.templates.${templateKey}`, { ns: 'workshop' })
+  if (!source) return widget.name
   const variant = detectBuiltInVariant(widget, source)
   if (!variant) {
     return widget.name

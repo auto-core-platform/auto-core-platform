@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { IsBoolean, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
 import {
   MAX_LINE_ITEM_QUANTITY,
   MaxLineItemQuantity,
@@ -21,4 +21,11 @@ export class ReturnStagedPartLineDto {
   @Min(0.001)
   @MaxLineItemQuantity()
   quantity?: number;
+
+  @ApiProperty({
+    description:
+      'true: the part is still needed, the line keeps its quantity and is open again. false: the line quantity is lowered by the returned amount.',
+  })
+  @IsBoolean()
+  stillNeeded!: boolean;
 }

@@ -21,16 +21,19 @@ import type { Customer } from '@/api/types'
 import { useSaleVehicle } from './sale-vehicle'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { createVehicleSaleActions, isVehicleSaleUnsupportedRole } from '@/features/actions/vehicle-stock-actions'
+import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { SellerSelect } from './SellerSelect'
-import { VehicleSaleReservedHint, VehicleSaleUnsupportedNotice } from './reserved-customer'
+import { VehicleSaleReservedHint } from './reserved-customer'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave, type VehicleSaleDraft } from './useVehicleSaleAutosave'
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
+import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
 import { buildVehicleSaleConfirmSummary, confirmedVehicleSale } from './vehicle-sale-confirm'
+import { saleTax } from './sale-tax'
+import { VehicleSaleTaxControls } from './VehicleSaleTaxControls'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
@@ -88,11 +91,15 @@ function useVehicleSaleRegistryActions({
   confirmSummary,
   purchasePriceMissing,
   buyerBlocked,
+  taxBlocked,
+  vehicleOnLoan,
   onDownload,
   onFinalize,
 }: {
   purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
+  taxBlocked: boolean
+  vehicleOnLoan: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
@@ -125,8 +132,10 @@ function useVehicleSaleRegistryActions({
       confirmSummary,
       purchasePriceMissing,
       buyerBlocked,
+      taxBlocked,
+      vehicleOnLoan,
     }),
-    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -211,10 +220,11 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     routeSaleId: id,
     existing,
     facts: form.facts,
-    enabled: !locked && !isVehicleSaleUnsupportedRole(vehicle) && form.hasRequiredFacts && form.garantie.valid,
+    enabled: !locked && form.hasRequiredFacts && form.garantie.valid,
     onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
+  const loan = selectSaleLoan(vehicle)
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
   const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
@@ -228,6 +238,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     price: form.priceNumber,
     tradeInAllowance: currentTradeIn?.purchase_price,
   })
+  const { taxScheme, taxBlock } = saleTax(existing, vehicle, currentTradeIn, tradeInPurchase)
   const confirmSummary = useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -240,8 +251,10 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
         tradeIn: currentTradeIn,
         deposit,
         openNotices,
+        taxScheme,
+        loanerReservations: selectSaleLoan(vehicle).reservations,
       }),
-    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
+    [t, taxScheme, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
   )
 
   useVehicleSaleRegistryActions({
@@ -258,6 +271,8 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     confirmSummary,
     purchasePriceMissing: existing?.purchase_price_missing,
     buyerBlocked: form.buyerBlock.blocked,
+    taxBlocked: taxBlock !== null,
+    vehicleOnLoan: loan.onLoan !== null,
     onDownload,
     onFinalize,
   })
@@ -279,16 +294,21 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
-          purchasePriceMissing={existing?.purchase_price_missing}
-          buyerBlocked={form.buyerBlock.blocked}
+          blockers={{
+            purchasePriceMissing: existing?.purchase_price_missing,
+            buyerBlocked: form.buyerBlock.blocked,
+            taxBlock,
+            vehicleOnLoan: loan.onLoan !== null,
+          }}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
       </div>
 
       <SaleChangedNotice show={saleChanged} />
-      <VehicleSaleUnsupportedNotice vehicle={vehicle} />
+      <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
+      <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">
@@ -331,7 +351,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
               onValueChange={form.setSalePrice}
             />
           </label>
-          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
+          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} hideMargin={taxScheme === 'standard'} />
           <VehicleSaleDepositNotice deposit={deposit} />
           <VehicleSaleWarrantySection
             form={form}

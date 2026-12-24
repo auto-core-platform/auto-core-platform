@@ -43,6 +43,7 @@ function account(gaps: Array<{ from: string; to: string }>) {
         last_import: LAST_IMPORT,
         booked_until: '2026-12-05',
         gaps,
+        balance_issues: [],
       },
     ],
   }
@@ -103,6 +104,59 @@ describe('BankImportStatus (AUT-1326)', () => {
     await waitFor(() => expect(within(dialog).getAllByTestId('bank-import-history-item')).toHaveLength(2))
   })
 
+  it('shows both balances per statement, the difference and a missing statement (AUT-2926)', async () => {
+    const withBalances = {
+      ...LAST_IMPORT,
+      opening_balance: '1000.00',
+      closing_balance: '5000.00',
+      balance_difference: '3900.00',
+      balance_break: '200.00',
+    }
+    mockFetchWithAuth.mockImplementation(async (url: string) => {
+      if (url === '/api/bank-reconciliation/imports/accounts') {
+        const data = account([]).data[0]
+        const period = { import_id: 'imp-2', booking_from: '2026-12-01', booking_to: '2026-12-05' }
+        return json({
+          data: [
+            {
+              ...data,
+              balance_issues: [
+                { ...period, kind: 'DIFFERENCE', amount: '3900.00' },
+                { ...period, kind: 'MISSING_STATEMENT', amount: '200.00' },
+              ],
+            },
+          ],
+        })
+      }
+      return json({ data: [withBalances], meta: { nextCursor: null, hasNextPage: false, limit: 20 } })
+    })
+    renderStatus()
+    const issues = await screen.findByTestId('bank-import-balance-issue')
+    expect(issues).toHaveTextContent(/Auszug ab 01\.12\.2026: Differenz\s€\s?3\.900,00/)
+    expect(issues).toHaveTextContent(/Auszug fehlt vor 01\.12\.2026/)
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.imports.history }))
+    const item = await within(await screen.findByRole('dialog')).findByTestId('bank-import-history-item')
+    expect(item).toHaveTextContent(/Anfangssaldo\s€?\s?1\.000,00/)
+    expect(item).toHaveTextContent(/Endsaldo\s€?\s?5\.000,00/)
+    expect(item).toHaveTextContent(/Differenz im Auszug/)
+    expect(item).toHaveTextContent(/Auszug fehlt \(Differenz/)
+  })
+
+  it('looks as before for a statement without balances (AUT-2926)', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string) =>
+      url === '/api/bank-reconciliation/imports/accounts'
+        ? json(account([]))
+        : json({ data: [LAST_IMPORT], meta: { nextCursor: null, hasNextPage: false, limit: 20 } }),
+    )
+    renderStatus()
+    await screen.findByTestId('bank-import-account')
+    expect(screen.queryByTestId('bank-import-balance-issue')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.imports.history }))
+    const item = await within(await screen.findByRole('dialog')).findByTestId('bank-import-history-item')
+    expect(item).not.toHaveTextContent(/saldo|Differenz|fehlt/)
+  })
+
   it('collapsed: one line with the oldest booking day and a gap marker, rows open on click', async () => {
     const { data } = account([{ from: '2026-11-05', to: '2026-11-30' }])
     mockFetchWithAuth.mockResolvedValue(
@@ -117,6 +171,16 @@ describe('BankImportStatus (AUT-1326)', () => {
 
     fireEvent.click(summary)
     expect(screen.getAllByTestId('bank-import-account')[0]).toBeVisible()
+  })
+
+  it('collapsed: the line marks a balance issue while the rows are closed (AUT-2926)', async () => {
+    const data = account([]).data[0]
+    const issue = { import_id: 'imp-2', kind: 'DIFFERENCE', booking_from: '2026-12-01', booking_to: '2026-12-05', amount: '3900.00' }
+    mockFetchWithAuth.mockResolvedValue(json({ data: [{ ...data, balance_issues: [issue] }] }))
+    renderStatus(true)
+    const summary = await screen.findByTestId('bank-import-summary')
+    expect(summary).toHaveTextContent(deFinance.bankReconciliation.imports.balanceShort)
+    expect(screen.getByTestId('bank-import-balance-issue')).not.toBeVisible()
   })
 
   it('collapsed: without booking days and gaps the line says so', async () => {

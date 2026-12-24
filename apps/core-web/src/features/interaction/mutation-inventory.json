@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "legacy-open-items.close",
+      "owningHook": "useCloseLegacyOpenItems",
+      "sourceFile": "api/useLegacyOpenItems.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Closing a legal entity's legacy stock cannot be undone and the server refuses it when the stock changed, so the views must not empty before the server confirms."
+    },
+    {
       "operationId": "hr.employee.productivity.set",
       "owningHook": "useSetEmployeeProductivity",
       "sourceFile": "api/employees.ts",
@@ -119,6 +126,20 @@
       "sourceFile": "api/stock-transfers.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Approval is version-checked and commits stock at the source. Availability and the resulting status are decided by the server."
+    },
+    {
+      "operationId": "attendance-request.create",
+      "owningHook": "useCreateAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides whether the entry is the own one and whether a request for it is already open, so the request is shown only after it is accepted."
+    },
+    {
+      "operationId": "attendance-request.decide",
+      "owningHook": "useDecideAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving books working time after a sequence check on the server, which may refuse it. Nothing is shown as booked before that."
     },
     {
       "operationId": "stock-transfer.reject",
@@ -370,6 +391,12 @@
       "serverConfirmedReason": "Consent events are an append-only legal record with server-assigned sequence and revision; the effective status is computed by the server."
     },
     {
+      "operationId": "customer.advertising-block.write",
+      "owningHook": "useBlockMutation",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Setting and removing an advertising block are permission-checked and audited; the server verifies the consent proof and computes origin and date."
+    },
+    {
       "operationId": "customer.consent.record-grants",
       "owningHook": "useRecordConsentGrants",
       "classification": "server-confirmed",
@@ -498,6 +525,12 @@
       "serverConfirmedReason": "Receiving books the vehicle into stock and writes the vehicle ledger; a financial and stock effect the client cannot predict."
     },
     {
+      "operationId": "vehicle-stock.purchase.tax-basis",
+      "owningHook": "useConfirmVehiclePurchaseTax",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tax case decides how the car is invoiced and cannot change once stored; the server validates and audits it."
+    },
+    {
       "operationId": "vehicle-stock.purchase.delete",
       "owningHook": "useDeleteVehiclePurchase",
       "classification": "server-confirmed",
@@ -514,6 +547,12 @@
       "owningHook": "useUpdateVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
+    },
+    {
+      "operationId": "vehicle-stock.sale.margin-waiver",
+      "owningHook": "useSetVehicleSaleMarginWaiver",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Waiving the margin scheme changes the VAT of the sale; the server recalculates every figure and audits it."
     },
     {
       "operationId": "vehicle-stock.sale.finalize",
@@ -757,6 +796,13 @@
       "serverConfirmedReason": "Cancelling a posted bill releases order quantities. The server confirms the status and rejects bills with payments."
     },
     {
+      "operationId": "purchase-invoice.counterEntry",
+      "owningHook": "useCreatePurchaseInvoiceCounterEntry",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The counter-entry is a new posted bill that releases order quantities. The server checks the fiscal lock and confirms the new bill."
+    },
+    {
       "operationId": "purchase-invoice.copyAsDraft",
       "owningHook": "useCopyPurchaseInvoiceAsDraft",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -870,7 +916,14 @@
       "owningHook": "useAdvanceLockDate",
       "sourceFile": "api/useFinance.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Moving the lock date is irreversible; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+      "serverConfirmedReason": "Moving the lock date forward seals bookings; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+    },
+    {
+      "operationId": "finance.period-unlock",
+      "owningHook": "useUnlockFiscalPeriod",
+      "sourceFile": "api/useFiscalPeriodUnlock.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening a locked fiscal period is checked on the server for role and date order and writes the audit entry; the client shows the new date only after that."
     },
     {
       "operationId": "finance.revenue-group.update",
@@ -1060,6 +1113,13 @@
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
+    },
+    {
+      "operationId": "bankReconciliation.fileLegacy",
+      "owningHook": "useFileBankLegacyItem",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Filing a credit under a legacy open item checks the version lock and on the server that the reference still names an open item; it returns the version needed for undo."
     },
     {
       "operationId": "bankReconciliation.ignore",
@@ -1452,6 +1512,13 @@
       "sourceFile": "api/workshop-extra-work.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Settling declined extra work removes order lines and reservations, moves issued lines to another cost bearer or records the customer's consent; completion and invoicing unlock only after the server confirms."
+    },
+    {
+      "operationId": "settings.agentPolicyRule.set",
+      "owningHook": "useSetAgentPolicyRule",
+      "sourceFile": "api/agent-policy.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A rule decides what the assistant may do; the server checks the permission and the platform floor and writes an audited version, so the new choice shows only after it answers."
     },
     {
       "operationId": "workshop.warranty-claim.delete",

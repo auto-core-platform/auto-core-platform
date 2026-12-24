@@ -864,7 +864,8 @@
       "free_one": "{{hours}} h frei · {{count}} Auftrag",
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
       "unassign": "Zuweisung entfernen",
-      "informCustomer": "Kunde informieren"
+      "informCustomer": "Kunde informieren",
+      "move": "Termin verschieben"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
@@ -1108,7 +1109,9 @@
         "plate": "Kennzeichen",
         "scheduled": "Termin",
         "mechanic": "Mechaniker",
-        "total": "Summe (netto)"
+        "total": "Summe (netto)",
+        "pickup": "Abholung",
+        "reason": "Grund"
       },
       "overdue": "Überfällig",
       "quickFilters": {
@@ -1122,6 +1125,21 @@
       },
       "noAppointment": "Ohne Termin",
       "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
+      "blocker": {
+        "overApproval": "Mehrkosten mit dem Kunden klären",
+        "waitingParts": "Wartet auf Teile",
+        "waitingCustomer": "Wartet auf Kunde",
+        "pickupOverdue": "Abholung überfällig",
+        "noMechanic": "Kein Mechaniker"
+      },
+      "since": {
+        "minutes_one": "seit {{count}} min",
+        "minutes_other": "seit {{count}} min",
+        "hours_one": "seit {{count}} h",
+        "hours_other": "seit {{count}} h",
+        "days_one": "seit {{count}} T.",
+        "days_other": "seit {{count}} T."
+      },
       "emptyOpenElsewhere_one": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
@@ -1283,7 +1301,8 @@
       "edit": "Ändern",
       "save": "Speichern",
       "clear": "Entfernen",
-      "saveFailed": "Abholzeit konnte nicht gespeichert werden"
+      "saveFailed": "Abholzeit konnte nicht gespeichert werden",
+      "changed": "Inzwischen geändert: {{value}}"
     },
     "callbackPhone": "Rückruf unter",
     "approvalLimit": "Freigabegrenze ohne Rückruf",
@@ -1371,7 +1390,9 @@
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
       "notes": "Interne Notizen",
-      "reportedIssue": "Gemeldetes Problem"
+      "reportedIssue": "Gemeldetes Problem",
+      "priority": "Priorität",
+      "pickupPromisedAt": "Abholung zugesagt"
     },
     "undoNotes": {
       "action": "Rückgängig"
@@ -1409,7 +1430,19 @@
       "costBearerUpdateFailed": "Kostenträger konnte nicht geändert werden",
       "invoicesCreated": "{{count}} Rechnungen erstellt"
     },
-    "contextLabel": "Auftragsumfeld"
+    "contextLabel": "Auftragsumfeld",
+    "conflict": {
+      "title": "{{field}}: inzwischen geändert",
+      "theirs": "Neuer Stand",
+      "mine": "Ihre Fassung",
+      "empty": "Leer",
+      "keepTheirs": "Meine verwerfen",
+      "saveMine": "Meine speichern",
+      "saveBoth": "Beide übernehmen",
+      "unsaved": "{{record}}: {{field}} nicht gespeichert",
+      "open": "Öffnen",
+      "saved": "Gespeichert"
+    }
   },
   "estimateSend": {
     "title": "Version {{version}} übergeben?",
@@ -1886,6 +1919,7 @@
     "colQty": "Menge",
     "colUnitPrice": "Einzelpreis",
     "colDiscount": "Rabatt",
+    "rounding": "Rundung",
     "colNet": "Netto",
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
@@ -2317,7 +2351,7 @@
     },
     "cost": {
       "title": "Kosten",
-      "dailyRate": "Tagessatz",
+      "dailyRate": "Tagessatz inkl. USt",
       "noRate": "Kein Tagessatz",
       "days": "Tage (tatsächlich / geplant)",
       "daysValue": "{{actual}} / {{planned}}",
@@ -2325,9 +2359,9 @@
       "lateValue": "{{count}} Tag(e)",
       "fuel": "Tank (Ausgabe → Rückgabe)",
       "fuelValue": "{{out}} % → {{in}} %",
-      "proposal": "Vorschlag",
+      "proposal": "Vorschlag inkl. USt",
       "bearer": "Kostenträger",
-      "amount": "Betrag (€)",
+      "amount": "Betrag (€) inkl. USt",
       "reason": "Grund",
       "noOrder": "Kein Auftrag verknüpft: Kosten werden nicht gebucht.",
       "orderInvoiced": "Auftrag bereits abgerechnet: Kosten werden nicht gebucht.",
@@ -2337,6 +2371,12 @@
         "WARRANTY": "Hersteller"
       },
       "previewFailed": "Kosten konnten nicht berechnet werden."
+    },
+    "discard": {
+      "title": "Eingaben verwerfen?",
+      "body": "Nicht gespeicherte Eingaben gehen verloren.",
+      "keep": "Weiter bearbeiten",
+      "confirm": "Verwerfen"
     },
     "damage": {
       "knownTitle": "Bekannte Schäden",
@@ -2353,10 +2393,13 @@
       "noteRequired": "Beschreibung eingeben",
       "photoAdd": "Foto aufnehmen",
       "photoReplace": "Foto ersetzen",
+      "photoPending": "Foto wird verarbeitet …",
       "photoInput": "Foto",
       "photoAlt": "Schadensfoto",
       "photoFailed": "Foto konnte nicht verarbeitet werden",
       "add": "Schaden hinzufügen",
+      "clear": "Eingabe verwerfen",
+      "full": "Höchstens 4 neue Schäden",
       "remove": "Schaden entfernen",
       "followUpTitle": "Neue Schäden erfasst: {{count}}",
       "followUpWorkshop": "Wagen in Werkstatt",
@@ -2379,6 +2422,33 @@
       "photoShow": "Foto anzeigen",
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
+    },
+    "finder": {
+      "from": "Frei von",
+      "to": "bis",
+      "quickRange": "Schnellwahl",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "twoDays": "2 Tage",
+      "reset": "Zurücksetzen",
+      "stateFilter": "Statusfilter",
+      "state": {
+        "free": "Frei",
+        "loaned": "Beim Kunden",
+        "overdue": "Überfällig",
+        "workshop": "In Werkstatt"
+      },
+      "view": "Ansicht",
+      "list": "Liste",
+      "week": "Woche",
+      "inPeriod": "Im Zeitraum",
+      "book": "Buchen",
+      "bookAria": "{{name}} buchen",
+      "emptyFilter": "Keine Fahrzeuge für diesen Filter.",
+      "weekAria": "Wochenansicht",
+      "gapAria": "{{name}} am {{day}} buchen",
+      "barAria": "{{customer}}, {{from}} bis {{to}}",
+      "bookingsFailed": "Buchungen konnten nicht geladen werden."
     },
     "returnJump_one": "{{km}} km in {{count}} Tag, stimmt das?",
     "returnJump_other": "{{km}} km in {{count}} Tagen, stimmt das?",
@@ -2749,6 +2819,7 @@
       "net": "Netto",
       "vat": "MwSt.",
       "vatRate": "MwSt. {{rate}} %",
+      "rounding": "Rundung",
       "gross": "Gesamt"
     }
   },
@@ -2801,7 +2872,7 @@
     "lastName": "Nachname",
     "email": "E-Mail",
     "phone": "Telefon",
-    "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann Auftrag am Standort anlegen.",
+    "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann unten den Auftrag anlegen.",
     "orderIntakeSection": "Auftragsannahme",
     "odometerPlaceholder": "Kilometerstand (km)",
     "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
@@ -2886,10 +2957,7 @@
     "uploadReview": "Hochladen und prüfen",
     "toastFrontRequired": "Vorderseite des Zulassungsscheins hochladen.",
     "toastConfirmed": "Kunde und Fahrzeug bestätigt",
-    "toastOdometerRequired": "Gültigen Kilometerstand eingeben, bevor der Auftrag erstellt wird.",
-    "toastFuelRequired": "Tankfüllung (0–100 %) eingeben, bevor der Auftrag erstellt wird.",
     "toastOrderCreated": "Werkstattauftrag erstellt",
-    "toastCheckInReady": "Werkstattauftrag angelegt — Fahrzeugannahme starten",
     "extractionFailed": "Das Dokument konnte nicht gelesen werden. Bitte löschen Sie es und laden Sie es erneut hoch.",
     "unknown": "unbekannt",
     "uploadFailed": "Hochladen fehlgeschlagen",
@@ -2916,7 +2984,6 @@
     "lowConfidence": " (niedrige Konfidenz)",
     "confirmIdentity": "Kunde und Fahrzeug bestätigen",
     "createOrder": "Werkstattauftrag anlegen",
-    "startCheckIn": "Fahrzeugannahme starten",
     "continueCheckIn": "Fahrzeugannahme fortsetzen",
     "abort": "Abbrechen",
     "delete": "Löschen"
@@ -2988,7 +3055,7 @@
     "address": "Anschrift",
     "phone": "Telefon",
     "termsSection": "Konditionen",
-    "dailyRate": "Tagessatz",
+    "dailyRate": "Tagessatz inkl. USt",
     "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
     "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
     "signatureDatePlace": "Datum, Ort",
@@ -3041,7 +3108,7 @@
         "title": "Abweichung zwischen lokalem Entwurf und Server",
         "description": "Die Annahme wurde auf dem Server geändert, während Sie offline oder mit einem lokalen Entwurf gearbeitet haben. Wählen Sie, welche Version gelten soll.",
         "completedTitle": "Annahme bereits abgeschlossen",
-        "completedDescription": "Diese Annahme wurde auf dem Server bereits abgeschlossen. Der lokale Entwurf kann nicht mehr hochgeladen werden.",
+        "completedDescription": "Diese Annahme wurde auf dem Server bereits abgeschlossen. Der lokale Entwurf und Fotos in der Warteschlange können nicht mehr hochgeladen werden und werden verworfen.",
         "keepServer": "Serverversion behalten",
         "reapplyLocal": "Lokalen Entwurf erneut anwenden",
         "discardLocal": "Lokalen Entwurf verwerfen"
@@ -3057,7 +3124,9 @@
       "tyreSeason": "Bereifung",
       "damageZone": "Fahrzeugbereich",
       "damageType": "Schadenart",
-      "damageNote": "Notiz zum Schaden"
+      "damageNote": "Notiz zum Schaden",
+      "exteriorNotes": "Außen",
+      "interiorNotes": "Innen"
     },
     "tyreSeason": {
       "SUMMER": "Sommer",
@@ -3139,10 +3208,29 @@
       "addMarkerBlocked": "Foto wird noch verarbeitet.",
       "galleryAria": "Aufnahmen dieser Annahme",
       "selectPhoto": "Foto {{id}} auswählen",
-      "pending": "Wird verarbeitet…"
+      "pending": "Wird verarbeitet…",
+      "unassigned": "Noch keinem Schaden zugeordnet"
+    },
+    "protocol": {
+      "title": "Annahmeprotokoll",
+      "print": "Protokoll drucken",
+      "email": "Per E-Mail senden",
+      "printPalette": "Annahmeprotokoll drucken",
+      "emailPalette": "Annahmeprotokoll per E-Mail senden",
+      "confirmTitle": "Protokoll senden?",
+      "confirmBody": "An {{email}}",
+      "confirm": "Senden",
+      "cancel": "Abbrechen",
+      "sent": "Protokoll gesendet an {{email}}",
+      "failed": "Protokoll konnte nicht geladen werden.",
+      "noCustomer": "Am Auftrag fehlt der Kunde.",
+      "noEmail": "Beim Kunden fehlt die E-Mail-Adresse.",
+      "unconfirmed": "E-Mail beim Kunden noch nicht bestätigt."
     },
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
+      "changed": "Jemand anderes hat die Annahme inzwischen geändert. Die Änderungen wurden übernommen. Bitte prüfen Sie die Angaben und lassen Sie erneut unterschreiben.",
+      "changedUnknown": "Die Annahme hat inzwischen einen neueren Stand. Bitte prüfen Sie die Angaben und lassen Sie erneut unterschreiben.",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {
@@ -3154,7 +3242,12 @@
       },
       "pending": "Wird abgeschlossen…",
       "success": "Annahme abgeschlossen",
-      "paletteAction": "Annahme abschließen"
+      "paletteAction": "Annahme abschließen",
+      "photosWaiting_one": "{{count}} Foto noch nicht hochgeladen",
+      "photosWaiting_other": "{{count}} Fotos noch nicht hochgeladen",
+      "photosUnavailable": "Fotos noch nicht geladen",
+      "uploadsRefused401": "Foto-Upload gestoppt: Ihre Anmeldung ist abgelaufen. Bitte laden Sie die Seite neu und melden Sie sich wieder an. Bitte nicht abmelden, sonst werden die wartenden Fotos gelöscht.",
+      "uploadsRefused403": "Foto-Upload gestoppt: Ihnen fehlt die Berechtigung. Bitte wenden Sie sich an eine Person mit Administrationsrechten und versuchen Sie es danach erneut."
     },
     "review": {
       "errors": {
@@ -3163,7 +3256,6 @@
         "signature": "Bitte unterschreiben."
       },
       "markerPhotosAria": "Fotos zu dieser Schadensmarkierung",
-      "markerPhotoAlt": "Schadensfoto",
       "markerPhotoAttached": "Foto vorhanden",
       "none": "Keine",
       "signatureSectionAria": "Kundenunterschrift",
@@ -3177,7 +3269,14 @@
       "signatureClear": "Unterschrift löschen",
       "signatureCanvasAria": "Unterschriftsfeld",
       "signatureImageAlt": "Erfasste Unterschrift",
-      "completedAt": "Abgeschlossen am {{date}}"
+      "completedAt": "Abgeschlossen am {{date}}",
+      "noDamage": "Keine Schäden aufgenommen",
+      "photoAlt": "Foto",
+      "photosAria": "Fotos ohne Schaden",
+      "photoState": {
+        "waiting": "Noch nicht hochgeladen",
+        "missing": "Fehlt im Protokoll"
+      }
     },
     "errors": {
       "generic": "Die Annahme konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
@@ -3705,7 +3804,7 @@
     "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
     "pickSourceEmpty": "Keine Quelle verfügbar.",
     "templates": {
-      "workshopToday": "Heute in der Werkstatt",
+      "workshopToday": "Heute fällig",
       "workshopReady": "Fertig zur Abholung",
       "workshopPickupToday": "Abholung heute zugesagt",
       "workshopEstimatePending": "KVA wartet auf Antwort",
@@ -3714,8 +3813,15 @@
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",
       "invoicesOpen": "Offene Rechnungen",
+      "purchaseBillsDue": "Diese Woche zu zahlen",
+      "bankOpenLines": "Offene Bankzeilen",
+      "dunningDue": "Mahnungen fällig",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
-      "gewaehrleistungDue": "Gewährleistung endet bald"
+      "gewaehrleistungDue": "Gewährleistung endet bald",
+      "partsShortages": "Fehlteile",
+      "purchaseOrdersOverdue": "Bestellungen überfällig",
+      "pickingToday": "Heute zu kommissionieren",
+      "stockTransfersOpen": "Umlagerungen offen"
     },
     "cardsButton": "Karten",
     "toggleCards": "Karten ein- und ausblenden",
@@ -3790,6 +3896,13 @@
       "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
       "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
       "removeDescriptionGeneric": "Bereitgelegte Teile ({{qty}} Stk.) ins Lager zurückbuchen und Position entfernen?",
+      "demandLabel": "Teil noch benötigt?",
+      "stillNeeded": "Ja, noch benötigt",
+      "notNeeded": "Nein, nicht benötigt",
+      "lineKeeps": "Position bleibt bei {{qty}}, Teil wieder offen.",
+      "lineNewQuantity": "Neue Menge der Position: {{qty}}",
+      "lineRemoved": "Position wird entfernt.",
+      "demandRequired": "Bitte angeben, ob noch benötigt.",
       "quantityLabel": "Rückgabemenge",
       "locationLabel": "Lagerplatz",
       "locationPlaceholder": "Lagerplatz wählen …",
@@ -3979,6 +4092,32 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "moveAppointment": {
+    "title": "Termin verschieben",
+    "date": "Datum",
+    "durationMixed": "{{hours}} h {{minutes}} min",
+    "currentMechanic": "Aktueller Mechaniker",
+    "save": "Verschieben",
+    "saveAnyway": "Trotzdem verschieben",
+    "retry": "Erneut prüfen",
+    "warning": {
+      "outsideHours": "Außerhalb der Öffnungszeiten ({{hours}})",
+      "mechanicAway": "Mechaniker ist abwesend",
+      "mechanicBusy": "Mechaniker ist bei {{orderNumber}} eingeteilt"
+    },
+    "reason": {
+      "input": "Datum und Uhrzeit eingeben",
+      "unchanged": "Noch nichts geändert",
+      "past": "Beginn liegt in der Vergangenheit",
+      "loadFailed": "Zieltag konnte nicht geprüft werden",
+      "checking": "Zieltag wird geprüft …",
+      "closed": "Werkstatt an diesem Tag geschlossen",
+      "bayOccupied": "Arbeitsplatz belegt durch {{orderNumber}}",
+      "selectBay": "Arbeitsplatz wählen",
+      "bayHeld": "Arbeitsplatz durch Online-Anfrage reserviert"
+    },
+    "inactiveBay": "{{name}} (deaktiviert)"
   },
   "costBearers": {
     "customerPays": "Kunde zahlt",

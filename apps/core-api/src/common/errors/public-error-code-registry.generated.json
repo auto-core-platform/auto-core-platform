@@ -20,6 +20,18 @@
       "public": true,
       "params": []
     },
+    "ADVERTISING_BLOCK_CONSENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ADVERTISING_BLOCK_EVIDENCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ADVERTISING_BLOCK_NOT_ACTIVE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_POLICY_LOOSER_THAN_PLATFORM": {
       "public": true,
       "params": []
@@ -163,6 +175,22 @@
       "params": []
     },
     "ATTENDANCE_PARTNER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_PENDING": {
       "public": true,
       "params": []
     },
@@ -720,6 +748,26 @@
       "params": []
     },
     "CHECK_IN_ORDER_STATUS": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_PDF_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -1509,6 +1557,14 @@
         "lockDay"
       ]
     },
+    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,
       "params": []
@@ -1693,6 +1749,10 @@
       ]
     },
     "IMPORT_AMBIGUOUS_VENDOR": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_AMOUNT_OUT_OF_RANGE": {
       "public": true,
       "params": []
     },
@@ -2052,6 +2112,10 @@
       "params": []
     },
     "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
     },
@@ -2632,6 +2696,14 @@
       "params": []
     },
     "LEGACY_DOCUMENT_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "LEGACY_OPEN_ITEM_CLOSURE_OUTDATED": {
+      "public": true,
+      "params": []
+    },
+    "LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE": {
       "public": true,
       "params": []
     },
@@ -3391,6 +3463,10 @@
       "public": true,
       "params": []
     },
+    "PAYMENT_JOURNAL_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "PICKERL_57A_PREP": {
       "public": false,
       "params": []
@@ -3509,6 +3585,10 @@
       "public": true,
       "params": []
     },
+    "PRIVACY_OBJECTION_EVIDENCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PRIVACY_PAPER_ALREADY_RECORDED": {
       "public": true,
       "params": []
@@ -3613,7 +3693,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": {
       "public": true,
       "params": []
     },
@@ -3642,6 +3730,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_NOT_COPYABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_REVERSIBLE": {
       "public": true,
       "params": []
     },
@@ -5120,6 +5212,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_LISTING_MARGIN_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_LISTING_NOT_FOUND": {
       "public": true,
       "params": []
@@ -5284,6 +5380,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_SELLER_INVOICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -5302,6 +5402,18 @@
         "// JSON list of { id",
         "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
+    },
+    "VEHICLE_PURCHASE_TAX_ALREADY_SET": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_TAX_BASIS_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_TAX_BASIS_MISSING": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
       "public": true,
@@ -5336,9 +5448,20 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_SALE_ON_LOAN": {
+      "public": true,
+      "params": [
+        "customerName",
+        "returnDate"
+      ]
     },
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
@@ -5377,6 +5500,16 @@
     "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
+      "public": true,
+      "params": [
+        "purchaseId"
+      ]
     },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,
@@ -5770,6 +5903,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_FIELD_STALE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
       "public": true,
       "params": []
@@ -5967,6 +6104,18 @@
     "WORKSHOP_SLOT_MINUTES_INVALID": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
+    },
+    "WORKSHOP_STOCK_PREP_PART_COST_MISSING": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
     },
     "WORKSHOP_TASK_CHANGED": {
       "public": true,

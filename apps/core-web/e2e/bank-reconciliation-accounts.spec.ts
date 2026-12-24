@@ -105,6 +105,7 @@ async function mockApis(page: Page, ibans: string[]) {
             last_import: importOf(iban, `imp-${index}`),
             booked_until: "2026-11-30",
             gaps: [],
+            balance_issues: [],
           })),
         }),
       ),

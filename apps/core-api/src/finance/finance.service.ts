@@ -98,6 +98,8 @@ export type GetRevenueReportParams = {
   /** Site-scoped (default) or tenant-wide across all sites. */
   scope?: 'site' | 'tenant';
   enforce_report_role?: boolean;
+  /** Adds the per-document amounts behind the totals (AUT-4415). */
+  include_documents?: boolean;
 };
 
 /** A lock date must lie strictly before today (site time zone); it cannot be undone. */
@@ -478,7 +480,7 @@ export class FinanceService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  private async ensureTenantSettings(tenantId: string) {
+  async ensureTenantSettings(tenantId: string) {
     return this.prisma.financeSettings.upsert({
       where: { tenant_id: tenantId },
       update: {},
@@ -831,6 +833,7 @@ export class FinanceService {
       to: params.to,
       range,
       subtractCreditNotes,
+      includeDocuments: params.include_documents,
     });
     if (!params.compare_previous) {
       return core;
@@ -958,6 +961,7 @@ export class FinanceService {
     from: string;
     to: string;
     subtractCreditNotes: boolean;
+    includeDocuments?: boolean;
     range: {
       start: Date;
       end: Date;
@@ -992,6 +996,7 @@ export class FinanceService {
       invoices,
       creditNotes,
       groupNames: new Map(groups.map((group) => [group.id, group.name])),
+      includeDocuments: input.includeDocuments,
     });
   }
 

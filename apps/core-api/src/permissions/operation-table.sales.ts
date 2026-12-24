@@ -281,10 +281,29 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-2921: the controller's filter answers a refusal with FISCAL_PERIOD_UNLOCK_FORBIDDEN.
+  'FiscalPeriodUnlockController.preview': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FiscalPeriodUnlockController.unlock': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.getSettings': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
+  ),
+  // AUT-4415: revenue of the whole business; the site must be one of the user's sites.
+  'FinanceController.getRevenueStatement': op(
+    'finance.revenue_report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
   ),
   'FinanceController.updateSettings': op(
     'finance.settings.update',
@@ -324,6 +343,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningProposalController.dueSummary': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'DunningProposalController.proposal': op(
     'finance.dunning.run',
     ADMINS,
@@ -349,6 +374,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
+  'DashboardRevenueController.summary': op(
+    'report.revenue.read',
+    BACK_OFFICE,
+    'tenant',
+    ['site_membership'],
+  ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
@@ -368,6 +399,24 @@ export const SALES_OPERATIONS: OperationTable = {
     ['site_membership'],
   ),
   'ReceivablesController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.summary': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.exportCsv': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -410,7 +459,27 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'LegacyOpenItemController.closurePreview': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemController.close': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
   'LegacyOpenItemController.list': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerTotals': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOptions': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -575,6 +644,26 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerAdvertisingBlockController.get': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.set': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.remove': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.liftPrivacyObjection': op(
+    'customer.privacy_objection.lift',
+    ADMINS,
+    'tenant',
+  ),
   'CustomerPrivacyDeclarationController.create': op(
     'customer.privacy.signature.request',
     BACK_OFFICE,
@@ -674,6 +763,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileLegacy': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

@@ -44,7 +44,9 @@ const e2eAuthSession: AuthSession = {
   defaultLocale: 'de',
   formatLocale: 'de-AT',
   effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+  companyCountryIso: 'AT',
   bankReconciliationEnabled: false,
+  dunningEnabled: false,
   tyreQrScanEnabled: false,
   tyrePrepareListEnabled: false,
   tyreStorageReceiptEnabled: false,
@@ -81,6 +83,7 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     window.localStorage.getItem('e2e-public-api-write-enabled') === 'true'
   const bankReconciliationEnabled =
     window.localStorage.getItem('e2e-bank-reconciliation-enabled') === 'true'
+  const dunningEnabled = window.localStorage.getItem('e2e-dunning-enabled') === 'true'
   const tyrePrepareListEnabled =
     window.localStorage.getItem('e2e-tyre-prepare-list-enabled') === 'true'
 
@@ -126,6 +129,7 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     tyreQrScanEnabled,
     tyreStorageReceiptEnabled,
     bankReconciliationEnabled,
+    dunningEnabled,
     tyrePrepareListEnabled,
     customFieldsEnabled,
     onlineBookingEnabled,

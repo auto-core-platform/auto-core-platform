@@ -95,8 +95,9 @@ export function WidgetDonutBody({ widget, source, data }: WidgetDonutBodyProps) 
   )
 
   // A value the list cannot filter by has no link: it must not open the unfiltered list on its own.
+  const listParam = source.fields.find((entry) => entry.key === field)?.listParam
   const hrefFor = (slice: DonutGroup & Pick<DonutSlice, 'rest'>) =>
-    field && !slice.rest && canDrillDown(source, field, slice.raw) ? segmentHref(widget.href, field, slice.raw) : null
+    field && !slice.rest && canDrillDown(source, field, slice.raw) ? segmentHref(widget.href, field, slice.raw, listParam) : null
 
   /** What an entry without a filtered list does: open the other values, or say that this one cannot be filtered. */
   const press = (slice: DonutGroup & Pick<DonutSlice, 'rest'>) => {

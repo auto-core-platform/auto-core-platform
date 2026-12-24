@@ -190,7 +190,7 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
 
     await page.getByTestId('check-in-next').tap()
 
-    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.markerPhotoAlt })).toBeVisible()
+    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.photoAlt })).toBeVisible()
     expect(state.uploadedSizes).toEqual([[2048, 1536]])
     expect(state.errors).toEqual([])
     await attach(page, testInfo, 'check-in-photo-48mp-protocol-de-375')
@@ -267,7 +267,7 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
 
     await expect.poll(() => state.markers[0]?.media_ids).toEqual(state.media)
     expect(state.media).toHaveLength(1)
-    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.markerPhotoAlt })).toBeVisible()
+    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.photoAlt })).toBeVisible()
     expect(state.errors).toEqual([])
     await attach(page, testInfo, 'check-in-photo-linked-after-slow-upload-de-375')
   })
