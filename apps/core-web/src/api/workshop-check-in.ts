@@ -170,6 +170,25 @@ export async function uploadWorkshopCheckInMedia(
   return { media, httpStatus: response.status }
 }
 
+/** Removes one photo of an unsigned check-in; `null` when the server no longer has it. */
+export async function deleteWorkshopCheckInMedia(
+  orderId: string,
+  mediaId: string,
+  expectedRevision: number,
+): Promise<{ revision: number } | null> {
+  const response = await fetchWithAuth(
+    `${WORKSHOP_API}/orders/${orderId}/check-in/media/${mediaId}?expected_revision=${expectedRevision}`,
+    { method: 'DELETE' },
+  )
+  if (response.status === 404) {
+    return null
+  }
+  if (!response.ok) {
+    return parseCheckInErrorResponse(response)
+  }
+  return response.json() as Promise<{ revision: number }>
+}
+
 export async function fetchWorkshopCheckInMedia(
   orderId: string,
 ): Promise<WorkshopCheckInMedia[]> {

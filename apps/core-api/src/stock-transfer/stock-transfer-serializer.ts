@@ -27,6 +27,10 @@ export interface SerializedTransferLine {
   returningQty: string;
   blockedQty: string;
   wrongItemNote: string | null;
+  /** Reported as not arrived, not resolved yet (AUT-3542). */
+  missingQty: string;
+  /** Written off as lost (AUT-3542). */
+  lostQty: string;
   sourceLocationId: string | null;
   destLocationId: string | null;
   fromBinCode: string | null;
@@ -166,6 +170,8 @@ export function serializeStockTransfer(
       shippedQty: line.shipped_qty.toString(),
       receivedQty: line.received_qty.toString(),
       returnedQty: line.returned_qty.toString(),
+      missingQty: line.missing_qty.toString(),
+      lostQty: line.lost_qty.toString(),
       returningQty: line.returning_qty.toString(),
       blockedQty: line.blocked_qty.toString(),
       wrongItemNote: line.wrong_item_note,
@@ -217,6 +223,8 @@ type TransferRow = {
     returning_qty: Prisma.Decimal;
     blocked_qty: Prisma.Decimal;
     wrong_item_note: string | null;
+    missing_qty: Prisma.Decimal;
+    lost_qty: Prisma.Decimal;
   }>;
 };
 

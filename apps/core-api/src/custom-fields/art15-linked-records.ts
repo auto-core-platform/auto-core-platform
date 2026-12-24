@@ -153,6 +153,29 @@ function fetchTyreSets({ prisma, tenantId, customerId }: Scope) {
   });
 }
 
+/** Disposals the customer agreed to, also of a set that has another owner now; the staff member stays out. */
+function fetchTyreSetDisposals({ prisma, tenantId, customerId }: Scope) {
+  return prisma.tyreSetDisposal.findMany({
+    where: { tenant_id: tenantId, consent_customer_id: customerId },
+    select: {
+      state: true,
+      reason: true,
+      consent_type: true,
+      consent_date: true,
+      consent_time: true,
+      consent_person_name: true,
+      earliest_disposal_on: true,
+      disposed_at: true,
+      closed_at: true,
+      createdAt: true,
+      confirmation_outbox_id: true,
+      consent_document: { select: { filename: true, createdAt: true } },
+      tyre_set: { select: { number: true, label: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
 /** Tyre sets taken over from or handed to another customer; who the other one is stays out. */
 async function fetchTyreSetOwnerChanges({
   prisma,
@@ -525,6 +548,7 @@ export async function fetchArt15LinkedRecords(
     payments,
     tyreSets,
     tyreSetOwnerChanges,
+    tyreSetDisposals,
     vehiclePurchases,
     vehicleSales,
     vehicleReservations,
@@ -541,6 +565,7 @@ export async function fetchArt15LinkedRecords(
     fetchPayments(scope),
     fetchTyreSets(scope),
     fetchTyreSetOwnerChanges(scope),
+    fetchTyreSetDisposals(scope),
     fetchVehiclePurchases(scope),
     fetchVehicleSales(scope),
     fetchVehicleReservations(scope),
@@ -555,6 +580,9 @@ export async function fetchArt15LinkedRecords(
   const emails = await fetchCustomerEmails(scope, customer.email, {
     bookingRequestIds: booking.fullIds,
     tyreSetIds: tyreSets.map((set) => set.id),
+    disposalMailIds: tyreSetDisposals.flatMap(
+      (disposal) => disposal.confirmation_outbox_id ?? [],
+    ),
   });
   const sections = {
     legacy_documents: legacyDocuments,
@@ -562,6 +590,11 @@ export async function fetchArt15LinkedRecords(
     payments,
     tyre_sets: tyreSets,
     tyre_set_owner_changes: tyreSetOwnerChanges,
+    // The mail itself is in `emails`; its queue id is internal.
+    tyre_set_disposals: tyreSetDisposals.map((disposal) => ({
+      ...disposal,
+      confirmation_outbox_id: undefined,
+    })),
     vehicle_purchases: vehiclePurchases,
     vehicle_sales: vehicleSales,
     vehicle_reservations: vehicleReservations,

@@ -1,3 +1,4 @@
+import { atEstimatePricing } from '../invoices/line-tax-rate.spec.support.js';
 import {
   CostBearer,
   Prisma,
@@ -61,7 +62,7 @@ describe('workshop estimate lines', () => {
   it('prices labor at quantity times hourly rate with VAT on top', () => {
     const [line] = buildWorkshopEstimateLines(
       [labor('line-1', '2', '90')],
-      new Prisma.Decimal(20),
+      atEstimatePricing(),
     );
 
     expect(line).toEqual({
@@ -132,7 +133,7 @@ describe('workshop estimate lines', () => {
   it('rounds the line tax half-up to cents', () => {
     const [line] = buildWorkshopEstimateLines(
       [labor('line-1', '1', '0.03')],
-      new Prisma.Decimal(20),
+      atEstimatePricing(),
     );
 
     expect(line.net).toBe('0.03');
@@ -143,7 +144,7 @@ describe('workshop estimate lines', () => {
   it('sums line amounts into the same totals the invoice snapshot uses', () => {
     const lines = buildWorkshopEstimateLines(
       [labor('line-1', '2', '90'), labor('line-2', '1', '50')],
-      new Prisma.Decimal(20),
+      atEstimatePricing(),
     );
 
     expect(buildWorkshopEstimateTotals(lines)).toEqual({

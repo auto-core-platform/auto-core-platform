@@ -1,4 +1,5 @@
 import {
+  deleteWorkshopCheckInMedia,
   uploadWorkshopCheckInMedia,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
@@ -38,6 +39,42 @@ const processingScopeKeys = new Set<string>()
 const pendingRerunByScope = new Map<string, boolean>()
 const inFlightUploadIdsByScope = new Map<string, Set<string>>()
 
+/** Photos the user removed while they were queued; the processor must neither send nor re-queue them. */
+const removedUploadIds = new Set<string>()
+const sentUploadIds = new Set<string>()
+
+/** True once the server has the photo, even while the queue list on screen still shows it. */
+export function wasCheckInPhotoSent(clientUploadId: string): boolean {
+  return sentUploadIds.has(clientUploadId)
+}
+
+export async function removeQueuedCheckInPhoto(
+  clientUploadId: string,
+): Promise<void> {
+  removedUploadIds.add(clientUploadId)
+  await deleteQueuedPhoto(clientUploadId)
+}
+
+/** An upload that finished after the user removed the photo is deleted on the server again. */
+async function discardRemovedUpload(
+  context: PhotoQueueUploadContext,
+  media: WorkshopCheckInMedia,
+  revision: number,
+): Promise<number> {
+  try {
+    const removed = await deleteWorkshopCheckInMedia(context.scope.orderId, media.id, revision)
+    if (!removed) return revision
+    context.sendTurn?.noteRevision(revision)
+    context.onRevisionChange(removed.revision)
+    return removed.revision
+  } catch {
+    // Show the photo again, so it can be removed by hand.
+    removedUploadIds.delete(media.id)
+    context.onUploaded(media)
+    return revision
+  }
+}
+
 function trackInFlightUpload(
   scopeKey: string,
   clientUploadId: string,
@@ -75,6 +112,8 @@ export function resetCheckInPhotoQueueProcessorLocks(): void {
   processingScopeKeys.clear()
   pendingRerunByScope.clear()
   inFlightUploadIdsByScope.clear()
+  removedUploadIds.clear()
+  sentUploadIds.clear()
 }
 
 function scheduleQueueRetry(
@@ -201,7 +240,8 @@ async function uploadFromLatest(context: PhotoQueueUploadContext, item: CheckInQ
   } catch (error: unknown) {
     if (!isUploadConflict(error)) throw error
     const fresh = await context.onRefreshRevision()
-    if (typeof fresh !== 'number' || fresh === revision) throw error
+    // A photo removed meanwhile must not be written to the queue again.
+    if (typeof fresh !== 'number' || fresh === revision || removedUploadIds.has(item.clientUploadId)) throw error
     return recordAndUpload(context, item, fresh)
   }
 }
@@ -246,6 +286,90 @@ function notifyPassSettled(context: PhotoQueueUploadContext): void {
   context.onPassSettled?.()
 }
 
+/** Keeps the photo for a later try and schedules one while automatic retries are left. */
+async function keepForRetry(
+  context: PhotoQueueUploadContext,
+  scopeKey: string,
+  item: CheckInQueuedPhotoRecord,
+  error: unknown,
+): Promise<void> {
+  const attempts = item.attempts + 1
+  const retryDelay = nextRetryDelayMs(attempts)
+  const retryable = isRetryableUploadError(error)
+  const scheduled = retryable && canScheduleAutomaticCheckInPhotoRetry(attempts)
+  await upsertQueuedPhoto({
+    ...item,
+    status: retryable ? 'failed' : 'queued',
+    attempts,
+    nextRetryAt: scheduled ? Date.now() + retryDelay : null,
+    lastErrorCode: readErrorCode(error),
+  })
+  if (scheduled) {
+    scheduleQueueRetry(scopeKey, retryDelay, () => {
+      void processCheckInPhotoQueue(context)
+    })
+  }
+}
+
+/** The revision this pass last saw; uploads and deletes move it on. */
+type QueuePass = { revision: number }
+
+/** Sends one photo and takes it off the queue. Runs inside a send turn. */
+async function sendQueuedPhoto(context: PhotoQueueUploadContext, item: CheckInQueuedPhotoRecord, pass: QueuePass) {
+  // Removed while it waited for its turn: never sent.
+  if (removedUploadIds.has(item.clientUploadId)) return
+  const { media, httpStatus, revision: sentFrom, replayedFrom } = await uploadFromLatest(context, item, pass.revision)
+  pass.revision = sentFrom
+  sentUploadIds.add(item.clientUploadId)
+  await deleteQueuedPhoto(item.clientUploadId)
+  const removed = removedUploadIds.has(item.clientUploadId)
+
+  if (httpStatus === 201) {
+    context.sendTurn?.noteRevision(pass.revision)
+    if (!removed) context.onUploaded(media)
+    pass.revision += 1
+    context.onRevisionChange(pass.revision)
+  } else {
+    // A replayed upload answers 200: an earlier, unanswered attempt had already moved the revision.
+    if (replayedFrom !== null) context.sendTurn?.noteRevision(replayedFrom)
+    if (!removed) context.onUploaded(media)
+    pass.revision = (await context.onRefreshRevision()) ?? pass.revision
+  }
+  if (removed) pass.revision = await discardRemovedUpload(context, media, pass.revision)
+}
+
+/** Marks a queued photo as uploading; `false` when the user removed it meanwhile. */
+async function claimQueuedPhoto(item: CheckInQueuedPhotoRecord): Promise<boolean> {
+  if (removedUploadIds.has(item.clientUploadId)) return false
+  await upsertQueuedPhoto({ ...item, status: 'uploading' })
+  if (!removedUploadIds.has(item.clientUploadId)) return true
+  await deleteQueuedPhoto(item.clientUploadId)
+  return false
+}
+
+/** `false` stops the pass: the user has to sign in again, or the check-in is completed. */
+async function uploadQueuedPhoto(
+  context: PhotoQueueUploadContext,
+  scopeKey: string,
+  item: CheckInQueuedPhotoRecord,
+  pass: QueuePass,
+): Promise<boolean> {
+  if (!(await claimQueuedPhoto(item))) return true
+  trackInFlightUpload(scopeKey, item.clientUploadId, true)
+  try {
+    const send = () => sendQueuedPhoto(context, item, pass)
+    await (context.sendTurn ? context.sendTurn.run(send) : send())
+  } catch (error: unknown) {
+    if (removedUploadIds.has(item.clientUploadId)) return true
+    const final = await settleFinalUploadError(item, error, context)
+    if (final === 'stop') return false
+    if (final === null) await keepForRetry(context, scopeKey, item, error)
+  } finally {
+    trackInFlightUpload(scopeKey, item.clientUploadId, false)
+  }
+  return true
+}
+
 export async function processCheckInPhotoQueue(
   context: PhotoQueueUploadContext,
 ): Promise<void> {
@@ -263,73 +387,13 @@ export async function processCheckInPhotoQueue(
 
   try {
     const queued = await listQueuedPhotosForScope(context.scope)
-    const pending = pickNextRunnable(queued)
-    let revision = context.getExpectedRevision()
-
-    for (const item of pending) {
+    const pass: QueuePass = { revision: context.getExpectedRevision() }
+    for (const item of pickNextRunnable(queued)) {
       if (context.isPaused()) {
         return
       }
-
-      const uploading: CheckInQueuedPhotoRecord = {
-        ...item,
-        status: 'uploading',
-      }
-      await upsertQueuedPhoto(uploading)
-      trackInFlightUpload(scopeKey, item.clientUploadId, true)
-
-      try {
-        const send = async () => {
-          const { media, httpStatus, revision: sentFrom, replayedFrom } = await uploadFromLatest(context, item, revision)
-          revision = sentFrom
-          await deleteQueuedPhoto(item.clientUploadId)
-
-          if (httpStatus === 201) {
-            context.sendTurn?.noteRevision(revision)
-            context.onUploaded(media)
-            revision += 1
-            context.onRevisionChange(revision)
-          } else {
-            // A replayed upload answers 200: an earlier, unanswered attempt had already moved the revision.
-            if (replayedFrom !== null) context.sendTurn?.noteRevision(replayedFrom)
-            context.onUploaded(media)
-            const refreshed = await context.onRefreshRevision()
-            if (typeof refreshed === 'number') {
-              revision = refreshed
-            }
-          }
-        }
-        await (context.sendTurn ? context.sendTurn.run(send) : send())
-      } catch (error: unknown) {
-        const final = await settleFinalUploadError(item, error, context)
-        if (final === 'stop') return
-        if (final === 'next') continue
-
-        const attempts = item.attempts + 1
-        const retryDelay = nextRetryDelayMs(attempts)
-        const failed: CheckInQueuedPhotoRecord = {
-          ...item,
-          status: isRetryableUploadError(error) ? 'failed' : 'queued',
-          attempts,
-          nextRetryAt:
-            isRetryableUploadError(error) &&
-            canScheduleAutomaticCheckInPhotoRetry(attempts)
-              ? Date.now() + retryDelay
-              : null,
-          lastErrorCode: readErrorCode(error),
-        }
-        await upsertQueuedPhoto(failed)
-        if (
-          isRetryableUploadError(error) &&
-          canScheduleAutomaticCheckInPhotoRetry(attempts)
-        ) {
-          scheduleQueueRetry(scopeKey, retryDelay, () => {
-            void processCheckInPhotoQueue(context)
-          })
-        }
-      } finally {
-        trackInFlightUpload(scopeKey, item.clientUploadId, false)
-      }
+      const goOn = await uploadQueuedPhoto(context, scopeKey, item, pass)
+      if (!goOn) return
     }
 
     const afterPass = await listQueuedPhotosForScope(context.scope)

@@ -39,6 +39,7 @@ export type PermissionId =
   | 'credit_note.finalize'
   | 'credit_note.pdf.generate'
   | 'credit_note.read'
+  | 'credit_note.request'
   | 'credit_note.void'
   | 'custom_field.definition.manage'
   | 'custom_field.definition.read'

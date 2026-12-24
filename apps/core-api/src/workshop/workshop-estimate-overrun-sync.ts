@@ -1,3 +1,5 @@
+import type { EstimatePricing } from './workshop-estimate-lines.helpers.js';
+import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { Logger } from '@nestjs/common';
 import {
   AuditActorType,
@@ -5,10 +7,6 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
-import {
-  loadShopSuppliesSettings,
-  type ShopSuppliesSettings,
-} from '../invoices/shop-supplies.helpers.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
@@ -109,7 +107,7 @@ async function detectOverrunForOrder(
     { id: baseline.id, snapshot: baseline.snapshot },
     order,
     await readOverrunThresholdPct(prisma, tenantId),
-    await loadShopSuppliesSettings(prisma, tenantId, siteId),
+    await loadEstimatePricing(prisma, tenantId, siteId),
   );
 }
 
@@ -118,7 +116,7 @@ export function evaluateOverrun(
   baseline: { snapshot: Prisma.JsonValue },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
-  shopSupplies: ShopSuppliesSettings | null = null,
+  pricing: EstimatePricing,
 ): {
   warning: WorkshopEstimateOverrunWarning | null;
   currentGross: Prisma.Decimal;
@@ -128,7 +126,7 @@ export function evaluateOverrun(
     buildCurrentEstimateForBaseline(
       collectEstimateSourceLines(order.tasks),
       snapshot,
-      shopSupplies,
+      pricing,
     );
   const warning = computeWorkshopEstimateOverrun({
     approved: {
@@ -152,13 +150,13 @@ export async function applyOverrunState(
   baseline: { id: string; snapshot: Prisma.JsonValue },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
-  shopSupplies: ShopSuppliesSettings | null = null,
+  pricing: EstimatePricing,
 ): Promise<void> {
   const { warning, currentGross } = evaluateOverrun(
     baseline,
     order,
     thresholdPct,
-    shopSupplies,
+    pricing,
   );
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);

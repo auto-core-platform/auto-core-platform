@@ -23,6 +23,8 @@ export type TransferLineForOutstandingCheck = {
   shipped_qty: Prisma.Decimal;
   received_qty: Prisma.Decimal;
   returned_qty: Prisma.Decimal;
+  missing_qty: Prisma.Decimal;
+  lost_qty: Prisma.Decimal;
   returning_qty: Prisma.Decimal;
 };
 
@@ -73,7 +75,7 @@ export function hasOutstandingTransferQty(
 ): boolean {
   return lines.some((line) => {
     const outstanding = line.shipped_qty.minus(
-      line.received_qty.plus(line.returned_qty),
+      line.received_qty.plus(line.returned_qty).plus(line.lost_qty),
     );
     if (
       line.source_location_id === locationId ||
@@ -89,7 +91,7 @@ export function hasOutstandingTransferQty(
     // AUT-3543: goods on the way back will not arrive in the destination bin.
     if (
       line.dest_location_id === locationId &&
-      outstanding.gt(line.returning_qty)
+      outstanding.gt(line.returning_qty.plus(line.missing_qty))
     ) {
       return true;
     }
@@ -125,6 +127,8 @@ export async function assertNoOutstandingStockTransfers(
       shipped_qty: true,
       received_qty: true,
       returned_qty: true,
+      missing_qty: true,
+      lost_qty: true,
       returning_qty: true,
     },
   });

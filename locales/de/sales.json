@@ -137,7 +137,8 @@
         "outstanding": "Offen"
       },
       "vehicle": "Fahrzeug",
-      "salesOrder": "Kundenauftrag"
+      "salesOrder": "Kundenauftrag",
+      "requestCreditNote": "Gutschrift anfordern"
     },
     "draft": {
       "discard": "Entwurf verwerfen",

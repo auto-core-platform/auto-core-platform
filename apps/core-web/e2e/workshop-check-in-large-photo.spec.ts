@@ -133,8 +133,21 @@ async function openConditionStep(page: Page) {
   await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
 }
 
+/** "Schaden hinzufügen" needs an area and a type (AUT-3908). */
+async function chooseDamage(page: Page) {
+  const { fields, zones, damageTypes } = deWorkshop.checkIn
+  for (const [label, option] of [
+    [fields.damageZone, zones.FRONT_BUMPER],
+    [fields.damageType, damageTypes.SCRATCH],
+  ]) {
+    await page.getByRole('combobox', { name: label }).tap()
+    await page.getByRole('option', { name: option, exact: true }).tap()
+  }
+}
+
 /** Takes a photo of the given size, the way the camera input hands it over. */
 async function takePhoto(page: Page, width: number, height: number) {
+  await chooseDamage(page)
   const base64 = await page.evaluate(
     ([w, h]) => {
       const canvas = document.createElement('canvas')
@@ -154,6 +167,7 @@ async function takePhoto(page: Page, width: number, height: number) {
 }
 
 async function addDamage(page: Page, note: string) {
+  await chooseDamage(page)
   await page.getByLabel(deWorkshop.checkIn.fields.damageNote).fill(note)
   await page.getByTestId('check-in-add-marker').tap()
   await expect(page.getByTestId('check-in-damage-marker').last()).toContainText(note)

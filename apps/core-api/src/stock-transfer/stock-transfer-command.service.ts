@@ -20,6 +20,7 @@ import {
   replayStoredCommand,
   serializedCommandBody,
 } from './stock-transfer-command.util.js';
+import { isLineSettled } from './stock-transfer-outstanding.js';
 
 export interface ReturnAnnouncement {
   actorUserId: string;
@@ -55,11 +56,10 @@ export class StockTransferCommandService {
         shipped_qty: true,
         received_qty: true,
         returned_qty: true,
+        lost_qty: true,
       },
     });
-    const fullySettled = lines.every((line) =>
-      line.received_qty.plus(line.returned_qty).eq(line.shipped_qty),
-    );
+    const fullySettled = lines.every(isLineSettled);
     if (fullySettled) {
       await tx.stockTransfer.updateMany({
         where: {

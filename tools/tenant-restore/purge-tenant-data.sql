@@ -236,6 +236,7 @@ VALUES
   ('workshop_inspections'),
   ('workshop_task_line_items'),
   ('workshop_voice_note_drafts'),
+  ('credit_note_requests'),
   ('customer_consents'),
   ('customer_privacy_notice_receipts'),
   ('fiscal_receipts'),
@@ -251,11 +252,13 @@ VALUES
   ('workshop_inspection_items'),
   ('credit_note_items'),
   ('inventory_transactions'),
+  ('tyre_set_documents'),
   ('tyre_set_events'),
   ('tyre_set_outbound_assignments'),
   ('tyre_set_preparations'),
   ('workshop_media'),
   ('tyre_measurements'),
+  ('tyre_set_disposals'),
   ('tyre_wheel_readings');
 
 CREATE TEMP TABLE tenant_restore_allowed_global_tables (
@@ -352,6 +355,11 @@ VALUES
   ('credit_note_items', 'credit_notes', 'credit_note_id', 'id', 'CASCADE', 'CASCADE'),
   ('credit_note_items', 'invoice_items', 'tenant_id,original_invoice_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('credit_note_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('credit_note_requests', 'credit_notes', 'tenant_id,credit_note_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('credit_note_requests', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('credit_note_requests', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('credit_note_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('credit_note_requests', 'users', 'requested_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('credit_note_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('credit_notes', 'invoices', 'tenant_id,original_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('credit_notes', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -818,6 +826,11 @@ VALUES
   ('tyre_measurements', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_measurements', 'workshop_check_ins', 'tenant_id,workshop_order_id,check_in_id', 'tenant_id,workshop_order_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_measurements', 'workshop_orders', 'tenant_id,site_id,vehicle_id,workshop_order_id', 'tenant_id,site_id,vehicle_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_disposals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('tyre_set_disposals', 'tyre_set_documents', 'tenant_id,consent_document_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_disposals', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_documents', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('tyre_set_documents', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_set_events', 'employees', 'employee_id', 'id', 'SET NULL', 'CASCADE'),
   ('tyre_set_events', 'storage_locations', 'from_location_id', 'id', 'SET NULL', 'CASCADE'),
   ('tyre_set_events', 'storage_locations', 'to_location_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1215,6 +1228,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 
 DELETE FROM public."tyre_wheel_readings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_disposals"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_measurements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_media"
@@ -1224,6 +1239,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_outbound_assignments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_events"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_transactions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1254,6 +1271,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_privacy_notice_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_consents"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."credit_note_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_voice_note_drafts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

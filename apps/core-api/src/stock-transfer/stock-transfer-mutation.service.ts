@@ -50,6 +50,8 @@ import { StockTransferSiteLockService } from './stock-transfer-site-lock.service
 import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
+import { updateTransferLines } from './stock-transfer-line-updates.js';
+import { unreceivedQty } from './stock-transfer-outstanding.js';
 
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import Decimal = Prisma.Decimal;
@@ -581,10 +583,7 @@ export class StockTransferMutationService {
                 { lineId: update.id, sku: lineSku(line) },
               );
             }
-            const outstanding = line.shipped_qty
-              .minus(line.received_qty)
-              .minus(line.returned_qty)
-              .minus(line.returning_qty);
+            const outstanding = unreceivedQty(line);
             if (outstanding.lt(update.receiveQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
@@ -775,10 +774,7 @@ export class StockTransferMutationService {
                 { lineId: update.id, sku: lineSku(line) },
               );
             }
-            const unreceived = line.shipped_qty
-              .minus(line.received_qty)
-              .minus(line.returned_qty)
-              .minus(line.returning_qty);
+            const unreceived = unreceivedQty(line);
             if (unreceived.lt(update.returnQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
@@ -791,6 +787,11 @@ export class StockTransferMutationService {
               );
             }
           }
+
+          // AUT-3542: goods that never arrived are not on their way back. They stay in transit until the
+          // source site marks them found or writes them off.
+          const notArrived =
+            dto.reason === StockTransferReturnReason.NOT_ARRIVED;
 
           const guarded = await tx.stockTransfer.updateMany({
             where: {
@@ -819,10 +820,12 @@ export class StockTransferMutationService {
                   returned_qty: line.returned_qty,
                   returning_qty: line.returning_qty,
                 },
-                data: {
-                  returning_qty: { increment: update.returnQty },
-                  ...wrongItemData(dto.reason, update.wrongItemNote),
-                },
+                data: notArrived
+                  ? { missing_qty: { increment: update.returnQty } }
+                  : {
+                      returning_qty: { increment: update.returnQty },
+                      ...wrongItemData(dto.reason, update.wrongItemNote),
+                    },
               };
             }),
             (lineId) =>
@@ -837,18 +840,21 @@ export class StockTransferMutationService {
             StockTransferCommandAction.RETURN,
             dto.idempotencyKey,
             dto,
-            {
-              actorUserId: access.userId,
-              lines: dto.lines.map((update) => {
-                const { catalog_item: item } = linesById.get(update.id)!;
-                return {
-                  binCode: null,
-                  sku: item?.sku ?? null,
-                  name: item?.name ?? null,
-                  quantity: String(update.returnQty),
-                };
-              }),
-            },
+            // "Not arrived" announces no return: nothing is on its way back.
+            notArrived
+              ? undefined
+              : {
+                  actorUserId: access.userId,
+                  lines: dto.lines.map((update) => {
+                    const { catalog_item: item } = linesById.get(update.id)!;
+                    return {
+                      binCode: null,
+                      sku: item?.sku ?? null,
+                      name: item?.name ?? null,
+                      quantity: String(update.returnQty),
+                    };
+                  }),
+                },
           );
         },
       );
@@ -902,44 +908,6 @@ export class StockTransferMutationService {
   ): void {
     if (result.count !== 1) {
       throw new ConflictException(conflictMessage);
-    }
-  }
-}
-
-type TransferLineChange = {
-  lineId: string;
-  guard: Prisma.StockTransferLineWhereInput;
-  data: Prisma.StockTransferLineUncheckedUpdateManyInput;
-};
-
-/**
- * Applies guarded line updates with one updateMany per distinct guard and data, so lines with equal values share a
- * statement. A stale count names the first line of its group; the whole transaction rolls back either way.
- */
-async function updateTransferLines(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  transferId: string,
-  changes: TransferLineChange[],
-  staleMessage: (lineId: string) => string,
-): Promise<void> {
-  const groups = new Map<string, TransferLineChange[]>();
-  for (const change of changes) {
-    const key = JSON.stringify([change.guard, change.data]);
-    groups.set(key, [...(groups.get(key) ?? []), change]);
-  }
-  for (const group of groups.values()) {
-    const result = await tx.stockTransferLine.updateMany({
-      where: {
-        tenant_id: tenantId,
-        transfer_id: transferId,
-        id: { in: group.map((change) => change.lineId) },
-        ...group[0].guard,
-      },
-      data: group[0].data,
-    });
-    if (result.count !== group.length) {
-      throw new ConflictException(staleMessage(group[0].lineId));
     }
   }
 }

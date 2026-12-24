@@ -74,7 +74,7 @@ beforeEach(() => {
   useBays.mockClear()
 })
 
-function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect', vehicleId: string | null = 'vehicle-1', outboundWarning?: TyreOutboundWarning) {
+function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'inspect', vehicleId: string | null = 'vehicle-1', outboundWarning?: TyreOutboundWarning) {
   const onOpenChange = vi.fn()
   render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} season="SUMMER" outboundWarning={outboundWarning} />)
   return onOpenChange
@@ -117,7 +117,7 @@ describe('TyreSetActionDialog', () => {
   })
 
   it.each([
-    ['check-in', true], ['move', true], ['check-out', false], ['dispose', false], ['inspect', false],
+    ['check-in', true], ['move', true], ['check-out', false], ['inspect', false],
   ] as const)('enables location fetching only when needed for %s', async (action, enabled) => {
     renderDialog(action)
     await screen.findByRole('dialog')
@@ -135,7 +135,7 @@ describe('TyreSetActionDialog', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-in', body: expect.objectContaining({ rimType: 'NONE' }) }))
   })
 
-  it.each(['check-out', 'move', 'dispose', 'inspect'] as const)('asks for no rim type on %s', async (action) => {
+  it.each(['check-out', 'move', 'inspect'] as const)('asks for no rim type on %s', async (action) => {
     renderDialog(action)
     await screen.findByRole('dialog')
     expect(screen.queryByRole('radio', { name: 'Alufelge' })).toBeNull()
@@ -272,7 +272,7 @@ describe('TyreSetActionDialog', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-out', body: { locationId: undefined, odometer: undefined, note: undefined, workshopOrderId: undefined } }))
   })
 
-  it.each(['move', 'dispose'] as const)('does not offer measurements for %s', async (action) => {
+  it.each(['move'] as const)('does not offer measurements for %s', async (action) => {
     renderDialog(action)
     await screen.findByRole('dialog')
     expect(screen.queryByRole('checkbox', { name: 'Reifenmessung erfassen' })).not.toBeInTheDocument()

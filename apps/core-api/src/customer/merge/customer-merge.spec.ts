@@ -109,6 +109,42 @@ describe('customer merge (AUT-2821)', () => {
     ]);
   });
 
+  it('moves the consenting customer of a disposal along (AUT-4168)', async () => {
+    const disposalUpdates: unknown[] = [];
+    const tx = new Proxy(
+      {},
+      {
+        get: (_target, model: string) => ({
+          findFirst: () => Promise.resolve(null),
+          findMany: () => Promise.resolve([]),
+          deleteMany: () => Promise.resolve({ count: 0 }),
+          updateMany: (args: unknown) => {
+            if (model === 'tyreSetDisposal') disposalUpdates.push(args);
+            return Promise.resolve({ count: 0 });
+          },
+        }),
+      },
+    );
+
+    await moveCustomerRecords(
+      tx as never,
+      {
+        tenantId: 'tenant-1',
+        sourceId: 'source',
+        targetId: 'target',
+        fieldSources: {},
+        now: new Date(),
+      } as never,
+    );
+
+    expect(disposalUpdates).toEqual([
+      {
+        where: { tenant_id: 'tenant-1', consent_customer_id: 'source' },
+        data: { consent_customer_id: 'target' },
+      },
+    ]);
+  });
+
   it('keeps the target unless only the source has a value', () => {
     const sources = resolveFieldSources(
       customer({ id: 's', phone: '+43 1', email: 's@example.com' }),

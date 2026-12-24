@@ -38,6 +38,8 @@ function transferLine(
     received_qty: qty(quantities.received ?? 0),
     returned_qty: qty(quantities.returned ?? 0),
     returning_qty: qty(quantities.returning ?? 0),
+    missing_qty: qty(0),
+    lost_qty: qty(0),
     transfer: {
       id,
       transfer_number: id.toUpperCase(),

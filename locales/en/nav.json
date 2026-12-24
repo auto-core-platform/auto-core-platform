@@ -118,7 +118,8 @@
   "navReportActions": {
     "age": "Open stock age report",
     "margin": "Open gross margin report",
-    "timeClockMonth": "Monthly attendance"
+    "timeClockMonth": "Monthly attendance",
+    "timeClockRules": "Working time limits"
   },
   "navKeywords": {
     "partsDemand": "missing parts shortage",
@@ -129,7 +130,8 @@
     "vehicleStockReportAge": "stock age days in stock long-term stock inventory value report Standzeit Langsteher",
     "vehicleStockReportMargin": "gross margin profit report Rohertrag Marge",
     "timeClock": "attendance punch clock in out break Zeiterfassung Stempeluhr stempeln Anwesenheit Kommen Gehen Pause",
-    "timeClockMonth": "payroll month Lohn Monatsauswertung"
+    "timeClockMonth": "payroll month Lohn Monatsauswertung",
+    "timeClockRules": "maximum hours rest period youth"
   },
   "search": {
     "label": "Search",

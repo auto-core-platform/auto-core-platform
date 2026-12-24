@@ -52,6 +52,11 @@ export function StockTransferReturnDialog({
   // A transfer that was already returned once keeps its reason: further returns must use the same one.
   const lockedReason = transfer.returnReason ?? null
   const reason = lockedReason ?? picked
+  // AUT-3542: goods that never arrived are not booked back; the source site clarifies them first.
+  const notArrived = reason === 'NOT_ARRIVED'
+  const effect = notArrived
+    ? t('inventory:stockTransfers.detail.returnDialog.effectNotArrived')
+    : t('inventory:stockTransfers.detail.returnDialog.effect')
   const blocked = reason ? null : t('inventory:stockTransfers.detail.returnDialog.reasonRequired')
   const labelFor = (id: string) => {
     const line = transfer.lines.find((candidate) => candidate.id === id)
@@ -74,11 +79,11 @@ export function StockTransferReturnDialog({
           <div className="flex items-center gap-1">
             <AlertDialogTitle>{t('inventory:stockTransfers.detail.returnDialog.title')}</AlertDialogTitle>
             <InfoHint label={t('inventory:stockTransfers.detail.returnDialog.hintLabel')}>
-              {t('inventory:stockTransfers.detail.returnDialog.effect')}
+              {effect}
             </InfoHint>
           </div>
           <AlertDialogDescription className="sr-only">
-            {t('inventory:stockTransfers.detail.returnDialog.effect')}
+            {effect}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="space-y-1 text-sm" data-testid="return-summary">
@@ -135,7 +140,9 @@ export function StockTransferReturnDialog({
               aria-describedby={disabledReasonDescribedBy('return-confirm-reason', blocked)}
               onClick={() => reason && onConfirm(reason, notes)}
             >
-              {t('inventory:stockTransfers.detail.returnDialog.confirm')}
+              {notArrived
+                ? t('inventory:stockTransfers.detail.returnDialog.confirmNotArrived')
+                : t('inventory:stockTransfers.detail.returnDialog.confirm')}
             </AlertDialogAction>
             <DisabledReason id="return-confirm-reason" reason={blocked} />
           </div>

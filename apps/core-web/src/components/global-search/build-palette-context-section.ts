@@ -682,6 +682,7 @@ const PALETTE_ITEMS: Record<
   pick_tote_slip: toteSlipItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
+  credit_note_request: () => [],
   sales_order: salesOrderItems,
   purchase_order: purchaseOrderItems,
   vendor: vendorItems,

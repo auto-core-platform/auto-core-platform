@@ -154,6 +154,21 @@ describe('Art. 15 export covers every customer link (AUT-4414)', () => {
     ]);
   });
 
+  it('gives a disposal confirmation to who agreed, not to the current owner (AUT-4168)', async () => {
+    const { pkg, calls } = await runExport({
+      tyreSet: [{ id: 'set-1' }],
+      tyreSetDisposal: [{ state: 'CANCELLED', confirmation_outbox_id: 'm-1' }],
+    });
+
+    expect(pkg.tyre_set_disposals).toEqual([{ state: 'CANCELLED' }]);
+    const mails = calls.find((c) => c.model === 'notificationOutbox');
+    const where = JSON.stringify(mails?.args.where);
+    expect(where).toContain('{"id":{"in":["m-1"]}}');
+    expect(where).toContain(
+      '"source_entity_id":{"in":["set-1"]},"event_type":{"not":"TYRE_DISPOSAL_CONFIRMATION"}',
+    );
+  });
+
   it('hides the bank details of a collective transfer, not of a single one', async () => {
     const bank = { remitter_name: 'Max', collective_count: null };
     const { pkg } = await runExport({

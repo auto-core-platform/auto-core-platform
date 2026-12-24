@@ -9,6 +9,20 @@ const WRITE_ROLES: ReadonlySet<TenantMemberRole> = new Set([
   'SALES',
 ]);
 
+/** "Leitung": may take a disposal back at any time (AUT-4168). */
+const MANAGER_ROLES: ReadonlySet<TenantMemberRole> = new Set([
+  'OWNER',
+  'ADMIN',
+]);
+
+export function isTyreStorageManager(
+  tenantContext: TenantContextService,
+): boolean {
+  const role = tenantContext.getAuthenticatedUser()?.role as
+    TenantMemberRole | undefined;
+  return !!role && MANAGER_ROLES.has(role);
+}
+
 const READ_ROLES: ReadonlySet<TenantMemberRole> = new Set([
   'OWNER',
   'ADMIN',
@@ -51,12 +65,22 @@ export function assertTyreStorageInspect(
  */
 export function assertTyreStorageEvent(
   tenantContext: TenantContextService,
-  eventType: 'CHECK_IN' | 'CHECK_OUT' | 'MOVED' | 'DISPOSED' | 'INSPECTED',
+  eventType:
+    | 'CHECK_IN'
+    | 'CHECK_OUT'
+    | 'MOVED'
+    | 'DISPOSED'
+    | 'DISPOSAL_REVERTED'
+    | 'INSPECTED',
   billsStorageFee: boolean,
 ): void {
   if (eventType === 'INSPECTED') {
     assertTyreStorageInspect(tenantContext);
-  } else if (eventType === 'DISPOSED' || billsStorageFee) {
+  } else if (
+    eventType === 'DISPOSED' ||
+    eventType === 'DISPOSAL_REVERTED' ||
+    billsStorageFee
+  ) {
     assertTyreStorageWrite(tenantContext);
   } else {
     assertTyreStorageRead(tenantContext);

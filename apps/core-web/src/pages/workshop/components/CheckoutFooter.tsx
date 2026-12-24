@@ -17,7 +17,8 @@ import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { CheckoutShopSuppliesError } from "./CheckoutShopSupplies";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
-import { checkoutRounding, checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
+import { checkoutRounding, checkoutVatBuckets, formatCheckoutAmount, type CheckoutFixedTotals } from "./checkout-vat";
+import { CheckoutVatRatesError } from "./CheckoutVatRatesError";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
@@ -34,6 +35,8 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
+  /** Set while the VAT rates could not be loaded (AUT-4343). */
+  onRetryVatRates?: () => void;
   /** AUT-4048: the shop supplies preview could not be loaded. */
   shopSuppliesError?: boolean;
   onRetryShopSupplies?: () => void;
@@ -59,7 +62,7 @@ function singleVatLine(t: TFunction<'workshop'>, text: string): DocumentTotalLin
 }
 
 function vatLines(t: TFunction<'workshop'>, buckets: CheckoutFixedTotals['vat'], taxTotal: number): DocumentTotalLine[] {
-  if (!buckets) return singleVatLine(t, formatCurrency(taxTotal))
+  if (!buckets) return singleVatLine(t, formatCheckoutAmount(taxTotal))
   return buckets.map((bucket) => ({
     id: String(bucket.rate),
     label: t('checkout.totals.vatRate', { rate: bucket.rate }),
@@ -97,7 +100,7 @@ function footerTotalLines(
   }
   const totals = view?.customer ?? fixedTotals ?? liveTotals(summaryProps)
   const vat = [...vatLines(t, totals.vat, totals.tax), ...roundingLines(t, totals.net, totals.tax, totals.gross)]
-  return totalLines(t, grossLabel, formatCurrency(totals.net), vat, formatCurrency(totals.gross))
+  return totalLines(t, grossLabel, formatCurrency(totals.net), vat, formatCheckoutAmount(totals.gross))
 }
 
 /** The expanded checkout: title with close, the customer block control, why a draft is blocked, and the summary. */
@@ -171,6 +174,7 @@ export function CheckoutFooter({
   overrideKey,
   draftBlockReason,
   fixedTotals,
+  onRetryVatRates,
   shopSuppliesError,
   onRetryShopSupplies,
   checkInHref,
@@ -192,6 +196,7 @@ export function CheckoutFooter({
       gross={totals.gross}
       hint={
         <>
+          <CheckoutVatRatesError fixedTotals={fixedTotals} liveTax={summaryProps.totals.tax} onRetry={onRetryVatRates} />
           <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
           <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
         </>

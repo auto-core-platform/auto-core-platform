@@ -16,6 +16,8 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   // AUT-2981: the payment hint loads with every customer hit list of the intake: nobody is overdue.
   '/api/finance/legacy-open-items/overdue-flags': { customers: [] },
   '/api/hr/leave/pending': [],
+  // AUT-2952: the credit note list asks for open requests on every visit.
+  '/api/credit-note-requests': { data: [], total: 0 },
   // AUT-3022: correction requests load with the time clock (punch sheet, queue head, /hr/clock).
   '/api/hr/attendance-requests': [],
   '/api/hr/me/attendance': [],
@@ -36,6 +38,9 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
 
 /** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
 const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
+
+/** The checkout bar of a work order loads the VAT rates of the order (AUT-4343); specs about VAT mock their own. */
+const VAT_RATES_PATH = /^\/api\/workshop\/orders\/[^/]+\/vat-rates$/
 
 /** The same hint for one picked customer (order dialog, planner, sales order). */
 const OVERDUE_FLAG_PATH = /^\/api\/finance\/legacy-open-items\/customers\/[^/]+\/overdue-flag$/
@@ -58,6 +63,7 @@ const BILLING_PREVIEW_PATH = /^\/api\/workshop\/orders\/[^/]+\/billing-preview$/
 
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (VAT_RATES_PATH.test(path)) return { body: { PART: '20.00', LABOR: '20.00', FEE: '20.00' } }
   if (ADVERTISING_BLOCK_PATH.test(path)) return { body: { mail_stop: NO_BLOCK, privacy_objection: NO_BLOCK } }
   if (OVERDUE_FLAG_PATH.test(path)) return { body: { customer_id: '', has_overdue: false, as_of: null } }
   if (BILLING_PREVIEW_PATH.test(path)) return { body: { shop_supplies: null } }

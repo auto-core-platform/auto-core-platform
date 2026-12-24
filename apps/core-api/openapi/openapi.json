@@ -14152,6 +14152,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/vat-rates": {
+      "get": {
+        "operationId": "WorkshopController_vatRates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderVatRatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "VAT rates an invoice draft of this order gets, per line type",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/notes/undo": {
       "post": {
         "operationId": "WorkshopController_undoOrderNotes",
@@ -17019,6 +17050,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopCheckInMediaItemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/check-in/media/{mediaId}": {
+      "delete": {
+        "operationId": "WorkshopCheckInController_deleteMedia",
+        "parameters": [
+          {
+            "name": "expected_revision",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInMediaDeleteResponseDto"
                 }
               }
             }
@@ -22852,6 +22929,141 @@
         ]
       }
     },
+    "/api/invoices/{id}/credit-note-requests": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCreditNoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request a credit note (OWNER/ADMIN/SALES)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests": {
+      "get": {
+        "operationId": "CreditNoteRequestsController_listOpen",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenCreditNoteRequestsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open credit note requests of the active site",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests/{id}/convert": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_convert",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn an open request into a credit note draft (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests/{id}/reject": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectCreditNoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open request with a reason (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
     "/api/labor/search": {
       "get": {
         "operationId": "LaborController_search",
@@ -28299,6 +28511,168 @@
         ]
       }
     },
+    "/api/hr/attendance/rules": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRulesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Working time limits of the tenant (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      },
+      "put": {
+        "operationId": "HrAttendanceRulesController_updateRules",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAttendanceRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRulesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the working time limits and youth profiles (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/hints": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getHints",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEmployeeHintsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/attendance/hints": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getMyHints",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEmployeeHintsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Own working time hints and week totals",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/employees/{employeeId}/inspection-evidence": {
       "get": {
         "operationId": "InspectorEvidenceController_list",
@@ -29401,6 +29775,88 @@
           }
         },
         "summary": "Send unreceived stock back; it stays in transit until the source site accepts it (to-site membership or from OWNER/ADMIN)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
+    "/api/stock-transfers/{id}/found": {
+      "post": {
+        "operationId": "StockTransferController_found",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book \"not arrived\" quantities back to the source bin as found (from-site membership)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
+    "/api/stock-transfers/{id}/write-off": {
+      "post": {
+        "operationId": "StockTransferController_writeOff",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Write \"not arrived\" quantities off as lost (from-site membership and stock.adjust)",
         "tags": [
           "stock-transfers"
         ]
@@ -33210,7 +33666,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TyreSetLocationActionDto"
+                "$ref": "#/components/schemas/DisposeTyreSetDto"
               }
             }
           }
@@ -33222,6 +33678,167 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Dispose of a stored set (written consent) or mark it for disposal after 14 days (verbal consent)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal": {
+      "get": {
+        "operationId": "TyreStorageController_getDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreDisposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/complete": {
+      "post": {
+        "operationId": "TyreStorageController_completeDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/objection": {
+      "post": {
+        "operationId": "TyreStorageController_objectDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/revert": {
+      "post": {
+        "operationId": "TyreStorageController_revertDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/documents": {
+      "post": {
+        "operationId": "TyreStorageController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadTyreSetDocumentBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetDocumentResponseDto"
                 }
               }
             }
@@ -60866,6 +61483,31 @@
           "data"
         ]
       },
+      "WorkshopOrderVatRatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "PART": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          },
+          "LABOR": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          },
+          "FEE": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          }
+        },
+        "required": [
+          "PART",
+          "LABOR",
+          "FEE"
+        ]
+      },
       "UpdateWorkshopOrderDto": {
         "type": "object",
         "properties": {
@@ -64993,6 +65635,18 @@
           "client_upload_id",
           "purpose",
           "expected_revision"
+        ]
+      },
+      "WorkshopCheckInMediaDeleteResponseDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "description": "Check-in revision after the photo was removed."
+          }
+        },
+        "required": [
+          "revision"
         ]
       },
       "CompleteWorkshopCheckInDto": {
@@ -71420,6 +72074,130 @@
           "expectedVersion"
         ]
       },
+      "CreditNoteRequestStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "CONVERTED",
+          "REJECTED"
+        ]
+      },
+      "CreditNoteRequestLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "netAmount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "netAmount"
+        ]
+      },
+      "CreditNoteRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteRequestStatus"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "amountsAreGross": {
+            "type": "boolean",
+            "description": "Margin-scheme invoice: each line `netAmount` is a gross price reduction."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestLineDto"
+            }
+          },
+          "totalGross": {
+            "type": "string",
+            "description": "Gross value at the time of the request."
+          },
+          "requestedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "creditNoteId": {
+            "type": "string",
+            "nullable": true
+          },
+          "creditNoteStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteStatus"
+              }
+            ]
+          },
+          "creditNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "status",
+          "mode",
+          "reason",
+          "amountsAreGross",
+          "lines",
+          "totalGross",
+          "requestedByName",
+          "requestedAt",
+          "rejectionReason",
+          "creditNoteId",
+          "creditNoteStatus",
+          "creditNumber"
+        ]
+      },
       "InvoiceCreditContextResponseDto": {
         "type": "object",
         "properties": {
@@ -71442,12 +72220,19 @@
               "PARTIALLY_CREDITED",
               "FULLY_CREDITED"
             ]
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+            }
           }
         },
         "required": [
           "creditNotes",
           "remainingLines",
-          "coverageStatus"
+          "coverageStatus",
+          "requests"
         ]
       },
       "DistributeCreditDiscountDto": {
@@ -71559,6 +72344,65 @@
           "date",
           "reason",
           "mode"
+        ]
+      },
+      "CreateCreditNoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNotePartialLineDto"
+            }
+          }
+        },
+        "required": [
+          "reason",
+          "mode"
+        ]
+      },
+      "OpenCreditNoteRequestsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "All open requests of the site, also past `data`."
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "RejectCreditNoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "LaborOperationSearchItemDto": {
@@ -78346,6 +79190,231 @@
           "days"
         ]
       },
+      "AttendanceRuleProfileDto": {
+        "type": "object",
+        "properties": {
+          "dailyMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "weeklyMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageWeeks": {
+            "type": "number",
+            "nullable": true
+          },
+          "restMinMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakAfterMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakMinMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "longBreakAfterMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "longBreakMinMinutes": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "dailyMaxMinutes",
+          "weeklyMaxMinutes",
+          "averageMaxMinutes",
+          "averageWeeks",
+          "restMinMinutes",
+          "breakAfterMinutes",
+          "breakMinMinutes",
+          "longBreakAfterMinutes",
+          "longBreakMinMinutes"
+        ]
+      },
+      "AttendanceYouthEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "youthUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "18th birthday; null removes the youth profile"
+          }
+        },
+        "required": [
+          "employeeId",
+          "youthUntil"
+        ]
+      },
+      "AttendanceRulesResponseDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "example": "AT"
+          },
+          "adult": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youth": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "adultDefault": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youthDefault": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youthEmployees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceYouthEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "adult",
+          "youth",
+          "adultDefault",
+          "youthDefault",
+          "youthEmployees"
+        ]
+      },
+      "UpdateAttendanceRulesDto": {
+        "type": "object",
+        "properties": {
+          "adult": {
+            "nullable": true,
+            "description": "null = country default",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+              }
+            ]
+          },
+          "youth": {
+            "nullable": true,
+            "description": "null = country default",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+              }
+            ]
+          },
+          "youthEmployees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceYouthEmployeeDto"
+            }
+          }
+        }
+      },
+      "AttendanceHintDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DAILY_WORK",
+              "WEEKLY_WORK",
+              "AVERAGE_WORK",
+              "REST",
+              "BREAK"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "actualMinutes": {
+            "type": "number"
+          },
+          "limitMinutes": {
+            "type": "number"
+          },
+          "weeks": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "day",
+          "actualMinutes",
+          "limitMinutes",
+          "weeks"
+        ]
+      },
+      "AttendanceWeekDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "workMinutes": {
+            "type": "number"
+          },
+          "averageMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageWeeks": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "weekStart",
+          "workMinutes",
+          "averageMinutes",
+          "averageWeeks"
+        ]
+      },
+      "AttendanceEmployeeHintsDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceHintDto"
+            }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceWeekDto"
+            }
+          }
+        },
+        "required": [
+          "employeeId",
+          "hints",
+          "weeks"
+        ]
+      },
       "InspectorEvidenceRevisionResponseDto": {
         "type": "object",
         "properties": {
@@ -79172,6 +80241,16 @@
             "type": "string",
             "example": "0.000"
           },
+          "missingQty": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Reported as not arrived, not resolved yet (AUT-3542)."
+          },
+          "lostQty": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Written off as lost."
+          },
           "returningQty": {
             "type": "string",
             "description": "Announced return not yet accepted by the source site"
@@ -79243,6 +80322,8 @@
           "shippedQty",
           "receivedQty",
           "returnedQty",
+          "missingQty",
+          "lostQty",
           "returningQty",
           "blockedQty",
           "wrongItemNote",
@@ -79448,7 +80529,8 @@
               "RECEIVED",
               "RETURN_ANNOUNCED",
               "RETURN_BLOCKED",
-              "RETURNED"
+              "RETURNED",
+              "LOST"
             ]
           },
           "occurredAt": {
@@ -79749,6 +80831,72 @@
           "idempotencyKey",
           "reason",
           "lines"
+        ]
+      },
+      "ClarificationStockTransferLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "qty"
+        ]
+      },
+      "FoundStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClarificationStockTransferLineDto"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
+          "lines"
+        ]
+      },
+      "WriteOffStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClarificationStockTransferLineDto"
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
+          "lines",
+          "note"
         ]
       },
       "AcceptReturnStockTransferLineDto": {
@@ -83590,6 +84738,7 @@
           "INSPECTED",
           "DISPOSED",
           "IMPORT_BASELINE",
+          "DISPOSAL_REVERTED",
           "OWNER_CHANGED"
         ]
       },
@@ -84185,6 +85334,10 @@
             "items": {
               "$ref": "#/components/schemas/TyreSetEventResponseDto"
             }
+          },
+          "hasDisposalRecord": {
+            "type": "boolean",
+            "description": "Set detail only: a disposal consent record exists (GET :id/disposal)."
           },
           "latestMeasurement": {
             "nullable": true,
@@ -85183,6 +86336,225 @@
         },
         "required": [
           "workshopOrderId"
+        ]
+      },
+      "TyreDisposalConsentType": {
+        "type": "string",
+        "enum": [
+          "WRITTEN",
+          "VERBAL"
+        ]
+      },
+      "DisposeTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "consentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalConsentType"
+              }
+            ]
+          },
+          "consentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "WRITTEN: id of the CONSENT document filed on this set."
+          },
+          "personName": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "VERBAL: who agreed."
+          },
+          "consentTime": {
+            "type": "string",
+            "example": "14:30",
+            "description": "VERBAL: clock time."
+          },
+          "staffName": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "VERBAL: the employee who took the consent."
+          }
+        },
+        "required": [
+          "reason",
+          "consentType",
+          "consentDate"
+        ]
+      },
+      "TyreDisposalState": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "DISPOSED",
+          "OBJECTED",
+          "CANCELLED",
+          "REVERTED"
+        ]
+      },
+      "TyreDisposalRecordDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalState"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "consentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalConsentType"
+              }
+            ]
+          },
+          "consentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "consentTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "personName": {
+            "type": "string",
+            "nullable": true
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "earliestDisposalOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "confirmationSent": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "VERBAL: whether the confirmation e-mail was accepted by the mail provider."
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "consentType",
+          "consentDate",
+          "consentTime",
+          "personName",
+          "staffName",
+          "earliestDisposalOn",
+          "confirmationSent"
+        ]
+      },
+      "TyreSetDocumentKind": {
+        "type": "string",
+        "enum": [
+          "CONSENT",
+          "DISPOSER_PROOF"
+        ]
+      },
+      "TyreSetDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetDocumentKind"
+              }
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed read URL."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "filename",
+          "createdAt",
+          "url"
+        ]
+      },
+      "TyreDisposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalRecordDto"
+              }
+            ]
+          },
+          "canComplete": {
+            "type": "boolean",
+            "description": "A marked set may be disposed of now (waiting period over)."
+          },
+          "canRevert": {
+            "type": "boolean",
+            "description": "This user may take the disposal back."
+          },
+          "revertAsManager": {
+            "type": "boolean",
+            "description": "True for the management (\"Wieder aufnehmen\"), false for the plain undo."
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetDocumentResponseDto"
+            }
+          }
+        },
+        "required": [
+          "record",
+          "canComplete",
+          "canRevert",
+          "revertAsManager",
+          "documents"
+        ]
+      },
+      "UploadTyreSetDocumentBodyDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetDocumentKind"
+              }
+            ]
+          }
+        },
+        "required": [
+          "file",
+          "kind"
         ]
       },
       "TyrePrepareTickDto": {

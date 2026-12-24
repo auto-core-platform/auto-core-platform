@@ -6,7 +6,8 @@ import {
   resolveLoanerFeeQuantityDays,
 } from './workshop-loaner-fee.helpers.js';
 import { computeDocumentAmounts } from '../invoices/document-amounts.js';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
+
+const AT_VAT_RATE = new Prisma.Decimal(20);
 
 const amount = (value: unknown) =>
   new Prisma.Decimal((value ?? 0) as string | number | Prisma.Decimal);
@@ -43,6 +44,7 @@ describe('workshop-loaner-fee.helpers', () => {
       workshopTaskId: 'task-1',
       unitPriceCents: 4500,
       quantityDays: 3,
+      vatRate: AT_VAT_RATE,
     });
     expect(row.type).toBe(WorkshopLineItemType.FEE);
     expect(row.item_no).toBe(LOANER_FEE_ITEM_NO);
@@ -54,6 +56,17 @@ describe('workshop-loaner-fee.helpers', () => {
       new Prisma.Decimal((row.unit_price ?? 0) as string | number | Prisma.Decimal).toString(),
     ).toBe('37.5');
     expect(amount(row.gross_unit_price).toString()).toBe('45');
+  });
+
+  it('AUT-4343: works the net price back with the German rate', () => {
+    const row = buildLoanerFeeLineItemData({
+      tenantId: 't-1',
+      workshopTaskId: 'task-1',
+      unitPriceCents: 11900,
+      quantityDays: 1,
+      vatRate: new Prisma.Decimal(19),
+    });
+    expect(amount(row.unit_price).toFixed(2)).toBe('100.00');
   });
 
   it.each([
@@ -68,6 +81,7 @@ describe('workshop-loaner-fee.helpers', () => {
         workshopTaskId: 'task-1',
         unitPriceCents,
         quantityDays,
+        vatRate: AT_VAT_RATE,
       });
       const amounts = computeDocumentAmounts([
         {
@@ -75,7 +89,7 @@ describe('workshop-loaner-fee.helpers', () => {
           quantity: amount(row.quantity),
           unitPrice: amount(row.unit_price),
           grossUnitPrice: amount(row.gross_unit_price),
-          taxRate: DEFAULT_VAT_RATE,
+          taxRate: AT_VAT_RATE,
         },
       ]);
       expect(amounts.totalGross.toFixed(2)).toBe(total);

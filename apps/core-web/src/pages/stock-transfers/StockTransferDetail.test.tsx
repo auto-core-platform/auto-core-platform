@@ -35,6 +35,8 @@ const apiMocks = vi.hoisted(() => ({
   useShipStockTransfer: vi.fn(),
   useReceiveStockTransfer: vi.fn(),
   useReturnStockTransfer: vi.fn(),
+  useFoundStockTransfer: vi.fn(),
+  useWriteOffStockTransfer: vi.fn(),
   useAcceptReturnStockTransfer: vi.fn(),
   generateId: vi.fn(),
   downloadDocument: vi.fn(),
@@ -63,6 +65,8 @@ vi.mock('@/api/stock-transfers', () => ({
   useShipStockTransfer: apiMocks.useShipStockTransfer,
   useReceiveStockTransfer: apiMocks.useReceiveStockTransfer,
   useReturnStockTransfer: apiMocks.useReturnStockTransfer,
+  useFoundStockTransfer: apiMocks.useFoundStockTransfer,
+  useWriteOffStockTransfer: apiMocks.useWriteOffStockTransfer,
   useAcceptReturnStockTransfer: apiMocks.useAcceptReturnStockTransfer,
   downloadStockTransferDocument: apiMocks.downloadDocument,
 }))
@@ -88,6 +92,8 @@ const baseLine: TransferLine = {
   shippedQty: '0.000',
   receivedQty: '0.000',
   returnedQty: '0.000',
+  missingQty: '0',
+  lostQty: '0',
   returningQty: '0.000',
   blockedQty: '0.000',
   wrongItemNote: null,
@@ -175,6 +181,8 @@ function setup(scenario: Scenario = {}) {
     ship: createMutation(),
     receive: createMutation(),
     return: createMutation(),
+    found: createMutation(),
+    writeOff: createMutation(),
     acceptReturn: createMutation(),
   }
   const transfer: StockTransfer = {
@@ -222,6 +230,8 @@ function setup(scenario: Scenario = {}) {
   apiMocks.useShipStockTransfer.mockReturnValue(mutations.ship)
   apiMocks.useReceiveStockTransfer.mockReturnValue(mutations.receive)
   apiMocks.useReturnStockTransfer.mockReturnValue(mutations.return)
+  apiMocks.useFoundStockTransfer.mockReturnValue(mutations.found)
+  apiMocks.useWriteOffStockTransfer.mockReturnValue(mutations.writeOff)
   apiMocks.useAcceptReturnStockTransfer.mockReturnValue(mutations.acceptReturn)
   apiMocks.generateId.mockReturnValue('idem-key-1')
 
@@ -412,11 +422,14 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       // The availability column only appears while the API sends source-site stock (AUT-1671).
-      const { available, ...alwaysShown } = detail.columns
+      const { available, missing, lost, ...alwaysShown } = detail.columns
       for (const label of Object.values(alwaysShown)) {
         expect(screen.getByRole('columnheader', { name: label })).toBeInTheDocument()
       }
       expect(screen.queryByRole('columnheader', { name: available })).not.toBeInTheDocument()
+      // Only shown once something is under clarification or written off (AUT-3542).
+      expect(screen.queryByRole('columnheader', { name: missing })).not.toBeInTheDocument()
+      expect(screen.queryByRole('columnheader', { name: lost })).not.toBeInTheDocument()
     })
 
     it('renders sku, name and formatted quantities per line', () => {
@@ -430,6 +443,8 @@ describe('StockTransferDetail', () => {
             shippedQty: '3.000',
             receivedQty: '1.000',
             returnedQty: 'n/a',
+            missingQty: '0',
+            lostQty: '0',
           },
         ],
       })
@@ -1249,6 +1264,8 @@ describe('StockTransferDetail', () => {
         shippedQty: '4.000',
         receivedQty: '1.000',
         returnedQty: '0.000',
+        missingQty: '0',
+        lostQty: '0',
         sourceLocationId: 'bin-1',
         destLocationId: 'bin-2',
       },
@@ -1259,6 +1276,8 @@ describe('StockTransferDetail', () => {
         shippedQty: '2.000',
         receivedQty: '2.000',
         returnedQty: '0.000',
+        missingQty: '0',
+        lostQty: '0',
         destLocationId: null,
       },
       {
@@ -1268,6 +1287,8 @@ describe('StockTransferDetail', () => {
         shippedQty: '3.000',
         receivedQty: '0.000',
         returnedQty: '0.000',
+        missingQty: '0',
+        lostQty: '0',
         destLocationId: null,
       },
     ]
@@ -1539,7 +1560,7 @@ describe('StockTransferDetail', () => {
 
       expect(within(dialog).getByLabelText(detail.returnReasons.NOT_ARRIVED)).toBeChecked()
       expect(within(dialog).getByLabelText(detail.returnReasons.TRANSPORT_DAMAGE)).toBeDisabled()
-      expect(within(dialog).getByRole('button', { name: detail.returnDialog.confirm })).toBeEnabled()
+      expect(within(dialog).getByRole('button', { name: detail.returnDialog.confirmNotArrived })).toBeEnabled()
     })
 
     it('cancelling the return dialog books nothing (AUT-1677)', async () => {
@@ -1555,6 +1576,134 @@ describe('StockTransferDetail', () => {
 
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
       expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('not arrived clarification (AUT-3542)', () => {
+    const clarification = detail.clarification
+    const open = {
+      transfer: { status: 'SHIPPED' as const, returnReason: 'NOT_ARRIVED' as const },
+      lines: [{ ...baseLine, shippedQty: '2.000', missingQty: '2' }],
+    }
+
+    it('reports goods as not arrived after saying that nothing is booked back', async () => {
+      const mutations = setup({ transfer: { status: 'SHIPPED' }, lines: [{ ...baseLine, shippedQty: '2.000' }] })
+      renderPage()
+
+      fireEvent.change(within(lineRow()).getByPlaceholderText(detail.returnQtyPlaceholder), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByLabelText(detail.returnReasons.NOT_ARRIVED))
+      expect(dialog).toHaveAccessibleDescription(detail.returnDialog.effectNotArrived)
+      fireEvent.click(within(dialog).getByRole('button', { name: detail.returnDialog.confirmNotArrived }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.reportedMissing))
+      expect(mutations.return.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'NOT_ARRIVED', lines: [{ id: 'line-1', returnQty: 2 }] }),
+      )
+    })
+
+    it('names the written-off loss and its reason in the history', async () => {
+      setup({})
+      apiMocks.useStockTransferHistory.mockReturnValue({
+        data: [
+          { id: 'lost-0', kind: 'LOST', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: 'Paket fehlt', lines: [] },
+        ],
+        isLoading: false,
+        error: null,
+      })
+      renderPage()
+
+      const lost = await screen.findByTestId('transfer-history-LOST')
+      expect(lost).toHaveTextContent(detail.history.steps.LOST)
+      expect(lost).toHaveTextContent('Paket fehlt')
+    })
+
+    it('keeps the card and names the part when the server refuses the write-off', async () => {
+      const mutations = setup(open)
+      mutations.writeOff.mutateAsync.mockRejectedValue({
+        response: { status: 422, data: { code: 'STOCK_TRANSFER_LOSS_VALUE_MISSING', lineId: 'line-1', sku: 'BRK-001' } },
+      })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.writeOffLoss }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.change(within(dialog).getByLabelText(clarification.note), { target: { value: 'Verlust' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: actions.writeOffLoss }))
+
+      await waitFor(() => expect(within(lineRow()).getByRole('alert')).toHaveTextContent('BRK-001'))
+      expect(screen.getByTestId('transfer-clarification')).toBeInTheDocument()
+    })
+
+    it('books a found quantity back after the confirmation', async () => {
+      const mutations = setup(open)
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.foundMissing }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: clarification.confirmFound }))
+
+      await waitFor(() =>
+        expect(mutations.found.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          idempotencyKey: 'idem-key-1',
+          lines: [{ id: 'line-1', qty: 2 }],
+        }),
+      )
+      expect(mutations.writeOff.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('writes a loss off only with a reason and a quantity in range', async () => {
+      const mutations = setup(open)
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.writeOffLoss }))
+      const dialog = await screen.findByRole('alertdialog')
+      const confirm = within(dialog).getByRole('button', { name: actions.writeOffLoss })
+      expect(confirm).toBeDisabled()
+      expect(confirm).toHaveAccessibleDescription(clarification.blocker.noteMissing)
+
+      fireEvent.change(within(dialog).getByLabelText(clarification.note), { target: { value: ' Paket fehlt ' } })
+      const qty = within(dialog).getByRole('spinbutton')
+      fireEvent.change(qty, { target: { value: '3' } })
+      expect(confirm).toHaveAccessibleDescription(clarification.blocker.qtyRange)
+      fireEvent.change(qty, { target: { value: '0' } })
+      expect(confirm).toHaveAccessibleDescription(clarification.blocker.qtyMissing)
+      fireEvent.change(qty, { target: { value: '1' } })
+      fireEvent.click(confirm)
+
+      await waitFor(() =>
+        expect(mutations.writeOff.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          idempotencyKey: 'idem-key-1',
+          lines: [{ id: 'line-1', qty: 1 }],
+          note: 'Paket fehlt',
+        }),
+      )
+    })
+
+    it('offers found but no write-off without the stock correction permission', () => {
+      setup({ ...open, role: 'SALES' })
+      renderPage()
+
+      expect(screen.getByRole('button', { name: actions.foundMissing })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: actions.writeOffLoss })).not.toBeInTheDocument()
+    })
+
+    it('shows the destination site that it waits for the source site', () => {
+      setup({ ...open, memberSiteIds: [TO_SITE], activeSiteId: TO_SITE })
+      renderPage()
+
+      expect(screen.getByTestId('transfer-clarification')).toHaveTextContent('Werkstatt Nord')
+      expect(screen.queryByRole('button', { name: actions.foundMissing })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: actions.writeOffLoss })).not.toBeInTheDocument()
+    })
+
+    it('shows no clarification card while nothing is missing', () => {
+      setup({ transfer: { status: 'SHIPPED' }, lines: [{ ...baseLine, shippedQty: '2.000' }] })
+      renderPage()
+
+      expect(screen.queryByTestId('transfer-clarification')).not.toBeInTheDocument()
     })
   })
 
