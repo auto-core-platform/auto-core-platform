@@ -95,7 +95,8 @@
       "restricted": "Legacy (GDPR-restricted)",
       "hidden": "{{count}} hidden",
       "privacyStale": "Privacy notice outdated"
-    }
+    },
+    "deleteBlockedAskAdmin": "Linked orders or invoices. Please ask an administrator."
   },
   "peek": {
     "titleFallback": "Customer",
@@ -317,6 +318,11 @@
     "updated": "Customer updated",
     "created": "Customer created",
     "saveFailed": "Failed to save customer",
+    "duplicate": {
+      "exists": "{{customer}} already exists",
+      "open": "Open this customer",
+      "createAnyway": "Create anyway"
+    },
     "openExisting": "Open customer",
     "moreDetails": "More details",
     "requiredHint": "* Required",
@@ -573,6 +579,42 @@
         "file": "File is missing",
         "fileTooLarge": "File larger than 10 MB"
       }
+    }
+  },
+  "gdpr": {
+    "title": "Data protection",
+    "infoLabel": "About data protection",
+    "infoText": "The access report (Art. 15) and data export (Art. 20) download as JSON files. “Erase data” anonymises the customer data; documents are kept because of legal retention duties. Deadline for requests: one month.",
+    "access": "Download access report",
+    "export": "Export data",
+    "erase": "Erase data",
+    "searchKeywords": "GDPR DSGVO privacy access request export erasure delete Art. 15 17 20",
+    "files": {
+      "access": "access-report",
+      "export": "data-export"
+    },
+    "downloaded": "File downloaded",
+    "downloadFailed": "Download failed",
+    "erased": "Customer data erased",
+    "alreadyErased": "Data was already erased",
+    "eraseFailed": "Erasure failed",
+    "dialog": {
+      "title": "Permanently erase data",
+      "loadingInvoices": "Loading open invoices …",
+      "invoicesFailed": "Open invoices not loaded",
+      "retry": "Reload",
+      "noInvoices": "No open invoices",
+      "invoices_one": "{{count}} open invoice ({{amount}})",
+      "invoices_other": "{{count}} open invoices ({{amount}})",
+      "noOrders": "No open orders",
+      "orders_one": "{{count}} open order",
+      "orders_other": "{{count}} open orders",
+      "nameLabel": "Type “{{name}}” to confirm",
+      "typeNameReason": "Enter the customer’s name",
+      "invoicesReason": "Open invoices must be loaded",
+      "cancelReservations": "Cancel reservations",
+      "confirmReservationsReason": "Confirm cancelling the reservations",
+      "cancel": "Cancel"
     }
   },
   "merge": {

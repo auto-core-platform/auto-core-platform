@@ -1,3 +1,5 @@
+import { lookupCustomerDuplicates } from './customer-duplicate-lookup.js';
+import type { CustomerDuplicateCheckQueryDto } from './dto/customer-duplicate-check.dto.js';
 import {
   BadRequestException,
   ConflictException,
@@ -400,6 +402,11 @@ export class CustomerService {
       createCustomerDto.email,
     );
     return this.maskCustomerCustomFields(created);
+  }
+
+  async findDuplicates(probe: CustomerDuplicateCheckQueryDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    return lookupCustomerDuplicates(this.prisma, tenantId, probe);
   }
 
   /** The create response for an `Idempotency-Key` replay; a deleted customer answers 404. */

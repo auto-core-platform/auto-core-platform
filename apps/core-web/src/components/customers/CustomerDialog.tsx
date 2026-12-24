@@ -39,6 +39,7 @@ import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { CustomerDialogActions } from './CustomerDialogActions'
+import { CustomerDuplicateWarning } from './CustomerDuplicateWarning'
 import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 
 interface CustomerDialogProps {
@@ -91,7 +92,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     const isOpen = controlledOpen ?? open
-    const { onSubmit, onSubmitDefault, isPending, existingCustomer, failure, reset } = useCustomerDialogSubmit({
+    const { onSubmit, onSubmitDefault, onCreateAnyway, duplicate, isPending, existingCustomer, failure, reset } = useCustomerDialogSubmit({
         customer,
         withOpen,
         fieldNames: Object.keys(DEFAULT_CUSTOMER),
@@ -302,6 +303,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                         {failure}
                     </p>
                 ) : null}
+                    <CustomerDuplicateWarning control={form.control} warning={duplicate} isPending={isPending} onCreateAnyway={form.handleSubmit(onCreateAnyway)} />
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <CustomerDialogActions
                             isEdit={isEdit}

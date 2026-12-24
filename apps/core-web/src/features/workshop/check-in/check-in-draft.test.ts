@@ -5,7 +5,8 @@ import {
   buildUpdatePayload,
   draftFromCheckIn,
   hasVehicleValues,
-  reconcileVehicleValues,
+  reconcileDraft,
+  type CheckInDraftSnapshot,
 } from './check-in-draft'
 
 describe('check-in draft helpers', () => {
@@ -84,22 +85,60 @@ describe('check-in draft helpers', () => {
   })
 })
 
-describe('reconcileVehicleValues (AUT-3909)', () => {
-  const seen = { odometer: 88000, fuel_level: 60 }
-  const server = { odometer: 88500, fuel_level: 60 }
-  const reconcile = (draft: typeof seen, inFlight: typeof seen | null = null) =>
-    reconcileVehicleValues({ server, seen, draft, inFlight })
+describe('reconcileDraft', () => {
+  const base = {
+    odometer: 88000,
+    fuel_level: 60,
+    items_left: '',
+    key_count: 1,
+    warning_lights: [] as string[],
+    condition: { tyre_season: 'UNKNOWN' as const, exterior_notes: '', interior_notes: '' },
+    damage_markers: [] as CheckInDraftSnapshot['damage_markers'],
+  }
+  const marker = { id: 'm1', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: [] }
+  const reconcile = (server: CheckInDraftSnapshot, draft: CheckInDraftSnapshot, own: CheckInDraftSnapshot[] = []) =>
+    reconcileDraft({ server, base: [base], own, draft })
 
-  it('adopts a server change for an untouched field', () => {
-    expect(reconcile(seen)).toEqual({ taken: { odometer: 88500 }, conflict: false })
+  /** One change of every field a save sends, and another one for the other side. */
+  const changes: Array<[string, Partial<CheckInDraftSnapshot>, Partial<CheckInDraftSnapshot>]> = [
+    ['odometer', { odometer: 88500 }, { odometer: 88100 }],
+    ['fuel_level', { fuel_level: 50 }, { fuel_level: 40 }],
+    ['items_left', { items_left: 'Kindersitz' }, { items_left: 'Koffer' }],
+    ['key_count', { key_count: 2 }, { key_count: 3 }],
+    ['warning_lights', { warning_lights: ['ABS'] }, { warning_lights: ['ESP'] }],
+    ['tyre_season', { condition: { ...base.condition, tyre_season: 'WINTER' } }, { condition: { ...base.condition, tyre_season: 'SUMMER' } }],
+    ['exterior_notes', { condition: { ...base.condition, exterior_notes: 'nass' } }, { condition: { ...base.condition, exterior_notes: 'staubig' } }],
+    ['interior_notes', { condition: { ...base.condition, interior_notes: 'Hund' } }, { condition: { ...base.condition, interior_notes: 'sauber' } }],
+    ['damage_markers', { damage_markers: [marker] }, { damage_markers: [{ ...marker, id: 'm2' }] }],
+  ]
+
+  it.each(changes)('takes over %s when only the server changed it', (_field, theirs) => {
+    const server = { ...base, ...theirs }
+    expect(reconcile(server, base)).toEqual({ merged: server, serverChanged: true, taken: true, conflict: false })
   })
 
-  it('flags a field both sides changed', () => {
-    expect(reconcile({ odometer: 88100, fuel_level: 60 })).toEqual({ taken: {}, conflict: true })
+  it.each(changes)('reports a conflict when both sides changed %s', (_field, theirs, mine) => {
+    expect(reconcile({ ...base, ...theirs }, { ...base, ...mine }).conflict).toBe(true)
   })
 
-  it('does not mistake its own write for a correction', () => {
-    const own = { odometer: 88500, fuel_level: 60 }
-    expect(reconcile({ odometer: 88600, fuel_level: 60 }, own)).toEqual({ taken: {}, conflict: false })
+  it.each(changes)('does not mistake its own save of %s for a change by someone else', (_field, theirs, mine) => {
+    const own = { ...base, ...theirs }
+    expect(reconcile(own, { ...base, ...mine }, [own])).toMatchObject({ taken: false, conflict: false })
+  })
+
+  it('keeps the own edit next to the one taken over, also inside the condition', () => {
+    const mine = { ...base, odometer: 88100, condition: { ...base.condition, interior_notes: 'Hund' } }
+    const theirs = { ...base, items_left: 'Kindersitz', condition: { ...base.condition, exterior_notes: 'nass' } }
+    expect(reconcile(theirs, mine).merged).toEqual({
+      ...base,
+      odometer: 88100,
+      items_left: 'Kindersitz',
+      condition: { tyre_season: 'UNKNOWN', exterior_notes: 'nass', interior_notes: 'Hund' },
+    })
+  })
+
+  it('changes nothing when only the revision moved', () => {
+    const mine = { ...base, odometer: 88100 }
+    expect(reconcile({ ...base }, mine)).toEqual({ merged: mine, serverChanged: false, taken: false, conflict: false })
   })
 })

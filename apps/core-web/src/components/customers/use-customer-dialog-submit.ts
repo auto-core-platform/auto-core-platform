@@ -11,6 +11,7 @@ import { parseEmailTakenCustomer, type ExistingCustomerRef } from '@/pages/custo
 import { getErrorMessage } from '@/api/api-error'
 import { buildCustomerPayload, markRefusedFields, withoutPaymentTerms } from './customer-submit'
 import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
+import { useCustomerDuplicateGuard } from './use-customer-duplicate-guard'
 
 type Options = {
     customer?: Customer
@@ -36,6 +37,8 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
     const [failure, setFailure] = useState<string | null>(null)
     const [existingCustomer, setExistingCustomer] = useState<ExistingCustomerRef | null>(null)
 
+    const duplicates = useCustomerDuplicateGuard<CustomerSubmitMode>()
+
     const save = async (payload: Partial<Customer>, openAfter: boolean) => {
         if (customer) {
             await updateMutation.mutateAsync({ id: customer.id, data: payload })
@@ -50,9 +53,11 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
         toastSuccessWithOpen(t('dialog.created'), () => navigate(`/customers/${created.id}`))
     }
 
-    const saveAndFinish = async (payload: Partial<Customer>, mode: CustomerSubmitMode) => {
+    const saveAndFinish = async (payload: Partial<Customer>, mode: CustomerSubmitMode, anyway: boolean) => {
         setExistingCustomer(null)
         setFailure(null)
+        if (anyway || customer) duplicates.clear()
+        else if (!(await duplicates.mayCreate(payload, mode))) return
         try {
             const openId = await save(payload, mode === 'open')
             finish()
@@ -66,14 +71,14 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
         }
     }
 
-    const submitWith = (mode: CustomerSubmitMode) => async (formData: Partial<Customer>) => {
+    const submitWith = (mode: CustomerSubmitMode, anyway = false) => async (formData: Partial<Customer>) => {
         const built = buildCustomerPayload(formData, customer)
         const payload = canEditPaymentTerms ? built : withoutPaymentTerms(built)
         // A held Enter or a double click must not send a second create before isPending has disabled the buttons.
         if (inFlight.current) return
         inFlight.current = true
         try {
-            await saveAndFinish(payload, mode)
+            await saveAndFinish(payload, mode, anyway)
         } finally {
             inFlight.current = false
         }
@@ -83,9 +88,12 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
     const reset = () => {
         setFailure(null)
         setExistingCustomer(null)
+        duplicates.clear()
     }
 
     return {
+        duplicate: duplicates.warning,
+        onCreateAnyway: submitWith(duplicates.warning?.mode ?? 'create', true),
         reset,
         onSubmit: submitWith('create'),
         onSubmitDefault: withOpen && !customer ? submitWith('open') : submitWith('create'),

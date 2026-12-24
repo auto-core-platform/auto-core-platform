@@ -48,6 +48,10 @@ import { CustomerActivityResponseDto } from './dto/customer-activity-response.dt
 import { CustomerDetailResponseDto } from './dto/customer-detail-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
 import {
+  CustomerDuplicateCheckQueryDto,
+  CustomerDuplicateCheckResponseDto,
+} from './dto/customer-duplicate-check.dto.js';
+import {
   assertNoPageModeLimit,
   parsePageModeParams,
 } from '../common/list-cursor/index.js';
@@ -158,6 +162,16 @@ export class CustomerController {
       (customer) => customer.id,
       (id) => this.customerService.findCreated(id),
     );
+  }
+
+  @Get('duplicate-check')
+  @ApiOperation({
+    summary:
+      'Existing customers with the same phone number (any spelling) or UID',
+  })
+  @ApiOkResponse({ type: CustomerDuplicateCheckResponseDto })
+  duplicateCheck(@Query() query: CustomerDuplicateCheckQueryDto) {
+    return this.customerService.findDuplicates(query);
   }
 
   @Get('capped-count')
