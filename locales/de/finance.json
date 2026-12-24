@@ -681,6 +681,7 @@
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
         "quantityCheck": "Menge prüfen",
+        "offlineQueued": "Keine Verbindung, wird gesendet, sobald das Netz da ist",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",

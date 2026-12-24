@@ -28057,7 +28057,10 @@ export interface operations {
     PurchaseController_receiveItems: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. The same key (per tenant) with the same body books once; a repeat returns the order. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
