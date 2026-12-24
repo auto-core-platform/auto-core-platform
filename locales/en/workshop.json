@@ -803,6 +803,7 @@
         "vehicle": "Choose a vehicle",
         "noCustomer": "Customer missing",
         "bay": "Choose a bay",
+        "windowMissing": "Choose start and end",
         "window": "End must be after the start",
         "collision": "Bay is taken: choose another time",
         "checking": "Check still running"

@@ -803,6 +803,7 @@
         "vehicle": "Fahrzeug wählen",
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
+        "windowMissing": "Beginn und Ende wählen",
         "window": "Ende muss nach dem Beginn liegen",
         "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen",
         "checking": "Prüfung läuft noch"
