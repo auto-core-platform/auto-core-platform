@@ -116,6 +116,10 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
 
+### Amendment 2026-12-23: bulk confirmation of unambiguous matches
+
+[AUT-2924](https://linear.app/auto-core-platform/issue/AUT-2924): staff can confirm several unambiguous payments in one step. A match is unambiguous when the reference names the invoice, the amount is exactly its open amount, no other invoice matches both or scores as high (the tie rule of AUT-2917), no other open payment claims the invoice and no hand-recorded transfer of that amount waits on it. The overview shows every payment beside its invoice and nothing is booked before the user confirms it. Each payment is confirmed on its own (source `RULES`), so one refusal does not stop the others, and the booked ones can be undone together.
+
 ## Amendment (2026-12-23) — Signed amounts and manual transfers in the reconciliation CSV
 
 [AUT-2930](https://linear.app/auto-core-platform/issue/AUT-2930): the column Betrag must add up to the active payments. This changes the CSV format of AUT-2597; batches exported earlier stay byte for byte as they were.
@@ -124,3 +128,12 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 - **Manual transfers.** A transfer recorded by hand on the invoice (AUT-2640) is exported in the same file with Art `Manuell`; Bankreferenz and Rest der Überweisung are empty, Verwendungszweck is its reference, Buchungsdatum its value date. Its reversal is a `Storno` line if it was exported before; reversed before the first export, both are omitted. Transfers recorded before this change are part of the next batch.
 - **Exactly once.** A manual transfer exported as `Manuell` and later linked to a statement line is not exported again. It can still be unlinked; an exported `Zuordnung` cannot.
 - **Unchanged.** One batch per legal entity, every query bound to `tenant_id` and legal entity. Credit refunds and credit offsets are not part of this file.
+
+## Amendment (2026-12-23) — Credits for open items of the previous system
+
+[AUT-2978](https://linear.app/auto-core-platform/issue/AUT-2978): a customer may pay a debt that exists only in the legacy open items (ADR-0031). ACP books nothing for it; accounting settles it.
+
+- **Hint.** For a whole, open EUR credit whose reference names the document number of an open receivable (current applied snapshot, same tenant and legal entity, remaining amount above zero), the suggestions name that item with customer and remaining amount. Only callers with `legacy_open_item.read` get it.
+- **Filing.** One action moves the credit to Ignoriert with the reason "Altposten Vorsystem" and the document number. No `Payment` is written and the legacy document stays unchanged. A `bank_legacy_filings` row records the filing.
+- **Undo.** Restoring the credit marks the filing reversed.
+- **Export.** The reconciliation CSV carries each filing once as `Altposten Vorsystem`, and an exported filing that was undone once as `Storno` with a negative amount. These lines have no payment in ACP, so the column Betrag adds up to the active payments plus the active filings.

@@ -138,6 +138,7 @@ model Tenant {
   legalEntityBankAccounts          LegalEntityBankAccount[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
+  bankLegacyFilings                BankLegacyFiling[]
   creditNotes                      CreditNote[]
   creditNoteItems                  CreditNoteItem[]
   creditNoteSequences              CreditNoteSequence[]
@@ -721,6 +722,7 @@ model LegalEntity {
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
+  bankLegacyFilings                BankLegacyFiling[]
   accountingProfile                LegalEntityAccountingProfile?
   financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
@@ -871,12 +873,40 @@ model BankExportBatch {
   created_by_user    User?       @relation("BankExportCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
   allocations        Payment[]   @relation("BankExportAllocation")
   reversals          Payment[]   @relation("BankExportReversal")
+  legacyFilings      BankLegacyFiling[] @relation("BankExportLegacyFiling")
+  legacyReversals    BankLegacyFiling[] @relation("BankExportLegacyReversal")
   createdAt          DateTime    @default(now())
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, sequence])
   @@index([tenant_id, legal_entity_id, createdAt(sort: Desc)])
   @@map("bank_export_batches")
+}
+
+/// AUT-2978: a bank credit filed under an open item of the previous system (ADR-0031). No payment is booked;
+/// the filing only feeds the reconciliation export. Undo sets `reversed_at` and keeps the row.
+model BankLegacyFiling {
+  id                  String           @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant           @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity      @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  bank_transaction_id String
+  bank_transaction    BankTransaction  @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  /// The legacy open item at filing time; no foreign key, the import may remove its rows.
+  legacy_document_id  String           @db.Uuid
+  doc_no              String
+  reversed_at         DateTime?
+  export_batch_id     String?
+  export_batch        BankExportBatch? @relation("BankExportLegacyFiling", fields: [tenant_id, export_batch_id], references: [tenant_id, id], onDelete: Restrict)
+  reversal_batch_id   String?
+  reversal_batch      BankExportBatch? @relation("BankExportLegacyReversal", fields: [tenant_id, reversal_batch_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt           DateTime         @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, bank_transaction_id])
+  @@index([tenant_id, legal_entity_id, export_batch_id])
+  @@map("bank_legacy_filings")
 }
 
 enum BankTransactionStatus {
@@ -951,6 +981,7 @@ model BankTransaction {
   collective_count          Int?
   bank_ref                  String
   payments                  Payment[]
+  legacy_filings            BankLegacyFiling[]
   /// AUT-2914: payments on incoming bills that this debit settled.
   purchase_payments         PurchaseInvoicePayment[]
   status                    BankTransactionStatus    @default(UNMATCHED)
@@ -2654,6 +2685,7 @@ model PurchaseOrderItem {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([purchase_order_id, line_no])
+  @@index([tenant_id, catalog_item_id])
   @@map("purchase_order_items")
 }
 
@@ -4932,6 +4964,11 @@ model PurchaseInvoice {
   document_size_bytes     Int?
   document_uploaded_at    DateTime?
 
+  /// AUT-2878 counter-entry in an open fiscal period reversing a posted bill in a locked period.
+  reverses_invoice_id String?
+  reverses_invoice    PurchaseInvoice?  @relation("PurchaseInvoiceReversal", fields: [tenant_id, reverses_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  reversals           PurchaseInvoice[] @relation("PurchaseInvoiceReversal")
+
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
 
@@ -4943,6 +4980,7 @@ model PurchaseInvoice {
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
+  @@index([tenant_id, reverses_invoice_id])
   @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
@@ -6396,6 +6434,9 @@ model TyreSet {
   request_hash         String?                     @db.Char(64)
   /// AUT-2099: storage season ("2026-W" winter period from the swap date, "2026-S" summer) the fee was put on an order for.
   storage_fee_period   String?                     @db.VarChar(8)
+  /// AUT-4159: the FEE line carrying that fee; the fee is open again when the line is gone or its order is cancelled.
+  storage_fee_line_item_id String?
+  storage_fee_line     WorkshopTaskLineItem?       @relation(fields: [tenant_id, storage_fee_line_item_id], references: [tenant_id, id], onDelete: SetNull)
   events               TyreSetEvent[]
   preparations         TyreSetPreparation[]
   outbound_assignments TyreSetOutboundAssignment[]
@@ -6412,6 +6453,7 @@ model TyreSet {
   @@index([tenant_id, site_id, status])
   @@index([tenant_id, planned_swap_on])
   @@index([tenant_id, site_id, updatedAt, id])
+  @@index([tenant_id, storage_fee_line_item_id])
   @@map("tyre_sets")
 }
 
@@ -6618,6 +6660,8 @@ model WorkshopTask {
   media              WorkshopMedia[]
   voice_note_drafts  WorkshopVoiceNoteDraft[]
   line_items_version Int                      @default(0)
+  /// AUT-4022: when the status last changed; kept by a database trigger (line-item writes do not move it).
+  status_changed_at  DateTime                 @default(now())
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -6683,10 +6727,12 @@ model WorkshopTaskLineItem {
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
+  storage_fee_tyre_sets     TyreSet[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
   @@index([labor_operation_id])

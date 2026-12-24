@@ -7,6 +7,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
+import { seedLegacyOpenItemImport } from './support/legacy-import-seed.js';
 import {
   createMemberBearer,
   createTenantAwarePrisma,
@@ -369,8 +370,23 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
     const transfer = await fixture.transfer('RE-LATE-PAGE', 123);
     const response = await listSuggestions(transfer.id).expect(200);
-    expect(response.body.data).toHaveLength(3);
+    // The named invoice does not count toward the three other suggestions (AUT-2916).
+    expect(response.body.data).toHaveLength(4);
     expect(response.body.data[0]).toMatchObject({ invoiceId: exact.id });
+  });
+
+  it('suggests every invoice named in the reference beyond the limit of three (AUT-2916)', async () => {
+    const named = [];
+    for (const number of ['RE-SUM-1', 'RE-SUM-2', 'RE-SUM-3', 'RE-SUM-4'])
+      named.push(await fixture.invoice(number));
+    const transfer = await fixture.transfer(
+      'RE-SUM-1, RE-SUM-2, RE-SUM-3, RE-SUM-4',
+      492,
+    );
+    const response = await listSuggestions(transfer.id).expect(200);
+    expect(candidateIds(response.body)).toEqual(
+      expect.arrayContaining(named.map(({ id }) => id)),
+    );
   });
 
   it('leaves the invoice untouched when importing a transfer and viewing suggestions', async () => {
@@ -1776,26 +1792,9 @@ describe('Bank reconciliation matching (e2e)', () => {
       tenant_id: fixture.ownership.tenant_id,
       source_system: 'synthetic',
     };
-    const run = await prisma.migrationRun.create({
-      data: {
-        ...fixture.ownership,
-        ...source,
-        name: 'Synthetic migration',
-        cutover_date: fixture.date,
-        manifest_json: {},
-        manifest_sha256: '0'.repeat(64),
-      },
-    });
-    const job = await prisma.importJob.create({
-      data: {
-        ...source,
-        entity_type: 'LEGACY_OPEN_ITEM',
-        file_name: 'legacy.csv',
-        file_sha256: '0'.repeat(64),
-        mapping_json: {},
-        options_json: {},
-        totals_json: {},
-      },
+    const { run, job } = await seedLegacyOpenItemImport(prisma, source, {
+      legal_entity_id: fixture.ownership.legal_entity_id,
+      cutover_date: fixture.date,
     });
     const legacy = await prisma.legacyDocument.create({
       data: {

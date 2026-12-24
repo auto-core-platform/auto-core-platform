@@ -124,4 +124,24 @@ describe('LaborOperationsSection', () => {
       }),
     );
   });
+
+  it('AUT-4413: WHEN a member with the cost right saves a work value THEN the internal cost rate is sent', async () => {
+    mocks.operations = [{ ...op, internalCost: 40 }];
+    render(<LaborOperationsSection />);
+    fireEvent.click(screen.getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-003') }));
+    const field = screen.getByLabelText(t.internalCost);
+    expect(field).toHaveValue('40');
+    fireEvent.change(field, { target: { value: '45,5' } });
+    fireEvent.click(screen.getByRole('button', { name: t.save }));
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith({ id: 'o1', data: expect.objectContaining({ internalCost: 45.5 }) }),
+    );
+  });
+
+  it('AUT-4413: WHEN a member without the cost right opens a work value THEN no internal cost field is shown', () => {
+    mocks.role = 'SALES';
+    render(<LaborOperationsSection />);
+    fireEvent.click(screen.getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-003') }));
+    expect(screen.queryByLabelText(t.internalCost)).not.toBeInTheDocument();
+  });
 });

@@ -63,7 +63,8 @@
     "tyreStorage": "QR scan, prepare list, storage receipt.",
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events.",
-    "autosign": "Set up e-signatures with autosign."
+    "autosign": "Set up e-signatures with autosign.",
+    "assistant": "Choose which actions the assistant may take."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -89,7 +90,8 @@
     "tyreStorage": "Tires, Tyres, Tyre storage, Storage, Wheels, Wheel set, Tyre hotel, QR",
     "scanner": "autoscan, Barcode, Scan, Duplicates",
     "webhooks": "Webhook, Event, Callback, URL, Interface",
-    "autosign": "autosign, signature, tablet, AVV, estimate"
+    "autosign": "autosign, signature, tablet, AVV, estimate",
+    "assistant": "assistant, agent, AI, rules, approval"
   },
   "tabs": {
     "finance": "Finance",
@@ -115,7 +117,8 @@
     "tyreStorage": "Tyre storage",
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
-    "autosign": "autosign"
+    "autosign": "autosign",
+    "assistant": "What may the assistant do?"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
@@ -1212,6 +1215,7 @@
       "InventoryCount": "Inventory count",
       "Invoice": "Invoice",
       "InvoiceItem": "Invoice item",
+      "CreditNote": "Credit note",
       "LaborCategory": "Labor category",
       "LaborEntry": "Labor entry",
       "LaborEntryCorrection": "Labor entry correction",
@@ -1464,6 +1468,7 @@
       "empty": "No categories yet. Create one with the form.",
       "notSet": "Not set",
       "invalidRate": "Invalid hourly rate format",
+      "invalidCostRate": "Invalid cost rate format",
       "tree": {
         "collapse": "Collapse",
         "expand": "Expand",
@@ -1496,7 +1501,10 @@
         "activeAria": "Active: {{state}}",
         "stateOn": "on",
         "stateOff": "off",
-        "submit": "Add Category"
+        "submit": "Add Category",
+        "costRate": "Internal cost rate (€/h)",
+        "costRateInfoAria": "About the internal cost rate",
+        "costRateInfo": "Cost per hour when the labor operation or line has none. Free lines use the default labor category (Vehicle data)."
       },
       "editDialog": {
         "title": "Edit Category",
@@ -1631,7 +1639,8 @@
         "description": "Enter a description",
         "aw": "Enter AW of 0 or more",
         "rate": "Enter a rate above 0",
-        "duplicate": "Code already in use"
+        "duplicate": "Code already in use",
+        "internalCost": "Enter a cost rate of 0 or more"
       },
       "bulk": {
         "open": "Change hourly rate",
@@ -1648,7 +1657,8 @@
         "saveFailed": "Labor value not saved",
         "loadFailed": "Labor values not loaded",
         "bulkFailed": "Hourly rate not changed"
-      }
+      },
+      "internalCost": "Internal cost rate (€/h)"
     },
     "priceGroups": {
       "title": "Price groups",
@@ -2138,6 +2148,14 @@
         "stockLabel": "Inventory account",
         "counterLabel": "Counter account for stock change"
       },
+      "fieldErrors": {
+        "digits": "Digits only, at most {{max}}.",
+        "range": "Whole number from {{min}} to {{max}}.",
+        "rejected": "Not saved: check the value.",
+        "chart": "Allowed: {{options}}.",
+        "buKey": "BU key is missing.",
+        "otherField": "another setting"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Note on the expense account",
         "label": "Expense account for incoming bills",
@@ -2236,6 +2254,13 @@
         "countryDatev": "DATEV is only available for legal entities in Germany",
         "countryRzl": "RZL is only available for legal entities in Austria",
         "unknown": "this accounting system is not supported. Choose DATEV, RZL or BMD"
+      },
+      "rounding": {
+        "title": "Rounding",
+        "infoAria": "About the rounding account",
+        "info": "An account without automatic VAT for rounding differences. Without it, affected documents are blocked from export. RZL and BMD also need the tax code without VAT.",
+        "accountLabel": "Rounding account",
+        "steuercodeLabel": "Tax code without VAT"
       }
     },
     "shopSupplies": {
@@ -2344,7 +2369,8 @@
       "finance": "Open Finance settings",
       "legalEntities": "Open Legal Entities settings",
       "sites": "Open Sites settings",
-      "default": "Open settings"
+      "default": "Open settings",
+      "roundingAccount": "Set rounding account"
     },
     "forbidden": "Export scope is incomplete for your account. No document totals are shown. Review site memberships and legal entity access with an administrator.",
     "preview": {
@@ -2352,6 +2378,8 @@
       "summary": "Profile v{{version}} · {{documents}} documents · {{rows}} booking rows",
       "blockers": "Blocking issues",
       "assumedTaxRate": "No export tax rate is stored for {{count}} IG/§ 13b bill(s), 19% was assumed: {{numbers}}. Agree the tax keys with your tax advisor. If a bill is actually 7%: cancel the bill, copy it as a draft, choose 7% there and post it again.",
+      "reasonCount_one": "{{reason}}: {{count}} document",
+      "reasonCount_other": "{{reason}}: {{count}} documents",
       "blockersNote": "Fixable problems block the export. Documents the profile cannot book are missing from the file and listed in the block “Documents are missing from the file”.",
       "blockersInfoAria": "Show blocker info",
       "emptyPeriod": "No exportable documents in this period.",
@@ -2382,15 +2410,14 @@
       "title": "Export run history",
       "info": "A download does not confirm a DATEV import.",
       "infoAria": "Show export download info",
-      "searchPlaceholder": "ID, entity, checksum",
+      "searchPlaceholder": "Search file name",
       "empty": "No authorized export runs yet.",
       "columns": {
-        "legalEntity": "Legal entity",
+        "filename": "File name",
         "period": "Period",
         "documents": "Documents",
         "created": "Created",
         "generatedBy": "Generated by",
-        "checksum": "Checksum",
         "leftOut": "Left out"
       }
     },
@@ -2402,7 +2429,11 @@
       "generatedBy": "Generated by:",
       "sha256": "SHA-256:",
       "created": "Created:",
-      "selectRun": "Select a run from the history table."
+      "selectRun": "Select a run from the history table.",
+      "filename": "File name:",
+      "profile": "Profile:",
+      "total": "Total (gross):",
+      "documents": "Documents"
     },
     "toast": {
       "downloaded": "Export downloaded",
@@ -2429,6 +2460,7 @@
     "generateReason": {
       "period": "Fix the period first.",
       "previewFirst": "Create the preview first.",
+      "profileInvalid": "Check the invalid value in the accounting profile.",
       "profileSaving": "Profile is still saving.",
       "blocked": "Preview has blockers."
     },
@@ -2489,6 +2521,7 @@
       "templateRequired": "Required fields: {{fields}}",
       "templateAllowedValues": "Allowed values:",
       "allowedValues": {
+        "LEGACY_OPEN_ITEM": "Amounts: 1.234,56, 1234,56 or 1234.56 (not 1.234). Type: INVOICE, CREDIT_MEMO, PAYMENT, REFUND, REMINDER_FEE or German words. Currency: EUR. Hold: true/false, blank = no.",
         "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT.",
         "VEHICLE": "Mileage: e.g. 45.000. First registration: DD.MM.YYYY or MM/YYYY.",
         "SUPPLIER_PRICE_LIST": "Amounts: 12,50 or 1.234,56. Unit: pcs, l, m, kg, set.",
@@ -2688,6 +2721,16 @@
         "notCreated": "Not created"
       }
     },
+    "openItems": {
+      "title": "Compared with current items",
+      "before_one": "Before: {{value}} item, {{sum}} (as of {{date}})",
+      "before_other": "Before: {{value}} items, {{sum}} (as of {{date}})",
+      "after_one": "New: {{value}} item, {{sum}}",
+      "after_other": "New: {{value}} items, {{sum}}",
+      "delta": "Removed: {{removed}} · new: {{added}} · changed: {{changed}}",
+      "largeDrop": "More than half drops out",
+      "sourceChanged": "Different source system (before: {{sources}})"
+    },
     "errorReport": {
       "unknownError": "This row could not be imported. Check the values and try again.",
       "normalizedFallback": "The original file is no longer available. This row contains only the saved, normalized values."
@@ -2715,6 +2758,9 @@
       "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
       "olderSnapshotAccept": "I confirm replacing the newer state",
       "olderSnapshotReason": "Confirm the replacement first",
+      "snapshotReplacementHint": "Many items drop out or the source system changes. Applying replaces the current items.",
+      "snapshotReplacementAccept": "I confirm the replacement",
+      "snapshotReplacementReason": "Confirm the replacement first",
       "confirm": "Confirm",
       "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
     },
@@ -3566,5 +3612,21 @@
     "emailRequired": "Enter an email.",
     "emailInvalid": "Enter a valid email.",
     "missing": "Missing: {{fields}}"
+  },
+  "assistant": {
+    "intro": "“Propose only”: a person approves.",
+    "introHintLabel": "About the rules",
+    "introHint": "“Off”: the assistant refuses the action. “Propose only”: it creates a suggestion that is approved in Agent supervision.",
+    "off": "Off",
+    "propose": "Propose only",
+    "auto": "Currently runs without approval",
+    "manualTitle": "Manual only",
+    "manualLine": "Always done by a person. Cannot be changed.",
+    "manualHintLabel": "About manual only",
+    "manualHint": "Payments, receipts, deletions, roles and consent are legally or security relevant. The assistant never performs them.",
+    "empty": "No adjustable actions.",
+    "saved": "Rule saved",
+    "saveFailed": "Rule could not be saved",
+    "loadFailed": "Rules could not be loaded"
   }
 }

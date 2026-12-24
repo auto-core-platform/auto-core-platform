@@ -49,7 +49,7 @@ function approvedValuesToRestore(
   };
 }
 
-function planTask(task: OrderTask, state: ExtraWorkState) {
+export function planTask(task: OrderTask, state: ExtraWorkState) {
   const approved = new Map(
     state.snapshot.lines.map((line) => [line.source_line_id, line]),
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildStockReturnPath, getStockReturnLines } from './credit-note-stock-return'
+import { buildStockReturnPath, getStockReturnLines, getStockReturnProgress } from './credit-note-stock-return'
 
 const invoice = {
   items: [
@@ -33,6 +33,16 @@ describe('credit-note stock return', () => {
     ])
   })
   it('builds a prefilled ledger path', () => {
-    expect(buildStockReturnPath({ itemId: 'cat-1', quantity: '2' })).toBe('/inventory/cat-1/ledger?receive=1&quantity=2')
+    expect(buildStockReturnPath({ itemId: 'cat-1', quantity: '2' }, 'cn-1')).toBe(
+      '/inventory/cat-1/ledger?receive=1&quantity=2&creditNote=cn-1',
+    )
+  })
+  it('reads the booked state of a line and stays unknown without the server answer', () => {
+    const status = {
+      creditNumber: 'CN-1',
+      lines: [{ itemId: 'cat-1', creditedQuantity: '2', bookedQuantity: '0', remainingQuantity: '2', lastBookedAt: null }],
+    }
+    expect(getStockReturnProgress({ itemId: 'cat-1' }, status)).toEqual({ booked: null, remaining: '2', lastBookedAt: null })
+    expect(getStockReturnProgress({ itemId: 'cat-1' }, undefined)).toBeUndefined()
   })
 })

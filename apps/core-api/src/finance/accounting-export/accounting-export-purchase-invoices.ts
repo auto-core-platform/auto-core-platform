@@ -39,7 +39,7 @@ export type ExportPurchaseInvoice = {
   invoice_date: Date;
   total_amount: Prisma.Decimal;
   legal_entity_id: string | null;
-  vendor: { name: string; account_number: string | null };
+  vendor: { id: string; name: string; account_number: string | null };
   lines: PurchaseInvoiceLineFacts[];
 };
 
@@ -107,7 +107,7 @@ export async function loadOwnedPurchaseInvoices(
         invoice_date: true,
         total_amount: true,
         legal_entity_id: true,
-        vendor: { select: { name: true, account_number: true } },
+        vendor: { select: { id: true, name: true, account_number: true } },
         lines: {
           select: {
             id: true,
@@ -455,7 +455,7 @@ export function buildPurchaseInvoiceRows(
   return [...buckets.values()]
     .sort((left, right) => Number(left.rate) - Number(right.rate))
     .map((bucket) => {
-      // A negative sum (return line) is written on the opposite side with a positive amount.
+      // A negative sum (return line or counter-entry) is written on the opposite side with a positive amount.
       const reversed = bucket.gross.isNegative();
       const money = (value: Prisma.Decimal): string =>
         (reversed ? value.abs() : value).toFixed(2);
@@ -527,6 +527,7 @@ export function buildPurchaseInvoiceCandidate(
       ? { exportTaxRateAssumed: true }
       : {}),
     partyName: invoice.vendor.name,
+    vendorId: invoice.vendor.id,
     // Incoming bills reduce what the company earns; shown as a credit like credit notes.
     grossTotal: invoice.total_amount.neg().toFixed(2),
   };

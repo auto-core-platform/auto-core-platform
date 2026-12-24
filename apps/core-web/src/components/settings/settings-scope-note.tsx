@@ -16,6 +16,7 @@ const SETTINGS_SCOPE: Partial<Record<SettingsTab, SettingsScope>> = {
   locations: 'site',
   brands: 'tenant',
   labor: 'tenant',
+  assistant: 'tenant',
 }
 
 function SiteScopeNote() {

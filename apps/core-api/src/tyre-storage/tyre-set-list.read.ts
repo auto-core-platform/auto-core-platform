@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
+import { STORAGE_FEE_LINE_SELECT } from './tyre-storage-fee.helpers.js';
 import { buildTyreSetListOrderBy } from './tyre-set-list.sort.js';
 import {
   buildTyreSetListWhere,
@@ -15,12 +16,14 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
       select: {
         first_name: true;
         last_name: true;
+        company_name: true;
         phone: true;
         email: true;
       };
     };
     vehicle: { select: { plate: true } };
     location: { select: { code: true } };
+    storage_fee_line: typeof STORAGE_FEE_LINE_SELECT;
   };
 }>;
 
@@ -34,6 +37,7 @@ export function tyreSetCustomerSelect(canReadCustomer: boolean) {
     id: true,
     first_name: canReadCustomer,
     last_name: canReadCustomer,
+    company_name: canReadCustomer,
     phone: canReadCustomer,
     email: canReadCustomer,
   } satisfies Prisma.CustomerSelect;
@@ -44,6 +48,7 @@ export function tyreSetListInclude(canReadCustomer: boolean) {
     customer: { select: tyreSetCustomerSelect(canReadCustomer) },
     vehicle: { select: { plate: true } },
     location: { select: { code: true } },
+    storage_fee_line: STORAGE_FEE_LINE_SELECT,
   } satisfies Prisma.TyreSetInclude;
 }
 

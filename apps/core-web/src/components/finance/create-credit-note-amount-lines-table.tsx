@@ -21,6 +21,8 @@ type EditLine = (originalItemId: string, patch: Partial<Pick<AmountCreditLine, '
 type CreateCreditNoteAmountLinesTableProps = {
   isCreditContextLoading: boolean
   lines: AmountCreditLine[]
+  /** Margin-scheme invoice: amounts are gross and quantities cannot be split (AUT-2947). */
+  gross: boolean
   errors: Map<string, AmountValidation>
   onLineChange: EditLine
 }
@@ -29,7 +31,19 @@ type AmountLineProps = {
   line: AmountCreditLine
   error: AmountValidation | undefined
   onLineChange: EditLine
+  gross: boolean
 }
+
+/** Column label keys; on a margin-scheme invoice every amount is gross. */
+const NET_LABELS = {
+  remaining: 'creditNotes.createDialog.remainingNet',
+  discount: 'creditNotes.createDialog.discountAmount',
+} as const
+
+const GROSS_LABELS = {
+  remaining: 'creditNotes.createDialog.remainingGross',
+  discount: 'creditNotes.createDialog.discountAmountGross',
+} as const
 
 const errorIdOf = (line: AmountCreditLine) => `credit-line-amount-${line.originalItemId}-error`
 
@@ -87,8 +101,8 @@ function useRowGross(line: AmountCreditLine) {
 }
 
 function AmountRow(props: AmountLineProps) {
-  const { line, error } = props
-  const gross = useRowGross(line)
+  const { line, error, gross: marginScheme } = props
+  const rowGross = useRowGross(line)
   return (
     <TableRow>
       <TableCell>
@@ -99,52 +113,58 @@ function AmountRow(props: AmountLineProps) {
       <TableCell className="hidden text-right text-muted-foreground sm:table-cell">
         {formatCurrency(Number(line.remainingNet))}
       </TableCell>
-      <TableCell className="text-right">
-        <ReturnQuantityInput {...props} className="ml-auto w-16" />
-      </TableCell>
+      {marginScheme ? null : (
+        <TableCell className="text-right">
+          <ReturnQuantityInput {...props} className="ml-auto w-16" />
+        </TableCell>
+      )}
       <TableCell className="text-right">
         <DiscountAmountInput {...props} className="ml-auto w-24" />
       </TableCell>
-      <TableCell className="hidden text-right sm:table-cell">{gross}</TableCell>
+      {marginScheme ? null : <TableCell className="hidden text-right sm:table-cell">{rowGross}</TableCell>}
     </TableRow>
   )
 }
 
 function AmountCard(props: AmountLineProps) {
-  const { line, error } = props
+  const { line, error, gross: marginScheme } = props
   const { t } = useTranslation('finance')
-  const gross = useRowGross(line)
+  const rowGross = useRowGross(line)
+  const labels = marginScheme ? GROSS_LABELS : NET_LABELS
+  const quantityField = {
+    id: `credit-line-quantity-${line.originalItemId}`,
+    label: t('creditNotes.createDialog.returnQuantity'),
+    input: <ReturnQuantityInput {...props} className="w-full" />,
+  }
   return (
     <CreditNoteLineCard
       description={line.description}
-      details={`${t('creditNotes.createDialog.remainingNet')} ${formatCurrency(Number(line.remainingNet))}`}
+      details={`${t(labels.remaining)} ${formatCurrency(Number(line.remainingNet))}`}
       fields={[
-        {
-          id: `credit-line-quantity-${line.originalItemId}`,
-          label: t('creditNotes.createDialog.returnQuantity'),
-          input: <ReturnQuantityInput {...props} className="w-full" />,
-        },
+        ...(marginScheme ? [] : [quantityField]),
         {
           id: `credit-line-amount-${line.originalItemId}`,
-          label: t('creditNotes.createDialog.discountAmount'),
+          label: t(labels.discount),
           input: <DiscountAmountInput {...props} className="w-full" />,
         },
       ]}
       error={<AmountError line={line} error={error} />}
-      gross={gross}
+      gross={rowGross}
     />
   )
 }
 
-/** Per line either a net price reduction in euros or a returned quantity. */
+/** Per line either a net price reduction in euros or a returned quantity; margin scheme: gross reduction only. */
 export function CreateCreditNoteAmountLinesTable({
   isCreditContextLoading,
   lines,
+  gross,
   errors,
   onLineChange,
 }: CreateCreditNoteAmountLinesTableProps) {
   const { t } = useTranslation('finance')
   const asCards = useCreditLineCards()
+  const labels = gross ? GROSS_LABELS : NET_LABELS
 
   if (isCreditContextLoading) {
     return (
@@ -165,7 +185,7 @@ export function CreateCreditNoteAmountLinesTable({
     return (
       <ul className="space-y-2">
         {lines.map((line) => (
-          <AmountCard key={line.originalItemId} line={line} error={errors.get(line.originalItemId)} onLineChange={onLineChange} />
+          <AmountCard key={line.originalItemId} gross={gross} line={line} error={errors.get(line.originalItemId)} onLineChange={onLineChange} />
         ))}
       </ul>
     )
@@ -175,15 +195,17 @@ export function CreateCreditNoteAmountLinesTable({
       <TableHeader>
         <TableRow>
           <TableHead>{t('creditNotes.createDialog.lineItem')}</TableHead>
-          <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.remainingNet')}</TableHead>
-          <TableHead className="text-right">{t('creditNotes.createDialog.returnQuantity')}</TableHead>
-          <TableHead className="text-right">{t('creditNotes.createDialog.discountAmount')}</TableHead>
-          <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.lineGross')}</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">{t(labels.remaining)}</TableHead>
+          {gross ? null : <TableHead className="text-right">{t('creditNotes.createDialog.returnQuantity')}</TableHead>}
+          <TableHead className="text-right">{t(labels.discount)}</TableHead>
+          {gross ? null : (
+            <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.lineGross')}</TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
         {lines.map((line) => (
-          <AmountRow key={line.originalItemId} line={line} error={errors.get(line.originalItemId)} onLineChange={onLineChange} />
+          <AmountRow key={line.originalItemId} gross={gross} line={line} error={errors.get(line.originalItemId)} onLineChange={onLineChange} />
         ))}
       </TableBody>
     </Table>

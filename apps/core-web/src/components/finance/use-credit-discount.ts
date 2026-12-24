@@ -128,9 +128,10 @@ export function useCreditDiscount(
   enabled: boolean,
   context: InvoiceCreditContextResponseDto | undefined,
   items: readonly InvoiceItem[],
+  marginScheme: boolean,
 ) {
   const { i18n } = useTranslation('finance')
-  const rows = useAmountCreditLines(open, enabled, context, items)
+  const rows = useAmountCreditLines(open, enabled, context, items, marginScheme)
   const { setLines, quantityLines } = rows
   const total = useDiscountTotal(open)
   const { state } = total
