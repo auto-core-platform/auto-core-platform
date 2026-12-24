@@ -13,6 +13,7 @@ import {
   X,
   Check,
   Save,
+  RotateCcw,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -359,7 +360,10 @@ function createDecisionAction(
   }
 }
 
-/** `agentProposal.approve`, `.reject` and `.complete` (manual-only): children are the pending proposals that can be decided. */
+/**
+ * `agentProposal.approve`, `.reject` and `.complete` (manual-only) take the pending proposals that can be
+ * decided as children, `agentProposal.resubmit` the expired ones.
+ */
 export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
   return {
     approve: createDecisionAction(
@@ -373,6 +377,12 @@ export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
       t('approvals.rejectProposalAction'),
       X,
       (access) => can(access, 'agent.proposal.reject'),
+    ),
+    resubmit: createDecisionAction(
+      ENTITY_ACTION_IDS.agentProposalResubmit,
+      t('approvals.resubmitProposalAction'),
+      RotateCcw,
+      (access) => can(access, 'agent.proposal.submit'),
     ),
     complete: createDecisionAction(
       ENTITY_ACTION_IDS.agentProposalComplete,

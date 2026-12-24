@@ -61,12 +61,13 @@ import {
 } from './tenant-member.audit.js';
 import {
   assertMembershipChangeAllowed,
+  assertNotAlreadyMember,
   assertOwnerGrantAllowed,
   type MembershipChangeRequest,
+  type TenantMemberCaller,
 } from './tenant-member.guards.js';
 import {
   buildMembershipUpdateData,
-  collectPaymentData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
 import type { Prisma, TenantMemberRole } from '@prisma/client';
@@ -177,7 +178,7 @@ export class TenantMemberService {
     const tenantId = this.tenantContext.getRequiredTenantId();
     const caller = this.getCaller();
     assertOwnerGrantAllowed(caller, dto.role);
-    await this.assertReinviteAllowed(tenantId, dto);
+    await this.assertInviteeIsNew(tenantId, dto.email, true);
     const actor = membershipAuditActor(
       this.tenantContext.getAuthenticatedUser(),
     );
@@ -186,7 +187,6 @@ export class TenantMemberService {
       dto,
       actor,
       this.tenantContext.getAuthenticatedUser()?.email ?? null,
-      true,
     );
   }
 
@@ -200,6 +200,7 @@ export class TenantMemberService {
     dto: InviteTenantMemberDto,
     caller: AuthenticatedUser,
   ) {
+    await this.assertInviteeIsNew(tenantId, dto.email, false);
     const actor = platformMembershipAuditActor(caller, tenantId);
     const inviterEmail = caller.email ?? null;
     const result = await this.inviteIntoTenant(
@@ -246,6 +247,28 @@ export class TenantMemberService {
       id,
       this.tenantContext.getAuthenticatedUser()?.email ?? null,
     );
+  }
+
+  /**
+   * Platform support (AUT-3222): the explicit, confirmed reactivation of a deactivated member.
+   * Never changes the role. Callers must authorise the caller themselves.
+   */
+  async reactivateAsPlatformAdmin(
+    tenantId: string,
+    id: string,
+    caller: AuthenticatedUser,
+  ) {
+    await this.findMembershipOrThrow(id, tenantId);
+    const actor = platformMembershipAuditActor(caller, tenantId);
+    const pending = await this.systemPrisma.$transaction((tx) =>
+      // Reactivating only adds access, so the platform acts with owner authority.
+      this.applyUpdateInTx(tx, tenantId, id, { isActive: true }, actor, {
+        userId: caller.userId,
+        role: 'OWNER',
+      }),
+    );
+    await this.afterUpdateCommit(pending);
+    return mapTenantMember(pending.updatedMembership);
   }
 
   private async resendInvitation(
@@ -335,7 +358,6 @@ export class TenantMemberService {
     dto: InviteTenantMemberDto,
     actor: AuditActorContext,
     inviterEmail: string | null,
-    guardChange = false,
   ) {
     const normalizedEmail = normalizeEmail(dto.email);
     const firebaseUser = await resolveFirebaseUser(
@@ -358,18 +380,12 @@ export class TenantMemberService {
 
     const membership = await this.systemPrisma.$transaction(async (tx) => {
       await acquireTenantAuthorizationLock(tx, tenantId);
-      if (guardChange) await lockTenantMemberChanges(tx, tenantId);
-      const before = await tx.tenantMember.findFirst({
-        where: { tenant_id: tenantId, user_id: userId },
-        include: { user: true },
-      });
-      // Re-inviting an existing member rewrites role/status: same rules as PATCH, on the row the upsert writes.
-      if (guardChange && before) {
-        await this.assertChangeAllowed(tx, tenantId, before, {
-          role: dto.role,
-          isActive: true,
-        });
-      }
+      // Checked again under the lock: the early check is by email and can race.
+      assertNotAlreadyMember(
+        await tx.tenantMember.findFirst({
+          where: { tenant_id: tenantId, user_id: userId },
+        }),
+      );
       const row = await tx.tenantMember.upsert({
         where: {
           tenant_id_user_id: {
@@ -377,11 +393,7 @@ export class TenantMemberService {
             user_id: userId,
           },
         },
-        update: {
-          role: dto.role,
-          is_active: true,
-          ...collectPaymentData(dto.role),
-        },
+        update: {},
         create: {
           tenant_id: tenantId,
           user_id: userId,
@@ -401,7 +413,7 @@ export class TenantMemberService {
       await syncMemberShadowFromLegacy(tx, {
         tenantId,
         userId,
-        activationChanged: !before?.is_active,
+        activationChanged: true,
       });
       const committed = await tx.tenantMember.findFirstOrThrow({
         where: { id: row.id, tenant_id: tenantId },
@@ -409,9 +421,9 @@ export class TenantMemberService {
       });
       await recordTenantMemberAudit(tx.auditLog, {
         actor,
-        action: before ? 'UPDATE' : 'CREATE',
+        action: 'CREATE',
         entityId: committed.id,
-        before: before ? membershipAuditSnapshot(before) : null,
+        before: null,
         after: membershipAuditSnapshot(committed),
       });
       return committed;
@@ -515,14 +527,18 @@ export class TenantMemberService {
     id: string,
     dto: UpdateTenantMemberDto,
     actor: AuditActorContext,
+    caller: TenantMemberCaller = this.getCaller(),
   ) {
     await acquireTenantAuthorizationLock(tx, tenantId);
     await lockTenantMemberChanges(tx, tenantId);
     const existingMembership = await readMembershipOrThrow(tx, id, tenantId);
-    await this.assertChangeAllowed(tx, tenantId, existingMembership, {
-      role: dto.role,
-      isActive: dto.isActive,
-    });
+    await this.assertChangeAllowed(
+      tx,
+      tenantId,
+      existingMembership,
+      { role: dto.role, isActive: dto.isActive },
+      caller,
+    );
     const row = await tx.tenantMember.update({
       where: { id, tenant_id: tenantId },
       data: buildMembershipUpdateData(dto, existingMembership.role),
@@ -676,6 +692,7 @@ export class TenantMemberService {
     tenantId: string,
     membership: GuardedMembership,
     change: MembershipChangeRequest,
+    caller: TenantMemberCaller = this.getCaller(),
   ): Promise<void> {
     const countOthers = (roles: TenantMemberRole[]) => () =>
       client.tenantMember.count({
@@ -687,7 +704,7 @@ export class TenantMemberService {
         },
       });
     await assertMembershipChangeAllowed(
-      this.getCaller(),
+      caller,
       {
         // The caller is identified by Firebase UID, so compare the member's Firebase UID.
         userId: membership.user.firebaseUid ?? `user:${membership.user_id}`,
@@ -702,24 +719,26 @@ export class TenantMemberService {
     );
   }
 
-  /** Early check before Firebase is touched; `inviteIntoTenant` checks again under the tenant lock. */
-  private async assertReinviteAllowed(
+  /**
+   * Early check before Firebase or the user row is touched. `pendingHint` keeps the team dialog's
+   * "resend" answer (AUT-2604) for an open invitation of an active member.
+   */
+  private async assertInviteeIsNew(
     tenantId: string,
-    dto: InviteTenantMemberDto,
+    email: string,
+    pendingHint: boolean,
   ): Promise<void> {
     const existing = await this.systemPrisma.tenantMember.findFirst({
       where: {
         tenant_id: tenantId,
-        user: { email: normalizeEmail(dto.email) },
+        user: { email: normalizeEmail(email) },
       },
       include: { user: true },
     });
-    if (!existing) return;
-    await this.assertChangeAllowed(this.systemPrisma, tenantId, existing, {
-      role: dto.role,
-      isActive: true,
-    });
-    await this.assertNoPendingInvitation(existing);
+    if (pendingHint && existing?.is_active) {
+      await this.assertNoPendingInvitation(existing);
+    }
+    assertNotAlreadyMember(existing);
   }
 
   /**

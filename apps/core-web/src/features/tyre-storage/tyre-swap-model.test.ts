@@ -76,5 +76,7 @@ describe('tyre swap model', () => {
     expect(buildSwapBody({ ...draft, rimType: 'STEEL', incomingId: 'in' }, ctx).rimType).toBe('STEEL')
     expect(buildSwapBody({ ...draft, rimType: 'ALLOY' }, ctx).rimType).toBe('ALLOY')
     expect(buildSwapBody(draft, ctx).rimType).toBeUndefined()
+    expect(buildSwapBody(draft, ctx, { confirmOtherOwner: true }).confirmOtherOwner).toBe(true)
+    expect(buildSwapBody(draft, ctx, { confirmOtherOwner: false }).confirmOtherOwner).toBeUndefined()
   })
 })

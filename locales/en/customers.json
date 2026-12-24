@@ -384,7 +384,9 @@
         "integer": "Enter a whole number.",
         "range": "Enter 0 to {{max}} days."
       },
-      "save": "Save"
+      "save": "Save",
+      "readOnlyHint": "Changed by accounting, admins or owners.",
+      "readOnlyHintLabel": "Who changes payment terms?"
     },
     "priceGroup": {
       "label": "Price group",
@@ -744,6 +746,7 @@
       "tyreSets": "Tyre sets",
       "notes": "Notes"
     },
+    "paymentTermsKept": "The target keeps its values.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
   }

@@ -530,19 +530,15 @@ export function sortTasksForInvoice<T extends { id: string; createdAt?: Date }>(
   return [...tasks].sort(compareWorkshopTasksForInvoice);
 }
 
-export function buildDraftInvoiceLinesFromOrder(
-  order: BillingOrder & {
-    tasks?: Array<{
-      id: string;
-      createdAt?: Date;
-      line_items?: Array<DraftInvoiceLineItemInput & { id: string }>;
-    }>;
-  },
-  tenantId: string,
+/**
+ * The lines a draft of the order carries, shop supplies included, before they become invoice items. A read-only
+ * preview stops here: a missing detail such as a 0 % reason blocks the draft, not the preview (AUT-4048).
+ */
+export function draftLineInputsFromOrder(
+  order: Parameters<typeof buildDraftInvoiceLinesFromOrder>[0],
   shopSupplies: ShopSuppliesSettings | null,
-  tax: LineTaxContext,
   excludeInvoiceId?: string,
-): DraftInvoiceLinesResult {
+): DraftInvoiceLineItemInput[] {
   const billableLines = sortTasksForInvoice(order.tasks ?? []).flatMap(
     sortedBillableLinesOfTask,
   );
@@ -557,8 +553,24 @@ export function buildDraftInvoiceLinesFromOrder(
       'Cannot create invoice because no billable workshop lines exist on tasks',
     );
   }
+  return withShopSupplies(taskLines, shopSupplies);
+}
+
+export function buildDraftInvoiceLinesFromOrder(
+  order: BillingOrder & {
+    tasks?: Array<{
+      id: string;
+      createdAt?: Date;
+      line_items?: Array<DraftInvoiceLineItemInput & { id: string }>;
+    }>;
+  },
+  tenantId: string,
+  shopSupplies: ShopSuppliesSettings | null,
+  tax: LineTaxContext,
+  excludeInvoiceId?: string,
+): DraftInvoiceLinesResult {
   const lineItems: DraftInvoiceLineItemInput[] = withLineTaxRates(
-    withShopSupplies(taskLines, shopSupplies) as DraftInvoiceLineItemInput[],
+    draftLineInputsFromOrder(order, shopSupplies, excludeInvoiceId),
     tax,
   );
 

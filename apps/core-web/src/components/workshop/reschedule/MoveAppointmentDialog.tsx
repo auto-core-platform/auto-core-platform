@@ -38,11 +38,12 @@ type FormProps = {
   target: MoveAppointmentTarget
   timezone: string
   onMoved: (window: MoveWindow) => void
+  onConflict: () => void
 }
 
-function MoveAppointmentFormBody({ target, timezone, onMoved }: FormProps) {
+function MoveAppointmentFormBody({ target, timezone, onMoved, onConflict }: FormProps) {
   const { t } = useTranslation('workshop')
-  const form = useMoveAppointment({ target, timezone, onMoved })
+  const form = useMoveAppointment({ target, timezone, onMoved, onConflict })
   const today = formatLocalDate(new Date(), timezone)
   const booked = moveFieldsFrom(target, timezone)
   return (
@@ -109,6 +110,7 @@ export function MoveAppointmentDialog({
               key={target.orderId}
               target={target}
               timezone={timezone}
+              onConflict={onClose}
               onMoved={(window) => {
                 onClose()
                 onMoved(target, window)

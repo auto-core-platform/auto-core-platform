@@ -5,6 +5,14 @@
       "public": true,
       "params": []
     },
+    "ACCOUNTING_ALLOCATION_NOT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
       "params": [
@@ -52,7 +60,27 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ACTION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ALREADY_RESUBMITTED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_CUSTOMER_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_DATA_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EMAIL_TAKEN": {
       "public": true,
       "params": []
     },
@@ -65,6 +93,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXPIRED": {
       "public": true,
       "params": []
     },
@@ -85,6 +117,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_TARGET_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_VEHICLE_EXISTS": {
       "public": true,
       "params": []
     },
@@ -1033,6 +1069,10 @@
       "params": []
     },
     "CUSTOMER_NO_CHANGES": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
       "public": true,
       "params": []
     },
@@ -2531,6 +2571,10 @@
         "nextFreeNumber",
         "legalEntityId"
       ]
+    },
+    "INVOICE_ORDER_HAS_UNBILLED_LINES": {
+      "public": true,
+      "params": []
     },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
@@ -4824,6 +4868,14 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "memberId",
+        "role",
+        "isActive"
+      ]
+    },
     "TENANT_MEMBER_IDP_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -5045,6 +5097,10 @@
       "params": []
     },
     "TYRE_SET_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_OTHER_OWNER": {
       "public": true,
       "params": []
     },
@@ -5795,6 +5851,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_COST_BEARER_BILLED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
@@ -6105,6 +6165,15 @@
     "WORKSHOP_ROLE_FORBIDDEN": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_SCHEDULE_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "bayId",
+        "startAt",
+        "endAt"
+      ]
     },
     "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,

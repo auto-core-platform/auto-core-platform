@@ -7623,6 +7623,47 @@
         ]
       }
     },
+    "/api/customers/{id}/payment-terms": {
+      "patch": {
+        "operationId": "CustomerController_updatePaymentTerms",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerPaymentTermsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the payment terms of a customer (accounting, admin, owner)",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
     "/api/customers/{id}/lift-legacy-restriction": {
       "post": {
         "operationId": "CustomerController_liftLegacyRestriction",
@@ -10243,6 +10284,74 @@
         },
         "tags": [
           "AccountingExportReadiness"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-readiness/invoices/{invoiceId}/missing-allocations": {
+      "get": {
+        "operationId": "AccountingAllocationBackfillController_missing",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingAllocationsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingAllocationBackfill"
+        ]
+      },
+      "post": {
+        "operationId": "AccountingAllocationBackfillController_backfill",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingAllocationBackfillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingAllocationsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingAllocationBackfill"
         ]
       }
     },
@@ -14077,6 +14186,37 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/billing-preview": {
+      "get": {
+        "operationId": "WorkshopController_getBillingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopBillingPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Shop supplies surcharge the invoice of this order would carry (AUT-4048)",
         "tags": [
           "Workshop"
         ]
@@ -21725,6 +21865,38 @@
           }
         },
         "summary": "Apply pending agent actions independently by ID",
+        "tags": [
+          "Agent Proposals"
+        ]
+      }
+    },
+    "/api/agent-proposals/{id}/resubmit": {
+      "post": {
+        "description": "Checks the target as it is now and stores a new pending proposal that refers to the expired one (preview_json.resubmitted_from). The expired proposal stays expired.",
+        "operationId": "AgentProposalController_resubmitProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit an expired agent proposal again",
         "tags": [
           "Agent Proposals"
         ]
@@ -30101,6 +30273,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
+    "/api/platform/tenants/{id}/members/{memberId}/reactivate": {
+      "post": {
+        "operationId": "PlatformAdminController_reactivateMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberResponseDto"
                 }
               }
             }
@@ -46635,6 +46845,10 @@
           "revenue_group_name": {
             "type": "string",
             "nullable": true
+          },
+          "is_shop_supplies": {
+            "type": "boolean",
+            "description": "The automatic shop supplies surcharge line."
           }
         },
         "required": [
@@ -49247,6 +49461,22 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "UpdateCustomerPaymentTermsDto": {
+        "type": "object",
+        "properties": {
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 365
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
           }
         }
       },
@@ -52169,6 +52399,26 @@
           "gross"
         ]
       },
+      "AccountingExportBlockedLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "lineNumber": {
+            "type": "number",
+            "description": "1-based position on the document."
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "lineNumber",
+          "description"
+        ]
+      },
       "AccountingExportBlockerDto": {
         "type": "object",
         "properties": {
@@ -52193,6 +52443,9 @@
           "documentNumber": {
             "type": "string",
             "nullable": true
+          },
+          "line": {
+            "$ref": "#/components/schemas/AccountingExportBlockedLineDto"
           }
         },
         "required": [
@@ -52930,6 +53183,13 @@
           },
           "message": {
             "type": "string"
+          },
+          "lines": {
+            "description": "Invoice lines without a frozen account; an account can be added.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportBlockedLineDto"
+            }
           }
         },
         "required": [
@@ -53114,6 +53374,86 @@
           "tenantWideBlockers",
           "data",
           "meta"
+        ]
+      },
+      "MissingAllocationLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "lineNumber": {
+            "type": "number",
+            "description": "1-based position on the invoice."
+          },
+          "description": {
+            "type": "string"
+          },
+          "taxRate": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "suggestedRevenueAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Revenue account the current export profile maps this line to."
+          }
+        },
+        "required": [
+          "itemId",
+          "lineNumber",
+          "description",
+          "taxRate",
+          "suggestedRevenueAccount"
+        ]
+      },
+      "MissingAllocationsDto": {
+        "type": "object",
+        "properties": {
+          "debtorAccountConfigured": {
+            "type": "boolean",
+            "description": "False while the export profile has no default debtor account, which every allocation needs."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingAllocationLineDto"
+            }
+          }
+        },
+        "required": [
+          "debtorAccountConfigured",
+          "lines"
+        ]
+      },
+      "AccountingAllocationBackfillLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "revenueAccount": {
+            "type": "string",
+            "example": "8400"
+          }
+        },
+        "required": [
+          "itemId",
+          "revenueAccount"
+        ]
+      },
+      "AccountingAllocationBackfillDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingAllocationBackfillLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "LegacyOpenItemClosureCandidateDto": {
@@ -54449,6 +54789,10 @@
             "example": "2326.80",
             "description": "Sum of the credit amounts not yet allocated."
           },
+          "unmatchedForeignCount": {
+            "type": "number",
+            "description": "Open transactions in a foreign currency; their amounts are not in the sum."
+          },
           "matchedCount": {
             "type": "number"
           },
@@ -54463,6 +54807,7 @@
         "required": [
           "unmatchedCount",
           "unmatchedOpenAmount",
+          "unmatchedForeignCount",
           "matchedCount",
           "ignoredCount",
           "followUpCount"
@@ -60385,6 +60730,21 @@
           "scheduledEndAt": {
             "type": "string"
           },
+          "expectedBayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bay the caller saw before a move; the move answers 409 when it changed."
+          },
+          "expectedScheduledStartAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start the caller saw before a move; null when it saw none."
+          },
+          "expectedScheduledEndAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "End the caller saw before a move; null when it saw none."
+          },
           "billToCustomerId": {
             "type": "string",
             "format": "uuid",
@@ -60440,6 +60800,46 @@
         },
         "required": [
           "expectedUpdatedAt"
+        ]
+      },
+      "WorkshopShopSuppliesPreviewDto": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "string",
+            "example": "3"
+          },
+          "net": {
+            "type": "string",
+            "example": "6.00"
+          },
+          "tax_rate": {
+            "type": "string",
+            "example": "20.00"
+          }
+        },
+        "required": [
+          "percent",
+          "net",
+          "tax_rate"
+        ]
+      },
+      "WorkshopBillingPreviewDto": {
+        "type": "object",
+        "properties": {
+          "shop_supplies": {
+            "nullable": true,
+            "description": "Shop supplies line the invoice of this order would carry (cap applied); null when there is none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopShopSuppliesPreviewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "shop_supplies"
         ]
       },
       "CancelWorkshopOrderPreviewLocationDto": {
@@ -63847,7 +64247,7 @@
           },
           "movable": {
             "type": "boolean",
-            "description": "True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone."
+            "description": "True for an extra part, which can move to another cost bearer. False for an approved line that grew, whose issue must be undone, and for a billed line."
           }
         },
         "required": [
@@ -69580,6 +69980,33 @@
           "model"
         ]
       },
+      "AgentProposalSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at"
+        ]
+      },
       "AgentProposalEffectiveSummaryDto": {
         "type": "object",
         "properties": {
@@ -69835,6 +70262,16 @@
               "EXPIRED",
               "EXECUTED",
               "FAILED"
+            ]
+          },
+          "resubmitted_as": {
+            "nullable": true,
+            "description": "Set on list and detail reads of an expired proposal that was submitted again: the new proposal. Such a proposal cannot be submitted a second time.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSuccessorDto"
+              }
             ]
           },
           "payload_json": {
@@ -82869,7 +83306,8 @@
           "MOVED",
           "INSPECTED",
           "DISPOSED",
-          "IMPORT_BASELINE"
+          "IMPORT_BASELINE",
+          "OWNER_CHANGED"
         ]
       },
       "TyreSetEventResponseDto": {
@@ -82907,6 +83345,14 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "previousOwnerName": {
+            "type": "string",
+            "description": "OWNER_CHANGED only; omitted without customer.read."
+          },
+          "newOwnerName": {
+            "type": "string",
+            "description": "OWNER_CHANGED only; omitted without customer.read."
           }
         },
         "required": [
@@ -83488,6 +83934,10 @@
           "customerName": {
             "type": "string"
           },
+          "otherHolder": {
+            "type": "boolean",
+            "description": "The set's vehicle now has another holder than the set."
+          },
           "vehiclePlate": {
             "type": "string",
             "nullable": true
@@ -83653,6 +84103,22 @@
           "skipped"
         ]
       },
+      "TyrePrepareOtherOwnerDto": {
+        "type": "object",
+        "properties": {
+          "previousOwner": {
+            "type": "boolean",
+            "description": "The set's customer no longer holds the vehicle."
+          },
+          "name": {
+            "type": "string",
+            "description": "Omitted without customer.read."
+          }
+        },
+        "required": [
+          "previousOwner"
+        ]
+      },
       "TyrePrepareItemDto": {
         "type": "object",
         "properties": {
@@ -83676,6 +84142,14 @@
           "customerName": {
             "type": "string",
             "description": "Omitted without customer.read."
+          },
+          "otherOwner": {
+            "description": "Set when the set belongs to another customer than the order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyrePrepareOtherOwnerDto"
+              }
+            ]
           },
           "tyreSetId": {
             "type": "string"
@@ -84278,6 +84752,10 @@
           "confirmOtherSet": {
             "type": "boolean",
             "description": "Hands out outgoingId although another set is assigned to workshopOrderId."
+          },
+          "confirmOtherOwner": {
+            "type": "boolean",
+            "description": "Hands out outgoingId although it belongs to another customer than the order."
           }
         },
         "required": [
@@ -84289,6 +84767,10 @@
       "UpdateTyreSetDto": {
         "type": "object",
         "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "Reassigns the set to another customer; the history names both. A linked vehicle must not have another holder."
+          },
           "vehicleId": {
             "type": "object"
           },
@@ -84401,6 +84883,10 @@
           "billStorageFee": {
             "type": "boolean",
             "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
+          },
+          "confirmOtherOwner": {
+            "type": "boolean",
+            "description": "Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER)."
           }
         }
       },

@@ -123,6 +123,7 @@ function build(
     },
     catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
+    invoice: { findMany: jest.fn().mockResolvedValue([]) },
     workshopTaskLineItem: {
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(({ data }: { data: Record<string, unknown> }) => {

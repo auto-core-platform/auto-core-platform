@@ -14,6 +14,7 @@ import {
 import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
+import { CheckoutShopSuppliesError } from "./CheckoutShopSupplies";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
 import { checkoutRounding, checkoutVatBuckets, formatCheckoutAmount, type CheckoutFixedTotals } from "./checkout-vat";
@@ -36,6 +37,9 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   fixedTotals?: CheckoutFixedTotals | null;
   /** Set while the VAT rates could not be loaded (AUT-4343). */
   onRetryVatRates?: () => void;
+  /** AUT-4048: the shop supplies preview could not be loaded. */
+  shopSuppliesError?: boolean;
+  onRetryShopSupplies?: () => void;
   /** AUT-4046: a discount field was left; store it on the draft. */
   onCommitDiscounts?: () => void;
 }
@@ -77,8 +81,8 @@ function totalLines(t: TFunction<'workshop'>, grossLabel: string, net: string, v
 
 /** The live totals of the billing table, with the VAT split per rate where the rates add up. */
 function liveTotals(summaryProps: FooterSummaryProps): CheckoutFixedTotals {
-  const { checkoutNetTotal: net, checkoutTaxTotal: tax, checkoutGrossTotal: gross } = summaryProps
-  return { net, tax, gross, vat: checkoutVatBuckets(summaryProps.groupedCheckoutTasks, tax) }
+  const { net, tax, gross, shopSupplies } = summaryProps.totals
+  return { net, tax, gross, vat: checkoutVatBuckets(summaryProps.groupedCheckoutTasks, tax, shopSupplies) }
 }
 
 /** Net, VAT (per rate where the rates add up, else one line) and gross; an issued invoice's own server totals win. */
@@ -168,6 +172,8 @@ export function CheckoutFooter({
   draftBlockReason,
   fixedTotals,
   onRetryVatRates,
+  shopSuppliesError,
+  onRetryShopSupplies,
   checkInHref,
   acceptAction,
   ...summaryProps
@@ -188,9 +194,10 @@ export function CheckoutFooter({
       hint={
         <>
           {/* Only when an amount really is unknown: a line with its own rate needs no lookup. */}
-          {onRetryVatRates && !fixedTotals && !Number.isFinite(summaryProps.checkoutTaxTotal) ? (
+          {onRetryVatRates && !fixedTotals && !Number.isFinite(summaryProps.totals.tax) ? (
             <CheckoutVatRatesError onRetry={onRetryVatRates} />
           ) : null}
+          <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
           <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
         </>
       }

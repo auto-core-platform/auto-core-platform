@@ -29,6 +29,8 @@ import {
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
 import { isDraftStale } from './draft-stale'
+import { CheckoutShopSuppliesRow } from './CheckoutShopSupplies'
+import type { CheckoutBilling } from './checkout-billing'
 import { sharedTaskPercent } from './shared-task-discount'
 import type { Invoice, WorkshopInvoiceSummary } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -57,11 +59,7 @@ export interface CheckoutSummaryProps {
   groupedCheckoutTasks: GroupedCheckoutTask[]
   expandedTaskGroups: Record<string, boolean>
   taskDiscountOverrides: Record<string, string>
-  checkoutSubtotal: number
-  checkoutDiscountTotal: number
-  checkoutNetTotal: number
-  checkoutTaxTotal: number
-  checkoutGrossTotal: number
+  totals: CheckoutBilling
   onToggleGroup: (taskId: string) => void
   onTaskDiscountValueChange: (taskId: string, value: string) => void
   onLineDiscountTypeChange: (rowKey: string, value: string) => void
@@ -279,22 +277,18 @@ type CheckoutTotalsProps = Pick<
   CheckoutSummaryProps,
   | 'costBearers'
   | 'orderInvoices'
-  | 'checkoutSubtotal'
-  | 'checkoutDiscountTotal'
-  | 'checkoutNetTotal'
-  | 'checkoutTaxTotal'
-  | 'checkoutGrossTotal'
+  | 'totals'
   | 'groupedCheckoutTasks'
 >
 
 /** AUT-4368: one VAT line per rate; the footer of a phone shows only the gross. */
-function CheckoutVatRows({ groups, total }: { groups: GroupedCheckoutTask[]; total: number }) {
+function CheckoutVatRows({ groups, totals }: { groups: GroupedCheckoutTask[]; totals: CheckoutBilling }) {
   const { t } = useTranslation('workshop')
-  const buckets = checkoutVatBuckets(groups, total)
+  const buckets = checkoutVatBuckets(groups, totals.tax, totals.shopSupplies)
   const rows =
     buckets && buckets.length > 1
       ? buckets.map(({ rate, tax }) => ({ key: rate, label: t('checkout.totals.vatRate', { rate }), tax }))
-      : [{ key: 0, label: t('checkoutSummary.vat'), tax: total }]
+      : [{ key: 0, label: t('checkoutSummary.vat'), tax: totals.tax }]
   return rows.map((row) => (
     <div key={row.key} className='flex items-center justify-between text-sm' data-testid='checkout-summary-vat'>
       <span className='text-muted-foreground'>{row.label}</span>
@@ -307,11 +301,7 @@ function CheckoutVatRows({ groups, total }: { groups: GroupedCheckoutTask[]; tot
 function CheckoutTotals({
   costBearers,
   orderInvoices = [],
-  checkoutSubtotal,
-  checkoutDiscountTotal,
-  checkoutNetTotal,
-  checkoutTaxTotal,
-  checkoutGrossTotal,
+  totals,
   groupedCheckoutTasks,
 }: CheckoutTotalsProps) {
   const { t } = useTranslation('workshop')
@@ -327,21 +317,21 @@ function CheckoutTotals({
       <div className='w-full max-w-md rounded-xl border bg-muted/20 p-4 space-y-2'>
         <div className='flex items-center justify-between text-sm'>
           <span className='text-muted-foreground'>{t('checkoutSummary.subtotal')}</span>
-          <span>{formatCurrency(checkoutSubtotal)}</span>
+          <span>{formatCurrency(totals.subtotal)}</span>
         </div>
         <div className='flex items-center justify-between text-sm'>
           <span className='text-muted-foreground'>{t('checkoutSummary.totalDiscounts')}</span>
-          <span>-{formatCurrency(checkoutDiscountTotal)}</span>
+          <span>-{formatCurrency(totals.discountTotal)}</span>
         </div>
         <div className='flex items-center justify-between text-sm'>
           <span className='text-muted-foreground'>{t('checkoutSummary.net')}</span>
-          <span>{formatCurrency(checkoutNetTotal)}</span>
+          <span>{formatCurrency(totals.net)}</span>
         </div>
-        <CheckoutVatRows groups={groupedCheckoutTasks} total={checkoutTaxTotal} />
-        <RoundingRow net={checkoutNetTotal} tax={checkoutTaxTotal} gross={checkoutGrossTotal} />
+        <CheckoutVatRows groups={groupedCheckoutTasks} totals={totals} />
+        <RoundingRow net={totals.net} tax={totals.tax} gross={totals.gross} />
         <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
           <span>{t('checkoutSummary.total')}</span>
-          <span>{formatCheckoutAmount(checkoutGrossTotal)}</span>
+          <span>{formatCheckoutAmount(totals.gross)}</span>
         </div>
       </div>
     </div>
@@ -363,6 +353,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
     onLineDiscountValueChange,
     onReopenTask,
     actionBinding,
+    totals,
   } = props
   const { t } = useTranslation('workshop')
   const page = { reopenTask: onReopenTask }
@@ -530,6 +521,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
                   </Fragment>
                 )
               })}
+              <CheckoutShopSuppliesRow shopSupplies={totals.shopSupplies} />
             </TableBody>
           </Table>
         </div>

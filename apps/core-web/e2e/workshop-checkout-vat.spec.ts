@@ -32,6 +32,9 @@ async function mockOrderSideRequests(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ids.orderId}/warranty-claims`), (route) =>
     route.fulfill(json(200, { data: [] })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ids.orderId}/billing-preview`), (route) =>
+    route.fulfill(json(200, { shop_supplies: null })),
+  )
 }
 
 /** One labor line of 50 € net, so 19 % is 9,50 € tax and 59,50 € gross. */

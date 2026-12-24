@@ -22,6 +22,8 @@ import {
   type OutgoingCheck,
   type SwapDraft,
 } from './tyre-swap-model'
+import { tyreOwnerNotice } from './tyre-owner'
+import { useOwnerConfirm } from './use-owner-confirm'
 
 type Measurement = components['schemas']['CreateTyreMeasurementDto']
 
@@ -67,6 +69,13 @@ function usePrefill(sets: readonly TyreSet[], draft: SwapDraft, patch: (p: Parti
   }, [sets, draft, patch])
 }
 
+/** Both sets of a swap against the order's customer; only the outgoing one is handed out and needs the confirmation. */
+function useSwapOwners(sets: readonly TyreSet[], customerId: string, draft: SwapDraft) {
+  const notice = (id: string) => tyreOwnerNotice(sets.find((set) => set.id === id), customerId)
+  const outgoingOwner = useOwnerConfirm(notice(draft.outgoingId), draft.outgoingId)
+  return { outgoingOwner, incomingOwner: notice(draft.incomingId), ownerBlocked: outgoingOwner.required ? ('tyreStorage.owner.confirmReason' as const) : null }
+}
+
 /**
  * Safety findings of the outgoing set, from its detail: only that response carries the recorded evaluation of a set
  * without a measurement (the vehicle list does not).
@@ -87,7 +96,8 @@ function useSwapChecks(order: SwapOrder, sets: readonly TyreSet[], draft: SwapDr
   const incoming = sets.find((set) => set.id === draft.incomingId)
   const { warning, check } = useOutgoingWarning(draft.outgoingId)
   const { feeCents, billFee } = useStorageFeeChoice(true, order.id, incoming?.storageFeePeriod, draft.billStorageFee)
-  return { bin, incoming, warning, check, feeCents, billFee }
+  const owners = useSwapOwners(sets, order.customerId, draft)
+  return { bin, incoming, warning, check, feeCents, billFee, ...owners }
 }
 
 type BookingInput = {
@@ -108,7 +118,7 @@ function useSwapBooking({ order, draft, checks, blockedReason, onClose }: Bookin
 
   const run = async (measurement?: Measurement) => {
     if (swap.isPending || blockedReason) return
-    const extras = { note: outboundWarningNote(checks.warning, '', t), measurement, billFee: checks.billFee }
+    const extras = { note: outboundWarningNote(checks.warning, '', t), measurement, billFee: checks.billFee, confirmOtherOwner: checks.outgoingOwner.confirmed }
     const body = buildSwapBody(draft, ctx, extras)
     const booked = await otherSet.runConfirmed((confirmation) =>
       swap.mutateAsync({ body: { ...body, ...confirmation }, idempotencyKey: idempotencyKey.current }))
@@ -118,7 +128,10 @@ function useSwapBooking({ order, draft, checks, blockedReason, onClose }: Bookin
     onClose()
   }
 
-  const failed = (error: unknown) => toast.error(getErrorMessage(error, t('inventory:tyreStorage.swap.failed')))
+  const failed = (error: unknown) => {
+    checks.outgoingOwner.noteRefusal(error)
+    toast.error(getErrorMessage(error, t('inventory:tyreStorage.swap.failed')))
+  }
 
   return {
     pending: swap.isPending,
@@ -153,7 +166,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
     if (!labelEdited && suggested !== draft.label) setDraft((current) => ({ ...current, label: suggested }))
   }, [labelEdited, suggested, draft.label])
 
-  const blockedReason = swapBlockedReason(draft, checks.bin, checks.check)
+  const blockedReason = swapBlockedReason(draft, checks.bin, checks.check) ?? checks.ownerBlocked
   const booking = useSwapBooking({ order, draft, checks, blockedReason, onClose })
 
   return {

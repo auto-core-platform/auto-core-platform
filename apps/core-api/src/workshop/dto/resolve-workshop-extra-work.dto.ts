@@ -114,7 +114,7 @@ export class WorkshopExtraWorkIssuedLineDto {
 
   @ApiProperty({
     description:
-      'True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone.',
+      'True for an extra part, which can move to another cost bearer. False for an approved line that grew, whose issue must be undone, and for a billed line.',
   })
   movable!: boolean;
 }

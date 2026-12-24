@@ -667,7 +667,7 @@ describe('TenantMemberService', () => {
       expect(mockFirebaseAuth.createUser).not.toHaveBeenCalled();
     });
 
-    it('does not answer 409 for a member who already signed in', async () => {
+    it('answers TENANT_MEMBER_ALREADY_EXISTS for a member who already signed in', async () => {
       mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(
         ownMember('pending-uid'),
       );
@@ -675,17 +675,19 @@ describe('TenantMemberService', () => {
         uid: 'pending-uid',
         metadata: { lastSignInTime: 'Tue, 01 Dec 2026 10:00:00 GMT' },
       });
-      mockFirebaseAuth.getUserByEmail.mockResolvedValue({
-        uid: 'pending-uid',
-        emailVerified: false,
-      });
 
       const error = await service
-        .invite({ email: 'pending@autocore.com', role: TenantMemberRole.TECH })
+        .invite({ email: 'pending@autocore.com', role: TenantMemberRole.SALES })
         .catch((e: unknown) => e);
 
-      // The unverified-account check still applies after the pending check.
-      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'TENANT_MEMBER_ALREADY_EXISTS',
+        memberId: 'membership-pending',
+        role: TenantMemberRole.TECH,
+        isActive: 'true',
+      });
+      expect(mockFirebaseAuth.getUserByEmail).not.toHaveBeenCalled();
+      expect(mockSystemPrisma.tenantMember.upsert).not.toHaveBeenCalled();
     });
   });
 
