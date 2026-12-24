@@ -3,7 +3,7 @@ title: "Customer consent and contact preferences"
 date: "2026-10-16"
 module: "Platform"
 status: accepted
-status-note: "text still records Product Owner approval as pending; consent ledger is on main"
+status-note: "approved by the Product Owner, 2026-12-24; consent ledger is on main"
 linear-project: "Austria Market Roadmap"
 tags:
   - feature-spec
@@ -17,7 +17,7 @@ tags:
 
 [AUT-374](https://linear.app/auto-core-platform/issue/AUT-374) is the Epic 7 source of truth for customer communication permissions. Transactional order messages are **not consent-based**. Marketing remains blocked until this ledger and its dispatch/opt-out/suppression guards exist. E3 and [AUT-372](https://linear.app/auto-core-platform/issue/AUT-372) consume this model; neither adds parallel marketing booleans. Pickerl/service reminder sending belongs to Epic 5, not this ticket.
 
-This PR is docs only: purposes/bases, append-only ledger, channel preferences, sending contract, consent proof, controller/processor duties, erasure/retention and implementation breakdown. The issue's 12 October try-and-error decision removes waiting for external legal review. The acceptance criterion **“Dejan's approval recorded before any implementation ticket is created” remains**: record the proposed breakdown here, create no implementation tickets, and do not fabricate Dejan's approval from engineering review or spec merge. Product-owner approval is pending until he explicitly approves this written spec. No new ADR is necessary: this specifies the Epic 7 interface already delegated by ADR-0025, without replacing its notification bus or existing domain release policy.
+This PR is docs only: purposes/bases, append-only ledger, channel preferences, sending contract, consent proof, controller/processor duties, erasure/retention and implementation breakdown. The issue's 12 October try-and-error decision removes waiting for external legal review. The acceptance criterion **“Dejan's approval recorded before any implementation ticket is created” remains**: record the proposed breakdown here, create no implementation tickets, and do not fabricate Dejan's approval from engineering review or spec merge. The Product Owner explicitly approved this written spec on 2026-12-24. No new ADR is necessary: this specifies the Epic 7 interface already delegated by ADR-0025, without replacing its notification bus or existing domain release policy.
 
 Delivery checklist: read Linear/current source and official sources; write decisions/contracts; draft PR; GPT-6.1 Sol high posts findings; fix and re-review until clean; successful GitHub CI; squash merge. No local tests/builds/runtime/installations, real sends, provider calls, RTR lookups, production-data migration or IAM changes in this task. The referenced `/workspace/legal/03-aut-357-customer-email-sms-dsgvo.md` and memo 04 are unavailable in this Windows workspace; their bytes were not reviewed. Linear amendments and official sources below supply the documented assumptions.
 
@@ -173,9 +173,9 @@ Maintain Art 30(2) processor record by controller/category/subprocessor/transfer
 | Retention 3-year proof / minimal suppression | Product owner with controller privacy duty; policy above, not statute claim. Hold/restore/offboarding under explicit retention owner; AUT-371 only verifies actual archive infrastructure. |
 | AVV/subprocessors/transfer facts | ACP contract/privacy owner; 30-day contractual change notice proposal and exact vendor register need real facts. No assumed DPA or new external gate for spec work. |
 | Legal text/translation approval | Dejan resource PR process AUT-587; draft labels/notices are not legal sign-off. Consent text versions must exist before collecting those choices. |
-| Product-owner approval for implementation tickets | Dejan, **pending**. This PR and reviewer do not create/approve implementation tickets. |
+| Product-owner approval for implementation tickets | Dejan, **approved on 2026-12-24**. This covers the written spec, not legal texts or translations (row above). |
 
-Proposed tickets, **not created until Dejan approves the written spec**:
+Proposed tickets (written spec approved on 2026-12-24):
 
 | Proposed slice | Size / independently reviewable result |
 | --- | --- |
