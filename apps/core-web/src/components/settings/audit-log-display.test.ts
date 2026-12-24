@@ -98,7 +98,7 @@ describe('audit log display helpers', () => {
 
 describe('credit note audit fields (AUT-4412)', () => {
   it.each(['de', 'en'] as const)('labels every logged credit note field in %s', (lng) => {
-    for (const field of ['credit_number', 'status', 'date', 'reason', 'total_net', 'total_tax', 'total_gross', 'original_invoice_id', 'site_id', 'lines']) {
+    for (const field of ['credit_number', 'status', 'date', 'reason', 'total_net', 'total_tax', 'total_gross', 'original_invoice_id', 'site_id', 'lines', 'reversal_number', 'reversal_date']) {
       expect(instance.exists(`auditField.${field}`, { lng }), field).toBe(true)
     }
   })

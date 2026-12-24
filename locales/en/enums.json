@@ -617,6 +617,8 @@
   "auditField": {
     "credit_number": "Credit note number",
     "reason": "Reason",
+    "reversal_date": "Reversal date",
+    "reversal_number": "Reversal number",
     "original_invoice_id": "Original invoice",
     "lines": "Lines",
     "lock_date": "Lock date",
