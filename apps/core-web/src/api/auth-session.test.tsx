@@ -98,6 +98,20 @@ const switchedSessionResponse = {
   }),
 }
 
+describe('useAuthSession after a 429 (AUT-4434)', () => {
+  it('asks again after Retry-After and shows the session instead of an error', async () => {
+    mocks.fetchWithAuth.mockReset()
+    mocks.fetchWithAuth
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '1' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ activeTenant: { id: 't', name: 'Autohaus Eins' } })))
+
+    render(<SessionProbe />, { wrapper: createWrapper(createQueryClient()) })
+
+    expect(await screen.findByText('Autohaus Eins', undefined, { timeout: 3_000 })).toBeInTheDocument()
+    expect(mocks.fetchWithAuth).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('useSwitchTenant', () => {
   beforeEach(() => {
     vi.clearAllMocks()

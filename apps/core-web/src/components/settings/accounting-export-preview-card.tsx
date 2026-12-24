@@ -5,6 +5,7 @@ import type { AccountingExportPreviewResponseDto } from '@/api/useAccountingExpo
 import type { components } from '@/api/generated/openapi'
 import { AssumedTaxRateNotice } from '@/components/settings/accounting-export-assumed-tax-rate-notice'
 import { LeftOutNotice } from '@/components/settings/accounting-export-left-out'
+import { RoundingFieldLink } from '@/components/settings/rounding-account-fields'
 import { SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -55,22 +56,6 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
-export function exportTargetLabel(
-  profileCode: string | null | undefined,
-  t: TFunction<'settings'>,
-): string {
-  switch (profileCode) {
-    case 'ACP-RZL-AT-EUR-1':
-      return t('accountingExport.overlap.systems.rzl')
-    case 'ACP-BMD-AT-EUR-1':
-      return t('accountingExport.overlap.systems.bmd')
-    case 'ACP-DATEV-DE-EUR-1':
-      return t('accountingExport.overlap.systems.datev')
-    default:
-      return t('accountingExport.overlap.systems.unknown')
-  }
-}
-
 /** Preview of an export run: blockers, left-out documents, account totals and the overlap acknowledgement. */
 export function AccountingExportPreviewCard({
   preview,
@@ -80,6 +65,8 @@ export function AccountingExportPreviewCard({
   onAcknowledgeOverlapChange,
   onOpenSettingsTab,
   onShowInReadiness,
+  hideProfile,
+  profilePath,
 }: {
   preview: AccountingExportPreviewResponseDto
   scope: AccountingExportScope
@@ -88,6 +75,10 @@ export function AccountingExportPreviewCard({
   onAcknowledgeOverlapChange: (value: boolean) => void
   onOpenSettingsTab: (tab: string) => void
   onShowInReadiness?: () => void
+  /** Roles without the profile form get no link to the rounding account. */
+  hideProfile?: boolean
+  /** Page with the profile form, when the card is shown elsewhere. */
+  profilePath?: string
 }) {
   const { t } = useTranslation(['settings', 'common'])
 
@@ -127,6 +118,7 @@ export function AccountingExportPreviewCard({
                   {blocker.documentNumber ? (
                     <p className="mt-1 font-mono text-xs">{blocker.documentNumber}</p>
                   ) : null}
+                  <RoundingFieldLink code={blocker.code} hidden={hideProfile} profilePath={profilePath} />
                   {settingsTab ? (
                     <Button
                       type="button"

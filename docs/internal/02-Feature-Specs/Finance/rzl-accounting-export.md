@@ -102,7 +102,7 @@ Booking record `B` (13 fields):
 | BUCHUNGSART | `AR` for an invoice, `AG` for a credit note (see Buchungsarten) |
 | BELEGDATUM | Frozen document date, `DD.MM.YYYY` |
 | BELEGNUMMER | The document's own number (`RE-…` or `CN-…`), quoted |
-| SOLL_HABEN | `S` for an invoice line, `H` for a credit line. Must match the document kind. |
+| SOLL_HABEN | `S` for an invoice line, `H` for a credit line. Must match the document kind, except for negative lines (AUT-2942) and a negative rounding adjustment (AUT-2898), which use the opposite side. |
 | BETRAG | Frozen gross of the line, decimal comma, positive |
 | KONTO | Frozen debtor account (the collective debtor, see Debtor convention) |
 | GEGENKONTO | Frozen revenue account of the line's allocation |
@@ -150,7 +150,7 @@ Reasons: ADR-0023 forbids inferring an exempt, reverse-charge or intra-community
 
 Documents the profile cannot book however it is configured do not block the run. They are left out of the file and reported with the run:
 
-- `UNSUPPORTED_EXPORT_TAX_MODE` (margin scheme without an enabled margin profile, 0 % lines, negative rounding with RZL),
+- `UNSUPPORTED_EXPORT_TAX_MODE` (margin scheme without an enabled margin profile, 0 % lines),
 - `CANCELLED_DOCUMENT` (a cancelled invoice has no posting; it is not exported, with or without a credit note),
 - `PURCHASE_PROFILE_UNSUPPORTED` and `PURCHASE_TAX_RATE_UNSUPPORTED` (AUT-2430).
 

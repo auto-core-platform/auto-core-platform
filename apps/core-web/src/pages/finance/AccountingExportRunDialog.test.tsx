@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import deSettings from '../../../../../locales/de/settings.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { accessForRole } from '@/access/test-access'
 import { AccountingExportRunDialog } from './AccountingExportRunDialog'
 
 registerGermanUiForTests()
@@ -11,6 +12,8 @@ registerGermanUiForTests()
 const previewMutateAsync = vi.fn()
 const generateMutateAsync = vi.fn()
 const download = vi.fn()
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 vi.mock('@/api/useAccountingExports', () => ({
   usePreviewAccountingExport: () => ({ mutateAsync: previewMutateAsync }),
@@ -63,6 +66,19 @@ describe('AccountingExportRunDialog (AUT-2892)', () => {
       expect.objectContaining({ ...scope, previewHash: 'hash-1', acknowledgeOverlap: false }),
     )
     await waitFor(() => expect(download).toHaveBeenCalledWith('export-1', 'abc'))
+  })
+
+  it('WHEN the rounding account is missing THEN the blocker links to the profile field', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...preview,
+      canGenerate: false,
+      blockers: [{ code: 'ROUNDING_ACCOUNT_MISSING', message: 'Rounding account missing.' }],
+    })
+    renderDialog()
+
+    expect(
+      await screen.findByRole('link', { name: deSettings.accountingExport.settingsLinks.roundingAccount }),
+    ).toHaveAttribute('href', '/settings/finance?subtab=accounting-export&legalEntityId=le-1#profile-rounding-account')
   })
 
   it('WHEN runs overlap THEN Erstellen waits for the confirmation', async () => {

@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Download, Loader2, Play } from 'lucide-react'
-import { AccountingExportPreviewCard, exportTargetLabel } from '@/components/settings/accounting-export-preview-card'
+import { AccountingExportPreviewCard } from '@/components/settings/accounting-export-preview-card'
+import { exportTargetLabel, RZL_PROFILE_CODE } from '@/components/settings/accounting-export-target-label'
 import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Button } from '@/components/ui/button'
@@ -16,6 +17,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatIsoDateOnly } from '@/lib/format'
 import type { AccountingExportScope } from './accounting-export-links'
+import { useCanOpenExportProfile } from './accounting-export-readiness-actions'
 import { useAccountingExportRun } from './useAccountingExportRun'
 
 const REASON_ID = 'accounting-export-run-reason'
@@ -34,6 +36,7 @@ function useRunBlockText({ preview, needsOverlapAck }: ExportRun): string | null
 function RunPreview({ run, scope, onClose }: { run: ExportRun; scope: AccountingExportScope; onClose: () => void }) {
   const { t } = useTranslation(['settings', 'common'])
   const navigate = useNavigate()
+  const canOpenProfile = useCanOpenExportProfile()
   const { preview, error } = run
 
   if (error) {
@@ -59,7 +62,7 @@ function RunPreview({ run, scope, onClose }: { run: ExportRun; scope: Accounting
   }
   return (
     <div className="min-w-0 space-y-3">
-      {preview.profileCode === 'ACP-RZL-AT-EUR-1' ? <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" /> : null}
+      {preview.profileCode === RZL_PROFILE_CODE ? <RzlDraftFormatNotice testId="rzl-draft-format-notice-export" /> : null}
       <AccountingExportPreviewCard
         preview={preview}
         scope={scope}
@@ -68,6 +71,8 @@ function RunPreview({ run, scope, onClose }: { run: ExportRun; scope: Accounting
         onAcknowledgeOverlapChange={run.setAcknowledgeOverlap}
         onOpenSettingsTab={(tab) => navigate(`${APP_ROUTE_PATHS.settings}?tab=${tab}`)}
         onShowInReadiness={onClose}
+        hideProfile={!canOpenProfile}
+        profilePath={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(scope.legalEntityId)}`}
       />
     </div>
   )
