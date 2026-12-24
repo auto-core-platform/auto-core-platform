@@ -21,6 +21,7 @@ type ConsentGrantDialogProps = {
   customerId: string
   contact: GrantContact
   preferences: CommunicationPreferencesResponse | undefined
+  onGranted?: () => void
 }
 
 const channelLabel = (channel: string) => translateEnumWithGenericFallback('consentChannel', channel)
@@ -148,9 +149,9 @@ function useConfirmReason(data: ConsentTexts | undefined, chosenCount: number): 
   return chosenCount === 0 ? t('consent.grantNoneSelected') : null
 }
 
-export function ConsentGrantDialog({ open, onOpenChange, customerId, contact, preferences }: ConsentGrantDialogProps) {
+export function ConsentGrantDialog({ open, onOpenChange, customerId, contact, preferences, onGranted }: ConsentGrantDialogProps) {
   const { t } = useTranslation('customers')
-  const grant = useConsentGrant({ customerId, contact, preferences, open, onDone: () => onOpenChange(false) })
+  const grant = useConsentGrant({ customerId, contact, preferences, open, onDone: () => onOpenChange(false), onGranted })
   const { data, isError, error, refetch } = grant.texts
   const reason = useConfirmReason(data, grant.chosen.length)
 

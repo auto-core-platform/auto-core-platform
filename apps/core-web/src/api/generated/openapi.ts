@@ -1524,6 +1524,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/advertising-block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerAdvertisingBlockController_get"];
+        put?: never;
+        post: operations["CustomerAdvertisingBlockController_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/advertising-block/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerAdvertisingBlockController_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/privacy-objection/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerAdvertisingBlockController_liftPrivacyObjection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/consent-unsubscribe/{token}": {
         parameters: {
             query?: never;
@@ -13583,6 +13631,31 @@ export interface components {
         RecordConsentGrantsResponseDto: {
             revision: number;
             recorded: number;
+        };
+        MarketingBlockStateDto: {
+            active: boolean;
+            /** @enum {string|null} */
+            origin: "IMPORT" | "PERSON" | null;
+            /** Format: date-time */
+            set_at: string | null;
+            set_by_name: string | null;
+            /** Format: date-time */
+            removed_at: string | null;
+            removed_by_name: string | null;
+            removal_reason: string | null;
+            /** @description Latest proven marketing consent recorded after the block; it can serve as removal evidence. */
+            consent_event_id: string | null;
+        };
+        AdvertisingBlockResponseDto: {
+            customer_id: string;
+            mail_stop: components["schemas"]["MarketingBlockStateDto"];
+            privacy_objection: components["schemas"]["MarketingBlockStateDto"];
+        };
+        RemoveAdvertisingBlockDto: {
+            /** @description Why the block is removed. */
+            reason?: string;
+            /** @description A proven marketing consent recorded after the block was set. */
+            consent_event_id?: string;
         };
         /** @enum {string} */
         PushPlatform: "IOS" | "ANDROID" | "DESKTOP";
@@ -30322,6 +30395,98 @@ export interface operations {
             };
         };
     };
+    CustomerAdvertisingBlockController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvertisingBlockResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerAdvertisingBlockController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvertisingBlockResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerAdvertisingBlockController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveAdvertisingBlockDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvertisingBlockResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerAdvertisingBlockController_liftPrivacyObjection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveAdvertisingBlockDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvertisingBlockResponseDto"];
+                };
+            };
+        };
+    };
     PublicCustomerConsentUnsubscribeController_unsubscribe: {
         parameters: {
             query?: never;
@@ -31647,6 +31812,8 @@ export interface operations {
     CustomerController_findAll: {
         parameters: {
             query?: {
+                /** @description Only customers with an advertising block or a privacy objection. */
+                advertising_blocked?: "true";
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
@@ -31744,6 +31911,8 @@ export interface operations {
     CustomerController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Only customers with an advertising block or a privacy objection. */
+                advertising_blocked?: "true";
                 /** @description Only customers whose latest privacy declaration is older than a version that requires a new signature (computed). */
                 privacy_stale?: "true";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
