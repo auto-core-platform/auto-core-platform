@@ -1849,6 +1849,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body books once; a repeat returns the order.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2996,7 +3005,7 @@
             }
           }
         },
-        "summary": "Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)",
+        "summary": "Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -7150,6 +7159,47 @@
           }
         },
         "summary": "List customers",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/duplicate-check": {
+      "get": {
+        "operationId": "CustomerController_duplicateCheck",
+        "parameters": [
+          {
+            "name": "phone",
+            "required": false,
+            "in": "query",
+            "description": "Phone number in any spelling",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vat_id",
+            "required": false,
+            "in": "query",
+            "description": "UID, spaces and case are ignored",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDuplicateCheckResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Existing customers with the same phone number (any spelling) or UID",
         "tags": [
           "Customer"
         ]
@@ -40132,12 +40182,20 @@
           },
           "due_soon": {
             "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "skonto": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "pay_week": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
           }
         },
         "required": [
           "open",
           "overdue",
-          "due_soon"
+          "due_soon",
+          "skonto",
+          "pay_week"
         ]
       },
       "PurchaseInvoicePaginatedResponseDto": {
@@ -46443,6 +46501,56 @@
           }
         }
       },
+      "CustomerDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "match_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "phone",
+                "vat_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "phone",
+          "vat_id",
+          "match_reasons"
+        ]
+      },
+      "CustomerDuplicateCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerDuplicateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "CustomerActivityItemDto": {
         "type": "object",
         "properties": {
@@ -50130,6 +50238,11 @@
             "type": "string",
             "nullable": true
           },
+          "vendorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier of an incoming bill; null for other documents."
+          },
           "grossTotal": {
             "type": "string",
             "nullable": true,
@@ -50162,6 +50275,7 @@
           "date",
           "site",
           "partyName",
+          "vendorId",
           "grossTotal",
           "status",
           "blockers",

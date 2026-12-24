@@ -335,6 +335,11 @@
     "refresh": "Aktualisieren",
     "retry": "Erneut versuchen"
   },
+  "duplicateHint": {
+    "phone": "Telefonnummer gibt es schon bei {{initials}}",
+    "vat_id": "UID gibt es schon bei {{initials}}",
+    "open": "Diesen Kunden öffnen"
+  },
   "changePreview": {
     "ops": {
       "create": "Anlegen",

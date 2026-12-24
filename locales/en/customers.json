@@ -317,6 +317,11 @@
     "updated": "Customer updated",
     "created": "Customer created",
     "saveFailed": "Failed to save customer",
+    "duplicate": {
+      "exists": "{{customer}} already exists",
+      "open": "Open this customer",
+      "createAnyway": "Create anyway"
+    },
     "openExisting": "Open customer",
     "moreDetails": "More details",
     "requiredHint": "* Required",

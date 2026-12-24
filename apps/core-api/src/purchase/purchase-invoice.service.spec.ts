@@ -14,6 +14,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 
 describe('PurchaseInvoiceService', () => {
   let service: PurchaseInvoiceService;
@@ -968,6 +969,8 @@ describe('PurchaseInvoiceService', () => {
         {
           total_amount: '100.00',
           due_date: new Date('2000-01-01T00:00:00Z'),
+          // "Now" is the service's own clock, so today's deadline counts on every day.
+          skonto_deadline: new Date(`${viennaIsoDay(new Date())}T00:00:00Z`),
           payments: [{ amount: '40.00', discount_amount: '0' }],
         },
       ]);
@@ -992,6 +995,7 @@ describe('PurchaseInvoiceService', () => {
       expect(result.open).toEqual({ count: 1, amount: '60.00' });
       expect(result.overdue).toEqual({ count: 1, amount: '60.00' });
       expect(result.due_soon).toEqual({ count: 0, amount: '0.00' });
+      expect(result.skonto).toEqual({ count: 1, amount: '60.00' });
     });
 
     it('WHEN the due filter of the list is invalid THEN findAll rejects it', async () => {

@@ -192,7 +192,7 @@ export class PurchaseInvoiceController {
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_summary',
     summary:
-      'Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)',
+      'Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)',
   })
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
