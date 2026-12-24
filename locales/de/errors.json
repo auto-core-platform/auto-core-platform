@@ -235,7 +235,7 @@
     "CUSTOMER_EMAIL_TAKEN": "Diese E-Mail gehört bereits zu {{existingCustomerName}}.",
     "CUSTOMER_ERASE_LOANER_OUT": "Ersatzwagen {{plates}} ist noch beim Kunden.",
     "CUSTOMER_ERASE_OPEN_RESERVATIONS": "Offene Ersatzwagen-Reservierungen: {{reservations}}. Zum Stornieren bestätigen.",
-    "CUSTOMER_HAS_ACTIVE_REFERENCES": "Dieser Kunde hat verknüpfte Aufträge oder Rechnungen und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung.",
+    "CUSTOMER_HAS_ACTIVE_REFERENCES": "Dieser Kunde hat verknüpfte Aufträge oder Rechnungen und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung (Kundenakte, „Datenschutz“).",
     "CUSTOMER_HAS_SIGNATURE_PROOF": "Dieser Kunde kann nicht gelöscht werden: Es liegt ein Unterschriftsnachweis vor, zum Beispiel die unterschriebene Datenschutzerklärung. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
     "CUSTOMER_HAS_VEHICLES": "Dieser Kunde ist noch Fahrzeugen zugeordnet und kann nicht gelöscht werden. Ordnen Sie die Fahrzeuge zuerst neu zu oder entfernen Sie sie.",
     "CUSTOMER_HAS_VEHICLE_PARTIES": "Dieser Kunde ist noch einem Fahrzeug zugeordnet. Beenden Sie zuerst die Zuordnung.",
