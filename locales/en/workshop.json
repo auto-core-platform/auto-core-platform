@@ -567,7 +567,8 @@
       "clockInStart": {
         "title": "Not clocked in",
         "message": "Clock in now and start the task.",
-        "confirm": "Clock in and start"
+        "confirm": "Clock in and start",
+        "onLeave": "Leave is booked. Please contact the office."
       },
       "complete": {
         "title": "Complete task?",
@@ -1109,7 +1110,19 @@
       "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
       "emptyViewElsewhere_one": "Nothing in this view. {{formatted}} match in all orders.",
       "emptyViewElsewhere_other": "Nothing in this view. {{formatted}} matches in all orders.",
-      "showAll": "Show all"
+      "showAll": "Show all",
+      "filterMarks": {
+        "remove": "{{label}} – remove filter",
+        "status": "Status: {{value}}",
+        "scheduledFrom": "Scheduled from: {{value}}",
+        "scheduledBefore": "Scheduled before: {{value}}",
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "estimate": "Estimate: {{value}}",
+        "customer": "One customer",
+        "vehicle": "One vehicle",
+        "other": "Filter: {{value}}"
+      }
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1602,6 +1615,11 @@
       "unassignedMechanic": "No mechanic",
       "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
+    "openOrders": {
+      "title_one": "Still open from this week: {{count}} order · {{hours}}",
+      "title_other": "Still open from this week: {{count}} orders · {{hours}}",
+      "countedOn": "Counted on {{date}}"
+    },
     "dayView": {
       "days": "Days of the week"
     },
@@ -1783,6 +1801,8 @@
       "acceptedEmpty": "Nothing accepted yet.",
       "loading": "Loading appointments…",
       "loadError": "Could not load appointments.",
+      "truncated": "Not all appointments without a bay fit in this list.",
+      "allOrders": "All orders",
       "state": {
         "expected": "Expected",
         "overdue": "Overdue",
@@ -2450,6 +2470,12 @@
     "efficiency": "Efficiency {{ratio}}x",
     "quantityAria": "Quantity for item {{name}}",
     "unitPriceAria": "Unit price for item {{name}}",
+    "vatLabel": "VAT",
+    "vatAria": "VAT rate of line {{name}}",
+    "vatReason": "Reason for 0 % *",
+    "vatReasonAria": "Reason for 0 % on line {{name}}",
+    "vatReasonVatGroup": "Intra-group supply, not subject to VAT (VAT group)",
+    "vatReasonPassThrough": "Disbursement passed on without VAT",
     "deleteLineAria": "Remove item {{name}}",
     "newQtyAria": "Quantity of the new item",
     "notAddedYet": "Not added yet: click “+ Add”",
@@ -3593,6 +3619,9 @@
     "templates": {
       "workshopToday": "Planned today",
       "workshopReady": "Ready for pickup",
+      "workshopPickupToday": "Pickup promised today",
+      "workshopEstimatePending": "Estimate awaiting reply",
+      "workshopWaiting": "Waiting (parts/customer)",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",

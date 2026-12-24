@@ -663,6 +663,7 @@ describe('LoanerVehiclesService', () => {
             createdAt: created,
             planned_from: new Date('2026-10-02T08:00:00.000Z'),
             planned_to: new Date('2026-10-06T08:00:00.000Z'),
+            loaner_vehicle_id: 'loaner-9',
             loaner_vehicle: { site_id: 'site-1' },
           },
         ]),
@@ -681,6 +682,9 @@ describe('LoanerVehiclesService', () => {
       asOf,
     );
 
+    expect(rows[1]?.record_link).toBe(
+      '/workshop/loaner-vehicles?vehicle=loaner-9',
+    );
     expect(rows.map((row) => [row.entity_id, row.reason, row.due_at])).toEqual([
       ['handed', 'LOANER_RETURN_OVERDUE', new Date('2026-10-04T08:00:00.000Z')],
       [

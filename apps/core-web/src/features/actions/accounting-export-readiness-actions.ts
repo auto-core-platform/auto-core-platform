@@ -1,5 +1,6 @@
-import { CalendarDays, FilterX, ListPlus } from 'lucide-react'
+import { CalendarDays, FilterX, ListPlus, Lock } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import type { ReactNode } from 'react'
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
@@ -42,5 +43,30 @@ export function createAccountingAllocationBackfillAction(
     isAllowed: (access) => can(access, 'accounting_export.create'),
     isEnabled: () => true,
     run: (_record, { openBackfill }) => openBackfill(),
+  }
+}
+
+export type CloseMonthRecord = { month: string; lockDateLabel: string; details?: ReactNode }
+
+/** Moves the lock date to the end of the previous month (AUT-2891); it cannot be moved back, so it asks first. */
+export function createAccountingExportCloseMonthAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<CloseMonthRecord, { closeMonth: () => void }> {
+  return {
+    id: ids.accountingExportReadinessCloseMonth,
+    kind: 'run',
+    label: t('accountingExportReadiness.closeMonth.label'),
+    labelFor: ({ month }) => t('accountingExportReadiness.closeMonth.action', { month }),
+    icon: Lock,
+    confirm: ({ month, lockDateLabel, details }) => ({
+      details,
+      title: t('accountingExportReadiness.closeMonth.action', { month }),
+      description: t('accountingExportReadiness.closeMonth.confirm', { date: lockDateLabel }),
+      confirmLabel: t('accountingExportReadiness.closeMonth.confirmButton'),
+      cancelLabel: t('actions.cancel'),
+    }),
+    isAllowed: (access) => can(access, 'finance.lock_date.advance'),
+    isEnabled: () => true,
+    run: (_record, { closeMonth }) => closeMonth(),
   }
 }

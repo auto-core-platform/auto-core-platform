@@ -1,4 +1,5 @@
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
+import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
@@ -10,9 +11,11 @@ import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createPartsShortageOrderAction, createPartsShortageReserveAction, createPartsShortageTransferAction } from './parts-shortage-actions'
 import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineReturnStagedAction, createWorkshopPartLineTakeFromStockAction, createWorkshopPartLineUndoIssueAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
+import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import {
   createAccountingAllocationBackfillAction,
+  createAccountingExportCloseMonthAction,
   createAccountingExportReadinessEmptyActions,
 } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
@@ -380,9 +383,11 @@ describe('entity action registry helpers', () => {
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createAccountingAllocationBackfillAction(passthroughT as TFunction<'finance'>),
+      createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
+      createTriageSeenAction(passthroughT as TFunction<'agent'>),
       createMechanicFindingAdoptAction('Adopt'),
       ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),
       ...createTyreReceiptActions(passthroughT as TFunction<'inventory'>),
@@ -399,6 +404,7 @@ describe('entity action registry helpers', () => {
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),
+      createAttendanceConfirmReviewAction(passthroughT as TFunction<'hr'>),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { draftPurchase as sharedDraftPurchase, fillPurchaseBase, mockPurchaseBase, watchForErrors } from './utils/vehicle-purchase-mocks';
 import { deVehicleStock } from '../src/test/de-vehicleStock';

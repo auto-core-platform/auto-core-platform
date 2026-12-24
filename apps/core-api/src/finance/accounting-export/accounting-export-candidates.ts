@@ -27,7 +27,11 @@ import {
   marginLineIssue,
   marginSchemeAvailability,
 } from './accounting-export-margin.js';
-import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import {
+  buildExportDocumentDateFilter,
+  buildExportInstantFilter,
+} from './accounting-export-period.js';
+import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
 import type {
   AccountingExportBlocker,
@@ -739,7 +743,7 @@ export async function loadAccountingExportCandidates(
             : { not: '' },
           type: TransactionType.ADJUSTMENT,
           cost_basis: { not: null },
-          createdAt: dateFilter,
+          createdAt: buildExportInstantFilter(dateFrom, dateTo),
           location: {
             site: {
               legal_entity_id: legalEntityId,
@@ -827,7 +831,7 @@ export async function loadAccountingExportCandidates(
   const stockAdjustmentCandidates = stockAdjustments
     .filter((tx) => tx.cost_basis !== null)
     .map((tx) => {
-      const documentDate = tx.createdAt.toISOString().slice(0, 10);
+      const documentDate = calendarDateInTimeZone(tx.createdAt);
       const costBasis = tx.cost_basis!;
       const rows = buildStockAdjustmentRows(
         {

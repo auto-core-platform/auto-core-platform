@@ -19,12 +19,14 @@ function ReferencedInvoiceRow({ invoice }: { invoice: BankReferencedInvoice }) {
         })}
         {REFUND_REASONS.has(invoice.reason) ? ` ${t('bankReconciliation.referenced.refundHint')}` : ''}
       </span>
-      <Link
-        to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', invoice.invoiceId)}
-        className="inline-flex shrink-0 items-center font-medium underline underline-offset-2 max-sm:min-h-11"
-      >
-        {t('bankReconciliation.referenced.open')}
-      </Link>
+      {invoice.invoiceId ? (
+        <Link
+          to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', invoice.invoiceId)}
+          className="inline-flex shrink-0 items-center font-medium underline underline-offset-2 max-sm:min-h-11"
+        >
+          {t('bankReconciliation.referenced.open')}
+        </Link>
+      ) : null}
     </li>
   )
 }
@@ -46,7 +48,7 @@ export function ReferencedInvoicesNotice({
       <h2 className="font-semibold">{t('bankReconciliation.referenced.heading')}</h2>
       <ul className="space-y-1">
         {invoices.map((invoice) => (
-          <ReferencedInvoiceRow key={invoice.invoiceId} invoice={invoice} />
+          <ReferencedInvoiceRow key={invoice.invoiceNumber} invoice={invoice} />
         ))}
       </ul>
     </div>
