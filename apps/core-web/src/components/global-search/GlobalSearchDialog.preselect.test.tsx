@@ -26,7 +26,7 @@ vi.mock('./use-global-search-palette-context', () => ({
 vi.mock('@/features/saved-views/use-saved-view-actions', () => ({
   useSavedViewActions: () => ({ savedViews: [], actions: {}, context: {}, isOfflineError: () => false }),
 }))
-vi.mock('@/features/actions/selection-palette-store', () => ({ useSelectionPaletteSection: () => null }))
+vi.mock('@/features/actions/selection-palette-store', () => ({ useSelectionPaletteSections: () => [] }))
 vi.mock('@/app/route-chunk-prefetch', () => ({
   prefetchMainListRoute: () => undefined,
   prefetchPermittedMainListRoutes: () => undefined,

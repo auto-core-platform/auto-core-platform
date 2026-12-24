@@ -109,6 +109,15 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Enter creditor account",
+      "label": "Creditor # *",
+      "save": "Save",
+      "saved": "Saved, documents rechecked",
+      "failed": "Saving failed.",
+      "invalid": "Digits only, 9 at most.",
+      "emptyReason": "Enter the creditor number"
+    },
     "drafts": {
       "title_one": "{{count}} draft in this period is not booked yet",
       "title_other": "{{count}} drafts in this period are not booked yet",
@@ -168,6 +177,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older bill with VAT",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
+      "ROUNDING_ACCOUNT_MISSING": "Rounding account missing",
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
     },
@@ -198,6 +208,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Post it manually.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
+      "ROUNDING_ACCOUNT_MISSING": "Enter the rounding account in the export profile (RZL/BMD: also the tax code without VAT).",
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
     },
@@ -250,6 +261,9 @@
       "create": "Create credit note"
     },
     "detail": {
+      "remainingNetLimit": "Remaining net: {{amount}}",
+      "addLine": "Add line",
+      "removeLine": "Remove line: {{description}}",
       "priceReduction": "Price reduction: {{description}}",
       "loading": "Loading credit note…",
       "notFound": "Credit note not found",
@@ -267,7 +281,12 @@
       "stockReturn": {
         "title": "Book items back into stock?",
         "action": "Book into stock",
-        "readOnlyTitle": "Parts team must restock"
+        "readOnlyTitle": "Parts team must restock",
+        "doneTitle": "Items are back in stock",
+        "booked": "{{quantity}} × {{item}} booked on {{date}}",
+        "open": "Still open: {{line}}",
+        "loadError": "Status not loaded",
+        "retry": "Reload"
       },
       "vehicleReturn": {
         "title": "Take the vehicle back into stock? ({{sale}})",
@@ -305,7 +324,7 @@
         "resolveAutosave": "Resolve the save error before finalizing this credit note.",
         "reasonRequired": "Please enter a reason before finalizing.",
         "fixDate": "The credit date is before the invoice date. Please correct it.",
-        "fixQuantities": "Fix invalid credited quantities before finalizing.",
+        "fixQuantities": "Fix invalid lines before finalizing.",
         "finalized": "Credit note finalized",
         "finalizeFailed": "Failed to finalize credit note",
         "voided": "Draft credit note voided",
@@ -335,7 +354,9 @@
       "correctionType": "Correction type",
       "modeFull": "Full credit (remaining lines)",
       "modePartial": "Partial credit (choose quantities)",
-      "marginSchemeHint": "Margin-scheme invoices only support full-document credits.",
+      "marginSchemeHint": "Margin scheme: full credit or gross reduction.",
+      "remainingGross": "Remaining gross",
+      "discountAmountGross": "Reduction gross",
       "creditedQuantities": "Credited quantities",
       "loadingRemaining": "Loading remaining lines…",
       "noPartialLines": "No remaining invoice lines are available for partial credit.",
@@ -672,6 +693,7 @@
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
         "quantityCheck": "Check the quantity",
+        "offlineQueued": "No connection, will send once the network is back",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -792,6 +814,7 @@
         "open": "Open",
         "overdue": "Overdue",
         "due_soon": "Due in 7 days",
+        "skonto": "Discount possible in 7 days",
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
@@ -1083,6 +1106,7 @@
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Creditor #:",
+      "accountNumberRule": "Digits only (9 at most) for the accounting export.",
       "accountNumberPlaceholder": "Creditor number",
       "addAccountNumber": "Add creditor number",
       "accountNumberAria": "Vendor creditor number",
@@ -1242,7 +1266,7 @@
       "title": "Add vendor",
       "accountNumber": "Creditor number (accounting)",
       "accountNumberHintLabel": "About the creditor number",
-      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Digits only (9 at most) for the export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
@@ -1345,6 +1369,10 @@
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
     "combinedBadge": "Best combination",
+    "namedDifference": {
+      "over": "Named invoices: {{sum}} · {{difference}} above payment",
+      "under": "Named invoices: {{sum}} · {{difference}} below payment"
+    },
     "selection": {
       "summary": "Selected {{selected}} of {{total}}",
       "remaining": "Remaining {{amount}}",
@@ -1577,9 +1605,44 @@
       },
       "takenBack": "Direct debit return: payment taken back",
       "noPayment": "No payment – you can ignore it."
+    },
+    "bulk": {
+      "summary": "{{count}} of {{total}} unambiguous",
+      "review": "Review and confirm all",
+      "title": "Book unambiguous matches",
+      "resultTitle": "Bulk booking result",
+      "payment": "Payment",
+      "invoice": "Invoice",
+      "select": "Select {{number}}",
+      "book_one": "Book {{count}}",
+      "book_other": "Book {{count}}",
+      "booking": "Booking…",
+      "noneSelected": "No payment selected.",
+      "booked": "Booked",
+      "undone": "Undone",
+      "resultSummary": "{{booked}} booked, {{failed}} failed",
+      "undoAll": "Undo all",
+      "undoing": "Undoing…",
+      "batch_one": "{{count}} payment booked in bulk",
+      "batch_other": "{{count}} payments booked in bulk",
+      "result": "Details",
+      "close": "Close",
+      "criteria": "Number and amount match."
+    },
+    "match": {
+      "label": "Match quality",
+      "all": "All",
+      "UNAMBIGUOUS": "Unambiguous",
+      "REVIEW": "Check",
+      "NONE": "No match",
+      "hintLabel": "About match quality",
+      "rule": "Unambiguous: invoice number and amount match, and no other hit is equally good."
     }
   },
   "legacyOpenItems": {
+    "noImport": "No legacy items imported yet.",
+    "askAdmin": "No legacy items yet. Ask an admin.",
+    "importAction": "Import legacy items",
     "title": "Legacy open items",
     "readOnly": "View only",
     "asOf": "As of {{date}}",
@@ -1678,6 +1741,8 @@
       "skontoAmount": "Discount amount",
       "reason": "Reason"
     },
+    "matches_one": "Matches: {{amount}} ({{count}} bill)",
+    "matches_other": "Matches: {{amount}} ({{count}} bills)",
     "filter": {
       "label": "Due",
       "overdue": "Overdue",
@@ -1781,6 +1846,9 @@
     "noVendors": "No matching vendor.",
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
+    "vendorSearch": "Name or account number",
+    "vendorNoMatch": "No vendor found",
+    "vendorLoadFailed": "Vendors not loaded",
     "order": "Order",
     "unitCostLabel": "Unit cost {{item}}",
     "unitCostError": "0 to 99,999.99, max. 2 decimals",

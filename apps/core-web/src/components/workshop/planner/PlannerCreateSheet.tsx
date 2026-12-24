@@ -8,6 +8,7 @@ import { heldByOnlineRequestId } from '@/features/workshop/online-request-confli
 import { useWorkshopResources } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
+import { usePlannerFreeTimeSuggestion } from '@/features/workshop/planner/usePlannerFreeTimeSuggestion'
 import { PlannerUnknownBayAlert } from '@/components/workshop/planner/PlannerUnknownBayAlert'
 import { usePlannerBaySelection } from '@/features/workshop/planner/usePlannerBaySelection'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
@@ -55,6 +56,8 @@ export type PlannerCreatePrefill = {
   bayId?: string
   scheduledStartAt?: string
   scheduledEndAt?: string
+  /** Day of a link without a time: the first free time of `bayId` on that day is filled in. */
+  suggestDate?: string
   /** Vehicle (and its customer) to preselect; loaded tenant-scoped, ignored with a toast when unknown. */
   vehicleId?: string
   /** Prefills "Gemeldetes Problem". */
@@ -118,6 +121,7 @@ export function PlannerCreateSheet({
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill, setBayId])
+  usePlannerFreeTimeSuggestion({ open, prefill, bayId, baysLoading, startAt, endAt, setStartAt, setEndAt })
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
     setMechanicId,

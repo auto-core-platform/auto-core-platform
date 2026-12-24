@@ -3,6 +3,7 @@ import { normalizeCustomerRow } from './customer-import.logic.js';
 import { parseCsvFile, rowToRecord } from './csv-parse.util.js';
 import { getImportTemplate } from './import-entity-type.registry.js';
 import { buildTemplateCsv } from './import.templates.js';
+import { planOpenItemRows } from './legacy-open-item-import.logic.js';
 import { normalizeLaborOperationRow } from './labor-operation-import.logic.js';
 import { normalizePartRow } from './part-import.logic.js';
 import { normalizeSupplierPriceListRow } from './supplier-price-list-import.logic.js';
@@ -85,6 +86,33 @@ describe('import templates (AUT-3481)', () => {
       cost_price: 6.5,
       retail_price: 12.9,
     });
+  });
+
+  it('gives two open item examples with German amounts, days and types', () => {
+    const template = getImportTemplate(ImportEntityType.LEGACY_OPEN_ITEM);
+    const { headers, rows } = parseCsvFile(
+      Buffer.from(buildTemplateCsv(template), 'utf8'),
+    );
+    expect(headers).toEqual(template.fields.map((field) => field.label_de));
+    const planned = planOpenItemRows(
+      rows.map((row, index) => ({
+        rowNo: index + 2,
+        record: rowToRecord(headers, row),
+      })),
+      Object.fromEntries(
+        template.fields.map((field) => [field.key, field.label_de]),
+      ),
+      {
+        customerIdByExternalId: new Map([['K-1001', 'customer-1']]),
+        legalEntities: [{ id: 'entity-1', name: 'Muster GmbH' }],
+        today: '2026-12-31',
+      },
+    );
+    expect(planned.map((row) => row.errors)).toEqual([[], []]);
+    expect(planned.map((row) => row.normalized)).toMatchObject([
+      { item_type: 'INVOICE', original_amount: '1234.56' },
+      { item_type: 'REMINDER_FEE', remaining_amount: '12.50' },
+    ]);
   });
 
   it('gives a tyre set example with German words, days and wheel columns', () => {

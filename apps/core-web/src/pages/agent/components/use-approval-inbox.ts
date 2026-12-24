@@ -82,6 +82,7 @@ export function useApprovalInbox(pendingOnly: boolean, filters: Parameters<typeo
   )
 
   return {
+    historyQuery: allProposalsQuery,
     proposals,
     flatRows,
     isLoading,

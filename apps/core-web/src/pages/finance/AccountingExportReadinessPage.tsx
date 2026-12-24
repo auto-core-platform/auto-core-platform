@@ -13,6 +13,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
+import { CreditorAccountDialog, useCreditorAccountDialog } from './accounting-export-creditor-account'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
   ReadinessFilters,
@@ -110,8 +111,9 @@ export default function AccountingExportReadinessPage() {
 function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExportReadinessState> }) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
-  const columns = useReadinessColumns(state.legalEntityId)
   const { readiness, resetToFirstPage, filters } = state
+  const creditorDialog = useCreditorAccountDialog(readiness.data?.data)
+  const columns = useReadinessColumns(state.legalEntityId, creditorDialog.open)
   const csvFileName = readinessCsvFileName(
     state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name,
     state.period,
@@ -152,6 +154,14 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         setGlobalFilter={state.changeSearch}
       />
       {resetAction}
+      {creditorDialog.vendor ? (
+        <CreditorAccountDialog
+          key={creditorDialog.vendor.id}
+          vendor={creditorDialog.vendor}
+          onClose={creditorDialog.close}
+          onSaved={resetToFirstPage}
+        />
+      ) : null}
     </>
   )
 }
