@@ -1708,6 +1708,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "legalEntityFilter": "Rechtsträger",
+    "allLegalEntities": "Alle Rechtsträger",
+    "entityTotal": "{{name}}: {{amount}} offen · davon überfällig: {{overdue}}",
+    "asOfNoteEntities": "Zahlungen nach dem jeweiligen Stand sind nicht enthalten.",
     "search": "Suchen",
     "searchPlaceholder": "Beleg oder Kunde suchen",
     "customerSearchPlaceholder": "Kunde suchen…",
@@ -1722,6 +1726,7 @@
     "forbidden": "Kein Zugriff auf offene Posten.",
     "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
+      "legalEntity": "Rechtsträger",
       "customer": "Kunde",
       "docType": "Art",
       "docNo": "Beleg",

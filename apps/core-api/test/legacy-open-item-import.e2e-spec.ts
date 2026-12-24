@@ -1231,6 +1231,92 @@ describe('Legacy open item import (e2e)', () => {
     expect(replaced.totals.remaining_amount).toBe('20.00');
   });
 
+  it('keeps balance date, sum and assignment per legal entity in list, filter, CSV and customer summary', async () => {
+    const second = await suite.prisma.legalEntity.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        name: 'Synthetic Seller Two',
+        country_iso: 'AT',
+      },
+    });
+    await importSnapshot(SNAPSHOT());
+
+    const single = (await get('').expect(200)).body;
+    expect(single.as_of).toBe(day(-1));
+    expect(single.legal_entities).toHaveLength(1);
+    const singleCsv = await get('/export')
+      .set('Accept-Language', 'de')
+      .expect(200);
+    expect(singleCsv.text.startsWith('\uFEFFKunde;Art;Beleg;')).toBe(true);
+
+    await importSnapshot([
+      item({
+        external_id: 'OI400',
+        doc_no: 'NEW-400',
+        legal_entity_code: 'Synthetic Seller Two',
+        remaining_amount: '15.00',
+        balance_as_of: day(-20),
+      }),
+    ]);
+
+    const list = (await get('').expect(200)).body;
+    expect(list.as_of).toBe(day(-20));
+    expect(list.legal_entities).toEqual([
+      expect.objectContaining({
+        name: LEGAL_ENTITY,
+        as_of: day(-1),
+        count: 3,
+        remaining_amount: '88.00',
+      }),
+      {
+        legal_entity_id: second.id,
+        name: 'Synthetic Seller Two',
+        as_of: day(-20),
+        count: 1,
+        remaining_amount: '15.00',
+        overdue_amount: '15.00',
+      },
+    ]);
+    expect(
+      list.items.find(
+        (entry: { doc_no: string }) => entry.doc_no === 'NEW-400',
+      ),
+    ).toMatchObject({
+      legal_entity_id: second.id,
+      legal_entity_name: 'Synthetic Seller Two',
+    });
+
+    const filtered = (await get(`?legalEntityId=${second.id}`).expect(200))
+      .body;
+    expect(filtered.total).toBe(1);
+    expect(filtered.totals.remaining_amount).toBe('15.00');
+    expect(filtered.legal_entities).toHaveLength(2);
+    await get('?legalEntityId=nope').expect(400);
+
+    const csv = await get(`/export?legalEntityId=${second.id}`)
+      .set('Accept-Language', 'de')
+      .expect(200);
+    const [header, line, ...rest] = csv.text.split('\r\n').filter(Boolean);
+    expect(header.startsWith('\uFEFFRechtsträger;Kunde;')).toBe(true);
+    expect(line.startsWith('Synthetic Seller Two;Alpha GmbH;')).toBe(true);
+    expect(rest).toEqual([]);
+
+    const summary = (
+      await get(`/customers/${customerIds.C001}/summary`).expect(200)
+    ).body;
+    expect(summary).toMatchObject({ as_of: day(-20), mixed_as_of: true });
+    const oneEntity = (
+      await get(`/customers/${customerIds.C002}/summary`).expect(200)
+    ).body;
+    expect(oneEntity).toMatchObject({ as_of: day(-1), mixed_as_of: false });
+
+    const other = (
+      await get(`?legalEntityId=${second.id}`, suite.otherToken).expect(200)
+    ).body;
+    expect(other.items).toEqual([]);
+    expect(other.legal_entities).toEqual([]);
+  });
+
   it('refuses a file whose only error row sits after the first apply batch and writes nothing', async () => {
     const rows = Array.from({ length: 119 }, (_, index) =>
       item({ external_id: `OIL${index}`, doc_no: `LATE-${index}` }),
