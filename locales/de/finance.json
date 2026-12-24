@@ -1366,6 +1366,10 @@
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
     "combinedBadge": "Beste Kombination",
+    "namedDifference": {
+      "over": "Genannte Rechnungen: {{sum}} · {{difference}} mehr als Zahlung",
+      "under": "Genannte Rechnungen: {{sum}} · {{difference}} weniger als Zahlung"
+    },
     "selection": {
       "summary": "Ausgewählt {{selected}} von {{total}}",
       "remaining": "Rest {{amount}}",
