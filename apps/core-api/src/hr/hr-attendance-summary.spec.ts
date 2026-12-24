@@ -124,7 +124,15 @@ describe('summarizeAttendanceDay', () => {
       expect(
         summarizeAttendanceDays(
           tenHourShift(pause),
-          [{ day: '2026-12-05', start: DAY_START, end: DAY_END }],
+          [
+            {
+              day: '2026-12-05',
+              start: DAY_START,
+              end: DAY_END,
+              nightEnd: new Date('2026-12-05T05:00:00Z'),
+              nightStart: new Date('2026-12-05T19:00:00Z'),
+            },
+          ],
           AFTER_DAY,
         ),
       ).toMatchObject([{ breakMissing: expected }]);
@@ -208,10 +216,13 @@ describe('summarizeAttendanceDay', () => {
 
 describe('summarizeAttendanceDays (AUT-2997)', () => {
   // Vienna winter (UTC+1): 08.12. 22:00-09.12. 06:00 local, break 02:00-02:30.
+  const HOUR = 3_600_000;
   const win = (day: string, startIso: string, endIso: string) => ({
     day,
     start: new Date(startIso),
     end: new Date(endIso),
+    nightEnd: new Date(Date.parse(startIso) + 6 * HOUR),
+    nightStart: new Date(Date.parse(startIso) + 20 * HOUR),
   });
   const DEC8 = win(
     '2026-12-08',
@@ -240,6 +251,7 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
         workMinutes: 120,
         pauseMinutes: 0,
         doctorMinutes: 0,
+        nightMinutes: 120,
         breakMissing: false,
         incomplete: false,
       },
@@ -249,11 +261,26 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
         workMinutes: 330,
         pauseMinutes: 30,
         doctorMinutes: 0,
+        nightMinutes: 330,
         breakMissing: false,
         incomplete: false,
       },
     ]);
     expect(result.reduce((sum, d) => sum + d.workMinutes, 0)).toBe(450);
+  });
+
+  it('counts only 20:00-06:00 work as night work, also for a shift still running today (AUT-3015)', () => {
+    const events = [
+      { type: T.CLOCK_IN, occurredAt: new Date('2026-12-09T03:00:00Z') },
+    ];
+    // 04:00 local, still running at 11:00 local: 2 h before 06:00 count.
+    expect(
+      summarizeAttendanceDays(events, [DEC9], new Date('2026-12-09T10:00:00Z')),
+    ).toMatchObject([{ workMinutes: 420, nightMinutes: 120 }]);
+    // Left open on a past day: nothing is counted.
+    expect(summarizeAttendanceDays(events, [DEC9], NOW)).toMatchObject([
+      { workMinutes: 0, nightMinutes: 0 },
+    ]);
   });
 
   it('counts the shift without break on both days', () => {
@@ -311,6 +338,8 @@ describe('summarizeAttendanceDays shifts (AUT-3016)', () => {
     day: '2026-12-09',
     start: new Date('2026-12-08T23:00:00Z'),
     end: new Date('2026-12-09T23:00:00Z'),
+    nightEnd: new Date('2026-12-09T05:00:00Z'),
+    nightStart: new Date('2026-12-09T19:00:00Z'),
   };
   const at = (type: (typeof T)[keyof typeof T], iso: string) => ({
     type,
@@ -390,6 +419,8 @@ describe('running night shift and whole minutes (AUT-3016)', () => {
     day,
     start: new Date(startIso),
     end: new Date(endIso),
+    nightEnd: new Date(Date.parse(startIso) + 6 * 3_600_000),
+    nightStart: new Date(Date.parse(startIso) + 20 * 3_600_000),
   });
   const DEC31 = win('2026-12-31', '2026-12-30T23:00Z', '2026-12-31T23:00Z');
   const JAN1 = win('2027-01-01', '2026-12-31T23:00Z', '2027-01-01T23:00Z');

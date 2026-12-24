@@ -1,5 +1,10 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  AGENT_PROPOSAL_ACTION_UNAVAILABLE: "This action cannot be run again.",
+  AGENT_PROPOSAL_CUSTOMER_CHANGED: "The customer data changed in the meantime.",
+  AGENT_PROPOSAL_DATA_CHANGED: "The data changed in the meantime.",
+  AGENT_PROPOSAL_EMAIL_TAKEN: "The email address or VAT ID is already taken.",
+  AGENT_PROPOSAL_VEHICLE_EXISTS: "The vehicle already exists.",
   WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING: "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
   WORKSHOP_STOCK_PREP_PART_COST_MISSING: "Purchase cost missing for used parts: {{lines}}.",
   WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
@@ -117,6 +122,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
+  TENANT_MEMBER_ALREADY_EXISTS: "This person is already a member. Role and status are unchanged.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
   LOANER_FEE_REASON_REQUIRED: "A reason is required for changed or not customer-billed loaner cost.",
@@ -611,6 +617,10 @@ export const CANONICAL_EN_MESSAGES = {
     'No payer is set for this cost bearer. Set one in the finance settings.',
   COST_BEARER_PAYER_AMBIGUOUS:
     'Several payers are set for this cost bearer. Clean up the finance settings.',
+  INVOICE_ORDER_HAS_UNBILLED_LINES:
+    'Lines are missing on the issued invoice. Remove them or change their cost bearer.',
+  WORKSHOP_COST_BEARER_BILLED:
+    'This cost bearer is invoiced. No new lines.',
   SPLIT_INVOICING_DISABLED:
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
@@ -895,7 +905,7 @@ export const CANONICAL_EN_MESSAGES = {
     'This part request is no longer open.',
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED:
-    "This part is on an issued invoice. Create a credit note first.",
+    'This line is on an issued invoice. Create a credit note first.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:

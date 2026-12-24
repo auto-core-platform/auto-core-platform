@@ -82,7 +82,14 @@ export function summarizeAttendanceDay(
   };
 }
 
-export type AttendanceDayWindow = { day: string; start: Date; end: Date };
+export type AttendanceDayWindow = {
+  day: string;
+  start: Date;
+  end: Date;
+  /** 06:00 and 20:00 local: work before and after them is night work (AUT-3015). */
+  nightEnd: Date;
+  nightStart: Date;
+};
 
 /** One shift (CLOCK_IN up to CLOCK_OUT, with its breaks) cut to one local day. */
 export type AttendanceShiftSlice = {
@@ -199,11 +206,46 @@ export type AttendanceDayTotals = {
   workMinutes: number;
   pauseMinutes: number;
   doctorMinutes: number;
+  /** Work between 20:00 and 06:00 local of this calendar day. */
+  nightMinutes: number;
   /** Same rule as the day summary: break too short for the working time. */
   breakMissing: boolean;
   /** Past day whose last interval is never closed and not running any more (a shift closed later is complete). */
   incomplete: boolean;
 };
+
+/**
+ * Work inside a part of the day. A running interval ends at `now` first, so the morning window of today still
+ * counts it after 06:00.
+ */
+function workMinutesBetween(
+  sorted: readonly SummaryEvent[],
+  now: Date,
+  from: Date,
+  to: Date,
+): number {
+  const last = sorted[sorted.length - 1];
+  const closed =
+    last && last.type !== AttendanceEventType.CLOCK_OUT && last.occurredAt < now
+      ? [...sorted, { type: AttendanceEventType.CLOCK_OUT, occurredAt: now }]
+      : sorted;
+  return summarizeAttendanceDay(closed, now, from, to).workMinutes;
+}
+
+/** Night work of one local day; an interval left open on a past day stays uncounted, like the day total. */
+function nightWorkMinutes(
+  sorted: readonly SummaryEvent[],
+  now: Date,
+  { start, end, nightEnd, nightStart }: AttendanceDayWindow,
+): number {
+  const nowInDay =
+    now.getTime() >= start.getTime() && now.getTime() < end.getTime();
+  const upTo = nowInDay ? now : new Date(0);
+  return (
+    workMinutesBetween(sorted, upTo, start, nightEnd) +
+    workMinutesBetween(sorted, upTo, nightStart, end)
+  );
+}
 
 /**
  * Day totals of one employee for several local days (AUT-2997): the same rule as `summarizeAttendanceDay`, applied
@@ -220,7 +262,8 @@ export function summarizeAttendanceDays(
   const minuteNow = toMinute(now);
   const runningSince = runningShiftStart(sorted, minuteNow);
   const out: AttendanceDayTotals[] = [];
-  for (const { day, start, end } of days) {
+  for (const window of days) {
+    const { day, start, end } = window;
     const summary = summarizeAttendanceDay(sorted, minuteNow, start, end);
     const hasEvent = sorted.some(
       (e) =>
@@ -248,6 +291,7 @@ export function summarizeAttendanceDays(
       workMinutes: summary.workMinutes,
       pauseMinutes: summary.pauseMinutes,
       doctorMinutes: summary.doctorMinutes,
+      nightMinutes: nightWorkMinutes(sorted, minuteNow, window),
       breakMissing: summary.breakMissing,
       incomplete:
         !nowInDay &&

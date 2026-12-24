@@ -148,6 +148,16 @@
       "scopeInfo": "Applies to this tenant only and takes effect immediately for all its users.",
       "srDescription": "Confirmation for changing the tenant feature."
     },
+    "existingMember": {
+      "active": "This person is already a member: {{role}}.",
+      "inactive": "This person is already a member: {{role}}, deactivated.",
+      "resend": "Resend invitation",
+      "reactivate": "Reactivate",
+      "confirmTitle": "Reactivate member?",
+      "confirmDescription": "{{email}} gets access again as {{role}}.",
+      "reactivated": "Member reactivated",
+      "reactivateFailed": "Member could not be reactivated."
+    },
     "members": {
       "title": "Members",
       "empty": "No members yet.",

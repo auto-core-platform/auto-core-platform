@@ -1920,6 +1920,10 @@
     }
   },
   "checkoutSummary": {
+    "shopSupplies": "Shop supplies",
+    "shopSuppliesPercent": "Shop supplies {{percent}}",
+    "shopSuppliesError": "Shop supplies not loaded: total may be too low",
+    "shopSuppliesRetry": "Reload",
     "title": "Billing",
     "titleDraft": "Draft invoice {{number}}",
     "titleIssued": "Invoice {{number}}",

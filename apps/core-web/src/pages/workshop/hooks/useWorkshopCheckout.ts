@@ -17,7 +17,7 @@ import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutCapabilities, getDraftBlockReason, hasAnyOrderInvoice } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
-import { useOrderCostBearerView } from './useOrderCostBearerView'
+import { useCheckoutBilling } from './useCheckoutBilling'
 import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
 
 export interface UseWorkshopCheckoutOptions {
@@ -62,13 +62,23 @@ export function useWorkshopCheckout({
     checkoutLineRowByRowKey,
     groupedCheckoutTasks,
     discountSeedFromInvoice,
-    checkoutSubtotal,
-    checkoutDiscountTotal,
-    checkoutNetTotal,
-    checkoutTaxTotal,
-    checkoutGrossTotal,
     orderGrandTotal,
   } = calculations
+
+  const billing = useCheckoutBilling({
+    order,
+    taskLineItemOverrides,
+    calculations,
+    invoice: fetchedInvoice,
+    lineDiscountOverrides: discounts.lineDiscountOverrides,
+  })
+  const {
+    subtotal: checkoutSubtotal,
+    discountTotal: checkoutDiscountTotal,
+    net: checkoutNetTotal,
+    tax: checkoutTaxTotal,
+    gross: checkoutGrossTotal,
+  } = billing
 
   const isLocked = order?.status === 'INVOICED'
   // Any invoice of the order, credited or not: the server then keeps its tasks (no delete).
@@ -135,19 +145,11 @@ export function useWorkshopCheckout({
     requestDiscountSave: discountSave.requestSave,
   })
 
-  const costBearers = useOrderCostBearerView({
-    order,
-    invoice: fetchedInvoice,
-    calculations,
-    overrides: discounts.lineDiscountOverrides,
-  })
-
   const customerBlock = customerBlockOf(order?.customer)
   const { footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
     activeInvoiceId,
     fetchedInvoice,
-    checkoutGrossTotal,
     primaryCheckoutActionLabel,
     handlers,
     isInvoiceLoading,
@@ -160,10 +162,9 @@ export function useWorkshopCheckout({
     groupedCheckoutTasks,
     expandedTaskGroups: discounts.expandedTaskGroups,
     taskDiscountOverrides: discounts.taskDiscountOverrides,
-    checkoutSubtotal,
-    checkoutDiscountTotal,
-    checkoutNetTotal,
-    checkoutTaxTotal,
+    totals: billing,
+    shopSuppliesError: billing.previewError,
+    onRetryShopSupplies: billing.retryPreview,
     customerBlockLevel: customerBlock.blockLevel,
     customerBlockReason: customerBlock.blockReason,
     onIssueOverrideChange: issueBlock.setOverride,
@@ -230,7 +231,7 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps: { ...footerProps, costBearers, orderInvoices: order?.invoices },
+    footerProps: { ...footerProps, costBearers: billing.costBearers, orderInvoices: order?.invoices },
   }
 }
 

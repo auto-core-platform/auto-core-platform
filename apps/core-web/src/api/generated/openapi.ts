@@ -3220,6 +3220,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-export-readiness/invoices/{invoiceId}/missing-allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingAllocationBackfillController_missing"];
+        put?: never;
+        post: operations["AccountingAllocationBackfillController_backfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items/closure": {
         parameters: {
             query?: never;
@@ -4194,6 +4210,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_undoOrderNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/billing-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shop supplies surcharge the invoice of this order would carry (AUT-4048) */
+        get: operations["WorkshopController_getBillingPreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6743,6 +6776,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-proposals/{id}/resubmit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit an expired agent proposal again
+         * @description Checks the target as it is now and stores a new pending proposal that refers to the expired one (preview_json.resubmitted_from). The expired proposal stays expired.
+         */
+        post: operations["AgentProposalController_resubmitProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-proposals/{id}/reject": {
         parameters: {
             query?: never;
@@ -8231,6 +8284,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days) */
+        get: operations["HrController_attendanceCalendarDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/summary": {
         parameters: {
             query?: never;
@@ -9292,6 +9362,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PlatformAdminController_resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{id}/members/{memberId}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformAdminController_reactivateMember"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14706,6 +14792,8 @@ export interface components {
              */
             net_amount?: string;
             revenue_group_name?: string | null;
+            /** @description The automatic shop supplies surcharge line. */
+            is_shop_supplies?: boolean;
         };
         InvoiceResponseDto: {
             customer_id: string;
@@ -16383,6 +16471,12 @@ export interface components {
             tax: string;
             gross: string;
         };
+        AccountingExportBlockedLineDto: {
+            itemId: string;
+            /** @description 1-based position on the document. */
+            lineNumber: number;
+            description: string;
+        };
         AccountingExportBlockerDto: {
             code: string;
             message: string;
@@ -16390,6 +16484,7 @@ export interface components {
             /** @enum {string} */
             documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
+            line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
@@ -16584,6 +16679,8 @@ export interface components {
             /** @enum {string} */
             code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
+            /** @description Invoice lines without a frozen account; an account can be added. */
+            lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
         };
         AccountingExportReadinessDocumentDto: {
             id: string;
@@ -16637,6 +16734,29 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        MissingAllocationLineDto: {
+            itemId: string;
+            /** @description 1-based position on the invoice. */
+            lineNumber: number;
+            description: string;
+            /** @example 20.00 */
+            taxRate: string;
+            /** @description Revenue account the current export profile maps this line to. */
+            suggestedRevenueAccount: string | null;
+        };
+        MissingAllocationsDto: {
+            /** @description False while the export profile has no default debtor account, which every allocation needs. */
+            debtorAccountConfigured: boolean;
+            lines: components["schemas"]["MissingAllocationLineDto"][];
+        };
+        AccountingAllocationBackfillLineDto: {
+            itemId: string;
+            /** @example 8400 */
+            revenueAccount: string;
+        };
+        AccountingAllocationBackfillDto: {
+            lines: components["schemas"]["AccountingAllocationBackfillLineDto"][];
         };
         LegacyOpenItemClosureCandidateDto: {
             legal_entity_id: string;
@@ -17051,6 +17171,8 @@ export interface components {
              * @example 2326.80
              */
             unmatchedOpenAmount: string;
+            /** @description Open transactions in a foreign currency; their amounts are not in the sum. */
+            unmatchedForeignCount: number;
             matchedCount: number;
             ignoredCount: number;
             /** @description Matched credits with an open remainder not yet handled in accounting (follow-up). */
@@ -18898,6 +19020,18 @@ export interface components {
             /** @description ISO timestamp of updatedAt immediately after the committed notes edit. */
             expectedUpdatedAt: string;
         };
+        WorkshopShopSuppliesPreviewDto: {
+            /** @example 3 */
+            percent: string;
+            /** @example 6.00 */
+            net: string;
+            /** @example 20.00 */
+            tax_rate: string;
+        };
+        WorkshopBillingPreviewDto: {
+            /** @description Shop supplies line the invoice of this order would carry (cap applied); null when there is none. */
+            shop_supplies: components["schemas"]["WorkshopShopSuppliesPreviewDto"] | null;
+        };
         CancelWorkshopOrderPreviewLocationDto: {
             id: string;
             code: string;
@@ -19932,7 +20066,7 @@ export interface components {
             line_id: string;
             task_id: string;
             description: string;
-            /** @description True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone. */
+            /** @description True for an extra part, which can move to another cost bearer. False for an approved line that grew, whose issue must be undone, and for a billed line. */
             movable: boolean;
         };
         WorkshopExtraWorkIssuedDto: {
@@ -21610,6 +21744,12 @@ export interface components {
             /** @example latest_long */
             model: string;
         };
+        AgentProposalSuccessorDto: {
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
+            created_at: string;
+        };
         AgentProposalEffectiveSummaryDto: {
             target_type: string | null;
             target_id: string | null;
@@ -21686,6 +21826,8 @@ export interface components {
             tier: "AUTO" | "PROPOSE" | "HUMAN_ONLY";
             /** @enum {string} */
             status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
+            /** @description Set on list and detail reads of an expired proposal that was submitted again: the new proposal. Such a proposal cannot be submitted a second time. */
+            resubmitted_as?: components["schemas"]["AgentProposalSuccessorDto"] | null;
             payload_json: {
                 [key: string]: unknown;
             };
@@ -23726,10 +23868,32 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description Minutes worked between 20:00 and 06:00 local on this day */
+            nightMinutes: number;
             /** @description More than 6 h worked with less than 30 minutes break */
             breakMissing: boolean;
             /** @description Past day whose last interval is never closed and not running any more (a shift closed later is complete) */
             incomplete: boolean;
+        };
+        /** @enum {string} */
+        LeaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
+        AttendanceDayAbsenceDto: {
+            type: components["schemas"]["LeaveType"];
+            /** @description Absence minutes of this day; null without a work schedule */
+            minutes: number | null;
+        };
+        AttendanceCalendarDayDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-08
+             */
+            day: string;
+            absences: components["schemas"]["AttendanceDayAbsenceDto"][];
+            holidayName: string | null;
+            /** @description Scheduled working day of an active employee (no holiday, after hiring) */
+            expectedWork: boolean;
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -34315,6 +34479,52 @@ export interface operations {
             };
         };
     };
+    AccountingAllocationBackfillController_missing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingAllocationsDto"];
+                };
+            };
+        };
+    };
+    AccountingAllocationBackfillController_backfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingAllocationBackfillDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingAllocationsDto"];
+                };
+            };
+        };
+    };
     LegacyOpenItemController_closurePreview: {
         parameters: {
             query?: never;
@@ -36336,6 +36546,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getBillingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopBillingPreviewDto"];
                 };
             };
         };
@@ -40918,6 +41149,27 @@ export interface operations {
             };
         };
     };
+    AgentProposalController_resubmitProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentProposalResponseDto"];
+                };
+            };
+        };
+    };
     AgentProposalController_rejectProposal: {
         parameters: {
             query?: never;
@@ -43984,6 +44236,29 @@ export interface operations {
             };
         };
     };
+    HrController_attendanceCalendarDays: {
+        parameters: {
+            query: {
+                employeeId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceCalendarDayDto"][];
+                };
+            };
+        };
+    };
     HrController_attendanceSummary: {
         parameters: {
             query: {
@@ -45810,6 +46085,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_reactivateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberResponseDto"];
                 };
             };
         };

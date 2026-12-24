@@ -21,6 +21,7 @@ import {
   type ProposalGroup,
 } from '../proposal-groups'
 import { hasProposalWarnings } from '../agent-proposal-warnings'
+import { expiringSoonFirst } from '../proposal-expiry'
 import { useReasonLocalizer, type ReasonLocalizer } from '../proposal-reason'
 import { loadSettledProposalMessage } from '../settled-proposal'
 import { useEstimateFollowUp } from './use-estimate-follow-up'
@@ -287,9 +288,10 @@ type ProposalRow = { type: 'proposal'; proposal: AgentProposal }
 
 /** The inbox rows with order groups (pending view only) and the bulk approval state of them. */
 export function useApprovalRows<TOther extends { type: string }>(
-  flatRows: Array<ProposalRow | TOther>,
+  unsortedRows: Array<ProposalRow | TOther>,
   pendingOnly: boolean,
 ) {
+  const flatRows = useMemo(() => expiringSoonFirst(unsortedRows), [unsortedRows])
   const groups = useMemo(
     () =>
       (pendingOnly ? groupLineProposals(flatRows) : []).flatMap((row) =>

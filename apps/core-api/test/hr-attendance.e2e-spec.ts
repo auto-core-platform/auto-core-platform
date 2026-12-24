@@ -6,10 +6,15 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createTestTenant,
+  resolveTestMainSiteId,
   runWithTenantContext,
   seedTestEmployee,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
+import {
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from '../src/workshop/workshop-planner.time.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 function utcDateOnly(daysFromToday: number): string {
@@ -319,6 +324,96 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         leaveDayPart: null,
         leaveConflict: false,
       });
+    });
+
+    it('TECH receives 403 on GET /api/hr/attendance/calendar (AUT-3015)', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance/calendar?from=${utcDateOnly(-30)}&to=${utcDateOnly(-1)}`,
+        )
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(403);
+    });
+
+    it('OWNER gets absences, holidays and night minutes of the own tenant only (AUT-3015)', async () => {
+      // A Monday and Tuesday at least 60 days back: the clocks never change on these days.
+      const back = new Date(`${utcDateOnly(-60)}T00:00:00Z`).getUTCDay();
+      const monday = -60 - ((back + 6) % 7);
+      const holidayDay = utcDateOnly(monday);
+      const sickDay = utcDateOnly(monday + 1);
+      const viennaAt = (day: string, hour: number) => {
+        const { year, month, day: date } = parseLocalDate(day);
+        return zonedWallClockToUtc('Europe/Vienna', year, month, date, hour, 0);
+      };
+      const employeeId = await runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Calendar Employee',
+          role: 'MECHANIC',
+        });
+        const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+        await basePrisma.workshopHoliday.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            name: 'Mariä Empfängnis',
+            observed_on: new Date(`${holidayDay}T00:00:00Z`),
+          },
+        });
+        await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            start_on: new Date(`${sickDay}T00:00:00Z`),
+            end_on: new Date(`${sickDay}T00:00:00Z`),
+            leave_type: 'SICK',
+            minutes_charged: 462,
+            note: 'Diagnose',
+          },
+        });
+        await basePrisma.attendanceEvent.createMany({
+          data: [
+            { type: 'CLOCK_IN' as const, at: viennaAt(holidayDay, 22) },
+            { type: 'CLOCK_OUT' as const, at: viennaAt(sickDay, 7) },
+          ].map(({ type, at }) => ({
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            type,
+            source: 'MANAGER' as const,
+            occurred_at: at,
+          })),
+        });
+        return employee.id;
+      });
+      const get = (path: string) =>
+        request(app.getHttpServer())
+          .get(`/api/hr/attendance/${path}?from=${holidayDay}&to=${sickDay}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+      const calendar = (await get('calendar')).body as Array<{
+        employeeId: string;
+        day: string;
+        absences: unknown[];
+        holidayName: string | null;
+      }>;
+      const own = calendar.filter((row) => row.employeeId === employeeId);
+      expect(own).toMatchObject([
+        { day: holidayDay, holidayName: 'Mariä Empfängnis', absences: [] },
+        { day: sickDay, absences: [{ type: 'SICK', minutes: 462 }] },
+      ]);
+      expect(JSON.stringify(calendar)).not.toContain('Diagnose');
+      expect(calendar.map((row) => row.employeeId)).not.toContain(
+        crossTenantEmployeeId,
+      );
+
+      const totals = (await get('day-totals')).body as Array<{
+        employeeId: string;
+      }>;
+      expect(totals.filter((row) => row.employeeId === employeeId)).toEqual([
+        expect.objectContaining({ day: holidayDay, nightMinutes: 120 }),
+        expect.objectContaining({ day: sickDay, nightMinutes: 360 }),
+      ]);
     });
 
     it.each(['TIME_OFF_IN_LIEU', 'SICK'] as const)(

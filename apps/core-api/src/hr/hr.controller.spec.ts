@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { HrController } from './hr.controller.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
+import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
 import { HrAttendanceRequestService } from './hr-attendance-request.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
@@ -79,6 +80,7 @@ describe('HrController', () => {
         },
         { provide: HrLeaveService, useValue: leaveService },
         { provide: HrWorkScheduleService, useValue: workScheduleService },
+        { provide: HrAttendanceCalendarService, useValue: {} },
       ],
     })
       .overrideGuard(PermissionGuard)

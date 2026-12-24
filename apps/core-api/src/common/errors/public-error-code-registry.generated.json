@@ -5,6 +5,14 @@
       "public": true,
       "params": []
     },
+    "ACCOUNTING_ALLOCATION_NOT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
       "params": [
@@ -52,7 +60,27 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ACTION_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ALREADY_RESUBMITTED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_CUSTOMER_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_DATA_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EMAIL_TAKEN": {
       "public": true,
       "params": []
     },
@@ -65,6 +93,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXPIRED": {
       "public": true,
       "params": []
     },
@@ -85,6 +117,10 @@
       "params": []
     },
     "AGENT_PROPOSAL_TARGET_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_VEHICLE_EXISTS": {
       "public": true,
       "params": []
     },
@@ -2536,6 +2572,10 @@
         "legalEntityId"
       ]
     },
+    "INVOICE_ORDER_HAS_UNBILLED_LINES": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
       "params": [
@@ -4828,6 +4868,14 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "memberId",
+        "role",
+        "isActive"
+      ]
+    },
     "TENANT_MEMBER_IDP_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -5840,6 +5888,10 @@
       "params": []
     },
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_COST_BEARER_BILLED": {
       "public": true,
       "params": []
     },
