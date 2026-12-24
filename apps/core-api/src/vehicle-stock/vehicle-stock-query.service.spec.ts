@@ -112,6 +112,7 @@ describe('VehicleStockQueryService', () => {
           reserved_for_customer: null,
           location: null,
           listings: [],
+          media: [],
           _count: { notices: 1 },
         },
       ]);
@@ -692,6 +693,7 @@ describe('VehicleStockQueryService', () => {
         identity_resolution_generation: 'gen-1',
         identity_resolution_token: 'tok-1',
         listings: [{ price_gross_eur: '24990.00' }],
+        media: [{ id: 'photo-cover' }],
         _count: { notices: 2 },
       };
 
@@ -700,6 +702,7 @@ describe('VehicleStockQueryService', () => {
         id: 'v-1',
         make: 'VW',
         listing_price_gross_eur: '24990.00',
+        cover_photo_id: 'photo-cover',
         draft_purchase_id: null,
         purchase_number: null,
         created_at: null,

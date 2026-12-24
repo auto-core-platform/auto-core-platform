@@ -63,6 +63,7 @@ import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.j
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
+import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 
@@ -522,6 +523,10 @@ export class SalesOrderService {
       throw orderAlreadyHasInvoice(order.invoice.id);
     }
 
+    if (order.status === SalesOrderStatus.CANCELLED) {
+      throw orderIsCancelled();
+    }
+
     if (order.items.length === 0) {
       throw orderHasNoItems();
     }
@@ -591,6 +596,58 @@ export class SalesOrderService {
     });
 
     return { id };
+  }
+
+  /**
+   * Ends an order that has no invoice: picked parts go back to their bins, the lines stay readable and the
+   * reason is kept.
+   */
+  async cancel(id: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const where = {
+      id,
+      tenant_id: tenantId,
+      site_id: { in: authorizedSiteIds },
+    };
+    const found = await this.prisma.salesOrder.findFirst({
+      where,
+      select: { site_id: true },
+    });
+    if (!found) throw new NotFoundException(`Sales Order ${id} not found`);
+    const siteId = assertPersistedSiteId(
+      found.site_id,
+      'Sales order site ownership is required',
+    );
+    const pickScope = await this.salesPicks.findScope();
+
+    await this.prisma.$transaction(async (tx) => {
+      // Sites before the order row, the order invoice creation and finalization take them in.
+      await lockSites(tx, tenantId, [siteId]);
+      await lockSalesOrderRow(tx, tenantId, [siteId], id);
+      const order = await tx.salesOrder.findFirst({
+        where,
+        select: { status: true, invoice: { select: { id: true } } },
+      });
+      if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
+      if (order.status === SalesOrderStatus.CANCELLED) {
+        throw orderIsCancelled();
+      }
+      if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
+        throw orderAlreadyHasInvoice(order.invoice?.id);
+      }
+      await this.salesPicks.releaseForOrder(tx, id, pickScope);
+      await tx.salesOrder.updateMany({
+        where: { id, tenant_id: tenantId },
+        data: {
+          status: SalesOrderStatus.CANCELLED,
+          cancel_reason: reason,
+          cancelled_at: new Date(),
+        },
+      });
+    });
+
+    return this.findOne(id);
   }
 
   /** "Kommissionierung zurücksetzen": releases the picks of the order or of one line. */

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { CalendarCheck, CalendarClock, CalendarPlus, CalendarX } from 'lucide-react'
+import { CalendarCheck, CalendarClock, CalendarPlus, CalendarX, Lock } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -16,7 +16,14 @@ export type BookingRequestActionItem = {
   separateAllowed?: boolean
 }
 
-export type BookingRequestsActionRecord = { id: string; requests: BookingRequestActionItem[] }
+/** A decided request that still has personal data, so a Sperrvermerk can be set or lifted. */
+export type BookingRequestHoldItem = BookingRequestActionItem & { hold: boolean }
+
+export type BookingRequestsActionRecord = {
+  id: string
+  requests: BookingRequestActionItem[]
+  decided?: BookingRequestHoldItem[]
+}
 
 /** Handlers of the page. Without them (palette) an action opens the page with `?action=<id>`. */
 export type BookingRequestActionContext = {
@@ -26,6 +33,7 @@ export type BookingRequestActionContext = {
     acceptSeparate: (requestId: string) => void
     reschedule: (requestId: string) => void
     reject: (requestId: string) => void
+    setRetentionHold: (requestId: string, hold: boolean) => void
   }
 }
 
@@ -76,6 +84,32 @@ function decisionAction(
   }
 }
 
+function retentionHoldAction(t: TFunction<'workshop'>): BookingRequestActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.bookingRequestRetentionHold,
+    kind: 'run',
+    label: t('registryActions.bookingRequestRetentionHold'),
+    icon: Lock,
+    isAllowed: (access) => can(access, 'online_booking.request.decide'),
+    isEnabled: (record) => (record.decided?.length ?? 0) > 0,
+    children: (record): Child[] =>
+      (record.decided ?? []).map((request) => {
+        const id = bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestRetentionHold, request.id)
+        return {
+          id,
+          label: t(request.hold ? 'registryActions.bookingRequestHoldLift' : 'registryActions.bookingRequestHoldSet', {
+            request: request.label,
+          }),
+          run: (_record, context) => {
+            if (context.page) context.page.setRetentionHold(request.id, !request.hold)
+            else context.navigate(buildActionDialogHref(APP_ROUTE_PATHS.workshopBookingRequests, id, 'tab=done'))
+          },
+        }
+      }),
+    run: () => undefined,
+  }
+}
+
 /** Accept, accept with another slot and reject of the request list. All open the confirming dialog of the page: the server decides. */
 export function createBookingRequestActions(t: TFunction<'workshop'>): BookingRequestActionDefinition[] {
   return [
@@ -104,5 +138,6 @@ export function createBookingRequestActions(t: TFunction<'workshop'>): BookingRe
       icon: CalendarX,
       open: 'reject',
     }),
+    retentionHoldAction(t),
   ]
 }

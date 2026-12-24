@@ -76,6 +76,8 @@ describe('Pickerl card menu (AUT-3660)', () => {
       onRecordContact: vi.fn(),
       onHide: vi.fn(),
       onUnhide: vi.fn(),
+      planHref: null,
+      onPlan: vi.fn(),
       phoneCard,
     })
 

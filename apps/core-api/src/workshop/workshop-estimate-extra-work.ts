@@ -4,6 +4,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
 import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import {
   buildCurrentEstimateForBaseline,
@@ -90,6 +91,8 @@ function declinedState(
   };
 }
 
+const DEFAULT_RATE = DEFAULT_VAT_RATE.toFixed(2);
+
 function fingerprintOf(lines: WorkshopEstimateLine[]): string {
   return lines
     .map((line) =>
@@ -98,6 +101,8 @@ function fingerprintOf(lines: WorkshopEstimateLine[]): string {
         line.quantity,
         line.unit_price,
         line.gross_unit_price ?? '',
+        // Left out at the default rate, so answers recorded before line rates keep counting.
+        ...(line.tax_rate === DEFAULT_RATE ? [] : [line.tax_rate]),
       ].join(':'),
     )
     .sort()

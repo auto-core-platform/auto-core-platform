@@ -197,6 +197,7 @@ describe('source bins stay with the source site (AUT-3547)', () => {
           reject_reason: null,
           cancel_reason: null,
         },
+        returns: [],
         audit: [],
         ledger: [
           {

@@ -147,6 +147,7 @@ function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
     dueFrom: query.dueFrom,
     dueTo: query.dueTo,
     customerType: query.customerType,
+    search: query.search?.trim() || undefined,
   };
 }
 
