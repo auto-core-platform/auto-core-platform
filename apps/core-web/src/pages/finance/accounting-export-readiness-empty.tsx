@@ -12,6 +12,7 @@ import type { ExportPeriod } from './accounting-export-period'
 type EmptyStateSource = {
   period: ExportPeriod
   fiscalYearStartMonth: number | null | undefined
+  status: string
   reason: string
   documentKind: string
   exportStatus: string
@@ -28,7 +29,7 @@ export function useReadinessEmptyState(state: EmptyStateSource, isEmpty: boolean
   const access = useAccess()
   const actions = createAccountingExportReadinessEmptyActions(t)
   const hasListFilter = Boolean(
-    state.reason || state.documentKind || state.exportStatus || state.tableState.globalFilter,
+    state.status || state.reason || state.documentKind || state.exportStatus || state.tableState.globalFilter,
   )
   const current = resolvePeriodPreset('currentMonth', new Date(), state.fiscalYearStartMonth)
   const isCurrent = current.dateFrom === state.period.dateFrom && current.dateTo === state.period.dateTo

@@ -44,3 +44,15 @@ describe('PurchaseBillSummaryCard Skonto (AUT-1537)', () => {
     expect(screen.queryByTestId('bill-skonto-hint')).not.toBeInTheDocument()
   })
 })
+
+describe('PurchaseBillSummaryCard status after a counter-entry (AUT-2878)', () => {
+  it.each([
+    ['Korrigiert', { reversals: [{ id: 'rev-1' }] }],
+    ['Gegenbuchung', { reverses_invoice_id: 'pb-0' }],
+    ['Offen', {}],
+  ])('reads "%s"', (label, overrides) => {
+    render(<PurchaseBillSummaryCard invoice={bill(overrides)} />)
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+})

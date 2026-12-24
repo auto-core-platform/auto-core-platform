@@ -3313,6 +3313,47 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/counter-entry": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_counterEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterEntryPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a posted counter-entry (Gegenbuchung) in an open fiscal period (AUT-2878)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/copy-as-draft": {
       "post": {
         "operationId": "PurchaseInvoiceController_copyAsDraft",
@@ -5001,6 +5042,15 @@
                 "offset",
                 "cursor"
               ]
+            }
+          },
+          {
+            "name": "requiredBrandIds",
+            "required": false,
+            "in": "query",
+            "description": "Offset mode only. Comma-separated brand ids; suppliers carrying all of them.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -8240,6 +8290,56 @@
         ]
       }
     },
+    "/api/finance/revenue-report": {
+      "get": {
+        "operationId": "FinanceController_getRevenueStatement",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day (YYYY-MM-DD); default: today at the site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "site_id",
+            "required": false,
+            "in": "query",
+            "description": "A site of the signed-in user (default: the active site).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (YYYY-MM-DD); default: today at the site.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueStatementDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/settings": {
       "get": {
         "operationId": "FinanceController_getSettings",
@@ -9222,6 +9322,28 @@
         ]
       }
     },
+    "/api/finance/dashboard-revenue": {
+      "get": {
+        "operationId": "DashboardRevenueController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRevenueResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Net revenue month to date and same period of the previous month",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/accounting-exports/preview": {
       "post": {
         "operationId": "AccountingExportController_preview",
@@ -9584,7 +9706,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "default": "date",
+              "default": "status",
               "type": "string",
               "enum": [
                 "number",
@@ -9594,6 +9716,18 @@
                 "status",
                 "party",
                 "gross"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EXPORTABLE",
+                "BLOCKED"
               ]
             }
           }
@@ -9726,6 +9860,169 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LegacyOpenItemListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/customers": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerTotals",
+        "parameters": [
+          {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/customer-options": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOptions",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "description": "Only this customer, to name a preselected filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Customer name part",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionsResponseDto"
                 }
               }
             }
@@ -37046,6 +37343,14 @@
               }
             ]
           },
+          "companyCountryIso": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ],
+            "nullable": true
+          },
           "bankReconciliationEnabled": {
             "type": "boolean"
           },
@@ -40263,6 +40568,29 @@
           "uploadedAt"
         ]
       },
+      "PurchaseInvoiceRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_invoice_number": {
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vendor_invoice_number"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -40385,6 +40713,28 @@
                 "$ref": "#/components/schemas/PurchaseInvoiceDocumentResponseDto"
               }
             ]
+          },
+          "reverses_invoice_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Original bill reversed by this counter-entry (AUT-2878)."
+          },
+          "reverses_invoice": {
+            "nullable": true,
+            "description": "Summary of the reversed bill (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceRefDto"
+              }
+            ]
+          },
+          "reversals": {
+            "description": "Counter-entries reversing this bill (detail only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceRefDto"
+            }
           },
           "createdAt": {
             "format": "date-time",
@@ -40544,6 +40894,25 @@
           }
         },
         "required": [
+          "reason"
+        ]
+      },
+      "CounterEntryPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceDate": {
+            "type": "string",
+            "description": "Booking date in an open fiscal period (YYYY-MM-DD).",
+            "example": "2026-12-01"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the counter-entry is created.",
+            "example": "Zahlendreher im gesperrten Monat"
+          }
+        },
+        "required": [
+          "invoiceDate",
           "reason"
         ]
       },
@@ -40760,6 +41129,53 @@
           }
         }
       },
+      "ShortageVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCost": {
+            "type": "string",
+            "example": "11.90"
+          }
+        },
+        "required": [
+          "vendorId",
+          "unitCost"
+        ]
+      },
+      "ShortageVendorUseDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vendorName": {
+            "type": "string",
+            "example": "Teile Nord"
+          },
+          "brandIds": {
+            "description": "Brands the vendor carries.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "lastOrderedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "vendorName",
+          "brandIds",
+          "lastOrderedAt"
+        ]
+      },
       "ShortageOpenOrderDto": {
         "type": "object",
         "properties": {
@@ -40933,6 +41349,24 @@
             "nullable": true,
             "description": "Name of the article brand, for messages."
           },
+          "vendorCosts": {
+            "description": "Last purchase price of the article per vendor (vendor articles).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorCostDto"
+            }
+          },
+          "vendorHistory": {
+            "description": "Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorUseDto"
+            }
+          },
+          "brandHasVendor": {
+            "type": "boolean",
+            "description": "False when the article has a brand that no active vendor carries."
+          },
           "freeQuantity": {
             "type": "string",
             "example": "20.000",
@@ -40995,6 +41429,9 @@
           "suggestedVendorIds",
           "catalogItemBrandId",
           "catalogItemBrandName",
+          "vendorCosts",
+          "vendorHistory",
+          "brandHasVendor",
           "freeQuantity",
           "reserveLocationId",
           "openOrderQuantity",
@@ -48607,6 +49044,224 @@
           "url"
         ]
       },
+      "RevenueStatementPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "RevenueAmountsDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross"
+        ]
+      },
+      "RevenueSourceRowDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "workshop",
+              "vehicle_sales",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross",
+          "source"
+        ]
+      },
+      "RevenueGroupRowDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross",
+          "revenue_group_id",
+          "name"
+        ]
+      },
+      "RevenueDocumentRowDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit_note"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Document day (YYYY-MM-DD)."
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "workshop",
+              "vehicle_sales",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross",
+          "id",
+          "kind",
+          "number",
+          "date",
+          "customer_name",
+          "source"
+        ]
+      },
+      "RevenueStatementDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/RevenueStatementPeriodDto"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "totals": {
+            "description": "Invoices minus credit notes (same as the weekly report).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RevenueAmountsDto"
+              }
+            ]
+          },
+          "invoiced": {
+            "description": "Invoices only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RevenueAmountsDto"
+              }
+            ]
+          },
+          "credited": {
+            "description": "Credit notes only (negative).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RevenueAmountsDto"
+              }
+            ]
+          },
+          "by_source": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevenueSourceRowDto"
+            }
+          },
+          "by_revenue_group": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevenueGroupRowDto"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevenueDocumentRowDto"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "site_id",
+          "totals",
+          "invoiced",
+          "credited",
+          "by_source",
+          "by_revenue_group",
+          "documents"
+        ]
+      },
       "FinanceLegalEntityOptionDto": {
         "type": "object",
         "properties": {
@@ -49747,6 +50402,60 @@
           "buckets"
         ]
       },
+      "DashboardRevenuePeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "labor": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "string"
+          },
+          "vehicles": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "total",
+          "labor",
+          "parts",
+          "vehicles",
+          "other"
+        ]
+      },
+      "DashboardRevenueResponseDto": {
+        "type": "object",
+        "properties": {
+          "siteCount": {
+            "type": "number"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DashboardRevenuePeriodDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/DashboardRevenuePeriodDto"
+          }
+        },
+        "required": [
+          "siteCount",
+          "current",
+          "previous"
+        ]
+      },
       "PreviewAccountingExportDto": {
         "type": "object",
         "properties": {
@@ -50809,21 +51518,6 @@
           "meta"
         ]
       },
-      "LegacyOpenItemCustomerOptionDto": {
-        "type": "object",
-        "properties": {
-          "customer_id": {
-            "type": "string"
-          },
-          "customer_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "customer_id",
-          "customer_name"
-        ]
-      },
       "LegacyOpenItemInstalmentDto": {
         "type": "object",
         "properties": {
@@ -50921,30 +51615,6 @@
           "overdue_amount"
         ]
       },
-      "LegacyOpenItemCustomerTotalDto": {
-        "type": "object",
-        "properties": {
-          "customer_id": {
-            "type": "string",
-            "nullable": true
-          },
-          "customer_name": {
-            "type": "string"
-          },
-          "count": {
-            "type": "number"
-          },
-          "remaining_amount": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "customer_id",
-          "customer_name",
-          "count",
-          "remaining_amount"
-        ]
-      },
       "LegacyOpenItemTotalsDto": {
         "type": "object",
         "properties": {
@@ -50954,18 +51624,11 @@
           "overdue_amount": {
             "type": "string",
             "description": "Past due part; future instalments excluded"
-          },
-          "by_customer": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalDto"
-            }
           }
         },
         "required": [
           "remaining_amount",
-          "overdue_amount",
-          "by_customer"
+          "overdue_amount"
         ]
       },
       "LegacyOpenItemAgeGroupDto": {
@@ -51025,12 +51688,6 @@
             "type": "number",
             "description": "Items in the filtered snapshot"
           },
-          "customers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionDto"
-            }
-          },
           "items": {
             "type": "array",
             "items": {
@@ -51049,10 +51706,111 @@
           "page",
           "page_size",
           "total",
-          "customers",
           "items",
           "totals",
           "aging"
+        ]
+      },
+      "LegacyOpenItemCustomerTotalDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name",
+          "count",
+          "remaining_amount",
+          "overdue_amount"
+        ]
+      },
+      "LegacyOpenItemCustomerTotalListResponseDto": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "page_size": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number",
+            "description": "Customers in the filtered snapshot"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "totals",
+          "aging"
+        ]
+      },
+      "LegacyOpenItemCustomerOptionDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name"
+        ]
+      },
+      "LegacyOpenItemCustomerOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionDto"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "More customers match than are listed"
+          }
+        },
+        "required": [
+          "options",
+          "has_more"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {
@@ -57649,6 +58407,26 @@
           "allowPastStart": {
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
+          },
+          "expectedReportedIssue": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedPriority": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderPriority"
+              }
+            ]
+          },
+          "expectedPickupPromisedAt": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -65142,6 +65920,24 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "scheduledEndAt": {
+            "type": "string"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer (ISO 8601)."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "description": "Extra work up to this amount (cents) needs no callback."
+          },
           "odometer": {
             "type": "number"
           },
@@ -65153,6 +65949,30 @@
           },
           "notes": {
             "type": "string"
+          },
+          "expectedReportedIssue": {
+            "type": "string",
+            "description": "Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED."
+          },
+          "expectedNotes": {
+            "type": "string",
+            "description": "Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue."
+          },
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "scheduledOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED."
+          },
+          "createSeparate": {
+            "type": "boolean",
+            "description": "Intake only: create a new order and leave the scheduled appointments of the vehicle untouched."
           }
         }
       },
@@ -67174,6 +67994,10 @@
           "action_type": {
             "type": "string"
           },
+          "manual_only": {
+            "type": "boolean",
+            "description": "True for actions a person always performs; no rule can change that."
+          },
           "tier": {
             "type": "string",
             "enum": [
@@ -67208,6 +68032,7 @@
         "required": [
           "id",
           "action_type",
+          "manual_only",
           "tier",
           "conditions",
           "enabled",
@@ -68363,7 +69188,8 @@
           },
           "internalCost": {
             "type": "number",
-            "description": "Internal cost per operation (overrides category default for cost tracking)"
+            "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
+            "nullable": true
           },
           "categoryId": {
             "type": "string",
@@ -68462,7 +69288,8 @@
           },
           "internalCost": {
             "type": "number",
-            "description": "Internal cost per operation (overrides category default for cost tracking)"
+            "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
+            "nullable": true
           },
           "categoryId": {
             "type": "string",
@@ -68502,6 +69329,15 @@
       "LaborCategoryChildDto": {
         "type": "object",
         "properties": {
+          "default_hourly_rate": {
+            "type": "object",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "Omitted without vehicle_stock.cost.read"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -68520,10 +69356,6 @@
           "parent_id": {
             "type": "object",
             "format": "uuid",
-            "nullable": true
-          },
-          "default_hourly_rate": {
-            "type": "object",
             "nullable": true
           },
           "is_active": {
@@ -68550,6 +69382,15 @@
       "LaborCategoryResponseDto": {
         "type": "object",
         "properties": {
+          "default_hourly_rate": {
+            "type": "object",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "Omitted without vehicle_stock.cost.read"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -68568,10 +69409,6 @@
           "parent_id": {
             "type": "object",
             "format": "uuid",
-            "nullable": true
-          },
-          "default_hourly_rate": {
-            "type": "object",
             "nullable": true
           },
           "is_active": {
@@ -68665,6 +69502,11 @@
             "description": "Default hourly rate for operations in this category",
             "nullable": true
           },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "description": "Internal cost rate per hour; needs vehicle_stock.cost.read to set",
+            "nullable": true
+          },
           "is_active": {
             "type": "boolean",
             "description": "Whether the category is active"
@@ -68699,6 +69541,11 @@
           "default_hourly_rate": {
             "type": "number",
             "description": "Default hourly rate for operations in this category",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "description": "Internal cost rate per hour; needs vehicle_stock.cost.read to set",
             "nullable": true
           },
           "is_active": {

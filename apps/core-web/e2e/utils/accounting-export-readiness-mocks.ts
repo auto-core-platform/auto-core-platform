@@ -113,7 +113,14 @@ function isInPeriod(date: string, params: URLSearchParams) {
 function applyQuery(rows: ReturnType<typeof toRow>[], params: URLSearchParams) {
   const term = (params.get('search') ?? '').toLowerCase();
   const direction = params.get('sortDirection') === 'desc' ? -1 : 1;
-  const filtered = rows.filter((row) => !term || `${row.partyName ?? ''} ${row.number}`.toLowerCase().includes(term));
+  const status = params.get('status');
+  const filtered = rows.filter(
+    (row) => (!status || row.status === status) && (!term || `${row.partyName ?? ''} ${row.number}`.toLowerCase().includes(term)),
+  );
+  // Like the API: blocked first by default, each group in the given (date) order.
+  if ((params.get('sortField') ?? 'status') === 'status') {
+    return [...filtered].sort((a, b) => a.status.localeCompare(b.status) * direction);
+  }
   if (params.get('sortField') !== 'gross') return filtered;
   return [...filtered].sort((a, b) => (Number(a.grossTotal ?? 0) - Number(b.grossTotal ?? 0)) * direction);
 }

@@ -159,7 +159,12 @@ export async function createPipelineDryRunFixture(options?: {
   };
 
   let executorPrisma: Record<string, unknown> = {
-    site: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    site: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
     workshopOrder: {
       findFirst: jest.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000001',

@@ -186,7 +186,7 @@ describe('useCheckInDraftAutosave', () => {
       expect(result.current.draft?.odometer).toBe(88100)
     })
 
-    let flushedRevision = 0
+    let flushedRevision: number | undefined
     await act(async () => {
       flushedRevision = (await result.current.flushBeforeNavigate()) ?? 0
     })

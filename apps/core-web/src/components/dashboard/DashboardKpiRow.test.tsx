@@ -201,6 +201,9 @@ describe('dashboard KPI row tyre-prepare and keyboard retry (AUT-1253)', () => {
     mocks.tyreEnabled = true
     const permissions = new Set(accessForRole('ADMIN').permissions)
     permissions.delete('report.workshop_kpi.read')
+    // the management cards have their own suite (ManagementCards.test.tsx)
+    permissions.delete('report.revenue.read')
+    permissions.delete('finance.receivables.read')
     mocks.access = { ...accessForRole('ADMIN'), permissions }
     mocks.fetchWithAuth.mockImplementation(async (url: string) => {
       if (url.includes('/tyre-sets/prepare')) return new Response('{}', { status: 500 })

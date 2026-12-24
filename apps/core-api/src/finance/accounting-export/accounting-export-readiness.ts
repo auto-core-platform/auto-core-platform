@@ -27,7 +27,13 @@ export type AccountingExportReadinessSortField =
 
 export type AccountingExportReadinessSortDirection = 'asc' | 'desc';
 
-export type AccountingExportReadinessStatus = 'EXPORTABLE' | 'BLOCKED';
+export const ACCOUNTING_EXPORT_READINESS_STATUSES = [
+  'EXPORTABLE',
+  'BLOCKED',
+] as const;
+
+export type AccountingExportReadinessStatus =
+  (typeof ACCOUNTING_EXPORT_READINESS_STATUSES)[number];
 
 export const ACCOUNTING_EXPORT_STATUS_FILTERS = [
   'EXPORTED',
@@ -60,6 +66,7 @@ export type AccountingExportReadinessDocument = {
 };
 
 export type AccountingExportReadinessFilters = {
+  status?: AccountingExportReadinessStatus;
   reason?: AccountingExportBlockerCode;
   documentKind?: AccountingExportDocumentKind;
   search?: string;
@@ -104,7 +111,8 @@ export function accountingExportDocumentHref(
 
 export type AccountingExportReadinessInput = {
   // The loader returns candidates already sorted by date, kind, number and id.
-  // That order is the default, and documents with equal sort values keep it.
+  // Documents with equal sort values keep that order; the default sort is by
+  // status, so blocked documents come first.
   candidates: AccountingExportCandidate[];
   ownershipBlockers: AccountingExportBlocker[];
   // Set when the export profile belongs to another country than the legal entity.
@@ -284,6 +292,9 @@ function matchesFilters(
   document: AccountingExportReadinessDocument,
   filters: AccountingExportReadinessFilters,
 ): boolean {
+  if (filters.status && document.status !== filters.status) {
+    return false;
+  }
   if (filters.documentKind && document.kind !== filters.documentKind) {
     return false;
   }
@@ -369,7 +380,7 @@ function sumGross(documents: AccountingExportReadinessDocument[]): string {
 
 function sortDocuments(
   documents: AccountingExportReadinessDocument[],
-  sortField: AccountingExportReadinessSortField = 'date',
+  sortField: AccountingExportReadinessSortField = 'status',
   sortDirection: AccountingExportReadinessSortDirection = 'asc',
 ): AccountingExportReadinessDocument[] {
   const value = SORT_VALUE[sortField];

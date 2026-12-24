@@ -158,6 +158,7 @@ export class AccountingExportReadinessService {
       sites,
       exportedDocuments,
       filters: {
+        status: query.status,
         reason: query.reason,
         documentKind: query.documentKind,
         search: query.search,
