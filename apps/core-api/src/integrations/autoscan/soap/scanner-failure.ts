@@ -126,6 +126,8 @@ export function mapScannerFailure(
 const SCANNER_ERROR_MESSAGES: Record<ScannerError['code'], string> = {
   SCANNER_INSTALLATION_UNKNOWN: 'Installation is not registered.',
   SCANNER_USER_NOT_LINKED: 'User is not linked.',
+  SCANNER_INSTALLATION_BLOCKED: 'Installation is blocked.',
+  SCANNER_USER_BLOCKED: 'User is blocked.',
   SCANNER_MODULE_DISABLED: 'Module is not enabled.',
   SCANNER_PERMISSION_DENIED: 'User is not permitted.',
   SCANNER_STORAGE_UNKNOWN: 'Storage is not mapped.',

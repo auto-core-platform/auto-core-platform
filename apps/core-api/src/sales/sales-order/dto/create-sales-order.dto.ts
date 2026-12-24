@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DiscountType } from '@prisma/client';
+import { CustomerBlockOverrideDto } from '../../../common/dto/customer-block-override.dto.js';
 
 export const SALES_ORDER_ITEM_DESCRIPTION_REQUIRED =
   'SALES_ORDER_ITEM_DESCRIPTION_REQUIRED';
@@ -83,7 +84,7 @@ export class CreateSalesOrderItemDto {
   line_discount_value?: number | null;
 }
 
-export class CreateSalesOrderDto {
+export class CreateSalesOrderDto extends CustomerBlockOverrideDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   customer_id!: string;

@@ -4,7 +4,6 @@ import type { TFunction } from "i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
-  useReceiveGoods,
   useMarkPOSent,
 } from "@/api/purchase-orders";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
@@ -69,10 +68,12 @@ import {
   useMergeFeedback,
   usePurchaseOrderQuickAdd,
 } from "./usePurchaseOrderQuickAdd";
+import { useReceiveSubmit } from "./useReceiveSubmit";
 import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
 import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { guardDateSave } from "@/components/ui/date-guard";
 
 function receiveBlockedReason(
   t: TFunction<"finance">,
@@ -387,7 +388,6 @@ function ReceiveGoodsDialog({
   const [decisions, setDecisions] = useState<
     Record<string, OverDeliveryDecision>
   >({});
-  const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
   const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } =
     useReceiveWarehouse(open);
@@ -404,12 +404,17 @@ function ReceiveGoodsDialog({
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
-  const blockedReason = receiveBlockedReason(t, {
-    needsWarehouse,
-    warehouseId,
-    invalid: hasInvalidQuantity(receiveQuantities),
-    hasQuantity,
-    undecided,
+  const receipt = useReceiveSubmit({
+    open,
+    input: JSON.stringify([receiveTexts, decisions, warehouseId, receiveDocument.payload]),
+    invalidReason: receiveBlockedReason(t, {
+      needsWarehouse,
+      warehouseId,
+      invalid: hasInvalidQuantity(receiveQuantities),
+      hasQuantity,
+      undecided,
+    }),
+    offlineHint: t("purchaseOrders.detail.receiveDialog.offlineQueued"),
   });
   const hasExcess = po.items.some(
     (item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0,
@@ -431,9 +436,7 @@ function ReceiveGoodsDialog({
         };
       });
 
-    if (blockedReason) return;
-
-    receiveGoods.mutate(
+    receipt.submit(
       {
         orderId: po.id,
         items: itemsToReceive,
@@ -509,7 +512,9 @@ function ReceiveGoodsDialog({
           />
         </div>
 
-        {hasExcess && <OverDeliveryHint undecided={undecided} />}
+        {hasExcess && !receipt.isRetry && (
+          <OverDeliveryHint undecided={undecided} />
+        )}
 
         <MissingCostNotice items={po.items} context="receive" />
 
@@ -528,19 +533,19 @@ function ReceiveGoodsDialog({
           </Button>
           <div className="grid gap-1 sm:justify-items-end">
             <SubmitButtonPending
-              pending={receiveGoods.isPending}
+              pending={receipt.isPending}
               label={t("actions.confirmReceipt")}
-              onClick={handleSubmit}
-              disabled={locations.isLoading || blockedReason !== null}
+              onClick={guardDateSave(handleSubmit)}
+              disabled={locations.isLoading || receipt.blockedReason !== null}
               describedBy={disabledReasonDescribedBy(
                 "receive-confirm-reason",
-                blockedReason,
+                receipt.reasonLine,
               )}
               className="min-h-11"
             />
             <DisabledReason
               id="receive-confirm-reason"
-              reason={blockedReason}
+              reason={receipt.reasonLine}
             />
           </div>
         </DialogFooter>

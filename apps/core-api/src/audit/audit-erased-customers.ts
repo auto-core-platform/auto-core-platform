@@ -1,5 +1,9 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { canonicalAuditEntityType } from './audit-entity-type.util.js';
+import {
+  applyAuditFieldPolicy,
+  applyAuditFieldPolicyToDiff,
+} from './audit-field-policy.js';
 
 const isCustomerType = (entityType: string): boolean =>
   canonicalAuditEntityType(entityType) === 'Customer';
@@ -43,15 +47,35 @@ type MaskableAuditRecord = {
 };
 
 /**
+ * Loan rows written before AUT-3987 hold the whole booking, and its notes and damage texts can name a driver who has
+ * since been erased. The write policy is therefore applied again on read; the stored rows stay as they are.
+ */
+export function withLoanerBookingReadPolicy<
+  T extends Pick<
+    MaskableAuditRecord,
+    'entity_type' | 'before' | 'after' | 'diff'
+  >,
+>(record: T): T {
+  if (record.entity_type !== 'LoanerBooking') return record;
+  return {
+    ...record,
+    before: applyAuditFieldPolicy(record.entity_type, record.before),
+    after: applyAuditFieldPolicy(record.entity_type, record.after),
+    diff: applyAuditFieldPolicyToDiff(record.entity_type, record.diff),
+  };
+}
+
+/**
  * Raw audit rows with the snapshots, diff and label of erased customers removed (one lookup per call, none when the
  * rows hold no customer). Every reader that hands raw rows out uses this, so rows written before the field policy
- * stay protected until they are cleaned.
+ * stay protected until they are cleaned. Loan rows get the current field policy (see above).
  */
 export async function withoutErasedCustomerData<T extends MaskableAuditRecord>(
   prisma: Pick<PrismaService, 'auditLog'>,
   tenantId: string,
-  records: readonly T[],
+  rows: readonly T[],
 ): Promise<T[]> {
+  const records = rows.map(withLoanerBookingReadPolicy);
   const customerIds = [
     ...new Set(
       records
@@ -60,7 +84,7 @@ export async function withoutErasedCustomerData<T extends MaskableAuditRecord>(
     ),
   ];
   const erased = await findErasedCustomerIds(prisma, tenantId, customerIds);
-  if (erased.size === 0) return [...records];
+  if (erased.size === 0) return records;
   return records.map((record) =>
     isCustomerType(record.entity_type) && erased.has(record.entity_id)
       ? {

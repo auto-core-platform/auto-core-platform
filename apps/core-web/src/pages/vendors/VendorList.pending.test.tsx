@@ -174,12 +174,12 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     expect(options.cancel).toBeUndefined()
   })
 
-  it('AUT-1826: loads no brands for ACCOUNTING (no brand.read) and offers no create button', async () => {
+  it('AUT-1826: loads no brands for ACCOUNTING (no brand.read) and offers the create button', async () => {
     asAccounting = true
     vendors = [{ id: 'vendor-1', name: 'Nordteile', email: 'nord@example.test', account_number: 'K1', supportedBrands: [], createdAt: '2026-11-08T00:00:00.000Z', updatedAt: '2026-11-08T00:00:00.000Z' }]
     renderList()
     expect(await screen.findByText('Nordteile')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: copy.list.create })).toBeNull()
+    expect(screen.getByRole('button', { name: copy.list.create })).toBeInTheDocument()
     expect(vi.mocked(fetchWithAuth).mock.calls.some(([url]) => String(url).startsWith('/api/brands'))).toBe(false)
   })
 

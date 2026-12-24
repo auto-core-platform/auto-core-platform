@@ -20,6 +20,7 @@ Registered in tenant-restore manifest.
 - `GET/POST/PATCH/DELETE /api/workshop/loaner-vehicles`
 - `GET /api/workshop/loaner-vehicles/availability`
 - `GET/POST/PATCH /api/workshop/loaner-bookings`
+  - `from`/`to` match the real hand-over to return (open loans until now); a booking never handed over matches by its planned period (AUT-3984)
 - `POST .../cancel`, `.../hand-over`, `.../return`
 - `GET /api/workshop/loaner-bookings/overdue`
 - Workshop order detail includes optional `loanerBooking` summary.
@@ -34,6 +35,7 @@ RBAC: write — tenant `OWNER`/`ADMIN` or linked `SERVICE_ADVISOR` employee; rea
 - Week view (vehicle × 7 days from today or the searched start): a bar per booking, a click on a free day opens the booking for 08:00–18:00. An overdue car stays blocked
 - Workshop order chip with link
 - Print protocol page (`/workshop/loaner-bookings/:id/print`) — no new PDF engine
+- “Wer hatte den Wagen?” (`/workshop/loaner-vehicles/who-had`): number plate, date and time (Europe/Vienna) → customer with address, real times, protocol; printable; loan history as CSV (AUT-3984)
 
 ## Out of scope
 

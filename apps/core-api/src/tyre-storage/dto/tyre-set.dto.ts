@@ -274,6 +274,15 @@ export class TyreSetLocationActionDto {
   @Min(0)
   odometer?: number;
 
+  @ApiPropertyOptional({
+    enum: TyreRimType,
+    enumName: 'TyreRimType',
+    description: 'Applied with a check-in; omitted keeps the stored value.',
+  })
+  @IsOptional()
+  @IsEnum(TyreRimType)
+  rimType?: TyreRimType;
+
   @ApiPropertyOptional({ type: TreadDepthDto })
   @IsOptional()
   @ValidateNested()
@@ -312,6 +321,14 @@ export class TyreSetLocationActionDto {
   @IsOptional()
   @IsUUID()
   workshopOrderId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Check-out only: hands out this set although another one is assigned to workshopOrderId.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherSet?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -403,8 +420,13 @@ export class TyreSetResponseDto {
   @ApiProperty()
   tyreCount!: number;
 
-  @ApiProperty({ enum: TyreRimType, enumName: 'TyreRimType' })
-  rimType!: TyreRimType;
+  @ApiProperty({
+    enum: TyreRimType,
+    enumName: 'TyreRimType',
+    nullable: true,
+    description: 'Null: nobody said. NONE: tyres only.',
+  })
+  rimType!: TyreRimType | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   brand!: string | null;

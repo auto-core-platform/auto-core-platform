@@ -51,7 +51,7 @@ The public surface follows the pattern of the public estimate approval (ADR-0025
 |---|---|---|
 | F1 | `GET /book/<slug>` in core-web | renders the generic not-found page, same as an unknown slug |
 | F2 | any `/api/public/online-booking/:slug/**` endpoint | `404` with the same body as an unknown slug; no hint that the slug exists or that booking is disabled |
-| F3 | staff UI | no booking-request inbox, no navigation entry, no planner layer for requests, no Cmd+K booking-request actions |
+| F3 | staff UI | no booking-request inbox, no navigation entry, no planner layer for requests, no Cmd+K actions on open requests. Exception for retention (§9.3, AUT-3782): the decided requests and their Sperrvermerk stay reachable from the online-booking settings (page, history API, hold API, Cmd+K) |
 | F4 | switching it off while requests are open | in the same transaction, every `PENDING_VERIFICATION` and `HELD` request of the tenant becomes `EXPIRED` and releases its hold; `HELD` ones get the rejection email with reason `ONLINE_BOOKING_DISABLED` (§8). The same applies per site when a site is unpublished or deactivated |
 | F5 | switching it back on | old requests stay expired; nothing is restored |
 
@@ -138,7 +138,7 @@ PENDING_VERIFICATION ──verify──▶ HELD ──accept──▶ ACCEPTED (
       - Anything else, including an unknown id or an id of another workshop → `410 ONLINE_BOOKING_REQUEST_GONE`, same body.
    3. Code older than 10 minutes (`otp_issued_at`) → `410 ONLINE_BOOKING_OTP_EXPIRED` (the customer may resend). Code hash differs (constant-time compare) → `400 ONLINE_BOOKING_OTP_INVALID`.
    4. Run the booking path (§5). On success the request becomes `HELD` with `bay_id`, `scheduled_start_at`, `scheduled_end_at`, `hold_expires_at = min(now + hold_ttl_hours, slot start)`.
-   5. Slot gone or invalid → `409 ONLINE_BOOKING_SLOT_TAKEN`; the request stays `PENDING_VERIFICATION` and the customer may call verify again with another slot and the same code while attempts and time remain. Per-person, open-hold or daily limit reached (§6.2–6.5) → `409 ONLINE_BOOKING_CONTACT_WORKSHOP`, one generic "please call the workshop" message that does not say which limit hit.
+   5. Slot gone or invalid → `409 ONLINE_BOOKING_SLOT_TAKEN`; the request stays `PENDING_VERIFICATION` and the customer may call verify again with another slot and the same code while attempts and time remain. Open-hold or per-person limit reached (§6.3–6.4) → `409 ONLINE_BOOKING_CONTACT_WORKSHOP`, one generic "please call the workshop" message that does not say which limit hit. Daily cap or online share of the day reached (§6.2, §6.5) → `409 ONLINE_BOOKING_DAY_FULL` (AUT-3432): the slot list already omits full days, so the page sends the customer back to the calendar with every input kept.
 4. **Accept** (staff, §7): `HELD` → `ACCEPTED`, creates the `WorkshopOrder`.
 5. **Reject** (staff): `HELD` → `REJECTED` with a reason (§8); no free text goes to the customer.
 6. **Expiry cron:** Cloud Scheduler job (OIDC, `cron-invoker-oidc.guard`) every 5 minutes sets `EXPIRED` on `PENDING_VERIFICATION` past 15 minutes and on `HELD` past `hold_expires_at`, using guarded `updateMany` (ADR-0011). `HELD` → `EXPIRED` enqueues the rejection email with reason `EXPIRED`; `PENDING_VERIFICATION` → `EXPIRED` sends nothing. Correctness does not depend on the cron: every capacity query treats a hold with `hold_expires_at <= now` as free (§6.1).
@@ -200,7 +200,7 @@ Reason enum `WorkshopBookingRequestReason`, one de/en text each: `NO_CAPACITY`, 
 
 No "request received" email: the page confirms receipt after OTP. No advertising, upsell, review requests or tracking pixels in any of them. No calendar attachment in v1.
 
-New API error codes (`ONLINE_BOOKING_SLOT_TAKEN`, `ONLINE_BOOKING_CONTACT_WORKSHOP`, `ONLINE_BOOKING_REQUEST_GONE`, `ONLINE_BOOKING_OTP_INVALID`, `ONLINE_BOOKING_OTP_EXPIRED`, `ONLINE_BOOKING_CAPTCHA_INVALID`, `ONLINE_BOOKING_PRIVACY_NOTICE_REQUIRED`) go into `client-safe-http-error-codes` in the ticket that introduces them.
+New API error codes (`ONLINE_BOOKING_SLOT_TAKEN`, `ONLINE_BOOKING_CONTACT_WORKSHOP`, `ONLINE_BOOKING_DAY_FULL`, `ONLINE_BOOKING_REQUEST_GONE`, `ONLINE_BOOKING_OTP_INVALID`, `ONLINE_BOOKING_OTP_EXPIRED`, `ONLINE_BOOKING_CAPTCHA_INVALID`, `ONLINE_BOOKING_PRIVACY_NOTICE_REQUIRED`) go into `client-safe-http-error-codes` in the ticket that introduces them.
 
 ### 9. Legal points (research, not legal advice; Legal reviews)
 
@@ -219,7 +219,7 @@ Roles as we understand them: the **workshop (tenant) is the controller** for boo
 - **Cookies / storage:** the page sets no non-essential cookies and no tracking; only what is strictly necessary for the form (§ 165 Abs 3 TKG 2021). Therefore no consent banner on `/book/<slug>`.
 - **Marketing: omitted in v1.** No marketing checkbox, nothing pre-ticked, and submitting a booking implies no marketing consent. Any later marketing opt-in must be separate, unticked, not a condition of booking (Art 7(4) DSGVO) and comply with § 174 TKG 2021; it belongs to the consent ledger of AUT-374, not to this feature.
 
-#### 9.3 Retention of booking requests (proposed defaults; Legal confirms)
+#### 9.3 Retention of booking requests (confirmed 2026-12-20, built in AUT-3782)
 
 | Request state | Personal data kept | Then |
 |---|---|---|
@@ -230,7 +230,13 @@ Roles as we understand them: the **workshop (tenant) is the controller** for boo
 | OTP hash | until verify or expiry | delete |
 | Outbox rows of booking emails (OTP, accepted, rejected) | `recipient_email`, `subject`, `body`, `payload` | cleared on the same schedule as the request they belong to (7 days or 90 days above). This overrides the 3-year metadata retention of ADR-0025 §10 for these rows; status, provider id and timestamps stay |
 
-A daily job (same cron mechanism as §4.6) applies this. Data-subject requests go to the workshop as controller; staff can anonymise a single request on demand.
+A daily job (same cron mechanism as §4.6) applies this. Data-subject requests go to the workshop as controller.
+
+- The periods live in one constant (`ONLINE_BOOKING_RETENTION`); the job and the notice on the booking page read it.
+- A Sperrvermerk (`retention_hold`, set by staff on the request) keeps a request during a dispute or an open access request. It also works while the feature flag is off (§1, F3).
+- Anonymising and setting a Sperrvermerk keep `updatedAt`, so old rows do not move above current decisions in the history.
+- Before an accepted request is anonymised, the customer's message is added to the order notes if the order no longer holds it.
+- Tenants with requests from before the job get counts only, until an owner or admin approves the deletion once.
 
 #### 9.4 Minimal fields
 
@@ -245,7 +251,7 @@ Required: name, email, licence plate, appointment type, slot. Optional: phone, m
 #### 9.6 Open questions for Legal
 
 - **L1** Controller/processor split as described: correct? Does the existing processing agreement cover public booking, or does it need an addendum?
-- **L2** Retention periods in §9.3: acceptable, or should rejected/expired data go sooner?
+- **L2** (answered 2026-12-20) The periods in §9.3 (7 and 90 days) stay, for Austria and Germany. Internal research, not reviewed by a lawyer.
 - **L3** Wording of the inline Art 13 notice (de-AT and en) and the template paragraph for the workshop's privacy notice.
 - **L4** Is the confirmation of an appointment a contract (FAGG distance contract) or only an appointment, with the repair contract concluded at drop-off? Page and email wording must say that no price or repair is agreed online.
 - **L5** Accessibility: does the Barrierefreiheitsgesetz (BaFG) apply to a workshop's booking page, and does the micro-enterprise exemption cover most tenants? We build to WCAG 2.1 AA regardless.

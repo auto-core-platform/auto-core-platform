@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { withIdTieBreak } from '../utils/stable-order-by.js';
 
 export interface HistorySliceOptions {
   skip?: number;
@@ -9,7 +10,7 @@ export function salesOrdersHistorySlice(
   options: HistorySliceOptions,
 ): Prisma.SalesOrderFindManyArgs {
   return {
-    orderBy: { createdAt: 'desc' },
+    orderBy: withIdTieBreak({ createdAt: 'desc' }),
     ...(options.skip !== undefined ? { skip: options.skip } : {}),
     take: options.take,
   };
@@ -19,7 +20,7 @@ export function invoicesHistorySlice(
   options: HistorySliceOptions,
 ): Prisma.InvoiceFindManyArgs {
   return {
-    orderBy: { date: 'desc' },
+    orderBy: withIdTieBreak({ date: 'desc' }),
     ...(options.skip !== undefined ? { skip: options.skip } : {}),
     take: options.take,
   };
@@ -32,7 +33,7 @@ export function workshopOrdersHistorySlice(
   options: HistorySliceOptions,
 ): Prisma.WorkshopOrderFindManyArgs {
   const base = {
-    orderBy: { createdAt: 'desc' as const },
+    orderBy: withIdTieBreak({ createdAt: 'desc' as const }),
     ...(options.skip !== undefined ? { skip: options.skip } : {}),
     take: options.take,
   };

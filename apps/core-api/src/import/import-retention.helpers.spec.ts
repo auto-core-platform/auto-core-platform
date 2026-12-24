@@ -428,7 +428,7 @@ describe('purgeStaleImportJobRowsForTenant', () => {
     expect(prisma.importJob.findMany).toHaveBeenCalledWith({
       where: expectedJobWhere(TENANT_A),
       select: expect.objectContaining({ id: true }),
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       skip: 0,
       take: 25,
     });

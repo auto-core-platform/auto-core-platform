@@ -13,6 +13,30 @@ function dayNumber(isoDate: string): number | null {
     return Date.parse(`${isoDate}T00:00:00Z`) / DAY_MS
 }
 
+export type PayReason = { kind: 'overdue' | 'due' | 'skonto'; date: string }
+
+/**
+ * Why a bill of "pay this week" is listed, for its next relevant date (AUT-2768): overdue, else the Skonto
+ * deadline when it is still ahead and earlier than the due date (or the due date is not within the week), else
+ * the due date. Days are whole calendar days in Europe/Vienna.
+ */
+export function getPayReason(
+    bill: Pick<PurchaseInvoice, 'due_date' | 'skonto_deadline'>,
+    now: Date = new Date(),
+): PayReason | null {
+    const due = bill.due_date?.slice(0, 10) ?? ''
+    const dueDay = dayNumber(due)
+    const today = dayNumber(formatLocalDateInZone(now, BILL_TIME_ZONE))
+    if (dueDay === null || today === null) return null
+    if (dueDay < today) return { kind: 'overdue', date: due }
+    const skonto = bill.skonto_deadline?.slice(0, 10) ?? ''
+    const skontoDay = dayNumber(skonto)
+    const skontoOpen = skontoDay !== null && skontoDay >= today && skontoDay <= today + DUE_SOON_DAYS
+    if (skontoOpen && skontoDay < dueDay) return { kind: 'skonto', date: skonto }
+    if (dueDay <= today + DUE_SOON_DAYS) return { kind: 'due', date: due }
+    return skontoOpen ? { kind: 'skonto', date: skonto } : null
+}
+
 /**
  * Due state of a purchase bill. Only posted bills with an open amount can be overdue or due soon;
  * drafts and paid bills never are. Days are whole calendar days in Europe/Vienna.

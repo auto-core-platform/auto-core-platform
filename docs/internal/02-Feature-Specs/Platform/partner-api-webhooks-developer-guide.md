@@ -90,7 +90,7 @@ export function verify(secret, headers, rawBody, nowMs = Date.now()) {
 ## Secrets and rotation
 
 - The secret is shown once, at create and at rotate. It is never returned again; store it like a password.
-- Rotation adds a second secret and gives the old one an expiry (default 24 h, at most 7 days). While both are active, `webhook-signature` holds both signatures separated by a space: accept if any matches. A third secret returns `409 WEBHOOK_SECRET_LIMIT_REACHED`.
+- Rotation adds a second secret and gives the old one an expiry (default 24 h, at most 7 days). While both are active, `webhook-signature` holds both signatures separated by a space: accept if any matches. Rotating again while both are active returns `409 WEBHOOK_SECRET_LIMIT_REACHED`. Only `{ "invalidatePreviousSecret": true }` (the UI button that invalidates the old secret now) rotates anyway: the previous secret stops working at once, the latest one gets the grace period.
 
 ## Replay by sequence
 

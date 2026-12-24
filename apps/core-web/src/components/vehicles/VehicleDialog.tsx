@@ -3,12 +3,10 @@ import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
-    Dialog,
-    DialogContent,
+    DialogClose,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog'
 import {
     Form,
@@ -39,7 +37,7 @@ import {
 } from './vehicle-dialog-values'
 import { buildVehiclePayload, formValuesFromVehicle, regulatoryFromVehicle } from './vehicle-edit-payload'
 import { VehicleFieldConflictNotice } from './VehicleFieldConflictNotice'
-import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
+import { isVehicleYearRequired, maxVehicleYear, optionalVehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
 import { describeVinSaveError } from './vehicle-vin-duplicate'
 import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
@@ -47,6 +45,8 @@ import { VehiclePlateField } from './VehiclePlateField'
 import { PickerlAnnualField } from './PickerlAnnualField'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
+import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 
 interface VehicleDialogProps {
     vehicle?: Vehicle & { customer?: Customer | null }
@@ -97,6 +97,12 @@ function VinConflict({ refusal, currentVin }: { refusal: VinRefusal | null; curr
 
 const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
 
+/** Owner and extra values the form starts with for `vehicle`; they live outside the form. */
+const initialExtras = (vehicle: VehicleDialogProps['vehicle'], fixedCustomer: Customer | null) => ({
+    owner: vehicle ? customerOrNone(vehicle.customer ?? undefined) : fixedCustomer,
+    regulatory: regulatoryFromVehicle(vehicle),
+})
+
 function VehicleCustomerField({ fixedCustomer, value, onChange }: {
     fixedCustomer?: Customer
     value: Customer | null
@@ -138,6 +144,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         required: t('vehicles:dialog.yearRequired'),
         range: t('vehicles:dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
     }
+    const yearRequired = isVehicleYearRequired(vehicle)
     /** Only an edit of the first registration suggests a year, so a reopened refused create keeps its typed year. */
     const suggestYear = (date: string | null | undefined) => {
         const suggestion = yearFromFirstRegistration(date)
@@ -180,8 +187,9 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const applyInitial = useCallback(() => {
         baseRef.current = vehicle
         form.reset(vehicle ? formValuesFromVehicle(vehicle) : DEFAULT_VEHICLE)
-        setSelectedCustomer(vehicle?.customer || (vehicle ? null : resetCustomer))
-        setRegulatoryValues(regulatoryFromVehicle(vehicle))
+        const initial = initialExtras(vehicle, resetCustomer)
+        setSelectedCustomer(initial.owner)
+        setRegulatoryValues(initial.regulatory)
     }, [vehicle, resetCustomer, form])
 
     // Never while open: a refetch of the vehicle would discard what is being typed.
@@ -207,9 +215,15 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     })
 
     return (
-        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent fullScreenOnPhone className="sm:max-w-[600px]">
+        <DiscardGuardDialog
+            isOpen={isOpen}
+            onOpenChange={handleOpenChange}
+            form={form}
+            extras={() => [{ owner: selectedCustomer, regulatory: regulatoryValues }, initialExtras(baseRef.current, resetCustomer)]}
+            trigger={trigger}
+            fullScreenOnPhone
+            className="sm:max-w-[600px]"
+        >
                 <DialogHeader>
                     <DialogTitle>{isEdit ? t('vehicles:dialog.editTitle') : t('vehicles:dialog.addTitle')}</DialogTitle>
                 </DialogHeader>
@@ -217,7 +231,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     <form
                         id="vehicle-dialog-form"
                         noValidate
-                        onSubmit={form.handleSubmit(guardedSubmit, onInvalid)}
+                        onSubmit={guardDateTextSubmit(form.handleSubmit(guardedSubmit, onInvalid))}
                         className="space-y-4"
                     >
                         <VehicleCustomerField
@@ -285,12 +299,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="year"
-                                rules={{ validate: (value) => vehicleYearMessage(value, yearMessages) }}
+                                rules={{ validate: (value) => optionalVehicleYearMessage(value, yearRequired, yearMessages) }}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.year')}</FormLabel>
+                                        <FormLabel className={yearRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('vehicles:dialog.year')}</FormLabel>
                                         <FormControl>
-                                            <Input type="number" inputMode="numeric" {...field} aria-required />
+                                            <Input type="number" inputMode="numeric" {...field} aria-required={yearRequired} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -347,9 +361,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                 <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
                     <VehicleFieldConflictNotice conflict={conflict} />
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                        <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-                            {t('common:actions.cancel')}
-                        </Button>
+                        <DialogClose asChild>
+                            <Button type="button" variant="outline">
+                                {t('common:actions.cancel')}
+                            </Button>
+                        </DialogClose>
                         <Button
                             type="submit"
                             form="vehicle-dialog-form"
@@ -361,7 +377,6 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     </div>
                     <DisabledReason id={SAVE_REASON_ID} reason={savingReason} className="sm:text-right" />
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        </DiscardGuardDialog>
     )
 }

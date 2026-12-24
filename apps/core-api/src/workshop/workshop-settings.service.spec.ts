@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
   mockPrisma,
@@ -48,6 +49,10 @@ describe('WorkshopSettingsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkshopSettingsService,
+        {
+          provide: WorkshopHolidayChangeHooks,
+          useValue: { notify: jest.fn() },
+        },
         workshopPrismaProvider,
         workshopTenantProvider,
         workshopSiteProvider,
@@ -84,6 +89,17 @@ describe('WorkshopSettingsService', () => {
     expect(result.timezone).toBe('Europe/Vienna');
     expect(result.slotMinutes).toBe(30);
     expect(result.holidayCountryIso).toBe('AT');
+  });
+
+  it('readSettings gives a tenant without a site defaults and creates nothing', async () => {
+    mockPrisma.site.findFirst.mockResolvedValue(null);
+    mockPrisma.legalEntity.findFirst.mockResolvedValue(null);
+
+    const settings = await service.readSettings(TENANT_ID);
+
+    expect(settings.openingHours).toHaveLength(7);
+    expect(mockPrisma.legalEntity.create).not.toHaveBeenCalled();
+    expect(mockPrisma.site.create).not.toHaveBeenCalled();
   });
 
   it('selects the active site rather than the tenant MAIN site', async () => {

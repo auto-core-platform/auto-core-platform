@@ -39,6 +39,7 @@ const ACCOUNTING_EXCLUDED_TYPES: ReadonlySet<DashboardEntityType> = new Set([
   'BAY',
   'PARTS_RESERVATION',
   'PARTS_REQUISITION',
+  'WORKSHOP_CAPACITY',
   'WORKSHOP_TASK',
   'WORKSHOP_TASK_LINE_ITEM',
   'LABOR_ENTRY',
@@ -101,6 +102,10 @@ export const ENTITY_AUDIENCE: Record<DashboardEntityType, AudienceRule> = {
   SIGNATURE_REQUEST: OFFICE,
   // Delivered per socket by permission (workshop.estimate.read) in the gateway, site room only; TECH never (AUT-2530).
   ESTIMATE: OFFICE,
+  // The roles with workshop.capacity.read; it names no row, so HR changes stay private (AUT-3829).
+  WORKSHOP_CAPACITY: OFFICE,
+  // Delivered per socket by permission (legacy_open_item.read) in the gateway, tenant room; TECH never (AUT-2985).
+  LEGACY_OPEN_ITEM_SNAPSHOT: OFFICE,
 };
 
 export type EntityDelivery = {

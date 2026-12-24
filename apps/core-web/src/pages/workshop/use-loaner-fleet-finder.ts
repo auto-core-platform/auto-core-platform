@@ -76,6 +76,7 @@ export function useLoanerFleetFinder<TRow extends { id: string }>(
   fleet: LoanerVehicle[] | undefined,
   loadedBookings: LoanerBooking[] | undefined,
   bookingsFailed: boolean,
+  arrangeList: (rows: TRow[]) => TRow[],
 ) {
   const bookings = loadedBookings ?? NO_BOOKINGS
   const bookingsPhase = bookingsPhaseOf(loadedBookings, bookingsFailed)
@@ -83,6 +84,7 @@ export function useLoanerFleetFinder<TRow extends { id: string }>(
   const [quickPick, setQuickPick] = useState<LoanerQuickPick | null>(null)
   const [view, setView] = useState<LoanerFleetView>('list')
   const [state, setState] = useFleetStateParam()
+  const shown = view === 'list' ? arrangeList(rows) : rows
   const availability = usePeriodAvailability(period, bookings)
   const { kinds, phase } = availability
 
@@ -92,11 +94,11 @@ export function useLoanerFleetFinder<TRow extends { id: string }>(
   const unresolved = isFilterUnresolved(state, bookingsPhase, phase === 'valid' && !freeIds)
   const vehiclesById = new Map((fleet ?? []).map((vehicle) => [vehicle.id, vehicle]))
   const filtered = state
-    ? rows.filter((row) => {
+    ? shown.filter((row) => {
         const vehicle = vehiclesById.get(row.id)
         return vehicle ? matchesFleetState(state, vehicle, bookings, freeIds) : false
       })
-    : rows
+    : shown
 
   return {
     ...availability,
@@ -110,7 +112,7 @@ export function useLoanerFleetFinder<TRow extends { id: string }>(
     /** The status filter waits for bookings or availability: show neither list nor week. */
     unresolved,
     rows: freeIds ? sortFreeFirst(filtered, freeIds) : filtered,
-    filteredOut: state !== null && filtered.length === 0 && rows.length > 0,
+    filteredOut: state !== null && filtered.length === 0 && shown.length > 0,
     setView,
     setState,
     setFrom: (from: string) => {

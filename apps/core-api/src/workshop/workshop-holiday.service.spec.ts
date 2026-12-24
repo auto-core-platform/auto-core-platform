@@ -178,6 +178,69 @@ describe('WorkshopHolidayService', () => {
       expect(result.name).toBe('Umbenannt');
       expect(mockPrisma.workshopHoliday.update).toHaveBeenCalledTimes(1);
       expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
+      expect(leaveRecalc.notify).not.toHaveBeenCalled();
+    });
+
+    const yearStart = [`${new Date().getUTCFullYear()}-01-01`];
+    const oneOff = ['2026-12-24', '2026-12-24'];
+
+    it.each([
+      [
+        'moving a yearly entry',
+        true,
+        { observedOn: '2031-03-12' },
+        [yearStart],
+      ],
+      [
+        'making an entry yearly',
+        false,
+        { repeatsAnnually: true },
+        [oneOff, yearStart],
+      ],
+      [
+        'making a yearly entry one-off',
+        true,
+        { repeatsAnnually: false },
+        [yearStart, oneOff],
+      ],
+    ])('update re-charges when %s', async (_case, yearly, dto, calls) => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue({
+        ...existing,
+        repeats_annually: yearly,
+      });
+      mockPrisma.workshopHoliday.update.mockResolvedValue(existing);
+
+      await service.updateHoliday('h-1', dto);
+
+      expect(leaveRecalc.notify.mock.calls).toEqual(calls);
+    });
+
+    it('update re-charges the old and the new date and adds up the result', async () => {
+      mockPrisma.workshopHoliday.findFirst.mockResolvedValue(existing);
+      mockPrisma.workshopHoliday.update.mockResolvedValue(existing);
+      leaveRecalc.notify.mockResolvedValue({
+        recalculatedLeaves: 1,
+        refundedMinutes: 510,
+        skippedLeaves: 0,
+      });
+      const before = existing.observed_on.toISOString().slice(0, 10);
+
+      const result = await service.updateHoliday('h-1', {
+        observedOn: '2031-03-12',
+        repeatsAnnually: false,
+      });
+
+      expect(leaveRecalc.notify).toHaveBeenCalledWith(
+        '2031-03-12',
+        '2031-03-12',
+      );
+      expect(leaveRecalc.notify).toHaveBeenCalledWith(before, before);
+      expect(leaveRecalc.notify).toHaveBeenCalledTimes(2);
+      expect(result.leaveRecalc).toEqual({
+        recalculatedLeaves: 2,
+        refundedMinutes: 1020,
+        skippedLeaves: 0,
+      });
     });
 
     it('update keeps 29.02. in a leap year valid', async () => {

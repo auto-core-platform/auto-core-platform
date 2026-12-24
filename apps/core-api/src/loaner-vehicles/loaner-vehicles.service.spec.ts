@@ -663,6 +663,7 @@ describe('LoanerVehiclesService', () => {
             createdAt: created,
             planned_from: new Date('2026-10-02T08:00:00.000Z'),
             planned_to: new Date('2026-10-06T08:00:00.000Z'),
+            loaner_vehicle_id: 'loaner-9',
             loaner_vehicle: { site_id: 'site-1' },
           },
         ]),
@@ -681,6 +682,9 @@ describe('LoanerVehiclesService', () => {
       asOf,
     );
 
+    expect(rows[1]?.record_link).toBe(
+      '/workshop/loaner-vehicles?vehicle=loaner-9',
+    );
     expect(rows.map((row) => [row.entity_id, row.reason, row.due_at])).toEqual([
       ['handed', 'LOANER_RETURN_OVERDUE', new Date('2026-10-04T08:00:00.000Z')],
       [
@@ -901,6 +905,11 @@ describe('LoanerVehiclesService', () => {
       setLoanerNowForTests(new Date('2026-12-20T00:00:00.000Z')),
     );
     afterEach(() => setLoanerNowForTests(undefined));
+
+    // The booking period is fixed, so "now" must be too (LOANER_PERIOD_END_IN_PAST).
+    beforeEach(() =>
+      setLoanerNowForTests(new Date('2026-12-21T06:00:00.000Z')),
+    );
 
     function build(order: object | null, existing?: object) {
       const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
@@ -1436,4 +1445,26 @@ describe('LoanerVehiclesService.markNoShow before the planned pickup (AUT-2350)'
       });
     },
   );
+});
+
+describe('LoanerVehiclesService.listFleet scope (AUT-3977)', () => {
+  it('reads only the vehicles of the tenant and site the search runs on', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new LoanerVehiclesService(
+      { loanerVehicle: { findMany } } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('t-1'),
+        getAuthenticatedUser: () => undefined,
+      } as never,
+      { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+    await service.listFleet({});
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 't-1', site_id: 's-1', active: true },
+      }),
+    );
+  });
 });
