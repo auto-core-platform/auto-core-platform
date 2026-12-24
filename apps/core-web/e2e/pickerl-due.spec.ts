@@ -1001,10 +1001,8 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
 
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
-    const dashboardCard = page
-      .getByRole('link', { name: /Pickerl.*30 Tagen/ })
-      .locator('xpath=ancestor::div[contains(@class, "rounded-xl")][1]')
-    await expect(dashboardCard).toHaveText(/Tagen\s*2$/)
+    const dashboardTile = page.getByRole('link', { name: /Pickerl.*30 Tagen/ })
+    await expect(dashboardTile).toHaveText(/Tage\s*2$/)
 
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
@@ -1037,7 +1035,7 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
 
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
-    await expect(dashboardCard).toHaveText(/Tagen\s*1$/)
+    await expect(dashboardTile).toHaveText(/Tage\s*1$/)
     await testInfo.attach('pickerl-dashboard-count-after-hide-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

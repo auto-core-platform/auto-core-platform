@@ -8,6 +8,7 @@ import type { Access } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import { deVehicles } from '@/test/de-vehicles'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import { DashboardKpiRow } from './DashboardKpiRow'
 
 registerGermanUiForTests()
@@ -229,5 +230,33 @@ describe('dashboard KPI row tyre-prepare and keyboard retry (AUT-1253)', () => {
 
     expect(screen.getByTestId('location')).toHaveTextContent('/')
     expect(screen.getByTestId('location')).not.toHaveTextContent('vehicle-stock')
+  })
+})
+
+describe('dashboard KPI row hidden management cards (AUT-2851)', () => {
+  it('renders none of them and requests none of their figures', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('ADMIN')
+    mocks.fetchWithAuth.mockImplementation(async (url: string) =>
+      new Response(JSON.stringify(url.includes('hidden-cards') ? { hidden: ['revenue', 'receivables', 'workshopSites', 'workshopKpi'] } : { data: [], meta: { total: 4 }, summary: { over_90_count: 2, over_90_cost_basis: '10.00' } })),
+    )
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <DashboardWidgetsScopeContext.Provider value={{ userKey: 'user-1', tenantId: 'tenant-1' }}>
+          <MemoryRouter>
+            <DashboardKpiRow />
+          </MemoryRouter>
+        </DashboardWidgetsScopeContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(screen.getAllByText(PICKERL_TITLE)).toHaveLength(3))
+    await settle()
+    for (const card of ['dashboard-revenue', 'dashboard-receivables', 'dashboard-workshop-sites']) {
+      expect(screen.queryByTestId(card)).not.toBeInTheDocument()
+    }
+    const requested = mocks.fetchWithAuth.mock.calls.map(([url]) => url as string)
+    expect(requested.filter((url) => /dashboard-revenue|receivables\/summary/.test(url))).toEqual([])
   })
 })

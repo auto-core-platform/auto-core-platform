@@ -453,6 +453,7 @@ export const ENTITY_ACTION_IDS = {
   legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
   legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
   dashboardAddWidget: 'dashboard.addWidget',
+  dashboardToggleCards: 'dashboard.toggleCards',
   dashboardResetWidgets: 'dashboard.resetWidgets',
   plannerToday: 'planner.today',
   plannerPrevious: 'planner.previous',

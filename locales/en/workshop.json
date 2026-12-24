@@ -3853,6 +3853,21 @@
       "purchaseOrdersOverdue": "Overdue purchase orders",
       "pickingToday": "To pick today",
       "stockTransfersOpen": "Open transfers"
+    },
+    "cardsButton": "Cards",
+    "toggleCards": "Show or hide cards",
+    "cards": {
+      "bookingRequests": "Online requests",
+      "pickerl": "Pickerl",
+      "gewaehrleistung": "Warranty",
+      "agedStock": "Aged stock",
+      "leaveRequests": "Leave requests",
+      "tyrePrepare": "Tyre preparation",
+      "workshopKpi": "Workshop KPIs",
+      "agentSupervision": "Agent Supervision",
+      "revenue": "Revenue this month",
+      "receivables": "Receivables",
+      "workshopSites": "Workshop by site"
     }
   },
   "estimateQuote": {
