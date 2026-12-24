@@ -69,6 +69,33 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     ],
   },
   {
+    sourceKey: 'parts-shortages',
+    permission: 'parts.requisition.purchase',
+    detailHref: (row) => {
+      const orderId = (row as { workshopOrderId?: unknown } | null)?.workshopOrderId
+      return typeof orderId === 'string' ? `/workshop/orders/${encodeURIComponent(orderId)}` : null
+    },
+    labelKey: 'dashboard.sources.parts-shortages',
+    listPreviewFields: ['workshopOrderNumber', 'description', 'plate'],
+    fields: [
+      { key: 'workshopOrderNumber', labelKey: 'dashboard.fields.orderNumber', type: 'categorical', listFilter: false },
+      { key: 'description', labelKey: 'dashboard.fields.description', type: 'categorical', listFilter: false },
+      { key: 'plate', labelKey: 'dashboard.fields.plate', type: 'categorical', listFilter: false },
+    ],
+  },
+  {
+    sourceKey: 'workshop-pick-list',
+    permission: 'workshop.order.read',
+    detailHref: detailRoute('/workshop/orders'),
+    labelKey: 'dashboard.sources.workshop-pick-list',
+    listPreviewFields: ['order_number', 'vehicle.plate', 'status'],
+    fields: [
+      { key: 'order_number', labelKey: 'dashboard.fields.orderNumber', type: 'categorical', listFilter: false },
+      { key: 'vehicle.plate', labelKey: 'dashboard.fields.plate', type: 'categorical', listFilter: false },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: false },
+    ],
+  },
+  {
     sourceKey: 'purchase-orders',
     permission: 'purchase.order.read',
     detailHref: detailRoute('/purchase-orders'),

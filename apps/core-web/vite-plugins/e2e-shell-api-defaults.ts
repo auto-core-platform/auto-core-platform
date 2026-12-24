@@ -15,6 +15,10 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   // AUT-2981: the payment hint loads with every customer hit list of the intake: nobody is overdue.
   '/api/finance/legacy-open-items/overdue-flags': { customers: [] },
   '/api/hr/leave/pending': [],
+  // AUT-3022: correction requests load with the time clock (punch sheet, queue head, /hr/clock).
+  '/api/hr/attendance-requests': [],
+  '/api/hr/me/attendance': [],
+  '/api/hr/me/attendance-requests': [],
   '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
   '/api/finance/receivables/summary': {
     referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,

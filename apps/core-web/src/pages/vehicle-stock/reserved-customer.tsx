@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import type { Customer } from '@/api/types'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
-import { isVehicleSaleUnsupportedRole } from '@/features/actions/vehicle-stock-actions'
 
 /** The customer a stock vehicle is reserved for, shaped like a picked customer. */
 export function toReservedCustomer(vehicle: Pick<VehicleStockDetail, 'reserved_for_customer'> | undefined): Customer | null {
@@ -48,17 +46,5 @@ export function VehicleSaleReservedHint({ vehicle, isDraft }: { vehicle: Vehicle
     <p className="text-xs text-muted-foreground">
       {t('sale.reservedBuyerHint', { name: reservedCustomerName(customer) })}
     </p>
-  )
-}
-
-/** Direct link to the sale of a new or demo vehicle: explain the refusal instead of a failing autosave. */
-export function VehicleSaleUnsupportedNotice({ vehicle }: { vehicle: VehicleStockDetail | undefined }) {
-  const { t } = useTranslation('vehicleStock')
-  if (!isVehicleSaleUnsupportedRole(vehicle)) return null
-  return (
-    <Alert data-testid="sale-unsupported-role">
-      <AlertTitle as="h2">{t('sale.unsupportedRole.title')}</AlertTitle>
-      <AlertDescription>{t('sale.unsupportedRole.body')}</AlertDescription>
-    </Alert>
   )
 }

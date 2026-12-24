@@ -1,4 +1,5 @@
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { HrClockResponse } from '@/api/hr'
 import type { PunchClockPayload } from '@/api/hr'
@@ -32,6 +33,9 @@ export function MechanicQueuePunch({
         touchFriendly
         onPunch={onPunch}
       />
+      <div className="mt-2">
+        <MyAttendanceRequests timezone={clockResponse.timezone} />
+      </div>
     </div>
   )
 }

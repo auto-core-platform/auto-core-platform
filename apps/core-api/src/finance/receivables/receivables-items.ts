@@ -301,14 +301,14 @@ export async function loadCustomerLabels(
   return labels;
 }
 
-type PaymentDaySource = {
+export type PaymentDaySource = {
   bank_transaction: { booking_date: Date } | null;
   transfer_date: Date | null;
   external_receipt_date: Date | null;
   createdAt: Date;
 };
 
-function paymentDayOf(payment: PaymentDaySource): string {
+export function paymentDayOf(payment: PaymentDaySource): string {
   const valueDate =
     payment.bank_transaction?.booking_date ??
     payment.transfer_date ??

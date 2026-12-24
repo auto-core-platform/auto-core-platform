@@ -30,6 +30,8 @@ import { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung
 import { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
 import { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
+import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
+import { SetVehicleSaleMarginWaiverDto } from './dto/set-vehicle-sale-margin-waiver.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 /** Client errors (4xx) will not succeed on retry, so the task is dropped. Server errors are retried. */
@@ -68,6 +70,7 @@ export class VehicleSaleController {
     private readonly reversal: VehicleSaleReversalService,
     private readonly kaufvertragPdf: VehicleSaleKaufvertragPdfService,
     private readonly costVisibility: VehicleCostVisibility,
+    private readonly tax: VehicleSaleTaxService,
   ) {}
 
   @Post()
@@ -83,6 +86,16 @@ export class VehicleSaleController {
   @Patch(':id')
   updateDraft(@Param('id') id: string, @Body() dto: PatchVehicleSaleDto) {
     return this.costVisibility.project(this.transitions.updateDraft(id, dto));
+  }
+
+  @Put(':id/margin-waiver')
+  setMarginWaiver(
+    @Param('id') id: string,
+    @Body() dto: SetVehicleSaleMarginWaiverDto,
+  ) {
+    return this.costVisibility.project(
+      this.tax.setMarginWaiver(id, dto.waived),
+    );
   }
 
   @Post(':id/finalize')

@@ -217,6 +217,8 @@ export class LegacyOpenItemCustomerSummaryDto {
   @ApiProperty() customer_id!: string;
   @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
   @ApiProperty() count!: number;
+  @ApiProperty({ description: 'Items with a positive remaining amount' })
+  debit_count!: number;
   @ApiProperty() overdue_count!: number;
   @ApiProperty() net_open_amount!: string;
   @ApiProperty() currency!: string;

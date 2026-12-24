@@ -429,10 +429,27 @@ export class LegacyOpenItemService {
     return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
+  /** Overdue legacy items only count while the customer still owes money on balance (AUT-2980). */
+  private async owesOverdueLegacy(
+    overdueItems: Prisma.LegacyDocumentWhereInput,
+    allItems: Prisma.LegacyDocumentWhereInput,
+  ): Promise<boolean> {
+    const overdueCount = await this.prisma.legacyDocument.count({
+      where: overdueItems,
+    });
+    if (overdueCount === 0) return false;
+    const sum = await this.prisma.legacyDocument.aggregate({
+      where: allItems,
+      _sum: { remaining_amount: true },
+    });
+    return new Prisma.Decimal(sum._sum.remaining_amount ?? 0).gt(0);
+  }
+
   /**
-   * Whether the customer has anything overdue, in the legacy snapshot or in ACP invoices; one yes/no for
-   * both and no amounts, safe for every role with customer access. `as_of` is the snapshot date of the legacy
-   * balances, set only when legacy items are among the overdue ones (ACP invoices are live).
+   * Whether the customer owes something overdue, in the legacy snapshot (net of credits) or in ACP
+   * invoices; one yes/no for both and no amounts, safe for every role with customer access. `as_of` is the
+   * snapshot date of the legacy balances, set only when legacy items are among the overdue ones (ACP
+   * invoices are live).
    */
   async customerOverdueFlag(customerId: string) {
     const { tenantId, today, where } = await this.scope({
@@ -440,7 +457,10 @@ export class LegacyOpenItemService {
       overdue: true,
       includeSettled: true,
     });
-    const hasLegacy = (await this.prisma.legacyDocument.count({ where })) > 0;
+    const hasLegacy = await this.owesOverdueLegacy(
+      where,
+      this.currentWhere(tenantId, { customerId, includeSettled: true }, today),
+    );
     const hasOverdue =
       hasLegacy ||
       (
@@ -494,8 +514,11 @@ export class LegacyOpenItemService {
       { customerId, overdue: true, includeSettled: true },
       today,
     );
-    const [count, overdueCount, sum, asOf] = await Promise.all([
+    const [count, debitCount, overdueCount, sum, asOf] = await Promise.all([
       this.prisma.legacyDocument.count({ where }),
+      this.prisma.legacyDocument.count({
+        where: { ...where, remaining_amount: { gt: new Prisma.Decimal(0) } },
+      }),
       this.prisma.legacyDocument.count({ where: overdueWhere }),
       this.prisma.legacyDocument.aggregate({
         where,
@@ -507,6 +530,7 @@ export class LegacyOpenItemService {
       customer_id: customerId,
       as_of: asOf,
       count,
+      debit_count: debitCount,
       overdue_count: overdueCount,
       net_open_amount: sumToMoney(sum._sum.remaining_amount),
       currency: 'EUR',
