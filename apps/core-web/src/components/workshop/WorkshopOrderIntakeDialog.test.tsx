@@ -15,6 +15,7 @@ const openWo20260007 = oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-00
 
 const mockNavigate = vi.fn()
 
+const company = vi.hoisted(() => ({ countryIso: 'AT' }))
 vi.mock('@/api/workshop')
 const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
@@ -54,7 +55,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/auth-session')>()
   return {
     ...actual,
-    useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR' } }),
+    useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR', companyCountryIso: company.countryIso } }),
   }
 })
 
@@ -91,6 +92,7 @@ function scheduledOrder(offsetMs: number) {
 describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(workshopApi.useRegistrationIntakeOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
 
     ;(workshopApi.useWorkshopSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
@@ -1099,6 +1101,10 @@ describe('WorkshopOrderIntakeDialog', () => {
   })
 
   describe('complete customer (AUT-2479)', () => {
+    afterEach(() => {
+      company.countryIso = 'AT'
+    })
+
     function openNewCustomerForm() {
       render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
       fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
@@ -1137,7 +1143,11 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(screen.getByTestId('disabled-reason')).toHaveTextContent(field)
     })
 
-    it('asks an existing customer without address for it inline and creates the order after it is saved', async () => {
+    it.each([
+      ['AT', '1010', 'Wien'],
+      ['DE', '10115', 'Berlin'],
+    ])('asks an existing customer without address for it inline, stores the company country %s and creates the order', async (countryIso, zip, city) => {
+      company.countryIso = countryIso
       const { useUpdateCustomer } = await import('@/api/customers')
       const update = vi.fn().mockResolvedValue({})
       vi.mocked(useUpdateCustomer).mockReturnValue({ mutateAsync: update, isPending: false } as never)
@@ -1155,14 +1165,14 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(screen.getByTestId('disabled-reason')).toBeInTheDocument()
 
       fireEvent.change(screen.getByLabelText(deCustomers.dialog.street), { target: { value: 'Hauptstraße 1' } })
-      fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: '1010' } })
-      fireEvent.change(screen.getByLabelText(deCustomers.dialog.city), { target: { value: 'Wien' } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: zip } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.city), { target: { value: city } })
       fireEvent.click(screen.getByRole('button', { name: oi.completeCustomer.save }))
 
       await waitFor(() =>
         expect(update).toHaveBeenCalledWith({
           id: 'customer-1',
-          data: { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
+          data: { address_street: 'Hauptstraße 1', address_zip: zip, address_city: city, address_country: countryIso },
         }),
       )
       await waitFor(() => expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled())

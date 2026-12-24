@@ -28,7 +28,10 @@ import {
 } from './legacy-open-item-closure.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
+  LegacyOpenItemCustomerOptionsQueryDto,
+  LegacyOpenItemCustomerOptionsResponseDto,
   LegacyOpenItemCustomerSummaryDto,
+  LegacyOpenItemCustomerTotalListResponseDto,
   LegacyOpenItemOverdueFlagDto,
   LegacyOpenItemListResponseDto,
   LegacyOpenItemListQueryDto,
@@ -65,6 +68,21 @@ export class LegacyOpenItemController {
       page: query.page ?? 1,
       pageSize: query.pageSize ?? 50,
     });
+  }
+
+  @Get('customers')
+  @ApiOkResponse({ type: LegacyOpenItemCustomerTotalListResponseDto })
+  customerTotals(@Query() query: LegacyOpenItemListQueryDto) {
+    return this.service.customerTotals(query, {
+      page: query.page ?? 1,
+      pageSize: query.pageSize ?? 50,
+    });
+  }
+
+  @Get('customer-options')
+  @ApiOkResponse({ type: LegacyOpenItemCustomerOptionsResponseDto })
+  customerOptions(@Query() query: LegacyOpenItemCustomerOptionsQueryDto) {
+    return this.service.customerOptions(query);
   }
 
   @Get('export')

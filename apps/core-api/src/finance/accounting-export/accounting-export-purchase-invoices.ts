@@ -455,7 +455,7 @@ export function buildPurchaseInvoiceRows(
   return [...buckets.values()]
     .sort((left, right) => Number(left.rate) - Number(right.rate))
     .map((bucket) => {
-      // A negative sum (return line) is written on the opposite side with a positive amount.
+      // A negative sum (return line or counter-entry) is written on the opposite side with a positive amount.
       const reversed = bucket.gross.isNegative();
       const money = (value: Prisma.Decimal): string =>
         (reversed ? value.abs() : value).toFixed(2);

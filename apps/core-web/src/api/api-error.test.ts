@@ -233,4 +233,14 @@ describe('api-error decoder', () => {
       fetchSpy.mockRestore()
     }
   })
+
+  it('AUT-4413: WHEN a preparation order cannot be completed THEN DE and EN text name the lines concerned', async () => {
+    const refusal = (code: string) => ({ response: { status: 409, data: { code, lines: 'Bremsen, Politur' } } })
+    expect(getErrorMessage(refusal('WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING'))).toContain('Interner Kostensatz fehlt: Bremsen, Politur.')
+    expect(getErrorMessage(refusal('WORKSHOP_STOCK_PREP_PART_COST_MISSING'))).toContain('Einkaufskosten fehlen für verbrauchte Teile: Bremsen, Politur.')
+    await changeUiLanguage('en')
+    expect(getErrorMessage(refusal('WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING'))).toContain('Internal cost rate missing: Bremsen, Politur.')
+    expect(getErrorMessage(refusal('WORKSHOP_STOCK_PREP_PART_COST_MISSING'))).toContain('Purchase cost missing for used parts: Bremsen, Politur.')
+    await changeUiLanguage('de')
+  })
 })

@@ -16,6 +16,7 @@ import {
   draftFromCheckIn,
   type CheckInOrderPrefill,
   snapshotsEqual,
+  withoutMedia,
   type CheckInDraftSnapshot,
 } from './check-in-draft'
 import { acknowledgeSave, createDraftSync, takeRecord, type CheckInDraftSync } from './check-in-draft-sync'
@@ -47,6 +48,8 @@ type Options = {
   sendTurn?: CheckInSendTurn
   /** Photos still queued for upload; damage markers are sent without them until they are on the server. */
   pendingMediaIds?: () => Promise<string[]>
+  /** Queued photos that will not upload on their own: a draft missing only their links may be completed. */
+  givenUpMediaIds?: () => string[]
 }
 
 type PersistDraft = Options['persistDraftLocally']
@@ -92,6 +95,12 @@ async function sendTracked<T>(
 /** The server holds exactly this draft. */
 function isStored(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot): boolean {
   return sync.unsent === null && sync.saved !== null && snapshotsEqual(sync.saved, snapshot)
+}
+
+/** The server holds this draft, apart from links to photos whose upload gave up. They stay unsent for a retry. */
+function isStoredWithout(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot, mediaIds: string[]): boolean {
+  const stripped = withoutMedia(snapshot, mediaIds)
+  return stripped !== snapshot && sync.saved !== null && snapshotsEqual(sync.saved, stripped)
 }
 
 function isRefused(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot): boolean {
@@ -155,6 +164,7 @@ export function useCheckInDraftAutosave({
   orderPrefill,
   sendTurn,
   pendingMediaIds,
+  givenUpMediaIds,
 }: Options) {
   const { t } = useTranslation('workshop')
   const updateDraft = useUpdateWorkshopCheckInDraft()
@@ -400,8 +410,9 @@ export function useCheckInDraftAutosave({
     }
     if (!isRefused(sync, draft)) await triggerAutoSave(draft, { immediate: true })
     // Undefined: the server does not hold this draft yet.
-    return isStored(sync, draft) ? turn.revision(sync.revision) : undefined
-  }, [draft, readOnly, triggerAutoSave, turn])
+    const stored = isStored(sync, draft) || isStoredWithout(sync, draft, givenUpMediaIds?.() ?? [])
+    return stored ? turn.revision(sync.revision) : undefined
+  }, [draft, givenUpMediaIds, readOnly, triggerAutoSave, turn])
 
   const replaceDraft = useCallback((snapshot: CheckInDraftSnapshot, revision: number) => {
     dropWaitingSave()

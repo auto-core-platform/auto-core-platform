@@ -46,6 +46,10 @@ const line = (index: number) => ({
   catalogItemUnit: 'pcs',
   otherSiteStock: [],
   openTransfers: [],
+  vendorCosts: [],
+  vendorHistory: [],
+  brandHasVendor: true,
+  suggestedVendorIds: [],
 })
 
 /** The shortage list answers with what is open now; ordering removes the ordered line. */

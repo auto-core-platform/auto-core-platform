@@ -45,4 +45,20 @@ describe('workshop-pdf.layout golden HTML', () => {
     expect(html).toContain(CHECK_IN_SIGNATURE_DATA_URL);
     expect(html.split(CHECK_IN_PHOTO_DATA_URL).length - 1).toBe(1);
   });
+
+  it('AUT-3918: states that no damage was recorded and prints the unmarked photo', () => {
+    const order = buildWorkshopPdfFixtureOrderWithCheckIn();
+    order.check_in!.snapshot.damage_markers = [];
+
+    const html = buildWorkshopHtmlDocument(
+      order,
+      order.order_number,
+      escapeHtml,
+      'de',
+    );
+
+    expect(html).toContain('Keine Schäden aufgenommen');
+    expect(html).toContain('>Fotos</div>');
+    expect(html.split(CHECK_IN_PHOTO_DATA_URL).length - 1).toBe(1);
+  });
 });
