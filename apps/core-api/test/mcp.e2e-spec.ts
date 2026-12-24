@@ -5303,11 +5303,18 @@ describe('MCP server (e2e)', () => {
           workshop_order: { vehicle_id: draftVehicle.vehicleId },
         },
       },
-      select: { quantity: true, unit_price: true, item_no: true },
+      select: {
+        quantity: true,
+        unit_price: true,
+        gross_unit_price: true,
+        item_no: true,
+      },
     });
     expect(feeLine?.item_no).toBe('LEIH');
     expect(feeLine?.quantity.toString()).toBe('1');
-    expect(feeLine?.unit_price.toString()).toBe('35');
+    // AUT-3986: the charge includes VAT.
+    expect(feeLine?.unit_price.toString()).toBe('29.17');
+    expect(feeLine?.gross_unit_price?.toString()).toBe('35');
   });
 
   describe('AUT-539 purchase_order.propose_draft acceptance', () => {

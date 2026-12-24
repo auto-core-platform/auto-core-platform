@@ -281,6 +281,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-2921: the controller's filter answers a refusal with FISCAL_PERIOD_UNLOCK_FORBIDDEN.
+  'FiscalPeriodUnlockController.preview': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FiscalPeriodUnlockController.unlock': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.getSettings': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -330,6 +342,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'finance.dunning.settings.update',
     ADMINS,
     'tenant',
+  ),
+  'DunningProposalController.dueSummary': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
   ),
   'DunningProposalController.proposal': op(
     'finance.dunning.run',
@@ -381,6 +399,24 @@ export const SALES_OPERATIONS: OperationTable = {
     ['site_membership'],
   ),
   'ReceivablesController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.summary': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.exportCsv': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
     'tenant',

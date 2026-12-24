@@ -56,6 +56,9 @@
     "punchUnavailable": "Time clock is not available.",
     "punchLoading": "Loading time clock …",
     "tyrePrepare": "Tyres",
+    "punchToday": "Today {{work}} · Break {{pause}}",
+    "punchTodaySince": "Today {{work}} · Break {{pause}}, since {{time}}",
+    "myTimes": "My times",
     "tyreStorage": "Storage"
   },
   "install": {
@@ -101,6 +104,7 @@
     "bankReconciliation": "Bank reconciliation",
     "revenue": "Revenue",
     "receivables": "Receivables",
+    "paymentJournal": "Payment journal",
     "payables": "Payables",
     "purchaseBills": "Purchase Bills",
     "finance": "Finance settings",
@@ -354,6 +358,7 @@
     "notFound": "Page not found",
     "tyrePrepare": "Prepare tyres",
     "mechanicLeave": "My leave",
+    "mechanicTimes": "My times",
     "workshopLoanerWhoHad": "Who had the car?"
   },
   "tenantContextMismatch": {

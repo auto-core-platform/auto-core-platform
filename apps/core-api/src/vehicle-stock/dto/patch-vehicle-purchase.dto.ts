@@ -2,18 +2,24 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
 import { MaxVehiclePrice } from './vehicle-price-limit.js';
 import { Transform, Type } from 'class-transformer';
-import { VehiclePurchaseSellerType } from '@prisma/client';
+import {
+  VehicleInventoryRole,
+  VehiclePurchaseSellerType,
+  VehiclePurchaseTaxBasis,
+} from '@prisma/client';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -125,6 +131,28 @@ export class PatchVehiclePurchaseDto {
   @Min(0.01)
   @MaxVehiclePrice()
   purchase_price?: number;
+
+  @ApiPropertyOptional({
+    enum: VehiclePurchaseTaxBasis,
+    nullable: true,
+    description:
+      'AUT-3579: how the car was bought; required to receive it from a business.',
+  })
+  @IsOptional()
+  @IsEnum(VehiclePurchaseTaxBasis)
+  tax_basis?: VehiclePurchaseTaxBasis | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 100 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  seller_invoice_number?: string | null;
+
+  @ApiPropertyOptional({ enum: ['USED', 'NEW', 'DEMO'] })
+  @IsOptional()
+  @IsIn(['USED', 'NEW', 'DEMO'])
+  inventory_role?: VehicleInventoryRole;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -14,6 +14,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { AccountingAllocationBackfillDialog } from './accounting-allocation-backfill-dialog'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
+import { useCanOpenExportProfile } from './accounting-export-readiness-actions'
 import { CreditorAccountDialog, useCreditorAccountDialog } from './accounting-export-creditor-account'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
@@ -37,6 +38,8 @@ export default function AccountingExportReadinessPage() {
   const { resetToFirstPage } = state
   const response = state.readiness.data
 
+  const entityName = state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name
+
   const exportScope = {
     legalEntityId: state.legalEntityId,
     dateFrom: state.period.dateFrom,
@@ -56,13 +59,9 @@ export default function AccountingExportReadinessPage() {
             </InfoHint>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 max-sm:w-full">
-          <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />
-          <Button variant="outline" asChild className="min-h-11">
-            <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>
-              {t('actions.openSettings')}
-            </Link>
-          </Button>
+        <div className="flex flex-wrap items-start gap-2 max-sm:w-full">
+          <AccountingExportCreateAction response={response} scope={exportScope} entityName={entityName} periodReversed={state.periodReversed} />
+          <ExportProfileLink />
         </div>
       </div>
 
@@ -112,6 +111,16 @@ export default function AccountingExportReadinessPage() {
         </>
       )}
     </>
+  )
+}
+
+function ExportProfileLink() {
+  const { t } = useTranslation('finance')
+  if (!useCanOpenExportProfile()) return null
+  return (
+    <Button variant="link" asChild className="min-h-11">
+      <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>{t('actions.exportProfile')}</Link>
+    </Button>
   )
 }
 

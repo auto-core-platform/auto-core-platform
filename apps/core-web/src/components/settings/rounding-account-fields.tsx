@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
@@ -68,12 +69,23 @@ export function RoundingAccountFields({
 }
 
 /** Jump from a preview blocker to the field; roles without the profile form get no link. */
-export function RoundingFieldLink({ code, hidden }: { code: string; hidden: boolean | undefined }) {
+export function RoundingFieldLink({
+  code,
+  hidden,
+  profilePath,
+}: {
+  code: string
+  hidden: boolean | undefined
+  /** Set when the form is on another page than the link. */
+  profilePath?: string
+}) {
   const { t } = useTranslation('settings')
   if (code !== 'ROUNDING_ACCOUNT_MISSING' || hidden) return null
+  const hash = `#${ROUNDING_ACCOUNT_FIELD_ID}`
+  const label = t('accountingExport.settingsLinks.roundingAccount')
   return (
     <Button asChild variant="link" className="mt-1 min-h-11 px-0 text-destructive">
-      <a href={`#${ROUNDING_ACCOUNT_FIELD_ID}`}>{t('accountingExport.settingsLinks.roundingAccount')}</a>
+      {profilePath ? <Link to={`${profilePath}${hash}`}>{label}</Link> : <a href={hash}>{label}</a>}
     </Button>
   )
 }

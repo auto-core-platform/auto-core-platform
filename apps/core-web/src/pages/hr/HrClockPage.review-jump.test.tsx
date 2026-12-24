@@ -36,6 +36,13 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') 
 vi.mock('@/api/employees', () => ({
   useEmployees: () => result({ data: [{ id: 'emp-1', name: 'Grace Hopper', isActive: true }] }),
 }))
+vi.mock('@/api/hr-attendance-requests', () => ({
+  useMyAttendanceRequests: () => result([]),
+  usePendingAttendanceRequests: () => result([]),
+  useMyAttendanceEntries: () => result([]),
+  useCreateAttendanceRequest: () => ({ mutate: vi.fn(), isPending: false }),
+  useDecideAttendanceRequest: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('@/api/hr', () => ({
   useHrMe: () => result({ employee: { id: 'emp-1', name: 'Grace Hopper' }, timezone: ZONE }),
   useHrMeClock: () => result({ state: 'CLOCKED_OUT', timezone: ZONE, lastEvent: null, todayEvents: [] }),

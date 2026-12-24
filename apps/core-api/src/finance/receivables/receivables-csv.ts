@@ -25,7 +25,7 @@ export const RECEIVABLES_CSV_HEADER = [
 ] as const;
 
 /** `2026-12-02` to `02.12.2026` (de-AT). */
-function formatDay(day: string | null): string {
+export function formatDay(day: string | null): string {
   if (!day) return '';
   const [year, month, date] = day.split('-');
   return `${date}.${month}.${year}`;

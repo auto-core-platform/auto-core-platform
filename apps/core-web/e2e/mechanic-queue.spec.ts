@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
 function watchForErrors(page: Page) {
@@ -486,6 +487,88 @@ test.describe('Mechanic queue card navigation', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('WHEN a TECH opens the punch sheet on a tablet and taps "Meine Zeiten" THEN the own days and month total show (AUT-3021)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'TECH'))
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    const summary = { workMinutes: 432, pauseMinutes: 30, doctorMinutes: 0, runningSince: null, breakMissing: false }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [], summary })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+      route.fulfill(json({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, clockState: 'CLOCKED_OUT', timezone: 'Europe/Vienna' })),
+    )
+    // Day and times come from the requested range, so the test holds on any date.
+    const firstOfRange = (url: string) => new URL(url).searchParams.get('from') ?? ''
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => {
+      const day = firstOfRange(route.request().url())
+      const event = (type: string, time: string) => ({ id: type, employeeId: 'emp-1', type, source: 'SELF', occurredAt: `${day}T${time}:00.000Z`, voided: false, needsReview: false })
+      return route.fulfill(json([event('CLOCK_IN', '06:00'), event('CLOCK_OUT', '14:30')]))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) =>
+      route.fulfill(json([{ employeeId: 'emp-1', day: firstOfRange(route.request().url()), workMinutes: 480, pauseMinutes: 30, doctorMinutes: 0, incomplete: false, shifts: [{ startAt: `${firstOfRange(route.request().url())}T06:00:00.000Z`, endAt: `${firstOfRange(route.request().url())}T14:30:00.000Z`, workMinutes: 480, pauseMinutes: 30, doctorMinutes: 0, running: false }] }])),
+    )
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await page.getByRole('navigation').getByRole('button', { name: 'Stempeln' }).click()
+    await expect(page.getByTestId('punch-today')).toHaveText('Heute 7:12 h · Pause 0:30 h')
+    await page.getByRole('dialog').getByRole('link', { name: 'Meine Zeiten' }).click()
+
+    await expect(page).toHaveURL(/\/mechanic\/times$/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: 'Meine Zeiten' })).toBeVisible()
+    await expect(page.getByTestId('my-month-work')).toContainText('8:00 h')
+    await expect(page.getByTestId(/^my-day-/)).toContainText('8:00 h')
+    await testInfo.attach('mechanic-my-times-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN a mechanic asks for a forgotten break in the punch sheet THEN the request is sent and listed as open (AUT-3022)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+    )
+    // Yesterday from the real clock: a fixed date would turn into "in the future" or out of range.
+    const yesterday = formatLocalDateInZone(new Date(Date.now() - 86_400_000), 'Europe/Vienna')
+    const mine: Record<string, unknown>[] = []
+    let sent: Record<string, unknown> | null = null
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance-requests'), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill(json(mine))
+      sent = route.request().postDataJSON() as Record<string, unknown>
+      const created = {
+        id: 'req-1', employeeId: 'emp-1', employeeName: 'Max Muster', eventId: null, type: 'PAUSE', previousOccurredAt: null,
+        occurredAt: sent.occurredAt, endsAt: sent.endsAt, reason: sent.reason, status: 'PENDING', decisionNote: null, createdAt: sent.occurredAt,
+      }
+      mine.push(created)
+      return route.fulfill(json(created, 201))
+    })
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await page.getByRole('navigation').getByRole('button', { name: 'Stempeln' }).click()
+    await page.getByRole('button', { name: 'Korrektur beantragen' }).click()
+    const dialog = page.getByTestId('attendance-request-dialog')
+    await dialog.getByLabel('Datum').fill(yesterday)
+    await dialog.getByLabel('Von').fill('12:00')
+    await dialog.getByLabel('Bis').fill('12:30')
+    await dialog.getByLabel('Grund').fill('Pause vergessen')
+    await testInfo.attach('attendance-request-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Antrag senden' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(sent).toMatchObject({ type: 'PAUSE', reason: 'Pause vergessen' })
+    // Scoped to the sheet: the wide-screen queue head holds the same section, hidden at this width.
+    await expect(page.getByRole('dialog').getByTestId('my-attendance-requests')).toContainText('Offen')
+    await testInfo.attach('attendance-request-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 
   test('Phone punch sheet confirms the punch with the time at 375px (AUT-1381)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })

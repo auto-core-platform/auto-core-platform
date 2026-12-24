@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import VehicleListingEditorPage from './VehicleListingEditorPage'
+import { deVehicleStock } from '@/test/de-vehicleStock'
 
 const mocks = vi.hoisted(() => ({
   enabled: false,
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   listed: [] as { media_id: string }[],
   photos: [] as { id: string; isCover: boolean }[],
+  taxScheme: 'MARGIN' as 'MARGIN' | 'STANDARD',
 }))
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole('ADMIN'),
@@ -20,7 +22,7 @@ vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: { nova: mocks.nova, pickerl57a: true, kaufvertragAt: true, willhabenExport: mocks.enabled } } }),
 }))
-vi.mock('@/api/vehicle-stock', () => ({ useVehicleStockDetail: () => ({ data: { id: 'v1', purchases: [{ id: 'p1', status: 'RECEIVED' }] } }) }))
+vi.mock('@/api/vehicle-stock', () => ({ useVehicleStockDetail: () => ({ data: { id: 'v1', tax_scheme: mocks.taxScheme, purchases: [{ id: 'p1', status: 'RECEIVED' }] } }) }))
 vi.mock('@/api/vehicle-listing', () => ({
   vehicleListingKeys: { detail: () => ['listing'] },
   useVehicleListing: () => ({ isSuccess: true, data: {
@@ -126,5 +128,28 @@ describe('listing cover', () => {
     expect(within(rows()[0]).getByText('Titelbild')).toBeInTheDocument()
     expect(within(rows()[1]).queryByText('Titelbild')).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Titelbild des Inserats' })).toHaveAttribute('src', 'data:image/jpeg;base64,second')
+  })
+})
+
+describe('VAT display of a taxed stock car (AUT-3579)', () => {
+  afterEach(() => {
+    mocks.taxScheme = 'MARGIN'
+  })
+
+  it.each([
+    ['STANDARD', 'true'],
+    ['MARGIN', null],
+  ] as const)('WHEN the car is %s-taxed THEN the margin option has aria-disabled %s', async (scheme, disabled) => {
+    mocks.taxScheme = scheme
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/vehicle-stock/v1/listing']}>
+          <Routes><Route path="/vehicle-stock/:vehicleId/listing" element={<VehicleListingEditorPage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.keyDown(await screen.findByRole('combobox', { name: deVehicleStock.listing.fields.vatDisplay }), { key: 'ArrowDown' })
+    const margin = await screen.findByRole('option', { name: deVehicleStock.listing.fields.vatMargin })
+    expect(margin.getAttribute('aria-disabled')).toBe(disabled)
   })
 })

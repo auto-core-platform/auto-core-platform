@@ -1,4 +1,4 @@
-import { CalendarDays, FilterX, Hash, ListPlus, Lock } from 'lucide-react'
+import { CalendarDays, FileDown, FilterX, Hash, ListPlus, Lock } from 'lucide-react'
 import { canUpdateVendor } from './action-role-predicates'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
@@ -44,6 +44,21 @@ export function createAccountingAllocationBackfillAction(
     isAllowed: (access) => can(access, 'accounting_export.create'),
     isEnabled: () => true,
     run: (_record, { openBackfill }) => openBackfill(),
+  }
+}
+
+/** "Export erstellen" of the readiness page: opens preview, confirmation and download. */
+export function createAccountingExportCreateAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<{ exportable: boolean }, { createExport: () => void }> {
+  return {
+    id: ids.accountingExportReadinessCreateExport,
+    kind: 'run',
+    label: t('actions.createExport'),
+    icon: FileDown,
+    isAllowed: (access) => can(access, 'accounting_export.create'),
+    isEnabled: ({ exportable }) => exportable,
+    run: (_record, { createExport }) => createExport(),
   }
 }
 
