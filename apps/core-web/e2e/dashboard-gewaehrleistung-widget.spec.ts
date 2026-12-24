@@ -47,10 +47,10 @@ const card = (page: Page) => page.getByRole('heading', { name: WIDGET.name }).lo
 
 test.describe('AUT-2859: warranty-due list widget', () => {
   for (const width of [1280, 375]) {
-    test(`rows show vehicle and German day, with and without plate (${width}px)`, async ({ page }, testInfo) => {
+    test(`rows show vehicle, customer and German day, with and without plate (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       const errors = await openDashboard(page, { status: 200, rows: [dueRow(0, 'DEMO-GW-TODAY'), dueRow(1, null)] })
-      await expect(card(page).getByRole('listitem')).toHaveText(['DEMO-GW-TODAY · Skoda Octavia · 19.12.2026', 'Skoda Octavia · 19.12.2026'])
+      await expect(card(page).getByRole('listitem')).toHaveText(['DEMO-GW-TODAY · Skoda Octavia · Gewaehr0 · 19.12.2026', 'Skoda Octavia · Gewaehr1 · 19.12.2026'])
       await expect(card(page)).not.toContainText('T00:00')
       expect(errors).toEqual([])
       await card(page).scrollIntoViewIfNeeded()

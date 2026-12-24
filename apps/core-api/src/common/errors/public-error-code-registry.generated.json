@@ -319,6 +319,10 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_UNSUPPORTED_ENCODING": {
+      "public": true,
+      "params": []
+    },
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
       "public": true,
       "params": []
@@ -776,6 +780,22 @@
       "params": []
     },
     "CREDIT_MOVEMENT_NOT_REVERSIBLE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
+    },
+    "CREDIT_NOTE_PREFIX_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_PREFIX_IN_USE": {
       "public": true,
       "params": []
     },
@@ -1425,6 +1445,18 @@
       "public": false,
       "params": []
     },
+    "E_INVOICE_PROFILE_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_REVIEW_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "E_RECEIPT_NOT_FOUND": {
       "public": false,
       "params": []
@@ -1914,6 +1946,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
+      "public": true,
+      "params": [
+        "row"
+      ]
+    },
     "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": {
       "public": true,
       "params": []
@@ -2394,6 +2432,10 @@
       "params": []
     },
     "INVOICE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_PREFIX_USED_BY_CREDIT_NOTES": {
       "public": true,
       "params": []
     },
@@ -5603,6 +5645,10 @@
       "params": []
     },
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
       "public": true,
       "params": []
     },
