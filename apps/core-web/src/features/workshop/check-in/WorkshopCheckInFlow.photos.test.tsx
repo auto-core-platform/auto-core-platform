@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => {
     media: { data: [], refetch: vi.fn() },
     stored: { draft: null as null | Record<string, unknown> },
     queue: { photos: [] as Array<{ clientUploadId: string; status: string; nextRetryAt: null }> },
-    offline: { uploadConflict: undefined as undefined | (() => void) },
+    offline: { completedRemotely: undefined as undefined | (() => void) },
   }
 })
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -43,11 +43,11 @@ vi.mock('@/api/workshop-check-in', () => ({
 vi.mock('./useCheckInOffline', async () => {
   const { useEffect } = await import('react')
   return {
-  useCheckInOffline: ({ onApplyLocalDraft, onUploadConflict }: {
+  useCheckInOffline: ({ onApplyLocalDraft, onCompletedRemotely }: {
     onApplyLocalDraft: (draft: unknown, revision: number) => void
-    onUploadConflict: () => void
+    onCompletedRemotely: () => void
   }) => {
-    mocks.offline.uploadConflict = onUploadConflict
+    mocks.offline.completedRemotely = onCompletedRemotely
     // As after a reload: the dirty draft from IndexedDB is applied once.
     useEffect(() => {
       const draft = mocks.stored.draft
@@ -58,7 +58,7 @@ vi.mock('./useCheckInOffline', async () => {
     queuedPhotos: mocks.queue.photos,
     persistDraftLocally: async () => undefined,
     markDraftSynced: async () => undefined,
-    discardLocalDraft: async () => { mocks.queue.photos = [] },
+    discardLocalDraft: async (options?: { withPhotos: boolean }) => { if (options?.withPhotos) mocks.queue.photos = [] },
     pendingPhotoIds: async () => mocks.queue.photos.map((photo) => photo.clientUploadId),
     }
   },
@@ -167,13 +167,13 @@ describe('check-in completion with photos (AUT-3918)', () => {
     expect(mocks.complete).not.toHaveBeenCalled()
   })
 
-  it('forgets a never-uploaded photo once the local draft is discarded', async () => {
+  it('forgets a never-uploaded photo once it is discarded because the check-in was completed elsewhere', async () => {
     await openCondition()
     fireEvent.click(screen.getByTestId('mock-capture'))
     fireEvent.click(screen.getByTestId('check-in-next'))
     await screen.findByTestId('check-in-step-review')
     expect(screen.getByTestId('mock-media')).toHaveTextContent('lost')
-    act(() => mocks.offline.uploadConflict?.())
+    act(() => mocks.offline.completedRemotely?.())
     fireEvent.click(await screen.findByTestId('mock-discard'))
     await waitFor(() => expect(screen.getByTestId('mock-media')).toBeEmptyDOMElement())
   })

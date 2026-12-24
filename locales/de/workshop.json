@@ -3052,7 +3052,7 @@
         "title": "Abweichung zwischen lokalem Entwurf und Server",
         "description": "Die Annahme wurde auf dem Server geändert, während Sie offline oder mit einem lokalen Entwurf gearbeitet haben. Wählen Sie, welche Version gelten soll.",
         "completedTitle": "Annahme bereits abgeschlossen",
-        "completedDescription": "Diese Annahme wurde auf dem Server bereits abgeschlossen. Der lokale Entwurf kann nicht mehr hochgeladen werden.",
+        "completedDescription": "Diese Annahme wurde auf dem Server bereits abgeschlossen. Der lokale Entwurf und Fotos in der Warteschlange können nicht mehr hochgeladen werden und werden verworfen.",
         "keepServer": "Serverversion behalten",
         "reapplyLocal": "Lokalen Entwurf erneut anwenden",
         "discardLocal": "Lokalen Entwurf verwerfen"
@@ -3157,6 +3157,7 @@
     },
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
+      "changed": "Jemand anderes hat die Annahme inzwischen geändert. Die Änderungen wurden übernommen. Bitte prüfen Sie die Angaben und lassen Sie erneut unterschreiben.",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {
