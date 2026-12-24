@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
+import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
@@ -31,11 +33,12 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
+  const [billing, setBilling] = useState<LoanerReturnBilling>({ orderId: '', ownInvoice: false })
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
     preview,
     costForm: form.costForm,
-    values: form,
+    values: { ...form, billing },
     validate: form.validate,
     onOdometerRejected: form.setServerOdometerError,
     onAmountRejected: form.setServerAmountError,
@@ -55,7 +58,14 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
             {booking?.odometerOut !== undefined ? (
               <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
             ) : null}
-            <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
+            <LoanerReturnFormFields
+              form={form}
+              billing={billing}
+              onBillingChange={setBilling}
+              booking={booking}
+              preview={preview}
+              previewFailed={previewFailed}
+            />
             <DialogFooter className='gap-2 sm:gap-0'>
               <DialogClose asChild>
                 <Button type='button' variant='outline'>

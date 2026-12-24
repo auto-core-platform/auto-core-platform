@@ -4,20 +4,22 @@ import type { LoanerReturnTarget } from './loaner-return-summary'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
-import { LoanerReturnBillingFields } from './LoanerReturnBillingFields'
+import { LoanerReturnBillingFields, type LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
 import { LoanerReturnJumpConfirm } from './LoanerReturnJumpConfirm'
 import type { useLoanerReturnForm } from './use-loaner-return-form'
 
 type Props = {
   form: ReturnType<typeof useLoanerReturnForm>
+  billing: LoanerReturnBilling
+  onBillingChange: (billing: LoanerReturnBilling) => void
   booking: LoanerReturnTarget | null
   preview: LoanerReturnCostPreview | undefined
   previewFailed: boolean
 }
 
 /** Input fields of the return dialog: odometer, fuel, cost proposal, damage. */
-export function LoanerReturnFormFields({ form, booking, preview, previewFailed }: Props) {
+export function LoanerReturnFormFields({ form, billing, onBillingChange, booking, preview, previewFailed }: Props) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -36,7 +38,7 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
           preview={preview}
           fuelIn={form.fuel}
           form={form.costForm}
-          billing={form.billing}
+          billing={billing}
           amountError={form.serverAmountError ?? undefined}
           onChange={form.setCostForm}
         />
@@ -45,8 +47,8 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
         <LoanerReturnBillingFields
           preview={preview}
           costForm={form.costForm}
-          value={form.billing}
-          onChange={form.setBilling}
+          value={billing}
+          onChange={onBillingChange}
         />
       ) : null}
       {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}

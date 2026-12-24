@@ -10,6 +10,7 @@ import {
 } from '../src/loaner-vehicles/loaner.constants.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { createRoleBearer } from './helpers/role-session.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import {
   cleanupTestTenantGraph,
@@ -17,8 +18,6 @@ import {
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
-  runWithTenantContext,
-  seedTestTenantMember,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 
@@ -69,11 +68,9 @@ describe('Open loaner cost (e2e)', () => {
   });
 
   afterEach(async () => {
-    if (tenant?.tenantId) {
-      await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(
-        () => undefined,
-      );
-    }
+    await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(
+      () => undefined,
+    );
   });
 
   afterAll(async () => {
@@ -160,9 +157,11 @@ describe('Open loaner cost (e2e)', () => {
   }
 
   async function openFees(token = authToken) {
-    const response = await api('get', '/api/workshop/loaner-fees', token).expect(
-      200,
-    );
+    const response = await api(
+      'get',
+      '/api/workshop/loaner-fees',
+      token,
+    ).expect(200);
     return response.body.data as Array<{
       booking: { id: string };
       amountCents?: number;
@@ -189,9 +188,9 @@ describe('Open loaner cost (e2e)', () => {
       }),
     ]);
 
-    const statuses = (
-      await Promise.all([invoiceFee(id), invoiceFee(id)])
-    ).map((response) => response.status);
+    const statuses = (await Promise.all([invoiceFee(id), invoiceFee(id)])).map(
+      (response) => response.status,
+    );
     expect(statuses).toContain(201);
 
     const invoices = await prisma.invoice.findMany({
@@ -353,36 +352,14 @@ describe('Open loaner cost (e2e)', () => {
     async (role, listStatus, writeStatus) => {
       const id = await handOver();
       await returnLoan(id).expect(201);
-      const uid = `loaner-fee-${role}-${randomUUID()}`;
-      let token = '';
-      await runWithTenantContext(tenant.tenantId, async () => {
-        const user = await basePrisma.user.create({
-          data: { firebaseUid: uid, email: `${uid}@test.local` },
-        });
-        await seedTestTenantMember(basePrisma, {
-          tenantId: tenant.tenantId,
-          userId: user.id,
-          role,
-        });
-        await prisma.siteMembership.create({
-          data: {
-            tenant_id: tenant.tenantId,
-            user_id: user.id,
-            site_id: siteId,
-            is_active: true,
-          },
-        });
-        await basePrisma.user.update({
-          where: { id: user.id },
-          data: { active_site_id: siteId },
-        });
-        token = authService.createTestToken({
-          sub: uid,
-          email: user.email,
-          tenantId: tenant.tenantId,
-          role,
-        });
-      });
+      const bearer = await createRoleBearer(
+        app,
+        basePrisma,
+        tenant,
+        siteId,
+        role,
+      );
+      const token = bearer.replace('Bearer ', '');
 
       await api('get', '/api/workshop/loaner-fees', token).expect(listStatus);
       if (writeStatus === 403) await invoiceFee(id, token).expect(403);

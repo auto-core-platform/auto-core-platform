@@ -5,7 +5,6 @@ import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
 import type { LoanerDamageDraft } from './loaner-damage'
-import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 import { findLoanerReturnJump } from './loaner-return-jump'
 import { useLoanerReturnJump } from './use-loaner-return-jump'
@@ -21,7 +20,6 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
   const [serverAmountError, setServerAmountError] = useState<string | null>(null)
   const [costForm, setCostFormValue] = useState<LoanerReturnCostForm | null>(null)
-  const [billing, setBilling] = useState<LoanerReturnBilling>({ orderId: '', ownInvoice: false })
 
   const jump = useLoanerReturnJump(odometer, findLoanerReturnJump(odometer, booking?.odometerOut, preview?.actualDays))
 
@@ -70,5 +68,5 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump, billing, setBilling }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump }
 }

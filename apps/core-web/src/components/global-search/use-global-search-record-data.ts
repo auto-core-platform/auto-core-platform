@@ -36,8 +36,17 @@ function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearc
   return enabled && recordRef?.entity === entity ? recordRef.id : ''
 }
 
-function useLoanerFeePaletteData(enabled: boolean, access: Access | null | undefined) {
-  return useOpenLoanerFees({ enabled: enabled && can(access, 'loaner.booking.read') })
+/** Fleet, bookings and open cost behind the loaner page's sub-menu actions. */
+function useLoanerPaletteLists(enabled: boolean, access: Access | null | undefined) {
+  const fleet = useLoanerFleet(undefined, { enabled })
+  const bookings = useLoanerBookings(undefined, { enabled })
+  const fees = useOpenLoanerFees({ enabled: enabled && can(access, 'loaner.booking.read') })
+  return {
+    loanerFleet: fleet.data?.data,
+    loanerBookings: bookings.data?.data,
+    loanerFees: fees.data?.data,
+    isLoadingLoaners: fleet.isLoading || bookings.isLoading,
+  }
 }
 
 /** Open requests for the decisions and the newest decided ones for the Sperrvermerk, only on the request page. */
@@ -59,18 +68,12 @@ function useBookingRequestPaletteLists(enabled: boolean) {
  */
 function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean, access: Access | null | undefined) {
   const warrantyClaimsQuery = useWarrantyClaims(idOfEntity(recordRef, 'workshop_order', enabled))
-  const loanerEnabled = enabled && recordRef?.entity === 'loaner_vehicle'
-  const loanerFleetQuery = useLoanerFleet(undefined, { enabled: loanerEnabled })
-  const loanerBookingsQuery = useLoanerBookings(undefined, { enabled: loanerEnabled })
-  const loanerFeesQuery = useLoanerFeePaletteData(loanerEnabled, access)
+  const loanerLists = useLoanerPaletteLists(enabled && recordRef?.entity === 'loaner_vehicle', access)
   const bookingRequestLists = useBookingRequestPaletteLists(enabled && recordRef?.entity === 'booking_request')
   return {
     ...bookingRequestLists,
+    ...loanerLists,
     warrantyClaims: warrantyClaimsQuery.data?.data,
-    loanerFleet: loanerFleetQuery.data?.data,
-    loanerBookings: loanerBookingsQuery.data?.data,
-    loanerFees: loanerFeesQuery.data?.data,
-    isLoadingLoaners: loanerFleetQuery.isLoading || loanerBookingsQuery.isLoading,
   }
 }
 

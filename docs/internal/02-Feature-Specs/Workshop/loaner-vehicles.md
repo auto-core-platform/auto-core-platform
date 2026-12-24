@@ -37,7 +37,7 @@ RBAC: write — tenant `OWNER`/`ADMIN` or linked `SERVICE_ADVISOR` employee; rea
 
 ## Loaner cost that is on no order (AUT-3985)
 
-- The return stores the amount on the booking (`fee_*` columns, migration `20261223120000_aut3985_loaner_open_fees`). It goes onto the workshop order when one is linked and still billable.
+- The return stores the amount on the booking (`fee_*` columns, migration `20261228110000_aut3985_loaner_open_fees`). It goes onto the workshop order when one is linked and still billable.
 - Otherwise it is listed under "Noch zu verrechnen" until it is invoiced or waived with a reason: `GET /api/workshop/loaner-fees`, `POST .../:id/invoice` (counter-sale order plus invoice draft, once per booking), `POST .../:id/waive`.
 - Invoicing and waiving need `sales.order.invoice`; goodwill and manufacturer cost can only be waived.
 - A removed order line, a cancelled order or a discarded draft reopens the cost. A cancelled counter-sale order is not reused; invoicing creates a new one. Returns recorded before this change are not listed.
