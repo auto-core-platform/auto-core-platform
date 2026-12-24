@@ -225,6 +225,7 @@ describe('loaner registry actions', () => {
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
           ENTITY_ACTION_IDS.loanerVehicleBook,
+          ENTITY_ACTION_IDS.loanerVehicleWhoHad,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleMaintenance,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
@@ -236,6 +237,7 @@ describe('loaner registry actions', () => {
         true,
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleWhoHad,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
@@ -248,6 +250,7 @@ describe('loaner registry actions', () => {
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
           ENTITY_ACTION_IDS.loanerVehicleBook,
+          ENTITY_ACTION_IDS.loanerVehicleWhoHad,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
@@ -257,13 +260,19 @@ describe('loaner registry actions', () => {
       [
         'ON_LOAN',
         true,
-        [ENTITY_ACTION_IDS.loanerVehicleAdd, ENTITY_ACTION_IDS.loanerVehicleBook, ENTITY_ACTION_IDS.loanerVehicleEdit],
+        [
+          ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleBook,
+          ENTITY_ACTION_IDS.loanerVehicleWhoHad,
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+        ],
       ],
       [
         'RETIRED',
         false,
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleWhoHad,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRemove,
@@ -290,6 +299,17 @@ describe('loaner registry actions', () => {
       for (const role of ['TECH', 'ACCOUNTING', 'DEMO'] as const) {
         expect(manage.some((action) => action.isAllowed(accessForRole(role)))).toBe(false)
       }
+    })
+
+    it('opens the who-had search with the selected vehicle preselected (AUT-3984)', () => {
+      const navigate = vi.fn()
+      const whoHad = fleetActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerVehicleWhoHad)!
+
+      executeEntityAction(whoHad, vehicle('ON_LOAN'), { navigate })
+      expect(navigate).toHaveBeenCalledWith('/workshop/loaner-vehicles/who-had?vehicle=loaner-1')
+
+      executeEntityAction(whoHad, { vehicle: null }, { navigate })
+      expect(navigate).toHaveBeenLastCalledWith('/workshop/loaner-vehicles/who-had')
     })
 
     it('opens the vehicle dialog on the page and the loaner page with ?vehicle and ?action from Cmd+K', () => {
