@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -114,12 +115,11 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
                     {lockedDay && (
                         <div className="space-y-2 rounded-md border bg-muted/40 p-3">
                             <Label htmlFor="bill-counter-entry-date">{t('purchaseBills.counterEntry.dateLabel')}</Label>
-                            <Input
+                            <DateField
                                 id="bill-counter-entry-date"
-                                type="date"
                                 className="max-sm:min-h-11"
                                 value={counterEntryDate}
-                                onChange={(e) => setCounterEntryDate(e.target.value)}
+                                onChange={setCounterEntryDate}
                             />
                         </div>
                     )}
