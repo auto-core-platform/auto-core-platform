@@ -7,7 +7,11 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { bankListWhere, bankStatusWhere } from './bank-list-where.js';
+import {
+  bankListWhere,
+  bankStatusWhere,
+  loadSearchRemainders,
+} from './bank-list-where.js';
 import {
   assessMatches,
   demoteSharedInvoices,
@@ -97,9 +101,14 @@ export class BankMatchOverviewService {
       tenantId,
     );
     const open = bankStatusWhere({}, true);
+    const remainders = await loadSearchRemainders(
+      this.prisma,
+      tenantId,
+      query.q,
+    );
     const shown = await this.openPayments(
       tenantId,
-      bankListWhere(tenantId, query, open),
+      bankListWhere(tenantId, query, open, remainders),
       MAX_ASSESSED,
     );
     const shownIds = new Set(shown.map(({ transfer }) => transfer.id));

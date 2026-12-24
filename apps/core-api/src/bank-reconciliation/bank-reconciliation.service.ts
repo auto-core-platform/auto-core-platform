@@ -16,8 +16,6 @@ import {
 import {
   type BankStatementImport,
   BankTransactionStatus,
-  PaymentMethod,
-  PaymentStatus,
   Prisma,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -40,8 +38,16 @@ import {
   BANK_USER_NAME_SELECT,
   userDisplayName,
 } from './bank-user-display-name.js';
-import { bankListWhere, bankStatusWhere } from './bank-list-where.js';
+import {
+  bankListWhere,
+  bankStatusWhere,
+  loadSearchRemainders,
+} from './bank-list-where.js';
 import { BankMatchOverviewService } from './bank-match-overview.service.js';
+import {
+  SETTLED_BANK_PAYMENTS,
+  unallocatedRemainder,
+} from './bank-transaction-search.js';
 import type {
   BankStatementImportResponseDto,
   BankTransactionFilterQueryDto,
@@ -80,6 +86,7 @@ function listFilterHashInput(
     q: query.q?.trim() || null,
     dateFrom: query.dateFrom ?? null,
     dateTo: query.dateTo ?? null,
+    transaction_id: query.transaction_id ?? null,
   };
 }
 
@@ -370,11 +377,6 @@ function directionWhere(direction: ListBankTransactionsQueryDto['direction']) {
   if (!direction) return {};
   return direction === 'CREDIT' ? { NOT: PLAIN_DEBIT } : PLAIN_DEBIT;
 }
-
-const SETTLED_BANK_PAYMENTS = {
-  method: PaymentMethod.BANK_TRANSFER,
-  status: PaymentStatus.SETTLED,
-} as const;
 
 /**
  * A re-upload of a stored file only adds something when entries rejected as
@@ -669,8 +671,13 @@ export class BankReconciliationService {
       query.match && query.status === BankTransactionStatus.UNMATCHED
         ? { id: { in: await this.matchOverview.idsOf(query) } }
         : {};
+    const remainders = await loadSearchRemainders(
+      this.prisma,
+      tenantId,
+      query.q,
+    );
     const baseWhere = {
-      ...bankListWhere(tenantId, query, statusWhere),
+      ...bankListWhere(tenantId, query, statusWhere, remainders),
       ...matchWhere,
       ...directionWhere(query.direction),
     };
@@ -708,9 +715,14 @@ export class BankReconciliationService {
   ): Promise<BankTransactionSummaryDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const openWhere = bankListWhere(
+    const remainders = await loadSearchRemainders(
+      this.prisma,
       tenantId,
-      query,
+      query.q,
+    );
+    const listWhere = (statusWhere: Record<string, unknown>) =>
+      bankListWhere(tenantId, query, statusWhere, remainders);
+    const openWhere = listWhere(
       bankStatusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
     );
     const [
@@ -723,19 +735,19 @@ export class BankReconciliationService {
     ] = await Promise.all([
       this.prisma.bankTransaction.count({ where: openWhere }),
       this.prisma.bankTransaction.count({
-        where: bankListWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.MATCHED,
         }),
       }),
       this.prisma.bankTransaction.count({
         // The Ignored tab lists manually ignored credits and return debits only.
-        where: bankListWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.IGNORED,
           NOT: PLAIN_DEBIT,
         }),
       }),
       this.prisma.bankTransaction.aggregate({
-        where: bankListWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.UNMATCHED,
           is_credit: true,
           // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
@@ -744,7 +756,7 @@ export class BankReconciliationService {
         _sum: { amount: true },
       }),
       this.prisma.bankTransaction.findMany({
-        where: bankListWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.MATCHED,
           has_open_remainder: true,
           non_eur: false,
@@ -758,14 +770,11 @@ export class BankReconciliationService {
         },
       }),
       this.prisma.bankTransaction.count({
-        where: bankListWhere(tenantId, query, { ...BANK_FOLLOW_UP_WHERE }),
+        where: listWhere({ ...BANK_FOLLOW_UP_WHERE }),
       }),
     ]);
     const remainder = partial.reduce(
-      (sum, row) =>
-        sum.plus(
-          row.payments.reduce((paid, p) => paid.minus(p.amount), row.amount),
-        ),
+      (sum, row) => sum.plus(unallocatedRemainder(row)),
       new Prisma.Decimal(0),
     );
     return {

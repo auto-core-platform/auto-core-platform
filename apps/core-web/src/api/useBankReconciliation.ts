@@ -35,6 +35,8 @@ export type BankTransactionFilters = {
   dateFrom: string
   dateTo: string
   iban: string
+  /** Deep link to one transaction (AUT-2931). */
+  tx?: string
   /** Match quality of the open list only (AUT-2924). */
   match?: BankMatchQuality | ''
 }
@@ -46,6 +48,7 @@ function filterParams(filters: BankTransactionFilters, params = new URLSearchPar
   if (filters.dateTo) params.set('dateTo', filters.dateTo)
   if (filters.iban) params.set('receiving_iban', filters.iban)
   if (filters.match) params.set('match', filters.match)
+  if (filters.tx) params.set('transaction_id', filters.tx)
   return params
 }
 

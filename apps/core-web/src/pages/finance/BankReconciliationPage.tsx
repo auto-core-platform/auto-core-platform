@@ -25,6 +25,7 @@ import {
 import { InfiniteListRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
 import { DuplicateRecordedTransferDialog } from '@/components/finance/bank-recorded-transfers'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
+import { BankDetailColumn, BankListColumn, BankWorkspace } from '@/components/finance/bank-workspace'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { BankBatchNotice, BankBulkDialog } from '@/components/finance/bank-bulk-confirm'
@@ -52,7 +53,7 @@ function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined 
   const { t } = useTranslation('finance')
   if (!summary) return null
   return (
-    <p className="text-sm font-medium lg:mb-4" data-testid="bank-open-summary">
+    <p className="text-sm font-medium lg:mb-2" data-testid="bank-open-summary">
       {t('bankReconciliation.openSummary', {
         count: summary.unmatchedCount,
         amount: formatCurrency(Number(summary.unmatchedOpenAmount)),
@@ -71,7 +72,7 @@ function pageLayout(
   { status, summary, periodReversed }: CompactIntroProps,
 ) {
   if (!compact) {
-    return { page: 'space-y-6', header: 'mb-0', content: 'mt-6', aboveTabs: toolbar, belowTabs: null }
+    return { page: 'space-y-3', header: 'mb-0', content: 'mt-3', aboveTabs: toolbar, belowTabs: null }
   }
   const belowTabs = (
     <div className="mt-3 space-y-3">
@@ -171,7 +172,7 @@ export default function BankReconciliationPage() {
   })
 
   return (
-    <div className={cn('pb-20 sm:pb-0', layout.page)}>
+    <div className={cn('pb-20 sm:pb-0', layout.page)} data-bank-page>
       <PageHeader
         className={layout.header}
         title={t('bankReconciliation.title')}
@@ -242,8 +243,8 @@ export default function BankReconciliationPage() {
               {status === 'UNMATCHED' ? (
                 <BankMatchToolbar bulk={review.bulk} match={review.filterState.match} onMatchChange={review.filterState.setMatch} />
               ) : null}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="min-w-0 space-y-3 lg:col-span-5">
+              <BankWorkspace compact={compact}>
+                <BankListColumn selectedId={review.selectedTx?.id ?? null}>
                   <InfiniteListRefreshNotice queryKey={review.transactionsQueryKey} />
                   <TransactionListPane
                     transactions={review.transactions}
@@ -261,9 +262,12 @@ export default function BankReconciliationPage() {
                     onUploadClick={triggerUpload}
                     showAccount={accountIbans.length > 1}
                   />
-                </div>
+                </BankListColumn>
 
-                <div className="min-w-0 lg:col-span-7">
+                <BankDetailColumn
+                  transactionId={review.selectedTx?.id ?? null}
+                  suggestionIndex={review.selectedSuggestionIndex}
+                >
                   <BankDetailSlot
                     compact={compact}
                     open={review.detailOpen}
@@ -300,8 +304,8 @@ export default function BankReconciliationPage() {
                     isUndoing={review.isUndoing}
                   />
                   </BankDetailSlot>
-                </div>
-              </div>
+                </BankDetailColumn>
+              </BankWorkspace>
               </>
             ) : null}
           </TabsContent>

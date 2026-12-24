@@ -699,6 +699,7 @@ function useBankStatusFilter(onResetSelection: () => void) {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
+          next.delete('tx')
           if (nextStatus === 'UNMATCHED') {
             next.delete('status')
           } else {
@@ -910,8 +911,10 @@ function useDetailSheetState(
   selectedId: string | undefined,
   setSelectedTxId: (id: string | null) => void,
   compact: boolean,
+  linkedTxId: string | undefined,
 ) {
-  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
+  // A deep link opens the sheet of its transaction right away.
+  const [openedTxId, setOpenedTxId] = useState<string | null>(linkedTxId ?? null)
   const selectTx = useCallback(
     (id: string | null) => {
       setSelectedTxId(id)
@@ -988,6 +991,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     data.selectedTx?.id,
     setSelectedTxId,
     compact,
+    filterState.filters.tx,
   )
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount, selectedSuggestionIndex } =
