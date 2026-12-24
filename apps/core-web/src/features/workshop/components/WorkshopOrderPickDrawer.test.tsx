@@ -578,7 +578,7 @@ describe('WorkshopOrderPickDrawer', () => {
   // AUT-1023: genuinely non-eligible work orders still show the warning after loading finishes.
   it('shows the not-eligible warning once a non-eligible order has finished loading', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
-      data: createOrder('tote-1', 2, 'SCHEDULED'),
+      data: createOrder('tote-1', 2, 'COMPLETED'),
       isLoading: false,
     })
 

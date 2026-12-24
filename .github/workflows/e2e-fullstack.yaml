@@ -21,10 +21,15 @@ permissions:
 
 jobs:
   e2e-fullstack:
-    name: Full-stack Playwright (${{ github.event_name == 'pull_request' && 'PR gate' || 'nightly / manual' }})
+    # The specs share one database and run one after another, so each shard has its own Postgres, seed and servers.
+    name: Full-stack Playwright (${{ github.event_name == 'pull_request' && 'PR gate' || 'nightly / manual' }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    # AUT-4396: a healthy run takes up to 10 minutes; keep at least 30 % room above that.
+    # AUT-4396: a healthy shard takes about 5 minutes; keep room for a slow runner and a growing suite.
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --ipc=host
@@ -102,7 +107,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@postgres:5432/auto_core_test
           CI: true
-        run: npm run test:e2e:fullstack --workspace=core-web
+        run: npm run test:e2e:fullstack --workspace=core-web -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload Playwright report, traces and screenshots
         # Always, also when green: the ACP orchestrator reviews the named screenshot attachments
@@ -110,7 +115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: playwright-report-fullstack
+          name: playwright-report-fullstack-${{ matrix.shard }}
           path: |
             apps/core-web/playwright-report
             apps/core-web/test-results

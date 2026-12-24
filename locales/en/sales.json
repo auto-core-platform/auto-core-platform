@@ -246,6 +246,10 @@
       }
     },
     "detail": {
+      "shortage": {
+        "title": "Parts short",
+        "line": "{{part}}: {{required}} needed, {{available}} available"
+      },
       "loading": "Loading order...",
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
@@ -385,6 +389,8 @@
       "stock": {
         "available": "{{count}} available",
         "none": "out of stock",
+        "short_one": "{{available}} available, {{missing}} short",
+        "short_other": "{{available}} available, {{missing}} short",
         "location": "Bin {{location}}"
       },
       "searchPartsBySku": "Search parts by SKU or Name...",

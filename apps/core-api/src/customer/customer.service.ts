@@ -48,6 +48,7 @@ import {
   assertCustomerAddressOnUpdate,
   assertCustomerZipForCountry,
 } from './customer-address.validation.js';
+import { customerCountry } from './customer-company-country.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
@@ -60,7 +61,7 @@ import {
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
-import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
+import { buildOffsetExtraFilters } from './customer-advertising-block-filter.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
@@ -340,14 +341,13 @@ export class CustomerService {
       );
     }
     assertCustomerFullNamePresent(createCustomerDto);
-    assertCustomerZipForCountry(
+    const country = await customerCountry(
+      this.prisma,
+      tenantId,
       createCustomerDto.address_country,
-      createCustomerDto.address_zip,
     );
-    assertCustomerVatIdFormat(
-      createCustomerDto.address_country,
-      createCustomerDto.vat_id,
-    );
+    assertCustomerZipForCountry(country, createCustomerDto.address_zip);
+    assertCustomerVatIdFormat(country, createCustomerDto.vat_id);
     const normalizedVatId = normalizeCustomerVatId(createCustomerDto.vat_id);
     await assertDefaultBillToWrite(
       this.prisma,
@@ -378,6 +378,7 @@ export class CustomerService {
             // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
             first_name: createCustomerDto.first_name ?? '',
             last_name: createCustomerDto.last_name ?? '',
+            address_country: country,
             ...(createCustomerDto.vat_id !== undefined
               ? { vat_id: normalizedVatId }
               : {}),
@@ -419,6 +420,7 @@ export class CustomerService {
     search?: string,
     restricted?: CustomerRestrictedFilter,
     privacyStale = false,
+    advertisingBlocked = false,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const searchText = typeof params === 'string' ? params : search;
@@ -435,21 +437,22 @@ export class CustomerService {
       legacyEntityIds,
       restricted,
     );
-    const staleFilters = privacyStale
-      ? [await buildPrivacyStaleWhere(this.prisma, tenantId)]
-      : [];
+    const extraFilters = await buildOffsetExtraFilters(this.prisma, tenantId, {
+      privacyStale,
+      advertisingBlocked,
+    });
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
       ? {
           ...params,
-          where: { AND: [params.where ?? {}, searchWhere, ...staleFilters] },
+          where: { AND: [params.where ?? {}, searchWhere, ...extraFilters] },
           take: Math.min(
             params.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
             CUSTOMER_FIND_ALL_MAX_TAKE,
           ),
         }
       : {
-          where: privacyStale
-            ? { AND: [searchWhere, ...staleFilters] }
+          where: extraFilters.length
+            ? { AND: [searchWhere, ...extraFilters] }
             : searchWhere,
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
           take: CUSTOMER_FIND_ALL_MAX_TAKE,
@@ -567,7 +570,15 @@ export class CustomerService {
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
-    assertCustomerAddressOnUpdate(existing, updateCustomerDto);
+    assertCustomerAddressOnUpdate(
+      existing,
+      updateCustomerDto,
+      await customerCountry(
+        this.prisma,
+        tenantId,
+        updateCustomerDto.address_country ?? existing.address_country,
+      ),
+    );
 
     await assertDefaultBillToWrite(
       this.prisma,

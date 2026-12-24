@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
+import { createCheckInSendTurn } from './check-in-send'
 import { fetchWorkshopCheckInRecord, type WorkshopCheckIn } from '@/api/workshop-check-in'
 import { toast } from 'sonner'
 
@@ -186,9 +187,9 @@ describe('useCheckInDraftAutosave', () => {
       expect(result.current.draft?.odometer).toBe(88100)
     })
 
-    let flushedRevision = 0
+    let flushedRevision: number | 'merged' | undefined = 0
     await act(async () => {
-      flushedRevision = (await result.current.flushBeforeNavigate()) ?? 0
+      flushedRevision = await result.current.flushBeforeNavigate()
     })
     expect(flushedRevision).toBe(3)
     expect(mutateAsync).not.toHaveBeenCalled()
@@ -234,7 +235,7 @@ describe('useCheckInDraftAutosave', () => {
     act(() => {
       result.current.patchDraft({ odometer: 88100 })
     })
-    let revision: number | undefined = 0
+    let revision: number | 'merged' | undefined = 0
     await act(async () => {
       revision = await result.current.flushBeforeNavigate()
     })
@@ -252,6 +253,7 @@ describe('useCheckInDraftAutosave', () => {
       true,
       true,
       1,
+      expect.objectContaining({ own: [] }),
     )
 
     // Someone else saved meanwhile: the send keeps the old base, so the server can refuse it.
@@ -285,9 +287,9 @@ describe('useCheckInDraftAutosave', () => {
     })
 
     act(() => {
-      result.current.restoreLocalDraft({ ...result.current.draft!, odometer: 88200 }, 1)
+      result.current.restoreLocalDraft({ draft: { ...result.current.draft!, odometer: 88200 } }, 1)
     })
-    let revision: number | undefined = 0
+    let revision: number | 'merged' | undefined = 0
     await act(async () => {
       revision = await result.current.flushBeforeNavigate()
     })
@@ -383,7 +385,7 @@ describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => 
 
     await waitFor(() => expect(onRevisionConflict).toHaveBeenCalledTimes(1))
     expect(result.current.draft?.odometer).toBe(88100)
-    let revision: number | undefined = 0
+    let revision: number | 'merged' | undefined = 0
     await act(async () => {
       revision = await result.current.flushBeforeNavigate()
     })
@@ -470,18 +472,18 @@ describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => 
 describe('useCheckInDraftAutosave: the revision belongs to the record the draft is based on', () => {
   const http = (status: number, code?: string) => Object.assign(new Error('refused'), { status, code })
 
-  async function openDraft() {
+  async function openDraft(photos: Pick<Parameters<typeof useCheckInDraftAutosave>[0], 'pendingMediaIds' | 'givenUpMediaIds'> = {}) {
     mutateAsync.mockReset()
     mutateAsync.mockImplementation(async ({ body }) => ({ ...baseRecord, ...body, revision: body.expected_revision + 1 }))
     vi.mocked(toast.error).mockClear()
     const onRevisionConflict = vi.fn(async () => null)
     const hook = renderHook(
-      ({ record }) => useCheckInDraftAutosave({ orderId: 'order-1', record, readOnly: record.status === 'COMPLETED', onRevisionConflict }),
+      ({ record }) => useCheckInDraftAutosave({ orderId: 'order-1', record, readOnly: record.status === 'COMPLETED', onRevisionConflict, ...photos }),
       { initialProps: { record: baseRecord } },
     )
     await waitFor(() => expect(hook.result.current.draft?.odometer).toBe(88000))
     const flush = async () => {
-      let revision: number | undefined
+      let revision: number | 'merged' | undefined
       await act(async () => {
         revision = await hook.result.current.flushBeforeNavigate()
       })
@@ -545,12 +547,108 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     expect(onRevisionConflict).not.toHaveBeenCalled()
   })
 
+  it('stores nothing to send when a value is typed and put back before the autosave runs', async () => {
+    const stored: Array<[string, boolean]> = []
+    const persistDraftLocally = async (draft: { items_left: string }, dirty: boolean) => {
+      stored.push([draft.items_left, dirty])
+    }
+    const { result } = renderHook(() =>
+      useCheckInDraftAutosave({ orderId: 'order-1', record: baseRecord, readOnly: false, persistDraftLocally }),
+    )
+    await waitFor(() => expect(result.current.draft).not.toBeNull())
+    act(() => result.current.patchDraft({ items_left: 'Koffer' }))
+    act(() => result.current.patchDraft({ items_left: '' }))
+
+    expect(stored).toEqual([['Koffer', true], ['', false]])
+  })
+
+  it('sends a value put back while the save of the other one is still running', async () => {
+    const { result } = await openDraft()
+    let answer = () => {}
+    mutateAsync.mockImplementationOnce(({ body }) => new Promise((resolve) => {
+      answer = () => resolve({ ...baseRecord, ...body, revision: 2 })
+    }))
+    act(() => result.current.patchDraft({ items_left: 'Koffer' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    act(() => result.current.patchDraft({ items_left: '' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+    await act(async () => answer())
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    expect(lastBody()).toMatchObject({ items_left: '', expected_revision: 2 })
+  })
+
+  it('gives no revision to complete with after a save that brought in a change the user has not seen', async () => {
+    const { result, flush } = await openDraft()
+    const theirs = { ...baseRecord, revision: 3, items_left: 'Kindersitz' }
+    mutateAsync.mockRejectedValueOnce(http(409, 'CHECK_IN_CONFLICT'))
+    vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValueOnce(theirs)
+    act(() => result.current.patchDraft({ odometer: 88100 }))
+
+    expect(await flush()).toBe('merged')
+    expect(result.current.draft).toMatchObject({ odometer: 88100, items_left: 'Kindersitz' })
+    expect(await flush()).toBe(4)
+  })
+
+  it('says the same when a marker names a photo whose upload gave up', async () => {
+    const { result, flush } = await openDraft({ pendingMediaIds: async () => ['lost'], givenUpMediaIds: () => ['lost'] })
+    mutateAsync.mockRejectedValueOnce(http(409, 'CHECK_IN_CONFLICT'))
+    vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValueOnce({ ...baseRecord, revision: 3, items_left: 'Kindersitz' })
+    const marker = { id: 'm', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: ['lost'] }
+    act(() => result.current.patchDraft({ damage_markers: [marker] }))
+
+    expect(await flush()).toBe('merged')
+    expect(lastBody()).toMatchObject({ items_left: 'Kindersitz', damage_markers: [{ ...marker, media_ids: [] }], expected_revision: 3 })
+    // The link stays on the device for a retry and does not block completing.
+    expect(result.current.draft?.damage_markers).toEqual([marker])
+    expect(await flush()).toBe(4)
+  })
+
+  it('follows a revision that moves again between the reload and the second send', async () => {
+    const { result, flush, onRevisionConflict } = await openDraft()
+    for (const revision of [2, 3]) {
+      mutateAsync.mockRejectedValueOnce(http(409, 'CHECK_IN_CONFLICT'))
+      vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValueOnce({ ...baseRecord, revision })
+    }
+    act(() => result.current.patchDraft({ odometer: 88100 }))
+
+    expect(await flush()).toBe(4)
+    expect(onRevisionConflict).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['is answered', [40, 60]],
+    ['is overtaken', [60]],
+    ['fails', [40]],
+  ])('leaves no other value on the server when one is put back while its save waits in line and that save %s', async (outcome, expected) => {
+    mutateAsync.mockReset()
+    mutateAsync.mockImplementation(async ({ body }) => ({ ...baseRecord, ...body, revision: body.expected_revision + 1 }))
+    const sendTurn = createCheckInSendTurn()
+    const { result } = renderHook(() => useCheckInDraftAutosave({ orderId: 'order-1', record: baseRecord, readOnly: false, sendTurn }))
+    await waitFor(() => expect(result.current.draft).not.toBeNull())
+    // A photo upload is running.
+    let uploaded = () => {}
+    void sendTurn.run(() => new Promise<void>((resolve) => {
+      uploaded = resolve
+    }))
+    act(() => result.current.patchDraft({ fuel_level: 40 }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+    if (outcome === 'fails') mutateAsync.mockRejectedValueOnce(http(500))
+    act(() => result.current.patchDraft({ fuel_level: 60 }))
+    if (outcome === 'is overtaken') await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+    await act(async () => uploaded())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+
+    const sent = mutateAsync.mock.calls.map(([call]) => call.body.fuel_level)
+    expect(sent).toEqual(expected)
+  })
+
   it('refuses a stored draft that is older than the record on the page', async () => {
     const { result, rerender } = await openDraft()
     rerender({ record: { ...baseRecord, revision: 2, items_left: 'Kindersitz' } })
     let restored = true
     act(() => {
-      restored = result.current.restoreLocalDraft({ ...result.current.draft!, items_left: '' }, 1)
+      restored = result.current.restoreLocalDraft({ draft: { ...result.current.draft!, items_left: '' } }, 1)
     })
 
     expect(restored).toBe(false)
@@ -612,7 +710,7 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     try {
       const { result } = await openDraft()
       mutateAsync.mockRejectedValue(http(400))
-      await act(async () => void result.current.restoreLocalDraft({ ...result.current.draft!, items_left: 'zu lang' }, 1))
+      await act(async () => void result.current.restoreLocalDraft({ draft: { ...result.current.draft!, items_left: 'zu lang' } }, 1))
       await act(() => vi.advanceTimersByTimeAsync(35_000))
       expect(mutateAsync).toHaveBeenCalledTimes(1)
       expect(toast.error).toHaveBeenCalledTimes(1)

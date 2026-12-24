@@ -39,6 +39,28 @@ export class ShortageOpenTransferDto {
   quantity!: string;
 }
 
+export class ShortageVendorCostDto {
+  @ApiProperty({ format: 'uuid' })
+  vendorId!: string;
+
+  @ApiProperty({ type: String, example: '11.90' })
+  unitCost!: string;
+}
+
+export class ShortageVendorUseDto {
+  @ApiProperty({ format: 'uuid' })
+  vendorId!: string;
+
+  @ApiProperty({ example: 'Teile Nord' })
+  vendorName!: string;
+
+  @ApiProperty({ type: [Number], description: 'Brands the vendor carries.' })
+  brandIds!: number[];
+
+  @ApiProperty({ type: Date })
+  lastOrderedAt!: Date;
+}
+
 export class PartsShortageResponseDto {
   @ApiProperty({ format: 'uuid' })
   workshopOrderId!: string;
@@ -137,6 +159,26 @@ export class PartsShortageResponseDto {
     description: 'Name of the article brand, for messages.',
   })
   catalogItemBrandName!: string | null;
+
+  @ApiProperty({
+    type: [ShortageVendorCostDto],
+    description:
+      'Last purchase price of the article per vendor (vendor articles).',
+  })
+  vendorCosts!: ShortageVendorCostDto[];
+
+  @ApiProperty({
+    type: [ShortageVendorUseDto],
+    description:
+      'Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first.',
+  })
+  vendorHistory!: ShortageVendorUseDto[];
+
+  @ApiProperty({
+    description:
+      'False when the article has a brand that no active vendor carries.',
+  })
+  brandHasVendor!: boolean;
 
   @ApiProperty({
     type: String,

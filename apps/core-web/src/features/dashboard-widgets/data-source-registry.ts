@@ -199,7 +199,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'customers',
     pathPrefix: '/customers',
-    serverFilterFields: ['type', 'restricted', 'privacy_stale'],
+    serverFilterFields: ['type', 'restricted', 'privacy_stale', 'advertising_blocked'],
     clientFilterFields: ['last_name', 'email', 'address_city'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
@@ -208,7 +208,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       if (queryParams.search) params.set('search', queryParams.search)
       if (queryParams.sortField) params.set('sortField', queryParams.sortField)
       if (queryParams.sortDirection) params.set('sortDirection', queryParams.sortDirection)
-      for (const field of ['type', 'restricted', 'privacy_stale']) {
+      for (const field of ['type', 'restricted', 'privacy_stale', 'advertising_blocked']) {
         const value = queryParams.filters.find((filter) => filter.field === field)?.value
         if (value) params.set(field, value)
       }

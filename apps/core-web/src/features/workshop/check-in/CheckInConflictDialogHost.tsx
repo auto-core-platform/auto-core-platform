@@ -6,6 +6,7 @@ import { fetchWorkshopCheckInRecord, workshopCheckInKeys, type WorkshopCheckIn }
 import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, type CheckInDraftSnapshot } from './check-in-draft'
 import { describeWorkshopCheckInError } from './check-in-errors'
+import type { LocalCheckInDraft } from './check-in-draft-sync'
 import type { useCheckInConflict } from './useCheckInConflict'
 import type { useCheckInOffline } from './useCheckInOffline'
 
@@ -15,9 +16,9 @@ export const CONFLICT_LOAD_LIMIT_MS = 10_000
 type Props = {
   conflict: ReturnType<typeof useCheckInConflict>['conflict']
   orderId: string
-  localDraftRef: MutableRefObject<CheckInDraftSnapshot | null>
+  localDraftRef: MutableRefObject<LocalCheckInDraft | null>
   replaceDraft: (draft: CheckInDraftSnapshot, revision: number) => void
-  restoreLocalDraft: (draft: CheckInDraftSnapshot, baseRevision: number) => unknown
+  reapplyLocalDraft: (local: LocalCheckInDraft, baseRevision: number) => void
   /** No answer from the server: shows the newest record the page has, else keeps the draft. Returns its revision. */
   settleWithoutServer: () => number
   offline: Pick<ReturnType<typeof useCheckInOffline>, 'discardLocalDraft'>
@@ -50,7 +51,7 @@ export function CheckInConflictDialogHost({
   orderId,
   localDraftRef,
   replaceDraft,
-  restoreLocalDraft,
+  reapplyLocalDraft,
   settleWithoutServer,
   offline,
   onClose,
@@ -75,12 +76,13 @@ export function CheckInConflictDialogHost({
     return record
   }
 
-  const takeServerVersion = async (id: number) => {
+  /** Queued photos stay and are uploaded, except to a completed check-in: the server takes none. */
+  const takeServerVersion = async (id: number, options?: { withPhotos: boolean }) => {
     try {
       const record = await loadServerVersion(id)
       if (!record) return
       localDraftRef.current = null
-      await offline.discardLocalDraft()
+      await offline.discardLocalDraft(options)
     } catch (error: unknown) {
       if (openIdRef.current === id) settleWithoutServer()
       toast.error(describeWorkshopCheckInError(error))
@@ -89,13 +91,13 @@ export function CheckInConflictDialogHost({
 
   /** The autosave sends the draft: it knows queued photos, lost answers and a further conflict. */
   const reapplyLocal = async (id: number) => {
-    const snapshot = localDraftRef.current
-    if (!snapshot) return
+    const local = localDraftRef.current
+    if (!local) return
     const base = await loadServerVersion(id).then(
       (record) => record?.revision,
       () => (openIdRef.current === id ? settleWithoutServer() : undefined),
     )
-    if (base !== undefined) restoreLocalDraft(snapshot, base)
+    if (base !== undefined) reapplyLocalDraft(local, base)
   }
 
   const answer = async (resolve: (id: number) => Promise<void>) => {
@@ -113,7 +115,7 @@ export function CheckInConflictDialogHost({
       resolving={conflictId !== null && resolvingId === conflictId}
       onKeepServer={() => void answer(takeServerVersion)}
       onReapplyLocal={() => void answer(reapplyLocal)}
-      onDiscardLocal={() => void answer(takeServerVersion)}
+      onDiscardLocal={() => void answer((id) => takeServerVersion(id, { withPhotos: true }))}
     />
   )
 }
