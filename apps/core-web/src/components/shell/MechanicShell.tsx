@@ -81,7 +81,7 @@ function MechanicShellFrame({ activeTenant, userEmail, onSignOut, children }: Me
       </main>
       <GlobalSearchHost open={searchOpen} onOpenChange={setSearchOpen} />
       <TyreLabelScanHost />
-      <MechanicPhoneNav onOpenSearch={() => setSearchOpen(true)} />
+      <MechanicPhoneNav onOpenSearch={() => setSearchOpen(true)} onSignOut={onSignOut} />
       <IosInstallHint />
       <Toaster />
     </div>

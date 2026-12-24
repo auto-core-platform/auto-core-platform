@@ -1,7 +1,12 @@
 import { useRef, useState, type FormEvent, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useResolveWorkshopExtraWork, type ResolveWorkshopExtraWorkBody } from '@/api/workshop-extra-work'
+import {
+  useResolveWorkshopExtraWork,
+  useWorkshopExtraWorkIssued,
+  type ResolveWorkshopExtraWorkBody,
+  type WorkshopExtraWorkIssued,
+} from '@/api/workshop-extra-work'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -13,8 +18,10 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TimeField } from '@/components/ui/time-field'
 import type { ExtraWorkRequest } from '@/features/workshop/extra-work'
+import { issuedBlockerKey, limitBody, type IssuedChoice } from '@/features/workshop/extra-work-issued'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
+import { ExtraWorkIssuedParts } from './ExtraWorkIssuedParts'
 
 const CHANNELS = ['PHONE', 'IN_PERSON', 'EMAIL'] as const
 type Channel = (typeof CHANNELS)[number]
@@ -50,8 +57,8 @@ function consentComplete(consent: Consent): boolean {
   return consent.name.trim().length >= 2 && consent.date !== '' && consent.time !== '' && grossAmountOf(consent.amount) !== null
 }
 
-function resolutionBody(mode: Mode, consent: Consent): ResolveWorkshopExtraWorkBody {
-  if (mode === 'LIMIT_TO_APPROVED') return { mode }
+function resolutionBody(mode: Mode, consent: Consent, issued: WorkshopExtraWorkIssued | undefined, choice: IssuedChoice): ResolveWorkshopExtraWorkBody {
+  if (mode === 'LIMIT_TO_APPROVED') return limitBody(issued, choice)
   return {
     mode,
     agreed_by_name: consent.name.trim(),
@@ -141,6 +148,22 @@ function Amounts({ conflict }: { conflict: ExtraWorkRequest['conflict'] }) {
   )
 }
 
+/** The issued parts of the order and the advisor's answer for them; `blocker` is why limiting cannot go ahead yet. */
+function useIssuedParts(orderId: string) {
+  const { t } = useTranslation('workshop')
+  const query = useWorkshopExtraWorkIssued(orderId)
+  const [choice, setChoice] = useState<IssuedChoice>({ bearer: 'INTERNAL', reason: '' })
+  const key = issuedBlockerKey(query.data, query.isLoading, choice)
+  return {
+    issued: query.data,
+    failed: query.isError,
+    retry: () => void query.refetch(),
+    choice,
+    change: (patch: Partial<IssuedChoice>) => setChoice((current) => ({ ...current, ...patch })),
+    blocker: key ? t(`extraWork.issued.${key}`) : null,
+  }
+}
+
 /** AUT-3871: declined or unconfirmed extra work is never invoiced without one of these two answers. */
 export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: ExtraWorkRequest & { onClose: () => void }) {
   const { t, i18n } = useTranslation('workshop')
@@ -153,13 +176,15 @@ export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: 
   const [timeInvalid, setTimeInvalid] = useState(false)
   const preselected = useRef<HTMLInputElement>(null)
   const complete = consentComplete(consent) && !dateInvalid && !timeInvalid
-  const missing = mode === 'CUSTOMER_AGREED' && !complete ? t('extraWork.fieldsMissing') : null
+  const parts = useIssuedParts(orderId)
+  const consentMissing = complete ? null : t('extraWork.fieldsMissing')
+  const missing = mode === 'CUSTOMER_AGREED' ? consentMissing : parts.blocker
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (missing || resolve.isPending) return
     try {
-      await resolve.mutateAsync({ orderId, body: resolutionBody(mode, consent) })
+      await resolve.mutateAsync({ orderId, body: resolutionBody(mode, consent, parts.issued, parts.choice) })
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('extraWork.failed')))
       return
@@ -191,6 +216,9 @@ export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: 
             <ModeOption mode="LIMIT_TO_APPROVED" selected={mode} onSelect={setMode} inputRef={preselected} />
             <ModeOption mode="CUSTOMER_AGREED" selected={mode} onSelect={setMode} />
           </fieldset>
+          {mode === 'LIMIT_TO_APPROVED' ? (
+            <ExtraWorkIssuedParts orderId={orderId} issued={parts.issued} failed={parts.failed} onRetry={parts.retry} choice={parts.choice} onChange={parts.change} onLeave={onClose} />
+          ) : null}
           {mode === 'CUSTOMER_AGREED' ? (
             <ConsentFields
               consent={consent}

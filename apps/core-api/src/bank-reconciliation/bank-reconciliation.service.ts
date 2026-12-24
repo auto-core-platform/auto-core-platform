@@ -39,12 +39,14 @@ import {
   userDisplayName,
 } from './bank-user-display-name.js';
 import {
-  bankTransactionSearchWhere,
-  bookingDateWhere,
-  hasAmountTerm,
+  bankListWhere,
+  bankStatusWhere,
+  loadSearchRemainders,
+} from './bank-list-where.js';
+import { BankMatchOverviewService } from './bank-match-overview.service.js';
+import {
   SETTLED_BANK_PAYMENTS,
   unallocatedRemainder,
-  type BankRemainder,
 } from './bank-transaction-search.js';
 import type {
   BankStatementImportResponseDto,
@@ -78,6 +80,7 @@ function listFilterHashInput(
     followUp: query.followUp === true,
     includePartial,
     direction: query.direction ?? null,
+    match: query.match ?? null,
     legal_entity_id: query.legal_entity_id ?? null,
     receiving_iban: query.receiving_iban ?? null,
     q: query.q?.trim() || null,
@@ -477,6 +480,7 @@ export class BankReconciliationService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly payables: BankPayableService,
+    private readonly matchOverview: BankMatchOverviewService,
   ) {}
 
   private parseStatementFile(buffer: Buffer) {
@@ -661,10 +665,20 @@ export class BankReconciliationService {
     const statusWhere =
       query.followUp === true
         ? { ...BANK_FOLLOW_UP_WHERE }
-        : this.statusWhere(query, includePartial);
-    const remainders = await this.searchRemainders(tenantId, query.q);
+        : bankStatusWhere(query, includePartial);
+    // AUT-2924: the match quality is computed, so the filter narrows the open list to the ids of that quality.
+    const matchWhere =
+      query.match && query.status === BankTransactionStatus.UNMATCHED
+        ? { id: { in: await this.matchOverview.idsOf(query) } }
+        : {};
+    const remainders = await loadSearchRemainders(
+      this.prisma,
+      tenantId,
+      query.q,
+    );
     const baseWhere = {
-      ...this.listWhere(tenantId, query, statusWhere, remainders),
+      ...bankListWhere(tenantId, query, statusWhere, remainders),
+      ...matchWhere,
       ...directionWhere(query.direction),
     };
 
@@ -701,10 +715,14 @@ export class BankReconciliationService {
   ): Promise<BankTransactionSummaryDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const remainders = await this.searchRemainders(tenantId, query.q);
+    const remainders = await loadSearchRemainders(
+      this.prisma,
+      tenantId,
+      query.q,
+    );
     const listWhere = (statusWhere: Record<string, unknown>) =>
-      this.listWhere(tenantId, query, statusWhere, remainders);
-    const openStatus = this.statusWhere(
+      bankListWhere(tenantId, query, statusWhere, remainders);
+    const openStatus = bankStatusWhere(
       { status: BankTransactionStatus.UNMATCHED },
       true,
     );
@@ -777,50 +795,6 @@ export class BankReconciliationService {
     };
   }
 
-  private listWhere(
-    tenantId: string,
-    query: BankTransactionFilterQueryDto,
-    statusWhere: Record<string, unknown>,
-    remainders: BankRemainder[],
-  ): Record<string, unknown> {
-    return {
-      tenant_id: tenantId,
-      AND: [
-        statusWhere,
-        bookingDateWhere(query.dateFrom, query.dateTo),
-        ...bankTransactionSearchWhere(query.q, tenantId, remainders),
-      ],
-      ...(query.legal_entity_id
-        ? { legal_entity_id: query.legal_entity_id }
-        : {}),
-      ...(query.receiving_iban ? { receiving_iban: query.receiving_iban } : {}),
-      ...(query.transaction_id ? { id: query.transaction_id } : {}),
-    };
-  }
-
-  /** Open remainders are computed, so an amount search needs them up front. */
-  private async searchRemainders(
-    tenantId: string,
-    q: string | undefined,
-  ): Promise<BankRemainder[]> {
-    if (!hasAmountTerm(q)) return [];
-    const rows = await this.prisma.bankTransaction.findMany({
-      where: { tenant_id: tenantId, has_open_remainder: true },
-      select: {
-        id: true,
-        amount: true,
-        payments: {
-          where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
-          select: { amount: true },
-        },
-      },
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      remainder: unallocatedRemainder(row),
-    }));
-  }
-
   private async findPage(
     tenantId: string,
     where: Record<string, unknown>,
@@ -847,19 +821,6 @@ export class BankReconciliationService {
       .map((row) => row.id);
     const info = await loadBankIgnoreInfo(this.prisma, tenantId, ignoredIds);
     return rows.map((row) => ({ ...row, ignore: info.get(row.id) }));
-  }
-
-  private statusWhere(
-    query: Pick<ListBankTransactionsQueryDto, 'status'>,
-    includePartial: boolean,
-  ): Record<string, unknown> {
-    if (!includePartial) return query.status ? { status: query.status } : {};
-    return {
-      OR: [
-        { status: BankTransactionStatus.UNMATCHED },
-        { status: BankTransactionStatus.MATCHED, has_open_remainder: true },
-      ],
-    };
   }
 
   private async buildIbanEntityMap(

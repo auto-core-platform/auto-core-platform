@@ -202,6 +202,8 @@ async function installAccountingExportMocks(
           ...generatedRun,
           profileSnapshot: {},
           documentManifest: [],
+          documents: [],
+          grossTotal: null,
           siteIds: [],
           leftOutDocuments: preview.leftOut.documents,
         }),
@@ -279,7 +281,7 @@ test.describe('Accounting export settings', () => {
           route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
         );
       }
-      await installAccountingExportMocks(page, {
+      const { generatedRun: run } = await installAccountingExportMocks(page, {
         profileCode: 'ACP-RZL-AT-EUR-1',
         onGenerate: (body) => generated.push(body),
         preview: {
@@ -358,7 +360,7 @@ test.describe('Accounting export settings', () => {
       }
 
       // The run detail names count, amount and numbers of the left-out documents (also on phones).
-      await page.getByText('Werkstatt GmbH').last().click();
+      await page.getByText(run.filename).last().click();
       const sheet = page.getByRole('dialog');
       await expect(sheet.getByText(/2 Belege nicht in der Datei \(€\s16\.675,20\)/)).toBeVisible();
       await expect(sheet.getByText('RE-2026-0075')).toBeVisible();

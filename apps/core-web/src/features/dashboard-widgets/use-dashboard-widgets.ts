@@ -38,6 +38,11 @@ type DashboardWidgetsContextValue = {
   swapWidgets: (idA: string, idB: string) => void
   restoreWidget: (widget: DashboardWidget, index: number) => void
   /**
+   * Replaces the whole list in one step (reset to the role templates, and its undo). `keepPosition` sends the stored
+   * creation times; otherwise the given order decides. Resolves false, with the old list back, when saving failed.
+   */
+  replaceWidgets: (next: DashboardWidget[], keepPosition: boolean, errorMessage: string) => Promise<boolean>
+  /**
    * Server mode only: true once the role templates were offered to this user in this tenant (on any device);
    * undefined while loading and without a tenant (then the browser marker decides).
    */
@@ -151,6 +156,17 @@ function postWidget(widget: DashboardWidget, keepPosition = false): Promise<Dash
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ id: widget.id, ...widgetFields(widget), ...(keepPosition ? { createdAt: widget.createdAt } : {}) }),
+  })
+}
+
+/** The server replaces the caller's list in one transaction, in the given order. */
+function postReplace(widgets: DashboardWidget[], keepPosition: boolean): Promise<void> {
+  return fetchJsonWithAuth<void>('/api/dashboard-widgets/replace', 'Failed to replace dashboard widgets', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({
+      widgets: widgets.map((widget) => ({ id: widget.id, ...widgetFields(widget), ...(keepPosition ? { createdAt: widget.createdAt } : {}) })),
+    }),
   })
 }
 
@@ -285,6 +301,25 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     [patchList, rollbackWidget, settle, tenantId],
   )
 
+  const replaceWidgets = React.useCallback(
+    async (next: DashboardWidget[], keepPosition: boolean, errorMessage: string) => {
+      const previous = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []
+      patchList(() => next)
+      if (!tenantId) return true
+      try {
+        await postReplace(next, keepPosition)
+        return true
+      } catch (error) {
+        patchList(() => previous)
+        toast.error(getErrorMessage(error, errorMessage))
+        return false
+      } finally {
+        void queryClient.invalidateQueries({ queryKey })
+      }
+    },
+    [patchList, queryClient, queryKey, tenantId],
+  )
+
   /** Edits in place on the server: the widget keeps its id, link and slot. */
   const updateWidget = React.useCallback(
     (id: string, changes: DashboardWidgetChanges) => {
@@ -360,7 +395,7 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
   const reload = React.useCallback(() => void query.refetch(), [query])
 
   return React.useMemo(
-    () => ({ widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
-    [widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
+    () => ({ widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
+    [widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
   )
 }
