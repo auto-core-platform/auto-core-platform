@@ -7,7 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import { MonthAttendanceSection } from './MonthAttendanceSection'
 import { changeUiLanguage } from '@/lib/i18n'
 
-const api = vi.hoisted(() => ({ events: vi.fn(), totals: vi.fn(), calendar: vi.fn(), downloadCsv: vi.fn() }))
+const api = vi.hoisted(() => ({ events: vi.fn(), totals: vi.fn(), calendar: vi.fn(), downloadCsv: vi.fn(), hints: vi.fn(() => [] as object[] | undefined) }))
 vi.mock('@/api/hr', () => ({
   useHrAttendance: () => ({ data: api.events(), isLoading: false, error: null }),
   useHrAttendanceDayTotals: () => ({ data: api.totals(), isLoading: false, error: null }),
@@ -18,7 +18,7 @@ vi.mock('@/lib/csv', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/csv')>()),
   downloadCsv: api.downloadCsv,
 }))
-vi.mock('@/api/hr-attendance-rules', () => ({ useAttendanceHints: () => ({ data: undefined, error: null }) }))
+vi.mock('@/api/hr-attendance-rules', () => ({ useAttendanceHints: () => ({ data: api.hints(), error: null }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 
 const total = (day: string, workMinutes: number, incomplete = false, doctorMinutes = 0, shifts: object[] = []) => ({
@@ -200,6 +200,30 @@ describe('MonthAttendanceSection payroll data (AUT-3015)', () => {
 
     await waitFor(() => expect(api.downloadCsv).toHaveBeenCalledTimes(1))
     expect(api.downloadCsv.mock.calls[0][1]).toBe('anwesenheit_summen_2026-08.csv')
+  })
+
+  it('WHEN the hints are still loading THEN ?action= waits and then exports with the configured break limit (AUT-3010)', async () => {
+    api.downloadCsv.mockClear()
+    api.hints.mockReturnValue(undefined)
+    api.totals.mockReturnValue([total('2026-08-04', 600)])
+    const url = '/hr/clock?view=month&month=2026-08&action=hrAttendance.exportMonthDaysCsv'
+    const section = () => (
+      <MemoryRouter initialEntries={[url]}>
+        <MonthAttendanceSection today='2026-09-15' timezone='Europe/Vienna' employeeNames={new Map([['anna', 'Anna Leiter']])} onOpenDay={vi.fn()} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(section())
+
+    expect(exportButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: deHr.clock.month.exportTotals })).toBeDisabled()
+    expect(api.downloadCsv).not.toHaveBeenCalled()
+
+    api.hints.mockReturnValue([{ employeeId: 'anna', weeks: [], hints: [{ kind: 'BREAK', day: '2026-08-04', actualMinutes: 30, limitMinutes: 45, weeks: null }] }])
+    rerender(section())
+
+    await waitFor(() => expect(api.downloadCsv).toHaveBeenCalledTimes(1))
+    expect(api.downloadCsv.mock.calls[0][0]).toContain('Pause zu kurz: 0:30 von 0:45 h')
+    api.hints.mockReturnValue([])
   })
 
   it('keeps the focus on the name when its days are opened and closed', () => {

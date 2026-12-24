@@ -222,7 +222,8 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>
           <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
-          <MonthExportButtons rows={rows} month={month} today={today} unavailable={isLoading || Boolean(error)} />
+          {/* The files carry the tenant's break limit (AUT-3010), so they wait for the hints. */}
+          <MonthExportButtons rows={rows} month={month} today={today} unavailable={isLoading || Boolean(error) || !hints} />
         </div>
       </div>
 
