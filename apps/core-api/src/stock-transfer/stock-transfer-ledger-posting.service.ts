@@ -7,7 +7,10 @@ import {
   TransactionType,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { InventoryItemMutationsService } from '../inventory/inventory-item-mutations.service.js';
+import {
+  CountUnitCost,
+  InventoryCountCostService,
+} from '../inventory-count/inventory-count-cost.service.js';
 import {
   LedgerService,
   RecordTransactionParams,
@@ -31,7 +34,8 @@ function shipCostKey(line: SettledTransferLine): string {
 export class StockTransferLedgerPostingService {
   constructor(
     @Inject(LedgerService) private readonly ledgerService: LedgerService,
-    private readonly itemMutations: InventoryItemMutationsService,
+    @Inject(InventoryCountCostService)
+    private readonly costs: InventoryCountCostService,
   ) {}
 
   async writeShipLedgerPairs(
@@ -194,12 +198,10 @@ export class StockTransferLedgerPostingService {
     tenantId: string,
     {
       transfer,
-      legalEntityId,
       note,
       losses,
     }: {
       transfer: { id: string; from_site_id: string };
-      legalEntityId: string;
       note: string;
       losses: Array<{ line: SettledTransferLine; quantity: number }>;
     },
@@ -215,15 +217,21 @@ export class StockTransferLedgerPostingService {
       transfer,
       losses.map((loss) => loss.line),
     );
+    // Same order as a manual correction (average, last purchase price), for all parts at once.
+    const unitCosts = await this.costs.resolve(
+      tx,
+      tenantId,
+      transfer.from_site_id,
+      losses.map((loss) => loss.line.catalog_item_id),
+    );
     const transactions: RecordTransactionParams[] = [];
     for (const { line, quantity } of losses) {
-      const value = await this.resolveLossValue(
-        tx,
-        tenantId,
-        legalEntityId,
-        line,
-        shipCosts.get(shipCostKey(line)) ?? null,
-      );
+      const value =
+        this.automaticLossValue(unitCosts.get(line.catalog_item_id)) ??
+        this.shippedLossValue(shipCosts.get(shipCostKey(line)) ?? null);
+      if (!value) {
+        throw await this.lossValueMissing(tx, tenantId, line);
+      }
       transactions.push({
         itemId: line.catalog_item_id,
         locationId: transitLocation.id,
@@ -242,43 +250,37 @@ export class StockTransferLedgerPostingService {
     });
   }
 
-  /** Same order as a manual correction (average, last purchase price), then the cost it was shipped at. */
-  private async resolveLossValue(
+  private automaticLossValue(cost: CountUnitCost | undefined) {
+    return cost
+      ? { costBasis: cost.unitCost, valueSource: cost.valueSource }
+      : null;
+  }
+
+  /** Without average and purchase price the loss is valued at the cost it was shipped at. */
+  private shippedLossValue(shipCost: string | null) {
+    return shipCost === null
+      ? null
+      : {
+          costBasis: Number(shipCost),
+          valueSource: StockAdjustmentValueSource.MANUAL,
+          overrideReason: 'Stock transfer shipping cost',
+        };
+  }
+
+  private async lossValueMissing(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    legalEntityId: string,
     line: SettledTransferLine,
-    shipCost: string | null,
   ) {
-    const automatic = await this.itemMutations.resolveAutomaticAdjustmentCost(
-      tx,
-      tenantId,
-      legalEntityId,
-      line.catalog_item_id,
-    );
-    if (automatic.unitCost !== null) {
-      return {
-        costBasis: automatic.unitCost,
-        valueSource: automatic.valueSource,
-      };
-    }
     const item = await tx.catalogItem.findFirst({
       where: { tenant_id: tenantId, id: line.catalog_item_id },
-      select: { sku: true, cost_price: true },
+      select: { sku: true },
     });
-    const fallback = shipCost ?? item?.cost_price?.toString() ?? null;
-    if (fallback === null) {
-      throw transferError(
-        'STOCK_TRANSFER_LOSS_VALUE_MISSING',
-        'The lost part has no purchase price; set one on the part first.',
-        { lineId: line.id, sku: item?.sku ?? '' },
-      );
-    }
-    return {
-      costBasis: Number(fallback),
-      valueSource: StockAdjustmentValueSource.MANUAL,
-      overrideReason: 'Stock transfer shipping cost',
-    };
+    return transferError(
+      'STOCK_TRANSFER_LOSS_VALUE_MISSING',
+      'The lost part has no purchase price; set one on the part first.',
+      { lineId: line.id, sku: item?.sku ?? '' },
+    );
   }
 
   /** Unit cost each source bin was shipped at, keyed by `shipCostKey`. */

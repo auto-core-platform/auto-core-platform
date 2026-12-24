@@ -264,7 +264,6 @@ describe('StockTransferService', () => {
       ledgerService as never,
       realtimeService as never,
       notificationOutbox as never,
-      {} as never,
     );
   });
 

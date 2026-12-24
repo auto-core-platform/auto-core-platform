@@ -1192,6 +1192,7 @@ test.describe('Stock Transfer not-arrived clarification (AUT-3542)', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 
   test('WHEN the source site starts writing off missing goods THEN the dialog asks for a reason first', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
     const base = binTransfer('SHIPPED', { approved: '2.000', shipped: '2.000', received: '0.000' })
     await routeTransferDetail(
       page,
@@ -1213,6 +1214,7 @@ test.describe('Stock Transfer not-arrived clarification (AUT-3542)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(errors).toEqual([])
   })
 })
 

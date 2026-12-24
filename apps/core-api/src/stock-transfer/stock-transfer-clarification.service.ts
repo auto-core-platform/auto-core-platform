@@ -111,16 +111,11 @@ export class StockTransferClarificationService {
         lost_qty: { increment: quantity },
       }),
       post: async (tx, access, transfer, resolutions) => {
-        const site = await tx.site.findFirstOrThrow({
-          where: { id: transfer.from_site_id, tenant_id: access.tenantId },
-          select: { legal_entity_id: true },
-        });
         await this.ledgerPostingService.writeLossAdjustments(
           tx,
           access.tenantId,
           {
             transfer,
-            legalEntityId: site.legal_entity_id,
             note: dto.note.trim(),
             losses: resolutions,
           },
