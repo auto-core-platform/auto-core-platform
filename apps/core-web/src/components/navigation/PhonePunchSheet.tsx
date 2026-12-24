@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -12,6 +13,12 @@ import { getPunchErrorMessage } from '@/components/hr/punch-error'
 import { shiftStart } from '@/components/hr/punch-today'
 import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatTimeInZone } from '@/lib/format'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
+
+// The sheet is part of the app shell: the request list and its dialog load when it opens, not at startup.
+const PunchSheetAttendanceRequests = lazyWithRetry(() =>
+  import('@/components/hr/MyAttendanceRequests').then((m) => ({ default: m.PunchSheetAttendanceRequests })),
+)
 
 type PhonePunchSheetProps = {
   open: boolean
@@ -52,7 +59,7 @@ export function PhonePunchSheet({ open, onOpenChange, onSignOut }: PhonePunchShe
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" aria-describedby={undefined}>
+      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto" aria-describedby={undefined}>
         {/* Centered on a phone: as much room on the left as the close button takes on the right. */}
         <SheetHeader className="max-sm:pl-10">
           <SheetTitle className="break-words">
@@ -98,6 +105,9 @@ export function PhonePunchSheet({ open, onOpenChange, onSignOut }: PhonePunchShe
             </p>
           )}
         </div>
+        <Suspense fallback={null}>
+          <PunchSheetAttendanceRequests />
+        </Suspense>
       </SheetContent>
     </Sheet>
   )

@@ -178,6 +178,22 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_REQUEST_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_PENDING": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_SEQUENCE_INVALID": {
       "public": true,
       "params": [
@@ -1520,6 +1536,14 @@
       "params": [
         "lockDay"
       ]
+    },
+    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": {
+      "public": true,
+      "params": []
     },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,

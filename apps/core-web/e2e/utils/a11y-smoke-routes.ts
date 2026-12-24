@@ -726,7 +726,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     mock: async (page) => {
       await mockShellApis(page);
       await mockApi(page, '/api/mechanic/queue', { data: [] });
-      await mockApi(page, '/api/hr/me/attendance', []);
+      await mockApi(page, '/api/hr/me/attendance/events', []);
       await mockApi(page, '/api/hr/me/attendance/day-totals', []);
       await mockApi(page, '/api/hr/me', {
         employee: { id: 'emp-a11y-1', name: 'Lukas Hofer', role: 'MECHANIC', annualLeaveMinutes: 12000 },

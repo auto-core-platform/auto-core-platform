@@ -43,7 +43,7 @@ test('AUT-3019: WHEN ACCOUNTING clicks Personal in the menu THEN the time clock 
     route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
   )
   // AUT-3021: the time clock also loads the own past days.
-  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) => route.fulfill(json([])))
   const forbidden: string[] = []
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {

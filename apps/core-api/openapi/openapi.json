@@ -8803,6 +8803,86 @@
         ]
       }
     },
+    "/api/finance/period-unlock": {
+      "get": {
+        "operationId": "FiscalPeriodUnlockController_preview",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "new_lock_date",
+            "required": false,
+            "in": "query",
+            "description": "Planned new lock date; omitted: the lock is removed.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalPeriodUnlockPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FiscalPeriodUnlock"
+        ]
+      },
+      "post": {
+        "operationId": "FiscalPeriodUnlockController_unlock",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockFiscalPeriodDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalPeriodUnlockResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FiscalPeriodUnlock"
+        ]
+      }
+    },
     "/api/finance/dunning/settings": {
       "get": {
         "operationId": "DunningSettingsController_getSettings",
@@ -26092,6 +26172,194 @@
       }
     },
     "/api/hr/me/attendance": {
+      "get": {
+        "operationId": "HrController_myAttendanceEntries",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEventResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get my own attendance entries of one day",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/attendance-requests": {
+      "get": {
+        "operationId": "HrController_myAttendanceRequests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HrAttendanceRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get my latest correction requests and their state",
+        "tags": [
+          "HR"
+        ]
+      },
+      "post": {
+        "operationId": "HrController_createAttendanceRequest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHrAttendanceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HrAttendanceRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Ask for a correction of a wrong or forgotten punch",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance-requests": {
+      "get": {
+        "operationId": "HrController_pendingAttendanceRequests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HrAttendanceRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open correction requests (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance-requests/{id}/approve": {
+      "post": {
+        "operationId": "HrController_approveAttendanceRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HrAttendanceRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book an open correction request (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance-requests/{id}/reject": {
+      "post": {
+        "operationId": "HrController_rejectAttendanceRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectHrAttendanceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HrAttendanceRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open correction request with a reason (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/attendance/events": {
       "get": {
         "operationId": "HrController_myAttendance",
         "parameters": [
@@ -50247,6 +50515,85 @@
           }
         }
       },
+      "ReopenedAccountingExportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "dateFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "dateTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "dateFrom",
+          "dateTo",
+          "createdAt"
+        ]
+      },
+      "FiscalPeriodUnlockPreviewDto": {
+        "type": "object",
+        "properties": {
+          "currentLockDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "exports": {
+            "description": "Accounting exports that cover days of the reopened period.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReopenedAccountingExportDto"
+            }
+          }
+        },
+        "required": [
+          "currentLockDate",
+          "exports"
+        ]
+      },
+      "UnlockFiscalPeriodDto": {
+        "type": "object",
+        "properties": {
+          "new_lock_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "New, earlier lock date; null removes the lock."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "new_lock_date",
+          "reason"
+        ]
+      },
+      "FiscalPeriodUnlockResultDto": {
+        "type": "object",
+        "properties": {
+          "lockDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lockDate"
+        ]
+      },
       "DunningLevelResponseDto": {
         "type": "object",
         "properties": {
@@ -53211,6 +53558,12 @@
               "$ref": "#/components/schemas/BankImportWarningDto"
             }
           },
+          "balanceDifference": {
+            "type": "string",
+            "nullable": true,
+            "example": "3900.00",
+            "description": "Closing balance minus opening balance plus entries; null without both balances."
+          },
           "skippedPendingCount": {
             "type": "number",
             "description": "Pending entries (PDNG), not imported."
@@ -53236,6 +53589,7 @@
           "skippedZeroCount",
           "rejectedFutureCount",
           "warnings",
+          "balanceDifference",
           "skippedPendingCount",
           "deduplicated"
         ]
@@ -53672,6 +54026,27 @@
             "nullable": true,
             "example": "2026-12-05"
           },
+          "opening_balance": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000.00"
+          },
+          "closing_balance": {
+            "type": "string",
+            "nullable": true,
+            "example": "5000.00"
+          },
+          "balance_difference": {
+            "type": "string",
+            "nullable": true,
+            "example": "3900.00",
+            "description": "Closing balance minus opening balance plus entries."
+          },
+          "balance_break": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opening balance minus the previous closing balance when they differ: a statement is missing."
+          },
           "createdAt": {
             "type": "string"
           }
@@ -53692,6 +54067,10 @@
           "total_entries",
           "booking_from",
           "booking_to",
+          "opening_balance",
+          "closing_balance",
+          "balance_difference",
+          "balance_break",
           "createdAt"
         ]
       },
@@ -53730,6 +54109,42 @@
           "to"
         ]
       },
+      "BankImportBalanceIssueDto": {
+        "type": "object",
+        "properties": {
+          "import_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DIFFERENCE",
+              "MISSING_STATEMENT"
+            ],
+            "description": "Balances and entries of one statement differ, or it does not continue the previous one."
+          },
+          "booking_from": {
+            "type": "string",
+            "nullable": true
+          },
+          "booking_to": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "example": "3900.00"
+          }
+        },
+        "required": [
+          "import_id",
+          "kind",
+          "booking_from",
+          "booking_to",
+          "amount"
+        ]
+      },
       "BankImportAccountDto": {
         "type": "object",
         "properties": {
@@ -53754,6 +54169,12 @@
             "items": {
               "$ref": "#/components/schemas/BookingPeriodDto"
             }
+          },
+          "balance_issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportBalanceIssueDto"
+            }
           }
         },
         "required": [
@@ -53761,7 +54182,8 @@
           "receiving_iban",
           "last_import",
           "booked_until",
-          "gaps"
+          "gaps",
+          "balance_issues"
         ]
       },
       "BankImportAccountsResponseDto": {
@@ -75081,6 +75503,134 @@
         "required": [
           "state",
           "event"
+        ]
+      },
+      "AttendanceRequestStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "APPROVED",
+          "REJECTED"
+        ]
+      },
+      "HrAttendanceRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "previousOccurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Time of the wrong entry"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRequestStatus"
+              }
+            ]
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "eventId",
+          "type",
+          "previousOccurredAt",
+          "occurredAt",
+          "endsAt",
+          "reason",
+          "status",
+          "decisionNote",
+          "createdAt"
+        ]
+      },
+      "CreateHrAttendanceRequestDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The wrong entry; leave empty when a punch is missing"
+          },
+          "type": {
+            "description": "The missing punch (ignored when eventId is set)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Return time of a missing break or doctor visit"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurredAt",
+          "reason"
+        ]
+      },
+      "RejectHrAttendanceRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "AttendanceShiftSliceDto": {

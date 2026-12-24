@@ -2914,6 +2914,22 @@ export interface paths {
         patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
+    "/api/finance/period-unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FiscalPeriodUnlockController_preview"];
+        put?: never;
+        post: operations["FiscalPeriodUnlockController_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dunning/settings": {
         parameters: {
             query?: never;
@@ -7916,6 +7932,92 @@ export interface paths {
         trace?: never;
     };
     "/api/hr/me/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my own attendance entries of one day */
+        get: operations["HrController_myAttendanceEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/attendance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my latest correction requests and their state */
+        get: operations["HrController_myAttendanceRequests"];
+        put?: never;
+        /** Ask for a correction of a wrong or forgotten punch */
+        post: operations["HrController_createAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open correction requests (OWNER/ADMIN only) */
+        get: operations["HrController_pendingAttendanceRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book an open correction request (OWNER/ADMIN only) */
+        post: operations["HrController_approveAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open correction request with a reason (OWNER/ADMIN only) */
+        post: operations["HrController_rejectAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/attendance/events": {
         parameters: {
             query?: never;
             header?: never;
@@ -15691,6 +15793,33 @@ export interface components {
              */
             is_default?: true;
         };
+        ReopenedAccountingExportDto: {
+            id: string;
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FiscalPeriodUnlockPreviewDto: {
+            /** Format: date */
+            currentLockDate: string | null;
+            /** @description Accounting exports that cover days of the reopened period. */
+            exports: components["schemas"]["ReopenedAccountingExportDto"][];
+        };
+        UnlockFiscalPeriodDto: {
+            /**
+             * Format: date
+             * @description New, earlier lock date; null removes the lock.
+             */
+            new_lock_date: string | null;
+            reason: string;
+        };
+        FiscalPeriodUnlockResultDto: {
+            /** Format: date */
+            lockDate: string | null;
+        };
         DunningLevelResponseDto: {
             level: number;
             days_after_due: number;
@@ -16557,6 +16686,11 @@ export interface components {
             /** @description Entries booked later than today + 1 day, skipped on import. */
             rejectedFutureCount: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
+            /**
+             * @description Closing balance minus opening balance plus entries; null without both balances.
+             * @example 3900.00
+             */
+            balanceDifference: string | null;
             /** @description Pending entries (PDNG), not imported. */
             skippedPendingCount: number;
             deduplicated: boolean;
@@ -16707,6 +16841,17 @@ export interface components {
             booking_from: string | null;
             /** @example 2026-12-05 */
             booking_to: string | null;
+            /** @example 1000.00 */
+            opening_balance: string | null;
+            /** @example 5000.00 */
+            closing_balance: string | null;
+            /**
+             * @description Closing balance minus opening balance plus entries.
+             * @example 3900.00
+             */
+            balance_difference: string | null;
+            /** @description Opening balance minus the previous closing balance when they differ: a statement is missing. */
+            balance_break: string | null;
             createdAt: string;
         };
         ListBankStatementImportsResponseDto: {
@@ -16719,6 +16864,19 @@ export interface components {
             /** @example 2026-12-05 */
             to: string;
         };
+        BankImportBalanceIssueDto: {
+            /** Format: uuid */
+            import_id: string;
+            /**
+             * @description Balances and entries of one statement differ, or it does not continue the previous one.
+             * @enum {string}
+             */
+            kind: "DIFFERENCE" | "MISSING_STATEMENT";
+            booking_from: string | null;
+            booking_to: string | null;
+            /** @example 3900.00 */
+            amount: string;
+        };
         BankImportAccountDto: {
             /** Format: uuid */
             legal_entity_id: string;
@@ -16730,6 +16888,7 @@ export interface components {
              */
             booked_until: string | null;
             gaps: components["schemas"]["BookingPeriodDto"][];
+            balance_issues: components["schemas"]["BankImportBalanceIssueDto"][];
         };
         BankImportAccountsResponseDto: {
             data: components["schemas"]["BankImportAccountDto"][];
@@ -23083,6 +23242,52 @@ export interface components {
             event: components["schemas"]["AttendanceEventResponseDto"];
             /** @description Tasks paused because this punch closed the open labor entries. */
             pausedTasks?: components["schemas"]["PausedTaskDto"][];
+        };
+        /** @enum {string} */
+        AttendanceRequestStatus: "PENDING" | "APPROVED" | "REJECTED";
+        HrAttendanceRequestResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName: string;
+            /** Format: uuid */
+            eventId: string | null;
+            type: components["schemas"]["AttendanceEventType"];
+            /**
+             * Format: date-time
+             * @description Time of the wrong entry
+             */
+            previousOccurredAt: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            endsAt: string | null;
+            reason: string;
+            status: components["schemas"]["AttendanceRequestStatus"];
+            decisionNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateHrAttendanceRequestDto: {
+            /**
+             * Format: uuid
+             * @description The wrong entry; leave empty when a punch is missing
+             */
+            eventId?: string;
+            /** @description The missing punch (ignored when eventId is set) */
+            type?: components["schemas"]["AttendanceEventType"];
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description Return time of a missing break or doctor visit
+             */
+            endsAt?: string;
+            reason: string;
+        };
+        RejectHrAttendanceRequestDto: {
+            reason: string;
         };
         AttendanceShiftSliceDto: {
             /**
@@ -33023,6 +33228,56 @@ export interface operations {
             };
         };
     };
+    FiscalPeriodUnlockController_preview: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+                /** @description Planned new lock date; omitted: the lock is removed. */
+                new_lock_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalPeriodUnlockPreviewDto"];
+                };
+            };
+        };
+    };
+    FiscalPeriodUnlockController_unlock: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockFiscalPeriodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalPeriodUnlockResultDto"];
+                };
+            };
+        };
+    };
     DunningSettingsController_getSettings: {
         parameters: {
             query?: never;
@@ -42752,6 +43007,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_myAttendanceEntries: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEventResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_myAttendanceRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_createAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_pendingAttendanceRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_approveAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_rejectAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectHrAttendanceRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
                 };
             };
         };

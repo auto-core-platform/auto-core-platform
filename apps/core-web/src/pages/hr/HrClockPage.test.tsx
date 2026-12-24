@@ -34,6 +34,14 @@ const apiMocks = vi.hoisted(() => ({
   downloadCsv: vi.fn(),
 }))
 
+vi.mock('@/api/hr-attendance-requests', () => ({
+  useMyAttendanceRequests: () => ({ data: [] }),
+  usePendingAttendanceRequests: () => ({ data: [] }),
+  useMyAttendanceEntries: () => ({ data: [] }),
+  useCreateAttendanceRequest: () => ({ mutate: vi.fn(), isPending: false }),
+  useDecideAttendanceRequest: () => ({ mutateAsync: vi.fn() }),
+}))
+
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 
 vi.mock('@/api/hr', () => ({
@@ -221,12 +229,13 @@ describe('HrClockPage', () => {
     expect(apiMocks.useHrMyAttendance).not.toHaveBeenCalled()
   })
 
-  it('renders the linked employee state, four punch buttons, and tenant-local timeline', () => {
+  it('renders the linked employee state, four punch buttons, the correction request, and tenant-local timeline', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: deHr.clock.pageTitle })).toBeInTheDocument()
     expect(screen.getByText('Eingestempelt')).toBeInTheDocument()
     expect(within(screen.getByTestId('hr-clock-header')).getAllByRole('button')).toHaveLength(4)
+    expect(screen.getByRole('button', { name: deHr.clock.request.open })).toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: punch.clockIn })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: punch.pause })).toBeInTheDocument()

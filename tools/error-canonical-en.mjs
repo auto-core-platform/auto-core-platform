@@ -325,6 +325,10 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_REQUEST_DECIDED: 'The request has already been decided.',
+  ATTENDANCE_REQUEST_INVALID: 'Check the details of the request.',
+  ATTENDANCE_REQUEST_NOT_FOUND: 'The request was not found.',
+  ATTENDANCE_REQUEST_PENDING: 'A request for this entry is already open.',
   ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
   ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
@@ -356,9 +360,13 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
-    'The fiscal lock date cannot be cleared or moved to an earlier date.',
+    'An earlier date is only possible via “Unlock period”.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
     'The fiscal lock date must be before today.',
+  FISCAL_PERIOD_UNLOCK_FORBIDDEN:
+    'Only the owner or an admin may unlock a period.',
+  FISCAL_PERIOD_UNLOCK_NOT_EARLIER:
+    'The new date must be earlier than the lock date.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:

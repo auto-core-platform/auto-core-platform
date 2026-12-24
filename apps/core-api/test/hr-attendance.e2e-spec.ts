@@ -1214,7 +1214,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     });
   });
 
-  describe('My Attendance (/api/hr/me/attendance, AUT-3021)', () => {
+  describe('My Attendance (/api/hr/me/attendance/events, AUT-3021)', () => {
     // Far enough back that no other test of this file writes into the range.
     const day = utcDateOnly(-200);
     const range = `from=${day}&to=${day}`;
@@ -1279,7 +1279,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     ])(
       '%s gets only their own past day and totals',
       async (_role, token, employeeId, minutes) => {
-        const events = await get(token(), `/api/hr/me/attendance?${range}`);
+        const events = await get(token(), `/api/hr/me/attendance/events?${range}`);
         expect(events.status).toBe(200);
         expect(
           events.body.map((e: { employeeId: string }) => e.employeeId),
@@ -1329,7 +1329,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         `/api/hr/me/attendance/day-totals?from=${empty}&to=${empty}`,
       ).expect(200);
       expect(res.body).toEqual([]);
-      await get(unlinkedTechToken, `/api/hr/me/attendance?${range}`).expect(403);
+      await get(unlinkedTechToken, `/api/hr/me/attendance/events?${range}`).expect(403);
     });
   });
 });

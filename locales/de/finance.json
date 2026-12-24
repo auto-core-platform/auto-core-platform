@@ -239,7 +239,7 @@
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
-    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Ein Sperrdatum lässt sich nicht zurücksetzen.",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Zurücksetzen können es nur Inhaber oder Admin.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
@@ -257,7 +257,7 @@
     "closeMonth": {
       "label": "Vormonat abschließen",
       "action": "{{month}} abschließen",
-      "confirm": "Sperrt alle Buchungen bis {{date}}. Das lässt sich nicht zurücksetzen.",
+      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
     }
@@ -1337,6 +1337,7 @@
     "uploadPendingSkipped_one": "{{count}} Vormerkung nicht übernommen",
     "uploadPendingSkipped_other": "{{count}} Vormerkungen nicht übernommen",
     "uploadAlreadyImported": "Dieser Kontoauszug wurde bereits hochgeladen. Keine neuen Umsätze.",
+    "uploadBalanceDifference": "Differenz im Auszug: {{amount}}.",
     "uploadNothingNew": "Keine neuen Umsätze (alle bereits vorhanden).",
     "showFirstOpen": "Ersten offenen Umsatz anzeigen",
     "openLegalEntitySettings": "Zu den Einstellungen",
@@ -1560,9 +1561,16 @@
       "gapSingle": "Lücke: {{date}}",
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
+      "openingBalance": "Anfangssaldo {{amount}}",
+      "closingBalance": "Endsaldo {{amount}}",
+      "difference": "Differenz im Auszug: {{amount}}",
+      "missing": "Auszug fehlt (Differenz {{amount}})",
+      "issueDifference": "Auszug ab {{date}}: Differenz {{amount}}",
+      "issueMissing": "Auszug fehlt vor {{date}}: {{amount}}",
       "unknownUser": "Unbekannt",
       "account": "Konto {{iban}}",
       "gapShort": "Lücke",
+      "balanceShort": "Saldo",
       "accountCount_one": "{{count}} Konto",
       "accountCount_other": "{{count}} Konten",
       "summaryUntil": "Stand {{date}}"

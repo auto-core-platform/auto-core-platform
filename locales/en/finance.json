@@ -239,7 +239,7 @@
     "lockNoDate": "No lock date set",
     "lockExportRule": "Export only for a locked period",
     "lockHintLabel": "Period lock info",
-    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. A lock date cannot be moved back.",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Only an owner or admin can move a lock date back.",
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
@@ -257,7 +257,7 @@
     "closeMonth": {
       "label": "Close previous month",
       "action": "Close {{month}}",
-      "confirm": "Locks all bookings up to {{date}}. This cannot be undone.",
+      "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
       "confirmButton": "Close month",
       "done": "{{month}} is closed"
     }
@@ -1337,6 +1337,7 @@
     "uploadPendingSkipped_one": "{{count}} pending entry not imported",
     "uploadPendingSkipped_other": "{{count}} pending entries not imported",
     "uploadAlreadyImported": "This statement was already uploaded. No new transactions.",
+    "uploadBalanceDifference": "Statement difference: {{amount}}.",
     "uploadNothingNew": "No new transactions (all already present).",
     "showFirstOpen": "Show first open transaction",
     "openLegalEntitySettings": "Open settings",
@@ -1560,9 +1561,16 @@
       "gapSingle": "Gap: {{date}}",
       "gapHint": "Booking days are missing between statements.",
       "loadMore": "Load more",
+      "openingBalance": "Opening balance {{amount}}",
+      "closingBalance": "Closing balance {{amount}}",
+      "difference": "Statement difference: {{amount}}",
+      "missing": "Statement missing (difference {{amount}})",
+      "issueDifference": "Statement from {{date}}: difference {{amount}}",
+      "issueMissing": "Statement missing before {{date}}: {{amount}}",
       "unknownUser": "Unknown",
       "account": "Account {{iban}}",
       "gapShort": "Gap",
+      "balanceShort": "Balance",
       "accountCount_one": "{{count}} account",
       "accountCount_other": "{{count}} accounts",
       "summaryUntil": "As of {{date}}"

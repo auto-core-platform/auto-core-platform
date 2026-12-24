@@ -369,7 +369,7 @@
     "month": {
       "title": "Monatsauswertung",
       "hintLabel": "Hinweis zur Monatsauswertung",
-      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. Der CSV-Export enthält jede Schicht je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
+      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Ein Klick auf den Namen zeigt alle Tage, ein Klick auf einen Tag öffnet ihn zur Korrektur. Der CSV-Export enthält jede Schicht je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
       "export": "CSV exportieren",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",
@@ -385,6 +385,10 @@
         "incomplete": "Unvollständig",
         "running": "läuft noch"
       },
+      "days": {
+        "label": "Tage von {{name}}",
+        "empty": "Keine Einträge in diesem Monat"
+      },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
     },
     "addShift": "Schicht nachtragen",
@@ -394,7 +398,39 @@
       "total": "Monatssumme",
       "empty": "Keine Zeiten in diesem Monat.",
       "hintLabel": "Hinweis zu meinen Zeiten",
-      "info": "Nur zum Ansehen. Fehlende oder falsche Stempelungen korrigiert das Büro."
+      "info": "Nur zum Ansehen. Korrekturen bei der Stempeluhr beantragen."
+    },
+    "request": {
+      "open": "Korrektur beantragen",
+      "entry": "Stempelung",
+      "missing": "Fehlt (nicht gestempelt)",
+      "time": "Richtige Uhrzeit",
+      "from": "Von",
+      "until": "Bis",
+      "submit": "Antrag senden",
+      "sent": "Antrag gesendet",
+      "failed": "Antrag nicht gesendet",
+      "mine": "Meine Anträge",
+      "status": {
+        "PENDING": "Offen",
+        "APPROVED": "Übernommen",
+        "REJECTED": "Abgelehnt"
+      },
+      "blocked": {
+        "time": "Uhrzeit fehlt",
+        "endTime": "Ende fehlt",
+        "endOrder": "Ende muss nach dem Beginn liegen",
+        "future": "Uhrzeit liegt in der Zukunft",
+        "reason": "Grund fehlt"
+      },
+      "reviewTitle": "Korrekturanträge ({{count}})",
+      "approve": "Übernehmen",
+      "reject": "Ablehnen",
+      "rejectTitle": "Antrag ablehnen?",
+      "rejectReason": "Grund",
+      "approved": "Korrektur übernommen",
+      "rejected": "Antrag abgelehnt",
+      "decideFailed": "Entscheidung nicht gespeichert"
     },
     "change": {
       "ownTitle": "Geänderte Zeiten",

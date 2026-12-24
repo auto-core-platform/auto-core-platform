@@ -40,6 +40,8 @@ import { shiftReviewNotes } from '@/components/hr/shift-review'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
 import { MyAttendanceSection } from '@/components/hr/MyAttendanceSection'
+import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
+import { PendingAttendanceRequests } from '@/components/hr/PendingAttendanceRequests'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
 import { getAttendanceCsvFileName } from './attendance-csv-file-name'
@@ -507,6 +509,7 @@ function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewPro
   const dayView = dayNotice ?? (hasDayView ? <ManagerAttendanceSection {...props} /> : null)
   return (
     <div className='space-y-4'>
+      <PendingAttendanceRequests timezone={props.timezone} />
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
         <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
@@ -818,6 +821,7 @@ function OwnAttendance(props: { events: readonly AttendanceEvent[]; changes?: re
   return (
     <>
       <TodayTimelineSection {...props} />
+      <MyAttendanceRequests timezone={props.timezone} />
       <MyAttendanceSection today={getTenantLocalToday(props.events, props.timezone)} timezone={props.timezone} />
     </>
   )

@@ -117,7 +117,7 @@ async function open(page: Page, mocks: Mocks) {
   })
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) => route.fulfill(json(mocks.events?.() ?? [])))
   // AUT-3021: without attendance rights the page also loads the own past days.
-  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) => route.fulfill(json([])))
   await new AutoCorePage(page, '').navigate(mocks.path ?? '/hr/clock')
 }

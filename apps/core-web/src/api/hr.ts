@@ -206,7 +206,7 @@ export function useHrMyAttendance(from: string, to: string) {
     queryKey: hrKeys.myAttendance(from, to),
     queryFn: async () => {
       const params = new URLSearchParams({ from, to })
-      return parseHrResponse<AttendanceEvent[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance`, params)))
+      return parseHrResponse<AttendanceEvent[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance/events`, params)))
     },
   })
 }

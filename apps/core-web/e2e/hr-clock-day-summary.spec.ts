@@ -237,7 +237,7 @@ test.describe('Zeiterfassung own days for SALES at 375px (AUT-3021)', () => {
     })
     // The day comes from the requested range, so the test holds on any date.
     const firstOfRange = (url: string) => new URL(url).searchParams.get('from') ?? ''
-    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => route.fulfill(json([])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) =>
       route.fulfill(json([{ employeeId: EMPLOYEE_ID, day: firstOfRange(route.request().url()), ...closedDay, incomplete: false, shifts: [{ startAt: `${firstOfRange(route.request().url())}T06:00:00.000Z`, endAt: `${firstOfRange(route.request().url())}T15:40:00.000Z`, workMinutes: 550, pauseMinutes: 30, doctorMinutes: 0, running: false }] }])),
     )
