@@ -113,7 +113,23 @@ export class VehiclePurchaseTaxService {
   ) {
     const purchase = await tx.vehiclePurchase.findFirst({
       where: { id, tenant_id: tenantId, site_id: { in: [...siteIds] } },
-      include: { customer: { select: { type: true } } },
+      include: {
+        customer: { select: { type: true } },
+        // The car's current stock cycle, at whichever site received it.
+        vehicle: {
+          select: {
+            purchases: {
+              where: {
+                tenant_id: tenantId,
+                status: VehiclePurchaseStatus.RECEIVED,
+              },
+              orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],
+              take: 1,
+              select: { id: true },
+            },
+          },
+        },
+      },
     });
     if (!purchase) {
       throw new NotFoundException(`Vehicle purchase ${id} not found`);
@@ -131,16 +147,25 @@ export class VehiclePurchaseTaxService {
     return purchase;
   }
 
-  /** The stock vehicle takes the answer; a standard-VAT vehicle stays one. */
+  /**
+   * The stock vehicle takes the answer of its current purchase only: an earlier one, answered after the car was
+   * bought back, leaves the new stock cycle as it is. A standard-VAT vehicle stays one.
+   */
   private async applyToVehicle(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    purchase: { status: VehiclePurchaseStatus; vehicle_id: string | null },
+    purchase: {
+      id: string;
+      status: VehiclePurchaseStatus;
+      vehicle_id: string | null;
+      vehicle: { purchases: { id: string }[] } | null;
+    },
     taxScheme: VehicleTaxScheme,
   ): Promise<void> {
     if (
       purchase.status !== VehiclePurchaseStatus.RECEIVED ||
-      !purchase.vehicle_id
+      !purchase.vehicle_id ||
+      purchase.vehicle?.purchases[0]?.id !== purchase.id
     ) {
       return;
     }

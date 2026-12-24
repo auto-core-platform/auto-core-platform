@@ -323,6 +323,32 @@ describe('Vehicle sale tax type from the purchase (e2e)', () => {
     }
   });
 
+  it('leaves a bought-back car margin stock when its earlier purchase is answered', async () => {
+    const first = await stock('BUYBACK', { tax_basis: 'DEALER_MARGIN' });
+    await finalize(await draftSale(first.vehicleId)).expect(201);
+    // The first purchase dates from before the question existed.
+    await suite.prisma.vehiclePurchase.updateMany({
+      where: { id: first.purchaseId, tenant_id: suite.tenantId },
+      data: { tax_basis: null },
+    });
+    const again = await draftPurchase('BUYBACK', {
+      ...privateSeller(),
+      customer_id: suite.buyerId,
+    });
+    await post(`/api/vehicle-purchases/${again}/receive`, {
+      confirm_stock_data_overwrite: true,
+    }).expect(201);
+
+    await post(`/api/vehicle-purchases/${first.purchaseId}/tax-basis`, {
+      tax_basis: 'VAT_SHOWN',
+    }).expect(201);
+
+    const vehicle = await suite.prisma.vehicle.findFirstOrThrow({
+      where: { id: first.vehicleId, tenant_id: suite.tenantId },
+    });
+    expect(vehicle.tax_scheme).toBe('MARGIN');
+  });
+
   it.each([
     ['margin', 'LSTMRG', 'DEALER_MARGIN', 'MARGIN', 200],
     ['standard', 'LSTSTD', 'VAT_SHOWN', 'STANDARD', 422],
