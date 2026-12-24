@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { OrderTimesEditor } from './OrderTimesEditor'
+import { OrderMoveAppointment } from './OrderMoveAppointment'
 import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -247,6 +248,7 @@ function PromisedTimeValue({
       onSave={schedule.save}
     />
     <OrderTimesEditor times={schedule.times} />
+    {schedule.moveTarget ? <OrderMoveAppointment target={schedule.moveTarget} /> : null}
     </div>
   )
 }

@@ -245,6 +245,7 @@ export async function mockFilterableBankList(
             last_import: lastImport,
             booked_until: '2026-11-30',
             gaps: [],
+            balance_issues: [],
           },
         ],
       }),

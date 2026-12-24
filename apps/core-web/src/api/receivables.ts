@@ -29,11 +29,14 @@ export const receivablesKeys = {
     [...receivablesKeys.all, 'summary', filter, digest ?? 'default'] as const,
   customerOpen: (customerId: string, digest: string | undefined) =>
     [...receivablesKeys.all, 'customer-open', customerId, digest ?? 'default'] as const,
+  oldestOpen: (limit: number, digest: string | undefined) => [...receivablesKeys.all, 'oldest-open', limit, digest ?? 'default'] as const,
+  /** Dunning notices due today: under the receivables root, so a recorded payment refreshes them. */
+  dunningDue: (digest: string | undefined) => [...receivablesKeys.all, 'dunning-due', digest ?? 'default'] as const,
 }
 
-function pageQuery(filter: ReceivablesFilter, sort: ReceivablesSort, cursor: string | undefined): string {
+function pageQuery(filter: ReceivablesFilter, sort: ReceivablesSort, cursor: string | undefined, limit = RECEIVABLES_PAGE_LIMIT): string {
   const search = receivablesFilterQuery(filter)
-  search.set('limit', String(RECEIVABLES_PAGE_LIMIT))
+  search.set('limit', String(limit))
   if (sort.field) search.set('sortField', sort.field)
   if (sort.direction) search.set('sortDirection', sort.direction)
   if (cursor) search.set('cursor', cursor)
@@ -86,6 +89,24 @@ export function useReceivableCustomers(filter: ReceivablesFilter, direction: Rec
   const list = useReceivablesList<ReceivableCustomerRow>('customers', filter, sort)
   const rows = useMemo(() => list.rows.map((row) => ({ ...row, id: row.customerId })), [list.rows])
   return { ...list, rows }
+}
+
+/**
+ * The open items due longest ago, for the dashboard. A normal query, not a cursor list: a booked payment or an issued
+ * invoice reloads it, like the sums beside it.
+ */
+export function useOldestOpenReceivables(limit: number) {
+  const gate = useScopedListGate(true)
+  const digest = gate.digest
+  return useQuery({
+    queryKey: receivablesKeys.oldestOpen(limit, digest),
+    enabled: gate.enabled,
+    queryFn: async ({ signal }) => {
+      const search = pageQuery({}, { field: 'dueDate', direction: 'asc' }, undefined, limit)
+      const page = await fetchCursorListPage<ReceivableRow>(`${RECEIVABLES_API}?${search}`, signal, { expectedScopeDigest: digest })
+      return page.data
+    },
+  })
 }
 
 /** Header figures. They come from the API, never from summing the loaded rows. */

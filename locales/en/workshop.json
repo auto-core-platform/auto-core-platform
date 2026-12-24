@@ -864,7 +864,8 @@
       "free_one": "{{hours}} h free · {{count}} order",
       "free_other": "{{hours}} h free · {{count}} orders",
       "unassign": "Remove assignment",
-      "informCustomer": "Inform customer"
+      "informCustomer": "Inform customer",
+      "move": "Move appointment"
     },
     "extend": {
       "trigger": "Change end of {{order}}",
@@ -1939,6 +1940,7 @@
     "colQty": "Qty",
     "colUnitPrice": "Unit price",
     "colDiscount": "Discount",
+    "rounding": "Rounding",
     "colNet": "Net",
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
@@ -2370,7 +2372,7 @@
     },
     "cost": {
       "title": "Cost",
-      "dailyRate": "Daily rate",
+      "dailyRate": "Daily rate incl. VAT",
       "noRate": "No daily rate",
       "days": "Days (actual / planned)",
       "daysValue": "{{actual}} / {{planned}}",
@@ -2378,9 +2380,9 @@
       "lateValue": "{{count}} day(s)",
       "fuel": "Fuel (out → in)",
       "fuelValue": "{{out}} % → {{in}} %",
-      "proposal": "Proposal",
+      "proposal": "Proposal incl. VAT",
       "bearer": "Cost bearer",
-      "amount": "Amount (€)",
+      "amount": "Amount (€) incl. VAT",
       "reason": "Reason",
       "noOrder": "No order linked: cost is not booked.",
       "orderInvoiced": "Order already invoiced: cost is not booked.",
@@ -2838,6 +2840,7 @@
       "net": "Net",
       "vat": "VAT",
       "vatRate": "VAT {{rate}} %",
+      "rounding": "Rounding",
       "gross": "Total"
     }
   },
@@ -3073,7 +3076,7 @@
     "address": "Address",
     "phone": "Phone",
     "termsSection": "Terms",
-    "dailyRate": "Daily rate",
+    "dailyRate": "Daily rate incl. VAT",
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
     "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
@@ -3228,6 +3231,22 @@
       "selectPhoto": "Select photo {{id}}",
       "pending": "Processing…",
       "unassigned": "Not linked to damage yet"
+    },
+    "protocol": {
+      "title": "Check-in record",
+      "print": "Print record",
+      "email": "Send by e-mail",
+      "printPalette": "Print check-in record",
+      "emailPalette": "E-mail check-in record",
+      "confirmTitle": "Send record?",
+      "confirmBody": "To {{email}}",
+      "confirm": "Send",
+      "cancel": "Cancel",
+      "sent": "Record sent to {{email}}",
+      "failed": "The record could not be loaded.",
+      "noCustomer": "The order has no customer.",
+      "noEmail": "The customer has no e-mail address.",
+      "unconfirmed": "Customer e-mail is not confirmed yet."
     },
     "complete": {
       "offline": "Offline: cannot complete check-in",
@@ -3819,8 +3838,15 @@
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",
       "invoicesOpen": "Open invoices",
+      "purchaseBillsDue": "Due this week",
+      "bankOpenLines": "Open bank lines",
+      "dunningDue": "Reminders due",
       "purchaseBillsOpen": "Open vendor bills",
-      "gewaehrleistungDue": "Warranty ending soon"
+      "gewaehrleistungDue": "Warranty ending soon",
+      "partsShortages": "Missing parts",
+      "purchaseOrdersOverdue": "Overdue purchase orders",
+      "pickingToday": "To pick today",
+      "stockTransfersOpen": "Open transfers"
     }
   },
   "estimateQuote": {
@@ -3883,6 +3909,13 @@
       "removeDescriptionWithLocation": "Return {{qty}} pcs to {{location}} and remove line?",
       "removeOnOrder": "{{qty}} pcs are still on order and will be detached from the purchase order.",
       "removeDescriptionGeneric": "Return staged parts ({{qty}} pcs) to stock and remove line?",
+      "demandLabel": "Part still needed?",
+      "stillNeeded": "Yes, still needed",
+      "notNeeded": "No, not needed",
+      "lineKeeps": "Line stays at {{qty}}, part open again.",
+      "lineNewQuantity": "New line quantity: {{qty}}",
+      "lineRemoved": "Line will be removed.",
+      "demandRequired": "Choose whether it is still needed.",
       "quantityLabel": "Return quantity",
       "locationLabel": "Storage bin",
       "locationPlaceholder": "Select storage bin …",
@@ -4072,6 +4105,32 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "moveAppointment": {
+    "title": "Move appointment",
+    "date": "Date",
+    "durationMixed": "{{hours}} h {{minutes}} min",
+    "currentMechanic": "Current mechanic",
+    "save": "Move",
+    "saveAnyway": "Move anyway",
+    "retry": "Check again",
+    "warning": {
+      "outsideHours": "Outside opening hours ({{hours}})",
+      "mechanicAway": "Mechanic is absent",
+      "mechanicBusy": "Mechanic is booked on {{orderNumber}}"
+    },
+    "reason": {
+      "input": "Enter date and time",
+      "unchanged": "Nothing changed yet",
+      "past": "Start is in the past",
+      "loadFailed": "Could not check the target day",
+      "checking": "Checking target day …",
+      "closed": "Workshop closed on this day",
+      "bayOccupied": "Bay taken by {{orderNumber}}",
+      "selectBay": "Select a bay",
+      "bayHeld": "Bay held by an online request"
+    },
+    "inactiveBay": "{{name}} (deactivated)"
   },
   "costBearers": {
     "customerPays": "Customer pays",

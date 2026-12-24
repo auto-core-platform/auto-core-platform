@@ -27,8 +27,9 @@ const ENUM_CASES = [
   { sourceKey: 'customers', field: 'type', raw: 'PRIVATE', label: 'Privat' },
   { sourceKey: 'credit-notes', field: 'status', raw: 'FINALIZED', label: 'Abgeschlossen' },
   { sourceKey: 'estimates', field: 'status', raw: 'DECLINED', label: 'Abgelehnt' },
-  { sourceKey: 'stock-transfers', field: 'status', raw: 'SHIPPED', label: 'Versendet' },
   { sourceKey: 'gewaehrleistung-due', field: 'gewaehrleistung_ends_on', raw: '2026-12-19T00:00:00.000Z', label: '19.12.2026' },
+  { sourceKey: 'workshop-pick-list', field: 'status', raw: 'INTAKE', label: 'Annahme' },
+  { sourceKey: 'stock-transfers', field: 'status', raw: 'SHIPPED', label: 'Versendet' },
 ] as const
 
 /** API rows nest some fields (`pickerl_due.due_month`); build the row the way the API sends it. */
