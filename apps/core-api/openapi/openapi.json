@@ -9322,6 +9322,28 @@
         ]
       }
     },
+    "/api/finance/dashboard-revenue": {
+      "get": {
+        "operationId": "DashboardRevenueController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRevenueResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Net revenue month to date and same period of the previous month",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/accounting-exports/preview": {
       "post": {
         "operationId": "AccountingExportController_preview",
@@ -50194,6 +50216,60 @@
           "totalCustomerCredit",
           "creditInvoiceCount",
           "buckets"
+        ]
+      },
+      "DashboardRevenuePeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "labor": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "string"
+          },
+          "vehicles": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "total",
+          "labor",
+          "parts",
+          "vehicles",
+          "other"
+        ]
+      },
+      "DashboardRevenueResponseDto": {
+        "type": "object",
+        "properties": {
+          "siteCount": {
+            "type": "number"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DashboardRevenuePeriodDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/DashboardRevenuePeriodDto"
+          }
+        },
+        "required": [
+          "siteCount",
+          "current",
+          "previous"
         ]
       },
       "PreviewAccountingExportDto": {
