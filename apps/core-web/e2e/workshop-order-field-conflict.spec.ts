@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -94,7 +95,8 @@ for (const { language, locale, width, height } of [
     await page.keyboard.press('Escape')
     await expect(dialog).toBeVisible()
     for (const name of [locale.orderDetail.conflict.keepTheirs, locale.orderDetail.conflict.saveMine, locale.orderDetail.conflict.saveBoth]) {
-      expect((await dialog.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      const button = dialog.getByRole('button', { name })
+      await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
     await expectNoPageScroll(page)
     await testInfo.attach(`workshop-order-conflict-reported-issue-${language}-${width}`, {
@@ -180,6 +182,8 @@ test('WHEN a colleague changed the pickup time THEN the own input stays next to 
 
 test('WHEN the page is left before the refusal arrives THEN a toast leads back to the own text', async ({ page }, testInfo) => {
   const { stored } = await openOrder(page)
+  // The order list the test leaves to.
+  await mockCursorList(page, { path: '/api/workshop/orders', rows: [] })
   let release!: () => void
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route(AutoCorePage.apiRouteMatcher(PATCH_URL), async (route) => {
