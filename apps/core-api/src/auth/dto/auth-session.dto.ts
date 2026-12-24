@@ -107,6 +107,9 @@ export class AuthSessionResponseDto {
   @ApiProperty()
   bankReconciliationEnabled!: boolean;
 
+  @ApiPropertyOptional()
+  dunningEnabled?: boolean;
+
   @ApiProperty()
   tyreQrScanEnabled!: boolean;
 

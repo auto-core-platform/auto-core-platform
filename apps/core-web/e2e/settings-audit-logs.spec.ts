@@ -363,6 +363,42 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
+    test('AUT-2921: an unlock entry names person, time, both dates, reason and legal entity', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const unlockRow: Row = {
+        ...rows[0]!,
+        id: 'audit-period-unlock',
+        entityType: 'FinanceSettings',
+        entityId: 'finance-settings-1',
+        action: 'UPDATE',
+        actorName: 'Anna Huber',
+        actorType: 'USER',
+        occurredAt: '2026-12-06T09:36:58.000Z',
+        diff: {
+          lock_date: { before: '2026-11-30T00:00:00.000Z', after: '2026-10-31T00:00:00.000Z' },
+          unlock_reason: { before: null, after: 'Datum vertippt' },
+          legal_entity_name: { before: null, after: 'Werkstatt GmbH' },
+        },
+        changedFields: ['legal_entity_name', 'lock_date', 'unlock_reason'],
+      }
+      await installApi(page, [])
+      await page.route(/\/api\/audit-logs(\?.*)?$/, (route) =>
+        route.fulfill(json({ data: [unlockRow], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } })),
+      )
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await page.getByRole('button', { name: /UPDATE Finanzeinstellungen finance-settings-1/ }).first().click()
+      const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
+      for (const text of ['Anna Huber', '06.12.2026, 10:36', 'Datum vertippt', 'Werkstatt GmbH']) {
+        await expect(sheet.getByText(text, { exact: true }).first()).toBeVisible()
+      }
+      // The table reads as calendar days; the raw data section below keeps the stored timestamps.
+      await expect(sheet.getByRole('row', { name: /^Sperrdatum\s+30\.11\.2026\s+31\.10\.2026$/ })).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-logs-period-unlock-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
     test('AUT-2195: a changed customer phone reads in business language, without raw names', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const phoneRow: Row = {

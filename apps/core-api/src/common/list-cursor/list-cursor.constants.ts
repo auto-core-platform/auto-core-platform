@@ -24,6 +24,7 @@ export const LIST_CURSOR_ENDPOINT = {
   bankStatementImports: 'bank-statement-imports',
   receivables: 'receivables',
   receivableCustomers: 'receivable-customers',
+  paymentJournal: 'payment-journal',
 } as const;
 
 export type ListCursorEndpointId =

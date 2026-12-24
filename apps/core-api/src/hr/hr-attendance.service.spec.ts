@@ -1772,6 +1772,35 @@ describe('HrAttendanceService', () => {
       createdAt: new Date(),
     };
 
+    it('WHEN clocking in THEN only vacation is looked up as a block', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.findMany.mockResolvedValue([]);
+      prisma.attendanceEvent.create.mockResolvedValue({
+        ...created,
+        employee_id: 'emp-1',
+      });
+
+      await service.punchMe(AttendanceEventType.CLOCK_IN);
+
+      expect(prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type).toBe(
+        'VACATION',
+      );
+    });
+
+    it('WHEN the day summary looks up absences THEN every type counts', async () => {
+      prisma.leaveRequest.findMany.mockResolvedValue([]);
+      prisma.attendanceEvent.findMany.mockResolvedValue([]);
+
+      await service.getAttendanceSummary({
+        employeeId: 'emp-1',
+        day: '2026-12-05',
+      });
+
+      expect(
+        prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type,
+      ).toBeUndefined();
+    });
+
     it('self CLOCK_IN on a BOOKED vacation day answers 409 ATTENDANCE_ON_LEAVE_DAY and stores nothing', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue(null);
       prisma.leaveRequest.findMany.mockResolvedValue(leave());

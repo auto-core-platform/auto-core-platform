@@ -19,6 +19,7 @@ vi.mock('@/api/tyre-measurements', () => ({
   useCreateTyreMeasurement: () => ({ mutateAsync: mocks.save }),
 }))
 vi.mock('@/api/workshop-check-in', () => ({
+  workshopCheckInKeys: { record: (orderId: string) => ['workshop-check-in', orderId], inspection: (orderId: string) => ['inspection', orderId], media: (orderId: string) => ['media', orderId] },
   useWorkshopCheckIn: () => ({ data: { id: 'check-in-1', status: 'DRAFT', revision: 1, signed_by_name: 'pilot customer' }, refetch: mocks.refetch }),
   useWorkshopCheckInMedia: () => ({ data: [], refetch: mocks.refetch }),
   useWorkshopCheckInInspection: () => ({ data: undefined }),

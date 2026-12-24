@@ -239,7 +239,7 @@
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
-    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Ein Sperrdatum lässt sich nicht zurücksetzen.",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Zurücksetzen können es nur Inhaber oder Admin.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
@@ -257,7 +257,7 @@
     "closeMonth": {
       "label": "Vormonat abschließen",
       "action": "{{month}} abschließen",
-      "confirm": "Sperrt alle Buchungen bis {{date}}. Das lässt sich nicht zurücksetzen.",
+      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
     }
@@ -312,7 +312,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Bestand mit Differenzbesteuerung oder Einstandswert fehlt.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Händlerbestand oder Einstandswert fehlt.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
         }
       },
@@ -1318,6 +1318,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "fällig {{date}}",
+      "overdueSince": "überfällig seit {{date}}",
+      "openInNewTab": "{{number}} in neuem Tab öffnen"
+    },
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
     "uploadFormatHint": "Kontoauszug als XML-Datei – im Online-Banking unter „Kontoauszug exportieren“",
@@ -1823,6 +1828,58 @@
       "overdue": "Überfällig",
       "due": "Fällig {{date}}",
       "skonto": "Skonto bis {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Zahlungsjournal",
+    "saveViewTitle": "Zahlungsjournal",
+    "export": "CSV exportieren",
+    "exportFailed": "CSV-Export fehlgeschlagen",
+    "summaryFailed": "Summen konnten nicht geladen werden",
+    "empty": "Heute keine Zahlungen",
+    "emptyFiltered": "Keine Zahlungen für diesen Filter",
+    "pageHintLabel": "So zählt das Journal",
+    "pageHint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
+    "recordedAt": "Erfasst {{at}}",
+    "valueDate": "Wertstellung {{date}}",
+    "filters": {
+      "region": "Filter",
+      "from": "Von",
+      "to": "Bis",
+      "dateBasis": "Datumsart",
+      "recorded": "Erfassungsdatum",
+      "value": "Wertstellung",
+      "method": "Zahlungsart",
+      "allMethods": "Alle Zahlungsarten",
+      "site": "Standort",
+      "allSites": "Alle Standorte",
+      "reset": "Zurücksetzen"
+    },
+    "methods": {
+      "CASH": "Bar",
+      "CARD": "Karte",
+      "BANK_TRANSFER": "Überweisung",
+      "CREDIT_REFUND": "Auszahlung Guthaben",
+      "CREDIT_OFFSET": "Verrechnung Guthaben"
+    },
+    "totals": {
+      "region": "Summen",
+      "total": "Summe",
+      "offset": "Verrechnet: {{amount}} (nicht in der Summe)"
+    },
+    "columns": {
+      "date": "Datum",
+      "invoice": "Rechnung",
+      "customer": "Kunde",
+      "method": "Art",
+      "amount": "Betrag",
+      "reference": "Beleg / Referenz",
+      "user": "Benutzer"
+    },
+    "flags": {
+      "reversal": "Storno",
+      "reversed": "Storniert",
+      "notMoney": "Kein Geldeingang"
     }
   },
   "receivables": {

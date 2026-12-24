@@ -101,6 +101,7 @@
     "bankReconciliation": "Bankabgleich",
     "revenue": "Umsatz",
     "receivables": "Offene Posten",
+    "paymentJournal": "Zahlungsjournal",
     "payables": "Verbindlichkeiten",
     "purchaseBills": "Eingangsrechnungen",
     "finance": "Finanzeinstellungen",

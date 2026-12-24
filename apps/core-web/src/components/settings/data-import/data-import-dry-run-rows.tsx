@@ -89,6 +89,18 @@ function DryRunCreatedState(props: { row: ImportJobRow; show: boolean }) {
   )
 }
 
+/** Labor rows show the time in hours, so that a wrong unit is noticed. */
+function DryRunLaborHours(props: { row: ImportJobRow }) {
+  const { t } = useTranslation('settings')
+  const hours = (props.row.normalized as { standard_hours?: unknown } | null)?.standard_hours
+  if (typeof hours !== 'number') return null
+  return (
+    <div data-testid={`dry-run-hours-${props.row.row_no}`} className="whitespace-nowrap font-sans">
+      {t('dataImport.dryRun.laborHours', { hours: formatNumber(hours) })}
+    </div>
+  )
+}
+
 function DryRunPlannedCode(props: { rowNo: number; code: string | null }) {
   if (!props.code) return null
   return (
@@ -177,6 +189,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
             ? String(row.external_id)
             : '—'}
         <DryRunPlannedCode rowNo={row.row_no} code={computedCode} />
+        <DryRunLaborHours row={row} />
       </TableCell>
       <TableCell className="text-xs max-w-md whitespace-pre-wrap">
         {issueText(row, issues)}

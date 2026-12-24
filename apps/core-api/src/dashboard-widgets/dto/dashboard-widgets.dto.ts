@@ -1,3 +1,4 @@
+import { EmployeeRole } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -207,6 +208,13 @@ export class DashboardWidgetsListResponseDto {
       'True once the role templates were offered to this user in this tenant (on any device).',
   })
   defaultsOffered!: boolean;
+
+  @ApiPropertyOptional({
+    enum: EmployeeRole,
+    description:
+      'Function of the active employee record linked to this user in this tenant; picks the role templates.',
+  })
+  employeeRole?: EmployeeRole;
 }
 
 export class ImportDashboardWidgetsResponseDto {

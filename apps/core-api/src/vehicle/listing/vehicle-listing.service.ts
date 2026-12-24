@@ -1,3 +1,4 @@
+import { DEALER_INVENTORY_ROLES } from '../../site/site.constants.js';
 import {
   BadRequestException,
   ConflictException,
@@ -6,12 +7,13 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
-  VehicleInventoryRole,
   VehicleListingExportState,
   VehicleListingPlatform,
   VehicleListingVatDisplay,
   VehicleTaxScheme,
 } from '@prisma/client';
+import { vehicleTaxScheme } from '../../vehicle-stock/vehicle-tax.js';
+import { assertListingVatDisplay } from './vehicle-listing-vat-display.js';
 
 import Decimal = Prisma.Decimal;
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -80,7 +82,11 @@ export class VehicleListingService {
   ): Promise<VehicleListingDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    await this.assertUsedStockVehicleAtActiveSite(tenantId, vehicleId, siteId);
+    const vehicle = await this.assertUsedStockVehicleAtActiveSite(
+      tenantId,
+      vehicleId,
+      siteId,
+    );
     const stockPurchaseId = await resolveCurrentReceivedStockPurchaseId(
       this.prisma,
       tenantId,
@@ -122,6 +128,10 @@ export class VehicleListingService {
     }
 
     const listingRef = generateVehicleListingRef();
+    // The advert starts with the tax type the car will be invoiced with (AUT-3579).
+    const vat_display = VehicleListingService.mapVehicleTaxSchemeToVatDisplay(
+      vehicleTaxScheme(vehicle),
+    );
 
     const created = await this.prisma.$transaction(async (tx) => {
       const contentSha256 = await computeListingContentSha256FromDb(tx, {
@@ -130,7 +140,7 @@ export class VehicleListingService {
         vehicleId,
         stockPurchaseId,
         listingRef,
-        listing: null,
+        listing: { vat_display },
         photoMediaIds: [],
         channels: VEHICLE_LISTING_PLATFORM_DEFAULTS.map((row) => ({
           platform: row.platform,
@@ -148,6 +158,7 @@ export class VehicleListingService {
           stock_purchase_id: stockPurchaseId,
           listing_ref: listingRef,
           content_sha256: contentSha256,
+          vat_display,
           channels: {
             create: VEHICLE_LISTING_PLATFORM_DEFAULTS.map((defaults) => ({
               platform: defaults.platform,
@@ -170,7 +181,12 @@ export class VehicleListingService {
   ): Promise<VehicleListingDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    await this.assertUsedStockVehicleAtActiveSite(tenantId, vehicleId, siteId);
+    const vehicle = await this.assertUsedStockVehicleAtActiveSite(
+      tenantId,
+      vehicleId,
+      siteId,
+    );
+    assertListingVatDisplay(vehicle, dto.vat_display);
     const stockPurchaseId = await resolveCurrentReceivedStockPurchaseId(
       this.prisma,
       tenantId,
@@ -593,7 +609,7 @@ export class VehicleListingService {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        inventory_role: VehicleInventoryRole.USED,
+        inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
         location: { site_id: siteId },
       },
       select: {

@@ -139,7 +139,7 @@
       "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
-      "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date.",
+      "lockDateCannotRewind": "An earlier date is only possible via “Unlock period”.",
       "lockDateNotPast": "The lock date must be before today.",
       "previousMonthEnd": "End of last month"
     },
@@ -167,8 +167,8 @@
     },
     "lockDialog": {
       "title": "Confirm Fiscal Lock",
-      "description": "Setting the lock date or moving it to a later date will permanently prevent modifications to all transactions on or before that date. This may affect finalized reports. Are you sure?",
-      "lockedUntil": "All postings up to and including {{date}} will be locked permanently.",
+      "description": "Transactions on or before this date can then no longer be changed. This may affect finalized reports. Only the owner or an admin can unlock the period again. Are you sure?",
+      "lockedUntil": "All postings up to and including {{date}} will be locked.",
       "confirm": "Confirm Lock"
     },
     "splitInvoicing": {
@@ -229,6 +229,29 @@
       "skipped": "{{skipped}} numbers will be skipped.",
       "change": "Next number: {{from}} → {{to}}",
       "confirm": "Skip"
+    },
+    "unlock": {
+      "action": "Unlock period",
+      "title": "Unlock period",
+      "lockedUntil": "Locked until {{date}}",
+      "newDate": "New lock date *",
+      "removeLock": "Remove the lock entirely",
+      "reason": "Reason *",
+      "reopened": "Open again: {{months}}",
+      "reopenedAll": "Open again: everything up to {{month}}",
+      "exported": "Already exported:",
+      "exportedHint": "The export may be outdated afterwards.",
+      "nothingLocked": "No period is locked.",
+      "loading": "Checking exports …",
+      "checkFailed": "The export check failed.",
+      "needCheck": "Export not checked.",
+      "loadFailed": "Could not load the lock.",
+      "retry": "Reload",
+      "confirm": "Unlock",
+      "success": "Period unlocked.",
+      "failed": "Unlock failed",
+      "needReason": "Enter a reason.",
+      "needDate": "Pick a new date before the lock date."
     }
   },
   "revenueGroups": {
@@ -2533,7 +2556,7 @@
       "templateAllowedValues": "Allowed values:",
       "allowedValues": {
         "LEGACY_OPEN_ITEM": "Amounts: 1.234,56, 1234,56 or 1234.56 (not 1.234). Type: INVOICE, CREDIT_MEMO, PAYMENT, REFUND, REMINDER_FEE or German words. Currency: EUR. Hold: true/false, blank = no.",
-        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT.",
+        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT. Salutation: MR, MS, NEUTRAL, COMPANY. Block level: NONE, INVOICING, ALL.",
         "VEHICLE": "Mileage: e.g. 45.000. First registration: DD.MM.YYYY or MM/YYYY.",
         "SUPPLIER_PRICE_LIST": "Amounts: 12,50 or 1.234,56. Unit: pcs, l, m, kg, set.",
         "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",
@@ -2721,6 +2744,7 @@
         "title": "Import data purged",
         "description": "The rows for this import have been purged. Please upload the file again."
       },
+      "laborHours": "{{hours}} h",
       "priceLosses": {
         "accept_one": "Confirm loss row ({{count}})",
         "accept_other": "Confirm loss rows ({{count}})",

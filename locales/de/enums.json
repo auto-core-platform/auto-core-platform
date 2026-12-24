@@ -267,7 +267,15 @@
       "address_street": "Straße",
       "address_zip": "PLZ",
       "address_city": "Ort",
-      "address_country": "Land"
+      "address_country": "Land",
+      "salutation": "Anrede",
+      "title": "Titel",
+      "title_suffix": "Titel nachgestellt",
+      "letter_salutation": "Briefanrede",
+      "block_level": "Sperrstufe",
+      "block_reason": "Sperrgrund",
+      "payment_terms_days": "Zahlungsziel (Tage)",
+      "payment_terms_text": "Zahlungsbedingung"
     },
     "vehicle": {
       "external_id": "Fahrzeug-Nr",
@@ -296,7 +304,7 @@
       "external_id": "Arbeitswert-Nr",
       "code": "AW-Code",
       "description": "Beschreibung",
-      "standard_aw": "AW",
+      "standard_aw": "Vorgabezeit (Std.)",
       "hourly_rate": "Stundensatz",
       "internal_cost": "Interner Kostensatz",
       "category_name": "Kategorie",
@@ -770,6 +778,9 @@
       "type": "Kundentyp"
     },
     "workshoporder": {
+      "part_quantity": "Teilemenge",
+      "part_returned": "Zurück ins Lager",
+      "part_still_needed": "Teil noch benötigt",
       "order_number": "Auftragsnummer",
       "purpose": "Auftragsart",
       "bill_to_customer_id": "Rechnungsempfänger",
@@ -843,6 +854,10 @@
       "package_version_id": "Paketversion",
       "package_group_id": "Paketgruppe",
       "customer_share_pct": "Kundenanteil (%)"
+    },
+    "financesettings": {
+      "unlock_reason": "Begründung der Entsperrung",
+      "legal_entity_name": "Rechtsträger"
     }
   },
   "bankStatementField": {

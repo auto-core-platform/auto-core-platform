@@ -24,6 +24,7 @@ export interface TaskLineItemInput {
   description: string
   qty: number
   unitPrice: number
+  grossUnitPrice?: number | null
   laborOperationId?: string | null
   standardAw?: number | null
   actualHours?: number | null
@@ -47,6 +48,7 @@ export function buildUiLineItems(
     description: item.description,
     qty: item.qty,
     unitPrice: item.unitPrice,
+    grossUnitPrice: item.grossUnitPrice,
     laborOperationId: item.laborOperationId,
     standardAw: item.standardAw ?? null,
     actualHours: item.actualHours ?? null,
