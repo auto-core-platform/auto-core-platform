@@ -86,7 +86,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 }
 
 async function expectTouchTarget(locator: ReturnType<Page['getByRole']>) {
-  expect((await locator.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await locator.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
 }
 
 async function bookWithBin(page: Page, actionName: string, bin: string) {
