@@ -1413,7 +1413,11 @@ describe('Legacy open item import (e2e)', () => {
         const sales = await tokenForRole('SALES');
         expect(
           (await get(flagPath(customerIds.C001), sales).expect(200)).body,
-        ).toEqual({ customer_id: customerIds.C001, has_overdue: flag });
+        ).toEqual({
+          customer_id: customerIds.C001,
+          has_overdue: flag,
+          as_of: flag ? day(-1) : null,
+        });
         expect(
           (await get(`/customers/${customerIds.C001}/summary`).expect(200))
             .body,
