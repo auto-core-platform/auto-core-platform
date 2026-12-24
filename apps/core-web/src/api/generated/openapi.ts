@@ -6408,6 +6408,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerFeesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-fees/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerFeesController_createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-fees/{id}/waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerFeesController_waive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/warranty-claims": {
         parameters: {
             query?: never;
@@ -15184,6 +15232,11 @@ export interface components {
             quantity: string;
             /** @example 10.00 */
             unit_price: string;
+            /**
+             * @description Price incl. VAT of a line agreed gross; the totals follow it to the cent.
+             * @example 35.00
+             */
+            gross_unit_price?: string | null;
             tax_rate: number;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             line_discount_value?: string | null;
@@ -21097,6 +21150,8 @@ export interface components {
             suggestedCents: number;
             fuelOut: number | null;
             workshopOrderId: string | null;
+            /** @description Customer of the loan; only their orders can be linked. */
+            customerId: string;
             orderInvoiced: boolean;
             /** @description Only with split invoicing can goodwill/warranty be booked as cost bearer. */
             splitInvoicingEnabled: boolean;
@@ -21108,6 +21163,8 @@ export interface components {
             confirmOdometerJump?: boolean;
             fuelIn: number;
             damageNotesIn?: string;
+            /** @description Links this workshop order (same customer, not invoiced or cancelled) before the cost is booked. */
+            workshopOrderId?: string;
             /**
              * @description Who bears the loaner cost (default CUSTOMER).
              * @enum {string}
@@ -21730,6 +21787,26 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+        };
+        OpenLoanerFeeDto: {
+            booking: components["schemas"]["LoanerBookingResponseDto"];
+            /** @description Amount incl. VAT; omitted without customer.read. */
+            amountCents?: number;
+            /** @enum {string} */
+            costBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        };
+        OpenLoanerFeeListDto: {
+            data: components["schemas"]["OpenLoanerFeeDto"][];
+        };
+        LoanerFeeInvoiceDto: {
+            /** @description The invoice draft of this loaner cost. */
+            invoiceId: string;
+        };
+        WaiveLoanerFeeDto: {
+            reason: string;
+        };
+        LoanerFeeWaivedDto: {
+            id: string;
         };
         WarrantyClaimLineResponseDto: {
             id: string;
@@ -41177,6 +41254,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
                 };
+            };
+        };
+    };
+    LoanerFeesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenLoanerFeeListDto"];
+                };
+            };
+        };
+    };
+    LoanerFeesController_createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerFeeInvoiceDto"];
+                };
+            };
+            /** @description The cost is no longer open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LoanerFeesController_waive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaiveLoanerFeeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerFeeWaivedDto"];
+                };
+            };
+            /** @description The cost is no longer open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

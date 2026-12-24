@@ -967,6 +967,20 @@
       "serverConfirmedReason": "Creating a custom field definition enforces OWNER/ADMIN role, Art. 9 keyword blocking/confirmation, per-entity field limits, key uniqueness, and audit logging on the server."
     },
     {
+      "operationId": "loaner.fee.invoice",
+      "owningHook": "useCreateLoanerFeeInvoice",
+      "sourceFile": "api/loaner-fees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating the invoice draft is claimed on the server so a loaner cost is billed once; the client only learns the invoice id from the answer."
+    },
+    {
+      "operationId": "loaner.fee.waive",
+      "owningHook": "useWaiveLoanerFee",
+      "sourceFile": "api/loaner-fees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A waiver is only accepted while the cost is still open and removes it from billing for good."
+    },
+    {
       "operationId": "loaner.extend-booking",
       "owningHook": "useExtendLoanerBooking",
       "sourceFile": "api/loaner-booking-extend.ts",

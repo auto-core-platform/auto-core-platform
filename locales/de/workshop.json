@@ -2344,7 +2344,7 @@
         "amountInvalid": "Ungültiger Kostenbetrag",
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
-      "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+      "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“."
     },
     "availability": {
       "free": "Frei",
@@ -2396,14 +2396,15 @@
       "bearer": "Kostenträger",
       "amount": "Betrag (€) inkl. USt",
       "reason": "Grund",
-      "noOrder": "Kein Auftrag verknüpft: Kosten werden nicht gebucht.",
-      "orderInvoiced": "Auftrag bereits abgerechnet: Kosten werden nicht gebucht.",
+      "noOrder": "Kein Auftrag: Betrag kommt auf „Noch zu verrechnen“.",
+      "orderInvoiced": "Auftrag verrechnet: Betrag kommt auf „Noch zu verrechnen“.",
       "bearers": {
         "CUSTOMER": "Kunde",
         "GOODWILL": "Kulanz (Haus)",
         "WARRANTY": "Hersteller"
       },
-      "previewFailed": "Kosten konnten nicht berechnet werden."
+      "previewFailed": "Kosten konnten nicht berechnet werden.",
+      "ownInvoice": "Eigene Rechnung anlegen"
     },
     "discard": {
       "title": "Eingaben verwerfen?",
@@ -2455,6 +2456,28 @@
       "photoShow": "Foto anzeigen",
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
+    },
+    "fees": {
+      "title": "Noch zu verrechnen",
+      "returnedAt": "Zurück {{date}}",
+      "invoice": "Rechnung anlegen",
+      "invoiced": "Rechnungsentwurf angelegt",
+      "openDraft": "Entwurf öffnen",
+      "invoiceFailed": "Rechnung nicht angelegt",
+      "waive": "Erlassen",
+      "waived": "Leihkosten erlassen",
+      "waiveTitle": "Leihkosten erlassen",
+      "reason": "Grund *",
+      "reasonMissing": "Grund angeben",
+      "loadFailed": "„Noch zu verrechnen“ nicht geladen"
+    },
+    "linkOrder": {
+      "open": "Auftrag verknüpfen",
+      "title": "Auftrag verknüpfen",
+      "field": "Auftrag verknüpfen",
+      "save": "Speichern",
+      "saved": "Auftrag verknüpft",
+      "unchanged": "Anderen Auftrag wählen"
     },
     "finder": {
       "from": "Frei von",
@@ -3540,6 +3563,9 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "loanerFeeInvoice": "Leihkosten verrechnen",
+    "loanerFeeWaive": "Leihkosten erlassen",
+    "loanerLinkOrder": "Auftrag mit Leihe verknüpfen",
     "warrantyPayCustomer": "Antrag: Kunde zahlt",
     "warrantyPayWarranty": "Antrag: auf Garantie umstellen",
     "warrantyPayGoodwill": "Antrag: auf Kulanz umstellen",
@@ -3845,7 +3871,8 @@
     "recipient": "Empfänger",
     "customerIncomplete": "Kundendaten unvollständig: {{fields}}",
     "addAddress": "Adresse ergänzen",
-    "openCustomer": "Kunde öffnen"
+    "openCustomer": "Kunde öffnen",
+    "loanerOut": "Ersatzwagen noch draußen. Jetzt trotzdem verrechnen?"
   },
   "dashboard": {
     "addWidget": "Widget hinzufügen",

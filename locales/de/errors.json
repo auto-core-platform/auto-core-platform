@@ -778,6 +778,8 @@
     "LOANER_CORRECTION_REASON_REQUIRED": "Bitte einen Grund für die Korrektur angeben.",
     "LOANER_DAILY_RATE_TOO_LARGE": "Tagessatz zu hoch (max. 1.000,00 €).",
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": "Die Reservierung beginnt erst am {{plannedFrom}}. Bitte bestätigen, dass der Beginn auf jetzt gesetzt wird.",
+    "LOANER_FEE_NOT_CUSTOMER_BORNE": "Kulanz- und Garantiekosten können nicht dem Kunden verrechnet werden.",
+    "LOANER_FEE_NOT_OPEN": "Diese Leihkosten sind nicht mehr offen.",
     "LOANER_FEE_REASON_REQUIRED": "Für geänderte oder nicht an den Kunden verrechnete Leihkosten ist ein Grund erforderlich.",
     "LOANER_FEE_TOO_LARGE": "Betrag zu hoch (max. 100.000,00 €).",
     "LOANER_FLEET_DELETE_BLOCKED": "Wagen hat Buchungen. Bitte „Außer Dienst“ statt löschen.",

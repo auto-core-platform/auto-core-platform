@@ -76,6 +76,10 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
         notes: SECRET,
         damage_notes_out: SECRET,
         damage_notes_in: SECRET,
+        ...(status === 'RETURNED' && {
+          fee_waived_at: now,
+          fee_waived_reason: SECRET,
+        }),
       },
     });
   }
@@ -202,6 +206,8 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
       notes: null,
       damage_notes_out: null,
       damage_notes_in: null,
+      fee_waived_reason: null,
+      fee_waived_at: now,
     });
     const damage = await prisma.loanerVehicleDamage.findFirstOrThrow({
       where: { tenant_id: tenantId, booking_id: booking.id },

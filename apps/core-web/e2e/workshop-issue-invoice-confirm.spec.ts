@@ -38,6 +38,8 @@ interface CheckoutMockOptions {
   /** Receives the body of each discount PATCH; the answer takes `discountDelayMs`. */
   discountRequests?: unknown[]
   discountDelayMs?: number
+  /** Loaner of the order, shown by the order endpoint. */
+  loanerBooking?: Record<string, unknown>
 }
 
 /** Like the server, the mock keeps the line discounts it was sent. */
@@ -67,6 +69,7 @@ async function mockOrderAndInvoice(
       ...(options.withTask ? { tasks: [checkoutTask('T1', 'Batterie testen', 'DONE')] } : {}),
     }),
     invoice: { id: invoiceId },
+    loanerBooking: options.loanerBooking ?? null,
   }
   if (options.blockReason) {
     order.customer = { ...order.customer, block_level: 'INVOICING', block_reason: options.blockReason }
@@ -147,6 +150,33 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
     await expect.poll(() => issueRequests).toEqual(['PATCH'])
     expect(errors()).toEqual([])
+  })
+
+  test('AUT-3985 DE 375px: a loaner that is still out is asked about before invoicing', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    const errors = flowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const day = 24 * 60 * 60 * 1000
+    await mockOrderAndInvoice(page, issueRequests, defaultTotals, {
+      loanerBooking: {
+        id: 'booking-aut3985',
+        status: 'HANDED_OVER',
+        plannedFrom: new Date(Date.now() - day).toISOString(),
+        plannedTo: new Date(Date.now() + day).toISOString(),
+        loanerVehicleId: 'loaner-1',
+        displayName: 'Polo Ersatz',
+        vehicleMake: 'VW',
+        vehicleModel: 'Polo',
+        vehiclePlate: 'W-ERS1',
+      },
+    })
+    const { dialog } = await openIssueDialog(page, 'de')
+
+    await expect(dialog.getByTestId('issue-confirm-loaner-out')).toHaveText(deWorkshop.issueConfirm.loanerOut)
+    expect(await pageOverflow(page)).toBe(0)
+    expect(issueRequests).toEqual([])
+    expect(errors()).toEqual([])
+    await testInfo.attach('issue-confirm-loaner-out-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('AUT-2533 DE 1280px: focus starts on the safe action "Abbrechen"', async ({ page }, testInfo) => {

@@ -157,7 +157,12 @@ async function clearClosedLoanTexts(
   };
   await tx.loanerBooking.updateMany({
     where: closed,
-    data: { notes: null, damage_notes_out: null, damage_notes_in: null },
+    data: {
+      notes: null,
+      damage_notes_out: null,
+      damage_notes_in: null,
+      fee_waived_reason: null,
+    },
   });
   await tx.loanerVehicleDamage.updateMany({
     where: { tenant_id: tenantId, booking: closed },

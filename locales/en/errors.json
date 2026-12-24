@@ -778,6 +778,8 @@
     "LOANER_CORRECTION_REASON_REQUIRED": "Please enter a reason for the correction.",
     "LOANER_DAILY_RATE_TOO_LARGE": "Daily rate too high (max. €1,000.00).",
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
+    "LOANER_FEE_NOT_CUSTOMER_BORNE": "Goodwill and warranty cost cannot be billed to the customer.",
+    "LOANER_FEE_NOT_OPEN": "This loaner cost is no longer open.",
     "LOANER_FEE_REASON_REQUIRED": "A reason is required for changed or not customer-billed loaner cost.",
     "LOANER_FEE_TOO_LARGE": "Amount too high (max. €100,000.00).",
     "LOANER_FLEET_DELETE_BLOCKED": "Vehicle has bookings. Deactivate instead of deleting.",

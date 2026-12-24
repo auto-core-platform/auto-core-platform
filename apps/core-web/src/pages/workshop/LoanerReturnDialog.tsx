@@ -15,6 +15,7 @@ import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPromp
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
+import { useLoanerReturnBilling } from './use-loaner-return-billing'
 import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
 
@@ -33,13 +34,14 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
-  const discard = useLoanerDiscardGuard(form.dirty, onClose)
+  const { billing, setBilling, dirty } = useLoanerReturnBilling(form.dirty)
+  const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
     preview,
     costForm: form.costForm,
-    values: form,
+    values: { ...form, billing },
     validate: form.validate,
     onOdometerRejected: form.setServerOdometerError,
     onAmountRejected: form.setServerAmountError,
@@ -59,7 +61,14 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
             {booking?.odometerOut !== undefined ? (
               <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
             ) : null}
-            <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
+            <LoanerReturnFormFields
+              form={form}
+              billing={billing}
+              onBillingChange={setBilling}
+              booking={booking}
+              preview={preview}
+              previewFailed={previewFailed}
+            />
             <DialogFooter className='gap-2 sm:gap-0'>
               <DialogClose asChild>
                 <Button type='button' variant='outline'>

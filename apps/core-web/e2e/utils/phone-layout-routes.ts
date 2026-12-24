@@ -297,6 +297,7 @@ const MORE_ROUTES: PhoneRoute[] = [
         ['/api/workshop/loaner-bookings', EMPTY],
         ['/api/workshop/loaner-bookings/overdue', EMPTY],
         ['/api/workshop/loaner-bookings/not-picked-up', EMPTY],
+        ['/api/workshop/loaner-fees', EMPTY],
       ]),
     ready: text('Golf Ersatz'),
   },

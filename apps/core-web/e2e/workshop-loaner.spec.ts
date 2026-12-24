@@ -125,6 +125,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
 
     await mockLastOdometer(page, { odometer: null, recordedAt: null })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-fees'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
 
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/damages'),
@@ -173,6 +176,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
             suggestedCents: 0,
             fuelOut: 80,
             workshopOrderId: null,
+            customerId: 'cust-pilot',
             orderInvoiced: false,
             splitInvoicingEnabled: false,
           }),
@@ -956,12 +960,12 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ feeCents: 0 })
   })
 
-  test('return without linked order says the cost is not booked (empty state)', async ({ page }, testInfo) => {
+  test('return without linked order says where the cost goes (empty state)', async ({ page }, testInfo) => {
     await setupReturnRoutes(page, { ...costPreview, workshopOrderId: null, dailyRateCents: null, suggestedCents: 0 }, () => ({
       status: 201,
       body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'NO_ORDER' },
     }))
-    await expect(page.getByText('Kein Auftrag verknüpft: Kosten werden nicht gebucht.')).toBeVisible()
+    await expect(page.getByText('Kein Auftrag: Betrag kommt auf „Noch zu verrechnen“.')).toBeVisible()
     await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('Kein Tagessatz')
     await testInfo.attach('loaner-return-cost-no-order-de-desktop', {
       body: await page.screenshot(),

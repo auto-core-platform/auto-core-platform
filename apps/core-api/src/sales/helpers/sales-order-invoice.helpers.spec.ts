@@ -78,6 +78,49 @@ describe('sales order invoice helpers (AUT-3357)', () => {
     });
   });
 
+  // The rate includes VAT: 7 x 35.00 must stay 245.00, although 7 x 29.17 net + 20 % is 245.03.
+  it.each([
+    ['one day', 3900, 1, 32.5, 39],
+    ['seven days with rounding', 3500, 7, 29.17, 245],
+  ])(
+    'invoices a loaner cost of %s at the agreed amount (AUT-3985)',
+    async (_case, feeCents, days, net, gross) => {
+      const { tx, client } = fakeTx({
+        id: 'so-1',
+        customer_id: 'c-1',
+        vehicle_id: null,
+        invoice: null,
+        loaner_fee_booking: { fee_unit_price_cents: feeCents },
+        items: [{ ...storedLine(net), quantity: new Prisma.Decimal(days) }],
+      });
+
+      await createDraftInvoiceFromOrder(client, params);
+
+      const { data } = tx.invoice.create.mock.calls[0][0];
+      expect(Number(data.total_gross)).toBe(gross);
+      expect(data.items).toMatchObject({
+        create: [{ gross_unit_price: new Prisma.Decimal(feeCents).div(100) }],
+      });
+    },
+  );
+
+  it('leaves a loaner line with a changed net price net-priced (AUT-3985)', async () => {
+    const { tx, client } = fakeTx({
+      id: 'so-1',
+      customer_id: 'c-1',
+      vehicle_id: null,
+      invoice: null,
+      loaner_fee_booking: { fee_unit_price_cents: 3500 },
+      items: [storedLine(50)],
+    });
+
+    await createDraftInvoiceFromOrder(client, params);
+
+    expect(Number(tx.invoice.create.mock.calls[0][0].data.total_gross)).toBe(
+      60,
+    );
+  });
+
   it.each([
     [
       'an invoice exists by now',
