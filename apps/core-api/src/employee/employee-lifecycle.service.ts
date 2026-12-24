@@ -165,21 +165,25 @@ export class EmployeeLifecycleService {
     id: string,
     name: string,
   ): Promise<void> {
-    const [attendance, leave, balances, inspectorEvidence] = await Promise.all([
-      db.attendanceEvent.count({
-        where: { tenant_id: tenantId, employee_id: id },
-      }),
-      db.leaveRequest.count({
-        where: { tenant_id: tenantId, employee_id: id },
-      }),
-      db.employeeLeaveBalance.count({
-        where: { tenant_id: tenantId, employee_id: id },
-      }),
-      db.inspectorEvidenceRevision.count({
-        where: { tenant_id: tenantId, employee_id: id },
-      }),
-    ]);
-    const total = attendance + leave + balances + inspectorEvidence;
+    const [attendance, requests, leave, balances, inspectorEvidence] =
+      await Promise.all([
+        db.attendanceEvent.count({
+          where: { tenant_id: tenantId, employee_id: id },
+        }),
+        db.attendanceCorrectionRequest.count({
+          where: { tenant_id: tenantId, employee_id: id },
+        }),
+        db.leaveRequest.count({
+          where: { tenant_id: tenantId, employee_id: id },
+        }),
+        db.employeeLeaveBalance.count({
+          where: { tenant_id: tenantId, employee_id: id },
+        }),
+        db.inspectorEvidenceRevision.count({
+          where: { tenant_id: tenantId, employee_id: id },
+        }),
+      ]);
+    const total = attendance + requests + leave + balances + inspectorEvidence;
     if (total > 0) {
       throw deleteConflict(
         EMPLOYEE_HAS_HR_RECORDS_CODE,

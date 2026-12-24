@@ -13,12 +13,12 @@ const UNDO_TOAST_DURATION_MS = 8000
 export function useResetWidgets(access: Access) {
   const { t } = useTranslation('common')
   const { t: tw } = useTranslation('workshop')
-  const { widgets, replaceWidgets } = useDashboardWidgets()
+  const { widgets, replaceWidgets, employeeRole } = useDashboardWidgets()
 
   return useCallback(async () => {
     const previous = widgets
     const base = Date.now()
-    const templates = defaultWidgetsForAccess(access).map((input, index) => ({
+    const templates = defaultWidgetsForAccess(access, employeeRole).map((input, index) => ({
       ...input,
       id: generateId(),
       createdAt: new Date(base + index).toISOString(),
@@ -30,5 +30,5 @@ export function useResetWidgets(access: Access) {
       () => void replaceWidgets(previous, true, tw('dashboard.restoreWidgetsFailed')),
       UNDO_TOAST_DURATION_MS,
     )
-  }, [access, widgets, replaceWidgets, t, tw])
+  }, [access, employeeRole, widgets, replaceWidgets, t, tw])
 }

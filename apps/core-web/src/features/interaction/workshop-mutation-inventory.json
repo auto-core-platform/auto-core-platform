@@ -174,6 +174,12 @@
       "serverConfirmedReason": "Completing check-in is a signed customer-facing handover with revision checks."
     },
     {
+      "operationId": "workshop.check-in.protocol.email",
+      "owningHook": "useSendCheckInProtocolEmail",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Mailing the check-in protocol delivers a document to the customer."
+    },
+    {
       "operationId": "workshop.check-in.media.upload",
       "owningHook": "useUploadWorkshopCheckInMedia",
       "classification": "server-confirmed",

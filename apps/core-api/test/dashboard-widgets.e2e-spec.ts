@@ -163,6 +163,59 @@ describe('Dashboard widgets (AUT-1256)', () => {
     ]);
   });
 
+  it('reports the function of the own active employee record in the active tenant only (AUT-2861)', async () => {
+    const tenantA = await createTestTenant(prisma, 'dw-function-a');
+    const tenantB = await createTestTenant(prisma, 'dw-function-b');
+    tenantIds.push(tenantA.tenantId, tenantB.tenantId);
+    const member = await createMember(tenantA.tenantId, 'SALES', 'dw-clerk');
+    await addMembership(tenantB.tenantId, member.user.id, 'SALES');
+    const other = await createMember(tenantA.tenantId, 'SALES', 'dw-advisor');
+    expect((await listWidgets(member.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+
+    const employee = await runWithTenantContext(tenantA.tenantId, () =>
+      prisma.employee.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          user_id: member.user.id,
+          name: 'Parts Clerk',
+          role: 'PARTS_CLERK',
+        },
+      }),
+    );
+    expect((await listWidgets(member.token)).body.employeeRole).toBe(
+      'PARTS_CLERK',
+    );
+    expect((await listWidgets(other.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+
+    await runWithTenantContext(tenantA.tenantId, () =>
+      prisma.employee.update({
+        where: { id: employee.id },
+        data: { is_active: false },
+      }),
+    );
+    expect((await listWidgets(member.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+
+    await runWithTenantContext(tenantA.tenantId, () =>
+      prisma.employee.update({
+        where: { id: employee.id },
+        data: { is_active: true },
+      }),
+    );
+    await prisma.user.update({
+      where: { id: member.user.id },
+      data: { active_tenant_id: tenantB.tenantId },
+    });
+    expect((await listWidgets(member.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+  });
+
   it('keeps widgets apart per tenant for a user who is a member of both', async () => {
     const tenantA = await createTestTenant(prisma, 'dw-tenant-a');
     const tenantB = await createTestTenant(prisma, 'dw-tenant-b');

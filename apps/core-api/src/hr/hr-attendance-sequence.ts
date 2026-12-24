@@ -122,7 +122,7 @@ export function findSequenceViolation(
   return null;
 }
 
-function localDay(at: Date, timezone: string): string {
+export function localDay(at: Date, timezone: string): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
     year: 'numeric',
