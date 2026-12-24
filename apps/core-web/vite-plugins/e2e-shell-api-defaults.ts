@@ -11,7 +11,10 @@ const NO_REVENUE = { from: '2026-01-01', to: '2026-01-01', total: '0.00', labor:
  * A `page.route` mock in a spec still wins, because the browser answers it before the request reaches this server.
  */
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
+  '/api/dashboard-widgets/hidden-cards': { hidden: [] },
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
+  // AUT-2981: the payment hint loads with every customer hit list of the intake: nobody is overdue.
+  '/api/finance/legacy-open-items/overdue-flags': { customers: [] },
   '/api/hr/leave/pending': [],
   // AUT-3022: correction requests load with the time clock (punch sheet, queue head, /hr/clock).
   '/api/hr/attendance-requests': [],
@@ -36,6 +39,8 @@ const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 
 /** The reversal status loads on every issued credit note: its path carries the id. */
 const CREDIT_NOTE_REVERSAL_PATH = /^\/api\/credit-notes\/[^/]+\/reversal$/
+/** The same hint for one picked customer (order dialog, planner, sales order). */
+const OVERDUE_FLAG_PATH = /^\/api\/finance\/legacy-open-items\/customers\/[^/]+\/overdue-flag$/
 
 /** Every customer page loads its advertising block (AUT-4333). */
 const ADVERTISING_BLOCK_PATH = /^\/api\/customers\/[^/]+\/advertising-block$/
@@ -59,6 +64,7 @@ function defaultAnswer(path: string): { body: unknown } | null {
   if (CREDIT_NOTE_REVERSAL_PATH.test(path)) {
     return { body: { blockedCode: null, paidOutAmount: '0.00', earlierMonth: false } }
   }
+  if (OVERDUE_FLAG_PATH.test(path)) return { body: { customer_id: '', has_overdue: false, as_of: null } }
   if (BILLING_PREVIEW_PATH.test(path)) return { body: { shop_supplies: null } }
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }

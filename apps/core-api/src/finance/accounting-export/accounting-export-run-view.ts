@@ -4,6 +4,10 @@ import {
 } from '../../audit/audit-actor.resolver.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { readSnapshotDocumentFacts } from './accounting-export-document-facts.js';
+import {
+  REVERSAL_SUFFIX,
+  signedWriteOffAmount,
+} from './accounting-export-write-off-ids.js';
 import type { AccountingExportManifestDocument } from './accounting-export.types.js';
 
 /**
@@ -27,7 +31,29 @@ export async function loadCreatorNames(
 
 type Amounts = Map<string, string | null>;
 
-const REVERSAL_ID_SUFFIX = ':reversal';
+/** Keyed by manifest id: a write-off and its counter booking are two entries of one record. */
+async function loadWriteOffAmounts(
+  prisma: PrismaService,
+  tenantId: string,
+  manifestIds: readonly string[],
+): Promise<[string, string][]> {
+  const entries = manifestIds.map((manifestId) => ({
+    manifestId,
+    isReversal: manifestId.endsWith(REVERSAL_SUFFIX),
+    id: manifestId.replace(REVERSAL_SUFFIX, ''),
+  }));
+  const rows = await prisma.invoiceWriteOff.findMany({
+    where: { tenant_id: tenantId, id: { in: entries.map(({ id }) => id) } },
+    select: { id: true, amount: true },
+  });
+  const amounts = new Map(rows.map((row) => [row.id, row.amount.toFixed(2)]));
+  return entries.flatMap(({ manifestId, isReversal, id }) => {
+    const amount = amounts.get(id);
+    return amount
+      ? [[manifestId, signedWriteOffAmount(amount, isReversal)]]
+      : [];
+  });
+}
 
 async function loadGrossByDocumentId(
   prisma: PrismaService,
@@ -41,27 +67,31 @@ async function loadGrossByDocumentId(
   const where = (ids: string[]) => ({ tenant_id: tenantId, id: { in: ids } });
   // AUT-2954: a reversal is listed as `<creditNoteId>:reversal`.
   const reversedIds = idsOf('CREDIT_NOTE_REVERSAL').map((id) =>
-    id.replace(REVERSAL_ID_SUFFIX, ''),
+    id.replace(REVERSAL_SUFFIX, ''),
   );
-  const [invoices, creditNotes, reversed, bills] = await Promise.all([
-    prisma.invoice.findMany({
-      where: where(idsOf('INVOICE')),
-      select: { id: true, snapshot: true },
-    }),
-    prisma.creditNote.findMany({
-      where: where(idsOf('CREDIT_NOTE')),
-      select: { id: true, snapshot: true },
-    }),
-    prisma.creditNote.findMany({
-      where: where(reversedIds),
-      select: { id: true, snapshot: true },
-    }),
-    prisma.purchaseInvoice.findMany({
-      where: where(idsOf('PURCHASE_INVOICE')),
-      select: { id: true, total_amount: true },
-    }),
-  ]);
+  const [invoices, creditNotes, reversed, bills, writeOffs] = await Promise.all(
+    [
+      prisma.invoice.findMany({
+        where: where(idsOf('INVOICE')),
+        select: { id: true, snapshot: true },
+      }),
+      prisma.creditNote.findMany({
+        where: where(idsOf('CREDIT_NOTE')),
+        select: { id: true, snapshot: true },
+      }),
+      prisma.creditNote.findMany({
+        where: where(reversedIds),
+        select: { id: true, snapshot: true },
+      }),
+      prisma.purchaseInvoice.findMany({
+        where: where(idsOf('PURCHASE_INVOICE')),
+        select: { id: true, total_amount: true },
+      }),
+      loadWriteOffAmounts(prisma, tenantId, idsOf('WRITE_OFF')),
+    ],
+  );
   return new Map([
+    ...writeOffs,
     ...invoices.map(
       (row) =>
         [
@@ -80,7 +110,7 @@ async function loadGrossByDocumentId(
     ...reversed.map(
       (row) =>
         [
-          `${row.id}${REVERSAL_ID_SUFFIX}`,
+          `${row.id}${REVERSAL_SUFFIX}`,
           readSnapshotDocumentFacts(row.snapshot, 1).grossTotal,
         ] as const,
     ),

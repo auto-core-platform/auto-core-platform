@@ -36,6 +36,7 @@ function service(permissions: string[]) {
     bankTransaction: { findFirst: jest.fn(async () => transfer) },
     payment: empty,
     invoice: empty,
+    financeSettings: { findFirst: jest.fn(async () => null) },
     legacyDocument: { findMany },
   };
   const tenantContext = {

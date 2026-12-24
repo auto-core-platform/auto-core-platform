@@ -78,6 +78,12 @@ describe('loadRunDocuments (AUT-2893)', () => {
           { id: 'p', total_amount: new Prisma.Decimal('30.20') },
         ]),
       },
+      invoiceWriteOff: {
+        findMany: finder([
+          { id: 'w', amount: new Prisma.Decimal('51.30') },
+          { id: 'x', amount: new Prisma.Decimal('2') },
+        ]),
+      },
     };
   }
 
@@ -128,6 +134,29 @@ describe('loadRunDocuments (AUT-2893)', () => {
     expect(result.grossTotal).toBe('0.00');
     expect(prisma.creditNote.findMany.mock.calls[1]?.[0].where.id).toEqual({
       in: ['c'],
+    });
+  });
+
+  it('signs a write-off and the counter booking and keeps the run total (AUT-2915)', async () => {
+    const prisma = prismaWith([
+      { id: 'i', snapshot: { total_gross: '100.40' } },
+    ]);
+
+    const result = await loadRunDocuments(prisma as never, 'tenant-1', [
+      manifestEntry('i', 'INVOICE'),
+      manifestEntry('w', 'WRITE_OFF'),
+      manifestEntry('x:reversal', 'WRITE_OFF'),
+    ]);
+
+    expect(result.documents.map((document) => document.grossTotal)).toEqual([
+      '100.40',
+      '-51.30',
+      '2.00',
+    ]);
+    expect(result.grossTotal).toBe('51.10');
+    expect(prisma.invoiceWriteOff.findMany.mock.calls[0]?.[0].where).toEqual({
+      tenant_id: 'tenant-1',
+      id: { in: ['w', 'x'] },
     });
   });
 

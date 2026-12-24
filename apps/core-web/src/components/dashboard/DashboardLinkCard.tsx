@@ -21,7 +21,7 @@ type DashboardLinkCardProps = {
 export function DashboardLinkCard({ to, title, note, children, className }: DashboardLinkCardProps) {
   return (
     <Card className={cn('relative isolate min-h-11 transition-colors hover:bg-muted/50', className)}>
-      <CardHeader className="pb-2">
+      <CardHeader className="pb-2 max-sm:p-4 max-sm:pb-2">
         <CardTitle className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
           <Link
             to={to}
@@ -33,7 +33,7 @@ export function DashboardLinkCard({ to, title, note, children, className }: Dash
         </CardTitle>
         {note}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="max-sm:px-4 max-sm:pb-4">{children}</CardContent>
     </Card>
   )
 }

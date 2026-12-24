@@ -98,6 +98,7 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE_REVERSAL: '/finance/credit-notes/:id',
   STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
   PURCHASE_INVOICE: '/purchase-bills/:id',
+  WRITE_OFF: '/sales/invoices/:id',
 };
 
 export function accountingExportDocumentHref(
@@ -148,6 +149,7 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE_REVERSAL: 'credit note reversal',
   STOCK_ADJUSTMENT: 'stock adjustment',
   PURCHASE_INVOICE: 'purchase invoice',
+  WRITE_OFF: 'write-off',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.
@@ -256,7 +258,12 @@ function toReadinessDocument(
     grossTotal: candidate.grossTotal ?? null,
     status: blockers.length > 0 ? 'BLOCKED' : 'EXPORTABLE',
     blockers,
-    href: hrefFor(candidate.kind, candidate.id, candidate.inventoryItemId),
+    // A write-off has no page of its own: the link opens its invoice.
+    href: hrefFor(
+      candidate.kind,
+      candidate.invoiceId ?? candidate.id,
+      candidate.inventoryItemId,
+    ),
     ...exportState(candidate, exported),
   };
 }

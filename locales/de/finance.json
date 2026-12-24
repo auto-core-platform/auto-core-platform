@@ -186,7 +186,8 @@
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung",
       "PURCHASE_INVOICE": "Eingangsrechnung",
-      "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno"
+      "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
+      "WRITE_OFF": "Ausbuchung"
     },
     "missingAccount": {
       "action": "Konto nachtragen",
@@ -475,6 +476,25 @@
     }
   },
   "settlement": {
+    "writeOff": {
+      "reasonSkonto": "Skonto",
+      "reasonSmallAmount": "Kleinbetrag",
+      "summary": "{{reason}} ausgebucht: {{amount}} ({{net}} netto + {{tax}} USt) · {{name}} · {{date}}",
+      "print": "Beleg drucken",
+      "receipt": {
+        "title": "Korrekturbeleg zur Rechnung",
+        "issuer": "Aussteller",
+        "invoice": "Rechnung",
+        "customer": "Kunde",
+        "date": "Datum",
+        "reason": "Grund",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "person": "Erfasst von",
+        "note": "Das Entgelt mindert sich um den genannten Betrag. Ein Vorsteuerabzug ist entsprechend zu berichtigen."
+      }
+    },
     "title": "Abrechnung",
     "payments": {
       "title": "Zahlungen",
@@ -1362,6 +1382,14 @@
     }
   },
   "bankReconciliation": {
+    "writeOff": {
+      "heading": "Rest {{amount}} bei {{number}}",
+      "keepOpen": "Rest offen lassen",
+      "skonto": "Als Skonto ausbuchen",
+      "smallAmount": "Als Kleinbetrag ausbuchen",
+      "hintLabel": "Info zum Ausbuchen",
+      "choiceHint": "Ausbuchen mindert den Preis: Die Umsatzsteuer sinkt im Zahlungsmonat, es geht kein Beleg an den Kunden. Person, Datum und Grund stehen im Zahlungsverlauf der Rechnung."
+    },
     "facts": {
       "due": "fällig {{date}}",
       "overdueSince": "überfällig seit {{date}}",

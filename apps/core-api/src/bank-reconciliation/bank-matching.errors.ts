@@ -232,3 +232,20 @@ export function assertBankBookingNotFuture(
     });
   }
 }
+
+/** AUT-2915: no rest, transfer money left over, or an invoice without frozen VAT facts. */
+export function bankWriteOffNotPossible(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_WRITE_OFF_NOT_POSSIBLE',
+    message:
+      'The rest cannot be written off: it needs a transfer that is fully allocated and an issued invoice with VAT details.',
+  });
+}
+
+export function bankWriteOffLimitExceeded(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_WRITE_OFF_LIMIT_EXCEEDED',
+    message:
+      'The rest is above the limit for this write-off. Use a credit note or raise the limit in the finance settings.',
+  });
+}

@@ -264,6 +264,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.externalIdMapping.deleteMany(),
   },
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
+  {
+    table: 'invoice_write_offs',
+    clean: (p) => p.invoiceWriteOff.deleteMany(),
+  },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
   {
     table: 'bank_legacy_filings',
@@ -629,6 +633,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'dashboard_widget_defaults_offers',
     clean: (p) => p.dashboardWidgetDefaultsOffer.deleteMany(),
+  },
+  {
+    table: 'dashboard_hidden_cards',
+    clean: (p) => p.dashboardHiddenCards.deleteMany(),
   },
   { table: 'dashboard_widgets', clean: (p) => p.dashboardWidget.deleteMany() },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },

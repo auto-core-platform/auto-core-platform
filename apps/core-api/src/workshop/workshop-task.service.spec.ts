@@ -644,21 +644,40 @@ describe('WorkshopTaskService', () => {
     );
   });
 
-  it('blocks task deletion when a linked draft invoice exists', async () => {
+  it('blocks task deletion when an issued invoice exists, reading invoices tenant-scoped', async () => {
     mockPrisma.workshopTask.findFirst.mockResolvedValue({
       id: 't-1',
       workshop_order_id: 'wo-1',
       workshop_order: {
         status: WorkshopOrderStatus.COMPLETED,
-        invoices: [{ id: 'inv-draft-1', invoice_number: null }],
+        invoices: [{ id: 'inv-1' }],
       },
     });
 
-    await expect(service.deleteTask('wo-1', 't-1')).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(service.deleteTask('wo-1', 't-1')).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'WORKSHOP_TASK_ORDER_INVOICED' },
+    });
 
-    expect(mockPrisma.workshopTask.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.workshopTask.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          workshop_order: {
+            select: expect.objectContaining({
+              invoices: {
+                where: {
+                  tenant_id: '00000000-0000-0000-0000-000000000001',
+                  status: { not: 'DRAFT' },
+                },
+                select: { id: true },
+                take: 1,
+              },
+            }),
+          },
+        },
+      }),
+    );
+    expect(mockPrisma.workshopTask.deleteMany).not.toHaveBeenCalled();
   });
 
   it('persists labor metadata when replacing task line items', async () => {

@@ -7,7 +7,10 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreateHrAttendanceShiftDto } from './dto/hr-attendance.dto.js';
+import {
+  CreateHrAttendanceBreakDto,
+  CreateHrAttendanceShiftDto,
+} from './dto/hr-attendance.dto.js';
 import { PunchResponseDto } from './dto/hr-clock.dto.js';
 import {
   ATTENDANCE_CORRECTIONS_INCLUDE,
@@ -36,6 +39,8 @@ function badRequest(code: string, message: string) {
   );
 }
 
+type NewEvent = { type: AttendanceEventType; occurredAt: Date };
+
 function parseInstant(value: string): Date {
   const date = new Date(value);
   if (isNaN(date.getTime())) {
@@ -61,7 +66,7 @@ function shiftEvents(dto: CreateHrAttendanceShiftDto) {
       'A shift must not exceed 24 hours',
     );
   }
-  const events: { type: AttendanceEventType; occurredAt: Date }[] = [
+  const events: NewEvent[] = [
     { type: AttendanceEventType.CLOCK_IN, occurredAt: clockIn },
   ];
   let cursor = clockIn.getTime();
@@ -91,6 +96,19 @@ function shiftEvents(dto: CreateHrAttendanceShiftDto) {
   return events;
 }
 
+/** Pause plus the Kommen that ends it (AUT-3006). */
+function breakEvents(dto: CreateHrAttendanceBreakDto): [NewEvent, NewEvent] {
+  const start = parseInstant(dto.startAt);
+  const end = parseInstant(dto.endAt);
+  if (end.getTime() <= start.getTime()) {
+    throw badRequest(ATTENDANCE_SHIFT_INVALID, 'endAt must be after startAt');
+  }
+  return [
+    { type: AttendanceEventType.PAUSE, occurredAt: start },
+    { type: AttendanceEventType.CLOCK_IN, occurredAt: end },
+  ];
+}
+
 /**
  * Adds a whole shift (AUT-2399): the single-step punch cannot fill a gap before a later shift, because Kommen alone
  * or Gehen alone never fits. Both events (plus breaks) are written in one transaction and the sequence is checked
@@ -111,10 +129,52 @@ export class HrAttendanceShiftService {
     this.identity.assertOwnerAdmin();
     const note = requireNote(dto.note);
     const events = shiftEvents(dto);
+    return this.writeEvents({
+      employeeId: dto.employeeId,
+      events,
+      note,
+      auditSource: 'ATTENDANCE_SHIFT_CREATE',
+    });
+  }
+
+  /**
+   * Adds a forgotten break inside an existing shift in one step, so the time after it never counts as break
+   * (AUT-3006). No existing entry may lie within the break.
+   */
+  async createBreak(
+    dto: CreateHrAttendanceBreakDto,
+  ): Promise<PunchResponseDto> {
+    this.identity.assertOwnerAdmin();
+    const note = requireNote(dto.note);
+    const events = breakEvents(dto);
+    return this.writeEvents({
+      employeeId: dto.employeeId,
+      events,
+      note,
+      auditSource: 'ATTENDANCE_BREAK_CREATE',
+      exclusive: { from: events[0].occurredAt, to: events[1].occurredAt },
+    });
+  }
+
+  /** All entries or none: the sequence is checked on the end state inside one transaction under the employee lock. */
+  private async writeEvents({
+    employeeId,
+    events,
+    note,
+    auditSource,
+    exclusive,
+  }: {
+    employeeId: string;
+    events: NewEvent[];
+    note: string;
+    auditSource: string;
+    /** A range no existing entry may fall into. */
+    exclusive?: { from: Date; to: Date };
+  }): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
     const employee = await this.prisma.employee.findFirst({
-      where: { id: dto.employeeId, tenant_id: tenantId },
+      where: { id: employeeId, tenant_id: tenantId },
       select: { id: true },
     });
     if (!employee) {
@@ -122,7 +182,7 @@ export class HrAttendanceShiftService {
         {
           statusCode: HttpStatus.NOT_FOUND,
           code: 'HTTP_404',
-          message: `Employee ${dto.employeeId} not found in this tenant`,
+          message: `Employee ${employeeId} not found in this tenant`,
         },
         HttpStatus.NOT_FOUND,
       );
@@ -131,11 +191,11 @@ export class HrAttendanceShiftService {
     const createdIds = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          await lockEmployeeAttendance(tx, tenantId, dto.employeeId);
+          await lockEmployeeAttendance(tx, tenantId, employeeId);
           const window = await loadSequenceWindow(
             tx,
             tenantId,
-            dto.employeeId,
+            employeeId,
             events[0].occurredAt,
           );
           const now = new Date();
@@ -143,11 +203,18 @@ export class HrAttendanceShiftService {
             ...e,
             createdAt: now,
           }));
-          const violation = findSequenceViolation([...window, ...added]);
+          const overlapping =
+            exclusive &&
+            window.find(
+              (e) =>
+                e.occurredAt >= exclusive.from && e.occurredAt <= exclusive.to,
+            );
+          const violation =
+            overlapping ?? findSequenceViolation([...window, ...added]);
           if (violation) {
             throw sequenceInvalid(
               violation,
-              await loadAttendanceTimezone(tx, tenantId, dto.employeeId),
+              await loadAttendanceTimezone(tx, tenantId, employeeId),
             );
           }
           const ids: string[] = [];
@@ -155,7 +222,7 @@ export class HrAttendanceShiftService {
             const row = await tx.attendanceEvent.create({
               data: {
                 tenant_id: tenantId,
-                employee_id: dto.employeeId,
+                employee_id: employeeId,
                 type: event.type,
                 source: AttendanceEventSource.MANAGER,
                 occurred_at: event.occurredAt,
@@ -168,12 +235,12 @@ export class HrAttendanceShiftService {
                 entityType: 'AttendanceEvent',
                 entityId: row.id,
                 action: AuditLogAction.CREATE,
-                source: 'ATTENDANCE_SHIFT_CREATE',
+                source: auditSource,
                 before: null,
                 after: {
                   type: event.type,
                   occurred_at: event.occurredAt.toISOString(),
-                  employee_id: dto.employeeId,
+                  employee_id: employeeId,
                   reason: note,
                 },
               },
@@ -190,7 +257,7 @@ export class HrAttendanceShiftService {
       this.prisma.attendanceEvent.findFirst({
         where: {
           tenant_id: tenantId,
-          employee_id: dto.employeeId,
+          employee_id: employeeId,
           voids_original: false,
           corrections: { none: { voids_original: true } },
         },

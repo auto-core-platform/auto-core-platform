@@ -143,6 +143,7 @@ function prismaWith(
             : [],
         ),
     },
+    invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
     legalEntity: { findMany: jest.fn().mockResolvedValue([]) },

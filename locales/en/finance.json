@@ -186,7 +186,8 @@
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment",
       "PURCHASE_INVOICE": "Incoming bill",
-      "CREDIT_NOTE_REVERSAL": "Credit note reversal"
+      "CREDIT_NOTE_REVERSAL": "Credit note reversal",
+      "WRITE_OFF": "Write-off"
     },
     "missingAccount": {
       "action": "Add account",
@@ -475,6 +476,25 @@
     }
   },
   "settlement": {
+    "writeOff": {
+      "reasonSkonto": "Cash discount",
+      "reasonSmallAmount": "Small amount",
+      "summary": "{{reason}} written off: {{amount}} ({{net}} net + {{tax}} VAT) · {{name}} · {{date}}",
+      "print": "Print receipt",
+      "receipt": {
+        "title": "Correction receipt for invoice",
+        "issuer": "Issued by",
+        "invoice": "Invoice",
+        "customer": "Customer",
+        "date": "Date",
+        "reason": "Reason",
+        "net": "Net",
+        "tax": "VAT",
+        "gross": "Gross",
+        "person": "Recorded by",
+        "note": "The consideration is reduced by the amount shown. Adjust any input VAT deduction accordingly."
+      }
+    },
     "title": "Settlement",
     "payments": {
       "title": "Payments",
@@ -1362,6 +1382,14 @@
     }
   },
   "bankReconciliation": {
+    "writeOff": {
+      "heading": "Rest {{amount}} on {{number}}",
+      "keepOpen": "Keep rest open",
+      "skonto": "Write off as cash discount",
+      "smallAmount": "Write off as small amount",
+      "hintLabel": "About write-offs",
+      "choiceHint": "A write-off reduces the price: VAT drops in the month of payment and no document goes to the customer. Person, date and reason appear in the invoice payment history."
+    },
     "facts": {
       "due": "due {{date}}",
       "overdueSince": "overdue since {{date}}",

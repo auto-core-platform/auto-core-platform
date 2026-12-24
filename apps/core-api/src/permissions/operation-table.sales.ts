@@ -525,6 +525,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
+  'LegacyOpenItemController.customerOverdueFlags': op(
+    'legacy_open_item.flag.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
   'LegacyOpenItemController.exportCsv': op(
     'legacy_open_item.export',
     ADMINS_ACCOUNTING,
