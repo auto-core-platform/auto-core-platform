@@ -42,6 +42,7 @@ import { KaufvertragPdfArchiveService } from '../vehicle-stock/kaufvertrag/kaufv
 import { KaufvertragPdfRenderer } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.renderer.js';
 import { KaufvertragPdfSnapshotService } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.service.js';
+import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { TyreReceiptLegalConfig } from '../tyre-storage/receipt/tyre-receipt.legal-config.js';
 import { TyreReceiptRenderer } from '../tyre-storage/receipt/tyre-receipt.renderer.js';
 import { TyreReceiptService } from '../tyre-storage/receipt/tyre-receipt.service.js';
@@ -82,6 +83,8 @@ import { WorkerPrismaModule } from './worker-prisma.module.js';
     KaufvertragPdfSnapshotService,
     KaufvertragPdfArchiveService,
     VehicleSaleKaufvertragPdfService,
+    // Typst foundation (ADR-0055 phase A): available, no task routes to it yet.
+    { provide: TypstRenderer, useFactory: () => new TypstRenderer() },
     {
       provide: EffectiveCapabilitiesService,
       useValue: { resolve: () => Promise.resolve(null) },

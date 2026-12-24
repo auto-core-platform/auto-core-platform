@@ -1,5 +1,6 @@
 import request from 'supertest';
 import {
+  bookPaintCost,
   createVehicleStockSuite,
   creditInvoiceInFull,
   disposeVehicleStockSuite,
@@ -61,6 +62,7 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
       price: 10000,
     });
     vehicleId = received.received.vehicle_id as string;
+    await bookPaintCost(suite, vehicleId);
     first = await sellAndFinalize(vehicleId);
 
     const before = await request(http())
@@ -124,12 +126,17 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
         .set('Authorization', auth())
         .expect(200);
       expect(Number(draft.body.cost_basis_preview).toFixed(2)).toBe(expected);
+      // AUT-3568: after the take-back only the purchase price lowers the margin VAT.
+      expect(Number(draft.body.purchase_price_preview)).toBe(10000);
+      expect(Number(draft.body.margin_vat_preview)).toBe(333.33);
     });
     const resold = await suite.prisma.vehicleSale.findFirstOrThrow({
       where: { id: second.saleId },
     });
     expect(resold.status).toBe('INVOICED');
     expect(resold.cost_basis_snapshot?.toFixed(2)).toBe(expected);
+    expect(resold.purchase_price_snapshot?.toFixed(2)).toBe('10000.00');
+    expect(resold.margin_vat_snapshot?.toFixed(2)).toBe('333.33');
 
     // After the resale, the vehicle page and both sale pages still show the cost basis once.
     const detail = await request(http())

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applySalesOrderLines } from './sales-order-apply-lines'
@@ -49,47 +49,55 @@ describe('applySalesOrderLines (AUT-3355)', () => {
     expect(items).toEqual(next)
     expect(after.slice(0, 3)).toEqual(before)
   })
+
+  it.each([
+    ['typed on', true, [3, 3]],
+    ['left alone', false, [0, 3]],
+  ])('selects a value that arrived in the focused field, not one the user %s before the next frame', async (_name, typed, selection) => {
+    const input = document.body.appendChild(document.createElement('input'))
+    input.value = '9'
+    input.focus()
+    apply(current, current)
+
+    // Either way the field shows another text before the frame; only typing raises an input event.
+    input.value = '9,,'
+    input.setSelectionRange(3, 3)
+    if (typed) input.dispatchEvent(new Event('input'))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual(selection)
+    input.remove()
+  })
 })
 
-describe('applySalesOrderLines: the focused field', () => {
+describe('applySalesOrderLines and the cursor', () => {
   afterEach(() => {
-    cleanup()
-    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    document.body.replaceChildren()
   })
 
-  /** Applies the lines with a focused field and holds back the next frame until it is called. */
-  function applyWithFocusedField() {
+  /** Applies lines while `description` has the cursor and returns the step that runs in the next frame. */
+  function applyWhileInDescription() {
     const frames: FrameRequestCallback[] = []
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
-    let run = () => {}
-    function Field() {
-      const form = useForm<SalesOrderForm>({ defaultValues: { customer_id: 'c', notes: '', items: current } })
-      const rows = useFieldArray({ control: form.control, name: 'items' })
-      run = () => applySalesOrderLines(form, rows, current)
-      return <input aria-label="price" defaultValue="111" />
-    }
-    render(<Field />)
-    const field = screen.getByLabelText<HTMLInputElement>('price')
-    field.focus()
-    act(() => run())
-    return { field, nextFrame: () => frames.forEach((frame) => frame(0)) }
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+    const [description, quantity] = [document.createElement('input'), document.createElement('input')]
+    document.body.append(description, quantity)
+    description.focus()
+    apply(current, [line('a', 'Scheibe'), line('b', 'Klotz'), line('n', 'Öl')])
+    return { description, quantity, nextFrame: () => frames.forEach((frame) => frame(0)) }
   }
 
-  it('WHEN the user types before the next frame THEN the text is not selected', () => {
-    const { field, nextFrame } = applyWithFocusedField()
-
-    fireEvent.input(field, { target: { value: '9,,' } })
+  it('stays in the field the user went to before the next frame', () => {
+    const { quantity, nextFrame } = applyWhileInDescription()
+    quantity.focus()
     nextFrame()
-
-    expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3])
+    expect(document.activeElement).toBe(quantity)
   })
 
-  it("WHEN the other person's value arrives in the field THEN it is selected", () => {
-    const { field, nextFrame } = applyWithFocusedField()
-
-    field.value = '12,00'
+  it('returns to the field when moving its row dropped the focus', () => {
+    const { description, nextFrame } = applyWhileInDescription()
+    description.blur()
     nextFrame()
-
-    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 5])
+    expect(document.activeElement).toBe(description)
   })
 })

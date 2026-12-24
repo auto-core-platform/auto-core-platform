@@ -33,7 +33,7 @@ Sidebar **Bank reconciliation** under **Finance** appears only when bank reconci
   </Step>
 </Steps>
 
-In **Search another invoice**, set **Amount (€)** below the transfer to split one payment across several invoices. The toast is **Matched invoice …. … left.** Under **Accounting** you get **Export reconciliation** (per legal entity, each new entry exactly once) and **Follow-up** for transfers with a remainder. **Mark as handled** requires a **Note**.
+In **Search another invoice**, set **Amount (€)** below the transfer to split one payment across several invoices. The toast is **Matched invoice …. … left.** Under **Accounting** you get **Export reconciliation** (per legal entity, each new entry exactly once; transfers recorded by hand appear as **Manuell** in the same file, and a **Storno** (reversal) has a negative amount) and **Follow-up** for transfers with a remainder. **Mark as handled** requires a **Note**.
 
 Filters above the list: **Open**, **Matched**, **Ignored**. **Load more transactions** fetches the next page. Empty lists read **No open bank transactions**, **No matched bank transactions**, or **No ignored bank transactions**.
 
@@ -43,7 +43,7 @@ Filters above the list: **Open**, **Matched**, **Ignored**. **Load more transact
 
 <AccordionGroup>
   <Accordion title="Keyboard">
-    With **Single-key shortcuts** on in the profile, the footer shows **↑/↓ Select transaction**, **1–3 Pick suggestion**, **Enter Confirm**, **I Ignore**. Letters do not fire inside a text field. **Ctrl+K** lists **Bank reconciliation** once the feature is on for the tenant. Weak suggestions are **Check** or **Weak**. **Enter** does not confirm them; the hint is **Weak suggestion: press 1–3 to pick, then Enter**. **Search another invoice** finds an issued invoice by hand. A match does not change the invoice status; **Open** on [Receivables](/en/workflows/receivables) shows the remainder.
+    With **Single-key shortcuts** on in the profile, the footer shows **↑/↓ Select transaction**, **1–3 Pick suggestion**, **Enter Confirm**, **I Ignore**. Letters do not fire inside a text field. **Ctrl+K** lists **Bank reconciliation** once the feature is on for the tenant. Weak suggestions are **Check** or **Weak**. **Enter** does not confirm them; the hint is **Weak suggestion: press 1–3 to pick, then Enter**. When several invoices match equally well, none is preselected and **Enter** books nothing; below **Confirm** you read for example **2 invoices match equally well – pick one**. They are sorted by due date, oldest first. **Search another invoice** finds an issued invoice by hand. A match does not change the invoice status; **Open** on [Receivables](/en/workflows/receivables) shows the remainder.
   </Accordion>
   <Accordion title="Amount and conflict">
     **Confirm** cannot exceed the open invoice amount. If the transaction no longer fits, you see **The transfer or invoice changed, or the allocation exceeds the available balance. Refresh and review the amounts.** Outgoing amounts cannot be ignored; they stay under **Open**.

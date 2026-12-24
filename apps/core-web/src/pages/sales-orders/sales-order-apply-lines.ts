@@ -66,21 +66,25 @@ export function applySalesOrderLines(
   updateRows(form, rows, next)
   form.reset(form.getValues(), { keepValues: true })
   if (!input || !before) return
-  let typedSince = false
-  const onInput = () => {
-    typedSince = true
+  // Typing before the next frame changes the value too; that text is the user's own and must not be selected.
+  let hasTyped = false
+  const noteTyping = () => {
+    hasTyped = true
   }
-  input.addEventListener('input', onInput)
+  const typingEvents = ['input', 'change']
+  typingEvents.forEach((type) => input.addEventListener(type, noteTyping))
   requestAnimationFrame(() => {
-    input.removeEventListener('input', onInput)
+    typingEvents.forEach((type) => input.removeEventListener(type, noteTyping))
     if (!input.isConnected) return
+    // The user went on to another field in the meantime: the cursor stays there.
+    const active = document.activeElement
+    if (active && active !== document.body && active !== input) return
     // Moving a row in the page can drop the focus; taking it back must not select the typed text.
     if (document.activeElement !== input) {
       input.focus()
       input.setSelectionRange(before.start, before.end)
     }
     // The other person's value arrived in this field: selected, so typing replaces it as after a tap.
-    // Not for text typed since then: the next key would replace it.
-    if (!typedSince && input.value !== before.value) input.select()
+    if (!hasTyped && input.value !== before.value) input.select()
   })
 }

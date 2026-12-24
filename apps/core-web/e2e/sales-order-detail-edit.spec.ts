@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -133,10 +134,9 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(patches[0].items).toHaveLength(2)
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 1 })
 
-    const changed = page.waitForResponse(isPatch)
     await page.locator('input[inputmode="decimal"]').first().fill('3')
-    await changed
-    expect(patches[patches.length - 1].items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
+    // The next save to answer may still carry the state before this change.
+    await expect.poll(() => patches.at(-1)?.items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
     await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-detail-line-added-qty-changed-de-375', {
@@ -374,7 +374,7 @@ test.describe('Leaving a sales order with unsaved changes (AUT-3358)', () => {
     await expect(dialog).toContainText(leave.title)
     await expect(dialog).toContainText(quantityMissing)
     for (const name of [stayLabel, discardLabel]) {
-      expect((await dialog.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(dialog.getByRole('button', { name }))).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('sales-order-detail-leave-invalid-menu-de-375', {
       body: await page.screenshot(),
@@ -499,7 +499,7 @@ test.describe('Leaving a sales order with unsaved changes (AUT-3358)', () => {
     await expect(page.locator('#line-0-price')).toHaveValue('99,00')
     const retry = page.getByRole('button', { name: deSales.orders.detail.retrySave })
     await expect(retry).toBeVisible()
-    expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(retry)).toBeGreaterThanOrEqual(44)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-detail-save-retry-de-375', {
       body: await page.screenshot(),

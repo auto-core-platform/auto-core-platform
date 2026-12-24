@@ -9,6 +9,7 @@ import App from './App.tsx'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { ScopeContextGate } from '@/auth/ScopeContextProvider'
 import { I18nProvider } from '@/lib/i18n'
+import { RateLimitNotice } from '@/components/shell/RateLimitNotice'
 import { AppThemeProvider } from '@/components/theme/AppThemeProvider'
 import { registerVitePreloadErrorHandler } from '@/lib/chunk-load-recovery'
 import { captureInstallPrompt } from '@/pwa/install-prompt'
@@ -60,6 +61,7 @@ createRoot(document.getElementById('root')!, {
       <I18nProvider>
         <AppThemeProvider>
           <QueryClientProvider client={queryClient}>
+            <RateLimitNotice />
             <AuthProvider>
               <ScopeContextGate>
                 <App />

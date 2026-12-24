@@ -223,6 +223,7 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.change(quantity, { target: { value: '2' } })
     await settle()
     expect(createMutation).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.retrySave })).not.toBeInTheDocument()
 
     await clickDone()
 
@@ -246,6 +247,36 @@ describe('SalesOrderCreate autosave', () => {
     expect(createMutation).toHaveBeenCalledTimes(1)
     expect(mockNavigate).toHaveBeenCalledWith('/sales-orders/so-1')
     expect(asMock(salesOrdersApi.useUpdateSalesOrder).mock.results[0]?.value.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the first save fails THEN "Erneut speichern" sends the order again with the same key', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    const createMutation = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1', tax_rate: '20' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    vi.useFakeTimers()
+
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
+    await settle()
+    expect(createMutation).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.retrySave }))
+    await settle()
+
+    expect(createMutation).toHaveBeenCalledTimes(2)
+    const [first, second] = createMutation.mock.calls.map(([payload]) => payload)
+    expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    expect(screen.getByText(deCommon.documentSave.saved)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.retrySave })).not.toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('flushes a pending autosave before navigating on Done', async () => {

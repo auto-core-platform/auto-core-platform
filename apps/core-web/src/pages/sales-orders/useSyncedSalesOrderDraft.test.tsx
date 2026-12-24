@@ -154,7 +154,7 @@ describe('two people in one sales order (AUT-3355)', () => {
     field.setSelectionRange(1, 1)
     await waitFor(() => expect(update).toHaveBeenCalled(), WAIT)
     // Typed on while the answer and the other person's lines are on their way.
-    fireEvent.input(field, { target: { value: typed } })
+    fireEvent.change(field, { target: { value: typed } })
     await screen.findByTestId('sales-order-conflict', undefined, WAIT)
     await waitFor(() => expect(price(1)).toHaveValue('12,00'))
 

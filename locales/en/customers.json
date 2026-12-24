@@ -305,6 +305,7 @@
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
     "overdueInvoicesHint": "Overdue invoices – check with accounting",
+    "overdueInvoicesHintAsOf": "Legacy data as of {{date}}",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",
     "receivablesBadgeLink": "{{amounts}} – show open items",
@@ -476,7 +477,8 @@
       "newVersionOpen": "New edition open",
       "lastSigned": "Last: edition {{version}} on {{date}}",
       "requestOpen": "Request open since {{date}}",
-      "never": "Never signed"
+      "never": "Never signed",
+      "currentPaper": "Current: version {{version}} signed on paper on {{date}}"
     },
     "actions": {
       "open": "Open privacy notice",
@@ -486,7 +488,10 @@
       "showLink": "Show link",
       "refresh": "Refresh status",
       "withdraw": "Withdraw request",
-      "signedPdf": "Proof PDF"
+      "signedPdf": "Proof PDF",
+      "printTemplate": "Print form",
+      "paper": "Record paper signature",
+      "paperProof": "Paper proof"
     },
     "template": {
       "setUp": "Set up template",
@@ -512,7 +517,8 @@
       "linkEmailSent": "Link sent by email",
       "handoutCreated": "Link is being prepared",
       "refreshed": "Status refreshed",
-      "withdrawn": "Request withdrawn"
+      "withdrawn": "Request withdrawn",
+      "paperSaved": "Paper signature saved"
     },
     "errors": {
       "generic": "Action not possible. Please try again.",
@@ -526,7 +532,13 @@
       "SIGNATURE_LINK_NOT_AVAILABLE": "The link is no longer available.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "No signed PDF available.",
       "AUTOSIGN_UNREACHABLE": "autosign is not reachable.",
-      "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused."
+      "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused.",
+      "PRIVACY_PAPER_ALREADY_RECORDED": "This paper is already recorded.",
+      "PRIVACY_PAPER_TYPE_UNSUPPORTED": "PDF, JPG or PNG only.",
+      "PRIVACY_PAPER_DATE_INVALID": "The date must not be in the future.",
+      "PRIVACY_PAPER_UNKNOWN_CONSENT": "The consent is not part of this version.",
+      "PURCHASE_DOCUMENT_TOO_LARGE": "The file is larger than 10 MB.",
+      "PURCHASE_DOCUMENT_REQUIRED": "Please choose a file."
     },
     "notApplied": {
       "title": "Choices not applied",
@@ -536,13 +548,29 @@
     },
     "source": {
       "signature": "Signature (autosign)",
-      "line": "Source: {{source}} of {{date}} – {{purposes}}"
+      "line": "Source: {{source}} of {{date}} – {{purposes}}",
+      "paper": "Signature (paper)"
     },
     "timeline": {
       "receipt": "Privacy notice edition {{version}} signed",
       "receiptNote": "Notice acknowledged, not a consent.",
       "version": "Edition {{version}}",
-      "showText": "Show text shown"
+      "showText": "Show text shown",
+      "signedOn": "Signed on {{date}}",
+      "paperRecordedBy": "Source: paper – recorded by {{name}}"
+    },
+    "paper": {
+      "version": "Version",
+      "date": "Signed on",
+      "file": "Photo or scan",
+      "consents": "Ticked consents",
+      "save": "Save",
+      "blocked": {
+        "dateAndFile": "Date and file are missing",
+        "date": "Date is missing",
+        "file": "File is missing",
+        "fileTooLarge": "File larger than 10 MB"
+      }
     }
   },
   "merge": {

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { formatCurrency, formatNumber } from '@/lib/format'
@@ -6,7 +5,7 @@ import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { cn } from '@/lib/utils'
 import { formatKpiPeriod } from './workshop-kpi-format'
 
-export type KpiCompareMode = 'previous' | 'year' | 'off'
+export type KpiCompareMode = 'previous' | 'month' | 'year' | 'off'
 export type KpiDeltaMetric = 'utilisation' | 'productivity' | 'sold' | 'laborNet'
 
 const DAY_MS = 86_400_000
@@ -27,6 +26,16 @@ function shiftYear(iso: string): string {
   return toIso(Date.UTC(y - 1, m - 1, Math.min(d, lastDay)))
 }
 
+/** Same days one month earlier, clamped to that month's length; a full month stays a full month. */
+function shiftMonth(from: string, to: string): { from: string; to: string } {
+  const shift = (iso: string, toMonthEnd: boolean) => {
+    const [y, m, d] = isoParts(iso)
+    const lastDay = new Date(Date.UTC(y, m - 1, 0)).getUTCDate()
+    return toIso(Date.UTC(y, m - 2, toMonthEnd ? lastDay : Math.min(d, lastDay)))
+  }
+  return { from: shift(from, false), to: shift(to, wholeMonths(from, to) != null) }
+}
+
 function isoParts(iso: string): [number, number, number] {
   const [y, m, d] = iso.split('-').map(Number)
   return [y, m, d]
@@ -43,10 +52,12 @@ function wholeMonths(from: string, to: string): number | null {
 
 /**
  * "previous" = the same number of whole calendar months directly before (when the range is whole months),
- * otherwise the same-length range directly before `from`; "year" = same range one year earlier.
+ * otherwise the same-length range directly before `from`; "month" = same days one month earlier (the dashboard
+ * card's comparison); "year" = same range one year earlier.
  */
 export function compareRange(mode: KpiCompareMode, from: string, to: string): { from: string; to: string } | null {
   if (mode === 'off' || !from || !to || parseIso(to) < parseIso(from)) return null
+  if (mode === 'month') return shiftMonth(from, to)
   if (mode === 'year') return { from: shiftYear(from), to: shiftYear(to) }
   const months = wholeMonths(from, to)
   if (months != null) {
@@ -121,13 +132,10 @@ export function KpiDelta({ metric, diff }: { metric: KpiDeltaMetric; diff: numbe
 }
 
 /** Comparison mode plus the second report query for the comparison range (off by default when the range is invalid). */
-export function useKpiComparison(filters: { siteId: string; from: string; to: string; groupBy: 'mechanic' | 'week' | 'month' }, mechanicDetail: boolean) {
-  const [compare, setCompare] = useState<KpiCompareMode>('previous')
+export function useKpiComparison(filters: { siteId: string; from: string; to: string; groupBy: 'mechanic' | 'week' | 'month' }, compare: KpiCompareMode, mechanicDetail: boolean) {
   const range = compareRange(compare, filters.from, filters.to)
   const query = useWorkshopKpiReport({ ...filters, from: range?.from ?? '', to: range?.to ?? '' }, range != null, { mechanicDetail })
   return {
-    compare,
-    setCompare,
     range,
     previousReport: range ? query.data : undefined,
     isError: range != null && query.isError,

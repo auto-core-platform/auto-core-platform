@@ -13,7 +13,9 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -39,7 +41,13 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsEnum(WorkshopLineItemType)
   type!: WorkshopLineItemType;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Empty only for an existing line stored without a number (open part request).',
+  })
+  @ValidateIf((line: { id?: string; itemNo?: unknown }) =>
+    Boolean(!line.id || line.itemNo !== ''),
+  )
   @IsString()
   @IsNotEmpty()
   itemNo!: string;
@@ -85,6 +93,28 @@ export class ReplaceWorkshopTaskLineItemDto {
   @Min(0)
   @MaxLineItemPrice()
   grossUnitPrice?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    description:
+      'VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled).',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  taxRate?: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 300,
+    description: 'Reason for 0 % VAT, printed on the invoice.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  taxReason?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

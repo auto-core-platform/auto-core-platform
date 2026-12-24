@@ -9,7 +9,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
-import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
@@ -46,6 +45,7 @@ import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
 import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
+import { SalesOrderSaveState } from './SalesOrderSaveState'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -454,7 +454,7 @@ export default function SalesOrderCreate() {
     (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
     [overridePayload],
   )
-  const { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -487,7 +487,7 @@ export default function SalesOrderCreate() {
         }
         title={t('orders.create.title')}
         description={t('orders.create.description')}
-        actions={<DocumentSaveIndicator status={saveStatus} />}
+        actions={<SalesOrderSaveState status={saveStatus} canRetry={block.savesByItself} onRetry={() => void flush()} />}
       />
 
       <Form {...form}>
