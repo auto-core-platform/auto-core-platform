@@ -11,9 +11,35 @@ describe('CustomFieldsGdprService', () => {
   };
   const tenantId = 'tenant-1';
   const customerId = 'cust-1';
+  const linkedRecordMocks = () =>
+    Object.fromEntries(
+      [
+        'legacyDocument',
+        'creditNote',
+        'payment',
+        'tyreSet',
+        'vehiclePurchase',
+        'vehicleSale',
+        'workshopEstimate',
+        'loanerBooking',
+        'workshopBookingRequest',
+        'customerCommunicationState',
+        'customerDunningBlock',
+        'customerPrivacyNoticeReceipt',
+        'signatureRequest',
+        'pickerlContactLog',
+        'pickerlHiddenVehicle',
+        'registrationDocumentIntake',
+        'notificationOutbox',
+        'importJobRow',
+        'externalIdMapping',
+        'eInvoiceRecipientRequirement',
+      ].map((model) => [model, { findMany: jest.fn().mockResolvedValue([]) }]),
+    );
 
   it('exports custom field values with labels for customer and vehicles even when definitions are archived', async () => {
     const prisma = {
+      ...linkedRecordMocks(),
       customer: {
         findFirst: jest.fn().mockResolvedValue({
           id: customerId,

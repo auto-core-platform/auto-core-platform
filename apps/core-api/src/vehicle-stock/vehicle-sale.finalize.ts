@@ -70,6 +70,16 @@ export async function findLockedDraftForFinalize(
   tenantId: string,
   lockSiteId: string,
 ): Promise<FinalizeSale> {
+  // A no-op write takes the row lock: a draft save without the site lock waits until the invoice is committed.
+  await tx.vehicleSale.updateMany({
+    where: {
+      id,
+      tenant_id: tenantId,
+      site_id: lockSiteId,
+      status: VehicleSaleStatus.DRAFT,
+    },
+    data: { status: VehicleSaleStatus.DRAFT },
+  });
   const lockedSale = await tx.vehicleSale.findFirst({
     where: {
       id,

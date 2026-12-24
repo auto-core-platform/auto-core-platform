@@ -41,6 +41,14 @@ export class WorkshopOrderStatusScheduleFilterDto {
 
   @ApiPropertyOptional({
     description:
+      'AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED).',
+  })
+  @IsOptional()
+  @Matches(/^(today|\d{4}-\d{2}-\d{2})$/)
+  workshopDay?: string;
+
+  @ApiPropertyOptional({
+    description:
       'Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).',
   })
   @IsOptional()

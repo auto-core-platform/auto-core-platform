@@ -13,7 +13,7 @@ export function LegacyOpenItemAging({
   active,
   onChange,
 }: {
-  list: { data: LegacyOpenItemList | undefined; isError: boolean }
+  list: { data: Pick<LegacyOpenItemList, 'aging'> | undefined; isError: boolean }
   active: LegacyOpenItemAgeBucket | undefined
   onChange: (bucket: LegacyOpenItemAgeBucket | undefined) => void
 }) {

@@ -21,6 +21,8 @@ import {
 } from '../accounting-export-codes.js';
 import {
   ACCOUNTING_EXPORT_READINESS_SORT_FIELDS,
+  ACCOUNTING_EXPORT_READINESS_STATUSES,
+  type AccountingExportReadinessStatus,
   type AccountingExportReadinessSortDirection,
   type AccountingExportReadinessSortField,
 } from '../accounting-export-readiness.js';
@@ -43,6 +45,11 @@ export class AccountingExportReadinessQueryDto {
   @IsCalendarDate('EXPORT_INVALID_RANGE')
   dateTo!: string;
 
+  @ApiPropertyOptional({ enum: ACCOUNTING_EXPORT_READINESS_STATUSES })
+  @IsOptional()
+  @IsIn([...ACCOUNTING_EXPORT_READINESS_STATUSES])
+  status?: AccountingExportReadinessStatus;
+
   @ApiPropertyOptional({ enum: ACCOUNTING_EXPORT_BLOCKER_CODES })
   @IsOptional()
   @IsIn([...ACCOUNTING_EXPORT_BLOCKER_CODES])
@@ -61,7 +68,7 @@ export class AccountingExportReadinessQueryDto {
 
   @ApiPropertyOptional({
     enum: ACCOUNTING_EXPORT_READINESS_SORT_FIELDS,
-    default: 'date',
+    default: 'status',
   })
   @IsOptional()
   @IsIn([...ACCOUNTING_EXPORT_READINESS_SORT_FIELDS])
@@ -178,6 +185,13 @@ export class AccountingExportReadinessDocumentDto {
 
   @ApiProperty({ type: String, nullable: true })
   partyName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Supplier of an incoming bill; null for other documents.',
+  })
+  vendorId!: string | null;
 
   @ApiProperty({
     type: String,

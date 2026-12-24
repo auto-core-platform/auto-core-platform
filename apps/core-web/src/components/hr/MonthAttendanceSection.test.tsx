@@ -12,9 +12,10 @@ vi.mock('@/api/hr', () => ({
 }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 
-const total = (day: string, workMinutes: number, incomplete = false, doctorMinutes = 0) => ({
-  employeeId: 'anna', day, workMinutes, pauseMinutes: 30, doctorMinutes, incomplete,
+const total = (day: string, workMinutes: number, incomplete = false, doctorMinutes = 0, shifts: object[] = []) => ({
+  employeeId: 'anna', day, workMinutes, pauseMinutes: 30, doctorMinutes, incomplete, breakMissing: false, shifts,
 })
+const shift = (startAt: string, endAt: string | null, running = false) => ({ startAt, endAt, workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, running })
 
 function LocationProbe() {
   return <output data-testid='search'>{useLocation().search}</output>
@@ -79,21 +80,19 @@ describe('MonthAttendanceSection days (AUT-3017)', () => {
     expect(dayTexts()).toHaveLength(3)
   })
 
-  it('WHEN a day has events THEN clock-in and clock-out times and doctor time show', () => {
-    api.events.mockReturnValue([
-      { id: 'e1', employeeId: 'anna', type: 'CLOCK_IN', occurredAt: '2026-08-03T05:20:00Z', voided: false },
-      { id: 'e2', employeeId: 'anna', type: 'CLOCK_OUT', occurredAt: '2026-08-03T15:00:00Z', voided: false },
-    ])
-    api.totals.mockReturnValue([total('2026-08-03', 480, false, 60)])
+  it('WHEN a day has two shifts THEN both show with their times, then the day totals', () => {
+    api.totals.mockReturnValue([total('2026-08-03', 480, false, 60, [
+      shift('2026-08-03T05:20:00Z', '2026-08-03T10:00:00Z'),
+      shift('2026-08-03T11:00:00Z', '2026-08-03T15:00:00Z'),
+    ])])
     renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&details=anna')
-    expect(dayTexts()).toEqual([expect.stringContaining('Kommen 07:20Gehen 17:00Arbeitszeit 8:00Pause 0:30Arzt 1:00')])
+    expect(dayTexts()).toEqual([expect.stringContaining('Kommen 07:20Gehen 12:00Kommen 13:00Gehen 17:00Arbeitszeit 8:00Pause 0:30Arzt 1:00')])
   })
 
-  it('WHEN a shift is still running today THEN the day shows no status', () => {
-    api.events.mockReturnValue([{ id: 'e1', employeeId: 'anna', type: 'CLOCK_IN', occurredAt: '2026-09-15T06:00:00Z', voided: false }])
-    api.totals.mockReturnValue([total('2026-09-15', 120)])
+  it('WHEN a shift is still running today THEN the day is marked and shows no minutes', () => {
+    api.totals.mockReturnValue([total('2026-09-15', 120, false, 0, [shift('2026-09-15T06:00:00Z', null, true)])])
     renderSection(vi.fn(), '/hr/clock?view=month&details=anna')
-    expect(dayTexts()).toEqual([expect.stringMatching(/^15\.09\.2026Kommen 08:00Gehen –/)])
+    expect(dayTexts()).toEqual(['15.09.2026läuft nochKommen 08:00Gehen –'])
   })
 
   it('WHEN an employee has no days THEN the expanded row says so', () => {
@@ -108,5 +107,30 @@ describe('MonthAttendanceSection days (AUT-3017)', () => {
     expect(screen.getByRole('list', { name: 'Days of Anna Leiter' })).toBeInTheDocument()
     expect(dayTexts()[1]).toContain('IncompleteIn –Out –')
     expect(dayTexts()[2]).toContain('2026In –Out –')
+  })
+})
+
+describe('MonthAttendanceSection (AUT-3016)', () => {
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+    api.events.mockReturnValue([])
+  })
+  afterEach(cleanup)
+
+  const renderWithShift = (running: boolean) => {
+    api.totals.mockReturnValue([total('2026-08-03', 60, false, 0, [shift('2026-08-03T06:00:00Z', running ? null : '2026-08-03T07:00:00Z', running)])])
+    renderSection()
+  }
+
+  it('WHEN a shift still runs THEN the table marks the employee and leaves the day out of the total', () => {
+    renderWithShift(true)
+    expect(screen.getAllByText('läuft noch').length).toBeGreaterThan(0)
+    expect(screen.queryByText('1:00')).not.toBeInTheDocument()
+  })
+
+  it('WHEN no shift runs THEN the table has no running mark and counts the day', () => {
+    renderWithShift(false)
+    expect(screen.queryByText('läuft noch')).not.toBeInTheDocument()
+    expect(screen.getAllByText('1:00').length).toBeGreaterThan(0)
   })
 })

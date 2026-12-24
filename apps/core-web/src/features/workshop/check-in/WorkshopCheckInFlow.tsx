@@ -40,11 +40,11 @@ import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterR
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 import { withChecklistAnswers } from './check-in-checklist'
-import { CheckInConflictDialog } from './CheckInConflictDialog'
-import { draftFromCheckIn, orderPrefillFrom, withoutMedia, type CheckInDraftSnapshot } from './check-in-draft'
-import { buildUpdatePayload } from './check-in-draft'
+import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
+import { useCheckInConflict } from './useCheckInConflict'
+import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
+import { checkInPhotoState, liveSessionMedia } from './check-in-review-photos'
 import {
   buildOrderOfflineScopeKey,
   clearPendingCheckInCreate,
@@ -184,6 +184,7 @@ function useCheckInTyrePhotos(enqueueOfflinePhoto: (file: File, id: string) => P
   }, [])
 
   const registerPreview = (mediaId: string, objectUrl: string) => {
+    previewUrlsRef.current.add(objectUrl)
     setLocalPreviewUrls((previous) => ({ ...previous, [mediaId]: objectUrl }))
   }
 
@@ -233,79 +234,6 @@ function getCheckInMediaList(
   return [...checkInExisting, ...newSession]
 }
 
-function CheckInConflictDialogHost({
-  open,
-  completedRemotely,
-  orderId,
-  localDraftRef,
-  checkInQuery,
-  replaceDraft,
-  restoreLocalDraft,
-  offline,
-  onClose,
-}: {
-  open: boolean
-  completedRemotely: boolean
-  orderId: string
-  localDraftRef: React.MutableRefObject<CheckInDraftSnapshot | null>
-  checkInQuery: ReturnType<typeof useWorkshopCheckIn>
-  replaceDraft: (draft: CheckInDraftSnapshot, revision: number) => void
-  restoreLocalDraft: (draft: CheckInDraftSnapshot, baseRevision: number) => void
-  offline: ReturnType<typeof useCheckInOffline>
-  onClose: () => void
-}) {
-  const onKeepServer = async () => {
-    onClose()
-    localDraftRef.current = null
-    const fresh = await checkInQuery.refetch()
-    if (fresh.data) {
-      replaceDraft(draftFromCheckIn(fresh.data), fresh.data.revision)
-    }
-    await offline.discardLocalDraft()
-  }
-
-  const onReapplyLocal = async () => {
-    onClose()
-    const snapshot = localDraftRef.current
-    const fresh = await checkInQuery.refetch()
-    if (!snapshot || !fresh.data) return
-    try {
-      // Links to photos still queued would be refused; they follow after the upload.
-      const sent = withoutMedia(snapshot, await offline.pendingPhotoIds())
-      const updated = await updateWorkshopCheckInDraft(orderId, {
-        ...buildUpdatePayload(fresh.data.revision, sent),
-      })
-      replaceDraft(draftFromCheckIn(updated), updated.revision)
-      localDraftRef.current = null
-      if (sent === snapshot) await offline.markDraftSynced(snapshot)
-      else restoreLocalDraft(snapshot, updated.revision)
-      await checkInQuery.refetch()
-    } catch (error: unknown) {
-      toast.error(describeWorkshopCheckInError(error))
-    }
-  }
-
-  const onDiscardLocal = async () => {
-    onClose()
-    localDraftRef.current = null
-    await offline.discardLocalDraft()
-    const fresh = await checkInQuery.refetch()
-    if (fresh.data) {
-      replaceDraft(draftFromCheckIn(fresh.data), fresh.data.revision)
-    }
-  }
-
-  return (
-    <CheckInConflictDialog
-      open={open}
-      completedRemotely={completedRemotely}
-      onKeepServer={onKeepServer}
-      onReapplyLocal={onReapplyLocal}
-      onDiscardLocal={onDiscardLocal}
-    />
-  )
-}
-
 /** The signature covers what the screen shows, so sending a queued answer later is not a change. */
 function answeredInspection(inspection: WorkshopCheckInInspection | undefined, answers: CheckInChecklistAnswers) {
   return inspection && { ...inspection, items: withChecklistAnswers(inspection.items, answers) }
@@ -328,12 +256,11 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
   const createStartedRef = useRef(false)
-  const [conflictOpen, setConflictOpen] = useState(false)
+  const { conflict, openConflict, closeConflict, isConflictOpen } = useCheckInConflict()
   const [sendTurn] = useState(createCheckInSendTurn)
   const online = useOnlineStatus()
   const [nextAttempted, setNextAttempted] = useState(false)
   const [odometerPending, setOdometerPending] = useState(false)
-  const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
@@ -382,7 +309,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
   const offlineRef = useRef<ReturnType<typeof useCheckInOffline> | null>(null)
   const replaceDraftRef = useRef<
-    (snapshot: CheckInDraftSnapshot, revision?: number) => void
+    (snapshot: CheckInDraftSnapshot, revision: number) => void
   >(() => {})
 
   const persistDraftLocally = useCallback(
@@ -392,32 +319,36 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       announce = false,
       baseRevision?: number,
     ) => {
-      localDraftRef.current = snapshot
+      if (!isConflictOpen()) localDraftRef.current = snapshot
       await offlineRef.current?.persistDraftLocally(snapshot, dirty, {
         announce,
         baseRevision,
       })
     },
-    [],
+    [isConflictOpen],
   )
 
   const onServerDraftSaved = useCallback(
-    async (syncedSnapshot: CheckInDraftSnapshot) => {
-      await offlineRef.current?.markDraftSynced(syncedSnapshot)
+    async (syncedSnapshot: CheckInDraftSnapshot, revision: number) => {
+      await offlineRef.current?.markDraftSynced(syncedSnapshot, revision)
     },
     [],
   )
 
   const refetchCheckInRef = useRef(checkInQuery.refetch)
 
+  /** The page may show the server version while a conflict is open; the typed values are only in this ref then. */
+  const keepLocalDraft = useCallback(() => {
+    if (!isConflictOpen()) localDraftRef.current = latestDraftRef.current
+  }, [isConflictOpen])
+
   const onRevisionConflict = useCallback(async () => {
     const result = await refetchCheckInRef.current()
     const fresh = result.data ?? null
-    localDraftRef.current = latestDraftRef.current
-    setConflictCompletedRemotely(fresh?.status === 'COMPLETED')
-    setConflictOpen(true)
+    keepLocalDraft()
+    openConflict(fresh?.status === 'COMPLETED')
     return fresh
-  }, [])
+  }, [keepLocalDraft, openConflict])
 
   const onHydrateConflict = useCallback(
     (conflict: {
@@ -426,10 +357,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       serverRevision: number
     }) => {
       localDraftRef.current = conflict.draft
-      setConflictCompletedRemotely(checkInQuery.data?.status === 'COMPLETED')
-      setConflictOpen(true)
+      openConflict(checkInQuery.data?.status === 'COMPLETED')
     },
-    [checkInQuery.data?.status],
+    [checkInQuery.data?.status, openConflict],
   )
 
   const pendingMediaIds = useCallback(async () => (await offlineRef.current?.pendingPhotoIds()) ?? [], [])
@@ -439,6 +369,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sendUnsent,
     replaceDraft,
     restoreLocalDraft,
+    settleWithoutServer,
     patchDraft,
     patchCondition,
     saveStatus,
@@ -453,14 +384,15 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     orderPrefill: orderPrefillFrom(orderQuery.data),
     sendTurn,
     pendingMediaIds,
+    givenUpMediaIds: () => checkInPhotoState(offlineRef.current?.queuedPhotos ?? [], mediaQuery).givenUp,
   })
 
   const onApplyLocalDraft = useCallback(
     (snapshot: CheckInDraftSnapshot, baseRevision: number) => {
       localDraftRef.current = snapshot
-      restoreLocalDraft(snapshot, baseRevision)
+      if (!restoreLocalDraft(snapshot, baseRevision)) openConflict(false)
     },
-    [restoreLocalDraft],
+    [openConflict, restoreLocalDraft],
   )
 
   const onRevisionSynced = useCallback(() => {
@@ -486,10 +418,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   )
 
   const onUploadConflict = useCallback(() => {
-    localDraftRef.current = latestDraftRef.current
-    setConflictCompletedRemotely(false)
-    setConflictOpen(true)
-  }, [])
+    keepLocalDraft()
+    openConflict(false)
+  }, [keepLocalDraft, openConflict])
 
   const onPhotoRejected = useCallback(() => {
     toast.error(t('checkIn.media.rejected', { count: 1 }))
@@ -609,12 +540,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sessionQuery.data,
   ])
 
+  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery)
+
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
   const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, signatureMediaId)
   const checkInMedia = useMemo(
-    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, sessionMedia),
-    [mediaQuery.isError, mediaQuery.data, sessionMedia],
+    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, liveSessionMedia(sessionMedia, offline.queuedPhotos)),
+    [mediaQuery.isError, mediaQuery.data, sessionMedia, offline.queuedPhotos],
   )
 
   if (checkInQuery.isError) {
@@ -709,6 +642,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     readOnly,
     online,
     odometerPending,
+    photoBlock: photos.block,
   })
 
   const handleNext = () =>
@@ -904,6 +838,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             signatureBasis={checkInSignatureBasis(draft, answeredInspection(inspectionQuery.data, checklist.answers), [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
             media={checkInMedia}
             localPreviewUrls={localPreviewUrls}
+            {...photos.summary}
           />
         )}
 
@@ -958,15 +893,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         </footer>
 
         <CheckInConflictDialogHost
-          open={conflictOpen}
-          completedRemotely={conflictCompletedRemotely}
+          conflict={conflict}
           orderId={orderId}
           localDraftRef={localDraftRef}
-          checkInQuery={checkInQuery}
           replaceDraft={replaceDraft}
           restoreLocalDraft={restoreLocalDraft}
+          settleWithoutServer={settleWithoutServer}
           offline={offline}
-          onClose={() => setConflictOpen(false)}
+          onClose={closeConflict}
         />
       </div>
     </CheckInChecklistContext>

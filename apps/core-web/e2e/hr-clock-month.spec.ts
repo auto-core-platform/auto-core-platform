@@ -36,10 +36,17 @@ const EVENTS = [
   event('b2', BERND.id, 'CLOCK_OUT', 3, '16:00', { source: 'AUTO_SHIFT_CLOSE', needsReview: true }),
 ]
 
-const total = (employeeId: string, day: number, workMinutes: number, pauseMinutes = 0, incomplete = false) => ({
-  employeeId, day: `${prevMonth}-${String(day).padStart(2, '0')}`, workMinutes, pauseMinutes, doctorMinutes: 0, incomplete,
+const shift = (day: number, from: string, to: string, workMinutes: number, pauseMinutes = 0) => ({
+  startAt: at(day, from), endAt: at(day, to), workMinutes, pauseMinutes, doctorMinutes: 0, running: false,
 })
-const TOTALS = [total(ANNA.id, 3, 550, 30), total(ANNA.id, 4, 480), total(BERND.id, 3, 480)]
+const total = (employeeId: string, day: number, workMinutes: number, pauseMinutes = 0, shifts: ReturnType<typeof shift>[] = []) => ({
+  employeeId, day: `${prevMonth}-${String(day).padStart(2, '0')}`, workMinutes, pauseMinutes, doctorMinutes: 0, breakMissing: false, incomplete: false, shifts,
+})
+const TOTALS = [
+  total(ANNA.id, 3, 550, 30, [shift(3, '07:20', '17:00', 550, 30)]),
+  total(ANNA.id, 4, 480, 0, [shift(4, '08:00', '16:00', 480)]),
+  total(BERND.id, 3, 480, 0, [shift(3, '08:00', '16:00', 480)]),
+]
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
@@ -152,7 +159,13 @@ test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV s
     event('n3', ANNA.id, 'CLOCK_IN', 9, '02:30'),
     event('n4', ANNA.id, 'CLOCK_OUT', 9, '06:00'),
   ]
-  await mockHr(page, { events: night, totals: [total(ANNA.id, 8, 120), total(ANNA.id, 9, 330, 30)] })
+  await mockHr(page, {
+    events: night,
+    totals: [
+      total(ANNA.id, 8, 120, 0, [{ ...shift(8, '22:00', '22:00', 120), endAt: at(9, '00:00') }]),
+      total(ANNA.id, 9, 330, 30, [shift(9, '00:00', '06:00', 330, 30)]),
+    ],
+  })
   await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
   const region = page.getByRole('region', { name: 'Monatsauswertung' })
   await expect(region.getByText('7:30').first()).toBeVisible()
@@ -163,8 +176,8 @@ test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV s
   const chunks: Buffer[] = []
   for await (const chunk of stream) chunks.push(Buffer.from(chunk))
   const csv = Buffer.concat(chunks).toString('utf8')
-  expect(csv).toContain(`Anna Leiter;${prevMonth}-08;22:00;;2:00;0:00;0:00;`)
-  expect(csv).toContain(`Anna Leiter;${prevMonth}-09;02:30;06:00;5:30;0:30;0:00;`)
+  expect(csv).toContain(`Anna Leiter;${prevMonth}-08;22:00;24:00;2:00;0:00;0:00;`)
+  expect(csv).toContain(`Anna Leiter;${prevMonth}-09;00:00;06:00;5:30;0:30;0:00;`)
   expect(csv).toContain('Anna Leiter;Summe;;;7:30;0:30;0:00')
   expect(errors).toEqual([])
 })
@@ -185,11 +198,15 @@ test('WHEN a shift crosses the month change THEN each month shows its own share 
   const outAt = stamp(prevYear, prevMonthNo, 1, '06:00')
   const ev = (id: string, type: string, occurredAt: string) => ({ ...event(id, ANNA.id, type, 1, '00:00'), occurredAt, createdAt: occurredAt })
   const shift = [ev('m1', 'CLOCK_IN', inAt), ev('m2', 'CLOCK_OUT', outAt)]
-  const day = (m: string, d: number, minutes: number) => ({ employeeId: ANNA.id, day: `${m}-${String(d).padStart(2, '0')}`, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false })
+  const midnight = stamp(prevYear, prevMonthNo, 1, '00:00')
+  const day = (m: string, d: number, minutes: number, startAt: string, endAt: string) => ({
+    employeeId: ANNA.id, day: `${m}-${String(d).padStart(2, '0')}`, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, breakMissing: false, incomplete: false,
+    shifts: [{ startAt, endAt, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, running: false }],
+  })
   await mockHr(page, {
     byMonth: {
-      [firstMonth]: { events: [shift[0]], totals: [day(firstMonth, lastDay, 120)] },
-      [secondMonth]: { events: [shift[1]], totals: [day(secondMonth, 1, 360)] },
+      [firstMonth]: { events: [shift[0]], totals: [day(firstMonth, lastDay, 120, inAt, midnight)] },
+      [secondMonth]: { events: [shift[1]], totals: [day(secondMonth, 1, 360, midnight, outAt)] },
     },
   })
   const region = page.getByRole('region', { name: 'Monatsauswertung' })
@@ -212,7 +229,10 @@ test.describe('Zeiterfassung month days at 375px (AUT-3017)', () => {
     const errors = collectErrors(page)
     await mockHr(page, {
       events: [event('d1', ANNA.id, 'CLOCK_IN', 10, '08:00')],
-      totals: [total(ANNA.id, 9, 480, 30), total(ANNA.id, 10, 0, 0, true), total(ANNA.id, 11, 60, 0, true), total(ANNA.id, 12, 120, 0, true)],
+      totals: [
+        total(ANNA.id, 9, 480, 30, [shift(9, '07:30', '16:00', 480, 30)]),
+        ...[10, 11, 12].map((day) => ({ ...total(ANNA.id, day, 0), incomplete: true })),
+      ],
     })
     await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
     const region = page.getByRole('region', { name: 'Monatsauswertung' })
@@ -245,7 +265,11 @@ for (const width of [1280, 375]) {
       const errors = collectErrors(page)
       await mockHr(page, {
         daySummary: { workMinutes: 600, pauseMinutes: 1, doctorMinutes: 0, runningSince: null, breakMissing: true },
-        totals: [{ ...total(ANNA.id, 3, 600, 1), breakMissing: true }, { ...total(ANNA.id, 4, 600, 29), breakMissing: true }, total(BERND.id, 3, 600, 30)],
+        totals: [
+          { ...total(ANNA.id, 3, 600, 1, [shift(3, '07:20', '17:00', 600, 1)]), breakMissing: true },
+          { ...total(ANNA.id, 4, 600, 29, [shift(4, '08:00', '16:00', 600, 29)]), breakMissing: true },
+          total(BERND.id, 3, 600, 30, [shift(3, '08:00', '16:00', 600, 30)]),
+        ],
       })
       await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
       const hint = page.getByTestId('month-short-break')
