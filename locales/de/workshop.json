@@ -1318,6 +1318,11 @@
     "loading": "Werkstattauftrag wird geladen…",
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
+    "loadFailedTitle": "Konnte nicht geladen werden",
+    "loadFailedDescription": "Verbindung prüfen und erneut laden.",
+    "reload": "Erneut laden",
+    "otherSiteTitle": "Auftrag am Standort {{site}}",
+    "switchSite": "Zu {{site}} wechseln",
     "backToOrders": "Zurück zu Werkstattaufträgen",
     "finishOrder": {
       "title": "Auftrag {{number}} fertigmelden?",
@@ -2358,6 +2363,45 @@
       "photoShow": "Foto anzeigen",
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
+    },
+    "actual": {
+      "planned": "Geplant: {{from}} – {{to}}",
+      "handedOver": "Übergeben: {{time}}",
+      "returned": "Zurück: {{time}}",
+      "stillOut": "Noch nicht zurück"
+    },
+    "whoHad": {
+      "title": "Wer hatte den Wagen?",
+      "back": "Ersatzfahrzeuge",
+      "vehicle": "Kennzeichen",
+      "vehiclePlaceholder": "Wagen wählen",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "search": "Suchen",
+      "reason": {
+        "missing": "Wagen, Datum und Uhrzeit wählen",
+        "future": "Zeitpunkt liegt in der Zukunft"
+      },
+      "unknownVehicle": "Wagen gehört nicht zu diesem Standort.",
+      "notLent": "Der Wagen war nicht verliehen.",
+      "loading": "Lädt…",
+      "failed": "Abfrage fehlgeschlagen.",
+      "fleetFailed": "Fahrzeuge konnten nicht geladen werden.",
+      "protocol": "Protokoll öffnen",
+      "noHistory": "Noch keine Leihen für diesen Wagen.",
+      "exportFailed": "Export fehlgeschlagen.",
+      "csv": {
+        "fileName": "leihverlauf",
+        "plate": "Kennzeichen",
+        "customer": "Kunde",
+        "plannedFrom": "Geplant von",
+        "plannedTo": "Geplant bis",
+        "handedOver": "Übergeben",
+        "returned": "Zurück",
+        "odometerOut": "Km Übergabe",
+        "odometerIn": "Km Rückgabe",
+        "order": "Auftrag"
+      }
     }
   },
   "taskList": {
@@ -3312,6 +3356,9 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "loanerWhoHad": "Wer hatte den Wagen?",
+    "loanerHistoryPrint": "Antwort drucken",
+    "loanerHistoryExport": "Verlauf als CSV",
     "bookingRequestRetentionHold": "Sperrvermerk für Buchungsanfrage",
     "bookingRequestHoldSet": "Sperrvermerk setzen: {{request}}",
     "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}"

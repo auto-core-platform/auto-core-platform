@@ -1325,6 +1325,7 @@
     "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": "Der Hinweis gehört zu einem anderen Fahrzeug.",
     "WORKSHOP_OPENING_HOURS_INCOMPLETE": "Für jeden Wochentag wird genau ein Eintrag benötigt.",
     "WORKSHOP_ORDER_ALREADY_INVOICED": "Der Auftrag ist bereits abgerechnet.",
+    "WORKSHOP_ORDER_AT_OTHER_SITE": "Dieser Auftrag gehört zum Standort {{siteName}}.",
     "WORKSHOP_ORDER_CLOSED": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen oder verrechneten Auftrag übergeben werden.",
     "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "Die Übergabe eines verrechneten Auftrags lässt sich nicht zurücknehmen.",

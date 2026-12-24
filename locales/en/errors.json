@@ -1325,6 +1325,7 @@
     "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": "The notice belongs to a different vehicle.",
     "WORKSHOP_OPENING_HOURS_INCOMPLETE": "Each weekday needs exactly one entry.",
     "WORKSHOP_ORDER_ALREADY_INVOICED": "The order is already invoiced.",
+    "WORKSHOP_ORDER_AT_OTHER_SITE": "This order belongs to {{siteName}}.",
     "WORKSHOP_ORDER_CLOSED": "A closed job does not need another notice.",
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "The vehicle can only be handed over on a completed or invoiced order.",
     "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "The handover of an invoiced order cannot be undone.",
