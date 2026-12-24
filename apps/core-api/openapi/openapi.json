@@ -65027,6 +65027,24 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "scheduledEndAt": {
+            "type": "string"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer (ISO 8601)."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "description": "Extra work up to this amount (cents) needs no callback."
+          },
           "odometer": {
             "type": "number"
           },
@@ -65038,6 +65056,30 @@
           },
           "notes": {
             "type": "string"
+          },
+          "expectedReportedIssue": {
+            "type": "string",
+            "description": "Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED."
+          },
+          "expectedNotes": {
+            "type": "string",
+            "description": "Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue."
+          },
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "scheduledOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED."
+          },
+          "createSeparate": {
+            "type": "boolean",
+            "description": "Intake only: create a new order and leave the scheduled appointments of the vehicle untouched."
           }
         }
       },

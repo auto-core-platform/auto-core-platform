@@ -20050,10 +20050,30 @@ export interface components {
             intakeId?: string;
         };
         CreateRegistrationIntakeOrderDto: {
+            scheduledStartAt?: string;
+            scheduledEndAt?: string;
+            /** @description Pickup time promised to the customer (ISO 8601). */
+            pickupPromisedAt?: string;
+            callbackPhone?: string;
+            /** @description Extra work up to this amount (cents) needs no callback. */
+            approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
             reportedIssue?: string;
             notes?: string;
+            /** @description Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED. */
+            expectedReportedIssue?: string;
+            /** @description Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue. */
+            expectedNotes?: string;
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /**
+             * Format: uuid
+             * @description Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED.
+             */
+            scheduledOrderId?: string;
+            /** @description Intake only: create a new order and leave the scheduled appointments of the vehicle untouched. */
+            createSeparate?: boolean;
         };
         RecordFollowUpDto: {
             /** @enum {string} */
