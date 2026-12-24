@@ -1,6 +1,6 @@
 import type { Access } from '@/access/access'
 import { ChevronsLeft, ChevronsRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -335,6 +335,18 @@ function LegacyOpenItemsSums({ data, selected }: { data: LegacyOpenItemList; sel
   return data.items.length > 0 ? <LegacyOpenItemsTotals totals={data.totals} /> : null
 }
 
+/** Nothing imported yet (no balance date at all), or nothing left after the filters. */
+function LegacyOpenItemsEmpty({ asOf, sums }: { asOf: string | null | undefined; sums: ReactNode }) {
+  const { t } = useTranslation('finance')
+  if (asOf === null) return <LegacyOpenItemsNoImport />
+  return (
+    <>
+      {sums}
+      <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
+    </>
+  )
+}
+
 export function LegacyOpenItemsBody({
   data,
   isPending,
@@ -369,17 +381,9 @@ export function LegacyOpenItemsBody({
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
   const items = data?.items ?? []
-  if (items.length === 0 && data?.as_of === null) return <LegacyOpenItemsNoImport />
-  const withLegalEntity = (data?.legal_entities?.length ?? 0) > 1
   const sums = data ? <LegacyOpenItemsSums data={data} selected={selectedLegalEntity} /> : null
-  if (items.length === 0) {
-    return (
-      <>
-        {sums}
-        <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
-      </>
-    )
-  }
+  if (items.length === 0) return <LegacyOpenItemsEmpty asOf={data?.as_of} sums={sums} />
+  const withLegalEntity = (data?.legal_entities?.length ?? 0) > 1
   return (
     <>
       {sums}
