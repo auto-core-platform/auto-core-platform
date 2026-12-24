@@ -649,4 +649,55 @@ describe('useCheckInDraftAutosave: own photo delete (AUT-3908)', () => {
     expect(onRevisionConflict).not.toHaveBeenCalled()
     expect(result.current.draft?.damage_markers).toEqual([detached, added])
   })
+
+  async function openLinkedDraft() {
+    const record = { ...baseRecord, damage_markers_json: [marker] } as unknown as WorkshopCheckIn
+    const persist = vi.fn(async () => undefined)
+    const synced = vi.fn(async () => undefined)
+    const hook = renderHook(() =>
+      useCheckInDraftAutosave({
+        orderId: 'order-1',
+        record,
+        readOnly: false,
+        persistDraftLocally: persist,
+        onServerDraftSaved: synced,
+      }),
+    )
+    await waitFor(() => expect(hook.result.current.draft?.damage_markers).toHaveLength(1))
+    const lastWrite = () => persist.mock.lastCall as unknown as [{ damage_markers: CheckInDamageMarker[] }, boolean]
+    return { ...hook, record, synced, lastWrite }
+  }
+
+  it('stores the cleaned draft as synchronised when the server already holds it', async () => {
+    mutateAsync.mockReset()
+    const { result, lastWrite } = await openLinkedDraft()
+
+    act(() => result.current.forgetMedia('photo-a'))
+    // The step drops the photo from the markers right after; nothing is left to change.
+    act(() => result.current.patchDraft(() => null))
+
+    expect(lastWrite()[0].damage_markers[0].media_ids).toEqual([])
+    expect(lastWrite()[1]).toBe(false)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('keeps the draft unsent until another edit is saved', async () => {
+    const { result, record, synced, lastWrite } = await openLinkedDraft()
+    mutateAsync.mockReset().mockResolvedValue({
+      ...record,
+      revision: 2,
+      items_left: 'child seat',
+      damage_markers_json: [{ ...marker, media_ids: [] }],
+    })
+
+    act(() => result.current.patchDraft({ items_left: 'child seat' }))
+    act(() => result.current.forgetMedia('photo-a'))
+    expect(lastWrite()[1]).toBe(true)
+    expect(synced).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(synced).toHaveBeenCalledWith(expect.objectContaining({ items_left: 'child seat' }), 2)
+  })
 })

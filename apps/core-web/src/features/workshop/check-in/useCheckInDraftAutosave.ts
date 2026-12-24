@@ -410,13 +410,29 @@ export function useCheckInDraftAutosave({
 
   /**
    * Our own photo delete also detaches the photo from the damage markers on the server. Without this the next
-   * record looks like a change by someone else, and damages edited meanwhile raise a conflict.
+   * record looks like a change by someone else, and damages edited meanwhile raise a conflict. The draft on the
+   * device stays marked as unsent only while it holds something else the server lacks.
    */
-  const forgetMedia = useCallback((mediaId: string) => {
-    const sync = syncRef.current
-    sync.saved = sync.saved && withoutMedia(sync.saved, [mediaId])
-    sync.stored = sync.stored && withoutMedia(sync.stored, [mediaId])
-  }, [])
+  const forgetMedia = useCallback(
+    (mediaId: string) => {
+      const sync = syncRef.current
+      sync.saved = sync.saved && withoutMedia(sync.saved, [mediaId])
+      sync.stored = sync.stored && withoutMedia(sync.stored, [mediaId])
+      setDraft((current) => {
+        const next = current && withoutMedia(current, [mediaId])
+        if (next === current || !next) {
+          return current
+        }
+        const onServer = sync.inFlight === null && isStored(sync, next)
+        void persistDraftLocallyRef.current?.(next, !onServer, false, baseRevision())
+        // A save that still waits names the deleted photo.
+        if (onServer) dropWaitingSave()
+        else void triggerAutoSave(next)
+        return next
+      })
+    },
+    [baseRevision, dropWaitingSave, triggerAutoSave],
+  )
 
   const flushBeforeNavigate = useCallback(async () => {
     const sync = syncRef.current
