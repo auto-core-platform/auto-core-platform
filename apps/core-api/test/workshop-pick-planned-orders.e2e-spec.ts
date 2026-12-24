@@ -206,6 +206,42 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       .send({ returnLocationId: binId })
       .expect(200);
     expect(await listRow(fixture.orderId)).toBeUndefined();
+
+    // The job still needs the part; only the box is free again.
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: fixture.lineId, tenant_id: tenantId },
+    });
+    expect(line.quantity.toNumber()).toBe(1);
+    expect(line.part_execution_status).toBe('PENDING_PICK');
+    const open = await prisma.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: fixture.lineId,
+        status: 'OPEN',
+      },
+    });
+    expect(open).toHaveLength(1);
+    expect(open[0].location_id).toBe(binId);
+    expect(await toteOf(fixture.orderId)).toBeNull();
+    await pick(other, fixture.toteId).expect(201);
+
+    await prisma.workshopOrder.updateMany({
+      where: { id: fixture.orderId, tenant_id: tenantId },
+      data: { scheduled_start_at: tomorrow() },
+    });
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_stage: 'PLANNED',
+    });
+    const freeTote = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: `PLAN-TOTE-AGAIN-${Date.now()}`,
+        name: 'Second planned tote',
+        type: 'staging_tote',
+      },
+    });
+    await pick(fixture, freeTote.id).expect(201);
   });
 
   it('reports the box of a cancelled order until the desk confirms it', async () => {

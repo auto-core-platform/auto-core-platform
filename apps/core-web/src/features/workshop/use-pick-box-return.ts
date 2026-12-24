@@ -48,8 +48,8 @@ export function usePickBoxReturn(entries: ReadonlyArray<{ orderId: string; order
       { open: () => {}, boxReturned: (orderId: string) => void boxReturned(orderId) },
       () => '',
     )
-    publishSelectionPaletteSection(items.length > 0 ? { heading: t('pick.queue.title'), items } : null)
-    return () => publishSelectionPaletteSection(null)
+    publishSelectionPaletteSection(items.length > 0 ? { heading: t('pick.queue.title'), items } : null, 'pick-box-return')
+    return () => publishSelectionPaletteSection(null, 'pick-box-return')
   }, [access, action, boxReturned, t])
 
   return { action, boxReturned, isPending }

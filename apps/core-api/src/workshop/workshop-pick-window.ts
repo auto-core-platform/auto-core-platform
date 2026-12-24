@@ -1,4 +1,8 @@
-import { Prisma, WorkshopOrderStatus } from '@prisma/client';
+import {
+  PartsReservationKind,
+  Prisma,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import { addWorkingDays } from '../common/calendar/working-days.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { resolveSiteTimeZone } from '../sales/helpers/invoice-number.helpers.js';
@@ -106,7 +110,9 @@ export function pickableStatusWhere(
 
 /**
  * Boxes that must go back to stock: a cancelled order still holding its tote (cancel keeps it until the
- * box is confirmed empty), or a planned order with staged parts whose appointment left the window.
+ * box is confirmed empty), or a planned order with picked parts whose appointment left the window.
+ * Only picked (ON_HAND) stock counts: it could only be staged while the appointment was inside the window,
+ * so it has moved since. Goods receipt stages ordered (REQUISITION) parts for any date; those stay in the box.
  */
 export function returnOrderWhere(
   tenantId: string,
@@ -132,7 +138,11 @@ export function returnOrderWhere(
               some: {
                 tenant_id: tenantId,
                 parts_reservations: {
-                  some: { tenant_id: tenantId, quantity_staged: { gt: 0 } },
+                  some: {
+                    tenant_id: tenantId,
+                    kind: PartsReservationKind.ON_HAND,
+                    quantity_staged: { gt: 0 },
+                  },
                 },
               },
             },
