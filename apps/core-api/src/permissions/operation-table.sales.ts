@@ -476,6 +476,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'CustomerController.duplicateCheck': op(
+    'customer.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
   'CustomerController.findAll': op(
     'customer.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

@@ -28,6 +28,7 @@ import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/ac
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
 import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
+import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
 import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
@@ -190,6 +191,7 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
           variant="secondary"
           className="min-h-11"
         />
+        <TyreSetFeeAction tyreSet={tyreSet} access={access} />
         <RegistryActionButton
           action={disposeAction}
           record={tyreSet}
