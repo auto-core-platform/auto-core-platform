@@ -26,6 +26,7 @@ import {
 } from './check-in-offline-store'
 import type { CheckInOfflineScope } from './check-in-offline-scope'
 import { isUnanswered, type CheckInSendTurn } from './check-in-send'
+import { useChecklistAnswerOutcome } from './useChecklistAnswerOutcome'
 
 const UNSENT_RETRY_MS = 10_000
 
@@ -78,9 +79,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
   const baseRef = useRef<number | null>(null)
   /** Batches sent without a reply: the server may hold any of them. */
   const unansweredRef = useRef<CheckInChecklistAnswers[]>([])
-  /** Items whose last answer the server does not take. */
-  const refusedRef = useRef(new Set<string>())
-  const waitingRef = useRef<Array<{ id: string; resolve: (saved: boolean) => void }>>([])
+  const outcome = useChecklistAnswerOutcome()
 
   const knownRevision = () =>
     queryClient.getQueryData<WorkshopCheckIn | null>(workshopCheckInKeys.record(orderId))?.revision ??
@@ -89,9 +88,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
 
   const store = (next: CheckInChecklistAnswers) => {
     answersRef.current = next
-    const settled = waitingRef.current.filter(({ id }) => !next[id])
-    waitingRef.current = waitingRef.current.filter(({ id }) => next[id])
-    settled.forEach(({ id, resolve }) => resolve(!refusedRef.current.has(id)))
+    outcome.release(next)
     setAnswers(next)
     if (scope) void saveCheckInChecklistAnswers(scope, next, baseRef.current ?? knownRevision())
   }
@@ -126,7 +123,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
     if (!record || !inspection) throw new TypeError('Failed to fetch')
     const { applied, open, overruled } = reconcileChecklistAnswers(batch, inspection.items, unansweredRef.current)
     if (Object.keys(applied).length && record.revision === turn.revision(sentFrom + 1)) turn.noteRevision(sentFrom)
-    Object.keys(overruled).forEach((id) => refusedRef.current.add(id))
+    outcome.refuse(overruled)
     store(dropSentAnswers(answersRef.current, { ...applied, ...overruled }))
     if (Object.keys(overruled).length) toast.error(t('checkIn.inspection.saveError'))
     if (Object.keys(open).length) await send(open, record.revision)
@@ -155,7 +152,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
       } catch (error: unknown) {
         if (!isFinalRejection(error)) return keepForLater(error)
         baseRef.current = null
-        Object.keys(batch).forEach((id) => refusedRef.current.add(id))
+        outcome.refuse(batch)
         store(dropSentAnswers(answersRef.current, batch))
         toast.error(t('checkIn.inspection.saveError'))
         return false
@@ -178,22 +175,16 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
 
   const save = useCallback(
     async (answered: Array<{ id: string; passed?: boolean; notes?: string }>, serverItems: WorkshopCheckInInspection['items']) => {
-      answered.forEach(({ id }) => refusedRef.current.delete(id))
+      outcome.reset(answered.map(({ id }) => id))
       answersRef.current = addChecklistAnswers(answersRef.current, answered, serverItems)
       setAnswers(answersRef.current)
       await flushRef.current()
     },
-    [],
+    [outcome],
   )
 
   /** Once the item's answer is no longer waiting on this device: whether the server took it. */
-  const settled = useCallback(
-    (id: string) =>
-      answersRef.current[id]
-        ? new Promise<boolean>((resolve) => waitingRef.current.push({ id, resolve }))
-        : Promise.resolve(!refusedRef.current.has(id)),
-    [],
-  )
+  const settled = useCallback((id: string) => outcome.wait(id, answersRef.current), [outcome])
 
   return { answers, save, settled, flush, saving: update.isPending }
 }

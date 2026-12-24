@@ -235,9 +235,21 @@ function completionWaitMessageKey() {
   return navigator.onLine ? 'checkIn.errors.generic' : 'checkIn.complete.offline'
 }
 
-/** Completion needs the checklist answers and the draft on the server; undefined while either is not. */
-async function flushForCompletion<T>(flushChecklist: () => Promise<boolean>, flushDraft: () => Promise<T | undefined>) {
-  return (await flushChecklist()) ? flushDraft() : undefined
+/**
+ * Completion needs the checklist answers and the draft on the server, and a colleague's changes on the screen; undefined
+ * while something is missing, `merged` when the page shows more now than the customer signed.
+ */
+async function flushForCompletion(
+  flushChecklist: () => Promise<boolean>,
+  flushDraft: () => Promise<number | 'merged' | undefined>,
+  loadUnseen: (revision: number) => Promise<boolean>,
+) {
+  const revision = (await flushChecklist()) ? await flushDraft() : undefined
+  if (typeof revision !== 'number') return revision
+  return loadUnseen(revision).then(
+    (changed) => (changed ? ('merged' as const) : revision),
+    () => undefined,
+  )
 }
 
 export function WorkshopCheckInFlow({ orderId }: Props) {
@@ -678,7 +690,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
 
-    const revision = await flushForCompletion(checklist.flush, flushBeforeNavigate)
+    const revision = await flushForCompletion(checklist.flush, flushBeforeNavigate, colleagueChanges.loadUnseen)
     if (revision === undefined) {
       toast.error(t(completionWaitMessageKey()))
       return
@@ -689,10 +701,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
 
     try {
-      if (await colleagueChanges.loadUnseen(revision)) {
-        askToSignAgain()
-        return
-      }
       const mediaId = await uploadPadSignature({
         signaturePad: signaturePadRef.current,
         orderId,

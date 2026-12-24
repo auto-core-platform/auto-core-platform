@@ -111,6 +111,39 @@ function useLeftAfterUse() {
   return { left, rowHandlers };
 }
 
+function NoteField({
+  item,
+  note,
+  labels,
+  disabled,
+  touchFriendly,
+}: Pick<InspectionItemRowProps, "item" | "note" | "labels" | "touchFriendly"> & { disabled: boolean }) {
+  const { t } = useTranslation("workshop");
+  return (
+    <>
+      <Input
+        className={touchFriendly ? "sm:col-span-2 min-h-11" : "sm:col-span-2"}
+        aria-label={labels.noteAriaLabel(item.label_snapshot)}
+        placeholder={labels.notePlaceholder}
+        maxLength={INSPECTION_NOTES_MAX_LENGTH}
+        value={note.value}
+        disabled={disabled}
+        onChange={(event) => note.onChange(event.target.value)}
+        onBlur={note.onBlur}
+      />
+      {note.changedTo !== undefined && (
+        <p
+          className="break-words text-sm text-destructive sm:col-span-2"
+          role="alert"
+          data-testid="inspection-note-changed"
+        >
+          {t("orderHeader.pickup.changed", { value: note.changedTo || t("orderDetail.conflict.empty") })}
+        </p>
+      )}
+    </>
+  );
+}
+
 function InspectionItemRow({
   item,
   note,
@@ -125,7 +158,6 @@ function InspectionItemRow({
   const buttonProps = touchFriendly
     ? { size: "default" as const, className: "min-h-11" }
     : { size: "sm" as const, className: undefined };
-  const { t } = useTranslation("workshop");
   const { left, rowHandlers } = useLeftAfterUse();
   const missingVerdict = (left || attempted) && isMissingVerdict(item, readOnly, labels.requiredError);
 
@@ -157,25 +189,7 @@ function InspectionItemRow({
           {labels.failButton}
         </Button>
       </div>
-      <Input
-        className={touchFriendly ? "sm:col-span-2 min-h-11" : "sm:col-span-2"}
-        aria-label={labels.noteAriaLabel(item.label_snapshot)}
-        placeholder={labels.notePlaceholder}
-        maxLength={INSPECTION_NOTES_MAX_LENGTH}
-        value={note.value}
-        disabled={disabled}
-        onChange={(event) => note.onChange(event.target.value)}
-        onBlur={note.onBlur}
-      />
-      {note.changedTo !== undefined && (
-        <p
-          className="break-words text-sm text-destructive sm:col-span-2"
-          role="alert"
-          data-testid="inspection-note-changed"
-        >
-          {t("orderHeader.pickup.changed", { value: note.changedTo || t("orderDetail.conflict.empty") })}
-        </p>
-      )}
+      <NoteField item={item} note={note} labels={labels} disabled={disabled} touchFriendly={touchFriendly} />
     </li>
   );
 }
