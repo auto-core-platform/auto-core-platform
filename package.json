@@ -36,7 +36,7 @@
     "e2e-flake:check:test": "node --test tools/e2e-flake.test.mjs",
     "gate-override:verify:test": "node --test .github/scripts/verify-gate-override.test.mjs",
     "aggregate-gates:test": "node --test .github/scripts/aggregate-gates.test.mjs",
-    "ci-path-filter:test": "node --test .github/scripts/ci-path-filter.test.mjs",
+    "ci-path-filter:test": "node --test .github/scripts/ci-path-filter.test.mjs .github/scripts/locale-namespace-guard.test.mjs",
     "migration-overlap-check:test": "node --test .github/scripts/migration-overlap-check.test.mjs",
     "pilot-name-guard:test": "node --test .github/scripts/pilot-name-guard.test.mjs",
     "risk-from-paths:test": "node --test .github/scripts/risk-from-paths.test.mjs",

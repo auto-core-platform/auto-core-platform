@@ -13,7 +13,11 @@ const { jobs } = yaml.load(readFileSync(path.join(REPO_ROOT, '.github/workflows/
 
 const GATES = {
   'Backend Build and Test': {
-    flags: { NEED_BACKEND: ['LINT_BUILD', 'UNIT', 'E2E', 'UI_AUDIT_SEED'], NEED_DOCKER: ['PDF_WORKER_IMAGE'] },
+    flags: {
+      NEED_BACKEND: ['LINT_BUILD', 'UNIT', 'E2E', 'UI_AUDIT_SEED'],
+      NEED_DOCKER: ['PDF_WORKER_IMAGE'],
+      NEED_EINVOICE_VALIDATOR: ['EINVOICE_VALIDATOR_IMAGE'],
+    },
   },
   'Frontend Build, Lint and UI Smoke': {
     flags: { NEED_FRONTEND: ['UNIT_RESULT', 'E2E_RESULT'] },
