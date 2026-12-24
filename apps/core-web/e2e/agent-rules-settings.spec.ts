@@ -38,11 +38,13 @@ test('WHEN an owner follows the link from Agent supervision and allows an action
   await page.getByRole('link', { name: DE_AGENT.header.rulesLink }).click()
   await expect(page).toHaveURL(/\/settings\/assistant$/)
   const row = page.getByTestId('agent-rule-customer.create')
+  await expect(row.getByRole('radio', { name: text.off })).toBeChecked()
+  // Before the click: the global toast that follows is not part of this page's layout.
+  await expectNoPageScroll(page)
   await row.getByRole('radio', { name: text.propose }).click()
 
   await expect(page.getByText(text.saved)).toBeVisible()
   await expect(row.getByRole('radio', { name: text.propose })).toBeChecked()
-  await expectNoPageScroll(page)
   await testInfo.attach('agent-rules-allowed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })
