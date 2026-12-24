@@ -18066,6 +18066,7 @@ export interface components {
             id?: string;
             /** @enum {string} */
             type: "LABOR" | "PART" | "FEE";
+            /** @description Empty only for an existing line stored without a number (open part request). */
             itemNo: string;
             description: string;
             /**
@@ -19461,6 +19462,22 @@ export interface components {
             /** @description Voluntary Garantie duration in months. Null removes the Garantie block (DRAFT only). */
             garantie_months?: number | null;
             garantie_terms?: string | null;
+        };
+        ConfirmedTradeInDto: {
+            /** @description VIN of the confirmed trade-in vehicle. */
+            vin: string;
+            /** @description Confirmed trade-in value. */
+            allowance: number;
+        };
+        ConfirmedVehicleSaleDto: {
+            sale_price: number;
+            customer_id: string;
+            /** @description Null when the user confirmed a sale without a trade-in. */
+            trade_in: components["schemas"]["ConfirmedTradeInDto"] | null;
+        };
+        FinalizeVehicleSaleDto: {
+            /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
+            confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
         };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
@@ -36377,7 +36394,7 @@ export interface operations {
             query?: {
                 /** @description nextCursor of the previous page. */
                 cursor?: string;
-                /** @description Only bookings that end at or after this time. */
+                /** @description Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over. */
                 from?: string;
                 /** @description Page size; without it the whole matching list is returned. */
                 limit?: number;
@@ -36385,7 +36402,7 @@ export interface operations {
                 loanerVehicleId?: string;
                 /** @description Comma separated statuses. */
                 status?: ("RESERVED" | "HANDED_OVER" | "RETURNED" | "CANCELLED" | "NO_SHOW")[];
-                /** @description Only bookings that start at or before this time. */
+                /** @description Only bookings out at or before this time: real hand-over, planned start if never handed over. */
                 to?: string;
             };
             header?: never;
@@ -36996,7 +37013,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeVehicleSaleDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

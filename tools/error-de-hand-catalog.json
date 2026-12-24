@@ -573,6 +573,9 @@
   "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
   "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
   "INVOICE_DRAFT_STALE": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
+  "E_INVOICE_PROFILE_INACTIVE": "E-Rechnung ist Pflicht. Das Format ist nicht aktiviert.",
+  "E_INVOICE_PROFILE_UNSUPPORTED": "E-Rechnung ist Pflicht. Das Format wird noch nicht unterstützt.",
+  "E_INVOICE_REVIEW_REQUIRED": "Bitte zuerst die E-Rechnungspflicht prüfen.",
   "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
   "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
   "INVOICE_LINE_ORDER_MISMATCH": "Eine Rechnungsposition verweist auf eine Werkstattposition eines anderen Auftrags.",
@@ -1043,6 +1046,7 @@
   "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Das Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer oder wurde weiterverkauft.",
   "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Neu- und Vorführwagen können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge (Differenzbesteuerung).",
   "VEHICLE_RESERVATION_CHANGED": "Die Reservierung wurde inzwischen geändert. Bitte prüfen und erneut versuchen.",
+  "VEHICLE_SALE_DRAFT_CHANGED": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
   "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
   "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
@@ -1145,6 +1149,7 @@
   "WORKSHOP_INVALID_CATALOG_ITEM": "Der gewählte Lagerartikel existiert nicht. Teil neu suchen.",
   "WORKSHOP_PART_REQUEST_NOT_OPEN": "Diese Teileanforderung ist nicht mehr offen.",
   "WORKSHOP_PART_NOT_ISSUED": "Keine Entnahme zum Rückgängigmachen.",
+  "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": "Dieses Teil steht auf einer ausgestellten Rechnung. Erst eine Gutschrift erstellen.",
   "WORKSHOP_PART_NOT_STAGED": "Für dieses Teil ist nichts bereitgestellt. Erst kommissionieren.",
   "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": "Dieser Auftrag wurde von einer anderen Person geändert. Daten wurden aktualisiert — bitte prüfen und erneut versuchen.",
   "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": "Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.",
@@ -1374,5 +1379,6 @@
   "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
   "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
   "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
-  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben."
+  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben.",
+  "WORKSHOP_ORDER_AT_OTHER_SITE": "Dieser Auftrag gehört zum Standort {{siteName}}."
 }
