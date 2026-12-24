@@ -480,7 +480,7 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 | inventory_role | required enum | `USED`, `NEW`, `DEMO` |
 | tax_basis | required enum | `PRIVATE_SELLER`, `VAT_SHOWN`, `DEALER_MARGIN`, `EXEMPT_NO_VAT`, `EU_TAX_FREE` |
 | received_on | required date | Original receipt date, not after the cutover date |
-| purchase_price | required money | `VAT_SHOWN`: **gross** amount of the seller's invoice including VAT (exception for another VAT rate: see "Gross or net matters"). All others: the amount paid. 0.00 = price not known yet, see below. |
+| purchase_price | required money | `VAT_SHOWN`: **gross** amount of the seller's invoice including VAT (exception for another VAT rate: see "Gross or net matters"). All others: the amount paid. 0.00 = price not known yet, see below. Only the purchase itself: later costs, bonuses and depreciation go into the cost file. |
 | seller_vendor_external_id | optional id | Not together with a customer |
 | seller_customer_external_id | optional id | Not together with a vendor |
 | seller_invoice_number | conditional text | Required for `EXEMPT_NO_VAT` and `EU_TAX_FREE`, like a normal purchase |
@@ -492,8 +492,8 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 | external_id | required id | One cost row |
 | opening_external_id | required id | Row in `vehicle_stock_opening.csv` |
 | posting_date | required date | Not before `received_on`, not after the cutover date |
-| amount | required money | Net |
-| cost_category | required enum | `PAINT`, `TRANSPORT`, `INSPECTION`, `REPAIR`, `OTHER` |
+| amount | required money | Net, **positive or negative**, not 0.00. Negative for depreciation and bonuses |
+| cost_category | required enum | `PAINT`, `TRANSPORT`, `INSPECTION`, `REPAIR`, `OTHER`; new: `DEPRECIATION`, `BONUS` |
 | notes | optional text | |
 
 **Gross or net matters.** Example Austria: bought for 20,000.00 net / 24,000.00 gross with shown VAT, sold for 30,000.00 gross (25,000.00 net).
@@ -505,13 +505,21 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 
 Many old systems and the stock account hold the net value. The extractor adds the VAT for `VAT_SHOWN`; the dry run shows both values. ACP takes the input VAT out with the rate valid at the sale. For a car bought at another rate (Germany, second half of 2020: 16 %) the extractor therefore uses the current rate, so that the net cost stays right; the row gets a warning, because the gross value then differs from the seller's invoice. The import recognises such a row by a German site, `VAT_SHOWN` and `received_on` from 1 July to 31 December 2020.
 
+**Where the values come from.** Old systems often book everything on the car in one ledger. The extractor must separate it:
+
+- Purchase price = the purchase document of the current stay in stock, with its credit notes. The sum of all rows is **not** the purchase price. If depreciation or a bonus is mixed in, the margin VAT is wrong.
+- Depreciation (typical for demo cars) and manufacturer bonuses = own rows with a negative amount.
+- Repair and preparation costs can be on a separate account and may need a second source.
+- `DEPRECIATION` and `BONUS` are accepted only by this import. This import does not change the screen for later costs, which accepts only positive amounts today (`CreateVehicleCostDto`, AUT-3589). Whether ACP books depreciation of demo cars itself is a separate decision.
+
 **Rules**
 
+- The costs of a car may not bring its cost basis below 0.00. For a car with a price this is a row error; for a car without a price the rule is checked when the price is added.
 - The tax basis must fit the seller, with the same check as a normal purchase (`vehicle-tax.ts`). New and demo cars are always sold with standard VAT, whatever the basis. A new or demo car bought from a private person is accepted with a warning.
 - If the old system has no seller, the row is imported with a warning. The seller type follows the tax basis (`PRIVATE_SELLER` = customer, otherwise vendor), and the page shows "seller unknown".
 - **Owner:** the import ends the owner of the car and clears its main contact, like the normal intake, and keeps the previous owner for a later cancellation.
 - **Lot:** a site without a vehicle lot is an error in the dry run, before any car is imported.
-- **Price 0.00:** typical for new cars whose invoice has not arrived. The row is imported with a warning and the car is marked "purchase price missing". A sale is refused as today (`VEHICLE_SALE_PURCHASE_PRICE_MISSING`). For such a car the import books **no** `PURCHASE` row. The price is added once with "Einkaufspreis nachtragen": in one transaction it books exactly one `PURCHASE` row, sets `VehiclePurchase.purchase_price`, adds the amount to `stock_cost_basis` and writes an audit entry. If the seller's invoice arrives after the switch, accounting books it; ACP does not.
+- **Price 0.00:** typical for new cars whose invoice has not arrived, but also for old records of cars that are long gone. In a local test import a large part of the new cars had no value. Before the import a person checks **that each of these cars is really there**; the dry run lists them with VIN and days in stock. The row is imported with a warning and the car is marked "purchase price missing". A sale is refused as today (`VEHICLE_SALE_PURCHASE_PRICE_MISSING`). For such a car the import books **no** `PURCHASE` row. The price is added once with "Einkaufspreis nachtragen": in one transaction it books exactly one `PURCHASE` row, sets `VehiclePurchase.purchase_price`, adds the amount to `stock_cost_basis` and writes an audit entry. If the seller's invoice arrives after the switch, accounting books it; ACP does not.
 - **Cost cycle:** today a `PURCHASE` row starts a new stock cycle and older rows are ignored (`vehicle-cost.ts`). A price added later would therefore drop the imported costs. For an `OPENING_BALANCE` purchase the cycle starts at the `createdAt` of the purchase, not of its `PURCHASE` row.
 - **Unknown year:** needs AUT-4306 (vehicle import) and a purchase that accepts "unknown". The invoice text of a sale must leave the year out; today it would print 0.
 - Own rental and courtesy cars are fleet, not trading stock (`LoanerVehicle`). They are not part of this file; the row is an error with this hint, never a demo car.
@@ -530,7 +538,7 @@ Many old systems and the stock account hold the net value. The extractor adds th
 | Invoiced, not handed over | Not stock; hand over with the old papers |
 | Ordered, not received | Not in the file; separate list, receive in ACP as a normal purchase |
 
-**Dry run totals** by site, role and tax basis: number, purchase price as in the file, **net book value** (purchase price without deductible VAT, plus later costs), number of cars without a price. A person compares the net book value with the accounts of the old system before the import is applied. Cars that accounting has written down differ from the accounts; this is explained in the reconciliation sheet, and the purchase price is not changed.
+**Dry run totals** by site, role and tax basis: number, purchase price as in the file, **net book value** (purchase price without deductible VAT, plus later costs), number of cars without a price. A person compares the net book value with the accounts of the old system before the import is applied. Depreciation booked per car is in the cost file, so these cars match the accounts. A general write-down that exists only in the accounts, without a car, stays a difference; it is explained in the reconciliation sheet, and the purchase price is not changed.
 
 **Acceptance cases**
 
@@ -552,3 +560,6 @@ Many old systems and the stock account hold the net value. The extractor adds th
 | 14 | No seller known, `VAT_SHOWN` | Imported with a warning, sold with standard VAT |
 | 15 | Vehicle has an owner from `vehicles.csv` | Owner ended, car no longer in the customer's file |
 | 16 | Site without a vehicle lot | Dry run error |
+| 17 | Demo car, `VAT_SHOWN` 24,000.00 (AT), depreciation −3,000.00, sold for 24,000.00 | Net book value 17,000.00; gross profit 3,000.00 |
+| 18 | `PRIVATE_SELLER` 10,000.00, bonus −400.00, sold for 12,000.00 (AT) | Margin VAT from 2,000.00 = 333.33; the bonus does not change it; gross profit 2,066.67 |
+| 19 | Purchase 1,000.00, cost row −1,200.00 | Row error |

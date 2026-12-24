@@ -51,7 +51,7 @@ Suggested: about six and three weeks before the switch.
 4. Let staff of each role work through one normal day.
 5. Import the same files again: nothing may change.
 6. Measure the time from the freeze to the end of the check. It must fit into the planned window with reserve.
-7. Count live open purchase orders, parts sales orders and appointments. Decide retyping or import (ADR-0031 amendment B).
+7. Count live open purchase orders, parts sales orders, workshop orders, quotes and appointments (see "Which open documents are live" in section 4). Decide retyping or import (ADR-0031 amendment B).
 
 A blocking difference needs a correction and another rehearsal.
 
@@ -65,7 +65,7 @@ One line per area. The switch is only possible when every difference is zero or 
 | Parts (count) | | | | | | |
 | Parts stock per site (quantity, value) | | | | | | |
 | Cars in stock by kind and tax basis (count, **net book value**) | | | | | | |
-| Cars without a purchase price (count) | | | | | | |
+| Cars without a purchase price (count), each one physically checked | | | | | | |
 | Open workshop orders (count, net) | | | | | | |
 | Tyre sets (count) | | | | | | |
 | History per year (count, net, VAT, gross) | | | | | | |
@@ -77,18 +77,29 @@ One line per area. The switch is only possible when every difference is zero or 
 | Process | What to do | Start | Owner | Done |
 |---|---|---|---|---|
 | New appointments after the switch | Book in ACP from the set day on (see below) | 2–4 weeks before | | ☐ |
-| Appointments booked earlier | Retype from the old planner, second person checks | Last week | | ☐ |
+| Appointments booked earlier | Name the real source per site: the old dealer system, a separate planner or paper. Retype from there, second person checks | Last week | | ☐ |
 | Open purchase orders | Receive deliveries, close dead orders in the old system, list the live rest | 2 weeks before | | ☐ |
+| Purchase orders received but not invoiced | List with vendor, delivery note and value. The goods are in the opening stock, so nothing is received again in ACP; the vendor's invoice goes to accounting | Freeze | | ☐ |
+| Vehicle orders at the manufacturer | Own list, checked by vehicle sales, not together with parts orders | 2 weeks before | | ☐ |
+| Purchase orders for external work | Close them with the workshop order they belong to | 2 weeks before | | ☐ |
 | Live purchase orders | Retype after the import, old number as reference, link to imported workshop orders | Freeze | | ☐ |
 | Open parts sales orders | Invoice everything delivered in the old system, retype orders waiting for parts | Last week | | ☐ |
 | Customer deposits | Stay in accounting; note with amount and old document number on the order | Freeze | | ☐ |
-| Open workshop orders | Finish and invoice as many as possible; the rest is imported | Last 2 weeks | | ☐ |
+| Open quotes and estimates | Retype only those the customer is still deciding on; the others expire in the old system | Last week | | ☐ |
+| Open workshop orders | Close dead orders first, after invoicing what was delivered on them. Finish and invoice as many as possible; only confirmed live orders are imported | Last 2 weeks | | ☐ |
 | Partly invoiced workshop orders | Finish in the old system; if not possible, new ACP order for the rest with the old number | Last week | | ☐ |
 | Reserved cars, ordered cars | Signed lists; set reservations after the import, receive ordered cars as normal purchases | Freeze | | ☐ |
 | Loaner and rental cars that are out | List with customer and return date; create the bookings in ACP | Freeze | | ☐ |
 | Count of parts and cars | Count all cars and a sample of parts (the most valuable and the most sold), correct in the old system | Last week | | ☐ |
 | Open warranty claims | Submit or close in the old system | Last week | | ☐ |
 | Open vendor bills and receivables | Stay in accounting | – | | ☐ |
+
+**Which open documents are live.** Old systems keep open documents for years. In a local test import most open orders of every kind were older than one year. The list from the old system is therefore marked before anybody checks it:
+
+- "Probably dead": older than 12 months, or the workshop order or sale it belongs to is closed, or the same part was delivered later on another order.
+- "Probably live": all others.
+
+The mark only sorts the list. **A named person confirms every document**, also the dead ones, because delivered but not invoiced lines can be hidden there. Those are invoiced or written off by accounting before the document is closed. This applies to purchase orders, parts sales orders, workshop orders, quotes and vehicle orders. If the number of live documents is too high to retype in the freeze window, the import is decided again (ADR-0031 amendment B).
 
 **Booking early in ACP.** An appointment in ACP is a planned workshop order with a date. Until go-live, staff create and move such orders only. They do not start work, book hours or parts, or issue estimates and invoices. Order numbers are used from this day on; that is intended. Planned orders of ACP and imported orders of the old system must not describe the same visit; the site lead compares both lists after the import.
 

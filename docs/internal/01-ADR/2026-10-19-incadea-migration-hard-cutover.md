@@ -187,16 +187,19 @@ The strategy (hard cutover, one writer, canonical files, fix forward) applies to
 
 | Process | Rule for the first sites | When an import is built instead |
 |---|---|---|
-| Open workshop orders | Import (AUT-631). The import is in review and **not in `main`** on the date of this amendment; it is a prerequisite for go-live. Before the switch, finish and invoice as many orders as possible. | Fallback if the import is not ready: retype the open orders. Only for a small number that a rehearsal has proven to fit into the freeze window; otherwise the switch is moved. |
+| Open workshop orders | Import (AUT-631). The import is in review and **not in `main`** on the date of this amendment; it is a prerequisite for go-live. Before the switch, close dead orders, then finish and invoice as many as possible. Only orders confirmed as live are imported. | Fallback if the import is not ready: retype the open orders. Only for a small number that a rehearsal has proven to fit into the freeze window; otherwise the switch is moved. |
 | Partly invoiced orders | Finish in the old system (section 4). If that is not possible in time, invoice what is done and create a new ACP order for the rest, with the old number as reference | – |
-| Open purchase orders (AUT-4479) | Receive as much as possible, close dead orders in the old system, retype the live rest | A rehearsal shows more live orders than staff can retype in the freeze window |
+| Open purchase orders for parts (AUT-4479) | Receive as much as possible, close dead orders in the old system, retype the live rest | A rehearsal shows more live orders than staff can retype in the freeze window |
+| Purchase orders received but not invoiced | The goods are in the opening stock; the vendor's invoice goes to accounting, with a list from the old system. No second goods receipt in ACP. | – |
+| Vehicle orders at the manufacturer | Own signed list from vehicle sales; the car is received in ACP as a normal purchase when it arrives | – |
+| Open quotes and estimates | Retype only those the customer is still deciding on; the rest expires | – |
 | Open parts sales orders (AUT-4480) | Invoice everything delivered in the old system, retype orders that wait for parts | Same measure |
-| Booked appointments (AUT-4481) | From a set day, book new appointments for the time after the switch in ACP; retype the earlier ones. An appointment is a planned workshop order; until go-live such orders are only planned, never started, booked or invoiced. This limited early use is the only exception to "one writer" (section 1), because the old system no longer takes appointments for that time. | Several sites switch on the same day |
+| Booked appointments (AUT-4481) | From a set day, book new appointments for the time after the switch in ACP; retype the earlier ones from the planner the site really uses, which may not be the old dealer system. An appointment is a planned workshop order; until go-live such orders are only planned, never started, booked or invoiced. This limited early use is the only exception to "one writer" (section 1), because the old system no longer takes appointments for that time. | Several sites switch on the same day |
 | Cars in stock (AUT-4384) | Import as opening balance, [ADR-0016](2026-08-15-vehicle-stock-not-parts-inventory.md); reservations and ordered cars from signed lists | – |
 | Open vendor bills | Stay in accounting, like open receivables (section 6) | – |
 | Customer deposits | Stay in accounting. The retyped or imported order carries a note with amount and old document number, so that the final invoice is checked by a person. | – |
 
-"Live" means: a named person confirms that the delivery or sale is still expected. Age alone does not decide.
+"Live" means: a named person confirms that the delivery, repair or sale is still expected. This applies to every row above, including workshop orders. Documents older than 12 months, or whose workshop order or sale is closed, are proposed as dead to shorten the check. Age alone does not decide, and delivered but not invoiced lines are cleared before a document is closed.
 
 A retyped order carries the old number as reference. A second person compares the list from the old system with ACP and signs it. A part ordered for an imported workshop order is linked to it, so that it is not ordered twice.
 

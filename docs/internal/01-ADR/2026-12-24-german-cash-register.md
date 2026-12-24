@@ -25,6 +25,8 @@ Austria is not affected: it keeps the signing path of [at-settlement-rksv](../02
 
 A German dealership takes cash and card payments many times a day. ACP signs receipts for Austria only. For a German legal entity it can store the receipt number and date of an external register (`REQUIRED_EXTERNAL_KASSE`). There is no cash book, no till count and no daily closing in ACP.
 
+A local test import from an older dealer system showed how a register is used in daily work: about half cash and half card by number of payments; workshop, parts and vehicle invoices at the same till; about one receipt in twenty covered several open items; about 3 percent left a rest open; deposits were frequent and nearly always named only the customer. That data is older than the German rules of 2020, so it shows the work, not the law.
+
 ### Legal position (sources read 2026-12-24)
 
 | Topic | Finding | Source |
@@ -60,7 +62,7 @@ A German dealership takes cash and card payments many times a day. ACP signs rec
 
 - The register product, not ACP, records the cash transaction, signs it, prints the receipt, counts the till, closes the day and creates the audit export.
 - **ACP is never the first record of a payment.** The register takes the payment. After that ACP stores a reference to the finished receipt.
-- ACP sends the invoice number and the amount to pay. It gets back receipt number, date, payment type, amount and register number.
+- ACP sends the amount to pay with one or more invoice numbers, or a customer number for a deposit. It gets back receipt number, date, payment type, amount and register number.
 - ACP stores this as `SETTLED_EXTERNAL`, the status that exists today.
 - The connection is a small port (`ExternalRegisterPort`). The first adapter is written for the product the first German customer uses. No product is chosen here.
 
@@ -71,7 +73,7 @@ For a German legal entity:
 - ACP accepts `CASH` and `CARD` only as a reference to a finished receipt of the external register. The server refuses anything else, not only the screen.
 - The wording is "Beleg der Kasse zuordnen", not "Zahlung erfassen". ACP prints no payment receipt.
 - The payout of a customer credit is a bank transfer or refers to a register receipt.
-- A deposit for a reserved car is taken on the register. Today the deposit field in ACP is a note. When deposits become payments (AUT-4444), the same rule applies to them.
+- A deposit for a reserved car is taken on the register. Today the deposit field in ACP is a note. When deposits become payments (AUT-4444), the same rule applies to them. A German site needs this early, because deposits at the counter are common.
 - Bank transfers and bank reconciliation are unchanged.
 
 Assigning the receipt by hand (today's function) is allowed for the pilot and for outages **only after the tax adviser has confirmed it in writing**. If the answer is no, ACP takes over daily totals only, and invoices are cleared with data from accounting. That way needs its own issue and must exist before the first German site starts.
@@ -81,9 +83,11 @@ Assigning the receipt by hand (today's function) is allowed for the pilot and fo
 1. TSE on the [BSI list](https://www.bsi.bund.de/DE/Themen/Unternehmen-und-Organisationen/Standards-und-Zertifizierung/Zertifizierung-und-Anerkennung/Listen/Zertifizierte-Produkte-nach-TR/Technische_Sicherheitseinrichtungen/TSE_node.html) with a valid certificate.
 2. DSFinV-K export, and a written plan for version 3.0.
 3. Daily closing with totals per payment type.
-4. A documented interface that accepts amount and invoice number and returns the receipt data.
-5. Handles payments on an existing invoice (customer pays a debt, no new sale), partial payments, deposits and refunds.
-6. The customer reports the register to the tax office. ACP does not do this.
+4. A documented interface that accepts amount, customer and invoice numbers and returns the receipt data.
+5. Handles payments on an existing invoice (customer pays a debt, no new sale), one receipt for several invoices, partial payments, deposits without an invoice, and refunds.
+6. Separate totals for takings, bank deposits and small expenses in the daily closing.
+7. **Money laundering:** a warning when the cash payments of one customer reach the legal limit, also when they are split over several receipts. If the product cannot do this, the dealership describes a manual check in writing. ACP does not do it in phase 1. Limit, period and duties are **not researched here** and must be confirmed by an expert.
+8. The customer reports the register to the tax office. ACP does not do this.
 
 ### 4. Phase 2 is a separate decision
 
@@ -154,6 +158,7 @@ Before step 1 is built:
 Before the first German site goes live:
 
 - [ ] Tax adviser confirmed in writing: card-only payments; deposits; margin-scheme vehicles; money collected for others; retention period per record type; whether publishing the source code counts as distribution.
+- [ ] An expert confirmed the money laundering duties of a car dealer: limit, linked payments, identification, records.
 - [ ] The current AEAO text was checked. The official version of 30.6.2023 and a copy of the 2026 handbook were read here; neither covers the law of 21 December 2026.
 - [ ] The register product meets all points of section 3, with evidence.
 - [ ] One test day was closed and the totals match ACP.
