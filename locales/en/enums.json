@@ -227,6 +227,23 @@
     "STOCK_OPENING_BALANCE": "Opening stock"
   },
   "importField": {
+    "legacyOpenItem": {
+      "external_id": "Item no.",
+      "document_external_id": "Document ref.",
+      "customer_external_id": "Customer no.",
+      "legal_entity_code": "Legal entity",
+      "site_code": "Site code",
+      "doc_type": "Document type",
+      "doc_no": "Document no.",
+      "doc_date": "Document date",
+      "due_date": "Due date",
+      "currency": "Currency",
+      "original_amount": "Original amount",
+      "remaining_amount": "Remaining amount",
+      "balance_as_of": "As of date",
+      "instalments": "Instalments (JSON)",
+      "legal_hold": "Retention hold"
+    },
     "customer": {
       "external_id": "Customer number",
       "type": "Type",
