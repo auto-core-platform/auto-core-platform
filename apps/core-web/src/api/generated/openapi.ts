@@ -8368,6 +8368,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/break": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only) */
+        post: operations["HrController_createBreak"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/{eventId}/cancel": {
         parameters: {
             query?: never;
@@ -23877,6 +23894,15 @@ export interface components {
             clockOutAt: string;
             note: string;
             breaks?: components["schemas"]["HrAttendanceShiftBreakDto"][];
+        };
+        CreateHrAttendanceBreakDto: {
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+            /** Format: uuid */
+            employeeId: string;
+            note: string;
         };
         CancelHrAttendanceDto: {
             reason: string;
@@ -44239,6 +44265,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateHrAttendanceShiftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_createBreak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceBreakDto"];
             };
         };
         responses: {

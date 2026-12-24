@@ -27363,6 +27363,38 @@
         ]
       }
     },
+    "/api/hr/attendance/break": {
+      "post": {
+        "operationId": "HrController_createBreak",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHrAttendanceBreakDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a break (Pause and the Kommen that ends it) inside a shift in one transaction (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/{eventId}/cancel": {
       "post": {
         "operationId": "HrController_cancelAttendance",
@@ -77420,6 +77452,32 @@
           "employeeId",
           "clockInAt",
           "clockOutAt",
+          "note"
+        ]
+      },
+      "CreateHrAttendanceBreakDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "employeeId",
           "note"
         ]
       },

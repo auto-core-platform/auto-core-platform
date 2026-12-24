@@ -1175,6 +1175,52 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       }
     });
 
+    it('AUT-3006 adds a break in one step: day totals 8:30 h work and 0:30 h break, all or nothing, tenant scoped', async () => {
+      const day = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      // UTC hours inside one Vienna day: 06:00-15:00 UTC is a 9 h shift.
+      const at = (time: string) => `${day}T${time}:00.000Z`;
+      await post(ownerAuthToken, '/api/hr/attendance/shift', {
+        employeeId,
+        clockInAt: at('06:00'),
+        clockOutAt: at('15:00'),
+        note: 'Schicht',
+      }).expect(201);
+      const pause = {
+        employeeId,
+        startAt: at('10:00'),
+        endAt: at('10:30'),
+        note: 'Mittag vergessen',
+      };
+      const totals = () =>
+        request(app.getHttpServer())
+          .get(`/api/hr/attendance/summary?employeeId=${employeeId}&day=${day}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+      await post(techAuthToken, '/api/hr/attendance/break', pause).expect(403);
+      await post(ownerAuthToken, '/api/hr/attendance/break', {
+        ...pause,
+        employeeId: '99999999-9999-4999-8999-999999999999',
+      }).expect(404);
+      await post(ownerAuthToken, '/api/hr/attendance/break', {
+        ...pause,
+        startAt: at('14:30'),
+        endAt: at('15:30'),
+      }).expect(409);
+      expect((await totals()).body).toMatchObject({
+        workMinutes: 540,
+        pauseMinutes: 0,
+      });
+
+      await post(ownerAuthToken, '/api/hr/attendance/break', pause).expect(201);
+      expect((await totals()).body).toMatchObject({
+        workMinutes: 510,
+        pauseMinutes: 30,
+      });
+    });
+
     it('AUT-2399 adds a whole shift into a gap before later entries, rejects an overlap with the blocking entry and cancels the shift with its partner', async () => {
       const at = (hour: number) => {
         const d = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
