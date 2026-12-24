@@ -2564,6 +2564,10 @@
         "legalEntityId"
       ]
     },
+    "INVOICE_ORDER_HAS_UNBILLED_LINES": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
       "params": [
@@ -5828,6 +5832,10 @@
       "params": []
     },
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_COST_BEARER_BILLED": {
       "public": true,
       "params": []
     },

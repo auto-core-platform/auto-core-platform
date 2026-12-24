@@ -616,6 +616,10 @@ export const CANONICAL_EN_MESSAGES = {
     'No payer is set for this cost bearer. Set one in the finance settings.',
   COST_BEARER_PAYER_AMBIGUOUS:
     'Several payers are set for this cost bearer. Clean up the finance settings.',
+  INVOICE_ORDER_HAS_UNBILLED_LINES:
+    'Lines are missing on the issued invoice. Remove them or change their cost bearer.',
+  WORKSHOP_COST_BEARER_BILLED:
+    'This cost bearer is invoiced. No new lines.',
   SPLIT_INVOICING_DISABLED:
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
@@ -900,7 +904,7 @@ export const CANONICAL_EN_MESSAGES = {
     'This part request is no longer open.',
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED:
-    "This part is on an issued invoice. Create a credit note first.",
+    'This line is on an issued invoice. Create a credit note first.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:

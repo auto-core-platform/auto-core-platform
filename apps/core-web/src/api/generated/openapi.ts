@@ -19873,7 +19873,7 @@ export interface components {
             line_id: string;
             task_id: string;
             description: string;
-            /** @description True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone. */
+            /** @description True for an extra part, which can move to another cost bearer. False for an approved line that grew, whose issue must be undone, and for a billed line. */
             movable: boolean;
         };
         WorkshopExtraWorkIssuedDto: {
