@@ -308,6 +308,27 @@ describe('work order row actions', () => {
     expect(navigate).toHaveBeenCalledWith(`/workshop/orders/order-1?action=${ENTITY_ACTION_IDS.workOrderReschedule}.editTimes`)
   })
 
+  it('AUT-4118: offers "Termin verschieben" for a planned order and opens the move dialog on the order page', async () => {
+    const navigate = vi.fn()
+    const context = { navigate, generatePdf: { isPending: false, mutateAsync: vi.fn() } as never, t, reschedule: vi.fn() }
+    const planned: WorkshopOrderListRow = {
+      ...row,
+      status: 'SCHEDULED',
+      bayId: 'bay-1',
+      scheduledStartAt: '2026-08-21T06:00:00.000Z',
+      scheduledEndAt: '2026-08-21T07:30:00.000Z',
+    }
+    const action = definitions.find((item) => item.id === ENTITY_ACTION_IDS.workOrderReschedule)
+    const id = `${ENTITY_ACTION_IDS.workOrderReschedule}.move`
+    const move = resolveEntityActionChildren(action?.children, planned, context)?.find((item) => item.id === id)
+
+    await move?.run?.(planned, context)
+    expect(navigate).toHaveBeenCalledWith(`/workshop/orders/order-1?action=${id}`)
+
+    const running = resolveEntityActionChildren(action?.children, { ...planned, status: 'IN_PROGRESS' }, context)
+    expect(running?.map((item) => item.id)).not.toContain(id)
+  })
+
   it('sends the unchanged start and the later end when extending', async () => {
     const mutate = vi.fn().mockResolvedValue({})
     await runRescheduleWorkshopOrder(

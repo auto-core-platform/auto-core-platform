@@ -24,6 +24,7 @@ import { PayablesSkontoSortButton } from '@/components/finance/payables-skonto-s
 import { usePayablesColumns } from './payables-columns'
 import { PayablesSummary } from './PayablesSummary'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { usePageWithinList } from './use-page-within-list'
 
 const DEFAULT_PAGE_SIZE = 10
@@ -88,7 +89,10 @@ export default function PayablesPage() {
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
-        <h1 className='min-w-0 text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
+        <div className='min-w-0'>
+          <h1 className='text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
+          <ListSiteScopeNote />
+        </div>
       </div>
       <PayablesSummary query={queryParams} onSelectDue={setDueFilter} />
       <DataTable

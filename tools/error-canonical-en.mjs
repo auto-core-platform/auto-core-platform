@@ -12,6 +12,9 @@ export const CANONICAL_EN_MESSAGES = {
   ESTIMATE_ORDER_CLOSED:
     'This estimate is no longer valid because the order is cancelled or invoiced.',
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
+  LEGACY_OPEN_ITEM_CLOSURE_OUTDATED:
+    "The open items changed in the meantime. Please check again.",
+  LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE: "There are no open items to close.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
   WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed or invoiced order.",
@@ -286,11 +289,13 @@ export const CANONICAL_EN_MESSAGES = {
   TRADE_IN_ACCOUNT_MISSING:
     'The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
-    "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
+    'The vehicle was not sold from dealer stock, or its cost basis is missing.',
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
-    'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+    'Only vehicles from dealer stock can be sold.',
+  VEHICLE_LISTING_MARGIN_NOT_APPLICABLE:
+    'This vehicle is sold with standard VAT, so the listing cannot show the margin scheme.',
   VEHICLE_RESERVATION_CHANGED:
     'The reservation was changed in the meantime. Check it and try again.',
   VEHICLE_SALE_DRAFT_CHANGED:
@@ -322,6 +327,10 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_REQUEST_DECIDED: 'The request has already been decided.',
+  ATTENDANCE_REQUEST_INVALID: 'Check the details of the request.',
+  ATTENDANCE_REQUEST_NOT_FOUND: 'The request was not found.',
+  ATTENDANCE_REQUEST_PENDING: 'A request for this entry is already open.',
   ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
   ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
@@ -354,9 +363,13 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
-    'The fiscal lock date cannot be cleared or moved to an earlier date.',
+    'An earlier date is only possible via “Unlock period”.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
     'The fiscal lock date must be before today.',
+  FISCAL_PERIOD_UNLOCK_FORBIDDEN:
+    'Only the owner or an admin may unlock a period.',
+  FISCAL_PERIOD_UNLOCK_NOT_EARLIER:
+    'The new date must be earlier than the lock date.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:

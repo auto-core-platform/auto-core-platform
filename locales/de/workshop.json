@@ -864,7 +864,8 @@
       "free_one": "{{hours}} h frei · {{count}} Auftrag",
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
       "unassign": "Zuweisung entfernen",
-      "informCustomer": "Kunde informieren"
+      "informCustomer": "Kunde informieren",
+      "move": "Termin verschieben"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
@@ -3794,6 +3795,9 @@
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",
       "invoicesOpen": "Offene Rechnungen",
+      "purchaseBillsDue": "Diese Woche zu zahlen",
+      "bankOpenLines": "Offene Bankzeilen",
+      "dunningDue": "Mahnungen fällig",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
       "gewaehrleistungDue": "Gewährleistung endet bald"
     }
@@ -3858,6 +3862,13 @@
       "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
       "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
       "removeDescriptionGeneric": "Bereitgelegte Teile ({{qty}} Stk.) ins Lager zurückbuchen und Position entfernen?",
+      "demandLabel": "Teil noch benötigt?",
+      "stillNeeded": "Ja, noch benötigt",
+      "notNeeded": "Nein, nicht benötigt",
+      "lineKeeps": "Position bleibt bei {{qty}}, Teil wieder offen.",
+      "lineNewQuantity": "Neue Menge der Position: {{qty}}",
+      "lineRemoved": "Position wird entfernt.",
+      "demandRequired": "Bitte angeben, ob noch benötigt.",
       "quantityLabel": "Rückgabemenge",
       "locationLabel": "Lagerplatz",
       "locationPlaceholder": "Lagerplatz wählen …",
@@ -4047,6 +4058,32 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "moveAppointment": {
+    "title": "Termin verschieben",
+    "date": "Datum",
+    "durationMixed": "{{hours}} h {{minutes}} min",
+    "currentMechanic": "Aktueller Mechaniker",
+    "save": "Verschieben",
+    "saveAnyway": "Trotzdem verschieben",
+    "retry": "Erneut prüfen",
+    "warning": {
+      "outsideHours": "Außerhalb der Öffnungszeiten ({{hours}})",
+      "mechanicAway": "Mechaniker ist abwesend",
+      "mechanicBusy": "Mechaniker ist bei {{orderNumber}} eingeteilt"
+    },
+    "reason": {
+      "input": "Datum und Uhrzeit eingeben",
+      "unchanged": "Noch nichts geändert",
+      "past": "Beginn liegt in der Vergangenheit",
+      "loadFailed": "Zieltag konnte nicht geprüft werden",
+      "checking": "Zieltag wird geprüft …",
+      "closed": "Werkstatt an diesem Tag geschlossen",
+      "bayOccupied": "Arbeitsplatz belegt durch {{orderNumber}}",
+      "selectBay": "Arbeitsplatz wählen",
+      "bayHeld": "Arbeitsplatz durch Online-Anfrage reserviert"
+    },
+    "inactiveBay": "{{name}} (deaktiviert)"
   },
   "costBearers": {
     "customerPays": "Kunde zahlt",
