@@ -107,12 +107,19 @@ function useVehicleSaleSaves(
   const hydratedSaleId = useRef<string | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const { lastFailedSerialized, inFlight, failure, markSucceeded, markFailed, track } = useSaveOutcome()
+  /** After a failed save the server may hold that one: its answer can be lost. Then even the last saved values are sent again. */
+  const isStored = useCallback(
+    (serialized: string) => serialized === lastSavedSerialized.current && lastFailedSerialized.current === null,
+    [lastFailedSerialized],
+  )
 
   const persistSaleFacts = useCallback(async (
     saleFacts: VehicleSaleDraftFacts,
     serialized: string,
   ) => {
     const saveOperation = saveQueue.current.catch(() => undefined).then(async () => {
+      // The save before this one may have stored the same values: the timer starts again when the page re-renders meanwhile.
+      if (isStored(serialized)) return
       setSaveStatus('saving')
       try {
         const createdId = await saveSaleFacts(saleIdRef.current, saleFacts, createSale, updateSale)
@@ -138,7 +145,7 @@ function useVehicleSaleSaves(
     saveQueue.current = saveOperation
     track(saveOperation)
     return saveOperation
-  }, [createSale, updateSale, navigate, onCreated, markSucceeded, markFailed, track])
+  }, [createSale, updateSale, navigate, onCreated, isStored, markSucceeded, markFailed, track])
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return
@@ -156,6 +163,7 @@ function useVehicleSaleSaves(
     setShorteningSaveError,
     lastSavedSerialized,
     lastFailedSerialized,
+    isStored,
     inFlight,
     saveQueue,
     failure,
@@ -184,6 +192,7 @@ export function useVehicleSaleAutosave({
   const {
     lastSavedSerialized,
     lastFailedSerialized,
+    isStored,
     inFlight,
     saveQueue,
     failure,
@@ -201,7 +210,7 @@ export function useVehicleSaleAutosave({
   useEffect(() => {
     if (!enabled) return
     const serialized = JSON.stringify(facts)
-    if (serialized === lastSavedSerialized.current) return
+    if (isStored(serialized)) return
     let handle: number | null = null
     const cancel = scheduleWhenDatesValid(() => {
       const saveRequest = persistSaleFacts(facts, serialized)
@@ -219,7 +228,7 @@ export function useVehicleSaleAutosave({
       cancel()
       if (saveTimer.current === handle) saveTimer.current = null
     }
-  }, [enabled, facts, saleId, lastSavedSerialized, persistSaleFacts, t])
+  }, [enabled, facts, saleId, isStored, persistSaleFacts, t])
 
   /** Cancels a save still inside the debounce window and waits for the one already running. */
   const settlePendingSave = async () => {
@@ -234,7 +243,7 @@ export function useVehicleSaleAutosave({
     // An unclear price would be sent as null and keep the older stored one, e.g. on the invoice.
     if (Number.isNaN(facts.sale_price)) throw new ClientValidationError(t('sale.priceUnclear'))
     const serialized = JSON.stringify(facts)
-    if (serialized !== lastSavedSerialized.current) {
+    if (!isStored(serialized)) {
       await persistSaleFacts(facts, serialized)
     }
   }
@@ -242,7 +251,7 @@ export function useVehicleSaleAutosave({
   /** The shown facts when they differ from the stored ones, else null. */
   const unsaved = () => {
     const serialized = JSON.stringify(latest.current.facts)
-    return lastSavedSerialized.current !== null && serialized === lastSavedSerialized.current ? null : serialized
+    return isStored(serialized) ? null : serialized
   }
   const savable = () => (latest.current.enabled ? unsaved() : null)
 
