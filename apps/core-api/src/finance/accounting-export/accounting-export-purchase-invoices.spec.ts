@@ -74,7 +74,7 @@ function bill(
     invoice_date: new Date('2026-03-10T00:00:00.000Z'),
     total_amount: D('119.00'),
     legal_entity_id: null,
-    vendor: { name: 'Teile GmbH', account_number: '70001' },
+    vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '70001' },
     lines: [line('l-1', '19', '100.00')],
     ...overrides,
   };
@@ -179,7 +179,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
   it('blocks a bill whose vendor has no numeric creditor account, with the vendor named', () => {
     const blockers = collectBlockersForPurchaseInvoice(
-      bill({ vendor: { name: 'Teile GmbH', account_number: ' ' } }),
+      bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: ' ' } }),
       RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
@@ -193,7 +193,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
   it('blocks a bill whose vendor has no creditor account at all (null)', () => {
     const blockers = collectBlockersForPurchaseInvoice(
-      bill({ vendor: { name: 'Teile GmbH', account_number: null } }),
+      bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: null } }),
       RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
@@ -985,7 +985,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   it('lists a bill in the readiness view with vendor, credit amount, purchase-bill link and blockers', () => {
     const blocked = buildPurchaseInvoiceCandidate(
       {
-        invoice: bill({ vendor: { name: 'Teile GmbH', account_number: '' } }),
+        invoice: bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '' } }),
         legalEntityId: 'le-1',
         siteId: null,
       },
@@ -1006,6 +1006,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         kind: 'PURCHASE_INVOICE',
         number: 'LR-2026-001',
         partyName: 'Teile GmbH',
+        vendorId: 'ven-1',
         grossTotal: '-119.00',
         status: 'BLOCKED',
         href: '/purchase-bills/pi-1',
@@ -1156,7 +1157,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
     it('still blocks the run for a bill that can be fixed: missing creditor account', () => {
       const { plan } = run(RULES, [
-        bill({ vendor: { name: 'Teile GmbH', account_number: 'VEND-MAH' } }),
+        bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: 'VEND-MAH' } }),
       ]);
       expect(plan.blockers.map((entry) => entry.code)).toEqual([
         'MISSING_CREDITOR_ACCOUNT',

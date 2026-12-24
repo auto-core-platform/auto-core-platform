@@ -18,7 +18,7 @@ const CREDIT_SELECT = {
   tax_code: true,
   export_tax_rate: true,
   legal_entity_id: true,
-  vendor: { select: { name: true, account_number: true } },
+  vendor: { select: { id: true, name: true, account_number: true } },
   purchase_invoice: { select: { vendor_invoice_number: true } },
 } satisfies Prisma.VendorCreditNoteSelect;
 

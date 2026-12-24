@@ -441,6 +441,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.findIssuedExtraWork': op(
+    'workshop.overrun.notify',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.resolveExtraWork': op(
     'workshop.overrun.notify',
     BACK_OFFICE,
@@ -912,6 +918,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'business_state',
   ]),
   'TyreStorageController.checkIn': op(
+    'tyre.set.check_in',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreStorageController.billStorageFee': op(
     'tyre.set.check_in',
     BACK_OFFICE,
     'site',

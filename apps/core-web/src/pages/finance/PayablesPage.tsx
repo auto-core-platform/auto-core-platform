@@ -24,6 +24,8 @@ import { PayablesCreditNotes } from '@/features/vendor-credit-notes/VendorCredit
 import { VendorPayablesSummary } from '@/pages/vendors/vendor-invoices-tab'
 import { PayablesSkontoSortButton } from '@/components/finance/payables-skonto-sort-button'
 import { usePayablesColumns } from './payables-columns'
+import { PayablesSummary } from './PayablesSummary'
+import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 import { usePageWithinList } from './use-page-within-list'
 
 const DEFAULT_PAGE_SIZE = 10
@@ -91,11 +93,13 @@ export default function PayablesPage() {
       <div className={PAGE_HEADER_ROW}>
         <h1 className='min-w-0 text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
       </div>
+      <PayablesSummary query={queryParams} onSelectDue={setDueFilter} />
       <DataTable
         columns={columns}
         data={list.bills}
         saveViewTitle={t('payables.saveViewTitle')}
         emptyStateMessage={t('payables.empty')}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
         {...list.tableProps}
         exportAllRows={list.exportAllRows}
         toolbarFilters={

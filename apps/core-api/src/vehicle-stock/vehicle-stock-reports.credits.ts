@@ -12,6 +12,7 @@ export function marginCreditNoteSelect(tenantId: string) {
     credit_number: true,
     date: true,
     total_net: true,
+    snapshot: true,
     original_invoice: {
       select: {
         id: true,
@@ -22,7 +23,12 @@ export function marginCreditNoteSelect(tenantId: string) {
         credit_notes: {
           where: { tenant_id: tenantId, status: CreditNoteStatus.FINALIZED },
           orderBy: [{ finalized_at: 'asc' }, { id: 'asc' }],
-          select: { id: true, total_net: true, total_gross: true },
+          select: {
+            id: true,
+            total_net: true,
+            total_gross: true,
+            snapshot: true,
+          },
         },
         vehicle_sale: {
           select: {
@@ -60,13 +66,29 @@ export type MarginCreditNote = Prisma.CreditNoteGetPayload<{
 export type MarginCreditEntry = ReturnType<typeof toCreditEntry>;
 
 /**
+ * Net revenue of one note. On a margin-scheme invoice the note's `total_net` is the gross amount, so the
+ * margin VAT it takes back (AUT-2947, frozen in its snapshot) comes off.
+ */
+function noteRevenue(
+  note: { total_net: Prisma.Decimal; snapshot: Prisma.JsonValue },
+  marginTaxed: boolean,
+): Prisma.Decimal {
+  if (!marginTaxed) return note.total_net;
+  const snapshot = note.snapshot as {
+    margin?: { margin_tax?: string };
+  } | null;
+  return note.total_net.sub(snapshot?.margin?.margin_tax ?? 0);
+}
+
+/**
  * The revenue a note takes back, and whether it completes the full credit (compared in gross
  * amounts). The completing note takes back exactly what earlier notes left of the invoice net,
- * the cost basis and the sale count, so sale and credits add up to zero; on a margin-scheme
- * invoice the note's own net is the gross amount. Notes finalized later never change earlier ones.
+ * the cost basis and the sale count, so sale and credits add up to zero. Notes finalized later
+ * never change earlier ones.
  */
 function creditEffect(note: MarginCreditNote) {
   const invoice = note.original_invoice;
+  const marginTaxed = invoice.tax_mode === 'MARGIN_SCHEME';
   let gross = new Prisma.Decimal(0);
   let net = new Prisma.Decimal(0);
   for (const other of invoice.credit_notes) {
@@ -76,13 +98,15 @@ function creditEffect(note: MarginCreditNote) {
         gross.add(other.total_gross).gte(invoice.total_gross);
       return {
         reverses,
-        revenue: reverses ? invoice.total_net.sub(net) : note.total_net,
+        revenue: reverses
+          ? invoice.total_net.sub(net)
+          : noteRevenue(note, marginTaxed),
       };
     }
     gross = gross.add(other.total_gross);
-    net = net.add(other.total_net);
+    net = net.add(noteRevenue(other, marginTaxed));
   }
-  return { reverses: false, revenue: note.total_net };
+  return { reverses: false, revenue: noteRevenue(note, marginTaxed) };
 }
 
 export function toCreditEntry(note: MarginCreditNote) {

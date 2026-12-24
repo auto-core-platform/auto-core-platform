@@ -5,6 +5,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { trackErrors } from './utils/track-errors'
 
 /** AUT-2779: record a supplier credit note, see it as credit, offset it against a bill and reverse that. */
@@ -197,6 +198,7 @@ for (const width of [375, 1280]) {
       const errors = trackErrors(page)
       await mockServer(page, { withCredit: true })
       await mockCursorList(page, { path: '/api/purchase-invoices', rows: [], filterRows: (rows) => rows })
+      await mockPurchaseInvoiceSummary(page)
       await new AutoCorePage(page, deFinance.payables.title).navigate('/finance/payables')
 
       const section = page.getByTestId('payables-credit')

@@ -37,6 +37,10 @@ describe('dashboard socket limits', () => {
     authenticateBearerToken: jest
       .fn<AuthService['authenticateBearerToken']>()
       .mockResolvedValue({ userId: 'u1', tenantId: 't1' } as never),
+    // By default no token is validly signed, so handshakes count per address.
+    verifiedTokenSubject: jest
+      .fn<AuthService['verifiedTokenSubject']>()
+      .mockResolvedValue(undefined),
   } as unknown as AuthService;
   const logger = { debug: jest.fn() } as unknown as Logger;
 
@@ -108,6 +112,38 @@ describe('dashboard socket limits', () => {
     expect(
       await connect(middleware, fakeSocket('d', '10.0.0.2')),
     ).toBeUndefined();
+  });
+
+  it('counts handshakes with a valid token per user, so one address can reconnect at once', async () => {
+    const middleware = createSocketAuthMiddleware(
+      {
+        authenticateBearerToken: jest
+          .fn<AuthService['authenticateBearerToken']>()
+          .mockResolvedValue({ tenantId: 't1' } as never),
+        verifiedTokenSubject: jest.fn(async (header?: string) =>
+          header?.replace('Bearer ', ''),
+        ),
+      } as unknown as AuthService,
+      logger,
+      undefined,
+      new DashboardSocketLimits(100, 2),
+    );
+    const socketOf = (id: string, token: string) => {
+      const socket = fakeSocket(id);
+      socket.handshake.auth = { token };
+      return socket;
+    };
+
+    for (let user = 0; user < 90; user += 1) {
+      expect(
+        await connect(middleware, socketOf(`s${user}`, `user-${user}`)),
+      ).toBeUndefined();
+    }
+    expect(
+      await connect(middleware, socketOf('again', 'user-0')),
+    ).toBeUndefined();
+    const flood = await connect(middleware, socketOf('flood', 'user-0'));
+    expect(flood?.message).toBe('Too many connections');
   });
 
   it('allows handshakes again after the window', () => {

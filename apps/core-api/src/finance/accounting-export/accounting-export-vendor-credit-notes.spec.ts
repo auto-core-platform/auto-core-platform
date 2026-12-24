@@ -27,7 +27,7 @@ function credit(
     tax_code: PurchaseTaxCode.DOMESTIC,
     export_tax_rate: null,
     legal_entity_id: 'le-1',
-    vendor: { name: 'Teile GmbH', account_number: '70001' },
+    vendor: { id: 'v-1', name: 'Teile GmbH', account_number: '70001' },
     purchase_invoice: null,
     ...overrides,
   };
@@ -115,7 +115,9 @@ describe('supplier credit notes in the accounting export (AUT-2779)', () => {
 
   it('is blocked, not dropped, when the supplier has no creditor account', () => {
     const candidate = buildVendorCreditNoteCandidate(
-      credit({ vendor: { name: 'Teile GmbH', account_number: null } }),
+      credit({
+        vendor: { id: 'v-1', name: 'Teile GmbH', account_number: null },
+      }),
       ['le-1'],
       DATEV,
     );

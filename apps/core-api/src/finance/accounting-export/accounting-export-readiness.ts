@@ -39,6 +39,7 @@ export type AccountingExportReadinessDocument = {
   date: string;
   site: { id: string; code: string; name: string } | null;
   partyName: string | null;
+  vendorId: string | null;
   grossTotal: string | null;
   status: AccountingExportReadinessStatus;
   blockers: AccountingExportReadinessBlocker[];
@@ -224,6 +225,7 @@ function toReadinessDocument(
     date: candidate.date,
     site: site ? { id: site.id, code: site.code, name: site.name } : null,
     partyName: candidate.partyName ?? null,
+    vendorId: candidate.vendorId ?? null,
     grossTotal: candidate.grossTotal ?? null,
     status: blockers.length > 0 ? 'BLOCKED' : 'EXPORTABLE',
     blockers,
