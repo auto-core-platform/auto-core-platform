@@ -26,6 +26,7 @@ import {
   assertCreditNoteReadAccess,
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
+import { reopenInvoiceWithOpenAmount } from './credit-note-reversal.reopen.js';
 import { generateCreditNoteReversalNumber } from './credit-note-reversal.number.js';
 import {
   CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES,
@@ -169,13 +170,13 @@ export class CreditNoteReversalService {
       conflictMessage:
         'Credit note was already transitioned by another request',
     });
+    await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
       await restoreReversedCreditInvoice(tx, this.domainEventStore, {
         tenantId,
         invoiceId: invoice.id,
         orderId: invoice.workshop_order_id,
         siteId: invoice.site_id!,
-        billingRound: invoice.billing_round,
       });
     }
   }

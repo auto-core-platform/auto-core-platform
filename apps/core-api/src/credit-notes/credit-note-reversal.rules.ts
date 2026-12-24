@@ -1,5 +1,4 @@
 import {
-  InvoiceStatus,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -7,6 +6,10 @@ import {
   type CreditNote,
   type Invoice,
 } from '@prisma/client';
+import {
+  billedInvoiceSelect,
+  isCreditedInvoiceRebilled,
+} from '../workshop/workshop-order-rebilling.helpers.js';
 
 export const CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES = {
   CREDIT_NOTE_NOT_REVERSIBLE: 'Only an issued credit note can be reversed.',
@@ -46,21 +49,20 @@ async function findVehicleBlock(
     : 'CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED';
 }
 
-/** A later invoice of the reopened order would bill the same work twice. */
+/** Rebilled work must not be billed a second time by restoring the credited invoice. */
 async function isOrderRebilled(
   db: Prisma.TransactionClient,
   invoice: Invoice,
 ): Promise<boolean> {
   if (!invoice.workshop_order_id || !invoice.fully_credited_at) return false;
-  const later = await db.invoice.count({
+  const orderInvoices = await db.invoice.findMany({
     where: {
       tenant_id: invoice.tenant_id,
       workshop_order_id: invoice.workshop_order_id,
-      billing_round: { gt: invoice.billing_round },
-      status: { not: InvoiceStatus.CANCELLED },
     },
+    select: billedInvoiceSelect,
   });
-  return later > 0;
+  return isCreditedInvoiceRebilled(invoice, orderInvoices);
 }
 
 export async function findCreditNoteReversalBlock(

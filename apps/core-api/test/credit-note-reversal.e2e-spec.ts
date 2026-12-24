@@ -122,7 +122,9 @@ describe('Credit note reversal (e2e)', () => {
     expect(reversed.body).toMatchObject({
       status: 'REVERSED',
       creditNumber: credit.creditNumber,
-      reversalNumber: expect.stringMatching(new RegExp(`^ST-(GS|CN)\\d*-${year}-\\d{4}$`)),
+      reversalNumber: expect.stringMatching(
+        new RegExp(`^ST-(GS|CN)\\d*-${year}-\\d{4}$`),
+      ),
       reversalDate: viennaToday(),
     });
     const after = await suite.tenantPrisma.creditNote.findFirstOrThrow({
@@ -211,6 +213,7 @@ describe('Credit note reversal (e2e)', () => {
     const tech = await bearer(TenantMemberRole.TECH);
     await reverse(credit, {}, tech).expect(403);
     await as(tech).get(`/credit-notes/${credit.id}/reversal`).expect(403);
+    await as(tech).get(`/credit-notes/${credit.id}/reversal/pdf`).expect(403);
 
     const other = await setupAccountingInvoiceSuite('aut2954-b');
     try {
@@ -218,6 +221,10 @@ describe('Credit note reversal (e2e)', () => {
         .post(`/api/credit-notes/${credit.id}/reversal`)
         .set('Authorization', `Bearer ${other.accountingToken}`)
         .send({ expectedVersion: credit.version })
+        .expect(404);
+      await request(other.app.getHttpServer())
+        .get(`/api/credit-notes/${credit.id}/reversal/pdf`)
+        .set('Authorization', `Bearer ${other.accountingToken}`)
         .expect(404);
     } finally {
       await teardownTestApp(other.app);
@@ -267,6 +274,17 @@ describe('Credit note reversal (e2e)', () => {
       outstanding: gross,
       invoiceCredit: '0.00',
     });
+    // The invoice is open again, so the amount can be collected.
+    expect((await invoiceRow(invoice.id)).status).toBe(InvoiceStatus.ISSUED);
+    await accounting()
+      .post(`/invoices/${invoice.id}/transfer-payments`, {
+        idempotencyKey: randomUUID(),
+        bookingDate: viennaToday(),
+        amount: gross,
+        reference: 'Nachzahlung',
+      })
+      .expect(201);
+    expect((await invoiceRow(invoice.id)).status).toBe(InvoiceStatus.PAID);
   });
 
   it('is blocked once the reopened workshop order has been billed again', async () => {
@@ -313,6 +331,8 @@ describe('Credit note reversal (e2e)', () => {
     )!;
     expect(counter.kind).toBe('CREDIT_NOTE_REVERSAL');
     expect(original.blockers).toEqual([]);
+    expect(original.grossTotal).toBe(`-${credit.totalGross}`);
+    expect(counter.grossTotal).toBe(credit.totalGross);
     expect(counter.rows).toHaveLength(original.rows.length);
     expect(counter.rows.map((r) => [r.polarity, r.gross])).toEqual(
       original.rows.map((r) => [r.polarity === 'S' ? 'H' : 'S', r.gross]),

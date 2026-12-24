@@ -773,7 +773,8 @@ function toReversalCandidate(
     number,
     date,
     snapshotHash: computeSnapshotHash(creditNote.reversal_snapshot),
-    ...documentFacts(creditNote.reversal_snapshot, 1),
+    // The credit note counts negative, so its counter document shows the same amount positive.
+    ...documentFacts(creditNote.snapshot, 1),
     rows: credit.rows.map((row) => ({
       ...row,
       documentId: id,

@@ -1,5 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
-import { InvoiceStatus, Prisma, WorkshopOrderStatus } from '@prisma/client';
+import {
+  InvoiceStatus,
+  Prisma,
+  WorkshopOrderStatus,
+  type CostBearer,
+} from '@prisma/client';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { workshopOrderNotInvoiced } from '../common/errors/invoice-state-errors.js';
 import { appendWorkshopOrderStatusChangedIfSited } from './workshop-domain-event.helpers.js';
@@ -68,9 +73,42 @@ export async function releaseFullyCreditedInvoice(
   }
 }
 
+type BilledInvoice = {
+  cost_bearer: CostBearer;
+  status: InvoiceStatus;
+  createdAt: Date;
+  fully_credited_at: Date | null;
+};
+
+/**
+ * AUT-2954: whether a fully credited invoice was billed again: a later invoice for the same cost
+ * bearer. A supplementary invoice from before the credit note bills other lines and does not count.
+ */
+export function isCreditedInvoiceRebilled(
+  credited: Pick<BilledInvoice, 'cost_bearer' | 'fully_credited_at'>,
+  orderInvoices: BilledInvoice[],
+): boolean {
+  const creditedAt = credited.fully_credited_at;
+  if (!creditedAt) return false;
+  return orderInvoices.some(
+    (invoice) =>
+      invoice.status !== InvoiceStatus.CANCELLED &&
+      invoice.cost_bearer === credited.cost_bearer &&
+      invoice.createdAt > creditedAt,
+  );
+}
+
+export const billedInvoiceSelect = {
+  cost_bearer: true,
+  status: true,
+  createdAt: true,
+  fully_credited_at: true,
+  billing_round: true,
+} satisfies Prisma.InvoiceSelect;
+
 /**
  * AUT-2954: undoes the release above when the credit note is reversed: the invoice counts again and
- * its order returns to the invoice's billing round. The caller has refused an order billed again since.
+ * its order returns to the round of its latest invoice. The caller has refused a rebilled invoice.
  */
 export async function restoreReversedCreditInvoice(
   tx: Prisma.TransactionClient,
@@ -80,24 +118,31 @@ export async function restoreReversedCreditInvoice(
     invoiceId: string;
     orderId: string;
     siteId: string;
-    billingRound: number;
   },
 ): Promise<void> {
-  const { tenantId, invoiceId, orderId, siteId, billingRound } = params;
+  const { tenantId, invoiceId, orderId, siteId } = params;
   await tx.invoice.updateMany({
     where: { id: invoiceId, tenant_id: tenantId },
     data: { fully_credited_at: null },
   });
-  // Another invoice of this round is still fully credited: the order stays open for it.
-  const stillCredited = await tx.invoice.count({
-    where: {
-      tenant_id: tenantId,
-      workshop_order_id: orderId,
-      billing_round: billingRound,
-      fully_credited_at: { not: null },
-    },
+  const invoices = await tx.invoice.findMany({
+    where: { tenant_id: tenantId, workshop_order_id: orderId },
+    select: billedInvoiceSelect,
   });
-  if (stillCredited > 0) return;
+  // Another credited invoice still waits to be billed again: the order stays open for it.
+  const waiting = invoices.some(
+    (invoice) =>
+      invoice.fully_credited_at &&
+      !isCreditedInvoiceRebilled(invoice, invoices),
+  );
+  if (waiting) return;
+  // A supplementary invoice lives in a later round than the restored one.
+  const billingRound = Math.max(
+    0,
+    ...invoices
+      .filter((invoice) => invoice.status !== InvoiceStatus.CANCELLED)
+      .map((invoice) => invoice.billing_round),
+  );
   await tx.workshopOrder.updateMany({
     where: {
       id: orderId,
