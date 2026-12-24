@@ -80,6 +80,8 @@ export interface TaskLineItem {
   requestedText?: string | null
   qty: number
   unitPrice: number
+  /** Price incl. VAT of a gross-priced line; dropped when the net price is edited. */
+  grossUnitPrice?: number | null
   laborOperationId?: string | null
   standardAw?: number | null
   standardTimeSource?: LaborStandardTimeSource | null

@@ -18,6 +18,8 @@ import { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversa
 import { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import { ReceiveVehiclePurchaseDto } from './dto/receive-vehicle-purchase.dto.js';
 import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
+import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
+import { ConfirmVehiclePurchaseTaxDto } from './dto/confirm-vehicle-purchase-tax.dto.js';
 
 @ApiTags('vehicle-purchases')
 @UseGuards(PermissionGuard)
@@ -26,6 +28,7 @@ export class VehiclePurchaseController {
   constructor(
     private readonly purchases: VehiclePurchaseService,
     private readonly reversals: VehiclePurchaseReversalService,
+    private readonly tax: VehiclePurchaseTaxService,
   ) {}
 
   @Post()
@@ -60,6 +63,14 @@ export class VehiclePurchaseController {
   @Patch(':id')
   updateDraft(@Param('id') id: string, @Body() dto: PatchVehiclePurchaseDto) {
     return this.purchases.updateDraft(id, dto);
+  }
+
+  @Post(':id/tax-basis')
+  confirmTaxBasis(
+    @Param('id') id: string,
+    @Body() dto: ConfirmVehiclePurchaseTaxDto,
+  ) {
+    return this.tax.confirm(id, dto);
   }
 
   @Post(':id/receive')

@@ -5,6 +5,11 @@ import {
   buildLoanerFeeLineItemData,
   resolveLoanerFeeQuantityDays,
 } from './workshop-loaner-fee.helpers.js';
+import { computeDocumentAmounts } from '../invoices/document-amounts.js';
+import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
+
+const amount = (value: unknown) =>
+  new Prisma.Decimal((value ?? 0) as string | number | Prisma.Decimal);
 
 describe('workshop-loaner-fee.helpers', () => {
   it('defaults loaner days from the booking window', () => {
@@ -47,6 +52,34 @@ describe('workshop-loaner-fee.helpers', () => {
     ).toBe('3');
     expect(
       new Prisma.Decimal((row.unit_price ?? 0) as string | number | Prisma.Decimal).toString(),
-    ).toBe('45');
+    ).toBe('37.5');
+    expect(amount(row.gross_unit_price).toString()).toBe('45');
   });
+
+  it.each([
+    [3900, 1, '39.00'],
+    [3900, 3, '117.00'],
+    [3500, 7, '245.00'],
+  ])(
+    'AUT-3986: a rate of %i cents for %i day(s) is billed as %s incl. VAT, never more than entered',
+    (unitPriceCents, quantityDays, total) => {
+      const row = buildLoanerFeeLineItemData({
+        tenantId: 't-1',
+        workshopTaskId: 'task-1',
+        unitPriceCents,
+        quantityDays,
+      });
+      const amounts = computeDocumentAmounts([
+        {
+          id: 'fee',
+          quantity: amount(row.quantity),
+          unitPrice: amount(row.unit_price),
+          grossUnitPrice: amount(row.gross_unit_price),
+          taxRate: DEFAULT_VAT_RATE,
+        },
+      ]);
+      expect(amounts.totalGross.toFixed(2)).toBe(total);
+      expect(amounts.totalNet.add(amounts.totalTax).add(amounts.roundingAmount).toFixed(2)).toBe(total);
+    },
+  );
 });

@@ -10,7 +10,9 @@ import {
   Prisma,
   VehicleSaleStatus,
   type VehiclePurchase,
+  type VehiclePurchaseTaxBasis,
 } from '@prisma/client';
+import { deductibleInputVat, vatInGross } from './vehicle-tax.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -163,11 +165,15 @@ export async function assignInvoiceNumber(
   return invoiceNumber;
 }
 
-/** Margin figures for the sale: purchase price, cost basis, margin VAT, net amount and snapshot. */
+/**
+ * Figures of the sale: purchase price, net cost basis, VAT (on the margin, or on the whole price for a
+ * standard-VAT sale), net amount and the margin snapshot.
+ */
 export function buildFinalizeFigures(
   sale: FinalizeSale,
   entries: LedgerEntries,
   taxRate: Prisma.Decimal,
+  tax: { standard: boolean; basis: VehiclePurchaseTaxBasis | null },
 ) {
   const purchasePrice = taxPurchasePrice(entries);
   if (purchasePrice === null) {
@@ -176,33 +182,63 @@ export function buildFinalizeFigures(
       message: 'No purchase price is recorded for this vehicle.',
     });
   }
-  const basis = costBasisOfCurrentCycle(entries);
-  const vat = marginVatGross(sale.sale_price, purchasePrice, taxRate);
+  const inputVat = deductibleInputVat(purchasePrice, tax.basis, taxRate);
+  const basis = costBasisOfCurrentCycle(entries).sub(inputVat);
+  const vat = tax.standard
+    ? vatInGross(sale.sale_price, taxRate)
+    : marginVatGross(sale.sale_price, purchasePrice, taxRate);
   return {
+    standard: tax.standard,
     basis,
+    inputVat,
     purchasePrice,
     taxRate,
     vat,
     net: sale.sale_price.sub(vat),
     description:
       `${sale.vehicle.year} ${sale.vehicle.make} ${sale.vehicle.model} VIN ${sale.vehicle.vin ?? ''}`.trim(),
-    margin: {
-      cost_basis: basis.toFixed(2),
-      purchase_price: purchasePrice.toFixed(2),
-      margin_tax: vat.toFixed(2),
-      tax_rate: taxRate.toFixed(2),
-      calculation_profile: 'vehicle-margin-v2',
-    },
+    margin: tax.standard
+      ? undefined
+      : {
+          cost_basis: basis.toFixed(2),
+          purchase_price: purchasePrice.toFixed(2),
+          margin_tax: vat.toFixed(2),
+          tax_rate: taxRate.toFixed(2),
+          calculation_profile: 'vehicle-margin-v2',
+        },
   };
 }
 
-export function buildMarginInvoiceData(input: {
+/** One vehicle line with shown VAT; the gross unit price keeps the invoice total at the agreed price. */
+function standardSaleLines(input: {
+  description: string;
+  net: Prisma.Decimal;
+  gross: Prisma.Decimal;
+  taxRate: Prisma.Decimal;
+}) {
+  return [
+    {
+      description: input.description,
+      quantity: new Prisma.Decimal(1),
+      unit_price: input.net,
+      gross_unit_price: input.gross,
+      tax_rate: input.taxRate,
+      line_total: input.net,
+      // Not the margin revenue group: its account is for the margin scheme.
+      revenue_group_id: null,
+      revenue_group_name: null,
+    },
+  ];
+}
+
+export function buildVehicleSaleInvoiceData(input: {
   tenantId: string;
   posted: Pick<FinalizeSale, 'customer_id' | 'vehicle_id' | 'id'>;
   ownership: { siteId: string; legalEntityId: string };
   invoiceDate: Date;
   dueDate: Date;
   figures: {
+    standard: boolean;
     net: Prisma.Decimal;
     vat: Prisma.Decimal;
     taxRate: Prisma.Decimal;
@@ -214,18 +250,25 @@ export function buildMarginInvoiceData(input: {
   /** AUT-2595: default group for vehicle margin sales (finance settings); null = no group. */
   revenueGroup: RevenueGroupRef | null;
 }) {
-  const invoiceLines = buildMarginSaleInvoiceLines({
-    vehicleDescription: input.figures.description,
-    salePrice: input.salePrice,
-    taxRate: input.figures.taxRate,
-    revenueGroup: input.revenueGroup,
-    tradeIn: input.tradeIn
-      ? {
-          description: tradeInLineDescription(input.tradeIn),
-          allowance: input.tradeIn.purchase_price,
-        }
-      : null,
-  });
+  const invoiceLines = input.figures.standard
+    ? standardSaleLines({
+        description: input.figures.description,
+        net: input.figures.net,
+        gross: input.salePrice,
+        taxRate: input.figures.taxRate,
+      })
+    : buildMarginSaleInvoiceLines({
+        vehicleDescription: input.figures.description,
+        salePrice: input.salePrice,
+        taxRate: input.figures.taxRate,
+        revenueGroup: input.revenueGroup,
+        tradeIn: input.tradeIn
+          ? {
+              description: tradeInLineDescription(input.tradeIn),
+              allowance: input.tradeIn.purchase_price,
+            }
+          : null,
+      });
   return {
     tenant_id: input.tenantId,
     customer_id: input.posted.customer_id,
@@ -234,7 +277,9 @@ export function buildMarginInvoiceData(input: {
     site_id: input.ownership.siteId,
     legal_entity_id: input.ownership.legalEntityId,
     currency: 'EUR',
-    tax_mode: InvoiceTaxMode.MARGIN_SCHEME,
+    tax_mode: input.figures.standard
+      ? InvoiceTaxMode.STANDARD
+      : InvoiceTaxMode.MARGIN_SCHEME,
     status: InvoiceStatus.FINALIZED,
     invoice_number: null,
     date: input.invoiceDate,

@@ -744,9 +744,11 @@ export class BankReconciliationService {
     );
     const listWhere = (statusWhere: Record<string, unknown>) =>
       bankListWhere(tenantId, query, statusWhere, remainders);
-    const openWhere = listWhere(
-      bankStatusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
+    const openStatus = bankStatusWhere(
+      { status: BankTransactionStatus.UNMATCHED },
+      true,
     );
+    const openWhere = listWhere(openStatus);
     const [
       unmatchedCount,
       matchedCount,
@@ -754,6 +756,7 @@ export class BankReconciliationService {
       untouched,
       partial,
       followUpCount,
+      unmatchedForeignCount,
     ] = await Promise.all([
       this.prisma.bankTransaction.count({ where: openWhere }),
       this.prisma.bankTransaction.count({
@@ -794,6 +797,9 @@ export class BankReconciliationService {
       this.prisma.bankTransaction.count({
         where: listWhere({ ...BANK_FOLLOW_UP_WHERE }),
       }),
+      this.prisma.bankTransaction.count({
+        where: listWhere({ ...openStatus, currency: { not: 'EUR' } }),
+      }),
     ]);
     const remainder = partial.reduce(
       (sum, row) => sum.plus(unallocatedRemainder(row)),
@@ -807,6 +813,7 @@ export class BankReconciliationService {
       matchedCount,
       ignoredCount,
       followUpCount,
+      unmatchedForeignCount,
     };
   }
 

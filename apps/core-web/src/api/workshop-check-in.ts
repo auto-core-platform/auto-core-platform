@@ -329,11 +329,38 @@ export function useUpdateWorkshopCheckInInspection() {
       })
       return inspection
     },
-    onSuccess: (data, payload) => {
-      queryClient.setQueryData(
-        workshopCheckInKeys.inspection(payload.orderId),
-        data,
+    onSuccess: async (data, payload) => {
+      const queryKey = workshopCheckInKeys.inspection(payload.orderId)
+      // A read sent before the save would put the old answers back.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
+    },
+  })
+}
+
+export async function fetchCheckInProtocolPdf(orderId: string): Promise<Blob> {
+  const response = await fetchWithAuth(
+    `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/pdf`,
+    { headers: { Accept: 'application/pdf' }, cache: 'no-store' },
+  )
+  if (!response.ok) {
+    return parseCheckInErrorResponse(response)
+  }
+  return response.blob()
+}
+
+export function useSendCheckInProtocolEmail() {
+  return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'protocol', 'email'],
+    mutationFn: async (orderId: string): Promise<{ sentTo: string }> => {
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/email`,
+        { method: 'POST' },
       )
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return response.json()
     },
   })
 }

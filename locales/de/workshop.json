@@ -762,6 +762,8 @@
       "rescheduledNoNumber": "Verschoben: {{target}}",
       "undo": "Rückgängig",
       "rescheduleUndone": "Verschieben rückgängig gemacht",
+      "scheduleChanged": "Inzwischen auf {{target}} verschoben",
+      "scheduleRemoved": "Termin wurde inzwischen geändert",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {
@@ -1262,6 +1264,27 @@
       "closeTitle": "Diesen Antrag schließen?",
       "closeDescription": "Ein geschlossener Antrag kann nur gelesen werden. Legen Sie für weitere Ansprüche einen neuen Antrag an.",
       "cancel": "Abbrechen"
+    },
+    "billing": {
+      "approvedTitle": "Kostenträger anpassen",
+      "rejectedTitle": "Abgelehnt: Wer zahlt?",
+      "pays": "zahlt: {{payer}}",
+      "alsoMoves": "Nicht beantragt, wechselt mit: {{amount}}",
+      "matches": "Kostenträger passt zum Antrag.",
+      "switchTo": "Auf {{payer}} umstellen",
+      "splitOff": "Getrennte Abrechnung ist aus: Der Kunde zahlt.",
+      "billed": "Schon abgerechnet, nicht mehr änderbar.",
+      "switched": "Zahlt jetzt: {{payer}}",
+      "payerInvoiced": "{{payer}}: Rechnung schon ausgestellt.",
+      "ownBearer": "Position mit eigenem Kostenträger, nicht umstellbar.",
+      "switchFailed": "Kostenträger konnte nicht geändert werden",
+      "warningTitle": "Antrag und Kostenträger prüfen",
+      "issueOpen": "Antrag offen, zahlt: {{payer}}",
+      "issueApproved": "Genehmigt, aber zahlt: {{payer}}",
+      "issueRejected": "Abgelehnt, aber zahlt: {{payer}}",
+      "review": "Antrag prüfen",
+      "checkFailed": "Garantieanträge nicht geprüft",
+      "retry": "Erneut prüfen"
     }
   },
   "orderHeader": {
@@ -1897,6 +1920,10 @@
     }
   },
   "checkoutSummary": {
+    "shopSupplies": "Kleinmaterial",
+    "shopSuppliesPercent": "Kleinmaterial {{percent}}",
+    "shopSuppliesError": "Kleinmaterial nicht geladen: Summe evtl. zu niedrig",
+    "shopSuppliesRetry": "Erneut laden",
     "title": "Abrechnung",
     "titleDraft": "Rechnungsentwurf {{number}}",
     "titleIssued": "Rechnung {{number}}",
@@ -1919,6 +1946,7 @@
     "colQty": "Menge",
     "colUnitPrice": "Einzelpreis",
     "colDiscount": "Rabatt",
+    "rounding": "Rundung",
     "colNet": "Netto",
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
@@ -2350,7 +2378,7 @@
     },
     "cost": {
       "title": "Kosten",
-      "dailyRate": "Tagessatz",
+      "dailyRate": "Tagessatz inkl. USt",
       "noRate": "Kein Tagessatz",
       "days": "Tage (tatsächlich / geplant)",
       "daysValue": "{{actual}} / {{planned}}",
@@ -2358,9 +2386,9 @@
       "lateValue": "{{count}} Tag(e)",
       "fuel": "Tank (Ausgabe → Rückgabe)",
       "fuelValue": "{{out}} % → {{in}} %",
-      "proposal": "Vorschlag",
+      "proposal": "Vorschlag inkl. USt",
       "bearer": "Kostenträger",
-      "amount": "Betrag (€)",
+      "amount": "Betrag (€) inkl. USt",
       "reason": "Grund",
       "noOrder": "Kein Auftrag verknüpft: Kosten werden nicht gebucht.",
       "orderInvoiced": "Auftrag bereits abgerechnet: Kosten werden nicht gebucht.",
@@ -2818,6 +2846,7 @@
       "net": "Netto",
       "vat": "MwSt.",
       "vatRate": "MwSt. {{rate}} %",
+      "rounding": "Rundung",
       "gross": "Gesamt"
     }
   },
@@ -3053,7 +3082,7 @@
     "address": "Anschrift",
     "phone": "Telefon",
     "termsSection": "Konditionen",
-    "dailyRate": "Tagessatz",
+    "dailyRate": "Tagessatz inkl. USt",
     "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
     "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
     "signatureDatePlace": "Datum, Ort",
@@ -3208,6 +3237,22 @@
       "selectPhoto": "Foto {{id}} auswählen",
       "pending": "Wird verarbeitet…",
       "unassigned": "Noch keinem Schaden zugeordnet"
+    },
+    "protocol": {
+      "title": "Annahmeprotokoll",
+      "print": "Protokoll drucken",
+      "email": "Per E-Mail senden",
+      "printPalette": "Annahmeprotokoll drucken",
+      "emailPalette": "Annahmeprotokoll per E-Mail senden",
+      "confirmTitle": "Protokoll senden?",
+      "confirmBody": "An {{email}}",
+      "confirm": "Senden",
+      "cancel": "Abbrechen",
+      "sent": "Protokoll gesendet an {{email}}",
+      "failed": "Protokoll konnte nicht geladen werden.",
+      "noCustomer": "Am Auftrag fehlt der Kunde.",
+      "noEmail": "Beim Kunden fehlt die E-Mail-Adresse.",
+      "unconfirmed": "E-Mail beim Kunden noch nicht bestätigt."
     },
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
@@ -3468,6 +3513,10 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "warrantyPayCustomer": "Antrag: Kunde zahlt",
+    "warrantyPayWarranty": "Antrag: auf Garantie umstellen",
+    "warrantyPayGoodwill": "Antrag: auf Kulanz umstellen",
+    "warrantyPayInternal": "Antrag: intern verrechnen",
     "loanerCorrectReturn": "Rückgabe korrigieren",
     "loanerWhoHad": "Wer hatte den Wagen?",
     "loanerHistoryPrint": "Antwort drucken",
@@ -3795,8 +3844,15 @@
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",
       "invoicesOpen": "Offene Rechnungen",
+      "purchaseBillsDue": "Diese Woche zu zahlen",
+      "bankOpenLines": "Offene Bankzeilen",
+      "dunningDue": "Mahnungen fällig",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
-      "gewaehrleistungDue": "Gewährleistung endet bald"
+      "gewaehrleistungDue": "Gewährleistung endet bald",
+      "partsShortages": "Fehlteile",
+      "purchaseOrdersOverdue": "Bestellungen überfällig",
+      "pickingToday": "Heute zu kommissionieren",
+      "stockTransfersOpen": "Umlagerungen offen"
     }
   },
   "estimateQuote": {
@@ -3859,6 +3915,13 @@
       "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
       "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
       "removeDescriptionGeneric": "Bereitgelegte Teile ({{qty}} Stk.) ins Lager zurückbuchen und Position entfernen?",
+      "demandLabel": "Teil noch benötigt?",
+      "stillNeeded": "Ja, noch benötigt",
+      "notNeeded": "Nein, nicht benötigt",
+      "lineKeeps": "Position bleibt bei {{qty}}, Teil wieder offen.",
+      "lineNewQuantity": "Neue Menge der Position: {{qty}}",
+      "lineRemoved": "Position wird entfernt.",
+      "demandRequired": "Bitte angeben, ob noch benötigt.",
       "quantityLabel": "Rückgabemenge",
       "locationLabel": "Lagerplatz",
       "locationPlaceholder": "Lagerplatz wählen …",

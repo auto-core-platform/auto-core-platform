@@ -259,8 +259,8 @@ describe('ImportService getTemplate (characterization)', () => {
     it.each([
       [
         ImportEntityType.CUSTOMER,
-        'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land\nK-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich\n',
-        12,
+        'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung\nK-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;\n',
+        20,
       ],
       [
         ImportEntityType.VEHICLE,
@@ -274,7 +274,7 @@ describe('ImportService getTemplate (characterization)', () => {
       ],
       [
         ImportEntityType.LABOR_OPERATION,
-        'Arbeitswert-Nr;AW-Code;Beschreibung;AW;Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\nAW-1;BR-VA;Bremsbeläge vorne erneuern;8;120,00;60,00;Bremsen;VW;Golf;2015;2020;\n',
+        'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\nAW-1;BR-VA;Bremsbeläge vorne erneuern;0,8;120,00;60,00;Bremsen;VW;Golf;2015;2020;\n',
         12,
       ],
       [

@@ -97,7 +97,7 @@
       "privacyStale": "DSGVO veraltet",
       "advertisingBlocked": "Werbung gesperrt"
     },
-    "deleteBlockedAskAdmin": "Verknüpfte Aufträge oder Rechnungen. Bitte Administrator fragen."
+    "deleteBlockedAskAdmin": "Verknüpfte Aufträge, Rechnungen oder Reifensätze. Bitte Administrator fragen."
   },
   "peek": {
     "titleFallback": "Kunde",
@@ -308,8 +308,16 @@
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
+    "legacyOpenItemsOldest": "Ältester Stand: {{date}}",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
+    "legacyOpenItemsDetailMixed_one": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
+    "legacyOpenItemsDetailMixed_other": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
+    "legacyCredit": "Vorsystem: Guthaben {{amount}}",
+    "legacyCreditToOffset_one": "Vorsystem: Guthaben {{amount}}, {{count}} Posten zu verrechnen",
+    "legacyCreditToOffset_other": "Vorsystem: Guthaben {{amount}}, {{count}} Posten zu verrechnen",
+    "legacyBalancedToOffset_one": "Vorsystem: ausgeglichen, {{count}} Posten zu verrechnen",
+    "legacyBalancedToOffset_other": "Vorsystem: ausgeglichen, {{count}} Posten zu verrechnen",
     "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
     "overdueInvoicesHintAsOf": "Vorsystem-Stand {{date}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
@@ -376,7 +384,9 @@
         "integer": "Bitte eine ganze Zahl eingeben.",
         "range": "Bitte 0 bis {{max}} Tage eingeben."
       },
-      "save": "Speichern"
+      "save": "Speichern",
+      "readOnlyHint": "Ändern: Buchhaltung, Admin oder Inhaber.",
+      "readOnlyHintLabel": "Wer ändert das Zahlungsziel?"
     },
     "priceGroup": {
       "label": "Preisgruppe",
@@ -736,6 +746,7 @@
       "tyreSets": "Reifensätze",
       "notes": "Notizen"
     },
+    "paymentTermsKept": "Die Zielakte behält ihre Werte.",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage"
   }

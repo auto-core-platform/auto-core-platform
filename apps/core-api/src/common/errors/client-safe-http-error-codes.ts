@@ -42,6 +42,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_PRICE_INVALID',
   'TYRE_SET_LOCATION_REQUIRED',
   'TYRE_SET_VEHICLE_CUSTOMER_MISMATCH',
+  'TYRE_SET_OTHER_OWNER',
   'TYRE_FEE_CHECK_IN_ONLY',
   'TYRE_EVENT_IN_FUTURE',
   'TYRE_EVENT_BEFORE_LATEST',
@@ -152,6 +153,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_INVITE_NOT_PENDING',
   // AUT-2604: re-invite of an invitation that is still open in the caller's own tenant.
   'INVITATION_PENDING',
+  // AUT-3222: an invite never changes an existing member.
+  'TENANT_MEMBER_ALREADY_EXISTS',
   // AUT-2384: identity provider unreachable while inviting.
   'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
@@ -174,6 +177,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS',
   // AUT-2065: staff scheduling onto a bay that another order occupies in that window.
   'WORKSHOP_BAY_OCCUPIED',
+  // AUT-4121: a move of an appointment that someone else changed in the meantime.
+  'WORKSHOP_SCHEDULE_CHANGED',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'VEHICLE_COST_ENTRY_NOT_FOUND',
@@ -186,6 +191,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Pickerl dialog shows these at the date / month field.
   'INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE',
   'INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION',
+  'VEHICLE_PURCHASE_TAX_BASIS_MISSING',
+  'VEHICLE_PURCHASE_TAX_BASIS_MISMATCH',
+  'VEHICLE_PURCHASE_SELLER_INVOICE_MISSING',
+  'VEHICLE_PURCHASE_TAX_ALREADY_SET',
+  'VEHICLE_SALE_TAX_BASIS_UNCONFIRMED',
+  'VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED',
+  'VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE',
   'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
@@ -367,6 +379,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
   'INVOICE_LINE_ORDER_MISMATCH',
   'INVOICE_DRAFT_COST_BEARER_MISSING',
+  'INVOICE_ORDER_HAS_UNBILLED_LINES',
+  'WORKSHOP_COST_BEARER_BILLED',
   'SALES_ORDER_CANCELLED',
   'SALES_ORDER_HAS_INVOICE',
   'SALES_ORDER_NO_ITEMS',
@@ -598,6 +612,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_TOTAL_TOO_LARGE',
   // AUT-2792: SALES sees the card but may not approve an action closed to its role. The card shows the hint.
   'AGENT_PROPOSAL_ACTION_NOT_PERMITTED',
+  'AGENT_PROPOSAL_ALREADY_RESUBMITTED',
+  'AGENT_PROPOSAL_NOT_EXPIRED',
   // AUT-2495 R8: inventory price decimals/range.
   'PRICE_TOO_PRECISE',
   'PRICE_OUT_OF_RANGE',
@@ -628,7 +644,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
-  // New and demo vehicles cannot be sold yet (margin scheme only): the sale page explains it.
+  // Only dealer stock can be sold: the sale page explains it.
   'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
   // AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it.
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
@@ -699,6 +715,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN',
   'CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED',
   'CUSTOMER_HAS_ACTIVE_REFERENCES',
+  'CUSTOMER_ERASE_TYRE_SETS_STORED',
   'CUSTOMER_HAS_VEHICLES',
   'CUSTOMER_HAS_VEHICLE_PARTIES',
   'CUSTOMER_MERGE_CHANGED',
@@ -708,6 +725,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_MERGE_SAME',
   'CUSTOMER_IS_BILL_TO',
   'CUSTOMER_NAME_REQUIRED',
+  'CUSTOMER_PAYMENT_TERMS_FORBIDDEN',
   'ATTENDANCE_SEQUENCE_INVALID',
   'MECHANIC_ATTENDANCE_REQUIRED',
   'LABOR_ENTRY_ALREADY_OPEN',
@@ -726,6 +744,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_EVENT_ALREADY_CORRECTED',
   'ATTENDANCE_CANCEL_BREAKS_SEQUENCE',
   'ATTENDANCE_PARTNER_MISMATCH',
+  'ATTENDANCE_REQUEST_DECIDED',
+  'ATTENDANCE_REQUEST_INVALID',
+  'ATTENDANCE_REQUEST_NOT_FOUND',
+  'ATTENDANCE_REQUEST_PENDING',
   'ATTENDANCE_SHIFT_INVALID',
   'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
@@ -865,6 +887,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
+  'FISCAL_PERIOD_UNLOCK_FORBIDDEN',
+  'FISCAL_PERIOD_UNLOCK_NOT_EARLIER',
   'INVOICE_PREFIX_INVALID',
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
@@ -956,6 +980,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CHECK_IN_CONFLICT',
   'CHECK_IN_COMPLETED',
   'CHECK_IN_ORDER_STATUS',
+  'CHECK_IN_PROTOCOL_NOT_COMPLETED',
+  'CHECK_IN_PROTOCOL_EMAIL_MISSING',
+  'CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED',
+  'CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED',
+  'CHECK_IN_PROTOCOL_PDF_UNAVAILABLE',
   'CHECK_IN_MEDIA_INVALID',
   'CHECK_IN_ZONE_INVALID',
   'CHECK_IN_DAMAGE_TYPE_INVALID',
@@ -996,10 +1025,15 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'AGENT_POLICY_UNKNOWN_ACTION_TYPE',
   'AGENT_POLICY_VERSION_CONFLICT',
   'AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN',
+  'AGENT_PROPOSAL_ACTION_UNAVAILABLE',
   'AGENT_PROPOSAL_ALREADY_DECIDED',
+  'AGENT_PROPOSAL_CUSTOMER_CHANGED',
+  'AGENT_PROPOSAL_DATA_CHANGED',
+  'AGENT_PROPOSAL_EMAIL_TAKEN',
   'AGENT_PROPOSAL_EXPIRED',
   'AGENT_PROPOSAL_MANUAL_ONLY',
   'AGENT_PROPOSAL_NOT_EXECUTABLE',
+  'AGENT_PROPOSAL_VEHICLE_EXISTS',
   'AGENT_PROPOSAL_ORDER_CANCELLED',
   'AGENT_PROPOSAL_ORDER_INVOICED',
   'AGENT_PROPOSAL_ORDER_LOCKED',
@@ -1084,6 +1118,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_DRY_RUN_IN_PROGRESS',
   'IMPORT_ARTICLE_NOT_FOUND',
   'IMPORT_CONSENT_COLUMN_IGNORED',
+  'IMPORT_COLUMN_NOT_IMPORTED',
+  'IMPORT_CUSTOMER_BLOCK_KEPT',
   'IMPORT_CORE_PART_PENDING_TAX_REVIEW',
   'IMPORT_CUSTOMER_ANONYMIZED',
   'IMPORT_CUSTOMER_GDPR_INACTIVE',
@@ -1165,6 +1201,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LISTING_VEHICLE_NOT_IN_STOCK',
   'LISTING_VEHICLE_NOT_USED',
   'ACCOUNTING_ACCOUNT_NUMBER_INVALID',
+  'ACCOUNTING_ALLOCATION_NOT_MISSING',
+  'ACCOUNTING_DEBTOR_ACCOUNT_MISSING',
   'REVENUE_GROUP_TAX_RATE_INVALID',
   'MARGIN_RULE_MARKUP_REQUIRED',
   'MARGIN_RULE_PRIORITY_DUPLICATE',
@@ -1199,6 +1237,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_THRESHOLDS_INVALID',
   'TYRE_TREAD_INVALID',
   'VEHICLE_LISTING_ID_CONFLICT',
+  'VEHICLE_LISTING_MARGIN_NOT_APPLICABLE',
   'VEHICLE_LISTING_PHOTO_INVALID',
   'VEHICLE_LISTING_PLATFORM_INVALID',
   'VEHICLE_LISTING_REVISION_CONFLICT',
@@ -1332,6 +1371,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_NOT_DRAFT',
   'INVOICE_SOURCE_OWNERSHIP_CHANGED',
   'NEGATIVE_LINE_CREDIT_UNSUPPORTED',
+  'PAYMENT_JOURNAL_TOO_LARGE',
   'RECEIVABLES_EXPORT_TOO_LARGE',
   'SPLIT_INVOICING_DISABLED',
   'SPLIT_INVOICING_USE_APP',
@@ -1382,6 +1422,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_PACKAGE_VERSION_OVERLAP',
   'IMPORT_QUANTITY_NOT_WHOLE',
   'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
+  'IMPORT_SNAPSHOT_NO_PREVIOUS',
+  'IMPORT_SNAPSHOT_NOT_CURRENT',
   'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
@@ -1515,6 +1557,35 @@ function sanitizeClientSafeConflictVehicle(
   return picked;
 }
 
+/** Stored tyre sets that block an erasure (AUT-4169): id, number and page link only. */
+function sanitizeClientSafeTyreSetLinks(
+  value: unknown,
+): Array<Record<string, string>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows: Array<Record<string, string>> = [];
+  for (const row of value) {
+    if (
+      isRecord(row) &&
+      typeof row.id === 'string' &&
+      typeof row.number === 'string' &&
+      typeof row.href === 'string' &&
+      typeof row.siteId === 'string' &&
+      typeof row.siteName === 'string'
+    ) {
+      rows.push({
+        id: row.id,
+        number: row.number,
+        href: row.href,
+        siteId: row.siteId,
+        siteName: row.siteName,
+      });
+    }
+  }
+  return rows.length > 0 ? rows : undefined;
+}
+
 /**
  * Structured response fragments forwarded for specific client-safe codes. Values are validated before
  * inclusion so operational gates can return field-level guidance without exposing arbitrary internals.
@@ -1523,6 +1594,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  CUSTOMER_ERASE_TYRE_SETS_STORED: ['tyreSets'],
   SHORTAGE_ALREADY_ORDERED: ['alreadyOrdered'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
@@ -1566,6 +1638,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   // AUT-3475: the value the import asks about ("1.200") and its column.
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
+  // AUT-4313: the filled CSV columns an import does not read.
+  IMPORT_COLUMN_NOT_IMPORTED: ['columns'],
   // AUT-4305: the opening stock row with a fraction on a piece-counted item.
   IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
   // AUT-2976: the earlier row that holds the same open item.
@@ -1614,6 +1688,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ATTENDANCE_EVENT_ALREADY_CORRECTED: ['replacementEventId'],
   // AUT-2604: the member whose open invitation "Resend" acts on.
   INVITATION_PENDING: ['memberId'],
+  // AUT-3222: names the existing member so the client can offer resend or reactivation.
+  TENANT_MEMBER_ALREADY_EXISTS: ['memberId', 'role', 'isActive'],
   // AUT-2589: the request field that makes the shift too long.
   ATTENDANCE_SHIFT_TOO_LONG: ['field'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
@@ -1644,6 +1720,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
   WORKSHOP_BAY_OCCUPIED: ['orderNumber', 'startAt', 'endAt'],
+  // AUT-4121: carries the current appointment, so the planner can name it.
+  WORKSHOP_SCHEDULE_CHANGED: ['orderNumber', 'bayId', 'startAt', 'endAt'],
   // AUT-3747: names the order and who (or which bay) it was assigned to in the meantime.
   WORKSHOP_BOARD_ASSIGNMENT_CHANGED: ['orderNumber', 'assignee'],
   WORKSHOP_BOARD_ASSIGNMENT_REMOVED: ['orderNumber'],
@@ -1717,6 +1795,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'openOrders',
   ],
   // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
+  VEHICLE_SALE_TAX_BASIS_UNCONFIRMED: ['purchaseId'],
   VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
   // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [
@@ -1770,6 +1849,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'vehiclePurchases',
     'vendorArticles',
   ],
+  // AUT-4169: number and numbers of the stored tyre sets that block a GDPR erasure.
+  CUSTOMER_ERASE_TYRE_SETS_STORED: ['count', 'numbers'],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   // AUT-3190: number of checklist points without a verdict.
@@ -2012,6 +2093,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,
   vehicle: sanitizeClientSafeConflictVehicle,
+  tyreSets: sanitizeClientSafeTyreSetLinks,
 };
 
 export function pickClientSafeHttpErrorStructuredDetails(

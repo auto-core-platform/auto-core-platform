@@ -19,7 +19,7 @@ import { isManuallyCompleted } from '../proposal-manual'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { AgentProposal } from '@/api/agent-proposals'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { resolveActionLabel } from '../agent-action-label'
 import { resolveDecidedByLabel, resolveProposalAgentName } from '../agent-labels'
 import {
@@ -46,6 +46,8 @@ import { ProposalDuplicateHint } from './ApprovalsTab.duplicateHint'
 import { DuplicateLineHint, ProposalEstimateImpact } from './ApprovalsTab.orderImpact'
 import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
+import { ExpiryInfo, ResubmitProposalAction, ResubmittedState } from './ApprovalsTab.expiry'
+import { isResubmittable } from '../proposal-expiry'
 import { ProposalWarnings } from './ApprovalsTab.warnings'
 
 type Payload = Record<string, unknown>
@@ -262,7 +264,6 @@ function ProposalSummary({
   inGroup: boolean
 }) {
   const { t } = useTranslation('agent')
-  const isPending = proposal.status === 'PENDING'
 
   return (
     <div className="space-y-1">
@@ -297,12 +298,7 @@ function ProposalSummary({
           <Clock className="inline mr-1 h-3 w-3" aria-hidden="true" />
           {formatDateTime(proposal.created_at)}
         </span>
-        {proposal.expires_at && isPending && (
-          <span className="text-warning">
-            {t('approvals.expiresAt')}:{' '}
-            {formatDate(proposal.expires_at)}
-          </span>
-        )}
+        <ExpiryInfo proposal={proposal} />
       </div>
     </div>
   )
@@ -382,6 +378,11 @@ function ApprovalDecisionActions({
   )
 }
 
+function SettledState({ proposal }: { proposal: AgentProposal }) {
+  if (proposal.resubmitted_as) return <ResubmittedState proposal={proposal} />
+  return isResubmittable(proposal) ? <ResubmitProposalAction proposal={proposal} /> : null
+}
+
 function ProposalActions({
   proposal,
   isActionPending,
@@ -389,7 +390,8 @@ function ProposalActions({
   onReject,
   onComplete,
 }: ProposalActionsProps) {
-  if (proposal.status !== 'PENDING') return null
+  // A settled card has no decision left; only an expired one can be submitted again, once.
+  if (proposal.status !== 'PENDING') return <SettledState proposal={proposal} />
 
   return (
     <div className="flex flex-wrap items-center gap-2">

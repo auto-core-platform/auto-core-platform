@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import type { BankTransaction } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
 
 type Access = { tenantId: string; userId: string; siteIds: string[] };
@@ -154,4 +155,12 @@ export function outstanding(invoice: BankInvoice, excludePayment?: string) {
 
 export function hasPendingSettlement(invoice: BankInvoice): boolean {
   return computeInvoiceBalance(toBalanceInput(invoice)).pending.gt(0);
+}
+
+/** Invoice date and due date as Europe/Vienna calendar days (`YYYY-MM-DD`). */
+export function invoiceDays(invoiceDate: Date, dueDate: Date) {
+  return {
+    invoiceDate: calendarDateInTimeZone(invoiceDate),
+    dueDate: calendarDateInTimeZone(dueDate),
+  };
 }

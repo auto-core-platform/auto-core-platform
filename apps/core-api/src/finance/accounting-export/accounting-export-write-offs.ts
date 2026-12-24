@@ -1,7 +1,10 @@
 import { InvoiceTaxMode, InvoiceWriteOffReason } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import type { WriteOffTaxLine } from '../write-off/write-off-tax.js';
+import {
+  fillMissingAllocations,
+  type WriteOffTaxLine,
+} from '../write-off/write-off-tax.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { buildCreditRows } from './accounting-export-booking-rows.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
@@ -48,7 +51,15 @@ function findWriteOffs(
         { reversed_on: range, exported_at: { not: null } },
       ],
     },
-    include: { invoice: { select: { invoice_number: true, snapshot: true } } },
+    include: {
+      invoice: {
+        select: {
+          invoice_number: true,
+          snapshot: true,
+          items: { select: { id: true, accounting_snapshot: true } },
+        },
+      },
+    },
     orderBy: [{ booked_on: 'asc' }, { id: 'asc' }],
   });
 }
@@ -57,7 +68,10 @@ function creditShapedSnapshot(
   writeOff: LoadedWriteOff,
   date: string,
 ): CreditNoteSnapshotV2 {
-  const lines = writeOff.tax_lines as unknown as WriteOffTaxLine[];
+  const lines = fillMissingAllocations(
+    writeOff.tax_lines as unknown as WriteOffTaxLine[],
+    writeOff.invoice,
+  );
   const margin = lines.find((line) => line.margin);
   return {
     schema_version: 2,

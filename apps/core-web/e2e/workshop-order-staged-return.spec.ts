@@ -156,10 +156,16 @@ for (const viewport of [
 
       const qtyInput = dialog.getByLabel(/Rückgabemenge/)
       await qtyInput.fill('1')
+      await dialog.getByLabel('Nein, nicht benötigt').check()
+      await expect(dialog.getByRole('status')).toHaveText('Neue Menge der Position: 1')
+      await testInfo.attach(`staged-part-return-choice-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       await dialog.getByRole('button', { name: 'Zurückbuchen' }).click()
 
       await expect(page.getByText('Teil ins Lager zurückgebucht.')).toBeVisible()
-      expect(calls.returnStaged).toEqual([{ returnLocationId: BIN_ID, quantity: 1 }])
+      expect(calls.returnStaged).toEqual([{ returnLocationId: BIN_ID, quantity: 1, stillNeeded: false }])
       await expect(page.getByText(/Bereitgelegt, nicht entnommen: BP-1014-ZF Bremsbelag vorne × 1/)).toBeVisible()
 
       await testInfo.attach(`staged-part-partial-returned-de-${viewport.name}`, {

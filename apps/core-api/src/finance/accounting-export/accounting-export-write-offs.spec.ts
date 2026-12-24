@@ -69,6 +69,37 @@ describe('write-off export (AUT-2915)', () => {
     ]);
   });
 
+  it('takes an account added to the invoice after the write-off (AUT-2899)', async () => {
+    const row = writeOff({});
+    const [line] = row.tax_lines;
+    const [entry] = await entries({
+      ...row,
+      tax_lines: [{ ...line, allocation: null }],
+      invoice: {
+        invoice_number: 'RE-1',
+        items: [{ id: 'line-1', accounting_snapshot: line.allocation }],
+        snapshot: {
+          schema_version: 2,
+          document_kind: 'INVOICE',
+          site_id: 'site-1',
+          legal_entity_id: 'e',
+          currency: 'EUR',
+          seller: { name: 'Seller' },
+          tax_mode: 'STANDARD',
+          items: [{ id: 'line-1', gross: '120.00' }],
+          tax_breakdown: [],
+          total_net: '100.00',
+          total_tax: '20.00',
+          total_gross: '120.00',
+          snapshot_created_at: day(-30).toISOString(),
+        },
+      },
+    } as never);
+    expect(buildWriteOffRows(entry, rules)).toEqual([
+      expect.objectContaining({ revenueAccount: '4000', gross: '60.00' }),
+    ]);
+  });
+
   it('adds a counter booking once an exported write-off was undone', async () => {
     const found = await entries(
       writeOff({ reversed_on: day(-1), exported_at: day(-5) }),

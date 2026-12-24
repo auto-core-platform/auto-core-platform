@@ -132,6 +132,16 @@ export function assertWarrantyClaimDecisionDate(
   }
 }
 
+/** The decision is kept in its own field, because closing a claim overwrites its status. */
+export function decisionOutcomeData(status: WarrantyClaimStatus): {
+  decision_outcome?: WarrantyClaimStatus;
+} {
+  return status === WarrantyClaimStatus.APPROVED ||
+    status === WarrantyClaimStatus.REJECTED
+    ? { decision_outcome: status }
+    : {};
+}
+
 /** Only a draft that was never submitted may be deleted; everything else stays on record. */
 export function assertWarrantyClaimDeletable(claim: {
   status: WarrantyClaimStatus;

@@ -41,7 +41,10 @@ const cents = (value: Prisma.Decimal) =>
 const containedTax = (gross: Prisma.Decimal, rate: Prisma.Decimal) =>
   cents(gross.mul(rate).div(rate.plus(100)));
 
-function allocationsOf(invoice: WriteOffInvoice, snapshot: InvoiceSnapshotV2) {
+function allocationsOf(
+  invoice: Pick<WriteOffInvoice, 'items'>,
+  snapshot: InvoiceSnapshotV2,
+) {
   return snapshot.items.flatMap((line) => {
     const item = invoice.items.find(({ id }) => id === line.id);
     const allocation =
@@ -62,6 +65,25 @@ function allocationFor(
     .filter(({ allocation }) => !rate || rate.equals(allocation.taxRate))
     .sort((left, right) => right.gross.comparedTo(left.gross));
   return matching[0]?.allocation ?? null;
+}
+
+/** A line booked without an account takes the one the invoice has since been given (AUT-2899). */
+export function fillMissingAllocations(
+  lines: WriteOffTaxLine[],
+  invoice: Pick<WriteOffInvoice, 'snapshot' | 'items'>,
+): WriteOffTaxLine[] {
+  const { snapshot } = invoice;
+  if (!isInvoiceSnapshotV2(snapshot)) return lines;
+  const allocations = allocationsOf(invoice, snapshot);
+  return lines.map((line) => ({
+    ...line,
+    allocation:
+      line.allocation ??
+      allocationFor(
+        allocations,
+        line.margin ? null : new Prisma.Decimal(line.rate),
+      ),
+  }));
 }
 
 /** Gross per rate that is still invoiced: the invoice minus its finalized credit notes. */

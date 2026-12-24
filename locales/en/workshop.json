@@ -762,6 +762,8 @@
       "rescheduledNoNumber": "Moved: {{target}}",
       "undo": "Undo",
       "rescheduleUndone": "Move undone",
+      "scheduleChanged": "Meanwhile moved to {{target}}",
+      "scheduleRemoved": "Appointment changed meanwhile",
       "rescheduleFailed": "Failed to reschedule workshop order"
     },
     "createSheet": {
@@ -1262,6 +1264,27 @@
       "closeTitle": "Close this claim?",
       "closeDescription": "A closed claim is read-only. To file the claim again, create a new one.",
       "cancel": "Cancel"
+    },
+    "billing": {
+      "approvedTitle": "Update the payer",
+      "rejectedTitle": "Rejected: who pays?",
+      "pays": "paid by: {{payer}}",
+      "alsoMoves": "Not claimed, moves too: {{amount}}",
+      "matches": "Payer matches the claim.",
+      "switchTo": "Switch to {{payer}}",
+      "splitOff": "Split invoicing is off: the customer pays.",
+      "billed": "Already billed, cannot change.",
+      "switched": "Now paid by: {{payer}}",
+      "payerInvoiced": "{{payer}}: already invoiced.",
+      "ownBearer": "A line has its own payer, cannot switch.",
+      "switchFailed": "Could not change the payer",
+      "warningTitle": "Check claim and payer",
+      "issueOpen": "Claim open, paid by: {{payer}}",
+      "issueApproved": "Approved, but paid by: {{payer}}",
+      "issueRejected": "Rejected, but paid by: {{payer}}",
+      "review": "Review claim",
+      "checkFailed": "Warranty claims not checked",
+      "retry": "Check again"
     }
   },
   "orderHeader": {
@@ -1897,6 +1920,10 @@
     }
   },
   "checkoutSummary": {
+    "shopSupplies": "Shop supplies",
+    "shopSuppliesPercent": "Shop supplies {{percent}}",
+    "shopSuppliesError": "Shop supplies not loaded: total may be too low",
+    "shopSuppliesRetry": "Reload",
     "title": "Billing",
     "titleDraft": "Draft invoice {{number}}",
     "titleIssued": "Invoice {{number}}",
@@ -1919,6 +1946,7 @@
     "colQty": "Qty",
     "colUnitPrice": "Unit price",
     "colDiscount": "Discount",
+    "rounding": "Rounding",
     "colNet": "Net",
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
@@ -2350,7 +2378,7 @@
     },
     "cost": {
       "title": "Cost",
-      "dailyRate": "Daily rate",
+      "dailyRate": "Daily rate incl. VAT",
       "noRate": "No daily rate",
       "days": "Days (actual / planned)",
       "daysValue": "{{actual}} / {{planned}}",
@@ -2358,9 +2386,9 @@
       "lateValue": "{{count}} day(s)",
       "fuel": "Fuel (out → in)",
       "fuelValue": "{{out}} % → {{in}} %",
-      "proposal": "Proposal",
+      "proposal": "Proposal incl. VAT",
       "bearer": "Cost bearer",
-      "amount": "Amount (€)",
+      "amount": "Amount (€) incl. VAT",
       "reason": "Reason",
       "noOrder": "No order linked: cost is not booked.",
       "orderInvoiced": "Order already invoiced: cost is not booked.",
@@ -2818,6 +2846,7 @@
       "net": "Net",
       "vat": "VAT",
       "vatRate": "VAT {{rate}} %",
+      "rounding": "Rounding",
       "gross": "Total"
     }
   },
@@ -3053,7 +3082,7 @@
     "address": "Address",
     "phone": "Phone",
     "termsSection": "Terms",
-    "dailyRate": "Daily rate",
+    "dailyRate": "Daily rate incl. VAT",
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
     "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
@@ -3208,6 +3237,22 @@
       "selectPhoto": "Select photo {{id}}",
       "pending": "Processing…",
       "unassigned": "Not linked to damage yet"
+    },
+    "protocol": {
+      "title": "Check-in record",
+      "print": "Print record",
+      "email": "Send by e-mail",
+      "printPalette": "Print check-in record",
+      "emailPalette": "E-mail check-in record",
+      "confirmTitle": "Send record?",
+      "confirmBody": "To {{email}}",
+      "confirm": "Send",
+      "cancel": "Cancel",
+      "sent": "Record sent to {{email}}",
+      "failed": "The record could not be loaded.",
+      "noCustomer": "The order has no customer.",
+      "noEmail": "The customer has no e-mail address.",
+      "unconfirmed": "Customer e-mail is not confirmed yet."
     },
     "complete": {
       "offline": "Offline: cannot complete check-in",
@@ -3468,6 +3513,10 @@
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
     "orderLoanerBook": "Book loaner",
+    "warrantyPayCustomer": "Claim: customer pays",
+    "warrantyPayWarranty": "Claim: switch to warranty",
+    "warrantyPayGoodwill": "Claim: switch to goodwill",
+    "warrantyPayInternal": "Claim: book internally",
     "loanerCorrectReturn": "Correct return",
     "loanerWhoHad": "Who had the car?",
     "loanerHistoryPrint": "Print answer",
@@ -3795,8 +3844,15 @@
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",
       "invoicesOpen": "Open invoices",
+      "purchaseBillsDue": "Due this week",
+      "bankOpenLines": "Open bank lines",
+      "dunningDue": "Reminders due",
       "purchaseBillsOpen": "Open vendor bills",
-      "gewaehrleistungDue": "Warranty ending soon"
+      "gewaehrleistungDue": "Warranty ending soon",
+      "partsShortages": "Missing parts",
+      "purchaseOrdersOverdue": "Overdue purchase orders",
+      "pickingToday": "To pick today",
+      "stockTransfersOpen": "Open transfers"
     }
   },
   "estimateQuote": {
@@ -3859,6 +3915,13 @@
       "removeDescriptionWithLocation": "Return {{qty}} pcs to {{location}} and remove line?",
       "removeOnOrder": "{{qty}} pcs are still on order and will be detached from the purchase order.",
       "removeDescriptionGeneric": "Return staged parts ({{qty}} pcs) to stock and remove line?",
+      "demandLabel": "Part still needed?",
+      "stillNeeded": "Yes, still needed",
+      "notNeeded": "No, not needed",
+      "lineKeeps": "Line stays at {{qty}}, part open again.",
+      "lineNewQuantity": "New line quantity: {{qty}}",
+      "lineRemoved": "Line will be removed.",
+      "demandRequired": "Choose whether it is still needed.",
       "quantityLabel": "Return quantity",
       "locationLabel": "Storage bin",
       "locationPlaceholder": "Select storage bin …",

@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AgentProposalStatus, WorkshopTaskStatus } from '@prisma/client';
+import { resubmitCommandId } from './agent-proposal-successor.js';
 import {
   createAgentProposalSpecHarness,
   createMockProposal,
@@ -746,5 +747,29 @@ describe('AgentProposalReadService', () => {
 
       expect(result.data[0].reason).toBe('Kunde lehnt ab');
     });
+  });
+
+  it('names the successor of expired proposals with one lookup (AUT-2799)', async () => {
+    const expired = ['p-1', 'p-2'].map((id) =>
+      createMockProposal({ id, status: AgentProposalStatus.EXPIRED }),
+    );
+    h.mockPrisma.agentProposal.findMany
+      .mockResolvedValueOnce(expired)
+      .mockResolvedValueOnce([
+        {
+          id: 'new-1',
+          command_id: resubmitCommandId(tenantId, 'p-1'),
+          status: AgentProposalStatus.PENDING,
+          createdAt: new Date('2026-01-03T00:00:00.000Z'),
+        },
+      ]);
+
+    const { data } = await h.reads.listProposals({});
+
+    expect(data.map((proposal) => proposal.resubmitted_as)).toEqual([
+      { id: 'new-1', status: 'PENDING', created_at: '2026-01-03T00:00:00.000Z' },
+      null,
+    ]);
+    expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledTimes(2);
   });
 });

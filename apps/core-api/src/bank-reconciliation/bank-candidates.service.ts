@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { parseSearchAmount } from './bank-transaction-search.js';
 import type { BankCandidatesDto } from './bank-matching.dto.js';
 import {
+  invoiceDays,
   loadBankInvoices,
   outstanding,
   type BankInvoice,
@@ -120,6 +121,7 @@ export class BankCandidatesService {
           invoiceId: invoice.id,
           invoiceNumber: invoice.invoice_number ?? '',
           customerName: names.get(invoice.customer_id) ?? '',
+          ...invoiceDays(invoice.date, invoice.due_date),
           outstandingAmount: balance.toFixed(2),
           suggestedAmount: Prisma.Decimal.min(available, balance).toFixed(2),
           writeOffLimits: writeOffLimits(invoice.total_gross),

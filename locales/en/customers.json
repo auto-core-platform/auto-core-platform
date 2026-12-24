@@ -97,7 +97,7 @@
       "privacyStale": "Privacy notice outdated",
       "advertisingBlocked": "Advertising blocked"
     },
-    "deleteBlockedAskAdmin": "Linked orders or invoices. Please ask an administrator."
+    "deleteBlockedAskAdmin": "Linked orders, invoices or tyre sets. Please ask an administrator."
   },
   "peek": {
     "titleFallback": "Customer",
@@ -308,8 +308,16 @@
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
+    "legacyOpenItemsOldest": "Oldest as of {{date}}",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
+    "legacyOpenItemsDetailMixed_one": "{{count}} item, {{overdue}} overdue, oldest as of {{date}}",
+    "legacyOpenItemsDetailMixed_other": "{{count}} items, {{overdue}} overdue, oldest as of {{date}}",
+    "legacyCredit": "Legacy: credit {{amount}}",
+    "legacyCreditToOffset_one": "Legacy: credit {{amount}}, {{count}} item to offset",
+    "legacyCreditToOffset_other": "Legacy: credit {{amount}}, {{count}} items to offset",
+    "legacyBalancedToOffset_one": "Legacy: balanced, {{count}} item to offset",
+    "legacyBalancedToOffset_other": "Legacy: balanced, {{count}} items to offset",
     "overdueInvoicesHint": "Overdue invoices – check with accounting",
     "overdueInvoicesHintAsOf": "Legacy data as of {{date}}",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
@@ -376,7 +384,9 @@
         "integer": "Enter a whole number.",
         "range": "Enter 0 to {{max}} days."
       },
-      "save": "Save"
+      "save": "Save",
+      "readOnlyHint": "Changed by accounting, admins or owners.",
+      "readOnlyHintLabel": "Who changes payment terms?"
     },
     "priceGroup": {
       "label": "Price group",
@@ -736,6 +746,7 @@
       "tyreSets": "Tyre sets",
       "notes": "Notes"
     },
+    "paymentTermsKept": "The target keeps its values.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
   }

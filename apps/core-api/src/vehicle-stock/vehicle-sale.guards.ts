@@ -7,7 +7,7 @@ import {
   Prisma,
   type CustomerBlockLevel,
   VehicleAcquisitionKind,
-  VehicleInventoryRole,
+  type VehicleInventoryRole,
   VehiclePurchaseSellerType,
   VehiclePurchaseStatus,
   VehicleSaleStatus,
@@ -16,6 +16,7 @@ import {
 } from '@prisma/client';
 import { isCustomerBlockedForAction } from '../customer/customer-block.helpers.js';
 import type { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
+import { DEALER_INVENTORY_ROLES } from '../site/site.constants.js';
 import {
   assertTradeInIsNotSoldVehicle,
   assertValidTradeInAllowance,
@@ -48,6 +49,11 @@ export const VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER =
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER';
 
 export const VEHICLE_SALE_CUSTOMER_BLOCKED = 'VEHICLE_SALE_CUSTOMER_BLOCKED';
+
+/** Used, new and demo cars of the dealer's stock (AUT-3579: new and demo cars sell with standard VAT). */
+export function isDealerStockRole(role: VehicleInventoryRole | null): boolean {
+  return (DEALER_INVENTORY_ROLES as readonly (string | null)[]).includes(role);
+}
 
 /** AUT-3573: a buyer blocked for invoicing (INVOICING or ALL) gets no vehicle invoice. */
 export function assertBuyerNotBlockedForInvoicing(buyer: {
@@ -90,7 +96,7 @@ export function assertVehicleIsSellable(
   vehicle: VehicleSellability,
   buyerId: string,
 ): void {
-  if (vehicle.inventory_role !== VehicleInventoryRole.USED) {
+  if (!isDealerStockRole(vehicle.inventory_role)) {
     throw new ConflictException({
       code: VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK,
       message: 'Vehicle is not dealer stock',

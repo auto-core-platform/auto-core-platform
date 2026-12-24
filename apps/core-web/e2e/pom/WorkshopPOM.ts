@@ -17,6 +17,10 @@ export class WorkshopPOM extends AutoCorePage {
   }
 
   async gotoOrder(id: string) {
+    // The protocol card of the order page reads the check-in (AUT-3907). A context route: a spec's own mock still wins.
+    await this.page.context().route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/check-in`), (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ contentType: 'application/json', body: 'null' }) : route.fallback(),
+    );
     await this.navigate(`/workshop/orders/${id}`);
   }
 

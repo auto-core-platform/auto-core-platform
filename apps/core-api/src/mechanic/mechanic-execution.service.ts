@@ -83,6 +83,8 @@ import {
   updateInspectionItems,
   updateTaskNotes,
 } from './mechanic-diagnostics.helpers.js';
+import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
+import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 
 @Injectable()
 export class MechanicExecutionService {
@@ -1046,6 +1048,9 @@ export class MechanicExecutionService {
 
     let pushRowIds: string[] = [];
     const lineItem = await this.prisma.$transaction(async (tx) => {
+      // Same task lock as issuing an invoice, so a request cannot slip past it.
+      await lockRequisitionTask(tx, tenantId, taskId);
+      await assertNewLineNotBilled(tx, tenantId, taskId);
       const created = await tx.workshopTaskLineItem.create({
         data: {
           tenant_id: tenantId,

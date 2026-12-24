@@ -36,6 +36,9 @@ const tx = {
 const suggestion = {
   invoiceId: "inv-20",
   invoiceNumber: "RE-2026-0020",
+  customerName: "Max Mustermann",
+  invoiceDate: "2026-10-27",
+  dueDate: "2026-11-10",
   outstandingAmount: "2565.12",
   suggestedAmount: "2513.82",
   remainingInvoiceAmount: "51.30",

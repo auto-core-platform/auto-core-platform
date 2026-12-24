@@ -26,8 +26,10 @@ import {
   CreateHrAttendanceDto,
   CreateHrAttendanceShiftDto,
   QueryHrAttendanceDto,
+  QueryMyAttendanceDto,
   QueryHrAttendanceSummaryDto,
   AttendanceDayTotalsDto,
+  AttendanceCalendarDayDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -61,7 +63,15 @@ import {
   UpdateEmployeeWorkScheduleDto,
   WorkScheduleLeavePreviewResponseDto,
 } from './dto/hr-work-schedule.dto.js';
+import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
+import {
+  CreateHrAttendanceRequestDto,
+  HrAttendanceRequestResponseDto,
+  QueryMyAttendanceEntriesDto,
+  RejectHrAttendanceRequestDto,
+} from './dto/hr-attendance-request.dto.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
+import { HrAttendanceRequestService } from './hr-attendance-request.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
@@ -78,6 +88,8 @@ export class HrController {
     private readonly attendanceShift: HrAttendanceShiftService,
     private readonly leave: HrLeaveService,
     private readonly workSchedule: HrWorkScheduleService,
+    private readonly attendanceCalendar: HrAttendanceCalendarService,
+    private readonly attendanceRequest: HrAttendanceRequestService,
   ) {}
 
   @Get('me')
@@ -110,6 +122,96 @@ export class HrController {
     return this.attendance.punchMe(dto.type, dto.note);
   }
 
+  @Get('me/attendance')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'Get my own attendance entries of one day' })
+  @ApiResponse({ status: 200, type: [AttendanceEventResponseDto] })
+  async myAttendanceEntries(
+    @Query() query: QueryMyAttendanceEntriesDto,
+  ): Promise<AttendanceEventResponseDto[]> {
+    return this.attendanceRequest.listMyEntries(query.day);
+  }
+
+  @Get('me/attendance-requests')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Get my latest correction requests and their state',
+  })
+  @ApiResponse({ status: 200, type: [HrAttendanceRequestResponseDto] })
+  async myAttendanceRequests(): Promise<HrAttendanceRequestResponseDto[]> {
+    return this.attendanceRequest.listMine();
+  }
+
+  @Post('me/attendance-requests')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Ask for a correction of a wrong or forgotten punch',
+  })
+  @ApiResponse({ status: 201, type: HrAttendanceRequestResponseDto })
+  async createAttendanceRequest(
+    @Body() dto: CreateHrAttendanceRequestDto,
+  ): Promise<HrAttendanceRequestResponseDto> {
+    return this.attendanceRequest.create(dto);
+  }
+
+  @Get('attendance-requests')
+  @ApiOperation({ summary: 'Open correction requests (OWNER/ADMIN only)' })
+  @ApiResponse({ status: 200, type: [HrAttendanceRequestResponseDto] })
+  async pendingAttendanceRequests(): Promise<HrAttendanceRequestResponseDto[]> {
+    return this.attendanceRequest.listPending();
+  }
+
+  @Post('attendance-requests/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Book an open correction request (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: HrAttendanceRequestResponseDto })
+  async approveAttendanceRequest(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<HrAttendanceRequestResponseDto> {
+    return this.attendanceRequest.approve(id);
+  }
+
+  @Post('attendance-requests/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Reject an open correction request with a reason (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: HrAttendanceRequestResponseDto })
+  async rejectAttendanceRequest(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: RejectHrAttendanceRequestDto,
+  ): Promise<HrAttendanceRequestResponseDto> {
+    return this.attendanceRequest.reject(id, dto);
+  }
+
+  @Get('me/attendance/events')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Get my own attendance events for a date range (max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceEventResponseDto] })
+  async myAttendance(
+    @Query() query: QueryMyAttendanceDto,
+  ): Promise<AttendanceEventResponseDto[]> {
+    return this.attendance.getMyAttendance(query);
+  }
+
+  @Get('me/attendance/day-totals')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary:
+      'Get my own work, break and doctor totals per local day for a date range (max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceDayTotalsDto] })
+  async myAttendanceDayTotals(
+    @Query() query: QueryMyAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    return this.attendance.getMyAttendanceDayTotals(query);
+  }
+
   @Get('attendance')
   @ApiOperation({
     summary:
@@ -132,6 +234,18 @@ export class HrController {
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceDayTotalsDto[]> {
     return this.attendance.getAttendanceDayTotals(query);
+  }
+
+  @Get('attendance/calendar')
+  @ApiOperation({
+    summary:
+      'Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceCalendarDayDto] })
+  async attendanceCalendarDays(
+    @Query() query: QueryHrAttendanceDto,
+  ): Promise<AttendanceCalendarDayDto[]> {
+    return this.attendanceCalendar.getCalendarDays(query);
   }
 
   @Get('attendance/summary')

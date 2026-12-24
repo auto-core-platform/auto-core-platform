@@ -149,6 +149,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrdersController.billingPreview': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.cancelPreview': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
@@ -568,6 +573,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],
+  ),
+  'WorkshopCheckInProtocolController.getPdf': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCheckInProtocolController.sendByEmail': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
   ),
   'InspectionCatalogController.preview': op(
     'inspection.catalogue.preview',

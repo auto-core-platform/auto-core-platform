@@ -811,6 +811,54 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     expect(line.cost_bearer).toBeNull();
   });
 
+  it('refuses to limit a billed extra part onto another cost bearer (AUT-4050)', async () => {
+    await withSplitInvoicing(async () => {
+      const { orderId, taskId, lineId } = await issuedExtraPart();
+      await resolve(orderId, consent('563.88')).expect(201);
+      await finish(orderId, taskId).expect(200);
+      await draftInvoice(orderId).expect(201);
+      const invoice = await prisma.invoice.findFirstOrThrow({
+        where: { workshop_order_id: orderId },
+      });
+      await issue(invoice.id).expect(200);
+      await api()
+        .post(`/api/workshop/orders/${orderId}/supplementary-billing`)
+        .set(admin())
+        .expect(200);
+      const rows = await prisma.workshopTaskLineItem.findMany({
+        where: { workshop_task_id: taskId },
+        orderBy: { createdAt: 'asc' },
+      });
+      await replaceLines(orderId, taskId, [
+        ...rows.map((row) => ({
+          id: row.id,
+          type: row.type as Line['type'],
+          itemNo: row.item_no,
+          description: row.description,
+          qty: row.quantity.toNumber(),
+          unitPrice: row.unit_price.toNumber(),
+          ...(row.catalog_item_id
+            ? { catalogItemId: row.catalog_item_id }
+            : {}),
+        })),
+        labor('LAB-NEW', 200),
+      ]);
+      expect((await issuedOf(orderId).expect(200)).body.issued_lines).toEqual([
+        expect.objectContaining({ line_id: lineId, movable: false }),
+      ]);
+
+      const refused = await resolve(orderId, moveBody('INTERNAL')).expect(409);
+
+      expect(refused.body.code).toBe(
+        'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED',
+      );
+      const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: lineId },
+      });
+      expect(line.cost_bearer).toBeNull();
+    });
+  });
+
   it('names an issued approved line that grew as not movable (AUT-4400)', async () => {
     const catalogItemId = await stockedPart(5);
     const { orderId, taskId, line } = await grownPartOrder(catalogItemId, 2);

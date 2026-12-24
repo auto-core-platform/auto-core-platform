@@ -20,6 +20,10 @@ import {
   buildMergedCustomerData,
   resolveFieldSources,
 } from './customer-merge.fields.js';
+import {
+  assertCanChangeCustomerPaymentTerms,
+  canChangeCustomerPaymentTerms,
+} from '../customer-payment-terms.access.js';
 import { moveCustomerRecords } from './customer-merge.moves.js';
 import type { CustomerMergePair } from './customer-merge.types.js';
 
@@ -158,9 +162,19 @@ export class CustomerMergeService {
     return {
       source: { customer: toMasterData(source), counts: sourceCounts },
       target: { customer: toMasterData(target), counts: targetCounts },
-      defaultFieldSources: resolveFieldSources(source, target),
+      defaultFieldSources: resolveFieldSources(
+        source,
+        target,
+        {},
+        this.paymentTermsOption(),
+      ),
       blockedBy,
     };
+  }
+
+  private paymentTermsOption() {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    return { canChangePaymentTerms: canChangeCustomerPaymentTerms(role) };
   }
 
   /** Moves everything of `sourceId` onto the target and removes the source, in one transaction. */
@@ -178,6 +192,20 @@ export class CustomerMergeService {
           sourceId,
           targetId,
         );
+        const fieldSources = resolveFieldSources(
+          source,
+          target,
+          dto.fieldSources,
+          this.paymentTermsOption(),
+        );
+        // AUT-2827: taking over the source's terms is a change of the target's terms.
+        if (fieldSources.paymentTerms === 'source') {
+          assertCanChangeCustomerPaymentTerms(
+            source,
+            target,
+            this.tenantContext.getAuthenticatedUser()?.role,
+          );
+        }
         await lockPair(tx, source, target);
         const blocker = await findMergeBlocker(tx, {
           tenantId,
@@ -190,7 +218,7 @@ export class CustomerMergeService {
           tenantId,
           sourceId,
           targetId,
-          fieldSources: resolveFieldSources(source, target, dto.fieldSources),
+          fieldSources,
           now: new Date(),
         };
         // Older redirects follow along. The new row comes first: write-once records may only move along it.

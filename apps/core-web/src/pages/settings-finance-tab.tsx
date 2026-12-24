@@ -45,6 +45,7 @@ import {
 import { CreditNotePrefixField } from './settings-finance-credit-note-field'
 import { useCreditNotePrefix } from './settings-finance-credit-note-prefix'
 import { InvoiceNumberJumpDialog } from './settings-finance-jump-dialog'
+import { FinancePeriodUnlock } from './settings-finance-period-unlock'
 import { formatLockDate, isLockDateNotPast, latestLockDate, newlyLockedRange, previousMonthEnd } from './settings-finance-lock-date'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 
@@ -309,6 +310,11 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                                 {t('finance.fiscal.previousMonthEnd')}
                             </Button>
                         ) : null}
+                        <FinancePeriodUnlock
+                            canEdit={canEdit}
+                            legalEntityId={form.selectedLegalEntityId}
+                            lockDate={form.initialLockDate}
+                        />
                     </div>
                 </div>
 
@@ -340,6 +346,7 @@ export function FinanceSettingsTab({
     canSeeExportProfile = true,
     canEdit = false,
     openExportProfile = false,
+    unlockRequested = false,
 }: {
     form: FinanceSettingsForm;
     canManageExports: boolean;
@@ -348,11 +355,15 @@ export function FinanceSettingsTab({
     canEdit?: boolean;
     /** Deep link from the export readiness page: start on the accounting export sub tab. */
     openExportProfile?: boolean;
+    /** "Periode entsperren" was picked in Strg+K: its dialog lives on the fiscal sub tab. */
+    unlockRequested?: boolean;
 }) {
     const { t } = useTranslation(['settings', 'common'])
+    const [tab, setTab] = React.useState(openExportProfile ? 'accounting-export' : 'fiscal')
+    if (unlockRequested && tab !== 'fiscal') setTab('fiscal')
 
     return (
-        <Tabs defaultValue={openExportProfile ? 'accounting-export' : 'fiscal'} className="space-y-6">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-6">
             <TabsList>
                 <TabsTrigger value="fiscal">{t('finance.subTabs.fiscal')}</TabsTrigger>
                 {canManageExports ? (

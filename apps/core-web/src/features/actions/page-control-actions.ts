@@ -4,13 +4,16 @@ import {
   CheckCheck,
   CircleCheck,
   FilePlus,
+  Mail,
   Plus,
+  Printer,
   RotateCw,
   Star,
   Trash2,
   X,
   Check,
   Save,
+  RotateCcw,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -55,6 +58,40 @@ export function createCompleteCheckInAction(
     label: t('checkIn.complete.action'),
     paletteLabel: t('checkIn.complete.paletteAction'),
     icon: CircleCheck,
+    isAllowed: (access) => can(access, 'workshop.check_in.complete'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.printCheckInProtocol`: prints the customer copy of the completed check-in. */
+export function createPrintCheckInProtocolAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderPrintCheckInProtocol,
+    kind: 'run',
+    label: t('checkIn.protocol.print'),
+    paletteLabel: t('checkIn.protocol.printPalette'),
+    icon: Printer,
+    isAllowed: (access) => can(access, 'workshop.check_in.read'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.emailCheckInProtocol`: opens the question whether to mail the customer copy. */
+export function createEmailCheckInProtocolAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderEmailCheckInProtocol,
+    kind: 'dialog',
+    label: t('checkIn.protocol.email'),
+    paletteLabel: t('checkIn.protocol.emailPalette'),
+    icon: Mail,
     isAllowed: (access) => can(access, 'workshop.check_in.complete'),
     isEnabled: (record) => record.enabled,
     whenUnavailable: 'disable',
@@ -323,7 +360,10 @@ function createDecisionAction(
   }
 }
 
-/** `agentProposal.approve`, `.reject` and `.complete` (manual-only): children are the pending proposals that can be decided. */
+/**
+ * `agentProposal.approve`, `.reject` and `.complete` (manual-only) take the pending proposals that can be
+ * decided as children, `agentProposal.resubmit` the expired ones.
+ */
 export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
   return {
     approve: createDecisionAction(
@@ -337,6 +377,12 @@ export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
       t('approvals.rejectProposalAction'),
       X,
       (access) => can(access, 'agent.proposal.reject'),
+    ),
+    resubmit: createDecisionAction(
+      ENTITY_ACTION_IDS.agentProposalResubmit,
+      t('approvals.resubmitProposalAction'),
+      RotateCcw,
+      (access) => can(access, 'agent.proposal.submit'),
     ),
     complete: createDecisionAction(
       ENTITY_ACTION_IDS.agentProposalComplete,

@@ -1,13 +1,13 @@
 import { jest } from '@jest/globals';
 import { InvoiceStatus, Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
-  assertPartLinesNotBilled,
+  assertLinesNotBilled,
   WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED,
 } from './workshop-billed-line.guard.js';
 import { WorkshopPartLineActionsService } from './workshop-part-line-actions.service.js';
 import { repricedOrRemovedPartLineIds } from './workshop-task-line-items.helpers.js';
 
-describe('assertPartLinesNotBilled (AUT-4393)', () => {
+describe('assertLinesNotBilled (AUT-4393)', () => {
   const findFirst = jest.fn<(args: unknown) => Promise<unknown>>();
   const tx = { invoiceItem: { findFirst } } as never;
 
@@ -16,7 +16,7 @@ describe('assertPartLinesNotBilled (AUT-4393)', () => {
   it('looks only at issued invoices that were not credited in full', async () => {
     findFirst.mockResolvedValue(null);
 
-    await assertPartLinesNotBilled(tx, 'tenant-1', ['li-1']);
+    await assertLinesNotBilled(tx, 'tenant-1', ['li-1']);
 
     expect(findFirst.mock.calls[0][0]).toMatchObject({
       where: {
@@ -34,7 +34,7 @@ describe('assertPartLinesNotBilled (AUT-4393)', () => {
     findFirst.mockResolvedValue({ id: 'item-1' });
 
     await expect(
-      assertPartLinesNotBilled(tx, 'tenant-1', ['li-1']),
+      assertLinesNotBilled(tx, 'tenant-1', ['li-1']),
     ).rejects.toMatchObject({
       status: 409,
       response: { code: WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED },
@@ -42,7 +42,7 @@ describe('assertPartLinesNotBilled (AUT-4393)', () => {
   });
 
   it('asks nothing when no line is affected', async () => {
-    await assertPartLinesNotBilled(tx, 'tenant-1', []);
+    await assertLinesNotBilled(tx, 'tenant-1', []);
 
     expect(findFirst).not.toHaveBeenCalled();
   });
@@ -146,6 +146,7 @@ describe('WorkshopPartLineActionsService billed lines (AUT-4393)', () => {
       await expect(
         service.returnStaged('wo-1', 'task-1', 'li-1', {
           returnLocationId: 'bin-1',
+          stillNeeded: false,
         }),
       ).rejects.toMatchObject(refused);
     },

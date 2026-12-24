@@ -49,17 +49,23 @@ function hasContent(
   );
 }
 
-/** The requested side, else the target unless only the source has a value. */
+/**
+ * The requested side, else the target unless only the source has a value. Who may not change payment
+ * terms keeps the target's by default (AUT-2827).
+ */
 export function resolveFieldSources(
   source: Customer,
   target: Customer,
   requested: CustomerMergeFieldSources = {},
+  { canChangePaymentTerms = true } = {},
 ): Record<CustomerMergeFieldGroup, CustomerMergeSide> {
   return Object.fromEntries(
     CUSTOMER_MERGE_GROUP_NAMES.map((group) => [
       group,
       requested[group] ??
-        (!hasContent(target, group) && hasContent(source, group)
+        (!hasContent(target, group) &&
+        hasContent(source, group) &&
+        (group !== 'paymentTerms' || canChangePaymentTerms)
           ? 'source'
           : 'target'),
     ]),

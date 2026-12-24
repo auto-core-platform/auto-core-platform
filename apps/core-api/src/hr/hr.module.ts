@@ -4,7 +4,9 @@ import { CommonModule } from '../common/index.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
 import { HrAttendanceSchedulerService } from './hr-attendance-scheduler.service.js';
+import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
+import { HrAttendanceRequestService } from './hr-attendance-request.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -24,7 +26,9 @@ import { HrController } from './hr.controller.js';
   providers: [
     HrIdentityService,
     HrAttendanceService,
+    HrAttendanceCalendarService,
     HrAttendanceCorrectionService,
+    HrAttendanceRequestService,
     HrAttendanceShiftService,
     HrAttendanceSchedulerService,
     HrWorkScheduleReader,

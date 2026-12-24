@@ -17,6 +17,7 @@ import {
   loadBankAccess,
   loadBankInvoices,
   loadBankTransaction,
+  invoiceDays,
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
@@ -91,6 +92,7 @@ export async function loadCustomerNames(
   tenantId: string,
   customerIds: readonly string[],
 ) {
+  if (!customerIds.length) return new Map<string, string>();
   const customers = await db.customer.findMany({
     where: { tenant_id: tenantId, id: { in: [...new Set(customerIds)] } },
     select: { id: true, company_name: true, first_name: true, last_name: true },
@@ -248,13 +250,24 @@ export class BankSuggestionsService {
           siteIds: access.siteIds,
         })
       : [];
+    const data = await this.withCustomerNames(transfer.tenant_id, best);
     const legacyOpenItems = await this.legacyHints(transfer, whole);
-    return {
-      data: best.map(({ suggestion }) => suggestion),
-      referencedInvoices,
-      recordedTransfers,
-      legacyOpenItems,
-    };
+    return { data, referencedInvoices, recordedTransfers, legacyOpenItems };
+  }
+
+  private async withCustomerNames(
+    tenantId: string,
+    ranked: Awaited<ReturnType<typeof this.rankPage>>,
+  ): Promise<BankSuggestionsDto['data']> {
+    const names = await loadCustomerNames(
+      this.prisma,
+      tenantId,
+      ranked.map(({ suggestion }) => suggestion.customerId),
+    );
+    return ranked.map(({ suggestion: { customerId, ...suggestion } }) => ({
+      ...suggestion,
+      customerName: names.get(customerId) ?? '',
+    }));
   }
 
   /** Only for a still untouched credit and a caller who may read the previous system's open items. */
@@ -284,8 +297,10 @@ export class BankSuggestionsService {
         {
           dueDate: invoice.due_date,
           suggestion: {
+            customerId: invoice.customer_id,
             invoiceId: invoice.id,
             invoiceNumber: invoice.invoice_number ?? '',
+            ...invoiceDays(invoice.date, invoice.due_date),
             outstandingAmount: balance.toFixed(2),
             suggestedAmount: applied.toFixed(2),
             remainingInvoiceAmount: balance.minus(applied).toFixed(2),

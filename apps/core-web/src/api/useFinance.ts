@@ -10,6 +10,9 @@ export const financeKeys = {
     settings: () => [...financeKeys.all, 'settings'] as const,
     /** Settings with the number series and lock date of one legal entity (AUT-1651). */
     entitySettings: (legalEntityId: string | undefined) => [...financeKeys.settings(), legalEntityId ?? 'default'] as const,
+    /** AUT-2921: lock date and exports of the period that would reopen. */
+    periodUnlock: (legalEntityId: string | undefined, newLockDate: string | null) =>
+        [...financeKeys.all, 'period-unlock', legalEntityId ?? 'default', newLockDate] as const,
     revenueGroups: () => [...financeKeys.all, 'revenue-groups'] as const,
     revenueGroupTaxRates: () => [...financeKeys.revenueGroups(), 'tax-rates'] as const,
 }
@@ -19,9 +22,10 @@ function financeSettingsUrl(legalEntityId: string | undefined) {
 }
 
 /** Without a legal entity the server answers for the one of the active site. */
-export function useFinanceSettings(legalEntityId?: string) {
+export function useFinanceSettings(legalEntityId?: string, options: { enabled?: boolean } = {}) {
     return useQuery<FinanceSettings>({
         queryKey: financeKeys.entitySettings(legalEntityId),
+        enabled: options.enabled ?? true,
         // Switching the legal entity keeps the picker (and its options) on screen while the next entity loads.
         placeholderData: legalEntityId ? keepPreviousData : undefined,
         queryFn: async () => {
