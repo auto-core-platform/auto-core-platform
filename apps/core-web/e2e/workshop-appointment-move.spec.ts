@@ -1,12 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { heightOf } from './utils/height-of'
 import { expectReasonUnderButton } from './utils/reason-under-button'
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 
 const P = DE_WORKSHOP.planner
 const M = deWorkshop.moveAppointment
@@ -84,6 +86,9 @@ async function mockApi(page: Page, setup: Setup = {}) {
     }
   })
   await page.clock.setFixedTime(new Date(NOW))
+  // Everything the order page reads besides the appointment. Registered first, so the mocks below win.
+  await mockWorkshopOrderPage(page, ORDER_ID, 'WO-2026-4118')
+  await mockJson(page, `${ORDER_PATH}/warranty-claims`, { data: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
     route.fulfill({
       json: { timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: OPENINGS },
@@ -143,20 +148,6 @@ async function openPlannerDialog(page: Page) {
 }
 
 async function openOrderPage(page: Page, query = '') {
-  const empty: Array<[string, unknown]> = [
-    ['/api/me/sites', []],
-    [`${ORDER_PATH}/check-in`, null],
-    [`${ORDER_PATH}/estimates`, []],
-    [`${ORDER_PATH}/communications`, { data: [] }],
-    [`${ORDER_PATH}/mechanic-findings`, []],
-    [`/api/workshop-orders/${ORDER_ID}/tyre-measurements`, { data: [] }],
-    [`/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`, { data: [] }],
-    [`/api/workshop-orders/${ORDER_ID}/measurements`, { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } }],
-    ['/api/workshop-orders/inspection-device-sources', { data: [] }],
-  ]
-  for (const [path, body] of empty) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
-  }
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}${query}`)
 }
 
@@ -178,7 +169,7 @@ test.describe('AUT-4118: move an appointment to any day', () => {
       await fillDate(page, '02.02.2027')
       const save = page.getByTestId('move-save')
       await expect(save).toBeEnabled()
-      expect((await save.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(save)).toBeGreaterThanOrEqual(44)
       await testInfo.attach(`aut-4118-planner-move-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await save.click()
 
