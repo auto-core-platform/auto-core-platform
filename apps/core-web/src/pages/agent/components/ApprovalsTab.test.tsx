@@ -16,6 +16,7 @@ import {
   useApproveAgentProposal,
   useBatchApplyAgentProposals,
   useRejectAgentProposal,
+  fetchAgentProposalsList,
   useCompleteAgentProposal,
 } from '@/api/agent-proposals'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
@@ -51,6 +52,7 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+  fetchAgentProposalsList: vi.fn(),
   useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
@@ -1637,6 +1639,45 @@ describe('ApprovalsTab failure reasons and locked orders (AUT-2323)', () => {
     const reason = await screen.findByTestId('batch-failure-line-a')
     expect(reason).toHaveTextContent(deAgent.approvals.reasons.AGENT_PROPOSAL_ORDER_INVOICED)
     expect(reason).not.toHaveTextContent(deAgent.approvals.batch.unknownError)
+  })
+
+  it('names the reason of a bulk failure for a manual-only proposal', async () => {
+    mutateBatch.mockResolvedValue([
+      { id: 'line-a', status: 'failed', error: 'Refused', error_code: 'AGENT_PROPOSAL_MANUAL_ONLY' },
+    ])
+    renderTab({ proposals: [orderLine('line-a', 10), orderLine('line-b', 20)] })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    expect(await screen.findByTestId('batch-failure-line-a')).toHaveTextContent(deAgent.approvals.batch.reasonHumanOnly)
+  })
+
+  it.each([
+    [{ status: 'EXECUTED' as const, decided_by_name: 'Erika Muster' }, 'Bereits genehmigt von Erika Muster'],
+    [undefined, deAgent.approvals.batch.reasonNotPending],
+  ])('names who was faster instead of marking an already decided proposal as failed (%o)', async (settled, message) => {
+    vi.mocked(fetchAgentProposalsList).mockResolvedValue({
+      data: settled ? [orderLine('line-a', 10, settled)] : [],
+    } as unknown as Awaited<ReturnType<typeof fetchAgentProposalsList>>)
+    // Like the server: the decided proposal is gone from the pending list once the batch has answered.
+    mutateBatch.mockImplementation(async () => {
+      vi.mocked(useAgentProposalsByIds).mockReturnValue({
+        data: { data: [orderLine('line-b', 20)] },
+        isLoading: false,
+        isError: false,
+        refetch: refetchProposals,
+      } as unknown as ReturnType<typeof useAgentProposalsByIds>)
+      return [{ id: 'line-a', status: 'failed', error: 'Refused', error_code: 'AGENT_PROPOSAL_ALREADY_DECIDED' }]
+    })
+    renderTab({ proposals: [orderLine('line-a', 10), orderLine('line-b', 20)] })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message))
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(screen.queryByText(formatStatusLabel('FAILED'))).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('proposal-title-line-a')).not.toBeInTheDocument())
+    expect(screen.queryByTestId('batch-failure-line-a')).not.toBeInTheDocument()
+    expect(screen.queryByText(formatStatusLabel('FAILED'))).not.toBeInTheDocument()
   })
 
   it('keeps the reason of a failed proposal visible after a reload under "all statuses"', () => {
