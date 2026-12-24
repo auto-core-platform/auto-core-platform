@@ -16517,7 +16517,7 @@
             "name": "from",
             "required": false,
             "in": "query",
-            "description": "Only bookings that end at or after this time.",
+            "description": "Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -16566,7 +16566,7 @@
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "Only bookings that start at or before this time.",
+            "description": "Only bookings out at or before this time: real hand-over, planned start if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -58072,7 +58072,8 @@
             ]
           },
           "itemNo": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty only for an existing line stored without a number (open part request)."
           },
           "description": {
             "type": "string"
