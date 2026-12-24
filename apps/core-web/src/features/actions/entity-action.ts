@@ -261,6 +261,7 @@ export const ENTITY_ACTION_IDS = {
   estimateSignatureRefresh: 'estimateSignature.refresh',
   estimateSignatureSignedPdf: 'estimateSignature.signedPdf',
   estimateSignatureEvidence: 'estimateSignature.evidence',
+  accountingExportReadinessCreateExport: 'accountingExportReadiness.createExport',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
   accountingExportReadinessSetCreditorAccount: 'accountingExportReadiness.setCreditorAccount',

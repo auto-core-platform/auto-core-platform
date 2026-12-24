@@ -8145,6 +8145,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/me/attendance/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my own attendance events for a date range (max 31 days) */
+        get: operations["HrController_myAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/attendance/day-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my own work, break and doctor totals per local day for a date range (max 31 days) */
+        get: operations["HrController_myAttendanceDayTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance": {
         parameters: {
             query?: never;
@@ -23505,11 +23539,11 @@ export interface components {
             /** @description More than 6 h worked and no break recorded */
             breakMissing: boolean;
             /**
-             * @description Booked vacation on this day (AUT-2685); only set by the day summary of a manager
+             * @description Booked absence of any type on this day; only set by the day summary of a manager
              * @enum {string|null}
              */
             leaveDayPart?: "FULL" | "MORNING" | "AFTERNOON" | null;
-            /** @description Vacation and worked time on the same day (AUT-2685) */
+            /** @description Absence of any type and worked time on the same day */
             leaveConflict?: boolean;
         };
         ClockResponseDto: {
@@ -43690,6 +43724,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_myAttendance: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEventResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_myAttendanceDayTotals: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDayTotalsDto"][];
                 };
             };
         };

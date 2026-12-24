@@ -139,3 +139,14 @@ export const IMPORT_ERROR_CODES = {
   CORE_PART_PENDING_TAX_REVIEW: 'IMPORT_CORE_PART_PENDING_TAX_REVIEW',
   INVALID_BOOLEAN: 'IMPORT_INVALID_BOOLEAN',
 } as const;
+
+/** Customer file columns that are named as ignored consent/marketing data. */
+export const CONSENT_COLUMN_KEYS: ReadonlySet<string> = new Set([
+  'consent',
+  'marketing',
+  'newsletter',
+  'email_opt_in',
+  'sms_opt_in',
+  'werbung',
+  'einwilligung',
+]);

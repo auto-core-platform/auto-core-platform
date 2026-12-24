@@ -7,7 +7,7 @@
     "backToBills": "Zurück zu Eingangsrechnungen",
     "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
-    "openSettings": "Einstellungen öffnen",
+    "exportProfile": "Exportprofil",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Zahlung erfassen",
@@ -23,7 +23,7 @@
     "send": "Per E-Mail senden",
     "cancelOrder": "Bestellung stornieren",
     "cancelRest": "Rest stornieren",
-    "openExportSettings": "Zu den Exporteinstellungen"
+    "createExport": "Export erstellen"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -243,6 +243,12 @@
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
+    "createReason": {
+      "period": "Abgeschlossenen Zeitraum wählen.",
+      "profile": "Exportprofil vervollständigen.",
+      "noDocuments": "Keine exportierbaren Belege."
+    },
+    "runPeriod": "{{from}} bis {{to}}",
     "exportStatus": {
       "column": "Export",
       "label": "Exportstatus",

@@ -97,7 +97,7 @@
       "privacyStale": "Privacy notice outdated",
       "advertisingBlocked": "Advertising blocked"
     },
-    "deleteBlockedAskAdmin": "Linked orders or invoices. Please ask an administrator."
+    "deleteBlockedAskAdmin": "Linked orders, invoices or tyre sets. Please ask an administrator."
   },
   "peek": {
     "titleFallback": "Customer",

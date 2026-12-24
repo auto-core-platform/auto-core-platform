@@ -969,6 +969,13 @@
         "reservations"
       ]
     },
+    "CUSTOMER_ERASE_TYRE_SETS_STORED": {
+      "public": true,
+      "params": [
+        "count",
+        "numbers"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
@@ -1774,6 +1781,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COLUMN_NOT_IMPORTED": {
+      "public": true,
+      "params": [
+        "columns"
+      ]
+    },
     "IMPORT_CONSENT_COLUMN_IGNORED": {
       "public": true,
       "params": []
@@ -1783,6 +1796,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_ANONYMIZED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_BLOCK_KEPT": {
       "public": true,
       "params": []
     },
@@ -2610,6 +2627,10 @@
       "params": []
     },
     "LABOR_PRICE_GROUP_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_TIME_UNLIKELY": {
       "public": false,
       "params": []
     },

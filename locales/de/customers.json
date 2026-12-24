@@ -97,7 +97,7 @@
       "privacyStale": "DSGVO veraltet",
       "advertisingBlocked": "Werbung gesperrt"
     },
-    "deleteBlockedAskAdmin": "Verknüpfte Aufträge oder Rechnungen. Bitte Administrator fragen."
+    "deleteBlockedAskAdmin": "Verknüpfte Aufträge, Rechnungen oder Reifensätze. Bitte Administrator fragen."
   },
   "peek": {
     "titleFallback": "Kunde",
