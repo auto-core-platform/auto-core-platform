@@ -177,6 +177,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere Rechnung mit Umsatzsteuer",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
+      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto fehlt",
       "TRADE_IN_ACCOUNT_MISSING": "Inzahlungnahme-Konto fehlt",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
     },
@@ -207,6 +208,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Manuell buchen.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
+      "ROUNDING_ACCOUNT_MISSING": "Rundungskonto im Exportprofil eintragen (RZL/BMD: auch Steuercode ohne USt).",
       "TRADE_IN_ACCOUNT_MISSING": "Im Exportprofil das Inzahlungnahme-Konto (marginScheme.tradeInAccount) setzen.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
     },
@@ -681,6 +683,7 @@
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
         "quantityCheck": "Menge prüfen",
+        "offlineQueued": "Keine Verbindung, wird gesendet, sobald das Netz da ist",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -801,6 +804,7 @@
         "open": "Offen",
         "overdue": "Überfällig",
         "due_soon": "Fällig in 7 Tagen",
+        "skonto": "Skonto möglich in 7 Tagen",
         "count_one": "{{count}} Rechnung",
         "count_other": "{{count}} Rechnungen",
         "loadFailed": "Summen konnten nicht geladen werden"
@@ -1688,6 +1692,8 @@
       "skontoAmount": "Skontobetrag",
       "reason": "Grund"
     },
+    "matches_one": "Treffer: {{amount}} ({{count}} Rechnung)",
+    "matches_other": "Treffer: {{amount}} ({{count}} Rechnungen)",
     "filter": {
       "label": "Fälligkeit",
       "overdue": "Überfällig",
