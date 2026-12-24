@@ -838,6 +838,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       bayId: secondBay.id,
       scheduledStartAt: `${monday}T06:00:00.000Z`,
       scheduledEndAt: `${monday}T07:30:00.000Z`,
+      expectedBayId: BAY_ID,
+      expectedScheduledStartAt: `${monday}T05:30:00.000Z`,
+      expectedScheduledEndAt: `${monday}T07:00:00.000Z`,
     })
     await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
     expect(consoleErrors).toEqual([])
@@ -924,6 +927,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       bayId: BAY_ID,
       scheduledStartAt: `${monday}T05:30:00.000Z`,
       scheduledEndAt: `${monday}T07:00:00.000Z`,
+      expectedBayId: secondBay.id,
+      expectedScheduledStartAt: `${monday}T06:00:00.000Z`,
+      expectedScheduledEndAt: `${monday}T07:30:00.000Z`,
     })
 
     const texts = (await liveRegion.allInnerTexts()).join(' ')
@@ -958,6 +964,9 @@ test.describe('Blueprint: Workshop Planner', () => {
         bayId: secondBay.id,
         scheduledStartAt: `${monday}T06:00:00.000Z`,
         scheduledEndAt: `${monday}T08:30:00.000Z`,
+        expectedBayId: secondBay.id,
+        expectedScheduledStartAt: `${monday}T06:00:00.000Z`,
+        expectedScheduledEndAt: `${monday}T07:30:00.000Z`,
       })
       await expect(page.getByTestId('planner-booking-0011')).toContainText('WO-2026-0011')
       expect(consoleErrors).toEqual([])

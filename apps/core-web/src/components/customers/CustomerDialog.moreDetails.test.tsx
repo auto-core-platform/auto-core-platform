@@ -1,3 +1,4 @@
+import { accessForRole } from '@/access/test-access'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,9 +8,10 @@ import type { Customer } from '@/api/types'
 import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
 
+const session = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES', companyCountryIso: 'AT' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
 vi.mock('@/api/customers')
 vi.mock('@/api/labor', () => ({ useLaborPriceGroups: () => ({ data: [] }) }))
-const session = vi.hoisted(() => ({ companyCountryIso: 'AT' }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: vi.fn(() => ({ data: { activeRole: 'OWNER', companyCountryIso: session.companyCountryIso } })),
 }))
@@ -42,6 +44,7 @@ function renderDialog(customer?: Partial<Customer>) {
 describe('CustomerDialog core fields and "more details"', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    session.role = 'ADMIN'
     session.companyCountryIso = 'AT'
   })
   afterEach(cleanup)
@@ -175,5 +178,32 @@ describe('CustomerDialog core fields and "more details"', () => {
     expect(screen.getByLabelText(dialog.companyName).getAttribute('aria-required')).toBe('true')
     expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('false')
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(dialog.companyName)))
+  })
+
+  it('offers SALES no payment-terms fields and sends none on save', async () => {
+    session.role = 'SALES'
+    mockApi()
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'c-1' })
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+      mutateAsync: updateCustomer,
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    renderDialog({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: 'Ada',
+      last_name: 'Lovelace',
+      payment_terms_days: 30,
+      payment_terms_text: 'Netto 30',
+    })
+
+    expect(screen.queryByLabelText(dialog.paymentTerms.days)).toBeNull()
+    expect(screen.queryByLabelText(dialog.paymentTerms.text)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: dialog.saveChanges }))
+
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalled())
+    const sent = updateCustomer.mock.calls[0][0].data
+    expect(sent).not.toHaveProperty('payment_terms_days')
+    expect(sent).not.toHaveProperty('payment_terms_text')
   })
 })

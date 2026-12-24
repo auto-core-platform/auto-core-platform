@@ -7,7 +7,7 @@
     "backToBills": "Back to bills",
     "backToPayables": "Back to payables",
     "backToVendors": "Back to vendors",
-    "openSettings": "Open settings",
+    "exportProfile": "Export profile",
     "createDraft": "Create draft",
     "postBill": "Post bill",
     "markAsPaid": "Record payment",
@@ -23,7 +23,7 @@
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
     "cancelRest": "Cancel remainder",
-    "openExportSettings": "Go to export settings"
+    "createExport": "Create export"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -244,6 +244,12 @@
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
+    "createReason": {
+      "period": "Choose a closed period.",
+      "profile": "Complete the export profile.",
+      "noDocuments": "No exportable documents."
+    },
+    "runPeriod": "{{from}} to {{to}}",
     "exportStatus": {
       "column": "Export",
       "label": "Export status",
@@ -1339,6 +1345,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "due {{date}}",
+      "overdueSince": "overdue since {{date}}",
+      "openInNewTab": "{{number}}, open in new tab"
+    },
     "title": "Bank reconciliation",
     "uploadStatement": "Upload statement",
     "uploadFormatHint": "Bank statement as XML file – in online banking under “Export statement”",
@@ -1718,6 +1729,10 @@
     "overdueOnly": "Overdue only",
     "customerFilter": "Filter customer",
     "allCustomers": "All customers",
+    "legalEntityFilter": "Legal entity",
+    "allLegalEntities": "All legal entities",
+    "entityTotal": "{{name}}: {{amount}} open · overdue: {{overdue}}",
+    "asOfNoteEntities": "Payments after each balance date are not included.",
     "search": "Search",
     "searchPlaceholder": "Search document or customer",
     "customerSearchPlaceholder": "Search customer…",
@@ -1732,6 +1747,7 @@
     "forbidden": "No access to open items.",
     "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
+      "legalEntity": "Legal entity",
       "customer": "Customer",
       "docType": "Type",
       "docNo": "Document",

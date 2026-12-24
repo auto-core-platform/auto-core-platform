@@ -345,7 +345,10 @@ test.describe('Synthetic tyre reports', () => {
       await expect(page.getByTestId('check-in-complete')).toBeDisabled()
       await signOnPad(page)
       await expect(page.getByTestId('check-in-complete')).toBeEnabled()
-      await testInfo.attach(`tyre-report-complete-after-${resolution}-de-1280`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      // Step 3 looks the same after discarding, so one picture is enough.
+      if (resolution === 'save') {
+        await testInfo.attach('tyre-report-complete-after-save-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      }
       await page.getByTestId('check-in-complete').click()
       await expect(page.getByTestId('check-in-complete')).toHaveCount(0)
       expect(state.completions.map((body) => body.signature_media_id)).toEqual([SIGNATURE_ON_PAD])

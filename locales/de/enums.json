@@ -117,6 +117,7 @@
     "CHECK_OUT": "Auslagerung",
     "INSPECTED": "Geprüft",
     "IMPORT_BASELINE": "Übernahme",
+    "OWNER_CHANGED": "Eigentümerwechsel",
     "PENDING": "Ausstehend",
     "PROPOSED": "Vorgeschlagen",
     "EXECUTED": "Ausgeführt",
@@ -267,7 +268,15 @@
       "address_street": "Straße",
       "address_zip": "PLZ",
       "address_city": "Ort",
-      "address_country": "Land"
+      "address_country": "Land",
+      "salutation": "Anrede",
+      "title": "Titel",
+      "title_suffix": "Titel nachgestellt",
+      "letter_salutation": "Briefanrede",
+      "block_level": "Sperrstufe",
+      "block_reason": "Sperrgrund",
+      "payment_terms_days": "Zahlungsziel (Tage)",
+      "payment_terms_text": "Zahlungsbedingung"
     },
     "vehicle": {
       "external_id": "Fahrzeug-Nr",
@@ -296,7 +305,7 @@
       "external_id": "Arbeitswert-Nr",
       "code": "AW-Code",
       "description": "Beschreibung",
-      "standard_aw": "AW",
+      "standard_aw": "Vorgabezeit (Std.)",
       "hourly_rate": "Stundensatz",
       "internal_cost": "Interner Kostensatz",
       "category_name": "Kategorie",

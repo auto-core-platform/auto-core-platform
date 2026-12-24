@@ -26,6 +26,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { RimTypeChoice } from './RimTypeChoice'
 import { suggestPlannedSwapOn } from './tyre-einlagern-model'
+import { TyreSetOwnerField } from './TyreSetOwnerField'
+import type { Customer } from '@/api/types'
 
 type Props = {
   open: boolean
@@ -33,7 +35,11 @@ type Props = {
   existing: TyreSet | null
 }
 
-/** Edits label, season, rim type, planned swap date, bin and dimension of a stored set. Creating and storing a set is the Einlagern flow. */
+function ownerChange(newOwner: Customer | null, existing: TyreSet) {
+  return newOwner && newOwner.id !== existing.customerId ? { customerId: newOwner.id } : {}
+}
+
+/** Edits owner, label, season, rim type, planned swap date, bin and dimension of a stored set. Creating and storing a set is the Einlagern flow. */
 export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
@@ -50,6 +56,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   const [dimension, setDimension] = useState('')
   const [plannedSwapOn, setPlannedSwapOn] = useState('')
   const [plannedSwapEdited, setPlannedSwapEdited] = useState(false)
+  const [newOwner, setNewOwner] = useState<Customer | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -60,6 +67,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
     setDimension(existing?.dimension ?? '')
     setPlannedSwapOn(existing?.plannedSwapOn ?? '')
     setPlannedSwapEdited(false)
+    setNewOwner(null)
   }, [open, existing])
 
   const handleSeasonChange = (nextSeason: components['schemas']['TyreSeason']) => {
@@ -82,7 +90,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   const submit = async () => {
     try {
       if (!existing) return
-      const body: Record<string, unknown> = { label, season }
+      const body: Record<string, unknown> = { label, season, ...ownerChange(newOwner, existing) }
       // Unchanged is not sent, so an unknown rim type stays unknown.
       if (rimType !== (existing.rimType ?? '')) {
         body.rimType = rimType
@@ -118,6 +126,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          {existing?.customerId ? <TyreSetOwnerField currentName={existing.customerName} value={newOwner} onChange={setNewOwner} /> : null}
           <div className="space-y-2">
             <Label htmlFor="tyre-set-form-label">{t('inventory:tyreStorage.form.label')}</Label>
             <Input id="tyre-set-form-label" className="min-h-11" value={label} onChange={(e) => setLabel(e.target.value)} />

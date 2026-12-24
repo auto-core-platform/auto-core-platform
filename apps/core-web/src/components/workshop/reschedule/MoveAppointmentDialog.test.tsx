@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import * as workshopApi from '@/api/workshop'
 import { createHttpError } from '@/lib/error-utils'
 import { accessForRole } from '@/access/test-access'
@@ -37,14 +38,16 @@ function mockPlanner(bayActive: boolean) {
   } as never)
 }
 
-function renderDialog() {
-  render(
+function renderDialog(onClose = vi.fn(), onMoved = vi.fn()) {
+  const dialog = (shown: typeof target) => (
     <MemoryRouter>
-      <MoveAppointmentDialog target={target} timezone="Europe/Vienna" onClose={vi.fn()} onMoved={vi.fn()} />
-    </MemoryRouter>,
+      <MoveAppointmentDialog target={shown} timezone="Europe/Vienna" onClose={onClose} onMoved={onMoved} />
+    </MemoryRouter>
   )
+  const view = render(dialog(target))
   // A later start the same day: something changed, and it lies after the fixed clock.
   fireEvent.change(screen.getByLabelText(/Beginn/), { target: { value: '10:00' } })
+  return (shown: typeof target) => view.rerender(dialog(shown))
 }
 
 describe('MoveAppointmentDialog', () => {
@@ -78,5 +81,42 @@ describe('MoveAppointmentDialog', () => {
     expect(await screen.findByTestId('move-error')).toHaveTextContent(
       'Dieser Arbeitsplatz ist durch eine Online-Anfrage reserviert.',
     )
+  })
+
+  it('AUT-4121: sends the appointment seen when it opened, not one reloaded meanwhile', () => {
+    mockPlanner(true)
+    mutateAsync.mockResolvedValue({})
+    const reload = renderDialog()
+    reload({ ...target, bayId: 'bay-2', startIso: '2027-01-14T14:00:00.000Z', endIso: '2027-01-14T16:00:00.000Z' })
+    fireEvent.click(screen.getByTestId('move-save'))
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedBayId: 'bay-1',
+        expectedScheduledStartAt: target.startIso,
+        expectedScheduledEndAt: target.endIso,
+      }),
+    )
+  })
+
+  it('AUT-4121: names the current appointment and closes when a colleague moved it first', async () => {
+    mockPlanner(true)
+    mutateAsync.mockRejectedValue(
+      createHttpError('stale', 409, {
+        code: 'WORKSHOP_SCHEDULE_CHANGED',
+        orderNumber: 'WO-1',
+        bayId: 'bay-1',
+        startAt: '2027-01-14T14:00:00.000Z',
+        endAt: '2027-01-14T16:00:00.000Z',
+      }),
+    )
+    const onClose = vi.fn()
+    const onMoved = vi.fn()
+    renderDialog(onClose, onMoved)
+    fireEvent.click(screen.getByTestId('move-save'))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^Inzwischen auf Bay 01, .*14\. Jän?\.? 2027 15:00–17:00 verschoben$/),
+    )
+    expect(onMoved).not.toHaveBeenCalled()
   })
 })

@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import { accessForRole } from "@/access/test-access";
 import { fetchWithAuth } from "@/api/client";
-import type { WarrantyClaim, WorkshopTask } from "@/api/types";
+import type { WarrantyClaim, WorkshopOrder, WorkshopTask } from "@/api/types";
 import { toast } from "sonner";
 import { deWorkshop } from "@/test/de-workshop";
 import { WarrantyClaimEditor } from "./WarrantyClaimEditor";
@@ -32,6 +32,7 @@ export function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyCl
     externalReference: null,
     decisionDate: null,
     decisionNote: null,
+    decisionOutcome: null,
     submittedAt: null,
     closedAt: null,
     createdAt: "2026-10-10T08:00:00.000Z",
@@ -96,7 +97,12 @@ function queryClientWrapper(queryClient: QueryClient) {
 
 export function renderEditor(
   claim: WarrantyClaim,
-  options: { lineClaimedElsewhere?: Map<string, string>; orderTasks?: WorkshopTask[] } = {},
+  options: {
+    lineClaimedElsewhere?: Map<string, string>;
+    orderTasks?: WorkshopTask[];
+    invoices?: WorkshopOrder["invoices"];
+    billing?: Pick<WorkshopOrder, "billing_round" | "billedLineItemIds">;
+  } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -107,6 +113,7 @@ export function renderEditor(
       orderNumber="WO-2026-0007"
       claim={claim}
       tasks={options.orderTasks ?? tasks}
+      order={{ invoices: options.invoices, ...options.billing }}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
       access={accessForRole("SALES")}
     />,

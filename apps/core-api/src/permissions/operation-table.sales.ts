@@ -581,6 +581,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  // AUT-2827: the due date of the next invoice follows these terms, so SALES only reads them.
+  'CustomerController.updatePaymentTerms': op(
+    'customer.payment_terms.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'CustomerController.liftLegacyRestriction': op(
     'customer.update',
     BACK_OFFICE,

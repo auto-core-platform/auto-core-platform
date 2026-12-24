@@ -42,20 +42,31 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
+/** For a preview shown outside the settings page. */
+export type OutsideSettings = {
+  /** Path of the settings page; unset keeps the links on the current page. */
+  settingsPath?: string
+  /** Page with the profile form. */
+  profilePath?: string
+  /** Lets a dialog close itself when a readiness link is used. */
+  onShowInReadiness?: () => void
+}
+
 /** Preview blockers, one box per reason with the document count and the filtered readiness list. */
 export function ExportPreviewBlockers({
   blockers,
   scope,
   hideProfile,
+  ...elsewhere
 }: {
   blockers: AccountingExportBlockerDto[]
   scope: AccountingExportScope
   hideProfile: boolean | undefined
-}) {
+} & OutsideSettings) {
   return (
     <ul className="space-y-2">
       {groupPreviewBlockers(blockers).map((group) => (
-        <BlockerGroupItem key={group.code} group={group} scope={scope} hideProfile={hideProfile} />
+        <BlockerGroupItem key={group.code} group={group} scope={scope} hideProfile={hideProfile} {...elsewhere} />
       ))}
     </ul>
   )
@@ -65,11 +76,14 @@ function BlockerGroupItem({
   group,
   scope,
   hideProfile,
+  settingsPath = '',
+  profilePath,
+  onShowInReadiness,
 }: {
   group: PreviewBlockerGroup
   scope: AccountingExportScope
   hideProfile: boolean | undefined
-}) {
+} & OutsideSettings) {
   const { t } = useTranslation('settings')
   const settingsTab = getBlockerSettingsTab(group.code)
   const { reason, label } = useExportReason(group.code)
@@ -85,17 +99,17 @@ function BlockerGroupItem({
         <p className="mt-1 break-words font-mono text-xs">{group.documentNumbers.join(', ')}</p>
       ) : null}
       <div className="flex flex-wrap gap-x-4">
-        <RoundingFieldLink code={group.code} hidden={hideProfile} />
+        <RoundingFieldLink code={group.code} hidden={hideProfile} profilePath={profilePath} />
         {reason && group.documentCount > 0 ? (
           <Button variant="link" asChild className="min-h-11 px-0 text-destructive">
-            <Link to={buildAccountingExportReadinessLink(scope, reason)}>
+            <Link to={buildAccountingExportReadinessLink(scope, reason)} onClick={onShowInReadiness}>
               {t('accountingExport.leftOut.showInReadiness')}
             </Link>
           </Button>
         ) : null}
         {settingsTab ? (
           <Button variant="link" asChild className="min-h-11 px-0 text-destructive">
-            <Link to={`?tab=${settingsTab}`}>{getBlockerSettingsLabel(settingsTab, t)}</Link>
+            <Link to={`${settingsPath}?tab=${settingsTab}`}>{getBlockerSettingsLabel(settingsTab, t)}</Link>
           </Button>
         ) : null}
       </div>

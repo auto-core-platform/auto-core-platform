@@ -27,8 +27,10 @@ export function MechanicTaskInspectionChecklist({
         taskId,
         items: [{ id: itemId, ...values }],
       });
+      return true;
     } catch (error: unknown) {
       toast.error(getPermissionAwareErrorMessage(error, t("mechanic.taskDetail.checklist.saveError")));
+      return false;
     }
   }
 

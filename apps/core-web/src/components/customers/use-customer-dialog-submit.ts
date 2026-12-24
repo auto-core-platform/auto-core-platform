@@ -9,7 +9,8 @@ import type { Customer } from '@/api/types'
 import { toastSuccessWithOpen } from '@/lib/toast-actions'
 import { parseEmailTakenCustomer, type ExistingCustomerRef } from '@/pages/customers/customer-email-taken'
 import { getErrorMessage } from '@/api/api-error'
-import { buildCustomerPayload, markRefusedFields } from './customer-submit'
+import { buildCustomerPayload, markRefusedFields, withoutPaymentTerms } from './customer-submit'
+import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
 import { useCustomerDuplicateGuard } from './use-customer-duplicate-guard'
 
 type Options = {
@@ -31,6 +32,7 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
     const navigate = useNavigate()
     const createMutation = useCreateCustomer()
     const updateMutation = useUpdateCustomer()
+    const canEditPaymentTerms = useCanEditPaymentTerms()
     const inFlight = useRef(false)
     const [failure, setFailure] = useState<string | null>(null)
     const [existingCustomer, setExistingCustomer] = useState<ExistingCustomerRef | null>(null)
@@ -70,7 +72,8 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
     }
 
     const submitWith = (mode: CustomerSubmitMode, anyway = false) => async (formData: Partial<Customer>) => {
-        const payload = buildCustomerPayload(formData, customer)
+        const built = buildCustomerPayload(formData, customer)
+        const payload = canEditPaymentTerms ? built : withoutPaymentTerms(built)
         // A held Enter or a double click must not send a second create before isPending has disabled the buttons.
         if (inFlight.current) return
         inFlight.current = true
