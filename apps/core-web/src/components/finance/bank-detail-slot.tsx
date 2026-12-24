@@ -59,7 +59,7 @@ export function BankDetailSlot({
           </SheetTitle>
         </div>
         <SheetDescription className="sr-only">{t('bankReconciliation.detail.a11y')}</SheetDescription>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[env(safe-area-inset-bottom,0px)]">{children}</div>
+        <div data-detail-scroll className="min-h-0 flex-1 overflow-y-auto p-3 pb-[env(safe-area-inset-bottom,0px)]">{children}</div>
       </SheetContent>
     </Sheet>
   )

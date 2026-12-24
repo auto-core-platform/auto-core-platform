@@ -10339,6 +10339,15 @@
             }
           },
           {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -10457,6 +10466,15 @@
             "description": "Also show settled items (remaining 0.00); hidden by default",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -10629,6 +10647,15 @@
             "description": "Also show settled items (remaining 0.00); hidden by default",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -16858,6 +16885,67 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopCheckInResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
+      "get": {
+        "operationId": "WorkshopCheckInProtocolController_getPdf",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/check-in/protocol/email": {
+      "post": {
+        "operationId": "WorkshopCheckInProtocolController_sendByEmail",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInProtocolEmailResponseDto"
                 }
               }
             }
@@ -26680,6 +26768,98 @@
         ]
       }
     },
+    "/api/hr/me/attendance/events": {
+      "get": {
+        "operationId": "HrController_myAttendance",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEventResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get my own attendance events for a date range (max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/attendance/day-totals": {
+      "get": {
+        "operationId": "HrController_myAttendanceDayTotals",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceDayTotalsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get my own work, break and doctor totals per local day for a date range (max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance": {
       "get": {
         "operationId": "HrController_getAttendance",
@@ -31474,6 +31654,76 @@
           }
         },
         "summary": "Cancel a background import job before apply",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/imports/{id}/restore-previous": {
+      "get": {
+        "operationId": "LegacyOpenItemRestoreController_previewRestore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemRestoreResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview restoring the previous open item snapshot",
+        "tags": [
+          "imports"
+        ]
+      },
+      "post": {
+        "operationId": "LegacyOpenItemRestoreController_restorePrevious",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreOpenItemSnapshotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemRestoreResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Restore the previous open item snapshot",
         "tags": [
           "imports"
         ]
@@ -52907,6 +53157,40 @@
           "expected_as_of"
         ]
       },
+      "LegacyOpenItemLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "description": "Items in the filtered snapshot"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Past due part; future instalments excluded"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "name",
+          "as_of",
+          "count",
+          "remaining_amount",
+          "overdue_amount"
+        ]
+      },
       "LegacyOpenItemInstalmentDto": {
         "type": "object",
         "properties": {
@@ -52937,6 +53221,13 @@
             "nullable": true
           },
           "customer_name": {
+            "type": "string"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "legal_entity_name": {
             "type": "string"
           },
           "doc_type": {
@@ -52989,6 +53280,8 @@
           "id",
           "customer_id",
           "customer_name",
+          "legal_entity_id",
+          "legal_entity_name",
           "doc_type",
           "doc_no",
           "doc_date",
@@ -53065,7 +53358,15 @@
         "properties": {
           "as_of": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Oldest balance date of the current snapshot"
+          },
+          "legal_entities": {
+            "description": "Legal entities of the current snapshot",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemLegalEntityDto"
+            }
           },
           "closed": {
             "type": "boolean",
@@ -53096,6 +53397,7 @@
         },
         "required": [
           "as_of",
+          "legal_entities",
           "closed",
           "page",
           "page_size",
@@ -53138,7 +53440,15 @@
         "properties": {
           "as_of": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Oldest balance date of the current snapshot"
+          },
+          "legal_entities": {
+            "description": "Legal entities of the current snapshot",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemLegalEntityDto"
+            }
           },
           "closed": {
             "type": "boolean",
@@ -53169,6 +53479,7 @@
         },
         "required": [
           "as_of",
+          "legal_entities",
           "closed",
           "items",
           "page",
@@ -53220,7 +53531,12 @@
           },
           "as_of": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Oldest balance date over the legal entities"
+          },
+          "mixed_as_of": {
+            "type": "boolean",
+            "description": "The legal entities have different dates"
           },
           "count": {
             "type": "number"
@@ -53242,6 +53558,7 @@
         "required": [
           "customer_id",
           "as_of",
+          "mixed_as_of",
           "count",
           "debit_count",
           "overdue_count",
@@ -53304,6 +53621,18 @@
           "invoiceNumber": {
             "type": "string"
           },
+          "customerName": {
+            "type": "string",
+            "description": "Customer of the invoice, or the vendor of an incoming bill."
+          },
+          "invoiceDate": {
+            "type": "string",
+            "example": "2026-12-05"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-19"
+          },
           "outstandingAmount": {
             "type": "string"
           },
@@ -53329,6 +53658,9 @@
         "required": [
           "invoiceId",
           "invoiceNumber",
+          "customerName",
+          "invoiceDate",
+          "dueDate",
           "outstandingAmount",
           "suggestedAmount",
           "remainingInvoiceAmount",
@@ -53625,7 +53957,16 @@
             "type": "string"
           },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Customer of the invoice, or the vendor of an incoming bill."
+          },
+          "invoiceDate": {
+            "type": "string",
+            "example": "2026-12-05"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-19"
           },
           "outstandingAmount": {
             "type": "string"
@@ -53638,6 +53979,8 @@
           "invoiceId",
           "invoiceNumber",
           "customerName",
+          "invoiceDate",
+          "dueDate",
           "outstandingAmount",
           "suggestedAmount"
         ]
@@ -59323,6 +59666,10 @@
               "INTERNAL"
             ]
           },
+          "billing_round": {
+            "type": "number",
+            "description": "AUT-4204: billing round of this invoice; the order field of the same name is the current round."
+          },
           "fully_credited_at": {
             "type": "string",
             "format": "date-time",
@@ -64047,6 +64394,17 @@
           "acknowledged"
         ]
       },
+      "WorkshopCheckInProtocolEmailResponseDto": {
+        "type": "object",
+        "properties": {
+          "sentTo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentTo"
+        ]
+      },
       "PreviewInspectionCatalogueDto": {
         "type": "object",
         "properties": {
@@ -64697,7 +65055,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string",
@@ -65010,7 +65369,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string",
@@ -65241,7 +65601,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string"
@@ -65274,7 +65635,8 @@
           "dailyRateCents": {
             "type": "number",
             "nullable": true,
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string",
@@ -65465,7 +65827,8 @@
         "properties": {
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Incl. VAT."
           },
           "plannedDays": {
             "type": "number"
@@ -65477,7 +65840,8 @@
             "type": "number"
           },
           "suggestedCents": {
-            "type": "number"
+            "type": "number",
+            "description": "Incl. VAT."
           },
           "fuelOut": {
             "type": "number",
@@ -65545,7 +65909,7 @@
             "type": "number",
             "minimum": 0,
             "maximum": 10000000,
-            "description": "Loaner cost in cents; defaults to the proposal (actual days x daily rate)."
+            "description": "Loaner cost in cents incl. VAT; defaults to the proposal (actual days x daily rate)."
           },
           "feeReason": {
             "type": "string",
@@ -67824,6 +68188,15 @@
             "type": "string",
             "nullable": true
           },
+          "decisionOutcome": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "description": "The OEM decision; stays set after the claim is closed"
+          },
           "submittedAt": {
             "type": "string",
             "nullable": true,
@@ -67866,6 +68239,7 @@
           "externalReference",
           "decisionDate",
           "decisionNote",
+          "decisionOutcome",
           "submittedAt",
           "closedAt",
           "pdfGenerationError",
@@ -75958,11 +76332,11 @@
               "AFTERNOON"
             ],
             "nullable": true,
-            "description": "Booked vacation on this day (AUT-2685); only set by the day summary of a manager"
+            "description": "Booked absence of any type on this day; only set by the day summary of a manager"
           },
           "leaveConflict": {
             "type": "boolean",
-            "description": "Vacation and worked time on the same day (AUT-2685)"
+            "description": "Absence of any type and worked time on the same day"
           }
         },
         "required": [
@@ -82186,6 +82560,72 @@
           }
         }
       },
+      "OpenItemSnapshotSummaryDto": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "as_of",
+          "count",
+          "remaining_amount"
+        ]
+      },
+      "OpenItemRestoreResponseDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "current": {
+            "description": "Snapshot that was current before the restore",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenItemSnapshotSummaryDto"
+              }
+            ]
+          },
+          "previous": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenItemSnapshotSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "legal_entity_name",
+          "current",
+          "previous"
+        ]
+      },
+      "RestoreOpenItemSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "previousRunId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Run id of the previous snapshot shown in the confirmation"
+          }
+        },
+        "required": [
+          "previousRunId"
+        ]
+      },
       "TyreStorageSettingsResponseDto": {
         "type": "object",
         "properties": {
@@ -85578,6 +86018,21 @@
           "defaultsOffered": {
             "type": "boolean",
             "description": "True once the role templates were offered to this user in this tenant (on any device)."
+          },
+          "employeeRole": {
+            "type": "string",
+            "enum": [
+              "MECHANIC",
+              "SERVICE_ADVISOR",
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
+            ],
+            "description": "Function of the active employee record linked to this user in this tenant; picks the role templates."
           }
         },
         "required": [

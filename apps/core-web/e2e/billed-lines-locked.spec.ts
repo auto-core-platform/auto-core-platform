@@ -80,6 +80,7 @@ for (const width of [375, 1280]) {
     await json(page, `/api/workshop/orders/${ORDER_ID}`, { ...order, invoice: { id: INVOICE_ID } })
     await json(page, `/api/workshop/orders/${ORDER_ID}/estimates`, [])
     await json(page, `/api/workshop/orders/${ORDER_ID}/check-in`, null)
+    await json(page, `/api/workshop/orders/${ORDER_ID}/warranty-claims`, { data: [] })
     await json(page, '/api/vehicles/veh-123', order.vehicle)
     await json(page, '/api/vehicles/veh-123/notices', { data: [], open_count: 0 })
     await json(page, '/api/vehicles/veh-123/inspection-records', [])

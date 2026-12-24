@@ -344,6 +344,7 @@ export const CANONICAL_EN_MESSAGES = {
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
+  CUSTOMER_ERASE_TYRE_SETS_STORED: 'Tyre sets in storage ({{count}}): {{numbers}}. Check out or dispose of them first.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
   REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',
@@ -395,6 +396,9 @@ export const CANONICAL_EN_MESSAGES = {
     'The import was interrupted. Restart it to continue.',
   IMPORT_ARTICLE_NOT_FOUND:
     'The item was not found. Check the item number or allow new items to be created.',
+  IMPORT_COLUMN_NOT_IMPORTED: 'Not imported: {{columns}}',
+  IMPORT_CUSTOMER_BLOCK_KEPT:
+    'The existing customer block is kept. An import never lowers it.',
   IMPORT_CONSENT_COLUMN_IGNORED:
     'Consent and marketing columns are not imported.',
   IMPORT_CORE_PART_PENDING_TAX_REVIEW:
@@ -464,7 +468,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_INVALID_RETAIL_PRICE:
     'The retail price is invalid. Enter an amount of zero or more.',
   IMPORT_INVALID_STANDARD_AW:
-    'The labor value is invalid. Enter a number of zero or more.',
+    'The standard time is invalid. Enter hours, zero or more.',
   IMPORT_INVALID_SUPPORTED_BRANDS:
     'The brand list is invalid. Check the values.',
   IMPORT_JOB_ALREADY_APPLIED:
@@ -630,6 +634,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
   LABOR_FITMENT_KEY_CONFLICT:
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
+  LABOR_TIME_UNLIKELY:
+    'Unusual time (under 0.05 h or over 20 h). Check the unit: hours, not AW.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
   PRIVACY_TEMPLATE_PDF_REQUIRED:
@@ -1014,6 +1020,16 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
+  CHECK_IN_PROTOCOL_NOT_COMPLETED:
+    'The check-in record exists once the check-in is completed.',
+  CHECK_IN_PROTOCOL_EMAIL_MISSING:
+    'The customer has no usable e-mail address.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED:
+    'The customer e-mail address is not confirmed for order communication.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED:
+    'The check-in record could not be e-mailed. Please try again or print it.',
+  CHECK_IN_PROTOCOL_PDF_UNAVAILABLE:
+    'The check-in record PDF could not be generated. Please try again.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
     'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
   PURCHASE_ORDER_PDF_UNAVAILABLE:
