@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -25,11 +25,14 @@ import { createVehicleSaleActions, isVehicleSaleUnsupportedRole } from '@/featur
 import { SellerSelect } from './SellerSelect'
 import { VehicleSaleReservedHint, VehicleSaleUnsupportedNotice } from './reserved-customer'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
-import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
+import { useVehicleSaleAutosave, type VehicleSaleDraft } from './useVehicleSaleAutosave'
+import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
-import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
+import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
+import { buildVehicleSaleConfirmSummary, confirmedVehicleSale } from './vehicle-sale-confirm'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
@@ -47,14 +50,15 @@ import { guardDateSave, hasInvalidDateText } from '@/components/ui/date-guard'
 function useVehicleSaleRecord() {
   const { id = 'new' } = useParams()
   const [searchParams] = useSearchParams()
-  const { data: existing } = useVehicleSale(id)
+  const { data: existing, refetch } = useVehicleSale(id)
   const vehicleId = existing?.vehicle_id || (searchParams.get('vehicleId') ?? '')
   const { vehicle, stockVehicleId, canUpdateSale, canOpenStock } = useSaleVehicle(existing, id, vehicleId)
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const openNotices = selectOpenRecalls(notices?.data ?? [])
   const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id)
-  return { id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
+  const reloadSale = useCallback(async () => !(await refetch()).isError, [refetch])
+  return { reloadSale, id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
 }
 
 function getSaleStatusFlags(
@@ -85,11 +89,13 @@ function useVehicleSaleRegistryActions({
   confirmSummary,
   purchasePriceMissing,
   buyerBlocked,
+  vehicleOnLoan,
   onDownload,
   onFinalize,
 }: {
   purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
+  vehicleOnLoan: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
@@ -122,8 +128,9 @@ function useVehicleSaleRegistryActions({
       confirmSummary,
       purchasePriceMissing,
       buyerBlocked,
+      vehicleOnLoan,
     }),
-    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -144,12 +151,58 @@ function useVehicleSaleRegistryActions({
   )
 }
 
+/** Invoices what the confirmation showed; a sale changed meanwhile is reloaded instead. */
+function useConfirmedFinalize({
+  invoicing,
+  draft,
+  tradeInRef,
+  facts,
+  currentTradeIn,
+  reloadSale,
+  onReloaded,
+}: {
+  invoicing: ReturnType<typeof useVehicleSaleInvoicing>
+  draft: VehicleSaleDraft
+  tradeInRef: RefObject<VehicleSaleTradeInHandle | null>
+  facts: VehicleSaleDraftFacts
+  currentTradeIn: TradeInSummary | null
+  reloadSale: () => Promise<boolean>
+  onReloaded: (saleId: string) => void
+}) {
+  return useCallback(() => {
+    const confirmed = confirmedVehicleSale(facts, currentTradeIn)
+    void invoicing.finalize(draft, tradeInRef, confirmed, async () => {
+      const reloaded = await reloadSale()
+      if (reloaded) onReloaded(draft.saleId)
+      return reloaded
+    })
+  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, reloadSale, onReloaded])
+}
+
+function SaleChangedNotice({ show }: { show: boolean }) {
+  const { t } = useTranslation('vehicleStock')
+  if (!show) return null
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>{t('sale.changedNotice')}</AlertDescription>
+    </Alert>
+  )
+}
+
+/** A sale refused as changed is shown afresh: the remount fills every field from the reloaded sale. */
 export default function VehicleSalePage() {
+  const { id = 'new' } = useParams()
+  const [reload, setReload] = useState<{ count: number; saleId: string | null }>({ count: 0, saleId: null })
+  const onReloaded = useCallback((saleId: string) => setReload(({ count }) => ({ count: count + 1, saleId })), [])
+  return <VehicleSaleView key={reload.count} saleChanged={reload.saleId === id} onReloaded={onReloaded} />
+}
+
+function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; onReloaded: (saleId: string) => void }) {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
+  const { reloadSale, id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
     useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle, canUpdateSale)
   const invoicing = useVehicleSaleInvoicing()
@@ -166,12 +219,13 @@ export default function VehicleSalePage() {
     onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
+  const loan = selectSaleLoan(vehicle)
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
   const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
-  const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, reloadSale, onReloaded })
   const deposit = saleDeposit({
     sale: existing,
     vehicle,
@@ -191,6 +245,7 @@ export default function VehicleSalePage() {
         tradeIn: currentTradeIn,
         deposit,
         openNotices,
+        loanerReservations: selectSaleLoan(vehicle).reservations,
       }),
     [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
   )
@@ -209,6 +264,7 @@ export default function VehicleSalePage() {
     confirmSummary,
     purchasePriceMissing: existing?.purchase_price_missing,
     buyerBlocked: form.buyerBlock.blocked,
+    vehicleOnLoan: loan.onLoan !== null,
     onDownload,
     onFinalize,
   })
@@ -232,13 +288,16 @@ export default function VehicleSalePage() {
           confirmSummary={confirmSummary}
           purchasePriceMissing={existing?.purchase_price_missing}
           buyerBlocked={form.buyerBlock.blocked}
+          vehicleOnLoan={loan.onLoan !== null}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
       </div>
 
+      <SaleChangedNotice show={saleChanged} />
       <VehicleSaleUnsupportedNotice vehicle={vehicle} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
+      <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">

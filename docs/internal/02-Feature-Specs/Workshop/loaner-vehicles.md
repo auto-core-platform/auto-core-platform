@@ -22,6 +22,7 @@ Registered in tenant-restore manifest.
 - `GET/POST/PATCH /api/workshop/loaner-bookings`
   - `from`/`to` match the real hand-over to return (open loans until now); a booking never handed over matches by its planned period (AUT-3984)
 - `POST .../cancel`, `.../hand-over`, `.../return`
+- Return plausibility (AUT-3978): more than 1,000 km per started loan day needs `confirmOdometerJump`. `GET /workshop/loaner-vehicles/:id/last-return` and `POST /workshop/loaner-bookings/:id/return-correction` (permission `loaner.booking.return`) correct only the newest return; old values go into the booking note and the audit log, order fee lines are never touched.
 - `GET /api/workshop/loaner-bookings/overdue`
 - Workshop order detail includes optional `loanerBooking` summary.
 

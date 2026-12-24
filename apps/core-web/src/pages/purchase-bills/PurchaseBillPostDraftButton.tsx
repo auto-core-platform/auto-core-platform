@@ -17,7 +17,7 @@ import {
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseInvoicePostActions } from '@/features/actions/purchase-invoice-post-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getLockAwareErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 
 /** Gross total minus the total printed on the paper bill; null when no document total was entered or both match. */
@@ -46,7 +46,13 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
             await post.mutateAsync({ id: invoice.id, acknowledgeTotalDifference: difference !== null })
             toast.success(t('purchaseBills.form.toast.billPosted'))
         } catch (error: unknown) {
-            toast.error(getErrorMessage(error, tc('apiErrors.purchaseInvoices.postFailed')))
+            toast.error(
+                getLockAwareErrorMessage(
+                    error,
+                    tc('apiErrors.purchaseInvoices.postFailed'),
+                    t('purchaseBills.form.toast.periodLockedHint'),
+                ),
+            )
         }
     }
 

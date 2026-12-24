@@ -7,6 +7,8 @@ import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm
 import type { LoanerDamageDraft } from './loaner-damage'
 import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
+import { findLoanerReturnJump } from './loaner-return-jump'
+import { useLoanerReturnJump } from './use-loaner-return-jump'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
@@ -20,6 +22,8 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [serverAmountError, setServerAmountError] = useState<string | null>(null)
   const [costForm, setCostFormValue] = useState<LoanerReturnCostForm | null>(null)
   const [billing, setBilling] = useState<LoanerReturnBilling>({ orderId: '', ownInvoice: false })
+
+  const jump = useLoanerReturnJump(odometer, findLoanerReturnJump(odometer, booking?.odometerOut, preview?.actualDays))
 
   function setOdometer(value: string) {
     setErrors((prev) => ({ ...prev, odometer: undefined }))
@@ -56,6 +60,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
     setErrors(fieldErrors)
     if (hasLoanerProtocolErrors(fieldErrors)) return false
+    if (!jump.validate()) return false
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
     if (check !== 'ok') {
       // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
@@ -65,5 +70,5 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, billing, setBilling }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump, billing, setBilling }
 }

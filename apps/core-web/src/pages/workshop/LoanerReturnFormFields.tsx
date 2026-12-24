@@ -6,6 +6,7 @@ import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnBillingFields } from './LoanerReturnBillingFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
+import { LoanerReturnJumpConfirm } from './LoanerReturnJumpConfirm'
 import type { useLoanerReturnForm } from './use-loaner-return-form'
 
 type Props = {
@@ -28,6 +29,7 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
         errorText={form.serverOdometerError ?? undefined}
         onChange={form.setOdometer}
       />
+      <LoanerReturnJumpConfirm state={form.jump} />
       <LoanerFuelField id='return-fuel' value={form.fuel} error={form.errors.fuel} onChange={form.setFuel} />
       {preview && form.costForm ? (
         <LoanerReturnCostSection

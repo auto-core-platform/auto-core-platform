@@ -7,6 +7,8 @@ export type OperationFormState = {
   rate: string
   categoryId: string
   isActive: boolean
+  /** Only filled for members who may see costs. */
+  internalCost?: string
 }
 
 export const EMPTY_OPERATION_FORM: OperationFormState = {
@@ -16,6 +18,7 @@ export const EMPTY_OPERATION_FORM: OperationFormState = {
   rate: '',
   categoryId: '',
   isActive: true,
+  internalCost: '',
 }
 
 const toInput = (value: number) => String(value).replace('.', ',')
@@ -28,6 +31,7 @@ export function operationToForm(operation: LaborOperation): OperationFormState {
     rate: toInput(operation.hourlyRate),
     categoryId: typeof operation.categoryId === 'string' ? operation.categoryId : '',
     isActive: operation.isActive,
+    internalCost: typeof operation.internalCost === 'number' ? toInput(operation.internalCost) : '',
   }
 }
 
@@ -40,9 +44,16 @@ export function parseOperationNumber(input: string): number | null {
 
 export type OperationFormResult =
   | { ok: true; payload: CreateLaborOperationPayload }
-  | { ok: false; field: 'code' | 'description' | 'aw' | 'rate' }
+  | { ok: false; field: 'code' | 'description' | 'aw' | 'rate' | 'internalCost' }
 
-export function buildOperationPayload(form: OperationFormState): OperationFormResult {
+/** undefined: unreadable. An empty field clears a stored cost and is otherwise not sent. */
+function internalCostPart(input: string, hadCost: boolean): Pick<CreateLaborOperationPayload, 'internalCost'> | undefined {
+  if (!input.trim()) return hadCost ? { internalCost: null } : {}
+  const cost = parseOperationNumber(input)
+  return cost === null ? undefined : { internalCost: cost }
+}
+
+export function buildOperationPayload(form: OperationFormState, hadCost = false): OperationFormResult {
   const code = form.code.trim()
   const description = form.description.trim()
   const aw = parseOperationNumber(form.aw)
@@ -51,6 +62,8 @@ export function buildOperationPayload(form: OperationFormState): OperationFormRe
   if (!description) return { ok: false, field: 'description' }
   if (aw === null) return { ok: false, field: 'aw' }
   if (rate === null || rate <= 0) return { ok: false, field: 'rate' }
+  const cost = internalCostPart(form.internalCost ?? '', hadCost)
+  if (!cost) return { ok: false, field: 'internalCost' }
   return {
     ok: true,
     payload: {
@@ -60,6 +73,7 @@ export function buildOperationPayload(form: OperationFormState): OperationFormRe
       hourlyRate: rate,
       categoryId: form.categoryId || undefined,
       isActive: form.isActive,
+      ...cost,
     },
   }
 }

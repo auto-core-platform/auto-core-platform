@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as purchaseListApi from '@/api/purchase-invoice-list'
+import * as summaryApi from '@/api/purchase-invoice-summary'
 import type { PurchaseInvoice } from '@/api/types'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -15,6 +16,7 @@ import PayablesPage from './PayablesPage'
 registerGermanUiForTests()
 
 vi.mock('@/api/purchase-invoice-list')
+vi.mock('@/api/purchase-invoice-summary')
 vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
   VendorCombobox: ({ onChange }: { onChange: (vendorId: string) => void }) => (
     <button type='button' data-testid='vendor-filter' onClick={() => onChange('vendor-1')}>vendor</button>
@@ -42,6 +44,19 @@ function bill(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
     createdAt: '2026-12-01T00:00:00.000Z',
     ...overrides,
   } as PurchaseInvoice
+}
+
+const SUMMARY = {
+  open: { count: 3, amount: '1080.00' },
+  overdue: { count: 1, amount: '763.20' },
+  due_soon: { count: 1, amount: '200.00' },
+  skonto: { count: 1, amount: '116.80' },
+  pay_week: { count: 2, amount: '963.20' },
+}
+const summary = vi.mocked(summaryApi.usePurchaseInvoiceSummary)
+
+function mockSummary(state: Record<string, unknown> = { data: SUMMARY, isError: false }) {
+  summary.mockReturnValue(state as unknown as ReturnType<typeof summaryApi.usePurchaseInvoiceSummary>)
 }
 
 /** Calendar day in Europe/Vienna shifted by `offsetDays`. */
@@ -90,6 +105,8 @@ function renderPage(initial = '/finance/payables') {
     </QueryClientProvider>,
   )
 }
+
+beforeEach(() => mockSummary())
 
 afterEach(() => {
   cleanup()
@@ -258,5 +275,67 @@ describe('PayablesPage (AUT-2587)', () => {
     change()
     await waitFor(() => expect(listState.mock.lastCall![0].page).toBe(1))
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('page='))
+  })
+})
+
+describe('PayablesPage sums (AUT-2767)', () => {
+  const tile = (key: string) => screen.getByTestId(`purchase-bill-summary-${key}`)
+
+  it('WHEN the page opens THEN the four server sums are shown and no match sum', () => {
+    mockList([bill()])
+    renderPage()
+    expect(tile('open')).toHaveTextContent(/1\.080,00/)
+    expect(tile('overdue')).toHaveTextContent(/763,20/)
+    expect(tile('due_soon')).toHaveTextContent(/200,00/)
+    expect(tile('skonto')).toHaveTextContent(/116,80/)
+    expect(tile('open')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByTestId('payables-matches')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a tile is clicked THEN its due filter is set with the match sum, and Offen clears it', async () => {
+    mockList([bill()])
+    renderPage()
+    fireEvent.click(tile('skonto'))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_due=skonto'))
+    await waitFor(() => expect(screen.getByTestId('payables-matches')).toHaveTextContent(/116,80.*1 Rechnung/))
+    fireEvent.click(tile('open'))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filter_due'))
+  })
+
+  it('WHEN "pay this week" is filtered THEN its own server sum is shown and no tile is pressed', () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('payables-matches')).toHaveTextContent(/963,20.*2 Rechnungen/)
+    for (const key of ['open', 'overdue', 'due_soon', 'skonto']) expect(tile(key)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('WHEN the active tile is clicked again THEN the filter is cleared', async () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=overdue')
+    fireEvent.click(tile('overdue'))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filter_due'))
+  })
+
+  it('WHEN a vendor is filtered THEN the sums are asked for that vendor and the match sum is the open one', () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_vendorId=vendor-1')
+    expect(summary).toHaveBeenLastCalledWith({ vendorId: 'vendor-1', search: undefined })
+    expect(screen.getByTestId('payables-matches')).toHaveTextContent(/1\.080,00.*3 Rechnungen/)
+  })
+
+  it('WHEN the sums of the previous vendor are still shown THEN no match sum is claimed', () => {
+    mockSummary({ data: SUMMARY, isError: false, isPlaceholderData: true })
+    mockList([bill()])
+    renderPage('/finance/payables?filter_vendorId=vendor-1')
+    expect(screen.queryByTestId('payables-matches')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the sums fail THEN a short message replaces the tiles and the list stays', () => {
+    mockSummary({ data: undefined, isError: true })
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=overdue')
+    expect(screen.getByText(deFinance.purchaseBills.list.summary.loadFailed)).toBeInTheDocument()
+    expect(screen.queryByTestId('payables-matches')).not.toBeInTheDocument()
+    expect(screen.getByText('ER-100')).toBeInTheDocument()
   })
 })
