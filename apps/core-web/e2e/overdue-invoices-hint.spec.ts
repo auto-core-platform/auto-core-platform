@@ -45,6 +45,8 @@ async function setup(page: Page, options: { role?: Role; overdue?: boolean; lang
   await mockNoLegacyDocuments(page)
   await empty('/api/me/sites')
   await empty('/api/saved-views')
+  // AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+  await empty('/api/inventory/stock-at-site')
   await empty(new RegExp(`/api/customers/${CUSTOMER_ID}/.+`))
   await empty(/\/api\/tyre-sets\/by-customer\/.*/)
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>

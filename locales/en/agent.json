@@ -11,7 +11,8 @@
     "expiresToday_other": "{{count}} expire today"
   },
   "header": {
-    "title": "Agent Supervision"
+    "title": "Agent Supervision",
+    "rulesLink": "What may the assistant do?"
   },
   "tabs": {
     "approvals": "Approvals",
@@ -188,7 +189,9 @@
       "noResults": "No matches",
       "noResultsDesc": "Adjust search or filters.",
       "rejectionReason": "Rejection reason",
-      "statusFailed": "Failed"
+      "statusFailed": "Failed",
+      "count": "{{loaded}} of {{total}}",
+      "countLoaded": "{{loaded}} loaded"
     },
     "finding": {
       "photoAlt": "Finding photo {{index}}",

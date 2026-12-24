@@ -63,7 +63,8 @@
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
     "scanner": "Scanner-Integration mit autoscan einrichten.",
     "webhooks": "Webhook-Endpunkte für Ereignisse verwalten.",
-    "autosign": "Digitale Unterschrift mit autosign einrichten."
+    "autosign": "Digitale Unterschrift mit autosign einrichten.",
+    "assistant": "Erlaubte Aktionen des Assistenten festlegen."
   },
   "keywords": {
     "finance": "Rechnungsnummer, Rechnungsnummern, Nummernkreis, Sperrdatum, Buchhaltung, Export, DATEV, Zahlungsziel, Skonto, Mahnung",
@@ -89,7 +90,8 @@
     "tyreStorage": "Reifen, Reifeneinlagerung, Einlagerung, Räder, Radsatz, Reifenhotel, QR",
     "scanner": "autoscan, Barcode, Scan, Strichcode, Duplikate",
     "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle",
-    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag"
+    "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag",
+    "assistant": "Assistent, Agent, KI, Regeln, Freigabe"
   },
   "tabs": {
     "finance": "Finanzen",
@@ -115,7 +117,8 @@
     "tyreStorage": "Reifenlager",
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
-    "autosign": "autosign"
+    "autosign": "autosign",
+    "assistant": "Was darf der Assistent?"
   },
   "employees": {
     "movedHint": "Mitarbeiter werden unter Personal gepflegt.",
@@ -2139,6 +2142,14 @@
         "stockLabel": "Bestandskonto",
         "counterLabel": "Gegenkonto Bestandsveränderung"
       },
+      "fieldErrors": {
+        "digits": "Nur Ziffern, höchstens {{max}}.",
+        "range": "Ganze Zahl von {{min}} bis {{max}}.",
+        "rejected": "Nicht gespeichert: Wert prüfen.",
+        "chart": "Erlaubt: {{options}}.",
+        "buKey": "BU-Schlüssel fehlt.",
+        "otherField": "weitere Einstellung"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
         "label": "Aufwandskonto Eingangsrechnungen",
@@ -2237,6 +2248,13 @@
         "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
         "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
         "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      },
+      "rounding": {
+        "title": "Rundung",
+        "infoAria": "Hinweis zum Rundungskonto",
+        "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
+        "accountLabel": "Rundungskonto",
+        "steuercodeLabel": "Steuercode ohne USt"
       }
     },
     "shopSupplies": {
@@ -2345,7 +2363,8 @@
       "finance": "Finanzeinstellungen öffnen",
       "legalEntities": "Einstellungen für Rechtsträger öffnen",
       "sites": "Standorteinstellungen öffnen",
-      "default": "Einstellungen öffnen"
+      "default": "Einstellungen öffnen",
+      "roundingAccount": "Rundungskonto eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {
@@ -2353,6 +2372,8 @@
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
       "assumedTaxRate": "Für {{count}} IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: {{numbers}}. Steuerschlüssel mit der Kanzlei abstimmen. Ist für eine Rechnung 7 % richtig: Rechnung stornieren, als Entwurf kopieren, dort 7 % wählen und neu buchen.",
+      "reasonCount_one": "{{reason}}: {{count}} Beleg",
+      "reasonCount_other": "{{reason}}: {{count}} Belege",
       "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
@@ -2383,15 +2404,14 @@
       "title": "Exportlauf-Verlauf",
       "info": "Ein Download bestätigt keinen DATEV-Import.",
       "infoAria": "Hinweis zu Export-Downloads anzeigen",
-      "searchPlaceholder": "ID, Rechtsträger, Prüfsumme",
+      "searchPlaceholder": "Dateiname suchen",
       "empty": "Noch keine autorisierten Exportläufe.",
       "columns": {
-        "legalEntity": "Rechtsträger",
+        "filename": "Dateiname",
         "period": "Zeitraum",
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "checksum": "Prüfsumme",
         "leftOut": "Ausgelassen"
       }
     },
@@ -2403,7 +2423,11 @@
       "generatedBy": "Erstellt von:",
       "sha256": "SHA-256:",
       "created": "Erstellt:",
-      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus."
+      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus.",
+      "filename": "Dateiname:",
+      "profile": "Profil:",
+      "total": "Summe (brutto):",
+      "documents": "Belege"
     },
     "toast": {
       "downloaded": "Export heruntergeladen",
@@ -2430,6 +2454,7 @@
     "generateReason": {
       "period": "Zeitraum korrigieren.",
       "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
       "blocked": "Vorschau enthält Blocker."
     },
@@ -2490,6 +2515,7 @@
       "templateRequired": "Pflichtfelder: {{fields}}",
       "templateAllowedValues": "Erlaubte Werte:",
       "allowedValues": {
+        "LEGACY_OPEN_ITEM": "Beträge: 1.234,56, 1234,56 oder 1234.56 (nicht 1.234). Belegart: Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr. Währung: EUR. Sperre: Ja/Nein, leer = Nein.",
         "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT.",
         "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
         "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",
@@ -3567,5 +3593,21 @@
     "emailRequired": "E-Mail eingeben.",
     "emailInvalid": "Gültige E-Mail eingeben.",
     "missing": "Fehlt: {{fields}}"
+  },
+  "assistant": {
+    "intro": "„Nur Vorschlag“: Ein Mensch gibt frei.",
+    "introHintLabel": "Info zu den Regeln",
+    "introHint": "„Aus“: Der Assistent lehnt die Aktion ab. „Nur Vorschlag“: Er legt einen Vorschlag an, der in der Agentenüberwachung freigegeben wird.",
+    "off": "Aus",
+    "propose": "Nur Vorschlag",
+    "auto": "Derzeit ohne Freigabe",
+    "manualTitle": "Nur manuell",
+    "manualLine": "Immer von einem Menschen. Nicht abschaltbar.",
+    "manualHintLabel": "Info zu Nur manuell",
+    "manualHint": "Zahlungen, Belege, Löschen, Rollen und Einwilligungen sind gesetzlich vorgeschrieben oder sicherheitsrelevant. Der Assistent führt sie nie aus.",
+    "empty": "Keine einstellbaren Aktionen.",
+    "saved": "Regel gespeichert",
+    "saveFailed": "Regel konnte nicht gespeichert werden",
+    "loadFailed": "Regeln konnten nicht geladen werden"
   }
 }

@@ -11,7 +11,8 @@
     "expiresToday_other": "{{count}} laufen heute ab"
   },
   "header": {
-    "title": "Agentenüberwachung"
+    "title": "Agentenüberwachung",
+    "rulesLink": "Was darf der Assistent?"
   },
   "tabs": {
     "approvals": "Genehmigungen",
@@ -188,7 +189,9 @@
       "noResults": "Keine Treffer",
       "noResultsDesc": "Suche oder Filter anpassen.",
       "rejectionReason": "Ablehnungsgrund",
-      "statusFailed": "Fehlgeschlagen"
+      "statusFailed": "Fehlgeschlagen",
+      "count": "{{loaded}} von {{total}}",
+      "countLoaded": "{{loaded}} geladen"
     },
     "finding": {
       "photoAlt": "Befund-Foto {{index}}",

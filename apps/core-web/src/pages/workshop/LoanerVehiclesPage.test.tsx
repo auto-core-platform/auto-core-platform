@@ -813,7 +813,7 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
-    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12100' } })
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '2100' } })
     fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
 
@@ -821,7 +821,7 @@ describe('LoanerVehiclesPage', () => {
       expect(returnMutate).toHaveBeenCalledWith({
         id: 'booking-handed',
         data: expect.objectContaining({
-          odometerIn: 12100,
+          odometerIn: 2100,
           fuelIn: 63,
         }),
       })
@@ -837,13 +837,15 @@ describe('LoanerVehiclesPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '125.000' } })
+    // Implausible for 3 days, so the dialog asks first (AUT-3978); it reads the dot as thousands too.
+    fireEvent.click(screen.getByRole('checkbox', { name: /124\.000 km in 3 Tagen/ }))
     fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
 
     await waitFor(() => {
       expect(returnMutate).toHaveBeenCalledWith({
         id: 'booking-handed',
-        data: expect.objectContaining({ odometerIn: 125000 }),
+        data: expect.objectContaining({ odometerIn: 125000, confirmOdometerJump: true }),
       })
     })
   })
@@ -1063,7 +1065,7 @@ describe('LoanerVehiclesPage', () => {
     } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
-    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12100' } })
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '2100' } })
     fireEvent.click(screen.getByRole('radio', { name: '¼' }))
   }
 
