@@ -19,7 +19,6 @@ vi.mock('@/lib/csv', async (importOriginal) => ({
   downloadCsv: api.downloadCsv,
 }))
 vi.mock('@/api/hr-attendance-rules', () => ({ useAttendanceHints: () => ({ data: api.hints(), error: null }) }))
-vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 
 const total = (day: string, workMinutes: number, incomplete = false, doctorMinutes = 0, shifts: object[] = []) => ({
   employeeId: 'anna', day, workMinutes, pauseMinutes: 30, doctorMinutes, nightMinutes: 0, incomplete, breakMissing: false, shifts,
@@ -30,10 +29,12 @@ function LocationProbe() {
   return <output data-testid='search'>{useLocation().search}</output>
 }
 
+const staff = new Map([['anna', 'Anna Leiter'], ['bernd', 'Bernd Mechaniker']])
+
 function renderSection(onOpenDay = vi.fn(), url = '/hr/clock?view=month&month=2026-08') {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <MonthAttendanceSection today='2026-09-15' timezone='Europe/Vienna' employeeNames={new Map([['anna', 'Anna Leiter'], ['bernd', 'Bernd Mechaniker']])} onOpenDay={onOpenDay} />
+      <MonthAttendanceSection today='2026-09-15' timezone='Europe/Vienna' employeeNames={staff} knownNames={staff} onOpenDay={onOpenDay} />
       <LocationProbe />
     </MemoryRouter>,
   )
@@ -78,6 +79,17 @@ describe('MonthAttendanceSection days (AUT-3017)', () => {
 
     fireEvent.click(toggle)
     expect(screen.queryByTestId('month-day')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3018: WHEN there is no day view to open THEN the expanded days show but are not clickable', () => {
+    render(
+      <MemoryRouter initialEntries={['/hr/clock?view=month&month=2026-08']}>
+        <MonthAttendanceSection today='2026-09-15' timezone='Europe/Vienna' employeeNames={staff} knownNames={staff} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Leiter' }))
+    expect(dayTexts()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /^05\.08\.2026/ })).not.toBeInTheDocument()
   })
 
   it('WHEN a day is clicked THEN exactly that employee and day open', () => {
@@ -209,7 +221,7 @@ describe('MonthAttendanceSection payroll data (AUT-3015)', () => {
     const url = '/hr/clock?view=month&month=2026-08&action=hrAttendance.exportMonthDaysCsv'
     const section = () => (
       <MemoryRouter initialEntries={[url]}>
-        <MonthAttendanceSection today='2026-09-15' timezone='Europe/Vienna' employeeNames={new Map([['anna', 'Anna Leiter']])} onOpenDay={vi.fn()} />
+        <MonthAttendanceSection today='2026-09-15' timezone='Europe/Vienna' employeeNames={staff} knownNames={staff} onOpenDay={vi.fn()} />
       </MemoryRouter>
     )
     const { rerender } = render(section())

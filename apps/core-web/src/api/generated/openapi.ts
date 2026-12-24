@@ -8373,7 +8373,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get team attendance event log for date range (OWNER/ADMIN only, max 31 days) */
+        /** Get team attendance event log for date range (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_getAttendance"];
         put?: never;
         /** Punch attendance or create correction for employee (OWNER/ADMIN only) */
@@ -8391,8 +8391,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days) */
+        /** Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_attendanceDayTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/report-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the tenant time zone and employee names of the month report (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["HrController_attendanceReportContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8408,7 +8425,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days) */
+        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_attendanceCalendarDays"];
         put?: never;
         post?: never;
@@ -8856,7 +8873,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN) */
+        /** Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN; ACCOUNTING gets break hints only) */
         get: operations["HrAttendanceRulesController_getHints"];
         put?: never;
         post?: never;
@@ -24217,6 +24234,20 @@ export interface components {
             breakMissing: boolean;
             /** @description Past day whose last interval is never closed and not running any more (a shift closed later is complete) */
             incomplete: boolean;
+        };
+        AttendanceReportEmployeeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isActive: boolean;
+        };
+        AttendanceReportContextDto: {
+            /**
+             * @description Tenant time zone of the report days
+             * @example Europe/Vienna
+             */
+            timezone: string;
+            employees: components["schemas"]["AttendanceReportEmployeeDto"][];
         };
         /** @enum {string} */
         LeaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
@@ -44907,6 +44938,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceDayTotalsDto"][];
+                };
+            };
+        };
+    };
+    HrController_attendanceReportContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceReportContextDto"];
                 };
             };
         };

@@ -378,6 +378,7 @@
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
       "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days, click a day to open it for correction. “Daily CSV” has every calendar day and shift per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges. Running days count towards the total only after clocking out.",
+      "infoReadOnly": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days. “Daily CSV” has every calendar day and shift per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges. Running days count towards the total only after clocking out.",
       "export": "Daily CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",

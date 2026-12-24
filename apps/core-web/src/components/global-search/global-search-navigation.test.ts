@@ -483,12 +483,17 @@ describe('palette time clock links (AUT-3020)', () => {
     for (const term of ['Lohn', 'Monatsauswertung', 'payroll']) expect(found(term)[0], term).toBe(MONTH)
   })
 
+  it('WHEN ACCOUNTING searches payroll terms THEN the month evaluation is the first hit (AUT-3018)', () => {
+    expect(found('Lohn', 'ACCOUNTING')[0]).toBe(MONTH)
+  })
+
   it.each(['de', 'en'] as const)('WHEN a working time limit term is searched in %s THEN the limits are offered to team readers only', async (language) => {
     await changeUiLanguage(language)
 
     const term = language === 'de' ? 'Ruhezeit' : 'rest period'
     expect(found(term)).toContain('/hr/clock?view=rules')
     expect(found(term, 'SALES')).not.toContain('/hr/clock?view=rules')
+    expect(found(term, 'ACCOUNTING')).not.toContain('/hr/clock?view=rules')
   })
 
   it('WHEN a member may not read team attendance THEN no month evaluation is offered', () => {

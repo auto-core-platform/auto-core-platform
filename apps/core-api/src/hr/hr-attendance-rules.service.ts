@@ -142,7 +142,7 @@ export class HrAttendanceRulesService {
   async getHints(
     query: QueryHrAttendanceDto,
   ): Promise<AttendanceEmployeeHintsDto[]> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
     if (query.employeeId) {
       const found = await this.prisma.employee.findFirst({
@@ -151,7 +151,19 @@ export class HrAttendanceRulesService {
       });
       if (!found) throw employeeNotFound(query.employeeId);
     }
-    return this.computeHints(tenantId, query.from, query.to, query.employeeId);
+    const rows = await this.computeHints(
+      tenantId,
+      query.from,
+      query.to,
+      query.employeeId,
+    );
+    if (this.identity.isOwnerAdmin()) return rows;
+    // The payroll files only need the break limit; the other limits can tell that someone is a youth (AUT-3018).
+    return rows.map((row) => ({
+      ...row,
+      hints: row.hints.filter((hint) => hint.kind === 'BREAK'),
+      weeks: [],
+    }));
   }
 
   async getMyHints(

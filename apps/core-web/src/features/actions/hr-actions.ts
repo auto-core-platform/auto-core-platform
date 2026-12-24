@@ -235,7 +235,7 @@ export function createHrMonthExportActions(t: TFunction<'hr'>) {
     kind: 'run',
     label,
     icon: Download,
-    isAllowed: (access) => can(access, 'hr.attendance.read'),
+    isAllowed: (access) => can(access, 'hr.attendance.report.read'),
     isEnabled: (record) => record.hasRecords,
     whenUnavailable: 'disable',
     run: (_record, context) => run(context),

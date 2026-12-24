@@ -97,6 +97,8 @@ Icons: `lucide-react` only (`LogIn`, `Pause`, `Stethoscope`, `LogOut`).
 
 Empty state if `/api/hr/me` is 403: Card "No employee record linked" + link to HR Employees / Settings Team.
 
+ACCOUNTING (`hr.attendance.report.read` without `hr.attendance.read`): a Tag/Monat switch. Tag is the own clock (AUT-3019); Monat is `AttendanceReportView`, the month report and CSV only, where a name expands to its days; the days and the short-break days open nothing. Names and time zone come from `GET /api/hr/attendance/report-context`.
+
 ## HrLeavePage
 
 - **Top-right:** remaining chip `Remaining: {n} min` with an optional approximate day value + `+ Leave`.
