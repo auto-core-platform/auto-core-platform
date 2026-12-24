@@ -2391,15 +2391,14 @@
       "title": "Exportlauf-Verlauf",
       "info": "Ein Download bestätigt keinen DATEV-Import.",
       "infoAria": "Hinweis zu Export-Downloads anzeigen",
-      "searchPlaceholder": "ID, Rechtsträger, Prüfsumme",
+      "searchPlaceholder": "Dateiname suchen",
       "empty": "Noch keine autorisierten Exportläufe.",
       "columns": {
-        "legalEntity": "Rechtsträger",
+        "filename": "Dateiname",
         "period": "Zeitraum",
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "checksum": "Prüfsumme",
         "leftOut": "Ausgelassen"
       }
     },
@@ -2411,7 +2410,11 @@
       "generatedBy": "Erstellt von:",
       "sha256": "SHA-256:",
       "created": "Erstellt:",
-      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus."
+      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus.",
+      "filename": "Dateiname:",
+      "profile": "Profil:",
+      "total": "Summe (brutto):",
+      "documents": "Belege"
     },
     "toast": {
       "downloaded": "Export heruntergeladen",

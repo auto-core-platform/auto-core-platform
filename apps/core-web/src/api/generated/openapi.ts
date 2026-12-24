@@ -13796,7 +13796,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "INTERVAL_FROM_INSPECTION";
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "CAPPED_AT_TENTH_YEAR" | "INTERVAL_FROM_INSPECTION";
         PickerlNextSuggestionDto: {
             /**
              * @description Inspection date (UTC)
@@ -15632,6 +15632,19 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
+            /** @description Display name of the creator in this tenant, never the e-mail. */
+            createdByName: string | null;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string | null;
+        };
+        AccountingExportRunDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            date: string;
+            /** @description Signed gross amount; null for stock adjustments. */
+            grossTotal: string | null;
         };
         AccountingExportDetailDto: {
             id: string;
@@ -15648,8 +15661,15 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
+            /** @description Display name of the creator in this tenant, never the e-mail. */
+            createdByName: string | null;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
+            documents: components["schemas"]["AccountingExportRunDocumentDto"][];
+            /** @description Signed gross sum of the documents in the file. */
+            grossTotal: string | null;
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };

@@ -16,7 +16,9 @@ import { useSearchParams } from 'react-router-dom'
 import { AssumedTaxRateNotice } from './accounting-export-assumed-tax-rate-notice'
 import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
-import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
+import { LeftOutNotice, generatedToastDescription } from './accounting-export-left-out'
+import { ExportRunDetail } from './accounting-export-run-detail'
+import { exportTargetLabel, RZL_PROFILE_CODE } from './accounting-export-target-label'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
@@ -32,7 +34,6 @@ import {
 } from '@/api/useAccountingExports'
 import type { components } from '@/api/generated/openapi'
 import { useAccountingProfile, useLegalEntities } from '@/api/site-admin'
-import { useTenantMembers } from '@/api/tenant-members'
 import { SettingsSectionHeading, SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
 import {
   SettingsIconActionButton,
@@ -134,8 +135,6 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
-const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
-
 /** Draft-format mark next to the export action; the preview names the profile for roles that cannot read it. */
 function ExportRzlDraftMark({
   preview,
@@ -156,49 +155,15 @@ function exportSystemLabel(
   return exportTargetLabel(profile?.profile_code, t)
 }
 
-function exportTargetLabel(
-  profileCode: string | null | undefined,
-  t: TFunction<'settings'>,
-): string {
-  switch (profileCode) {
-    case RZL_PROFILE_CODE:
-      return t('accountingExport.overlap.systems.rzl')
-    case 'ACP-BMD-AT-EUR-1':
-      return t('accountingExport.overlap.systems.bmd')
-    case 'ACP-DATEV-DE-EUR-1':
-      return t('accountingExport.overlap.systems.datev')
-    default:
-      return t('accountingExport.overlap.systems.unknown')
-  }
-}
-
-function formatTenantMemberDisplayName(member: {
-  firstName?: string | null
-  lastName?: string | null
-  email: string
-}): string {
-  const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
-  return fullName.length > 0 ? fullName : member.email
-}
-
 type AccountingExportSettingsTabProps = {
   canManageExports: boolean
-  /** True for roles without legal_entity.accounting_profile.read: no profile form, no profile/member calls. */
+  /** True for roles without legal_entity.accounting_profile.read: no profile form, no profile call. */
   hideProfile?: boolean
 }
 
-/** Profile and member list need admin rights; export-only roles (ACCOUNTING) skip both calls. */
+/** The profile needs admin rights; export-only roles (ACCOUNTING) skip the call. */
 function profileEntityId(legalEntityId: string, hideProfile: boolean | undefined) {
   return hideProfile ? null : legalEntityId
-}
-
-function useExportAdminData(legalEntityId: string, hideProfile: boolean | undefined) {
-  const { data: tenantMembersResponse } = useTenantMembers(
-    { includeInactive: true, limit: 100 },
-    { enabled: !hideProfile },
-  )
-  const { data: accountingProfile } = useAccountingProfile(profileEntityId(legalEntityId, hideProfile))
-  return { tenantMembersResponse, accountingProfile }
 }
 
 function ExportProfileSection({
@@ -310,7 +275,7 @@ export function AccountingExportSettingsPanel({
   const initialScope = readAccountingExportScope(searchParams)
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
   const [legalEntityId, setLegalEntityId] = React.useState(initialScope.legalEntityId)
-  const { tenantMembersResponse, accountingProfile } = useExportAdminData(legalEntityId, hideProfile)
+  const { data: accountingProfile } = useAccountingProfile(profileEntityId(legalEntityId, hideProfile))
   const exportSystem = exportSystemLabel(accountingProfile, t)
   const [dateFrom, setDateFrom] = React.useState(initialScope.dateFrom)
   const [dateTo, setDateTo] = React.useState(initialScope.dateTo)
@@ -335,22 +300,6 @@ export function AccountingExportSettingsPanel({
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({
     defaultPageSize: 10,
   })
-
-  const actorNameByUserId = React.useMemo(() => {
-    const map = new Map<string, string>()
-    for (const member of tenantMembersResponse?.data ?? []) {
-      map.set(member.userId, formatTenantMemberDisplayName(member))
-    }
-    return map
-  }, [tenantMembersResponse?.data])
-
-  const resolveGeneratedByLabel = React.useCallback(
-    (userId: string | null | undefined) => {
-      if (!userId) return '—'
-      return actorNameByUserId.get(userId) ?? userId
-    },
-    [actorNameByUserId],
-  )
 
   const handleDownload = React.useCallback(
     async (
@@ -406,11 +355,6 @@ export function AccountingExportSettingsPanel({
   const selectedEntity = React.useMemo(
     () => legalEntities.find((entity) => entity.id === legalEntityId) ?? null,
     [legalEntities, legalEntityId],
-  )
-
-  const entityNameById = React.useMemo(
-    () => new Map(legalEntities.map((entity) => [entity.id, entity.name])),
-    [legalEntities],
   )
 
   const periodIssue = exportPeriodIssue(dateFrom, dateTo)
@@ -519,16 +463,16 @@ export function AccountingExportSettingsPanel({
   const columns = React.useMemo<ColumnDef<AccountingExportSummaryDto>[]>(
     () => [
       {
-        accessorKey: 'legalEntityId',
+        accessorKey: 'filename',
         enableSorting: false,
-        header: t('accountingExport.history.columns.legalEntity'),
-        cell: ({ row }) =>
-          entityNameById.get(row.original.legalEntityId) ??
-          truncateHash(row.original.legalEntityId, 6),
+        header: t('accountingExport.history.columns.filename'),
+        meta: { mobile: 'title' },
+        cell: ({ row }) => <span className="break-all">{row.original.filename}</span>,
       },
       {
         id: 'period',
         enableSorting: false,
+        meta: { mobile: 'subtitle' },
         header: t('accountingExport.history.columns.period'),
         cell: ({ row }) =>
           `${formatIsoDateOnly(row.original.dateFrom)} → ${formatIsoDateOnly(row.original.dateTo)}`,
@@ -537,34 +481,28 @@ export function AccountingExportSettingsPanel({
         accessorKey: 'documentCount',
         enableSorting: false,
         header: t('accountingExport.history.columns.documents'),
+        meta: { mobile: 'additional' },
       },
       {
         accessorKey: 'leftOutCount',
         enableSorting: false,
         header: t('accountingExport.history.columns.leftOut'),
+        meta: { mobile: 'additional' },
         cell: ({ row }) => formatNumber(row.original.leftOutCount),
       },
       {
         accessorKey: 'createdAt',
         enableSorting: false,
         header: t('accountingExport.history.columns.created'),
+        meta: { mobile: 'additional' },
         cell: ({ row }) => formatDateTime(row.original.createdAt),
       },
       {
-        accessorKey: 'createdByUserId',
+        accessorKey: 'createdByName',
         enableSorting: false,
         header: t('accountingExport.history.columns.generatedBy'),
-        cell: ({ row }) => resolveGeneratedByLabel(row.original.createdByUserId),
-      },
-      {
-        accessorKey: 'sha256',
-        enableSorting: false,
-        header: t('accountingExport.history.columns.checksum'),
-        cell: ({ row }) => (
-          <span className="font-mono text-xs" title={row.original.sha256}>
-            {truncateHash(row.original.sha256)}
-          </span>
-        ),
+        meta: { mobile: 'additional' },
+        cell: ({ row }) => row.original.createdByName ?? '—',
       },
       {
         id: 'actions',
@@ -585,7 +523,7 @@ export function AccountingExportSettingsPanel({
         ),
       },
     ],
-    [entityNameById, handleDownload, resolveGeneratedByLabel, t],
+    [handleDownload, t],
   )
 
   if (!canManageExports) {
@@ -916,56 +854,11 @@ export function AccountingExportSettingsPanel({
           {detailQuery.isLoading ? (
             <SettingsTabLoadingState className="py-12" />
           ) : detailQuery.data ? (
-            <div className="mt-6 space-y-4 text-sm">
-              <div className="grid gap-2">
-                <p>
-                  <span className="text-muted-foreground">{t('accountingExport.detail.runId')}</span>{' '}
-                  <span className="font-mono text-xs">{detailQuery.data.id}</span>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">{t('accountingExport.detail.period')}</span>{' '}
-                  {formatIsoDateOnly(detailQuery.data.dateFrom)} →{' '}
-                  {formatIsoDateOnly(detailQuery.data.dateTo)}
-                </p>
-                <p>
-                  <span className="text-muted-foreground">{t('accountingExport.detail.documentsRows')}</span>{' '}
-                  {formatNumber(detailQuery.data.documentCount)} / {formatNumber(detailQuery.data.rowCount)}
-                </p>
-                <p>
-                  <span className="text-muted-foreground">{t('accountingExport.detail.generatedBy')}</span>{' '}
-                  {resolveGeneratedByLabel(detailQuery.data.createdByUserId)}
-                </p>
-                <p>
-                  <span className="text-muted-foreground">{t('accountingExport.detail.sha256')}</span>{' '}
-                  <span className="break-all font-mono text-xs">{detailQuery.data.sha256}</span>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">{t('accountingExport.detail.created')}</span>{' '}
-                  {formatDateTime(detailQuery.data.createdAt)}
-                </p>
-              </div>
-              <LeftOutRunDetail
-                count={detailQuery.data.leftOutCount}
-                gross={detailQuery.data.leftOutGross}
-                documents={detailQuery.data.leftOutDocuments}
-                filename={`left-out-documents_${detailQuery.data.dateFrom}_${detailQuery.data.dateTo}.csv`}
-              />
-              <Button
-                type="button"
-                className="w-full"
-                disabled={isDownloading}
-                onClick={() =>
-                  void handleDownload(
-                    detailQuery.data!.id,
-                    detailQuery.data!.sha256,
-                    detailQuery.data!.filename,
-                  )
-                }
-              >
-                <Download className="mr-2 h-4 w-4" />
-                {t('accountingExport.actions.downloadCsv')}
-              </Button>
-            </div>
+            <ExportRunDetail
+              run={detailQuery.data}
+              isDownloading={isDownloading}
+              onDownload={(run) => void handleDownload(run.id, run.sha256, run.filename)}
+            />
           ) : (
             <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
               <Eye className="h-4 w-4" />

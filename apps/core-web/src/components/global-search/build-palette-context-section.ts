@@ -35,6 +35,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
+import { createCustomerGdprActions } from '@/features/actions/customer-gdpr-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import {
@@ -486,6 +487,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
       privacy,
+      ...createCustomerGdprActions(input.translations.customers),
       grant,
       revoke,
       customerActions.setAdvertisingBlock,
