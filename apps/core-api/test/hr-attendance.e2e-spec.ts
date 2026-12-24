@@ -277,28 +277,31 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       // keep every event inside that Vienna day in summer and winter.
       const summaryDay = utcDateOnly(-30);
       const at = (hhmm: string) => new Date(`${summaryDay}T${hhmm}:00Z`);
-      const summaryEmployeeId = await runWithTenantContext(tenantId, async () => {
-        const employee = await seedTestEmployee(basePrisma, {
-          tenantId,
-          name: 'Summary Employee',
-          role: 'MECHANIC',
-        });
-        await basePrisma.attendanceEvent.createMany({
-          data: [
-            ['CLOCK_IN', '06:20'],
-            ['PAUSE', '11:00'],
-            ['CLOCK_IN', '11:30'],
-            ['CLOCK_OUT', '16:00'],
-          ].map(([type, time]) => ({
-            tenant_id: tenantId,
-            employee_id: employee.id,
-            type: type as 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
-            source: 'MANAGER' as const,
-            occurred_at: at(time),
-          })),
-        });
-        return employee.id;
-      });
+      const summaryEmployeeId = await runWithTenantContext(
+        tenantId,
+        async () => {
+          const employee = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name: 'Summary Employee',
+            role: 'MECHANIC',
+          });
+          await basePrisma.attendanceEvent.createMany({
+            data: [
+              ['CLOCK_IN', '06:20'],
+              ['PAUSE', '11:00'],
+              ['CLOCK_IN', '11:30'],
+              ['CLOCK_OUT', '16:00'],
+            ].map(([type, time]) => ({
+              tenant_id: tenantId,
+              employee_id: employee.id,
+              type: type as 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
+              source: 'MANAGER' as const,
+              occurred_at: at(time),
+            })),
+          });
+          return employee.id;
+        },
+      );
 
       const res = await request(app.getHttpServer())
         .get(
@@ -543,7 +546,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       );
 
       // The missing Gehen of an earlier day, next to the stored 27 h shift.
-      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(201);
+      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(
+        201,
+      );
     });
 
     it.each([
@@ -586,7 +591,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     const listDay = (offset: number) => {
       const date = day(offset, '00:00').slice(0, 10);
       return request(app.getHttpServer())
-        .get(`/api/hr/attendance?from=${date}&to=${date}&employeeId=${employeeId}`)
+        .get(
+          `/api/hr/attendance?from=${date}&to=${date}&employeeId=${employeeId}`,
+        )
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(200);
     };
@@ -717,7 +724,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         );
       });
 
-      it('WHEN today\'s Gehen is corrected to Pause THEN it is allowed', async () => {
+      it("WHEN today's Gehen is corrected to Pause THEN it is allowed", async () => {
         const { punch } = await seed('Today Gehen Pause');
         // Both entries must lie on today's Vienna day, also in the first minutes after midnight.
         const now = Date.now();
@@ -823,7 +830,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       }).expect(201);
 
       const listed = await listDay(-2);
-      const flagged = listed.body.find((e: { id: string }) => e.id === autoCloseId);
+      const flagged = listed.body.find(
+        (e: { id: string }) => e.id === autoCloseId,
+      );
       expect(flagged.needsReview).toBe(true);
 
       const res = await post(
@@ -836,11 +845,15 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(res.body.state).toBe('CLOCKED_IN');
 
       const after = await listDay(-2);
-      const original = after.body.find((e: { id: string }) => e.id === autoCloseId);
+      const original = after.body.find(
+        (e: { id: string }) => e.id === autoCloseId,
+      );
       expect(original.voided).toBe(true);
       expect(original.voidReason).toBe('Gegangen um 16:30');
       expect(original.needsReview).toBe(false);
-      expect(after.body.some((e: { source: string }) => e.source === 'CORRECTION')).toBe(true);
+      expect(
+        after.body.some((e: { source: string }) => e.source === 'CORRECTION'),
+      ).toBe(true);
     });
 
     it('AUT-3012 confirms a flagged shift: off the list, punches unchanged, audited, team roles and own tenant only', async () => {
@@ -950,13 +963,17 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       );
       expect(original.voided).toBe(false);
       expect(
-        after.dayOfFuture.some((e: { source: string }) => e.source === 'CORRECTION'),
+        after.dayOfFuture.some(
+          (e: { source: string }) => e.source === 'CORRECTION',
+        ),
       ).toBe(false);
     });
 
     it('cancels an entry with a reason and answers a second cancel idempotently with 200 (AUT-2690)', async () => {
       const list = await listDay(-1);
-      const todayIn = list.body.find((e: { type: string }) => e.type === 'CLOCK_IN');
+      const todayIn = list.body.find(
+        (e: { type: string }) => e.type === 'CLOCK_IN',
+      );
       const res = await post(
         ownerAuthToken,
         `/api/hr/attendance/${todayIn.id}/cancel`,
@@ -1063,7 +1080,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         ).toISOString(),
       }));
       for (const next of following) {
-        await post(ownerAuthToken, '/api/hr/attendance/shift', next).expect(201);
+        await post(ownerAuthToken, '/api/hr/attendance/shift', next).expect(
+          201,
+        );
       }
 
       const from = shift.clockInAt.slice(0, 10);
@@ -1112,10 +1131,82 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       },
     );
 
+    it('AUT-3008 shows who changed a punch, when, the old value and the reason, to the manager and to the employee', async () => {
+      // An own earlier day of the employee: the employee view must show it although it is not today.
+      await post(ownerAuthToken, '/api/hr/attendance/shift', {
+        employeeId: techEmployeeId,
+        clockInAt: day(-6, '07:00'),
+        clockOutAt: day(-6, '16:00'),
+        note: 'Nachtrag',
+      }).expect(201);
+      const original = await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.findFirstOrThrow({
+          where: {
+            tenant_id: tenantId,
+            employee_id: techEmployeeId,
+            type: 'CLOCK_OUT',
+            occurred_at: new Date(day(-6, '16:00')),
+          },
+        }),
+      );
+      const before = original.occurred_at.toISOString();
+      const earlier = day(-6, '15:00');
+      const corrected = await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${original.id}/correct`,
+        { occurredAt: earlier, reason: 'Zu spät gestempelt' },
+      ).expect(200);
+      const replacementId = corrected.body.event.id as string;
+
+      const own = await request(app.getHttpServer())
+        .get('/api/hr/me/clock')
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+      const mine = own.body.ownChanges.find(
+        (e: { id: string }) => e.id === replacementId,
+      );
+      expect(mine.change).toMatchObject({
+        kind: 'CHANGED',
+        previousAt: before,
+        reason: 'Zu spät gestempelt',
+      });
+      expect(mine.change.at).toEqual(expect.any(String));
+
+      // The owner has no employee record or name here, so the name is added first.
+      await basePrisma.user.update({
+        where: { firebaseUid: ownerUserId },
+        data: { firstName: 'Olga', lastName: 'Owner' },
+      });
+      const date = before.slice(0, 10);
+      const list = await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance?from=${date}&to=${date}&employeeId=${techEmployeeId}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const shown = list.body.find(
+        (e: { id: string }) => e.id === replacementId,
+      );
+      expect(shown.change).toMatchObject({
+        kind: 'CHANGED',
+        byName: 'Olga Owner',
+        previousAt: before,
+      });
+
+      // Another tenant's punches never appear in the own changes.
+      expect(
+        own.body.ownChanges.map((e: { id: string }) => e.id),
+      ).not.toContain(crossTenantEventId);
+    });
+
     it('returns 404 ATTENDANCE_EVENT_NOT_FOUND for an event of another tenant', async () => {
-      await post(ownerAuthToken, `/api/hr/attendance/${crossTenantEventId}/cancel`, {
-        reason: 'fremd',
-      })
+      await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${crossTenantEventId}/cancel`,
+        {
+          reason: 'fremd',
+        },
+      )
         .expect(404)
         .expect((res) => {
           expect(res.body.code).toBe('ATTENDANCE_EVENT_NOT_FOUND');

@@ -33,6 +33,10 @@ function useMyMonth(month: string, currentMonth: string, timezone: string) {
   }
 }
 
+function shiftTimes(day: MonthDay): string {
+  return day.shifts.map((shift) => `${shift.in ?? '—'} – ${shift.out ?? '—'}`).join(', ') || '—'
+}
+
 function DayRow({ day }: { day: MonthDay }) {
   const { t, i18n } = useTranslation('hr')
   const weekday = formatIsoDatePartsLocalized(day.day, i18n.language, { weekday: 'short' })
@@ -40,7 +44,8 @@ function DayRow({ day }: { day: MonthDay }) {
     <li className='flex items-start justify-between gap-3 rounded-md border bg-card px-3 py-2' data-testid={`my-day-${day.day}`}>
       <div className='min-w-0'>
         <p className='text-sm font-medium'>{`${weekday} ${formatIsoDateOnlyLocalized(day.day, i18n.language)}`}</p>
-        <p className='font-mono text-sm text-muted-foreground'>{`${day.firstIn ?? '—'} – ${day.lastOut ?? '—'}`}</p>
+        <p className='font-mono text-sm text-muted-foreground'>{shiftTimes(day)}</p>
+        {day.running ? <Badge variant='secondary'>{t('clock.month.csv.running')}</Badge> : null}
         {day.incomplete ? <Badge variant='destructive'>{t('clock.month.csv.incomplete')}</Badge> : null}
       </div>
       <div className='shrink-0 text-right'>

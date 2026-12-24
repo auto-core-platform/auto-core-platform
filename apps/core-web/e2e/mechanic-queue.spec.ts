@@ -509,7 +509,7 @@ test.describe('Mechanic queue card navigation', () => {
       return route.fulfill(json([event('CLOCK_IN', '06:00'), event('CLOCK_OUT', '14:30')]))
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) =>
-      route.fulfill(json([{ employeeId: 'emp-1', day: firstOfRange(route.request().url()), workMinutes: 480, pauseMinutes: 30, doctorMinutes: 0, incomplete: false }])),
+      route.fulfill(json([{ employeeId: 'emp-1', day: firstOfRange(route.request().url()), workMinutes: 480, pauseMinutes: 30, doctorMinutes: 0, incomplete: false, shifts: [{ startAt: `${firstOfRange(route.request().url())}T06:00:00.000Z`, endAt: `${firstOfRange(route.request().url())}T14:30:00.000Z`, workMinutes: 480, pauseMinutes: 30, doctorMinutes: 0, running: false }] }])),
     )
 
     await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')

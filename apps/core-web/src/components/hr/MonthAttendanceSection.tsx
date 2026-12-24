@@ -36,6 +36,13 @@ type MonthAttendanceSectionProps = {
   onOpenDay: (employeeId: string, day: string) => void
 }
 
+function RunningBadge({ running }: { running: boolean }) {
+  const { t } = useTranslation('hr')
+  return running ? (
+    <Badge variant='secondary' data-testid='month-running'>{t('clock.month.csv.running')}</Badge>
+  ) : null
+}
+
 function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionProps['onOpenDay'], firstDayOf: (row: MonthEmployeeRow) => string) {
   return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
     const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
@@ -58,9 +65,12 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
         meta: { label: t('clock.columns.employee'), mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
         cell: ({ row }) => (
-          <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
-            {row.original.name}
-          </Button>
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
+              {row.original.name}
+            </Button>
+            <RunningBadge running={row.original.running} />
+          </span>
         ),
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
@@ -106,7 +116,7 @@ function useMonthData(from: string, to: string) {
   }
 }
 
-/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
+/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every shift. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)
@@ -138,6 +148,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
       header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status'), t('clock.month.csv.breakHint')],
       total: t('clock.month.csv.total'),
       incomplete: t('clock.month.csv.incomplete'),
+      running: t('clock.month.csv.running'),
       shortBreak: (pause) => t('clock.summary.breakMissing', { pause }),
     }))
     downloadCsv(csv, getMonthCsvFileName(month))

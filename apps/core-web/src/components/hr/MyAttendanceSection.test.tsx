@@ -13,7 +13,8 @@ vi.mock('@/api/hr', () => apiMocks)
 
 const result = (data: unknown, error: unknown = null) => ({ data, error, isLoading: false })
 const event = (id: string, type: string, occurredAt: string) => ({ id, employeeId: 'me', type, source: 'SELF', occurredAt, voided: false, needsReview: false })
-const total = (day: string, workMinutes: number, pauseMinutes = 0, incomplete = false) => ({ employeeId: 'me', day, workMinutes, pauseMinutes, doctorMinutes: 0, incomplete })
+const shift = (startAt: string, endAt: string | null, running = false) => ({ startAt, endAt, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, running })
+const total = (day: string, workMinutes: number, pauseMinutes = 0, incomplete = false, shifts: ReturnType<typeof shift>[] = []) => ({ employeeId: 'me', day, workMinutes, pauseMinutes, doctorMinutes: 0, incomplete, shifts })
 
 function renderSection() {
   return render(
@@ -32,7 +33,10 @@ describe('MyAttendanceSection (AUT-3021)', () => {
         event('3', 'CLOCK_IN', '2026-03-11T06:00:00Z'),
       ]),
     )
-    apiMocks.useHrMyAttendanceDayTotals.mockReturnValue(result([total('2026-03-10', 480, 30), total('2026-03-11', 0, 0, true)]))
+    apiMocks.useHrMyAttendanceDayTotals.mockReturnValue(result([
+        total('2026-03-10', 480, 30, false, [shift('2026-03-10T06:05:00Z', '2026-03-10T14:35:00Z')]),
+        total('2026-03-11', 0, 0, true, [shift('2026-03-11T06:00:00Z', null)]),
+      ]))
   })
   afterEach(() => {
     cleanup()
@@ -53,6 +57,21 @@ describe('MyAttendanceSection (AUT-3021)', () => {
     expect(screen.getByTestId('my-month-work').textContent).toContain('8:00 h')
     expect(screen.getByTestId('my-month-pause').textContent).toContain('0:30 h')
     expect(within(screen.getByRole('list')).queryByRole('button')).toBeNull()
+  })
+
+  it('marks a running day, lists every shift and leaves the day out of the month total', () => {
+    apiMocks.useHrMyAttendanceDayTotals.mockReturnValue(
+      result([
+        total('2026-03-10', 480, 30, false, [shift('2026-03-10T06:05:00Z', '2026-03-10T14:35:00Z')]),
+        total('2026-03-12', 200, 0, false, [shift('2026-03-12T05:00:00Z', '2026-03-12T07:00:00Z'), shift('2026-03-12T08:00:00Z', null, true)]),
+      ]),
+    )
+    renderSection()
+
+    const today = screen.getByTestId('my-day-2026-03-12')
+    expect(today.textContent).toContain('06:00 – 08:00, 09:00 – —')
+    expect(within(today).getByText(deHr.clock.month.csv.running)).toBeTruthy()
+    expect(screen.getByTestId('my-month-work').textContent).toContain('8:00 h')
   })
 
   it('loads the previous month on request', () => {

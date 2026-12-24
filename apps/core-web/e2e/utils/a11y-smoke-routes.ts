@@ -1,4 +1,5 @@
 import { openContactMore } from './open-contact-more';
+import { mockPurchaseInvoiceSummary } from './purchase-invoice-summary-mock';
 import { expect, type Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { mockCursorList } from './cursor-list-mock';
@@ -30,6 +31,7 @@ import {
   createMockVendor,
   createMockWorkshopOrder,
 } from './mock-factories';
+import { REVENUE_STATEMENT } from './revenue-mock';
 
 /**
  * AUT-482: the routes the shared a11y smoke spec scans. Each entry mocks the API calls its page
@@ -580,14 +582,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         page: 1,
         page_size: 50,
         total: 1,
-        totals: {
-          remaining_amount: '70.00',
-          overdue_amount: '40.00',
-          by_customer: [
-            { customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH', count: 1, remaining_amount: '70.00' },
-          ],
-        },
-        customers: [{ customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH' }],
+        totals: { remaining_amount: '70.00', overdue_amount: '40.00' },
         aging: {
           overdue_amount: '70.00',
           buckets: [
@@ -656,10 +651,23 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'revenue',
+    path: A11Y_SMOKE_PATHS_BY_NAME['revenue'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/revenue-report', REVENUE_STATEMENT);
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.revenue.title)(page);
+      await expect(page.getByRole('link', { name: 'RE-2026-0002' })).toBeVisible();
+    },
+  },
+  {
     name: 'payables',
     path: A11Y_SMOKE_PATHS_BY_NAME['payables'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockPurchaseInvoiceSummary(page);
       await mockCursorList(page, { path: '/api/purchase-invoices', rows: [
           createMockPurchaseBill({
             id: 'pay-a11y-1',

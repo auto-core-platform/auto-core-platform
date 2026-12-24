@@ -1,6 +1,7 @@
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { NOT_REVERSED_WHERE } from './purchase-invoice-payment.helpers.js';
 import { parseSearchAmount } from '../bank-reconciliation/bank-transaction-search.js';
 import {
   purchaseInvoiceDueWhere,
@@ -158,6 +159,8 @@ export function buildPurchaseInvoiceListWhere(
     tenant_id: tenantId,
     ...(query.vendorId && { vendor_id: query.vendorId }),
     ...(query.status && { status: query.status }),
+    // The posted view lists the open bills: a reversed bill and its counter-entry are settled (AUT-2878).
+    ...(query.status === PurchaseInvoiceStatus.POSTED && NOT_REVERSED_WHERE),
     ...(query.due && purchaseInvoiceDueWhere(query.due, now)),
     // A due filter only applies to posted bills; any other status can match nothing.
     ...(query.due &&

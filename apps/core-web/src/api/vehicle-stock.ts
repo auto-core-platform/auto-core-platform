@@ -320,7 +320,17 @@ export type VehicleReservationEntry = {
 export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
 export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
 
+/** An open loaner booking of a stock vehicle: reserved, or handed over and not yet back. */
+export type VehicleLoanerBooking = {
+  id: string
+  status: 'RESERVED' | 'HANDED_OVER'
+  planned_from: string
+  planned_to: string
+  customer: { id: string; first_name: string; last_name: string; company_name?: string | null }
+}
+
 export type VehicleStockDetail = VehicleStockRow & {
+  loaner_bookings?: VehicleLoanerBooking[]
   /** Absent without `vehicle_stock.cost.read`. */
   cost_basis?: string | number
   key_number: string | null
@@ -891,13 +901,18 @@ export function useReverseVehicleSale() {
   })
 }
 
+/** What the invoice confirmation showed; the server refuses to invoice a draft that differs (AUT-4398). */
+export type ConfirmedVehicleSale = components['schemas']['ConfirmedVehicleSaleDto']
+
 export function useFinalizeVehicleSale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'finalize'],
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, confirmed }: { id: string; confirmed: ConfirmedVehicleSale }) => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${id}/finalize`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmed }),
       })
       if (!response.ok) await parseError(response, 'Failed to finalize vehicle sale')
       return response.json() as Promise<VehicleSale>
