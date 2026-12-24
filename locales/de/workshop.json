@@ -976,6 +976,20 @@
           "open": "Offen",
           "partial": "Teilweise"
         }
+      },
+      "when": {
+        "label": "Termintag",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "all": "Alle"
+      },
+      "stage": {
+        "planned": "Geplant",
+        "return": "Zurück ins Lager",
+        "confirmReturn": "Zurückgelegt",
+        "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
+        "returned": "Behälter ist wieder frei",
+        "returnFailed": "Bestätigen fehlgeschlagen"
       }
     },
     "drawer": {
@@ -2371,6 +2385,21 @@
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
     },
+    "returnJump_one": "{{km}} km in {{count}} Tag, stimmt das?",
+    "returnJump_other": "{{km}} km in {{count}} Tagen, stimmt das?",
+    "returnJumpUnconfirmed": "Bitte bestätigen, dass der Stand stimmt",
+    "correction": {
+      "title": "Rückgabe korrigieren",
+      "loading": "Wird geladen …",
+      "loadFailed": "Letzte Rückgabe nicht ladbar",
+      "empty": "Noch keine Rückgabe vorhanden",
+      "reason": "Grund *",
+      "reasonMissing": "Grund fehlt",
+      "save": "Korrektur speichern",
+      "success": "Rückgabe korrigiert",
+      "failed": "Korrektur fehlgeschlagen",
+      "costHint": "Die Leihkosten bleiben unverändert."
+    },
     "actual": {
       "planned": "Geplant: {{from}} – {{to}}",
       "handedOver": "Übergeben: {{time}}",
@@ -3363,6 +3392,7 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "loanerCorrectReturn": "Rückgabe korrigieren",
     "loanerWhoHad": "Wer hatte den Wagen?",
     "loanerHistoryPrint": "Antwort drucken",
     "loanerHistoryExport": "Verlauf als CSV",

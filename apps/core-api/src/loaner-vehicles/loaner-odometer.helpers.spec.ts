@@ -1,5 +1,6 @@
 import {
   assertHandOverOdometerPlausible,
+  assertReturnOdometerPlausible,
   findLoanerLastOdometer,
 } from './loaner-odometer.helpers.js';
 
@@ -77,7 +78,60 @@ describe('assertHandOverOdometerPlausible', () => {
         }),
       }),
     );
-    expect(() => assertHandOverOdometerPlausible(19713, 18712, true)).not.toThrow();
-    expect(() => assertHandOverOdometerPlausible(19712, 18712, false)).not.toThrow();
+    expect(() =>
+      assertHandOverOdometerPlausible(19713, 18712, true),
+    ).not.toThrow();
+    expect(() =>
+      assertHandOverOdometerPlausible(19712, 18712, false),
+    ).not.toThrow();
+  });
+});
+
+describe('assertReturnOdometerPlausible', () => {
+  const handedOverAt = new Date('2026-12-06T08:00:00.000Z');
+  const booking = {
+    odometer_out: 10000,
+    handed_over_at: handedOverAt,
+    planned_from: handedOverAt,
+  };
+  const after = (days: number) =>
+    new Date(handedOverAt.getTime() + days * 24 * 60 * 60 * 1000);
+
+  it('accepts up to 1000 km per started loan day', () => {
+    expect(() =>
+      assertReturnOdometerPlausible(booking, 11000, after(1), undefined),
+    ).not.toThrow();
+    expect(() =>
+      assertReturnOdometerPlausible(booking, 13000, after(2.5), undefined),
+    ).not.toThrow();
+  });
+
+  it('asks for a confirmation above that and names distance and days', () => {
+    try {
+      assertReturnOdometerPlausible(booking, 101000, after(1), undefined);
+      throw new Error('expected a rejection');
+    } catch (error) {
+      expect((error as { getResponse(): unknown }).getResponse()).toMatchObject(
+        {
+          code: 'LOANER_ODOMETER_IN_CONFIRM_REQUIRED',
+          drivenKm: '91000',
+          days: '1',
+        },
+      );
+    }
+  });
+
+  it('accepts a confirmed reading and a loan without hand-over reading', () => {
+    expect(() =>
+      assertReturnOdometerPlausible(booking, 101000, after(1), true),
+    ).not.toThrow();
+    expect(() =>
+      assertReturnOdometerPlausible(
+        { ...booking, odometer_out: null },
+        101000,
+        after(1),
+        undefined,
+      ),
+    ).not.toThrow();
   });
 });
