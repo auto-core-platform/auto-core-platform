@@ -99,7 +99,7 @@ describe('BankReconciliationPage foreign currency (AUT-2920)', () => {
     open()
 
     expect(await screen.findByRole('option')).toHaveTextContent(CHF_AMOUNT)
-    await waitFor(() => expect(screen.getByTestId('bank-open-summary')).toHaveTextContent('+ 1 in Fremdwährung'))
+    await waitFor(() => expect(screen.getByTestId('bank-open-summary')).toHaveTextContent(/^Offen: 7 Umsätze · €\s*1\.250,50 \+ 1 in Fremdwährung$/))
     expectNoMatching(DE)
     expect(screen.queryByText(/€\s*500,00/)).not.toBeInTheDocument()
   })
@@ -109,7 +109,7 @@ describe('BankReconciliationPage foreign currency (AUT-2920)', () => {
     open()
 
     await screen.findByRole('option')
-    await waitFor(() => expect(screen.getByTestId('bank-open-summary')).toHaveTextContent('+ 1 in foreign currency'))
+    await waitFor(() => expect(screen.getByTestId('bank-open-summary')).toHaveTextContent(/^Open: 7 transactions · €\s*1\.250,50 \+ 1 in foreign currency$/))
     expectNoMatching(EN)
   })
 
@@ -143,6 +143,6 @@ describe('BankReconciliationPage foreign currency (AUT-2920)', () => {
     expect(await screen.findByText(DE.noSuggestions)).toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: DE.manual.searchLabel })).toBeInTheDocument()
     expect(screen.queryByTestId('bank-foreign-currency')).not.toBeInTheDocument()
-    expect(screen.getByTestId('bank-open-summary')).not.toHaveTextContent('Fremdwährung')
+    expect(screen.getByTestId('bank-open-summary')).toHaveTextContent(/^Offen: 8 Umsätze · €\s*1\.250,50$/)
   })
 })

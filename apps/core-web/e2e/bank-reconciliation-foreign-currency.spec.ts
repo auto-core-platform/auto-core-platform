@@ -38,7 +38,7 @@ test.describe('Bank reconciliation foreign currency (AUT-2920)', () => {
       }),
     )
     await page.goto('/finance/bank-reconciliation')
-    await expect(page.getByTestId('bank-open-summary')).toContainText('+ 1 in Fremdwährung')
+    await expect(page.getByTestId('bank-open-summary')).toContainText(/Offen: 7 Umsätze · .*\+ 1 in Fremdwährung/)
 
     await page.getByRole('option').first().click()
     const sheet = page.getByTestId('bank-detail-sheet')
