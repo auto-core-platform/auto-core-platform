@@ -10,6 +10,7 @@ import {
   flushPhotoQueueRetries,
   processCheckInPhotoQueue,
   removeQueuedCheckInPhoto,
+  type UploadRefusal,
 } from './check-in-offline-photo-queue'
 import { downscaleCheckInPhoto } from './check-in-photo-downscale'
 import {
@@ -113,6 +114,7 @@ export function useCheckInOffline({
   )
   const [draftExpiryWarning, setDraftExpiryWarning] = useState(false)
   const [queuePaused, setQueuePaused] = useState(false)
+  const [uploadRefusal, setUploadRefusal] = useState<UploadRefusal | null>(null)
   const [uploadReconcileReadyScopeKey, setUploadReconcileReadyScopeKey] =
     useState<string | null>(null)
   const revisionRef = useRef(serverRevision)
@@ -242,8 +244,9 @@ export function useCheckInOffline({
         void refreshQueuedPhotos()
       },
       isPaused: () => queuePausedRef.current,
-      onAuthError: () => {
+      onAuthError: (refusal: UploadRefusal) => {
         setQueuePaused(true)
+        setUploadRefusal(refusal)
       },
       onCompleted: () => onCompletedRemotely?.(),
       onRejected: () => {
@@ -474,6 +477,7 @@ export function useCheckInOffline({
       return
     }
     setQueuePaused(false)
+    setUploadRefusal(null)
     const queueContext = buildQueueContext()
     if (!queueContext) {
       return
@@ -545,6 +549,8 @@ export function useCheckInOffline({
     removePhotos,
     queuedPhotos,
     removeQueuedPhoto,
+    /** Why the server stopped the uploads, until the user tries again. */
+    uploadRefusal: queuedPhotos.length > 0 ? uploadRefusal : null,
     retryFailedUploads,
     discardLocalDraft,
     pauseQueue,

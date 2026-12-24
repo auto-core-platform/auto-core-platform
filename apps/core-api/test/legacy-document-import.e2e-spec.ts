@@ -146,6 +146,45 @@ describe('Legacy document import and read API (e2e)', () => {
     ).toBe(0);
   });
 
+  it('applies the limit 99999999.99 and reports larger totals as error rows', async () => {
+    const totals = (external_id: string, amount: string) =>
+      legacyDocRecord({
+        external_id,
+        net_total: amount,
+        vat_total: '0.00',
+        gross_total: amount,
+        vat_breakdown: JSON.stringify([
+          {
+            tax_code: 'VAT0',
+            vat_rate: '0.00',
+            vat_note: null,
+            net: amount,
+            vat: '0.00',
+            gross: amount,
+          },
+        ]),
+      });
+    const job = await docs.dryRun([
+      totals('H-MAX', '99999999.99'),
+      totals('H-BIG', '999999999999.00'),
+    ]);
+    expect(job.totals).toMatchObject({ create: 1, error: 1 });
+    const [, big] = await docs.rowsOf(job.id);
+    expect(big.errors).toContainEqual(
+      expect.objectContaining({
+        code: 'IMPORT_AMOUNT_OUT_OF_RANGE',
+        field: 'gross_total',
+      }),
+    );
+    await docs.applyJob(job.id);
+    const stored = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    expect(stored.map((d) => d.gross_total.toFixed(2))).toEqual([
+      '99999999.99',
+    ]);
+  });
+
   it('warns and stores unknown references unlinked', async () => {
     const job = await docs.dryRun([legacyDocRecord()]);
     const rows = await docs.rowsOf(job.id);

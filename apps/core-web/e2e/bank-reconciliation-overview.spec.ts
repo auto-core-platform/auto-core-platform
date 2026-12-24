@@ -30,6 +30,7 @@ const ACCOUNTS = IBANS.map((iban, i) => ({
   receiving_iban: iban,
   booked_until: i === 0 ? "2026-11-30" : "2026-11-20",
   gaps: i === 0 ? [] : [{ from: "2026-11-05", to: "2026-11-09" }],
+  balance_issues: [],
   last_import: {
     id: `imp-${i}`,
     uploaded_by: "Anna Buchhalterin",

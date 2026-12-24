@@ -142,7 +142,8 @@ export class VehicleSaleReversalService {
         customer_id: sale.customer_id,
       },
       data: {
-        inventory_role: VehicleInventoryRole.USED,
+        inventory_role:
+          sale.inventory_role_snapshot ?? VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
         // Deliberate: the take-back is a new stock receipt, so Standzeit restarts.
         stock_received_at: takenBackAt,
@@ -197,6 +198,7 @@ export class VehicleSaleReversalService {
         after: {
           status: VehicleSaleStatus.REVERSED,
           stock_cost_basis: sale.cost_basis_snapshot?.toFixed(2) ?? null,
+          input_vat: sale.input_vat_snapshot?.toFixed(2) ?? null,
         },
         diff: { status: VehicleSaleStatus.REVERSED },
       },
@@ -215,7 +217,10 @@ export class VehicleSaleReversalService {
     purchasePrice: Prisma.Decimal | null,
     takenBackAt: Date,
   ): Promise<void> {
-    const basis = sale.cost_basis_snapshot ?? new Prisma.Decimal(0);
+    // The ledger holds gross amounts: add back the input VAT the sale deducted from its cost basis.
+    const basis = (sale.cost_basis_snapshot ?? new Prisma.Decimal(0)).add(
+      sale.input_vat_snapshot ?? 0,
+    );
     const row = {
       vehicleId: sale.vehicle_id,
       vehicleSaleId: sale.id,

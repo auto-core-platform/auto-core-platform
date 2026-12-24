@@ -6,6 +6,7 @@ import { consumeLocalSiteSwitch } from '@/api/local-site-switch'
 import { reportTenantMoved } from '@/api/tenant-write-context'
 import { siteKeys } from '@/api/sites'
 import { stockTransferKeys } from '@/api/stock-transfers'
+import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import { inventoryKeys } from '@/api/inventory'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/auth/AuthProvider'
@@ -194,6 +195,8 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
         queryKey: inventoryKeys.all,
         refetchType: 'active',
       })
+      // All widget rows, also inactive ones: a dashboard opened later must not show the cached number.
+      void queryClient.invalidateQueries({ queryKey: dashboardWidgetKeys.source('stock-transfers') })
       window.dispatchEvent(new CustomEvent(STOCK_TRANSFER_NOTICE_EVENT, { detail: payload }))
     }
 

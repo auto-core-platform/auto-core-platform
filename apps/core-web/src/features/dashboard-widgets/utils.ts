@@ -1,3 +1,5 @@
+import type { WorkshopEstimateStatus } from '@/api/workshop-estimates'
+import { estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
@@ -30,6 +32,7 @@ export function formatFieldValue(value: unknown, source: DashboardWidgetTableSou
   const format: DashboardWidgetEnumFormat | undefined = source.fields.find((field) => field.key === fieldKey)?.enumFormat
   if (!text || !format) return text
   if (format === 'status') return formatStatusLabel(text)
+  if (format === 'estimateStatus') return estimateVersionStatusLabel(text as WorkshopEstimateStatus)
   if (format === 'isoMonth') return formatIsoMonth(text)
   // Date-only values arrive as UTC midnight timestamps: the day is read from the text, never shifted by a timezone.
   if (format === 'calendarDay') return formatIsoDateOnlyLocalized(text, i18n.language)

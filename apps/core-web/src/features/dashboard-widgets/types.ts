@@ -1,4 +1,9 @@
+import type { PermissionId } from '@/access/access'
+
 export type DashboardSourceLabelKey =
+  | 'dashboard.sources.credit-notes'
+  | 'dashboard.sources.estimates'
+  | 'dashboard.sources.stock-transfers'
   | 'dashboard.sources.customers'
   | 'dashboard.sources.gewaehrleistung-due'
   | 'dashboard.sources.inventory'
@@ -16,6 +21,11 @@ export type DashboardFieldLabelKey =
   | 'dashboard.fields.billNumber'
   | 'dashboard.fields.brand'
   | 'dashboard.fields.city'
+  | 'dashboard.fields.creditNoteNumber'
+  | 'dashboard.fields.estimateNumber'
+  | 'dashboard.fields.fromSite'
+  | 'dashboard.fields.toSite'
+  | 'dashboard.fields.transferNumber'
   | 'dashboard.fields.customer'
   | 'dashboard.fields.customerLastName'
   | 'dashboard.fields.description'
@@ -53,6 +63,9 @@ export type DashboardWidgetTemplateKey =
   | 'purchaseBillsOpen'
   | 'invoicesOverdue'
   | 'invoicesOpen'
+  | 'purchaseBillsDue'
+  | 'bankOpenLines'
+  | 'dunningDue'
   | 'gewaehrleistungDue'
 
 export type DashboardWidgetDisplayType = 'list' | 'donut' | 'metric'
@@ -61,7 +74,7 @@ export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 export type DashboardWidgetFieldType = 'categorical' | 'number' | 'currency'
 
 /** Wire values of this field are enum codes; the widget shows the label the source list shows. */
-export type DashboardWidgetEnumFormat = 'status' | 'pickerlStatus' | 'customerType' | 'isoMonth' | 'calendarDay'
+export type DashboardWidgetEnumFormat = 'status' | 'estimateStatus' | 'pickerlStatus' | 'customerType' | 'isoMonth' | 'calendarDay'
 
 export interface DashboardWidgetFieldDefinition {
   key: string
@@ -74,6 +87,8 @@ export interface DashboardWidgetFieldDefinition {
    * filters by the values it accepts; other segments are not clickable.
    */
   listFilter?: false | ((value: string) => boolean)
+  /** The list's own URL parameter for this field, when it is not `filter_<key>`. */
+  listParam?: string
   /** Row field a donut reads instead of `key`, when the list filters by `key` but shows another value (customer name). */
   valueKey?: string
 }
@@ -81,6 +96,8 @@ export interface DashboardWidgetFieldDefinition {
 export interface DashboardWidgetTableSource {
   sourceKey: string
   labelKey: DashboardSourceLabelKey
+  /** Read permission of the list behind the source; without it the list offers no dashboard button. */
+  permission: PermissionId
   fields: DashboardWidgetFieldDefinition[]
   listPreviewFields: string[]
   /** Preview fields shown as a date or an open amount instead of the raw wire value. */

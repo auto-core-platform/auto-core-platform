@@ -69,6 +69,11 @@ vi.mock("@/api/useFinance", () => ({
     mockUseUpdateFinanceSettings(legalEntityId),
 }));
 
+// Needs a session and a query client; covered by e2e/settings-finance-period-unlock.spec.ts.
+vi.mock("./settings-finance-period-unlock", () => ({
+  FinancePeriodUnlock: () => null,
+}));
+
 vi.mock("@/components/settings/default-revenue-groups-settings", () => ({
   DefaultRevenueGroupsSettings: () => (
     <div data-testid="default-revenue-groups-settings" />
@@ -520,7 +525,7 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
 
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(
-      "Alle Buchungen bis einschließlich 30.11.2026 werden dauerhaft gesperrt.",
+      "Alle Buchungen bis einschließlich 30.11.2026 werden gesperrt.",
     );
   });
 
