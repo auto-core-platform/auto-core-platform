@@ -262,6 +262,30 @@ describe('AccountingExportSettingsPanel', () => {
     },
   ]
 
+  it.each([
+    ['links to the field', false, 1],
+    ['offers no link without profile access', true, 0],
+  ])('AUT-2898: a missing rounding account blocker %s', async (_label, hideProfile, links) => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      canGenerate: false,
+      blockers: [{ code: 'ROUNDING_ACCOUNT_MISSING', message: 'rounding', documentId: 'inv-1' }],
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports hideProfile={hideProfile} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    expect(await screen.findByText(deErrors.codes.ROUNDING_ACCOUNT_MISSING)).toBeInTheDocument()
+    const found = screen.queryAllByRole('link', { name: deSettings.accountingExport.settingsLinks.roundingAccount })
+    expect(found).toHaveLength(links)
+    for (const link of found) expect(link).toHaveAttribute('href', '#profile-rounding-account')
+  })
+
   it('AUT-2876: names count, numbers and amount of left-out documents and keeps Generate enabled', async () => {
     previewMutateAsync.mockResolvedValue({
       ...previewResult,

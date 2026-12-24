@@ -13,9 +13,9 @@ import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelA
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
-import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
+import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
-import { createDashboardAddWidgetAction } from './dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -81,6 +81,7 @@ import {
   createTyreOutboundAssignAction,
   createTyreOutboundRemoveAction,
   createTyreSendReminderAction,
+  createTyreSetBillFeeAction,
   createTyreSetDetailActions,
   createTyreSetTyreMeasurementAction,
   createTyreStorageListActions,
@@ -278,6 +279,7 @@ describe('entity action registry helpers', () => {
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSendReminderAction(passthroughT as TFunction<'inventory'>),
+      createTyreSetBillFeeAction(passthroughT as TFunction<'inventory'>, '2026-W'),
       createTyreSwapAction(passthroughT as TFunction<'inventory'>),
       createTyreOutboundAssignAction('Assign'),
       createTyreOutboundRemoveAction('Remove'),
@@ -384,8 +386,10 @@ describe('entity action registry helpers', () => {
       ...createEstimateSignatureActions(passthroughT as TFunction<'workshop'>, (orderId) => `/workshop/${orderId}`),
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
+      createSetCreditorAccountAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
+      createDashboardResetWidgetsAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
       createTriageSeenAction(passthroughT as TFunction<'agent'>),

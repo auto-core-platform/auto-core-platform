@@ -18,6 +18,7 @@ import {
   ImportDashboardWidgetsResponseDto,
   OfferDashboardWidgetDefaultsDto,
   OfferDashboardWidgetDefaultsResponseDto,
+  ReplaceDashboardWidgetsDto,
   SwapDashboardWidgetsDto,
   UpdateDashboardWidgetDto,
   type DashboardWidgetDisplayType,
@@ -203,6 +204,41 @@ export class DashboardWidgetsService {
       });
       return { created: items.length };
     });
+  }
+
+  /**
+   * Replaces the caller's widgets in this tenant in one transaction (reset to the role templates, and its undo), so
+   * the list is never half replaced. The offer is recorded too: an empty result stays empty on every device.
+   */
+  async replace(dto: ReplaceDashboardWidgetsDto): Promise<void> {
+    const { tenantId, userId } = await this.resolveCallerContext();
+    // Widgets without their own creation time get increasing ones, so the given order is kept.
+    const base = Date.now() - dto.widgets.length;
+    const data = dto.widgets.map((item, index) => ({
+      id: item.id,
+      tenant_id: tenantId,
+      user_id: userId,
+      ...widgetData(item),
+      createdAt: parseCreatedAt(item.createdAt) ?? new Date(base + index),
+    }));
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await acquireWidgetLock(tx, tenantId, userId);
+        await tx.dashboardWidgetDefaultsOffer.createMany({
+          data: [{ tenant_id: tenantId, user_id: userId }],
+          skipDuplicates: true,
+        });
+        await tx.dashboardWidget.deleteMany({
+          where: { tenant_id: tenantId, user_id: userId },
+        });
+        await tx.dashboardWidget.createMany({ data });
+      });
+    } catch (error) {
+      // An id belongs to another user or tenant: nothing is changed.
+      if (isPrismaUniqueError(error)) throw invalidWidget();
+      throw error;
+    }
   }
 
   async create(dto: CreateDashboardWidgetDto): Promise<DashboardWidgetDto> {

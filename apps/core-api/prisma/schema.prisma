@@ -6440,6 +6440,9 @@ model TyreSet {
   request_hash         String?                     @db.Char(64)
   /// AUT-2099: storage season ("2026-W" winter period from the swap date, "2026-S" summer) the fee was put on an order for.
   storage_fee_period   String?                     @db.VarChar(8)
+  /// AUT-4159: the FEE line carrying that fee; the fee is open again when the line is gone or its order is cancelled.
+  storage_fee_line_item_id String?
+  storage_fee_line     WorkshopTaskLineItem?       @relation(fields: [tenant_id, storage_fee_line_item_id], references: [tenant_id, id], onDelete: SetNull)
   events               TyreSetEvent[]
   preparations         TyreSetPreparation[]
   outbound_assignments TyreSetOutboundAssignment[]
@@ -6456,6 +6459,7 @@ model TyreSet {
   @@index([tenant_id, site_id, status])
   @@index([tenant_id, planned_swap_on])
   @@index([tenant_id, site_id, updatedAt, id])
+  @@index([tenant_id, storage_fee_line_item_id])
   @@map("tyre_sets")
 }
 
@@ -6727,10 +6731,12 @@ model WorkshopTaskLineItem {
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
+  storage_fee_tyre_sets     TyreSet[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
   @@index([labor_operation_id])
