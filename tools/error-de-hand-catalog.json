@@ -1354,6 +1354,8 @@
   "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": "Nichts Neues zu verrechnen. Für Mehrarbeit oder Teile eine neue Position anlegen.",
   "WORKSHOP_ORDER_NOT_INVOICED": "Nachberechnen geht nur bei einem verrechneten Auftrag.",
   "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": "Rückrufnummer, Freigabegrenze, Kilometer und Tank bitte getrennt ändern.",
+  "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": "Interner Kostensatz fehlt: {{lines}}. Bitte unter Einstellungen > Arbeit eintragen (freie Zeilen: Standard-Arbeitskategorie unter Fahrzeugdaten).",
+  "WORKSHOP_STOCK_PREP_PART_COST_MISSING": "Einkaufskosten fehlen für verbrauchte Teile: {{lines}}.",
   "WORKSHOP_ORDER_ODOMETER_LOWER": "Der Kilometerstand liegt unter dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
   "INVOICE_NOT_DRAFT": "Nur Rechnungsentwürfe können ausgestellt oder geändert werden.",
   "CREDIT_NOTE_STALE": "Die Gutschrift wurde zwischenzeitlich geändert. Bitte neu laden.",

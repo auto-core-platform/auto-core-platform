@@ -22,7 +22,7 @@ const send = vi.hoisted(() => vi.fn())
 
 vi.mock('@/api/useTransferPayments', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRecordTransferPayment: () => ({ mutate: send, isPending: false }),
+  useRecordTransferPayment: () => ({ mutateAsync: send, isPending: false }),
 }))
 vi.mock('@/api/useCreditMovements', () => ({
   usePayoutCredit: () => ({ mutate: send, isPending: false }),
