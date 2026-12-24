@@ -1521,6 +1521,14 @@
         "lockDay"
       ]
     },
+    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,
       "params": []

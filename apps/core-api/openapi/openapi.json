@@ -8803,6 +8803,86 @@
         ]
       }
     },
+    "/api/finance/period-unlock": {
+      "get": {
+        "operationId": "FiscalPeriodUnlockController_preview",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "new_lock_date",
+            "required": false,
+            "in": "query",
+            "description": "Planned new lock date; omitted: the lock is removed.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalPeriodUnlockPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FiscalPeriodUnlock"
+        ]
+      },
+      "post": {
+        "operationId": "FiscalPeriodUnlockController_unlock",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockFiscalPeriodDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalPeriodUnlockResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FiscalPeriodUnlock"
+        ]
+      }
+    },
     "/api/finance/dunning/settings": {
       "get": {
         "operationId": "DunningSettingsController_getSettings",
@@ -50154,6 +50234,85 @@
             "description": "Makes this active group the only default; a default is only replaced, never cleared."
           }
         }
+      },
+      "ReopenedAccountingExportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "dateFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "dateTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "dateFrom",
+          "dateTo",
+          "createdAt"
+        ]
+      },
+      "FiscalPeriodUnlockPreviewDto": {
+        "type": "object",
+        "properties": {
+          "currentLockDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "exports": {
+            "description": "Accounting exports that cover days of the reopened period.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReopenedAccountingExportDto"
+            }
+          }
+        },
+        "required": [
+          "currentLockDate",
+          "exports"
+        ]
+      },
+      "UnlockFiscalPeriodDto": {
+        "type": "object",
+        "properties": {
+          "new_lock_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "New, earlier lock date; null removes the lock."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "new_lock_date",
+          "reason"
+        ]
+      },
+      "FiscalPeriodUnlockResultDto": {
+        "type": "object",
+        "properties": {
+          "lockDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lockDate"
+        ]
       },
       "DunningLevelResponseDto": {
         "type": "object",

@@ -168,6 +168,7 @@ import { createCustomerPrivacyActions } from './customer-privacy-actions'
 import { createCustomerGdprActions } from './customer-gdpr-actions'
 import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions } from './autosign-privacy-actions'
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
+import { createFinancePeriodUnlockAction } from './finance-period-unlock-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
@@ -381,6 +382,7 @@ describe('entity action registry helpers', () => {
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
       createRevenueExportAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
+      createFinancePeriodUnlockAction(passthroughT as TFunction<'settings'>),
       ...createAutosignPageActions(passthroughT as TFunction<'settings'>),
       ...createAutosignConnectionActions(passthroughT as TFunction<'settings'>),
       ...createAutosignPrivacyPageActions(passthroughT as TFunction<'settings'>),

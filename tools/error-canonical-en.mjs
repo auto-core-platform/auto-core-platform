@@ -356,9 +356,13 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
-    'The fiscal lock date cannot be cleared or moved to an earlier date.',
+    'An earlier date is only possible via “Unlock period”.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
     'The fiscal lock date must be before today.',
+  FISCAL_PERIOD_UNLOCK_FORBIDDEN:
+    'Only the owner or an admin may unlock a period.',
+  FISCAL_PERIOD_UNLOCK_NOT_EARLIER:
+    'The new date must be earlier than the lock date.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:

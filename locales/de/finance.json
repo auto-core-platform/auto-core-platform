@@ -239,7 +239,7 @@
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
-    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Ein Sperrdatum lässt sich nicht zurücksetzen.",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Zurücksetzen können es nur Inhaber oder Admin.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
@@ -257,7 +257,7 @@
     "closeMonth": {
       "label": "Vormonat abschließen",
       "action": "{{month}} abschließen",
-      "confirm": "Sperrt alle Buchungen bis {{date}}. Das lässt sich nicht zurücksetzen.",
+      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
     }

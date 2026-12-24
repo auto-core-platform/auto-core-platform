@@ -843,6 +843,10 @@
       "package_version_id": "Package version",
       "package_group_id": "Package group",
       "customer_share_pct": "Customer share (%)"
+    },
+    "financesettings": {
+      "unlock_reason": "Unlock reason",
+      "legal_entity_name": "Legal entity"
     }
   },
   "bankStatementField": {

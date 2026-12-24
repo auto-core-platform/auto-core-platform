@@ -2914,6 +2914,22 @@ export interface paths {
         patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
+    "/api/finance/period-unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FiscalPeriodUnlockController_preview"];
+        put?: never;
+        post: operations["FiscalPeriodUnlockController_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dunning/settings": {
         parameters: {
             query?: never;
@@ -15656,6 +15672,33 @@ export interface components {
              * @enum {boolean}
              */
             is_default?: true;
+        };
+        ReopenedAccountingExportDto: {
+            id: string;
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FiscalPeriodUnlockPreviewDto: {
+            /** Format: date */
+            currentLockDate: string | null;
+            /** @description Accounting exports that cover days of the reopened period. */
+            exports: components["schemas"]["ReopenedAccountingExportDto"][];
+        };
+        UnlockFiscalPeriodDto: {
+            /**
+             * Format: date
+             * @description New, earlier lock date; null removes the lock.
+             */
+            new_lock_date: string | null;
+            reason: string;
+        };
+        FiscalPeriodUnlockResultDto: {
+            /** Format: date */
+            lockDate: string | null;
         };
         DunningLevelResponseDto: {
             level: number;
@@ -33015,6 +33058,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                };
+            };
+        };
+    };
+    FiscalPeriodUnlockController_preview: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+                /** @description Planned new lock date; omitted: the lock is removed. */
+                new_lock_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalPeriodUnlockPreviewDto"];
+                };
+            };
+        };
+    };
+    FiscalPeriodUnlockController_unlock: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockFiscalPeriodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalPeriodUnlockResultDto"];
                 };
             };
         };

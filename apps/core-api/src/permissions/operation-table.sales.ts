@@ -281,6 +281,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-2921: the controller's filter answers a refusal with FISCAL_PERIOD_UNLOCK_FORBIDDEN.
+  'FiscalPeriodUnlockController.preview': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FiscalPeriodUnlockController.unlock': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.getSettings': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

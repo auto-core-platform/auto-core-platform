@@ -884,7 +884,14 @@
       "owningHook": "useAdvanceLockDate",
       "sourceFile": "api/useFinance.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Moving the lock date is irreversible; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+      "serverConfirmedReason": "Moving the lock date forward seals bookings; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+    },
+    {
+      "operationId": "finance.period-unlock",
+      "owningHook": "useUnlockFiscalPeriod",
+      "sourceFile": "api/useFiscalPeriodUnlock.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening a locked fiscal period is checked on the server for role and date order and writes the audit entry; the client shows the new date only after that."
     },
     {
       "operationId": "finance.revenue-group.update",
