@@ -52,13 +52,14 @@ describe('Customer payment terms permission (e2e)', () => {
       where: { firebaseUid: tenant.firebaseUid },
     });
     for (const role of ['ADMIN', 'SALES', 'ACCOUNTING', 'TECH'] as const) {
-      bearers[role] = await createRoleBearer(
+      const token = await createRoleBearer(
         app,
         suite.basePrisma,
         tenant,
         active_site_id as string,
         role,
       );
+      bearers[role] = `Bearer ${token}`;
     }
   });
 
