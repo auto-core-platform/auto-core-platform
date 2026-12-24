@@ -193,7 +193,7 @@ test.describe('Kunde → Einwilligungen: letzter Versuch (AUT-2829)', () => {
           await expect(card.getByTestId('privacy-status')).toHaveText(copy.privacy.status.never)
           const resend = line.getByRole('button', { name: copy.privacy.actions.resend })
           await expect(resend).toBeEnabled()
-          expect((await resend.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+          await expect.poll(async () => Math.round((await resend.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
           await line.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
           await testInfo.attach(`privacy-attempt-${attempt.name}-${language}-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
         })
