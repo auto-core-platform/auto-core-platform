@@ -588,7 +588,11 @@ describe('WorkshopPickPartsService', () => {
         where: expect.objectContaining({
           id: 'wo-1',
           status: {
-            in: [WorkshopOrderStatus.INTAKE, WorkshopOrderStatus.IN_PROGRESS],
+            in: [
+              WorkshopOrderStatus.SCHEDULED,
+              WorkshopOrderStatus.INTAKE,
+              WorkshopOrderStatus.IN_PROGRESS,
+            ],
           },
         }),
         data: {

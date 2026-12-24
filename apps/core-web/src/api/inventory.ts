@@ -344,7 +344,7 @@ export function useReceiveInventoryStock(itemId: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...inventoryKeys.all, 'receive-stock'],
-        mutationFn: async (data: { locationId: string; quantity: number; unitCost?: number; reference?: string }) => {
+        mutationFn: async (data: { locationId: string; quantity: number; unitCost?: number; reference?: string; creditNoteId?: string }) => {
             const response = await fetchWithAuth(`/api/inventory/${itemId}/receive`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -529,18 +529,29 @@ export function useCreateInventoryItem() {
     })
 }
 
-/** Available stock of up to 50 items at one site of the tenant (display only; staging/transit excluded). */
+/** The route takes at most 50 items per call. */
+const STOCK_AT_SITE_BATCH = 50
+
+async function fetchStockAtSite(siteId: string, ids: string[]) {
+    const searchParams = new URLSearchParams({ siteId, itemIds: ids.join(',') })
+    const response = await fetchWithAuth(`/api/inventory/stock-at-site?${searchParams.toString()}`)
+    if (!response.ok) {
+        throw await parseApiError(response, 'Failed to fetch stock at site')
+    }
+    return response.json() as Promise<InventorySiteItemStock[]>
+}
+
+/** Available stock of items at one site of the tenant (display only; staging/transit excluded): one request per 50 items. */
 export function useInventoryStockAtSite(siteId: string, itemIds: string[], enabled = true) {
     const ids = [...new Set(itemIds)].sort()
     return useQuery<InventorySiteItemStock[]>({
         queryKey: inventoryKeys.stockAtSite(siteId, ids),
         queryFn: async () => {
-            const searchParams = new URLSearchParams({ siteId, itemIds: ids.join(',') })
-            const response = await fetchWithAuth(`/api/inventory/stock-at-site?${searchParams.toString()}`)
-            if (!response.ok) {
-                throw await parseApiError(response, 'Failed to fetch stock at site')
+            const batches: Promise<InventorySiteItemStock[]>[] = []
+            for (let start = 0; start < ids.length; start += STOCK_AT_SITE_BATCH) {
+                batches.push(fetchStockAtSite(siteId, ids.slice(start, start + STOCK_AT_SITE_BATCH)))
             }
-            return response.json() as Promise<InventorySiteItemStock[]>
+            return (await Promise.all(batches)).flat()
         },
         enabled: enabled && Boolean(siteId) && ids.length > 0,
     })

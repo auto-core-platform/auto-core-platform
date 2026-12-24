@@ -37,7 +37,10 @@ export function createDuplicateCheckPrisma(
         return picked;
       });
   });
-  return { customer: { findMany } } as unknown as PrismaService;
+  const site = {
+    findFirst: jest.fn(async () => ({ legal_entity: { country_iso: 'AT' } })),
+  };
+  return { customer: { findMany }, site } as unknown as PrismaService;
 }
 
 function asString(value: unknown): string {
@@ -66,6 +69,11 @@ function matchesDuplicateCheckWhere(
     if (Array.isArray(where.OR)) {
       const phone = asString(row.phone);
       const matched = where.OR.some((clause) => {
+        const digits = (clause as { phone_digits?: { contains?: string } })
+          .phone_digits?.contains;
+        if (typeof digits === 'string') {
+          return asString(row.phone_digits).includes(digits);
+        }
         const contains = (clause as { phone?: { contains?: string } }).phone
           ?.contains;
         return (

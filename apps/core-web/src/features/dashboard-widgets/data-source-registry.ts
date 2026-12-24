@@ -8,6 +8,7 @@ import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import {
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
+  upgradeDueTodayLink,
   WORKSHOP_ORDER_EXACT_FILTER_MAP,
   WORKSHOP_ORDER_STATUS_SCOPE_FIELDS,
 } from '@/api/workshop-order-filters'
@@ -20,6 +21,7 @@ import {
 } from '@/api/purchase-invoice-filters'
 import { VENDOR_BRAND_FILTER_FIELD } from '@/api/vendor-list'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
 type WidgetSourceDefinition = {
@@ -55,7 +57,7 @@ type WidgetSourceDefinition = {
 function withWidgetQuickFilter(queryParams: DataTableQueryParams): DataTableQueryParams {
   return queryParams.filters.some((filter) => filter.field === 'status')
     ? resolveWorkshopOrderQuickFilter(queryParams)
-    : queryParams
+    : upgradeDueTodayLink(queryParams)
 }
 
 /** The list shows open orders by default, so a widget saved from it must say so. */
@@ -66,6 +68,14 @@ function explicitWorkshopOrderHref(href: string): string {
   if (saysSo) return href
   url.searchParams.set('filter_status', 'open')
   return `${url.pathname}${url.search}`
+}
+
+/** The payables page is the bill list fixed to posted bills, so its widget is stored as exactly that list. */
+function billListHref(href: string): string {
+  const url = new URL(href, 'http://localhost')
+  if (url.pathname !== APP_ROUTE_PATHS.payables) return href
+  url.searchParams.set('filter_status', 'POSTED')
+  return `/purchase-bills${url.search}`
 }
 
 /** The href to store for a widget created from the list the user is looking at. */
@@ -107,6 +117,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'purchase-bills',
     pathPrefix: '/purchase-bills',
+    widgetHref: billListHref,
     // The list's status, due (`overdue`, `due_soon`, `skonto`, `pay_week`) and vendor filters, sent as the list sends them.
     serverFilterFields: ['status', 'due', 'vendorId'],
     clientFilterFields: ['vendor_invoice_number', 'vendor.name'],
@@ -188,7 +199,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'customers',
     pathPrefix: '/customers',
-    serverFilterFields: ['type', 'restricted', 'privacy_stale'],
+    serverFilterFields: ['type', 'restricted', 'privacy_stale', 'advertising_blocked'],
     clientFilterFields: ['last_name', 'email', 'address_city'],
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams()
@@ -197,7 +208,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       if (queryParams.search) params.set('search', queryParams.search)
       if (queryParams.sortField) params.set('sortField', queryParams.sortField)
       if (queryParams.sortDirection) params.set('sortDirection', queryParams.sortDirection)
-      for (const field of ['type', 'restricted', 'privacy_stale']) {
+      for (const field of ['type', 'restricted', 'privacy_stale', 'advertising_blocked']) {
         const value = queryParams.filters.find((filter) => filter.field === field)?.value
         if (value) params.set(field, value)
       }

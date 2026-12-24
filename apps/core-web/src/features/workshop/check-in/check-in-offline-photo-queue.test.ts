@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  flushPhotoQueueRetries,
   processCheckInPhotoQueue,
   resetCheckInPhotoQueueProcessorLocks,
 } from './check-in-offline-photo-queue'
 import type { CheckInOfflineScope } from './check-in-offline-scope'
+import { splitQueuedPhotos } from './check-in-queued-photos'
 import { createCheckInSendTurn } from './check-in-send'
 
 const uploadWorkshopCheckInMedia = vi.fn()
@@ -166,7 +168,7 @@ describe('processCheckInPhotoQueue', () => {
     expect(onRevisionChange).not.toHaveBeenCalled()
   })
 
-  it('pauses on upload conflict without immediate replay', async () => {
+  it('tries a photo again later when the revision keeps moving, without immediate replay', async () => {
     const photo = {
       clientUploadId: 'photo-a',
       scopeKey: 'scope',
@@ -187,20 +189,12 @@ describe('processCheckInPhotoQueue', () => {
       code: 'CHECK_IN_CONFLICT',
       status: 409,
     })
-    const onUploadConflict = vi.fn()
+    await processCheckInPhotoQueue(baseContext)
 
-    await processCheckInPhotoQueue({
-      ...baseContext,
-      onUploadConflict,
-    })
-
-    expect(onUploadConflict).toHaveBeenCalled()
-    expect(upsertQueuedPhoto).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'failed',
-        nextRetryAt: null,
-        lastErrorCode: 'CHECK_IN_CONFLICT',
-      }),
+    // Once at once, the next one after a delay.
+    expect(uploadWorkshopCheckInMedia.mock.calls.length).toBeLessThanOrEqual(2)
+    expect(upsertQueuedPhoto).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'failed', nextRetryAt: expect.any(Number), lastErrorCode: 'CHECK_IN_CONFLICT' }),
     )
   })
 
@@ -282,12 +276,96 @@ describe('processCheckInPhotoQueue', () => {
     uploadWorkshopCheckInMedia
       .mockRejectedValueOnce({ code: 'CHECK_IN_CONFLICT', status: 409 })
       .mockResolvedValue({ media: { id: 'photo-a' }, httpStatus: 201 })
-    const onUploadConflict = vi.fn()
 
-    await processCheckInPhotoQueue({ ...baseContext, onUploadConflict })
+    await processCheckInPhotoQueue(baseContext)
 
     expect(revisionsSent()).toEqual([4, 5])
-    expect(onUploadConflict).not.toHaveBeenCalled()
+  })
+
+  it('goes on with the next photo after one that got a 409 twice', async () => {
+    listQueuedPhotosForScope.mockReset()
+    uploadWorkshopCheckInMedia.mockReset()
+    const conflict = { code: 'CHECK_IN_CONFLICT', status: 409 }
+    listQueuedPhotosForScope
+      .mockResolvedValueOnce([queued('photo-a'), queued('photo-b', { createdAt: 2 })])
+      .mockResolvedValue([])
+    uploadWorkshopCheckInMedia
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValue({ media: { id: 'photo-b' }, httpStatus: 201 })
+
+    await processCheckInPhotoQueue(baseContext)
+
+    expect(uploadWorkshopCheckInMedia.mock.calls.map((call) => call[1].clientUploadId)).toEqual(['photo-a', 'photo-a', 'photo-b'])
+  })
+
+  /** A device store that keeps what is written, and a server whose revision moves with every read. */
+  function openQueue(ids: string[], answer: (revision: number) => unknown) {
+    const rows = new Map(ids.map((id, index) => [id, queued(id, { createdAt: index }) as Record<string, unknown>]))
+    listQueuedPhotosForScope.mockReset()
+    listQueuedPhotosForScope.mockImplementation(async () => [...rows.values()])
+    upsertQueuedPhoto.mockImplementation(async (row: { clientUploadId: string }) => void rows.set(row.clientUploadId, row))
+    deleteQueuedPhoto.mockImplementation(async (id: string) => void rows.delete(id))
+    uploadWorkshopCheckInMedia.mockReset()
+    uploadWorkshopCheckInMedia.mockImplementation(async (_order, { expectedRevision }) => answer(expectedRevision))
+    let known = 4
+    const onCompleted = vi.fn()
+    const context = {
+      ...baseContext,
+      getExpectedRevision: () => known,
+      onRefreshRevision: vi.fn(async () => (known += 1)),
+      onCompleted,
+    }
+    return { rows, context, onCompleted }
+  }
+  const refuse = (code: string) => () => Promise.reject({ code, status: 409 })
+
+  it('sends a newer revision with every retry after a 409, waits longer each time and then leaves it to the retry button', async () => {
+    vi.useFakeTimers()
+    try {
+      const { rows, context } = openQueue(['photo-a'], refuse('CHECK_IN_CONFLICT'))
+      await processCheckInPhotoQueue(context)
+      expect(revisionsSent()).toEqual([4, 5])
+
+      await vi.advanceTimersByTimeAsync(999)
+      expect(revisionsSent()).toHaveLength(2)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(revisionsSent()).toEqual([4, 5, 5, 6])
+
+      await vi.advanceTimersByTimeAsync(3_999)
+      expect(revisionsSent()).toHaveLength(4)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(revisionsSent()).toEqual([4, 5, 5, 6, 6, 7])
+
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(revisionsSent()).toHaveLength(6)
+      const left = rows.get('photo-a')
+      expect(left).toMatchObject({ status: 'failed', nextRetryAt: null })
+      // Refused uploads moved nothing: a later answer must not be taken for theirs.
+      expect(left?.sentRevision).toBeUndefined()
+      expect(splitQueuedPhotos([...rows.values()] as never).waitingPhotoIds).toEqual(['photo-a'])
+
+      uploadWorkshopCheckInMedia.mockResolvedValue({ media: { id: 'photo-a' }, httpStatus: 201 })
+      await flushPhotoQueueRetries(scope, context)
+      expect(rows.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops at once and says so when the check-in was completed elsewhere', async () => {
+    vi.useFakeTimers()
+    try {
+      const { rows, context, onCompleted } = openQueue(['photo-a', 'photo-b'], refuse('CHECK_IN_COMPLETED'))
+      await processCheckInPhotoQueue(context)
+      await vi.advanceTimersByTimeAsync(600_000)
+
+      expect(revisionsSent()).toEqual([4])
+      expect(onCompleted).toHaveBeenCalledTimes(1)
+      expect([...rows.keys()]).toEqual(['photo-a', 'photo-b'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('sends two photos queued before a reload from the revision the server holds', async () => {

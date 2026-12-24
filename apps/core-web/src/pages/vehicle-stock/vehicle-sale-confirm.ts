@@ -1,11 +1,13 @@
 import type { TFunction } from 'i18next'
 import type { Customer } from '@/api/types'
-import type { VehicleStockDetail } from '@/api/vehicle-stock'
+import type { ConfirmedVehicleSale, VehicleLoanerBooking, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
-import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
+import { formatCurrency, formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { loanerCustomerName } from './sale-loan'
 import type { SaleDeposit } from './sale-deposit'
+import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 
 export type VehicleSaleConfirmInput = {
   vehicle: Pick<VehicleStockDetail, 'year' | 'make' | 'model' | 'first_registration_date'> | undefined
@@ -19,6 +21,17 @@ export type VehicleSaleConfirmInput = {
   deposit?: SaleDeposit | null
   /** An open recall or campaign: the confirmation warns, it does not block. */
   openNotices?: readonly Pick<VehicleNotice, 'type' | 'title' | 'external_ref'>[]
+  /** Open loaner reservations of the car: the confirmation warns, it does not block. */
+  loanerReservations?: readonly VehicleLoanerBooking[]
+}
+
+function loanerReservationLines(t: TFunction<'vehicleStock'>, reservations: readonly VehicleLoanerBooking[] = []): string[] {
+  return reservations.map((booking) =>
+    t('sale.confirm.loanerReservation', {
+      name: loanerCustomerName(booking),
+      from: formatDateTime(booking.planned_from),
+    }),
+  )
 }
 
 function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
@@ -29,6 +42,18 @@ function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null 
 
 function depositWarnings(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
   return deposit ? [t('sale.deposit.notOnInvoice')] : []
+}
+
+/** The price, buyer and trade-in of that summary, sent with the invoice request so the server can compare. */
+export function confirmedVehicleSale(
+  facts: Pick<VehicleSaleDraftFacts, 'sale_price' | 'customer_id'>,
+  tradeIn: TradeInSummary | null,
+): ConfirmedVehicleSale {
+  return {
+    sale_price: facts.sale_price,
+    customer_id: facts.customer_id,
+    trade_in: tradeIn ? { vin: tradeIn.vin, allowance: tradeIn.purchase_price } : null,
+  }
 }
 
 /** Plain-text summary shown in the finalize confirmation: one `label: value` line per fact, then warnings. */
@@ -66,6 +91,7 @@ export function buildVehicleSaleConfirmSummary(
     const label = [formatVehicleNoticeType(notice.type), notice.external_ref].filter(Boolean).join(' ')
     lines.push(t('sale.confirm.openNotice', { label, title: notice.title }))
   }
+  lines.push(...loanerReservationLines(t, input.loanerReservations))
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')
 }

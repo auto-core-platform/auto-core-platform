@@ -339,6 +339,15 @@ export function canCreateVehicleCampaign(access: Access | null | undefined): boo
   return can(access, 'vehicle.campaign.create')
 }
 
+/** Art. 15 and Art. 20 downloads: admins only, as the API enforces. */
+export function canExportCustomerData(access: Access | null | undefined): boolean {
+  return can(access, 'customer.gdpr_export')
+}
+
+export function canEraseCustomerData(access: Access | null | undefined): boolean {
+  return can(access, 'customer.erase')
+}
+
 /** Who may read the consent ledger and the privacy declaration card. */
 export function canReadCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.read')
@@ -347,6 +356,11 @@ export function canReadCustomerConsent(access: Access | null | undefined): boole
 /** Same roles as the customer consent ledger. */
 export function canManageCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.record')
+}
+
+/** Lifting an Art. 21 objection is for owner and admin only. */
+export function canLiftCustomerPrivacyObjection(access: Access | null | undefined): boolean {
+  return can(access, 'customer.privacy_objection.lift')
 }
 
 /** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */

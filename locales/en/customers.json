@@ -94,8 +94,10 @@
     "filters": {
       "restricted": "Legacy (GDPR-restricted)",
       "hidden": "{{count}} hidden",
-      "privacyStale": "Privacy notice outdated"
-    }
+      "privacyStale": "Privacy notice outdated",
+      "advertisingBlocked": "Advertising blocked"
+    },
+    "deleteBlockedAskAdmin": "Linked orders or invoices. Please ask an administrator."
   },
   "peek": {
     "titleFallback": "Customer",
@@ -298,7 +300,9 @@
       "default_bill_to_customer_id": "Default bill-to",
       "labor_price_group_id": "Labor price group",
       "custom_fields": "Custom fields",
-      "dunning_block": "Dunning block"
+      "dunning_block": "Dunning block",
+      "mail_stop": "Advertising block",
+      "privacy_objection": "Privacy objection"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -317,6 +321,11 @@
     "updated": "Customer updated",
     "created": "Customer created",
     "saveFailed": "Failed to save customer",
+    "duplicate": {
+      "exists": "{{customer}} already exists",
+      "open": "Open this customer",
+      "createAnyway": "Create anyway"
+    },
     "openExisting": "Open customer",
     "moreDetails": "More details",
     "requiredHint": "* Required",
@@ -491,7 +500,8 @@
       "signedPdf": "Proof PDF",
       "printTemplate": "Print form",
       "paper": "Record paper signature",
-      "paperProof": "Paper proof"
+      "paperProof": "Paper proof",
+      "resend": "Send again"
     },
     "template": {
       "setUp": "Set up template",
@@ -571,6 +581,115 @@
         "file": "File is missing",
         "fileTooLarge": "File larger than 10 MB"
       }
+    },
+    "attempt": {
+      "failed": "Sending on {{date}} failed ({{channel}}): {{reason}}",
+      "rejected": "Request of {{date}} rejected ({{channel}}): {{reason}}",
+      "expired": "Request of {{date}} expired ({{channel}}): not signed in time",
+      "cancelled": "Request of {{date}} cancelled ({{channel}}): {{reason}}",
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link by email",
+        "LINK_HANDOUT": "Link handed over"
+      },
+      "failureReason": {
+        "PROVIDER_REJECTED": "not accepted by autosign",
+        "CLIENT_UNKNOWN": "tablet no longer registered",
+        "DOCUMENT_TOO_LARGE": "document too large",
+        "EXTERNAL_LINKS_DISABLED": "links are switched off in autosign",
+        "PROVIDER_EMAIL_FAILED": "email via autosign failed",
+        "PROVIDER_UNAVAILABLE": "autosign unreachable",
+        "CONNECTION_UNAVAILABLE": "autosign connection unavailable",
+        "TEMPLATE_MISSING": "template no longer available",
+        "OTHER": "technical error"
+      },
+      "cancelReason": {
+        "WITHDRAWN": "withdrawn",
+        "TEMPLATE_SUPERSEDED": "new template version",
+        "CUSTOMER_ERASED": "customer deleted",
+        "OTHER": "not completed"
+      }
+    }
+  },
+  "advertisingBlock": {
+    "blockedTitle": "Advertising blocked",
+    "historyTitle": "Earlier advertising block",
+    "hintLabel": "About the advertising block",
+    "scope": "Blocks advertising and reminders. Order and invoice messages stay allowed.",
+    "origin": "Origin: {{source}} · {{date}}",
+    "originImport": "Import",
+    "originStaff": "Staff",
+    "dateUnknown": "date unknown",
+    "removed": "removed on {{date}} by {{name}}",
+    "newConsent": "New consent on file. The block still applies.",
+    "adminOnly": "Only an owner or admin can lift this",
+    "set": "Block advertising",
+    "setTitle": "Block advertising",
+    "setText": "The customer wants no advertising.",
+    "cancel": "Cancel",
+    "keep": "Keep block",
+    "saved": "Advertising blocked",
+    "failed": "The block could not be saved",
+    "useConsent": "Use new consent as proof",
+    "reason": "Reason",
+    "reasonRequired": "Reason *",
+    "missingEither": "Reason or new consent missing",
+    "missingConsent": "New consent missing",
+    "missingReason": "Reason missing",
+    "objectionStillApplies": "Privacy objection still applies (lift: owner/admin)",
+    "mail_stop": {
+      "title": "Advertising block",
+      "remove": "Remove block",
+      "removeTitle": "Remove advertising block",
+      "rule": "A reason or a new consent is needed.",
+      "stillApplies": "New consent recorded. The advertising block still applies.",
+      "removedToast": "Advertising block removed",
+      "notActive": "No advertising block active"
+    },
+    "privacy_objection": {
+      "title": "Privacy objection",
+      "remove": "Lift objection",
+      "removeTitle": "Lift privacy objection",
+      "rule": "A new consent and a reason are needed.",
+      "stillApplies": "New consent recorded. The objection still applies.",
+      "removedToast": "Privacy objection lifted",
+      "notActive": "No privacy objection active"
+    }
+  },
+  "gdpr": {
+    "title": "Data protection",
+    "infoLabel": "About data protection",
+    "infoText": "The access report (Art. 15) and data export (Art. 20) download as JSON files. “Erase data” anonymises the customer data; documents are kept because of legal retention duties. Deadline for requests: one month.",
+    "access": "Download access report",
+    "export": "Export data",
+    "erase": "Erase data",
+    "searchKeywords": "GDPR DSGVO privacy access request export erasure delete Art. 15 17 20",
+    "files": {
+      "access": "access-report",
+      "export": "data-export"
+    },
+    "downloaded": "File downloaded",
+    "downloadFailed": "Download failed",
+    "erased": "Customer data erased",
+    "alreadyErased": "Data was already erased",
+    "eraseFailed": "Erasure failed",
+    "dialog": {
+      "title": "Permanently erase data",
+      "loadingInvoices": "Loading open invoices …",
+      "invoicesFailed": "Open invoices not loaded",
+      "retry": "Reload",
+      "noInvoices": "No open invoices",
+      "invoices_one": "{{count}} open invoice ({{amount}})",
+      "invoices_other": "{{count}} open invoices ({{amount}})",
+      "noOrders": "No open orders",
+      "orders_one": "{{count}} open order",
+      "orders_other": "{{count}} open orders",
+      "nameLabel": "Type “{{name}}” to confirm",
+      "typeNameReason": "Enter the customer’s name",
+      "invoicesReason": "Open invoices must be loaded",
+      "cancelReservations": "Cancel reservations",
+      "confirmReservationsReason": "Confirm cancelling the reservations",
+      "cancel": "Cancel"
     }
   },
   "merge": {

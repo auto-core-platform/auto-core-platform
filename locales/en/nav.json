@@ -51,6 +51,8 @@
     "more": "More",
     "createTitle": "Create new",
     "punchTitle": "Time clock",
+    "punchTitleFor": "Time clock – {{name}}",
+    "punchNotYou": "Not you?",
     "punchUnavailable": "Time clock is not available.",
     "punchLoading": "Loading time clock …",
     "tyrePrepare": "Tyres"
@@ -96,6 +98,7 @@
     "creditNotes": "Credit Notes",
     "accountingExportReadiness": "Export Readiness",
     "bankReconciliation": "Bank reconciliation",
+    "revenue": "Revenue",
     "receivables": "Receivables",
     "paymentJournal": "Payment journal",
     "payables": "Payables",
@@ -110,7 +113,8 @@
   },
   "navReportActions": {
     "age": "Open stock age report",
-    "margin": "Open gross margin report"
+    "margin": "Open gross margin report",
+    "timeClockMonth": "Monthly attendance"
   },
   "navKeywords": {
     "partsDemand": "missing parts shortage",
@@ -119,7 +123,9 @@
     "openCampaigns": "recall campaign manufacturer action recall code",
     "vehicleStockReports": "stock age days in stock long-term stock gross margin profit inventory value Standzeit Rohertrag Langsteher Marge",
     "vehicleStockReportAge": "stock age days in stock long-term stock inventory value report Standzeit Langsteher",
-    "vehicleStockReportMargin": "gross margin profit report Rohertrag Marge"
+    "vehicleStockReportMargin": "gross margin profit report Rohertrag Marge",
+    "timeClock": "attendance punch clock in out break Zeiterfassung Stempeluhr stempeln Anwesenheit Kommen Gehen Pause",
+    "timeClockMonth": "payroll month Lohn Monatsauswertung"
   },
   "search": {
     "label": "Search",
@@ -343,7 +349,8 @@
     "login": "Sign in",
     "notFound": "Page not found",
     "tyrePrepare": "Prepare tyres",
-    "mechanicLeave": "My leave"
+    "mechanicLeave": "My leave",
+    "workshopLoanerWhoHad": "Who had the car?"
   },
   "tenantContextMismatch": {
     "title": "Different dealership active",

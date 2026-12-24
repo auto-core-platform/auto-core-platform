@@ -40,6 +40,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  TrendingUp,
   WalletCards,
   Wrench,
 } from 'lucide-react'
@@ -388,6 +389,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     id: 'finance',
     labelKey: 'groups.finance',
     items: [
+      {
+        id: 'revenue',
+        labelKey: 'modules.revenue',
+        to: APP_ROUTE_PATHS.revenue,
+        icon: TrendingUp,
+        isVisible: (context) => hasPermission(context, 'finance.revenue_report.read'),
+        isActive: prefixMatch('/finance/revenue'),
+      },
       {
         id: 'credit-notes',
         labelKey: 'modules.creditNotes',

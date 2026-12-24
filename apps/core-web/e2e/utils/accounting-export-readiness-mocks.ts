@@ -9,6 +9,7 @@ export type MockReadinessDocument = {
   kind?: string;
   date?: string;
   partyName?: string | null;
+  vendorId?: string | null;
   grossTotal?: string | null;
   status?: 'EXPORTABLE' | 'BLOCKED';
   /** Blocker of a BLOCKED document; default CANCELLED_DOCUMENT. */
@@ -81,6 +82,7 @@ function toRow(doc: MockReadinessDocument) {
     date: doc.date ?? '2026-11-10',
     site: null,
     partyName: doc.partyName ?? null,
+    vendorId: doc.vendorId ?? null,
     grossTotal: doc.grossTotal ?? null,
     status,
     blockers: toBlockers(doc, status),
@@ -111,7 +113,14 @@ function isInPeriod(date: string, params: URLSearchParams) {
 function applyQuery(rows: ReturnType<typeof toRow>[], params: URLSearchParams) {
   const term = (params.get('search') ?? '').toLowerCase();
   const direction = params.get('sortDirection') === 'desc' ? -1 : 1;
-  const filtered = rows.filter((row) => !term || `${row.partyName ?? ''} ${row.number}`.toLowerCase().includes(term));
+  const status = params.get('status');
+  const filtered = rows.filter(
+    (row) => (!status || row.status === status) && (!term || `${row.partyName ?? ''} ${row.number}`.toLowerCase().includes(term)),
+  );
+  // Like the API: blocked first by default, each group in the given (date) order.
+  if ((params.get('sortField') ?? 'status') === 'status') {
+    return [...filtered].sort((a, b) => a.status.localeCompare(b.status) * direction);
+  }
   if (params.get('sortField') !== 'gross') return filtered;
   return [...filtered].sort((a, b) => (Number(a.grossTotal ?? 0) - Number(b.grossTotal ?? 0)) * direction);
 }
@@ -120,13 +129,14 @@ function applyQuery(rows: ReturnType<typeof toRow>[], params: URLSearchParams) {
 export async function mockAccountingExportReadiness(page: Page, options: MockReadinessOptions) {
   if (options.session) await mockSession(page, options.session);
   const entity = options.entity ?? createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });
-  const rows = options.documents.map(toRow);
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([entity]) }),
   );
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-export-readiness'), (route) => {
     const url = new URL(route.request().url());
     options.onRequest?.(url.searchParams);
+    // Built per request, so a spec may change a document (e.g. after a save).
+    const rows = options.documents.map(toRow);
     const limit = Number(url.searchParams.get('limit') ?? 25);
     const current = Number(url.searchParams.get('page') ?? 1);
     const inPeriod = options.filterByPeriod ? rows.filter((row) => isInPeriod(row.date, url.searchParams)) : rows;

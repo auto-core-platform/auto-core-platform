@@ -7,6 +7,7 @@ import { AGENT_POLICY_AUDIT_SOURCE } from '../src/agent-policy/agent-policy.cons
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -243,6 +244,68 @@ describe('Agent policy (e2e)', () => {
     expect(audit?.after).toBeTruthy();
     expect(audit?.diff).toBeTruthy();
   });
+
+  it('records switching a rule off in the audit log diff', async () => {
+    const update = await request(app.getHttpServer())
+      .put('/api/agent-policy/rules/customer.create')
+      .set('Authorization', authHeaderA)
+      .send({ tier: AgentPolicyTier.PROPOSE, enabled: true })
+      .expect(200);
+    expect(update.body.manual_only).toBe(false);
+    const off = await request(app.getHttpServer())
+      .put('/api/agent-policy/rules/customer.create')
+      .set('Authorization', authHeaderA)
+      .send({ tier: AgentPolicyTier.PROPOSE, enabled: false })
+      .expect(200);
+
+    const audit = await prismaA.auditLog.findFirst({
+      where: { entity_type: 'AgentPolicyRule', entity_id: off.body.id },
+    });
+
+    expect(audit?.diff).toMatchObject({
+      enabled: { before: true, after: false },
+    });
+  });
+
+  it('marks hard-floor actions as manual-only in the rule list', async () => {
+    const list = await request(app.getHttpServer())
+      .get('/api/agent-policy/rules')
+      .set('Authorization', authHeaderA)
+      .expect(200);
+    const manualOnly = new Map<string, boolean>(
+      list.body.data.map(
+        (rule: { action_type: string; manual_only: boolean }) => [
+          rule.action_type,
+          rule.manual_only,
+        ],
+      ),
+    );
+
+    expect(manualOnly.get('invoice.finalize')).toBe(true);
+    expect(manualOnly.get('customer.create')).toBe(false);
+  });
+
+  it.each(['SALES', 'TECH'] as const)(
+    'refuses %s reading and changing the rules with 403',
+    async (role) => {
+      const header = await createMemberBearer(
+        prisma,
+        app.get(AuthService),
+        tenantA,
+        role,
+      );
+
+      await request(app.getHttpServer())
+        .get('/api/agent-policy/rules')
+        .set('Authorization', header)
+        .expect(403);
+      await request(app.getHttpServer())
+        .put('/api/agent-policy/rules/customer.create')
+        .set('Authorization', header)
+        .send({ tier: AgentPolicyTier.PROPOSE, enabled: true })
+        .expect(403);
+    },
+  );
 
   it('evaluates amount escalation and hard floor', async () => {
     await request(app.getHttpServer())

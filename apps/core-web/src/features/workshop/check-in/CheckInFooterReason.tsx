@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { CheckInPhotoBlock } from './check-in-review-photos'
 import { checkInFooterReason, checkInMissingFields, type CheckInFooterReason } from './check-in-complete-blocker'
 
 type GateInput = {
@@ -12,6 +13,7 @@ type GateInput = {
   readOnly: boolean
   online: boolean
   odometerPending: boolean
+  photoBlock: CheckInPhotoBlock | null
 }
 
 /** What still blocks "Weiter" / "Annahme abschließen". */
@@ -27,6 +29,7 @@ export function checkInCompletionGate(input: GateInput) {
     reviewing: input.step === 'review' && !input.readOnly,
     missingFields,
     online: input.online,
+    photoBlock: input.photoBlock,
   })
   return { missingFields, nextBlocked: nextBlockedByChecklist || odometerPending, reason }
 }
@@ -39,6 +42,8 @@ export function CheckInFooterReasonLine({ reason }: { reason: CheckInFooterReaso
     if (reason.kind === 'offline') return t('checkIn.complete.offline')
     if (reason.kind === 'odometer') return t('checkIn.odometer.nextBlocked')
     if (reason.kind === 'next') return t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
+    if (reason.kind === 'photosWaiting') return t('checkIn.complete.photosWaiting', { count: reason.count })
+    if (reason.kind === 'photosUnavailable') return t('checkIn.complete.photosUnavailable')
     return t('checkIn.complete.missing', {
       fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
     })
