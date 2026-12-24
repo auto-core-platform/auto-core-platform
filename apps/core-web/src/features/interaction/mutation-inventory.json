@@ -1590,6 +1590,27 @@
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
     },
     {
+      "operationId": "finance.creditNoteRequest.create",
+      "owningHook": "useCreateCreditNoteRequest",
+      "sourceFile": "api/credit-note-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks remaining quantities and values the request; the client cannot predict either."
+    },
+    {
+      "operationId": "finance.creditNoteRequest.convert",
+      "owningHook": "useConvertCreditNoteRequest",
+      "sourceFile": "api/credit-note-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates a credit note draft under remaining-quantity and fiscal-lock checks; a second decision is refused by the server."
+    },
+    {
+      "operationId": "finance.creditNoteRequest.reject",
+      "owningHook": "useRejectCreditNoteRequest",
+      "sourceFile": "api/credit-note-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only one decision can win; the server says whether the request is still open."
+    },
+    {
       "operationId": "import.openItemSnapshot.restorePrevious",
       "owningHook": "useRestoreOpenItemSnapshot",
       "sourceFile": "api/import-snapshot-restore.ts",

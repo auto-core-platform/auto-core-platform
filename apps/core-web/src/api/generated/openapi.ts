@@ -7142,6 +7142,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/credit-note-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a credit note (OWNER/ADMIN/SALES) */
+        post: operations["CreditNoteRequestsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-note-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open credit note requests of the active site */
+        get: operations["CreditNoteRequestsController_listOpen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-note-requests/{id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn an open request into a credit note draft (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["CreditNoteRequestsController_convert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-note-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open request with a reason (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["CreditNoteRequestsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/search": {
         parameters: {
             query?: never;
@@ -22329,11 +22397,40 @@ export interface components {
         VoidCreditNoteDto: {
             expectedVersion: number;
         };
+        /** @enum {string} */
+        CreditNoteRequestStatus: "OPEN" | "CONVERTED" | "REJECTED";
+        CreditNoteRequestLineDto: {
+            description: string;
+            quantity: string | null;
+            netAmount: string | null;
+        };
+        CreditNoteRequestResponseDto: {
+            id: string;
+            invoiceId: string;
+            invoiceNumber: string | null;
+            customerName: string | null;
+            status: components["schemas"]["CreditNoteRequestStatus"];
+            /** @enum {string} */
+            mode: "FULL" | "PARTIAL";
+            reason: string;
+            /** @description Margin-scheme invoice: each line `netAmount` is a gross price reduction. */
+            amountsAreGross: boolean;
+            lines: components["schemas"]["CreditNoteRequestLineDto"][];
+            /** @description Gross value at the time of the request. */
+            totalGross: string;
+            requestedByName: string | null;
+            requestedAt: string;
+            rejectionReason: string | null;
+            creditNoteId: string | null;
+            creditNoteStatus: components["schemas"]["CreditNoteStatus"] | null;
+            creditNumber: string | null;
+        };
         InvoiceCreditContextResponseDto: {
             creditNotes: components["schemas"]["CreditNoteResponseDto"][];
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             /** @enum {string} */
             coverageStatus: "NONE" | "PARTIALLY_CREDITED" | "FULLY_CREDITED";
+            requests: components["schemas"]["CreditNoteRequestResponseDto"][];
         };
         DistributeCreditDiscountDto: {
             /** @enum {string} */
@@ -22369,6 +22466,20 @@ export interface components {
             /** @enum {string} */
             mode: "FULL" | "PARTIAL";
             lines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        CreateCreditNoteRequestDto: {
+            reason: string;
+            /** @enum {string} */
+            mode: "FULL" | "PARTIAL";
+            lines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        OpenCreditNoteRequestsResponseDto: {
+            data: components["schemas"]["CreditNoteRequestResponseDto"][];
+            /** @description All open requests of the site, also past `data`. */
+            total: number;
+        };
+        RejectCreditNoteRequestDto: {
+            reason: string;
         };
         LaborOperationSearchItemDto: {
             /** Format: uuid */
@@ -42074,6 +42185,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditDiscountDistributionResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCreditNoteRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteRequestResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_listOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenCreditNoteRequestsResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_convert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectCreditNoteRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteRequestResponseDto"];
                 };
             };
         };

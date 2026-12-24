@@ -22927,6 +22927,141 @@
         ]
       }
     },
+    "/api/invoices/{id}/credit-note-requests": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCreditNoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request a credit note (OWNER/ADMIN/SALES)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests": {
+      "get": {
+        "operationId": "CreditNoteRequestsController_listOpen",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenCreditNoteRequestsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open credit note requests of the active site",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests/{id}/convert": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_convert",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn an open request into a credit note draft (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests/{id}/reject": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectCreditNoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open request with a reason (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
     "/api/labor/search": {
       "get": {
         "operationId": "LaborController_search",
@@ -71965,6 +72100,130 @@
           "expectedVersion"
         ]
       },
+      "CreditNoteRequestStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "CONVERTED",
+          "REJECTED"
+        ]
+      },
+      "CreditNoteRequestLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "netAmount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "netAmount"
+        ]
+      },
+      "CreditNoteRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteRequestStatus"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "amountsAreGross": {
+            "type": "boolean",
+            "description": "Margin-scheme invoice: each line `netAmount` is a gross price reduction."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestLineDto"
+            }
+          },
+          "totalGross": {
+            "type": "string",
+            "description": "Gross value at the time of the request."
+          },
+          "requestedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "creditNoteId": {
+            "type": "string",
+            "nullable": true
+          },
+          "creditNoteStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteStatus"
+              }
+            ]
+          },
+          "creditNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "status",
+          "mode",
+          "reason",
+          "amountsAreGross",
+          "lines",
+          "totalGross",
+          "requestedByName",
+          "requestedAt",
+          "rejectionReason",
+          "creditNoteId",
+          "creditNoteStatus",
+          "creditNumber"
+        ]
+      },
       "InvoiceCreditContextResponseDto": {
         "type": "object",
         "properties": {
@@ -71987,12 +72246,19 @@
               "PARTIALLY_CREDITED",
               "FULLY_CREDITED"
             ]
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+            }
           }
         },
         "required": [
           "creditNotes",
           "remainingLines",
-          "coverageStatus"
+          "coverageStatus",
+          "requests"
         ]
       },
       "DistributeCreditDiscountDto": {
@@ -72104,6 +72370,65 @@
           "date",
           "reason",
           "mode"
+        ]
+      },
+      "CreateCreditNoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNotePartialLineDto"
+            }
+          }
+        },
+        "required": [
+          "reason",
+          "mode"
+        ]
+      },
+      "OpenCreditNoteRequestsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "All open requests of the site, also past `data`."
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "RejectCreditNoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "LaborOperationSearchItemDto": {
