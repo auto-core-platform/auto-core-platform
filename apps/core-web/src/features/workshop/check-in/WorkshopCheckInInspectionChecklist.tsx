@@ -71,15 +71,16 @@ export function WorkshopCheckInInspectionChecklist({ orderId, showRequiredErrors
       showRequiredErrors={showRequiredErrors}
       saving={checklist.saving}
       onPassAll={(itemIds) => saveItems(itemIds.map((id) => ({ id, passed: true })))}
-      onSave={(itemId, values) =>
-        saveItems([
+      onSave={async (itemId, values) => {
+        await saveItems([
           {
             id: itemId,
             ...(values.passed !== undefined && { passed: values.passed }),
             ...(values.notes !== undefined && { notes: values.notes }),
           },
         ])
-      }
+        return checklist.settled(itemId)
+      }}
     />
   )
 }

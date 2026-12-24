@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { workshopCheckInKeys } from '@/api/workshop-check-in'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
@@ -47,7 +47,9 @@ function createServer() {
     items: [item('lights', 'Licht'), item('horn', 'Hupe')],
     media: [] as Array<{ id: string; purpose: string; mime_type: string; size_bytes: number; preview_url: string }>,
     reads: { inspection: 0, media: 0 },
-    readsFail: false,
+    failing: [] as Array<'inspection' | 'media'>,
+    /** Runs once, right after the record was read. */
+    afterRecordRead: () => {},
     completions: 0,
     /** Holds the answer of the next checklist read, which the server has already put together. */
     holdRead: null as Promise<void> | null,
@@ -63,9 +65,13 @@ function createServer() {
     const method = init?.method ?? 'GET'
     if (method === 'GET') {
       const part = url.endsWith('/inspection') ? 'inspection' : url.endsWith('/media') ? 'media' : null
-      if (!part) return json(200, server.record)
+      if (!part) {
+        server.afterRecordRead()
+        server.afterRecordRead = () => {}
+        return json(200, server.record)
+      }
       server.reads[part] += 1
-      if (server.readsFail) return json(500, {})
+      if (server.failing.includes(part)) return json(500, {})
       const response = json(200, part === 'media' ? { data: server.media } : inspection())
       const { holdRead } = server
       if (part === 'inspection') server.holdRead = null
@@ -127,6 +133,7 @@ beforeEach(async () => {
 })
 afterEach(() => {
   cleanup()
+  onlineManager.setOnline(true)
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
@@ -190,12 +197,12 @@ it.each([
   const before = server.reads.inspection
   server.answer('lights', { passed: true })
   server.bump()
-  server.readsFail = fails
+  if (fails) server.failing = ['inspection', 'media']
   await loadRecord()
   expect(server.reads.inspection).toBe(before + 1)
   expect(note()).toHaveValue('klingt leise')
 
-  server.readsFail = false
+  server.failing = []
   fireEvent.blur(note())
   await waitFor(() => expect(server.items).toMatchObject([{ passed: true }, { notes: 'klingt leise' }]))
 })
@@ -218,12 +225,10 @@ it('keeps an own answer that is saved while the reload is on its way', async () 
 it('does not complete with changes that could not be loaded before the customer signed', async () => {
   server.answer('lights', { passed: false, notes: 'Links defekt' })
   server.bump()
-  server.readsFail = true
+  server.failing = ['inspection']
   await loadRecord()
-  server.readsFail = false
-  // Photos that could not be loaded block completing on their own.
-  await act(() => client.refetchQueries({ queryKey: workshopCheckInKeys.media('order-1') }))
   await signOnReview()
+  server.failing = []
   fireEvent.click(screen.getByTestId('check-in-complete'))
 
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.complete.changed))
@@ -240,4 +245,90 @@ it('loads the checklist again when the page is opened with an old one in the cac
 
   fireEvent.click(screen.getByRole('button', { name: /Prüfen/ }))
   expect(await screen.findByTestId('check-in-checklist-summary-count')).toHaveTextContent(okCount(1))
+})
+
+it('asks for no second signature when only the photos had to be loaded with the retry button', async () => {
+  server.answer('lights', { passed: true })
+  server.bump()
+  server.failing = ['media']
+  await loadRecord()
+  fireEvent.click(screen.getByRole('button', { name: /Prüfen/ }))
+  server.failing = []
+  fireEvent.click(await screen.findByRole('button', { name: text.actions.retry }))
+  await settle()
+  await signOnReview()
+  fireEvent.click(screen.getByTestId('check-in-complete'))
+
+  await waitFor(() => expect(server.completions).toBe(1))
+  expect(toast.error).not.toHaveBeenCalled()
+})
+
+it('does not count a reload as done that waits for the network', async () => {
+  server.answer('lights', { passed: false, notes: 'Links defekt' })
+  server.bump()
+  server.afterRecordRead = () => onlineManager.setOnline(false)
+  const before = { ...server.reads }
+  await loadRecord()
+  expect(server.reads).toEqual(before)
+  await signOnReview()
+  fireEvent.click(screen.getByTestId('check-in-complete'))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.errors.generic))
+  act(() => onlineManager.setOnline(true))
+
+  expect(await screen.findByText(/Links defekt/)).toBeInTheDocument()
+  expect(await screen.findByTestId('check-in-signature-error')).toBeInTheDocument()
+  expect(server.record.signature_media_id).toBeNull()
+  expect(server.completions).toBe(0)
+})
+
+describe('a note that a colleague changes too', () => {
+  const note = () => screen.getByRole('textbox', { name: /Hupe/ })
+  const changed = (value: string) => deWorkshop.orderHeader.pickup.changed.replace('{{value}}', value)
+  const type = (value: string) => fireEvent.change(note(), { target: { value } })
+  const colleagueWrites = (notes: string) => {
+    server.answer('horn', { notes })
+    server.bump()
+  }
+
+  it('shows the new note after the own one was saved, and leaving the field saves nothing', async () => {
+    type('Meine')
+    fireEvent.blur(note())
+    await waitFor(() => expect(server.items[1].notes).toBe('Meine'))
+    await settle()
+    colleagueWrites('Koll')
+    await loadRecord()
+    expect(note()).toHaveValue('Koll')
+
+    const { revision } = server.record
+    fireEvent.focus(note())
+    fireEvent.blur(note())
+    await settle()
+    expect(server.items[1].notes).toBe('Koll')
+    expect(server.record.revision).toBe(revision)
+    expect(screen.queryByTestId('inspection-note-changed')).toBeNull()
+  })
+
+  it('keeps an unsaved own text, names the new note, and still names it after the own one was saved', async () => {
+    type('Meine')
+    colleagueWrites('Koll')
+    await loadRecord()
+    expect(note()).toHaveValue('Meine')
+    expect(screen.getByTestId('inspection-note-changed')).toHaveTextContent(changed('Koll'))
+    expect(server.items[1].notes).toBe('Koll')
+
+    fireEvent.blur(note())
+    await waitFor(() => expect(server.items[1].notes).toBe('Meine'))
+    await settle()
+    expect(screen.getByTestId('inspection-note-changed')).toHaveTextContent(changed('Koll'))
+  })
+
+  it('does not overwrite a new note the page learns of only when saving, and keeps the own text', async () => {
+    colleagueWrites('Koll')
+    type('Meine')
+    fireEvent.blur(note())
+
+    expect(await screen.findByTestId('inspection-note-changed')).toHaveTextContent(changed('Koll'))
+    expect(note()).toHaveValue('Meine')
+    expect(server.items[1].notes).toBe('Koll')
+  })
 })
