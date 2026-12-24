@@ -133,6 +133,17 @@ async function mockApis(
     },
   );
   await page.route(
+    AutoCorePage.apiRouteMatcher(
+      "/api/bank-reconciliation/transactions/match-overview",
+    ),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [] }),
+      }),
+  );
+  await page.route(
     AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/imports/accounts"),
     (route) =>
       route.fulfill({

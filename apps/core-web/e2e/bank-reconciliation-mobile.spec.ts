@@ -195,3 +195,46 @@ test.describe("Bank reconciliation desktop keeps shortcut hints and inline detai
     expect(problems).toEqual([]);
   });
 });
+
+test.describe("Bank reconciliation bulk review (AUT-2924)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("375px: the review dialog shows payment and invoice before anything is booked", async ({
+    page,
+  }, testInfo) => {
+    const problems = await open(page);
+    await page.route("**/api/bank-reconciliation/transactions/match-overview*", (route) =>
+      route.fulfill({
+        json: {
+          data: txs.slice(0, 2).map((tx, i) => ({
+            transactionId: tx.id,
+            version: 1,
+            quality: "UNAMBIGUOUS",
+            bookingDate: "2026-11-10",
+            remitterName: tx.remitter_name,
+            referenceText: tx.reference_text,
+            isCredit: true,
+            amount: "251.40",
+            match: {
+              invoiceId: `inv-${i + 1}`,
+              invoiceNumber: tx.reference_text,
+              customerName: tx.remitter_name,
+              outstandingAmount: "251.40",
+            },
+          })),
+        },
+      }),
+    );
+    await page.reload();
+
+    await page.locator('[data-action-id="bankTransaction.reviewMatches"]').click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+    await expect(page.locator('[data-action-id="bankTransaction.bookMatches"]')).toBeInViewport();
+    await testInfo.attach("bank-bulk-review-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(problems).toEqual([]);
+  });
+});

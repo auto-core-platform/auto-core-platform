@@ -17,13 +17,12 @@ import {
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
-import { compareRankedSuggestions } from './bank-suggestion-order.js';
 import { loadReferencedInvoices } from './bank-referenced-invoices.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 import { BankPayableService, isSupplierDebit } from './bank-payable.service.js';
+import { limitSuggestions } from './bank-suggestion-limit.js';
 import { loadRecordedTransfers } from './bank-recorded-transfers.js';
 
-const SUGGESTION_LIMIT = 3;
 const CANDIDATE_PAGE_SIZE = 200;
 
 export function settledTransferPayments(
@@ -216,9 +215,7 @@ export class BankSuggestionsService {
       );
       if (!invoices.length) break;
       const page = await this.rankPage(invoices, evidenceScope);
-      best = [...best, ...page]
-        .sort(compareRankedSuggestions)
-        .slice(0, SUGGESTION_LIMIT);
+      best = limitSuggestions([...best, ...page]);
       afterId =
         invoices.length === CANDIDATE_PAGE_SIZE
           ? invoices.at(-1)?.id
@@ -247,9 +244,9 @@ export class BankSuggestionsService {
     const names = await loadCustomerNames(
       this.prisma,
       tenantId,
-      ranked.map(({ customerId }) => customerId),
+      ranked.map(({ suggestion }) => suggestion.customerId),
     );
-    return ranked.map(({ customerId, suggestion }) => ({
+    return ranked.map(({ suggestion: { customerId, ...suggestion } }) => ({
       ...suggestion,
       customerName: names.get(customerId) ?? '',
     }));
@@ -269,8 +266,8 @@ export class BankSuggestionsService {
       return [
         {
           dueDate: invoice.due_date,
-          customerId: invoice.customer_id,
           suggestion: {
+            customerId: invoice.customer_id,
             invoiceId: invoice.id,
             invoiceNumber: invoice.invoice_number ?? '',
             ...invoiceDays(invoice.date, invoice.due_date),

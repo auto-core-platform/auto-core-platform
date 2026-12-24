@@ -400,6 +400,10 @@ async function setupTwoSites(page: Page, switchStatus = 200) {
       }),
     ),
   )
+  // A cell link carries no time, so the planner looks up the first free one (AUT-3828).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/slots'), (route) =>
+    route.fulfill(json({ timezone: 'Europe/Vienna', durationMinutes: 30, slots: [] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
     route.fulfill(json({ mechanics: [], bays: [bayOf()] })),
   )
@@ -1414,7 +1418,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
   test('WHEN a free cell is clicked THEN the planner opens on that day with the bay preselected', async ({ page }, testInfo) => {
     const errors = collectAllFlowErrors(page)
     await setupShellRoutes(page)
-    await setupCapacityRoutes(page, [])
+    await setupSlotRoutes(page, [], { ...FREE_SLOTS, slots: [] })
     await setupPlannerRoutes(page)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
@@ -1617,6 +1621,47 @@ test.describe('AUT-2522: capacity shows the week total once', () => {
       expect(failedResponses).toEqual([])
     })
   }
+})
+
+test.describe('AUT-3828 planning from a capacity cell', () => {
+  // Bay 1 on Monday of the demo week is booked in the morning; the server answers with the first free time after it.
+  const CELL_DAY = '2026-10-12'
+  const FIRST_FREE = { bayId: 'bay-demo-1', bayName: 'Bay 1', startAt: '2026-10-12T11:00:00.000Z', endAt: '2026-10-12T11:30:00.000Z' }
+  const P = DE_WORKSHOP.planner
+
+  async function planFromCell(page: Page) {
+    const requested: string[] = []
+    await setupShellRoutes(page)
+    await setupSlotRoutes(page, requested, { ...FREE_SLOTS, durationMinutes: 30, slots: [FIRST_FREE] })
+    await setupPlannerRoutes(page)
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+    await page.locator(`a[href*="date=${CELL_DAY}"][href*="bayId=bay-demo-1"]`).filter({ visible: true }).click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 1' })).toBeVisible()
+    return { sheet, requested }
+  }
+
+  // Empty and failed lookups are component tests: usePlannerFreeTimeSuggestion.test.ts.
+  test('WHEN "Planen" is clicked in a cell THEN day, bay and first free time are set without an error at 375px', async ({ page }, testInfo) => {
+    const errors = collectAllFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { sheet, requested } = await planFromCell(page)
+
+    await expect(sheet.locator('#planner-start')).toHaveValue('12.10.2026')
+    await expect(sheet.locator('#planner-start-time')).toHaveValue('13:00')
+    await expect(sheet.locator('#planner-end-time')).toHaveValue('13:30')
+    await expect.poll(() => requested[0]).toContain(`fromDate=${CELL_DAY}`)
+    await expect.poll(() => requested[0]).toContain('bayId=bay-demo-1')
+    await expect(sheet.getByTestId('disabled-reason').filter({ visible: true })).toHaveText(P.createSheet.reason.vehicle)
+    await expect(sheet.getByText(P.createSheet.reason.window)).toHaveCount(0)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'capacity-plan-prefilled-de-375')
+
+    const twoHours = sheet.getByRole('button', { name: P.createSheet.durationHours.replace('{{hours}}', '2'), exact: true })
+    await expect(twoHours).toBeEnabled()
+    await twoHours.click()
+    await expect(sheet.locator('#planner-end-time')).toHaveValue('15:00')
+  })
 })
 
 const OPEN_NUMBERS = ['WO-DEMO-063', 'WO-DEMO-064', 'WO-DEMO-069', 'WO-DEMO-070', 'WO-DEMO-071']

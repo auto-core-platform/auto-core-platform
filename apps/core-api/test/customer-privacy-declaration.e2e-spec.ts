@@ -476,6 +476,30 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     });
   });
 
+  describe('the last unsuccessful attempt (AUT-2829)', () => {
+    it('WHEN a request failed THEN the read names its error type and no provider code', async () => {
+      const customer = await newCustomer();
+      const created = await post(customer.id, adminA).expect(201);
+      await prisma.signatureRequest.update({
+        where: { id: created.body.id },
+        data: {
+          status: 'FAILED',
+          last_error_type: 'CLIENT_UNKNOWN',
+          last_error_code: '3001',
+        },
+      });
+
+      const res = await get(customer.id, adminA).expect(200);
+
+      const [request] = res.body.controllers[0].requests;
+      expect(request).toMatchObject({
+        status: 'FAILED',
+        errorType: 'CLIENT_UNKNOWN',
+      });
+      expect(JSON.stringify(res.body)).not.toContain('3001');
+    });
+  });
+
   describe('GET /customers/:id/privacy-declarations without a template for the customer type (AUT-2830)', () => {
     const states = async (customerId: string, bearer: string) =>
       (await get(customerId, bearer).expect(200)).body.controllers;
