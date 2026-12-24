@@ -61,11 +61,11 @@ export async function findIssuedBlockers(
  * the code the draft would throw.
  */
 export async function assertGoodwillPayer(
-  { tx, tenantId }: Scope,
+  { tx, tenantId, siteId }: Scope,
   orderId: string,
 ): Promise<void> {
   const order = await tx.workshopOrder.findFirst({
-    where: { id: orderId, tenant_id: tenantId },
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     select: { vehicle: { select: { make_brand_id: true } } },
   });
   await resolveCostBearerPayer(
