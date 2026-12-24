@@ -329,11 +329,11 @@ export function useUpdateWorkshopCheckInInspection() {
       })
       return inspection
     },
-    onSuccess: (data, payload) => {
-      queryClient.setQueryData(
-        workshopCheckInKeys.inspection(payload.orderId),
-        data,
-      )
+    onSuccess: async (data, payload) => {
+      const queryKey = workshopCheckInKeys.inspection(payload.orderId)
+      // A read sent before the save would put the old answers back.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
     },
   })
 }

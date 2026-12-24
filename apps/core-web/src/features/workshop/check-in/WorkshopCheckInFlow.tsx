@@ -23,7 +23,6 @@ import {
   useWorkshopCheckIn,
   useWorkshopCheckInInspection,
   useWorkshopCheckInMedia,
-  workshopCheckInKeys,
   type WorkshopCheckInInspection,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
@@ -42,6 +41,7 @@ import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 import { withChecklistAnswers } from './check-in-checklist'
 import { useCompleteOnce } from './useCompleteOnce'
+import { useColleagueChanges } from './useColleagueChanges'
 import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
 import { useCheckInConflict } from './useCheckInConflict'
 import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
@@ -235,9 +235,21 @@ function completionWaitMessageKey() {
   return navigator.onLine ? 'checkIn.errors.generic' : 'checkIn.complete.offline'
 }
 
-/** Completion needs the checklist answers and the draft on the server; undefined while either is not. */
-async function flushForCompletion<T>(flushChecklist: () => Promise<boolean>, flushDraft: () => Promise<T | undefined>) {
-  return (await flushChecklist()) ? flushDraft() : undefined
+/**
+ * Completion needs the checklist answers and the draft on the server, and a colleague's changes on the screen; undefined
+ * while something is missing, `merged` when the page shows more now than the customer signed.
+ */
+async function flushForCompletion(
+  flushChecklist: () => Promise<boolean>,
+  flushDraft: () => Promise<number | 'merged' | undefined>,
+  loadUnseen: (revision: number) => Promise<boolean>,
+) {
+  const revision = (await flushChecklist()) ? await flushDraft() : undefined
+  if (typeof revision !== 'number') return revision
+  return loadUnseen(revision).then(
+    (changed) => (changed ? ('merged' as const) : revision),
+    () => undefined,
+  )
 }
 
 export function WorkshopCheckInFlow({ orderId }: Props) {
@@ -441,6 +453,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   )
   useDropRefusedPhotoLinks(draft, rejectedPhotoIds, patchDraft)
   const completion = useCompleteOnce()
+  const colleagueChanges = useColleagueChanges({ orderId, revision: checkInQuery.data?.revision, turn: sendTurn })
   const removeRejectedPhotos = async () => {
     setSessionMedia((previous) => previous.filter((item) => !rejectedPhotoIds.includes(item.id)))
     await offline.removePhotos(rejectedPhotoIds)
@@ -657,8 +670,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       toast.error(data?.status === 'COMPLETED' ? t('checkIn.errors.CHECK_IN_COMPLETED') : describeWorkshopCheckInError(error))
       return
     }
-    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.inspection(orderId) })
-    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.media(orderId) })
     // Without an answer to the signature upload, the newer version may be the own one.
     askToSignAgain(signatureUnansweredRef.current ? t('checkIn.complete.changedUnknown') : undefined)
     signatureUnansweredRef.current = false
@@ -679,7 +690,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
 
-    const revision = await flushForCompletion(checklist.flush, flushBeforeNavigate)
+    const revision = await flushForCompletion(checklist.flush, flushBeforeNavigate, colleagueChanges.loadUnseen)
     if (revision === undefined) {
       toast.error(t(completionWaitMessageKey()))
       return
@@ -718,6 +729,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         signedByName: trimmedName,
         acknowledgementLocale,
       })
+      sendTurn.noteRevision(signedRevision)
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
