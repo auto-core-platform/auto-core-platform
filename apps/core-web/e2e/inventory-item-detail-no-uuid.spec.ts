@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockCursorList } from "./utils/cursor-list-mock";
 import { inventoryHistoryPage } from "./helpers/inventory-history-page";

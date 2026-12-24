@@ -180,6 +180,11 @@ export class AttendanceDayTotalsDto {
   doctorMinutes!: number;
 
   @ApiProperty({
+    description: 'More than 6 h worked with less than 30 minutes break',
+  })
+  breakMissing!: boolean;
+
+  @ApiProperty({
     description:
       'Past day whose last interval is never closed (a shift over midnight closed later is complete)',
   })

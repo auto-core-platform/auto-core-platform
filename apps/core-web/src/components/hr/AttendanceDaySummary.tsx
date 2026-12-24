@@ -70,7 +70,7 @@ export function AttendanceDaySummary({ summary, timezone, t }: AttendanceDaySumm
       ) : null}
       {summary.breakMissing ? (
         <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
-          {t('clock.summary.breakMissing')}
+          {t('clock.summary.breakMissing', { pause: formatDayMinutes(summary.pauseMinutes).replace(' h', '') })}
         </p>
       ) : null}
     </div>
