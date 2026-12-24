@@ -106,6 +106,15 @@ export async function moveCustomerRecords(
   });
   await tx.loanerBooking.updateMany({ where, data });
   await tx.tyreSet.updateMany({ where, data });
+  // The owner history of a set names both sides, also after one of them was merged (AUT-4161).
+  await tx.tyreSetEvent.updateMany({
+    where: { tenant_id: tenantId, from_customer_id: sourceId },
+    data: { from_customer_id: targetId },
+  });
+  await tx.tyreSetEvent.updateMany({
+    where: { tenant_id: tenantId, to_customer_id: sourceId },
+    data: { to_customer_id: targetId },
+  });
   await tx.costBearerPayer.updateMany({
     where: { tenant_id: tenantId, payer_customer_id: sourceId },
     data: { payer_customer_id: targetId },

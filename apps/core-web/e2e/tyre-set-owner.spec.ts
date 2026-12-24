@@ -260,6 +260,8 @@ test.describe('AUT-4161 Räder des Vorbesitzers', () => {
     await dialog.getByLabel(swap.measure).click()
     await expect(submit).toBeDisabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(owner.confirmReason)
+    // The measure switch above scrolled the dialog past the warning.
+    await dialog.getByTestId('tyre-owner-warning').first().scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'tyre-owner-swap-warning-de-1280')
 
     await dialog.getByRole('checkbox', { name: owner.confirm }).check()

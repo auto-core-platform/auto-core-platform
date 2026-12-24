@@ -5,7 +5,10 @@ import {
   buildMergedCustomerData,
   resolveFieldSources,
 } from './customer-merge.fields.js';
-import { CUSTOMER_MERGE_REFERENCE_MODELS } from './customer-merge.moves.js';
+import {
+  CUSTOMER_MERGE_REFERENCE_MODELS,
+  moveCustomerRecords,
+} from './customer-merge.moves.js';
 
 /** Every model with a relation to `Customer`, whatever its delete rule. */
 function modelsReferencingCustomer(schema: string): string[] {
@@ -63,6 +66,47 @@ describe('customer merge (AUT-2821)', () => {
     expect(modelsReferencingCustomer(schema)).toEqual(
       [...CUSTOMER_MERGE_REFERENCE_MODELS].sort(),
     );
+  });
+
+  // These two columns have no relation, so the schema guard above cannot see them.
+  it('moves both sides of a tyre set owner change (AUT-4161)', async () => {
+    const eventUpdates: unknown[] = [];
+    const tx = new Proxy(
+      {},
+      {
+        get: (_target, model: string) => ({
+          findFirst: () => Promise.resolve(null),
+          findMany: () => Promise.resolve([]),
+          deleteMany: () => Promise.resolve({ count: 0 }),
+          updateMany: (args: unknown) => {
+            if (model === 'tyreSetEvent') eventUpdates.push(args);
+            return Promise.resolve({ count: 0 });
+          },
+        }),
+      },
+    );
+
+    await moveCustomerRecords(
+      tx as never,
+      {
+        tenantId: 'tenant-1',
+        sourceId: 'source',
+        targetId: 'target',
+        fieldSources: {},
+        now: new Date(),
+      } as never,
+    );
+
+    expect(eventUpdates).toEqual([
+      {
+        where: { tenant_id: 'tenant-1', from_customer_id: 'source' },
+        data: { from_customer_id: 'target' },
+      },
+      {
+        where: { tenant_id: 'tenant-1', to_customer_id: 'source' },
+        data: { to_customer_id: 'target' },
+      },
+    ]);
   });
 
   it('keeps the target unless only the source has a value', () => {
