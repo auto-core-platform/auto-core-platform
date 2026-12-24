@@ -1,13 +1,18 @@
 import { Suspense } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 
-import { useHrMe, useHrMeClock, usePunchClock } from '@/api/hr'
+import { type HrClockResponse, useHrMe, useHrMeClock, usePunchClock } from '@/api/hr'
+import { formatDayMinutes } from '@/components/hr/AttendanceDaySummary'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { getPunchErrorMessage } from '@/components/hr/punch-error'
+import { shiftStart } from '@/components/hr/punch-today'
+import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatTimeInZone } from '@/lib/format'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // The sheet is part of the app shell: the request list and its dialog load when it opens, not at startup.
@@ -19,6 +24,24 @@ type PhonePunchSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSignOut: () => void
+}
+
+/** Today's work and break time, with the start of the running shift. */
+function TodayTotals({ clock }: { clock: HrClockResponse }) {
+  const { t } = useTranslation('nav')
+  if (!clock.summary) return null
+  const since = shiftStart(clock)
+  const totals = {
+    work: formatDayMinutes(clock.summary.workMinutes),
+    pause: formatDayMinutes(clock.summary.pauseMinutes),
+  }
+  return (
+    <p className="text-sm font-medium" data-testid="punch-today">
+      {since
+        ? t('phoneNav.punchTodaySince', { ...totals, time: formatTimeInZone(since, clock.timezone) ?? '—' })
+        : t('phoneNav.punchToday', totals)}
+    </p>
+  )
 }
 
 /**
@@ -59,15 +82,23 @@ export function PhonePunchSheet({ open, onOpenChange, onSignOut }: PhonePunchShe
         </div>
         <div className="mt-4">
           {clock && !clockError ? (
-            <AttendancePunchBar
-              state={clock.state}
-              clockInBlockedByLeave={clock.leaveBlocksClockIn === true}
-              pending={isPending}
-              touchFriendly
-              onPunch={(type) =>
-                punch({ type }, { onSuccess: (response) => confirmPunch(response, name), onError: (error) => toast.error(getPunchErrorMessage(error, tWorkshop('mechanic.queue.punchError'))) })
-              }
-            />
+            <div className="space-y-3">
+              <TodayTotals clock={clock} />
+              <AttendancePunchBar
+                state={clock.state}
+                clockInBlockedByLeave={clock.leaveBlocksClockIn === true}
+                pending={isPending}
+                touchFriendly
+                onPunch={(type) =>
+                  punch({ type }, { onSuccess: (response) => confirmPunch(response, name), onError: (error) => toast.error(getPunchErrorMessage(error, tWorkshop('mechanic.queue.punchError'))) })
+                }
+              />
+              <Button asChild variant="link" className="min-h-11 px-0">
+                <Link to={MECHANIC_ROUTE_PATHS.times} onClick={() => onOpenChange(false)}>
+                  {t('phoneNav.myTimes')}
+                </Link>
+              </Button>
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">
               {clockError ? t('phoneNav.punchUnavailable') : t('phoneNav.punchLoading')}

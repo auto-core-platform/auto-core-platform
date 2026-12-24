@@ -54,6 +54,20 @@ const INSTALMENT_ITEM = {
   overdue_amount: '300.00',
 }
 
+const LE1 = '33333333-3333-4333-8333-333333333333'
+const LE2 = '44444444-4444-4444-8444-444444444444'
+
+function entityPage(items = [{ ...ITEM, legal_entity_id: LE1, legal_entity_name: 'Firma Eins' }]) {
+  return {
+    ...listPage(1, items.length),
+    items,
+    legal_entities: [
+      { legal_entity_id: LE1, name: 'Firma Eins', as_of: '2026-12-18', count: items.length, remaining_amount: '70.00', overdue_amount: '70.00' },
+      { legal_entity_id: LE2, name: 'Firma Zwei', as_of: '2026-11-29', count: 0, remaining_amount: '15.00', overdue_amount: '0.00' },
+    ],
+  }
+}
+
 const AGING = {
   buckets: [
     { bucket: 'DAYS_1_30', count: 0, overdue_amount: '0.00' },
@@ -336,6 +350,63 @@ describe('LegacyOpenItemsPage', () => {
     await screen.findByTestId('legacy-open-item-row')
     expect(screen.queryByTestId('legacy-open-item-instalments')).not.toBeInTheDocument()
     expect(screen.queryByTestId('legacy-open-item-overdue-part')).not.toBeInTheDocument()
+  })
+
+  it('shows balance date, sum and assignment per legal entity from two legal entities on', async () => {
+    const items = [
+      { ...ITEM, legal_entity_id: LE1, legal_entity_name: 'Firma Eins' },
+      { ...ITEM, id: 'oi-le2', doc_no: 'OLD-002', legal_entity_id: LE2, legal_entity_name: 'Firma Zwei' },
+    ]
+    mockApi(json(entityPage(items)))
+    renderPage()
+    const totals = await screen.findAllByTestId('legacy-open-items-entity-total')
+    expect(totals[0]).toHaveTextContent(/Firma Eins: .*70,00.*überfällig: .*70,00.*Stand 18\. Dez\. 2026/)
+    expect(totals[1]).toHaveTextContent(/Firma Zwei: .*15,00.*überfällig: .*0,00.*Stand 29\. Nov\. 2026/)
+    expect(screen.getByText(deFinance.legacyOpenItems.asOfNoteEntities)).toBeInTheDocument()
+    expect(screen.queryByTestId('legacy-open-items-total')).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: deFinance.legacyOpenItems.columns.legalEntity })).toBeInTheDocument()
+    const [first, second] = screen.getAllByTestId('legacy-open-item-row')
+    expect(within(first).getByRole('cell', { name: 'Firma Eins' })).toBeInTheDocument()
+    expect(within(second).getByRole('cell', { name: 'Firma Zwei' })).toBeInTheDocument()
+    const [firstCard, secondCard] = screen.getAllByTestId('legacy-open-item-card')
+    expect(firstCard).toHaveTextContent('Rechtsträger: Firma Eins')
+    expect(secondCard).toHaveTextContent('Rechtsträger: Firma Zwei')
+    expect(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.legalEntityFilter })).toBeInTheDocument()
+  })
+
+  it('keeps the dates per legal entity when a filter leaves no items', async () => {
+    mockApi(json(entityPage([])))
+    renderPage(`/finance/legacy-open-items?legalEntityId=${LE2}`)
+    expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+    expect(screen.getByTestId('legacy-open-items-entity-total')).toHaveTextContent('Firma Zwei')
+    expect(fetchWithAuth).toHaveBeenCalledWith(`/api/finance/legacy-open-items?page=1&pageSize=50&legalEntityId=${LE2}`)
+  })
+
+  it('shows date and sum per legal entity in the customer view and filters its totals', async () => {
+    const { legal_entities } = entityPage()
+    mockApi(json({ ...customersPage(), legal_entities }))
+    renderPage(`/finance/legacy-open-items?tab=customers&legalEntityId=${LE1}`)
+    await screen.findAllByTestId('legacy-open-item-customer-row')
+    expect(screen.getByTestId('legacy-open-items-entity-total')).toHaveTextContent(/Firma Eins: .*70,00.*Stand 18\. Dez\. 2026/)
+    expect(screen.queryByTestId('legacy-open-items-total')).not.toBeInTheDocument()
+    expect(listCalls().at(-1)).toBe(`/api/finance/legacy-open-items/customers?page=1&pageSize=50&legalEntityId=${LE1}`)
+  })
+
+  it('drops an unknown legal entity id from the URL', async () => {
+    mockApi(json(entityPage()))
+    renderPage(`/finance/legacy-open-items?legalEntityId=${C2}`)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^$/))
+  })
+
+  it('stays as before with one legal entity: one date, one total, no column and no filter', async () => {
+    const page = entityPage()
+    mockApi(json({ ...page, legal_entities: page.legal_entities.slice(0, 1) }))
+    renderPage()
+    expect(await screen.findByTestId('legacy-open-items-total')).toBeInTheDocument()
+    expect(screen.getByTestId('legacy-open-items-stand')).toHaveTextContent(/Stand /)
+    expect(screen.queryByTestId('legacy-open-items-entity-totals')).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: deFinance.legacyOpenItems.columns.legalEntity })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: deFinance.legacyOpenItems.legalEntityFilter })).not.toBeInTheDocument()
   })
 
   it('sends the trimmed search once typing pauses and returns to page 1', async () => {

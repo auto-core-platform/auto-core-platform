@@ -325,6 +325,17 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'ImportController.undoJob': op('import.undo', ADMINS, 'tenant', [
     'business_state',
   ]),
+  'LegacyOpenItemRestoreController.previewRestore': op(
+    'import.undo.preview',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemRestoreController.restorePrevious': op(
+    'import.undo',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
   'ImportController.apply': op('import.apply', ADMINS, 'tenant', [
     'business_state',
   ]),

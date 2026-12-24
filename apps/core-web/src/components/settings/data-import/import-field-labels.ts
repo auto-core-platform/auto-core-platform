@@ -65,22 +65,38 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'address_street',
     required: false,
-    headerAliases: ['straße', 'strasse', 'street', 'address', 'adresse'],
+    headerAliases: ['straße', 'address_street', 'strasse', 'street', 'address', 'adresse'],
   },
   {
     key: 'address_zip',
     required: false,
-    headerAliases: ['plz', 'zip', 'postal code', 'postcode'],
+    headerAliases: ['plz', 'address_zip', 'zip', 'postal code', 'postcode'],
   },
   {
     key: 'address_city',
     required: false,
-    headerAliases: ['ort', 'city', 'town'],
+    headerAliases: ['ort', 'address_city', 'city', 'town'],
   },
   {
     key: 'address_country',
     required: false,
-    headerAliases: ['land', 'country', 'country code'],
+    headerAliases: ['land', 'address_country', 'country', 'country code'],
+  },
+  { key: 'salutation', required: false, headerAliases: ['anrede', 'salutation'] },
+  { key: 'title', required: false, headerAliases: ['titel', 'title'] },
+  { key: 'title_suffix', required: false, headerAliases: ['titel nachgestellt', 'title suffix', 'title_suffix'] },
+  { key: 'letter_salutation', required: false, headerAliases: ['briefanrede', 'letter_salutation', 'letter salutation'] },
+  { key: 'block_level', required: false, headerAliases: ['sperrstufe', 'block level', 'block_level'] },
+  { key: 'block_reason', required: false, headerAliases: ['sperrgrund', 'block reason', 'block_reason'] },
+  {
+    key: 'payment_terms_days',
+    required: false,
+    headerAliases: ['zahlungsziel tage', 'payment_terms_days', 'payment terms days'],
+  },
+  {
+    key: 'payment_terms_text',
+    required: false,
+    headerAliases: ['zahlungsbedingung', 'payment terms', 'payment_terms_text'],
   },
 ]
 
@@ -190,7 +206,8 @@ export const LABOR_OPERATION_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'standard_aw',
     required: true,
-    headerAliases: ['aw', 'standard aw', 'standard_aw', 'arbeitswert aw'],
+    // No "AW" aliases: the file holds decimal hours, an AW column must be mapped by hand.
+    headerAliases: ['standard_aw', 'vorgabezeit', 'stunden', 'hours'],
   },
   {
     key: 'hourly_rate',

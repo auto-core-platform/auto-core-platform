@@ -45,6 +45,7 @@ function context(
     makePrefixes: undefined,
     externalIdSeenInFile: new Map(),
     keySeenInFile: new Map(),
+    awMinutesFor: () => 6,
     qualifiersByOperation: new Map(),
     ...overrides,
   };
@@ -72,7 +73,8 @@ describe('labor standard time import logic', () => {
       model: 'Model A',
       year_from: 2010,
       year_to: 2015,
-      standard_aw: 1.5,
+      standard_hours: 1.5,
+      standard_aw: 15,
     });
   });
 
@@ -197,7 +199,7 @@ describe('labor standard time import logic', () => {
       });
 
     it('skips an equal fitment', () => {
-      const result = plan(1, record(), existing(1.5), {
+      const result = plan(1, record(), existing(15), {
         update_existing: true,
       });
       expect(result).toMatchObject({
@@ -208,16 +210,16 @@ describe('labor standard time import logic', () => {
 
     it('updates a changed time only with update_existing', () => {
       expect(
-        plan(1, record(), existing(2), { update_existing: true }).action,
+        plan(1, record(), existing(20), { update_existing: true }).action,
       ).toBe(ImportRowAction.UPDATE);
-      const skipped = plan(1, record(), existing(2));
+      const skipped = plan(1, record(), existing(20));
       expect(skipped.action).toBe(ImportRowAction.SKIP);
       expect(skipped.warnings).toHaveLength(1);
     });
 
     it('keeps a filled time with fill_empty_only and fills an empty one', () => {
       const options = { update_existing: true, fill_empty_only: true };
-      expect(plan(1, record(), existing(2), options).action).toBe(
+      expect(plan(1, record(), existing(20), options).action).toBe(
         ImportRowAction.SKIP,
       );
       expect(plan(1, record(), existing(null), options).action).toBe(
@@ -226,7 +228,7 @@ describe('labor standard time import logic', () => {
     });
 
     it('rejects an external_id mapped to a fitment with another key', () => {
-      const ctx = existing(1.5);
+      const ctx = existing(15);
       ctx.mappingByExternalId.set('ST-1', 'f-other');
       ctx.fitmentIds.add('f-other');
       expect(plan(1, record(), ctx).action).toBe(ImportRowAction.ERROR);
@@ -237,6 +239,28 @@ describe('labor standard time import logic', () => {
       ctx.mappingByExternalId.set('ST-1', 'gone');
       expect(plan(1, record(), ctx).action).toBe(ImportRowAction.CREATE);
     });
+  });
+
+  it('converts hours with the minutes per AW of the row make', () => {
+    const result = plan(
+      1,
+      record({ standard_aw: '1,00' }),
+      context({ awMinutesFor: (brandId) => (brandId === 1 ? 5 : 6) }),
+    );
+    expect(result.normalized).toMatchObject({ standard_aw: 12 });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('warns about a time above 20 hours', () => {
+    const result = plan(1, record({ standard_aw: '25' }), context());
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ code: 'LABOR_TIME_UNLIKELY' }),
+    ]);
+  });
+
+  it('rejects a time whose AW value does not fit the column', () => {
+    const result = plan(1, record({ standard_aw: '99999999' }), context());
+    expect(result.errors[0].code).toBe('LABOR_FITMENT_STANDARD_AW_INVALID');
   });
 });
 

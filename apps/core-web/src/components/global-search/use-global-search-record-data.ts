@@ -213,6 +213,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     hr_leave: false,
     hr_employee: false,
     workshop_holiday: false,
+    import_job: false,
     stock_transfer: false,
     inventory_count: false,
   }
