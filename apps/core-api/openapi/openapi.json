@@ -67059,6 +67059,10 @@
           "action_type": {
             "type": "string"
           },
+          "manual_only": {
+            "type": "boolean",
+            "description": "True for actions a person always performs; no rule can change that."
+          },
           "tier": {
             "type": "string",
             "enum": [
@@ -67093,6 +67097,7 @@
         "required": [
           "id",
           "action_type",
+          "manual_only",
           "tier",
           "conditions",
           "enabled",

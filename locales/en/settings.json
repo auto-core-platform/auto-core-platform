@@ -63,7 +63,8 @@
     "tyreStorage": "QR scan, prepare list, storage receipt.",
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events.",
-    "autosign": "Set up e-signatures with autosign."
+    "autosign": "Set up e-signatures with autosign.",
+    "assistant": "Choose which actions the assistant may take."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -89,7 +90,8 @@
     "tyreStorage": "Tires, Tyres, Tyre storage, Storage, Wheels, Wheel set, Tyre hotel, QR",
     "scanner": "autoscan, Barcode, Scan, Duplicates",
     "webhooks": "Webhook, Event, Callback, URL, Interface",
-    "autosign": "autosign, signature, tablet, AVV, estimate"
+    "autosign": "autosign, signature, tablet, AVV, estimate",
+    "assistant": "assistant, agent, AI, rules, approval"
   },
   "tabs": {
     "finance": "Finance",
@@ -115,7 +117,8 @@
     "tyreStorage": "Tyre storage",
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
-    "autosign": "autosign"
+    "autosign": "autosign",
+    "assistant": "What may the assistant do?"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
@@ -3588,5 +3591,21 @@
     "emailRequired": "Enter an email.",
     "emailInvalid": "Enter a valid email.",
     "missing": "Missing: {{fields}}"
+  },
+  "assistant": {
+    "intro": "“Propose only”: a person approves.",
+    "introHintLabel": "About the rules",
+    "introHint": "“Off”: the assistant refuses the action. “Propose only”: it creates a suggestion that is approved in Agent supervision.",
+    "off": "Off",
+    "propose": "Propose only",
+    "auto": "Currently runs without approval",
+    "manualTitle": "Manual only",
+    "manualLine": "Always done by a person. Cannot be changed.",
+    "manualHintLabel": "About manual only",
+    "manualHint": "Payments, receipts, deletions, roles and consent are legally or security relevant. The assistant never performs them.",
+    "empty": "No adjustable actions.",
+    "saved": "Rule saved",
+    "saveFailed": "Rule could not be saved",
+    "loadFailed": "Rules could not be loaded"
   }
 }
