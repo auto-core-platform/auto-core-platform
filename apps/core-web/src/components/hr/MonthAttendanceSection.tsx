@@ -26,6 +26,7 @@ import {
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
 import { useSearchParamValue } from '@/pages/hr/clock-url-state'
+import { ShortBreakDays } from '@/components/hr/ShortBreakDays'
 
 type MonthAttendanceSectionProps = {
   today: string
@@ -106,6 +107,13 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
       minutes('pauseMinutes', t('clock.summary.pause'), 'details'),
+      {
+        id: 'shortBreakDays',
+        accessorFn: (row) => row.shortBreakDays.length,
+        meta: { label: t('clock.month.shortBreakDays'), mobile: 'additional' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.month.shortBreakDays')} />,
+        cell: ({ row }) => <ShortBreakDays employeeId={row.original.employeeId} name={row.original.name} days={row.original.shortBreakDays} />,
+      },
       minutes('doctorMinutes', t('clock.summary.doctor'), 'details'),
       count('workDays', t('clock.month.workDays')),
       {
@@ -169,10 +177,11 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
 
   const exportCsv = () => {
     const csv = serializeCsv(buildMonthCsvRows(rows, {
-      header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status')],
+      header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status'), t('clock.month.csv.breakHint')],
       total: t('clock.month.csv.total'),
       incomplete: t('clock.month.csv.incomplete'),
       running: t('clock.month.csv.running'),
+      shortBreak: (pause) => t('clock.summary.breakMissing', { pause }),
     }))
     downloadCsv(csv, getMonthCsvFileName(month))
   }

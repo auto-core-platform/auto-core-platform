@@ -18,7 +18,7 @@ const employees = new Map([['anna', 'Anna Leiter']])
 function renderWithShift(running: boolean) {
   const shift = { startAt: '2026-08-03T06:00:00Z', endAt: running ? null : '2026-08-03T07:00:00Z', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, running }
   apiMocks.totals.mockReturnValue({
-    data: [{ employeeId: 'anna', day: '2026-08-03', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, shifts: [shift] }],
+    data: [{ employeeId: 'anna', day: '2026-08-03', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, breakMissing: false, incomplete: false, shifts: [shift] }],
     isLoading: false,
     error: null,
   })

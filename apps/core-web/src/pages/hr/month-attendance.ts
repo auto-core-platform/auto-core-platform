@@ -19,6 +19,7 @@ export type MonthDay = {
   /** A shift of this day is still open: the day is marked and stays out of the month totals. */
   running: boolean
   incomplete: boolean
+  breakMissing: boolean
 }
 
 export type MonthEmployeeRow = {
@@ -30,12 +31,14 @@ export type MonthEmployeeRow = {
   workDays: number
   incompleteDays: number
   running: boolean
+  /** Days (YYYY-MM-DD) whose break was too short. */
+  shortBreakDays: string[]
   autoClosedCount: number
   correctionCount: number
   days: MonthDay[]
 }
 
-const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, shifts: [] }
+const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, breakMissing: false, shifts: [] }
 
 /** A shift cut at the end of the day ends at 24:00, so that out minus in still equals its minutes. */
 function formatShiftEnd(endAt: string, day: string, timezone: string): string | null {
@@ -44,7 +47,7 @@ function formatShiftEnd(endAt: string, day: string, timezone: string): string | 
 
 /** Minutes and shifts come from the server day totals (one rule for every view); the UI only adds review flags from the events. */
 function summarizeDay(day: string, events: AttendanceEvent[], timezone: string, total: AttendanceDayTotals | undefined): MonthDay {
-  const { workMinutes, pauseMinutes, doctorMinutes, incomplete, shifts = [] } = total ?? NO_MINUTES
+  const { workMinutes, pauseMinutes, doctorMinutes, incomplete, breakMissing, shifts = [] } = total ?? NO_MINUTES
   return {
     day,
     workMinutes,
@@ -60,6 +63,7 @@ function summarizeDay(day: string, events: AttendanceEvent[], timezone: string, 
     })),
     running: shifts.some((shift) => shift.running),
     incomplete: incomplete || events.some((event) => event.needsReview),
+    breakMissing,
   }
 }
 
@@ -103,6 +107,7 @@ export function buildMonthRows(
         workDays: closed.filter((d) => d.workMinutes > 0).length,
         incompleteDays: closed.filter((d) => d.incomplete).length,
         running: closed.length < days.length,
+        shortBreakDays: days.filter((d) => d.breakMissing).map((d) => d.day),
         autoClosedCount: own.filter((event) => event.source === 'AUTO_SHIFT_CLOSE').length,
         correctionCount: own.filter((event) => event.correctsEventId).length,
         days,
@@ -122,6 +127,7 @@ type MonthCsvLabels = {
   total: string
   incomplete: string
   running: string
+  shortBreak: (pause: string) => string
 }
 
 function dayStatus(day: MonthDay, labels: MonthCsvLabels): string {
@@ -137,10 +143,11 @@ function shiftCells(shift: MonthShift): string[] {
   return [shift.in ?? '', shift.out ?? '', ...minutes]
 }
 
-/** One row per shift; a day without shift data keeps one row with its day totals. */
+/** One row per shift; a day without shift data keeps one row with its day totals. The day's break hint stands on its last row. */
 function dayRows(name: string, day: MonthDay, labels: MonthCsvLabels): string[][] {
   const shifts = day.shifts.length > 0 ? day.shifts : [{ ...day, in: null, out: null }]
-  return shifts.map((shift) => [name, day.day, ...shiftCells(shift), dayStatus(day, labels)])
+  const hint = day.breakMissing ? labels.shortBreak(formatHoursMinutes(day.pauseMinutes)) : ''
+  return shifts.map((shift, index) => [name, day.day, ...shiftCells(shift), dayStatus(day, labels), index === shifts.length - 1 ? hint : ''])
 }
 
 /** CSV rows: header, then per employee every shift with times and a closing total row (without running days). */
@@ -157,6 +164,7 @@ export function buildMonthCsvRows(rows: readonly MonthEmployeeRow[], labels: Mon
       formatHoursMinutes(row.pauseMinutes),
       formatHoursMinutes(row.doctorMinutes),
       row.incompleteDays > 0 ? String(row.incompleteDays) : '',
+      row.shortBreakDays.length > 0 ? String(row.shortBreakDays.length) : '',
     ])
   }
   return out
@@ -174,6 +182,7 @@ const SORT_VALUE: Record<string, (row: MonthEmployeeRow) => number | string> = {
   doctorMinutes: (row) => row.doctorMinutes,
   workDays: (row) => row.workDays,
   incompleteDays: (row) => row.incompleteDays,
+  shortBreakDays: (row) => row.shortBreakDays.length,
   autoClosedCount: (row) => row.autoClosedCount,
   correctionCount: (row) => row.correctionCount,
 }

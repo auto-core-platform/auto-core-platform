@@ -28,10 +28,10 @@ function BankAccountFilter({
 }) {
   const { t } = useTranslation('finance')
   return (
-    <div className="grid gap-1.5 sm:max-w-xs">
+    <div className="grid gap-1.5 sm:max-w-xs lg:flex lg:items-center lg:gap-2">
       <Label htmlFor="bank-account-filter">{t('bankReconciliation.filter.account')}</Label>
       <Select value={account || ALL_ACCOUNTS} onValueChange={(value) => onChange(value === ALL_ACCOUNTS ? '' : value)}>
-        <SelectTrigger id="bank-account-filter" className="min-h-11 w-full">
+        <SelectTrigger id="bank-account-filter" className="min-h-11 w-full lg:w-40">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -152,8 +152,8 @@ function BankFilterFields({
           </Button>
         ))}
       </div>
-      <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
-        <div className="grid gap-1.5">
+      <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:flex lg:gap-x-3">
+        <div className="grid gap-1.5 lg:w-56 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-x-2">
           <Label htmlFor="bank-date-from">{t('bankReconciliation.filter.dateFrom')}</Label>
           <DateField
             id="bank-date-from"
@@ -161,7 +161,7 @@ function BankFilterFields({
             onChange={(dateFrom) => onPeriodChange({ ...period, dateFrom })}
           />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-1.5 lg:w-56 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-x-2">
           <Label htmlFor="bank-date-to">{t('bankReconciliation.filter.dateTo')}</Label>
           <DateField
             id="bank-date-to"
@@ -172,7 +172,7 @@ function BankFilterFields({
             onChange={(dateTo) => onPeriodChange({ ...period, dateTo })}
           />
           {periodReversed ? (
-            <p id="bank-date-to-error" role="alert" className="text-sm text-destructive">
+            <p id="bank-date-to-error" role="alert" className="text-sm text-destructive lg:col-start-2">
               {t('bankReconciliation.filter.toBeforeFrom')}
             </p>
           ) : null}
@@ -219,7 +219,7 @@ export function BankTransactionFilterBar({
   const activeLabels = useActiveFilterLabels(period, account, today)
 
   const searchField = (
-    <div className="relative">
+    <div className="relative lg:min-w-64 lg:flex-1">
       <Search
         className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
@@ -261,7 +261,7 @@ export function BankTransactionFilterBar({
   }
 
   return (
-    <div className="space-y-3" role="search">
+    <div className="space-y-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3 lg:gap-y-2 lg:space-y-0" role="search">
       {searchField}
       {fields}
       {reset}

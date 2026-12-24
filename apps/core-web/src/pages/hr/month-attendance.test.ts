@@ -26,7 +26,7 @@ const fullDay = (employeeId: string, day: string) => [
 ]
 
 const total = (employeeId: string, day: string, workMinutes: number, extra: Partial<AttendanceDayTotals> = {}): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, shifts: [], ...extra,
+  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, breakMissing: false, shifts: [], ...extra,
 })
 const shift = (startAt: string, endAt: string | null, workMinutes: number, pauseMinutes = 0, running = false) => ({
   startAt, endAt, workMinutes, pauseMinutes, doctorMinutes: 0, running,
@@ -34,7 +34,8 @@ const shift = (startAt: string, endAt: string | null, workMinutes: number, pause
 const fullDayTotals = (employeeId: string, day: string) => [
   total(employeeId, day, 510, { pauseMinutes: 30, shifts: [shift(`${day}T07:00:00Z`, `${day}T16:00:00Z`, 510, 30)] }),
 ]
-const csvLabels = { header: ['M'], total: 'Summe', incomplete: 'Unvollständig', running: 'läuft noch' }
+const shortBreak = (pause: string) => `Pause zu kurz: ${pause}`
+const csvLabels = { header: ['M'], total: 'Summe', incomplete: 'Unvollständig', running: 'läuft noch', shortBreak }
 
 describe('buildMonthRows', () => {
   it('sums the server day totals per employee over several days', () => {
@@ -111,9 +112,9 @@ describe('CSV', () => {
   it('lists every day with times and a total row per employee', () => {
     const rows = buildMonthRows(fullDay(ANNA, '2026-11-03'), names, ZONE, fullDayTotals(ANNA, '2026-11-03'))
     const csv = buildMonthCsvRows(rows, { ...csvLabels, header: ['Mitarbeiter', 'Datum'] })
-    expect(csv[1]).toEqual(['Anna Leiter', '2026-11-03', '08:00', '17:00', '8:30', '0:30', '0:00', ''])
+    expect(csv[1]).toEqual(['Anna Leiter', '2026-11-03', '08:00', '17:00', '8:30', '0:30', '0:00', '', ''])
     expect(csv.at(-1)?.slice(0, 2)).toEqual(['Bernd Mechaniker', 'Summe'])
-    expect(csv).toContainEqual(['Anna Leiter', 'Summe', '', '', '8:30', '0:30', '0:00', ''])
+    expect(csv).toContainEqual(['Anna Leiter', 'Summe', '', '', '8:30', '0:30', '0:00', '', ''])
   })
 
   it('writes one row per shift, out minus in being work plus break (AUT-3016)', () => {
@@ -123,10 +124,20 @@ describe('CSV', () => {
     })]
     const csv = buildMonthCsvRows(buildMonthRows([], new Map([[ANNA, 'Anna Leiter']]), ZONE, totals), csvLabels)
     expect(csv.slice(1)).toEqual([
-      ['Anna Leiter', '2026-11-03', '06:00', '13:00', '6:30', '0:30', '0:00', ''],
-      ['Anna Leiter', '2026-11-03', '14:00', '23:00', '9:00', '0:00', '0:00', ''],
-      ['Anna Leiter', 'Summe', '', '', '15:30', '0:30', '0:00', ''],
+      ['Anna Leiter', '2026-11-03', '06:00', '13:00', '6:30', '0:30', '0:00', '', ''],
+      ['Anna Leiter', '2026-11-03', '14:00', '23:00', '9:00', '0:00', '0:00', '', ''],
+      ['Anna Leiter', 'Summe', '', '', '15:30', '0:30', '0:00', '', ''],
     ])
+  })
+
+  it('puts the break hint of a two-shift day on its last row only (AUT-3016, AUT-3009)', () => {
+    const totals = [total(ANNA, '2026-11-03', 600, {
+      pauseMinutes: 1,
+      breakMissing: true,
+      shifts: [shift('2026-11-03T05:00:00Z', '2026-11-03T09:00:00Z', 240), shift('2026-11-03T10:00:00Z', '2026-11-03T16:01:00Z', 360, 1)],
+    })]
+    const csv = buildMonthCsvRows(buildMonthRows([], new Map([[ANNA, 'Anna Leiter']]), ZONE, totals), csvLabels)
+    expect(csv.slice(1, 3).map((r) => r[8])).toEqual(['', 'Pause zu kurz: 0:01'])
   })
 
   it('ends a shift cut at midnight at 24:00 (AUT-3016)', () => {
@@ -143,15 +154,36 @@ describe('CSV', () => {
     const rows = buildMonthRows([], new Map([[ANNA, 'Anna Leiter']]), ZONE, totals)
     expect(rows[0]).toMatchObject({ running: true, workMinutes: 480, workDays: 1 })
     expect(buildMonthCsvRows(rows, csvLabels).slice(2)).toEqual([
-      ['Anna Leiter', '2026-11-04', '06:00', '08:00', '2:00', '0:00', '0:00', 'läuft noch'],
-      ['Anna Leiter', '2026-11-04', '09:00', '', '', '', '', 'läuft noch'],
-      ['Anna Leiter', 'Summe', '', '', '8:00', '0:00', '0:00', ''],
+      ['Anna Leiter', '2026-11-04', '06:00', '08:00', '2:00', '0:00', '0:00', 'läuft noch', ''],
+      ['Anna Leiter', '2026-11-04', '09:00', '', '', '', '', 'läuft noch', ''],
+      ['Anna Leiter', 'Summe', '', '', '8:00', '0:00', '0:00', '', ''],
     ])
   })
 
   it('formats minutes and file name', () => {
     expect(formatHoursMinutes(550)).toBe('9:10')
     expect(getMonthCsvFileName('2026-11')).toBe('anwesenheit_monat_2026-11.csv')
+  })
+})
+
+describe('short breaks (AUT-3009)', () => {
+  const totals = [
+    total(ANNA, '2026-11-03', 600, { breakMissing: true }),
+    total(ANNA, '2026-11-04', 600, { pauseMinutes: 30 }),
+    total(ANNA, '2026-11-05', 600, { pauseMinutes: 1, breakMissing: true }),
+  ]
+
+  it('collects the affected days per employee', () => {
+    const [anna, bernd] = buildMonthRows([], names, ZONE, totals)
+    expect(anna.shortBreakDays).toEqual(['2026-11-03', '2026-11-05'])
+    expect(bernd.shortBreakDays).toEqual([])
+  })
+
+  it('marks each affected day in the CSV and counts them in the total row', () => {
+    const rows = buildMonthRows([], names, ZONE, totals)
+    const csv = buildMonthCsvRows(rows, csvLabels)
+    expect(csv.filter((r) => r[0] === 'Anna Leiter').map((r) => r.at(-1))).toEqual(['Pause zu kurz: 0:00', '', 'Pause zu kurz: 0:01', '2'])
+    expect(csv.at(-1)?.at(-1)).toBe('')
   })
 })
 
@@ -162,7 +194,7 @@ describe('former employees and sorting', () => {
     const rows = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { known: new Map([[FORMER, 'Carl Ehemalig']]) })
     expect(rows.map((r) => r.name)).toContain('Carl Ehemalig')
     const csv = buildMonthCsvRows(rows, csvLabels)
-    expect(csv).toContainEqual(['Carl Ehemalig', 'Summe', '', '', '8:30', '0:30', '0:00', ''])
+    expect(csv).toContainEqual(['Carl Ehemalig', 'Summe', '', '', '8:30', '0:30', '0:00', '', ''])
     const unnamed = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { unknown: 'Ehemalig' })
     expect(unnamed.find((r) => r.employeeId === FORMER)?.name).toBe('Ehemalig')
   })

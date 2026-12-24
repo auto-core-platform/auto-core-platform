@@ -169,6 +169,7 @@ the PR adds a finding. Run it with `npm run e2e-flake:check -- --base main` in t
 |---|---|
 | `e2e-flake/no-one-off-geometry`: `expect((await x.boundingBox())?.height)` | `await expect.poll(async () => Math.round((await x.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)`, or all checks in `expect(async () => { ... }).toPass()` |
 | `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)`, again after every further action |
+| `e2e-flake/no-one-off-branch`: `if (await row.count())` or `(await x.isVisible()) ? a : b` before the page has shown anything | `isTableRow(page, name)`, or `await expect(a.or(b).first()).toBeVisible()` first, or choose by the viewport width |
 | `e2e-flake/strict-test-import`: `test` from `@playwright/test` in a spec | Import from `./fixtures/test`, see "Writing a new spec" |
 | `playwright/missing-playwright-await`, `prefer-web-first-assertions`, `no-wait-for-timeout`, `no-networkidle` | `await expect(locator)...` for the state you wait for |
 
@@ -181,11 +182,13 @@ Helpers in `e2e/utils` for the usual causes:
 | Scroll to an element that a late response can replace | `revealSettled(locator)` |
 | Click, reload or `goto` away while an error tracker listens (cancelled requests count as failed) | `const requestsSettled = trackRequests(page)` at the start, `await requestsSettled()` before leaving |
 | Table row on desktop, card on a phone | `if (await isTableRow(page, name))`, not `if (await row.count())`: right after opening the page neither is there yet |
+| Your own `requestfailed` listener in a test that opens a second page | `cancelledByNavigation(page)`: skips what the old page still loaded. `trackErrors` has it built in |
+| Several actions near the bottom of a phone page (`hasTouch: true`) | `tap()`, not `click()`: a toast that opens under a resting mouse pointer never closes and covers the next button |
 | A limit on the page's own computing time | `toBeLessThan(1_000 * CPU_SLOWDOWN)` from `cpu-slowdown.ts`: exact in normal runs, 3x in the burn-in |
 
 A row under the mouse loads its detail in advance: `mockCursorList` answers that with the row; without it mock `/api/<list>/<id>` too.
 `AutoCorePage.navigate` answers the side sections of `/workshop/orders/<id>` and `/customers/<id>` as empty
-(`e2e/utils/detail-page-defaults.ts`); a mock in the spec wins. `?action=create` leaves the URL as soon as the
+(`e2e/utils/detail-page-defaults.ts`). A `page.route` mock in the spec wins; a `context.route` one registered before `navigate()` loses. `?action=create` leaves the URL as soon as the
 sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` after it.
 
 Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. The check
