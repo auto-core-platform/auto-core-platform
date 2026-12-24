@@ -133,6 +133,20 @@ export class PurchaseInvoiceDocumentResponseDto {
   uploadedAt!: Date;
 }
 
+export class PurchaseInvoiceRefDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  invoice_number?: string | null;
+
+  @ApiProperty()
+  vendor_invoice_number!: string;
+
+  @ApiProperty({ required: false })
+  invoice_date?: Date;
+}
+
 export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   id!: string;
@@ -260,6 +274,29 @@ export class PurchaseInvoiceResponseDto {
     description: 'Original supplier document (detail only).',
   })
   document?: PurchaseInvoiceDocumentResponseDto | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Original bill reversed by this counter-entry (AUT-2878).',
+  })
+  reverses_invoice_id?: string | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceRefDto,
+    required: false,
+    nullable: true,
+    description: 'Summary of the reversed bill (detail only).',
+  })
+  reverses_invoice?: PurchaseInvoiceRefDto | null;
+
+  @ApiProperty({
+    type: () => [PurchaseInvoiceRefDto],
+    required: false,
+    description: 'Counter-entries reversing this bill (detail only).',
+  })
+  reversals?: PurchaseInvoiceRefDto[];
 
   @ApiProperty()
   createdAt!: Date;

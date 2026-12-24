@@ -22,6 +22,7 @@ describe('purchase invoice role matrix (AUT-1521, AUT-3257)', () => {
     'removeLine',
     'post',
     'cancel',
+    'counterEntry',
     'pay',
     'cancelPayment',
     'assignLegalEntity',

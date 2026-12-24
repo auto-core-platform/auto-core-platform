@@ -41,6 +41,8 @@ import type {
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
 import { getLoanerNow } from './loaner-clock.js';
+import { fleetListHolderFilter } from './loaner-fleet-holder.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
   listLoanerBookingDamages,
@@ -99,6 +101,7 @@ const LOANER_VEHICLE_INCLUDE = {
       year: true,
       plate: true,
       vin: true,
+      customer_id: true,
     },
   },
 } as const;
@@ -257,7 +260,9 @@ export class LoanerVehiclesService {
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        ...(query.includeInactive ? {} : { active: true }),
+        ...(query.includeInactive
+          ? {}
+          : { active: true, ...fleetListHolderFilter(tenantId) }),
       },
       include: LOANER_VEHICLE_INCLUDE,
       orderBy: [{ display_name: 'asc' }],
@@ -435,6 +440,7 @@ export class LoanerVehiclesService {
         site_id: siteId,
         active: true,
         status: { not: LoanerVehicleStatus.RETIRED },
+        vehicle: { is: { customer_id: null } },
       },
       include: LOANER_VEHICLE_INCLUDE,
       orderBy: [{ display_name: 'asc' }],
@@ -632,6 +638,7 @@ export class LoanerVehiclesService {
         site_id: input.siteId,
         id: input.loanerVehicleId,
       },
+      include: { vehicle: { select: { customer_id: true } } },
     });
     if (!fleetVehicle) {
       throw new NotFoundException(
@@ -993,6 +1000,11 @@ export class LoanerVehiclesService {
     }
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        await this.lockAndAssertStillHouseVehicle(
+          tx,
+          tenantId,
+          fleetVehicle.vehicle_id,
+        );
         if (early) {
           const conflict = await this.findOverlappingPeriod(tx, {
             tenantId,
@@ -1726,9 +1738,32 @@ export class LoanerVehiclesService {
     return message.includes('loaner_bookings_one_handed_over_per_vehicle');
   }
 
+  /** A sale may have committed since the fleet row was read; the lock makes both wait for each other. */
+  private async lockAndAssertStillHouseVehicle(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+  ): Promise<void> {
+    await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
+    const current = await tx.vehicle.findFirst({
+      where: { tenant_id: tenantId, id: vehicleId },
+      select: { customer_id: true },
+    });
+    if (current?.customer_id) {
+      throw loanerFleetNotBookableException();
+    }
+  }
+
   private assertFleetBookable(
-    vehicle: Pick<LoanerVehicle, 'active' | 'status'>,
+    vehicle: Pick<LoanerVehicle, 'active' | 'status'> & {
+      vehicle?: { customer_id: string | null } | null;
+    },
   ): void {
+    if (vehicle.vehicle?.customer_id) {
+      throw loanerFleetNotBookableException(
+        'This vehicle now belongs to a customer and cannot be lent.',
+      );
+    }
     if (!vehicle.active) {
       throw loanerFleetNotBookableException(
         'This loaner vehicle is inactive and cannot be booked.',
