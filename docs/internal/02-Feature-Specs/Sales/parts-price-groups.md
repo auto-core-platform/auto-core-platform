@@ -33,6 +33,17 @@ Customers can have a parts price group with ordered rules. Every document line g
 | `workshop/workshop-catalog-line.service.ts` | Price from the signed catalog hit; it also writes `retail_price` |
 | Web: `SalesOrderCreate.tsx`, `TaskLineItemEditor.tsx`, `useInvoicePartSearch.ts` | Copy `retail_price` in the browser and send `unit_price` |
 
+`pending-action-executor/pending-action-executor.line-item.ts` creates workshop lines with the price of an approved proposal. It stores `MANUAL`.
+
+**Places that calculate the total of a workshop line.** They ignore a discount today and move to one shared function for the line net. If one is missed, estimate and invoice differ.
+
+- `workshop/workshop-estimate-lines.helpers.ts`, `workshop/workshop-position-plan.math.ts`, `workshop-command/workshop-command.resolve.ts`
+- `invoices/invoice-split.helpers.ts` (`splitGoodwillLine`), `warranty-claim/warranty-claim.rules.ts`
+- `invoices/invoice-creation.helpers.ts` knows discounts; check that the workshop path passes them
+- Web: line editor, board and other screens with line totals; PDFs of order and estimate
+
+Rules: workshop lines accept only `PERCENT` in the first version. On a line with a gross price the percentage applies to the gross line total. When a goodwill line is split, the net after discount is split and the two parts carry no discount of their own.
+
 ## Database Impact (proposed)
 
 | Table | Fields |
@@ -79,7 +90,7 @@ A net price below cost is a warning on the line, not a refusal. A user without p
 - `POST /api/parts-price-groups/preview`: like resolve, plus the rule and the skipped rules with reason
 - `PUT/DELETE /api/catalog-items/:id/site-prices/:siteId`
 
-Line endpoints accept `price_source`. The server recalculates lines that are not `MANUAL` when they are created and returns `price_changed: true` if its price differs from the one sent. A missing `price_source` counts as `MANUAL`.
+Line endpoints accept `price_source`. The server recalculates lines that are not `MANUAL` when they are created and returns `price_changed: true` if its price differs from the one sent. A missing `price_source` counts as `MANUAL`. Saving an existing line without a price change is not a creation: price and source stay, also when an old client sends no `price_source`.
 
 Resolve follows the permission to create the document. Read of groups follows customers and parts. Write needs a tenant administrator, like margin rules. A site price can only be written for a site the user is authorized for. OpenAPI and generated types are regenerated with the implementation.
 
@@ -128,11 +139,12 @@ Base price 100.00 unless stated.
 | 11 | 100 pieces, base 10.33, discount 15 % | 878.05 in sales order, workshop order and invoice |
 | 12 | Order customer without group, bill-to customer in a group | Group of the bill-to customer |
 | 13 | Customer in a group, line with cost bearer warranty | Base price 100.00 |
-| 14 | Package item with price 75.00, customer in a group | 75.00, source `PACKAGE` |
-| 15 | Browser sends 100.00 as `GROUP_RULE`, server calculates 80.00 | 80.00 stored, `price_changed` true |
-| 16 | Client without `price_source` | Price as sent, `MANUAL` |
-| 17 | Part with price 0.00 and no cost | 0.00 with warning, as today |
-| 18 | Another tenant's group | Not found |
+| 14 | Goodwill line 100.00 with a discount of 15 % typed by hand, customer share 50 % | Customer 42.50, goodwill 42.50 |
+| 15 | Package item with price 75.00, customer in a group | 75.00, source `PACKAGE` |
+| 16 | Browser sends 100.00 as `GROUP_RULE`, server calculates 80.00 | 80.00 stored, `price_changed` true |
+| 17 | Client without `price_source` | Price as sent, `MANUAL` |
+| 18 | Part with price 0.00 and no cost | 0.00 with warning, as today |
+| 19 | Another tenant's group | Not found |
 
 ## Out of Scope
 

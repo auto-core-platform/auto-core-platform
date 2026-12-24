@@ -95,7 +95,7 @@ The line stores source (`MANUAL`, `PACKAGE`, `GROUP_RULE`, `CUSTOMER_DISCOUNT`, 
 ### Negative
 
 - All server callers and three browser screens move to the resolver, each with its own tests.
-- Priced lines carry more columns; workshop lines and their PDFs learn the line discount.
+- Priced lines carry more columns; every place that calculates a workshop line total must learn the line discount (list in the spec). This is the largest part of step 1.
 - Users can build rule sets that are hard to understand; a preview is therefore part of the first version.
 
 ### Neutral

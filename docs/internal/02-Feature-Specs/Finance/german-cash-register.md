@@ -30,7 +30,7 @@ German sites take cash and card payments on an external register with a certifie
 | 2 | Daily comparison with typed totals | Slice 1 |
 | 3 | Register connection (port and first adapter) | Slice 1, product of the first German customer |
 
-If the answer in slice 0 is no, slices 1 to 3 are not built. ACP then takes over daily totals only (ADR-0057 section 2).
+If the answer in slice 0 is no, ACP takes over daily totals only (ADR-0057 section 2). Two rules of slice 1 are built in any case: no ACP signing for Germany, and a payout states how it was paid.
 
 ## Slice 1: Rules for German Legal Entities
 
@@ -46,8 +46,9 @@ To add:
 |---|---|
 | Setting the mode | A German legal entity cannot be set to `REQUIRED_ACP_RKSV`: `422 FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY`. Today only the settlement fails. |
 | Error code | A missing receipt gets its own code `EXTERNAL_RECEIPT_REQUIRED`. |
-| Margin-scheme invoices | The external mode also accepts `MARGIN_SCHEME` invoices. Today every settlement needs `STANDARD`, so a used car cannot be paid by cash or card at all. ACP signing for Austria stays `STANDARD` only. |
-| Payout of customer credit | Today a payout has a date and a free reference, but does not say how it was paid. It must state "bank transfer" or "register" with number and date of the receipt. |
+| Margin-scheme invoices | The external mode also accepts `MARGIN_SCHEME` invoices. Today every settlement needs `STANDARD`, so a used car cannot be paid by cash or card at all. ACP signing for Austria stays `STANDARD` only. The totals check must use `snapshot.total_gross` for margin invoices, because they have no VAT breakdown; today it would compare 0.00 with the total. |
+| Payout of customer credit | Today a payout has a date and a free reference, but does not say how it was paid. It must state "bank transfer" or "register", the latter with payment type, number and date of the receipt. |
+| Refund, full or partial | A credit note creates the customer credit, then the payout above books the money on the day of the refund. The existing reversal stays for an assignment made by mistake and for a receipt that was cancelled on the register on the same day. It is not used for a later refund, because it would change the total of the original day. |
 | Reservation deposit | The field on the stock car stays a note. The screen says that the deposit is taken on the register. |
 | Same receipt number twice | Warning when number, site and day are already used. Allowed after confirmation, because one receipt can cover two invoices. |
 | Wording | "Beleg der Kasse zuordnen" instead of "Zahlung erfassen"; no payment receipt from ACP. |
@@ -57,7 +58,7 @@ The rules sit in the service and also cover the public API and MCP tools. The ma
 ## Slice 2: Daily Comparison
 
 - One record per site and business day: number of the daily closing and totals per payment type, typed from the register's closing receipt. A split by register follows with slice 3, because `Payment` has no register number today.
-- ACP's side comes from the existing payment journal (`finance/payment-journal`), limited to external settlements. There is no second calculation.
+- ACP's side comes from the existing payment journal (`finance/payment-journal`), limited to external settlements and payouts with a register receipt, by receipt date (`value` basis). There is no second calculation.
 - The register also contains money ACP does not know: deposits, payments on invoices of the old system, small sales. The user enters such amounts as "not in ACP" with a reason. Only the rest is a difference.
 - A remaining difference needs a note before the day is marked as checked. ACP never changes payments to make the totals match.
 - The register is the original record. This view is a control, not a cash book, and is labelled as such.
@@ -68,10 +69,10 @@ Port operations: `requestPayment(invoice number, amount, currency, reference)`, 
 
 - The reference is created by ACP and is unique. A repeated request with the same reference never causes a second payment.
 - If the answer is missing, the payment stays "open at the register". ACP asks again and does not guess. The invoice is not marked as paid.
-- **The register's result is always stored**, because the money has already been taken. Up to the open balance it is assigned to the invoice. The rest is shown as "to clarify" and becomes a customer credit only when a person decides it.
+- **The register's result is always stored**, because the money has already been taken. New table `external_register_results`: reference (unique per tenant), site, invoice, requested amount, state (`OPEN`, `DONE`, `CANCELLED`), receipt number and date, register number, payment type, received amount, assigned amount.
+- The payment is created from this row for the assigned amount, at most the open balance. Received minus assigned is "to clarify". It is listed and counts on ACP's side in the daily comparison. A person turns it into a customer credit or records that it was paid back on the register.
 - A partial payment leaves the rest open.
-- A refund happens on the register first. In ACP the assigned receipt is reversed with the existing reversal, and number and date of the refund receipt are required. A partial refund is a reversal plus a new assignment of the smaller amount with the same receipt.
-- `Payment` gets an optional register number and refund receipt number and date.
+- A refund happens on the register first and is booked in ACP as in slice 1.
 - Credentials are stored like other integration secrets and never logged. Card numbers are never requested or stored.
 
 ## Accounting
@@ -85,15 +86,16 @@ In phase 1 the takings reach accounting through the register. The ACP export con
 | 1 | German site, cash without receipt number | Refused by the server |
 | 2 | Austrian site with ACP signing | Behaviour unchanged |
 | 3 | German legal entity set to ACP signing | Refused when saving |
-| 4 | Margin-scheme invoice 12,000.00, card receipt 5,000.00 | Accepted, 7,000.00 stay open |
+| 4 | Finalized margin sale 12,000.00, card receipt 5,000.00; also with a trade-in | Accepted, 7,000.00 stay open; with a trade-in the amount billed counts |
 | 5 | Payout of 50.00 credit without the way of payment | Refused |
 | 6 | Same receipt number on a second invoice | Warning, then allowed |
 | 7 | Same request sent twice | One payment |
 | 8 | Register does not answer | Invoice stays open, state visible |
 | 9 | Customer pays 60.00 of 100.00 | 40.00 stay open |
-| 10 | 100.00 open, a transfer of 60.00 is matched, then the register reports 100.00 | 40.00 assigned, 60.00 "to clarify" |
-| 11 | Closing 510.00, ACP 400.00, "not in ACP" 100.00 | Difference 10.00, note required |
-| 12 | User without access to the site | Not found |
+| 10 | 100.00 open, a transfer of 60.00 is matched, then the register reports 100.00 | 40.00 assigned, 60.00 "to clarify"; daily comparison: ACP 100.00, difference 0.00 |
+| 11 | 100.00 paid on day 1, 30.00 refunded on day 5 | Day 1 = 100.00, day 5 = −30.00 |
+| 12 | Closing 510.00, ACP 400.00, "not in ACP" 100.00 | Difference 10.00, note required |
+| 13 | User without access to the site | Not found |
 
 ## Out of Scope
 

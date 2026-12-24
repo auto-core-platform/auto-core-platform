@@ -511,14 +511,15 @@ Many old systems and the stock account hold the net value. The extractor adds th
 - If the old system has no seller, the row is imported with a warning. The seller type follows the tax basis (`PRIVATE_SELLER` = customer, otherwise vendor), and the page shows "seller unknown".
 - **Owner:** the import ends the owner of the car and clears its main contact, like the normal intake, and keeps the previous owner for a later cancellation.
 - **Lot:** a site without a vehicle lot is an error in the dry run, before any car is imported.
-- **Price 0.00:** typical for new cars whose invoice has not arrived. The row is imported with a warning and the car is marked "purchase price missing". A sale is refused as today (`VEHICLE_SALE_PURCHASE_PRICE_MISSING`). The price is added once with "Einkaufspreis nachtragen", which books the `PURCHASE` row with an audit entry. If the seller's invoice arrives after the switch, accounting books it; ACP does not.
+- **Price 0.00:** typical for new cars whose invoice has not arrived. The row is imported with a warning and the car is marked "purchase price missing". A sale is refused as today (`VEHICLE_SALE_PURCHASE_PRICE_MISSING`). For such a car the import books **no** `PURCHASE` row. The price is added once with "Einkaufspreis nachtragen": in one transaction it books exactly one `PURCHASE` row, sets `VehiclePurchase.purchase_price`, adds the amount to `stock_cost_basis` and writes an audit entry. If the seller's invoice arrives after the switch, accounting books it; ACP does not.
+- **Cost cycle:** today a `PURCHASE` row starts a new stock cycle and older rows are ignored (`vehicle-cost.ts`). A price added later would therefore drop the imported costs. For an `OPENING_BALANCE` purchase the cycle starts at the `createdAt` of the purchase, not of its `PURCHASE` row.
 - **Unknown year:** needs AUT-4306 (vehicle import) and a purchase that accepts "unknown". The invoice text of a sale must leave the year out; today it would print 0.
 - Own rental and courtesy cars are fleet, not trading stock (`LoanerVehicle`). They are not part of this file; the row is an error with this hint, never a demo car.
-- A car that already has stock rows, or that is sold in ACP, is refused.
+- A car that is currently in stock (`stock_status` set) or was sold in ACP is refused.
 - Closed accounting periods do not block opening rows with older dates, because nothing is posted. The normal purchase keeps its check.
 - A second run of the same file changes nothing.
 - The purchase page shows "Anfangsbestand" and the import job. Prices and dates cannot be edited there. A later cost correction is an adjustment row with a reason.
-- **Cancelling one car:** by counter entries dated on the day of the cancellation, without the period check for the old receipt date, while the car has no sale, reservation, workshop cost or move. The same `external_id` can then be imported again.
+- **Cancelling one car:** by counter entries dated on the day of the cancellation, without the period check for the old receipt date, while the car has no sale, reservation, workshop cost or move. The purchase and its imported cost rows are all reversed. If the files are then imported again, a row whose purchase is cancelled counts as new: the mapping moves to the new purchase, and its cost rows are booked again for it.
 
 **Cars in a special state**
 
@@ -541,10 +542,12 @@ Many old systems and the stock account hold the net value. The extractor adds th
 | 5 | Missing tax basis | Row error |
 | 6 | Price 0.00, then sale | Imported with a warning; sale refused until the price is added |
 | 7 | Same file twice | No new rows |
-| 8 | Cancel a car that has a workshop cost | Refused, reason shown |
-| 9 | Accounting export for the cutover month | No opening row |
-| 10 | Unknown model year, then sale | Imported with a warning; no "0" on the invoice |
-| 11 | `EU_TAX_FREE` without invoice number | Row error |
-| 12 | No seller known, `VAT_SHOWN` | Imported with a warning, sold with standard VAT |
-| 13 | Vehicle has an owner from `vehicles.csv` | Owner ended, car no longer in the customer's file |
-| 14 | Site without a vehicle lot | Dry run error |
+| 8 | `EU_TAX_FREE`, price 0.00, transport 500.00, price 20,000.00 added three weeks later | Cost basis and stock value 20,500.00 |
+| 9 | Car with cost 500.00: import, cancel, import both files again | One open purchase, cost counted once |
+| 10 | Cancel a car that has a workshop cost | Refused, reason shown |
+| 11 | Accounting export for the cutover month | No opening row |
+| 12 | Unknown model year, then sale | Imported with a warning; no "0" on the invoice |
+| 13 | `EU_TAX_FREE` without invoice number | Row error |
+| 14 | No seller known, `VAT_SHOWN` | Imported with a warning, sold with standard VAT |
+| 15 | Vehicle has an owner from `vehicles.csv` | Owner ended, car no longer in the customer's file |
+| 16 | Site without a vehicle lot | Dry run error |
