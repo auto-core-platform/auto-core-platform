@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AttendanceEventType } from '@prisma/client';
+import { AttendanceEventType, LeaveType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -227,6 +227,11 @@ export class AttendanceDayTotalsDto {
   doctorMinutes!: number;
 
   @ApiProperty({
+    description: 'Minutes worked between 20:00 and 06:00 local on this day',
+  })
+  nightMinutes!: number;
+
+  @ApiProperty({
     description: 'More than 6 h worked with less than 30 minutes break',
   })
   breakMissing!: boolean;
@@ -236,4 +241,36 @@ export class AttendanceDayTotalsDto {
       'Past day whose last interval is never closed and not running any more (a shift closed later is complete)',
   })
   incomplete!: boolean;
+}
+
+export class AttendanceDayAbsenceDto {
+  @ApiProperty({ enum: LeaveType, enumName: 'LeaveType' })
+  type!: LeaveType;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Absence minutes of this day; null without a work schedule',
+  })
+  minutes!: number | null;
+}
+
+export class AttendanceCalendarDayDto {
+  @ApiProperty({ format: 'uuid' })
+  employeeId!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-12-08' })
+  day!: string;
+
+  @ApiProperty({ type: [AttendanceDayAbsenceDto] })
+  absences!: AttendanceDayAbsenceDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  holidayName!: string | null;
+
+  @ApiProperty({
+    description:
+      'Scheduled working day of an active employee (no holiday, after hiring)',
+  })
+  expectedWork!: boolean;
 }

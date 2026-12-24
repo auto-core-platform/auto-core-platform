@@ -30,6 +30,7 @@ import {
   QueryMyAttendanceDto,
   QueryHrAttendanceSummaryDto,
   AttendanceDayTotalsDto,
+  AttendanceCalendarDayDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -63,6 +64,7 @@ import {
   UpdateEmployeeWorkScheduleDto,
   WorkScheduleLeavePreviewResponseDto,
 } from './dto/hr-work-schedule.dto.js';
+import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
 import {
   CreateHrAttendanceRequestDto,
   HrAttendanceRequestResponseDto,
@@ -87,6 +89,7 @@ export class HrController {
     private readonly attendanceShift: HrAttendanceShiftService,
     private readonly leave: HrLeaveService,
     private readonly workSchedule: HrWorkScheduleService,
+    private readonly attendanceCalendar: HrAttendanceCalendarService,
     private readonly attendanceRequest: HrAttendanceRequestService,
   ) {}
 
@@ -232,6 +235,18 @@ export class HrController {
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceDayTotalsDto[]> {
     return this.attendance.getAttendanceDayTotals(query);
+  }
+
+  @Get('attendance/calendar')
+  @ApiOperation({
+    summary:
+      'Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceCalendarDayDto] })
+  async attendanceCalendarDays(
+    @Query() query: QueryHrAttendanceDto,
+  ): Promise<AttendanceCalendarDayDto[]> {
+    return this.attendanceCalendar.getCalendarDays(query);
   }
 
   @Get('attendance/summary')

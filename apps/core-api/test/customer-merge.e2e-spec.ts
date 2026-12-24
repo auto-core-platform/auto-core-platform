@@ -333,6 +333,23 @@ describe('Customer merge (AUT-2821, e2e)', () => {
         season: 'WINTER',
       },
     });
+    // The source once took the set over and later handed it on (AUT-4161).
+    const otherOwner = await createCustomer();
+    for (const [from, to] of [
+      [otherOwner.id, source.id],
+      [source.id, otherOwner.id],
+    ]) {
+      await prisma.tyreSetEvent.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          tyre_set_id: tyreSet.id,
+          event_type: 'OWNER_CHANGED',
+          occurred_at: new Date(),
+          from_customer_id: from,
+          to_customer_id: to,
+        },
+      });
+    }
     const note = await prisma.customerNote.create({
       data: {
         tenant_id: tenant.tenantId,
@@ -371,6 +388,17 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     expect(await prisma.tyreSet.findFirst({ where })).toMatchObject({
       id: tyreSet.id,
     });
+    const ownerChanges = await prisma.tyreSetEvent.findMany({
+      where: { tenant_id: tenant.tenantId, tyre_set_id: tyreSet.id },
+    });
+    expect(
+      ownerChanges.map((e) => [e.from_customer_id, e.to_customer_id]),
+    ).toEqual(
+      expect.arrayContaining([
+        [otherOwner.id, target.id],
+        [target.id, otherOwner.id],
+      ]),
+    );
     expect(await prisma.customerNote.findFirst({ where })).toMatchObject({
       id: note.id,
     });

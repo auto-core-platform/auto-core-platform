@@ -153,6 +153,31 @@ function fetchTyreSets({ prisma, tenantId, customerId }: Scope) {
   });
 }
 
+/** Tyre sets taken over from or handed to another customer; who the other one is stays out. */
+async function fetchTyreSetOwnerChanges({
+  prisma,
+  tenantId,
+  customerId,
+}: Scope) {
+  const changes = await prisma.tyreSetEvent.findMany({
+    where: {
+      tenant_id: tenantId,
+      OR: [{ from_customer_id: customerId }, { to_customer_id: customerId }],
+    },
+    select: {
+      occurred_at: true,
+      from_customer_id: true,
+      tyre_set: { select: { number: true, label: true } },
+    },
+    orderBy: { occurred_at: 'asc' },
+  });
+  return changes.map(({ from_customer_id, ...change }) => ({
+    ...change,
+    customer_role:
+      from_customer_id === customerId ? 'PREVIOUS_OWNER' : 'NEW_OWNER',
+  }));
+}
+
 /** Cars bought from the customer, and cars bought from someone else that the customer owned before. */
 async function fetchVehiclePurchases({
   prisma,
@@ -499,6 +524,7 @@ export async function fetchArt15LinkedRecords(
     creditNotes,
     payments,
     tyreSets,
+    tyreSetOwnerChanges,
     vehiclePurchases,
     vehicleSales,
     vehicleReservations,
@@ -514,6 +540,7 @@ export async function fetchArt15LinkedRecords(
     fetchCreditNotes(scope),
     fetchPayments(scope),
     fetchTyreSets(scope),
+    fetchTyreSetOwnerChanges(scope),
     fetchVehiclePurchases(scope),
     fetchVehicleSales(scope),
     fetchVehicleReservations(scope),
@@ -534,6 +561,7 @@ export async function fetchArt15LinkedRecords(
     credit_notes: creditNotes,
     payments,
     tyre_sets: tyreSets,
+    tyre_set_owner_changes: tyreSetOwnerChanges,
     vehicle_purchases: vehiclePurchases,
     vehicle_sales: vehicleSales,
     vehicle_reservations: vehicleReservations,

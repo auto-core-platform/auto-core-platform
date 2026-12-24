@@ -54,6 +54,17 @@ export class GenerateAccountingExportDto extends PreviewAccountingExportDto {
   acknowledgeOverlap?: boolean;
 }
 
+export class AccountingExportBlockedLineDto {
+  @ApiProperty()
+  itemId!: string;
+
+  @ApiProperty({ description: '1-based position on the document.' })
+  lineNumber!: number;
+
+  @ApiProperty()
+  description!: string;
+}
+
 export class AccountingExportBlockerDto {
   @ApiProperty()
   code!: string;
@@ -69,6 +80,9 @@ export class AccountingExportBlockerDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   documentNumber?: string | null;
+
+  @ApiPropertyOptional({ type: AccountingExportBlockedLineDto })
+  line?: AccountingExportBlockedLineDto;
 }
 
 export class AccountingExportTotalsBucketDto {

@@ -12,6 +12,8 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import type { TyreSet } from '@/api/tyre-storage'
 import { formatDate } from '@/lib/format'
 import { NoRackHint } from './NoRackHint'
+import { TyreOwnerConfirm } from './TyreOwnerConfirm'
+import { TyreOwnerWarning } from './TyreOwnerWarning'
 import { StorageFeeOption } from './StorageFeeOption'
 import { TyreBinField } from './TyreBinField'
 import { TyreOutboundWarningNotice } from './TyreOutboundWarningNotice'
@@ -57,11 +59,13 @@ function SetSection({ swap }: { swap: SwapState }) {
         onChange={(outgoingId) => patch({ outgoingId })} disabled={pending}>
         {stored.map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
       </SelectField>
+      <TyreOwnerConfirm notice={swap.outgoingOwner.notice} confirmed={swap.outgoingOwner.confirmed} onConfirmedChange={swap.outgoingOwner.setConfirmed} disabled={pending} />
       <SelectField id="tyre-swap-in" label={t('tyreStorage.swap.incoming')} value={draft.incomingId}
         onChange={(incomingId) => patch({ incomingId, rimType: '' })} disabled={pending}>
         <SelectItem value={NEW_SET}>{t('tyreStorage.swap.newSet')}</SelectItem>
         {onVehicle.map((set) => <SelectItem key={set.id} value={set.id}>{set.label}</SelectItem>)}
       </SelectField>
+      <TyreOwnerWarning notice={swap.incomingOwner} />
       {draft.incomingId === NEW_SET ? (
         <>
           <SelectField id="tyre-swap-season" label={t('tyreStorage.swap.season')} value={draft.season}

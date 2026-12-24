@@ -376,27 +376,55 @@
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days, click a day to open it for correction. The CSV export has every shift per employee with a total row. Shifts across midnight are counted per calendar day. Running days count towards the total only after clocking out.",
-      "export": "Export CSV",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days, click a day to open it for correction. “Daily CSV” has every calendar day and shift per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges. Running days count towards the total only after clocking out.",
+      "export": "Daily CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
       "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
-        "in": "In",
-        "out": "Out",
-        "status": "Status",
-        "breakHint": "Break hint",
-        "total": "Total",
-        "incomplete": "Incomplete",
-        "running": "still running"
+        "personnelNumber": "Personnel number",
+        "name": "Name",
+        "date": "Date",
+        "weekday": "Weekday",
+        "in": "Start",
+        "out": "End",
+        "pause": "Break (h)",
+        "work": "Work (h)",
+        "absenceType": "Absence type",
+        "absenceHours": "Absence (h)",
+        "holiday": "Holiday",
+        "sunday": "Sunday",
+        "night": "Hours 8 pm–6 am",
+        "hint": "Note",
+        "yes": "yes",
+        "no": "no",
+        "sundayHours": "Sunday hours",
+        "holidayHours": "Holiday hours",
+        "absenceTypeHours": "{{type}} (h)",
+        "incompleteDays": "Incomplete days",
+        "shortBreakDays": "Short breaks (days)",
+        "running": "still running",
+        "incomplete": "Incomplete"
       },
       "days": {
         "label": "Days of {{name}}",
-        "empty": "No entries this month"
+        "empty": "No entries this month",
+        "in": "In",
+        "out": "Out"
       },
-      "unknownEmployee": "Former employee"
+      "unknownEmployee": "Former employee",
+      "exportTotals": "Totals CSV",
+      "absences": "Absence",
+      "night": "8 pm–6 am",
+      "hints": "Notes",
+      "hint": {
+        "absenceAndWork": "{{type}} and work on the same day",
+        "holidayWork": "Work on a holiday",
+        "noBooking": "No booking",
+        "incomplete": "Incomplete"
+      }
     },
     "addShift": "Add shift",
     "myTimes": {
