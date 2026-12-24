@@ -25,38 +25,53 @@ German sites take cash and card payments on an external register with a certifie
 
 | Slice | Content | Needs |
 |---|---|---|
-| 1 | Server rule for German legal entities | Direction accepted |
-| 2 | Daily comparison with typed or uploaded totals | Slice 1 |
-| 3 | Register connection (port and first adapter) | Product of the first German customer |
+| 0 | Written answer of the tax adviser: may ACP store a reference to a finished register receipt on an invoice? | – |
+| 1 | Rules for German legal entities | Slice 0, direction accepted |
+| 2 | Daily comparison with typed totals | Slice 1 |
+| 3 | Register connection (port and first adapter) | Slice 1, product of the first German customer |
 
-## Slice 1: Server Rule
+If the answer in slice 0 is no, slices 1 to 3 are not built. ACP then takes over daily totals only (ADR-0057 section 2).
 
-For a legal entity with `country_iso = DE`:
+## Slice 1: Rules for German Legal Entities
 
-| Action | Result |
+Already in the code (`main` 4377fd60):
+
+- `OFF` and `UNKNOWN` refuse every settlement (`FISCAL_PATH_DISABLED`).
+- The external mode refuses a settlement without receipt number and date (`SETTLEMENT_NOT_IN_SLICE`).
+- A settlement with ACP signing is refused outside Austria.
+
+To add:
+
+| Point | Rule |
 |---|---|
-| Payment `CASH` or `CARD` with external receipt number and date | Allowed, status `SETTLED_EXTERNAL` |
-| Payment `CASH` or `CARD` without them | `422 EXTERNAL_RECEIPT_REQUIRED` |
-| Setting the mode `REQUIRED_ACP_RKSV` | `422 FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY` |
-| `BANK_TRANSFER`, bank reconciliation, customer credit | Unchanged |
+| Setting the mode | A German legal entity cannot be set to `REQUIRED_ACP_RKSV`: `422 FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY`. Today only the settlement fails. |
+| Error code | A missing receipt gets its own code `EXTERNAL_RECEIPT_REQUIRED`. |
+| Margin-scheme invoices | The external mode also accepts `MARGIN_SCHEME` invoices. Today every settlement needs `STANDARD`, so a used car cannot be paid by cash or card at all. ACP signing for Austria stays `STANDARD` only. |
+| Payout of customer credit | Today a payout has a date and a free reference, but does not say how it was paid. It must state "bank transfer" or "register" with number and date of the receipt. |
+| Reservation deposit | The field on the stock car stays a note. The screen says that the deposit is taken on the register. |
+| Same receipt number twice | Warning when number, site and day are already used. Allowed after confirmation, because one receipt can cover two invoices. |
+| Wording | "Beleg der Kasse zuordnen" instead of "Zahlung erfassen"; no payment receipt from ACP. |
 
-The rule sits in the settlement service and also covers the public API, MCP tools and imports. The error code names are proposals; existing codes are reused where they fit.
+The rules sit in the service and also cover the public API and MCP tools. The margin rule also helps Austrian sites with an external register; the wording and payout rules are for Germany only.
 
 ## Slice 2: Daily Comparison
 
-- One record per site, register and business day: totals per payment type from the register, entered by hand or uploaded, with the number of the daily closing.
-- ACP shows its own total of `SETTLED_EXTERNAL` payments with the same receipt date, the difference, and the list of payments.
-- A difference needs a note before the day is marked as checked. ACP never changes payments to make the totals match.
+- One record per site and business day: number of the daily closing and totals per payment type, typed from the register's closing receipt. A split by register follows with slice 3, because `Payment` has no register number today.
+- ACP's side comes from the existing payment journal (`finance/payment-journal`), limited to external settlements. There is no second calculation.
+- The register also contains money ACP does not know: deposits, payments on invoices of the old system, small sales. The user enters such amounts as "not in ACP" with a reason. Only the rest is a difference.
+- A remaining difference needs a note before the day is marked as checked. ACP never changes payments to make the totals match.
 - The register is the original record. This view is a control, not a cash book, and is labelled as such.
 
 ## Slice 3: Register Connection
 
-Port operations: `requestPayment(invoice number, amount, currency, reference)`, `getResult(reference)`, `cancelRequest(reference)`, `getDailyClosing(register, day)`.
+Port operations: `requestPayment(invoice number, amount, currency, reference)`, `getResult(reference)`, `cancelRequest(reference)`. Reading daily closings is added when the first product offers it.
 
 - The reference is created by ACP and is unique. A repeated request with the same reference never causes a second payment.
 - If the answer is missing, the payment stays "open at the register". ACP asks again and does not guess. The invoice is not marked as paid.
-- The amount in the answer decides. A partial payment leaves the rest open. An amount above the open balance is refused and shown for clarification.
-- A refund on the register is stored as its own row that refers to the first payment.
+- **The register's result is always stored**, because the money has already been taken. Up to the open balance it is assigned to the invoice. The rest is shown as "to clarify" and becomes a customer credit only when a person decides it.
+- A partial payment leaves the rest open.
+- A refund happens on the register first. In ACP the assigned receipt is reversed with the existing reversal, and number and date of the refund receipt are required. A partial refund is a reversal plus a new assignment of the smaller amount with the same receipt.
+- `Payment` gets an optional register number and refund receipt number and date.
 - Credentials are stored like other integration secrets and never logged. Card numbers are never requested or stored.
 
 ## Accounting
@@ -68,12 +83,17 @@ In phase 1 the takings reach accounting through the register. The ACP export con
 | # | Case | Expected |
 |---|---|---|
 | 1 | German site, cash without receipt number | Refused by the server |
-| 2 | Austrian site | Behaviour unchanged |
-| 3 | Same request sent twice | One payment |
-| 4 | Register does not answer | Invoice stays open, state visible |
-| 5 | Customer pays 60.00 of 100.00 | 40.00 stay open |
-| 6 | Closing total 10.00 higher than ACP | Difference shown, note required |
-| 7 | User without access to the site | Not found |
+| 2 | Austrian site with ACP signing | Behaviour unchanged |
+| 3 | German legal entity set to ACP signing | Refused when saving |
+| 4 | Margin-scheme invoice 12,000.00, card receipt 5,000.00 | Accepted, 7,000.00 stay open |
+| 5 | Payout of 50.00 credit without the way of payment | Refused |
+| 6 | Same receipt number on a second invoice | Warning, then allowed |
+| 7 | Same request sent twice | One payment |
+| 8 | Register does not answer | Invoice stays open, state visible |
+| 9 | Customer pays 60.00 of 100.00 | 40.00 stay open |
+| 10 | 100.00 open, a transfer of 60.00 is matched, then the register reports 100.00 | 40.00 assigned, 60.00 "to clarify" |
+| 11 | Closing 510.00, ACP 400.00, "not in ACP" 100.00 | Difference 10.00, note required |
+| 12 | User without access to the site | Not found |
 
 ## Out of Scope
 

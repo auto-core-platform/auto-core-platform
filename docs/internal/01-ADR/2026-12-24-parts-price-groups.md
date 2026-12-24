@@ -26,7 +26,7 @@ tags:
 | `CatalogItem.retail_price` is the only sales price of a part. | Trade customers, fleets and other workshops with agreed prices need a manual price on every line. |
 | `Customer.labor_price_group_id` exists for labor only. | There is no counterpart for parts. |
 | `MarginRule` derives the *common* sales price from cost or supplier list price, by brand, revenue group and cost range. It has no customer, site or validity. | It answers "what does this part cost at the counter", not "what does this customer pay". |
-| Workshop lines, part requests, mechanic lines, labor packages, voice commands, position plans and the sales order each read `retail_price` themselves. | A customer price added in one place would be missing in the others. |
+| Many places set a part price themselves. On the server: part requests, mechanic lines, labor packages, position plans, voice commands and catalog hits with a signed token. In the browser: sales order, workshop line editor and invoice draft copy `retail_price` and send it as `unit_price`. | A customer price added in one place would be missing in the others. The server cannot tell a default price from a manual one. |
 | [AUT-3381](https://linear.app/auto-core-platform/issue/AUT-3381) is decided: a fixed parts discount in percent on the customer, price groups later. | This record must extend that decision, not replace it. |
 
 A local test import from an older dealer system showed that a large share of net parts sales went to customers in price groups, and that sites had different prices for the same part. Neither can be stored today.
@@ -42,39 +42,47 @@ A local test import from an older dealer system showed that a large share of net
 
 ### 1. One resolver
 
-All callers get a part's sales price from one server-side function, `resolvePartsPrice`. Direct reads of `retail_price` for a document line are replaced. The function is pure (data in, price and reason out). The caller loads the rules once per document, never once per line.
+All callers get a part's sales price from one server-side function, `resolvePartsPrice`. The function is pure (data in, price and reason out). The caller loads the rules once per document, never once per line.
+
+The web app asks the server through one batch endpoint and no longer copies `retail_price` into a line. Each line sends its `price_source`. When a line is created or repriced, the server calculates every line that is not `MANUAL` itself and stores its own result. If that differs from the price the browser showed, the answer says so and the screen shows a hint. A client that sends no `price_source` is treated as `MANUAL`, so older clients keep working.
 
 ### 2. Order of prices
 
 1. Manual price on the line.
-2. Price of the customer's parts price group (first matching rule).
-3. The customer's fixed parts discount (AUT-3381), on the base price of step 4 or 5.
-4. Sales price of the site, if one is stored.
-5. Common sales price `CatalogItem.retail_price`.
+2. Fixed price of a labor package item (as today).
+3. Price of the parts price group (first matching rule).
+4. The customer's fixed parts discount (AUT-3381), on the base price.
+5. Base price: sales price of the site if one is stored, otherwise the common sales price `CatalogItem.retail_price`.
 
 If a customer has a group and a fixed discount, the group's rule wins. The fixed discount applies only when no rule matches. The two are never added together.
 
-### 3. Price groups with ordered rules
+### 3. Which customer decides
+
+The bill-to customer of the document if there is one, otherwise the order customer. Lines whose cost bearer is warranty, goodwill or internal use the base price: neither group nor discount of the customer applies, because somebody else pays. A price group for warranty payers is out of scope.
+
+### 4. Price groups with ordered rules
 
 - `PartsPriceGroup`: code, name, active flag, tenant-owned. `Customer.parts_price_group_id` is optional.
-- `PartsPriceRule`: sequence, optional brand, revenue group, price range, site and validity, and exactly one calculation: markup on cost, discount on the sales price, or fixed percentage of the supplier list price.
+- `PartsPriceRule`: sequence, optional brand, revenue group, price range and validity, and exactly one calculation: markup on cost or discount on the sales price.
 - **The first matching rule by sequence wins.** The sequence is unique within a group. Overlaps are allowed, because "special case before general case" needs them, but saving and importing shows them as a warning.
-- Ranges are half-open (from ≤ value < to), like `MarginRule`. The rule states which value is tested: unit cost or unit sales price.
-- A rule that cannot calculate (no cost, no list price) is skipped, and the reason is shown. It never produces a price of 0.
+- Ranges are half-open (from ≤ value < to), like `MarginRule`. The rule states which value is tested: unit cost or base price.
+- A rule that cannot calculate is skipped, and the preview shows the reason. A cost or base price of 0 or less counts as missing.
 
-### 4. Site price is optional
+### 5. Site price is optional
 
-`CatalogItemSitePrice` holds a sales price for one part and one site. Without a row the common price applies. The site of the **document** decides, never the active site switcher ([ADR-0022](2026-08-31-site-operational-scope.md)). A site condition on `MarginRule` is a later step.
+`CatalogItemSitePrice` holds a sales price for one part and one site. The site of the **document** decides, never the active site switcher ([ADR-0022](2026-08-31-site-operational-scope.md)). A site condition on `MarginRule` or on group rules is a later step.
 
-### 5. The line keeps its reason
+### 6. A percentage is stored as a discount, once
 
-The line stores base price, percentage, rule, group code and source (`MANUAL`, `GROUP_RULE`, `CUSTOMER_DISCOUNT`, `SITE_PRICE`, `COMMON_PRICE`) at the moment of pricing. Follow-on documents copy these values. A later change of rules, group or customer never changes an existing line. "Recalculate prices" is an explicit action on a draft.
+A discount is never hidden in the unit price and never applied twice. For a percentage discount, `unit_price` is the base price and the percentage goes into the line discount fields. Sales order and invoice lines have these fields; workshop lines get the same two. A markup on cost gives a net `unit_price` without a discount, because showing one would reveal the cost.
 
-The discount is shown on the line by default. A price from "markup on cost" is shown as a plain price, because showing a discount would reveal the cost.
+### 7. The line keeps its reason
 
-### 6. Relation to MarginRule
+The line stores source (`MANUAL`, `PACKAGE`, `GROUP_RULE`, `CUSTOMER_DISCOUNT`, `SITE_PRICE`, `COMMON_PRICE`), group code, rule and time of pricing. Follow-on documents copy these values. A later change of rules, group or customer never changes an existing line. "Recalculate prices" is an explicit action on a draft.
 
-`MarginRule` stays unchanged. It creates the common sales price when costs change. Price groups start from the result. The rounding function is shared.
+### 8. Relation to MarginRule
+
+`MarginRule` stays unchanged. It creates the common sales price when costs change. Price groups start from the result.
 
 ## Consequences
 
@@ -86,14 +94,14 @@ The discount is shown on the line by default. A price from "markup on cost" is s
 
 ### Negative
 
-- Seven places in the code move to the resolver, each with its own tests.
-- Priced lines carry more columns.
+- All server callers and three browser screens move to the resolver, each with its own tests.
+- Priced lines carry more columns; workshop lines and their PDFs learn the line discount.
 - Users can build rule sets that are hard to understand; a preview is therefore part of the first version.
 
 ### Neutral
 
 - Labor prices are not touched.
-- Promotions, quantity breaks and a "best price wins" mode are out of scope.
+- Promotions, quantity breaks, "best price wins", rules on the supplier list price and rounding per rule are out of scope. The list price exists once per vendor (`VendorArticle.last_rrp`), so such a rule first needs a decision which vendor counts.
 
 ## Alternatives Considered
 
@@ -115,7 +123,7 @@ Open source first: licences and activity read on 2026-12-24 from the repositorie
 
 ## Implementation Strategy
 
-1. `resolvePartsPrice` with steps 1, 3 and 5; move all callers. No visible change without a customer discount.
+1. `resolvePartsPrice`, the batch endpoint, `price_source` and the discount fields on workshop lines; move all callers. Includes the fixed customer discount. No visible change without one.
 2. Price groups, rules, preview, line reason.
 3. Import for groups, rules and the customer assignment.
 4. Site prices.
@@ -124,7 +132,7 @@ Each step is one issue and can ship alone.
 
 ## Validation
 
-- A test that fails when code outside the resolver reads `retail_price` to price a document line.
+- A test that fails when server code outside the resolver reads `retail_price` to price a document line, and a web test per screen that the price comes from the endpoint.
 - The same part, customer, site and day gives the same price in all callers (table-driven test).
 - Acceptance cases of the feature spec.
 

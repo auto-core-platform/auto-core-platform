@@ -187,12 +187,12 @@ The strategy (hard cutover, one writer, canonical files, fix forward) applies to
 
 | Process | Rule for the first sites | When an import is built instead |
 |---|---|---|
-| Open workshop orders | Import (AUT-631) | – |
-| Partly invoiced orders | Finish in the old system (section 4) | – |
+| Open workshop orders | Import (AUT-631). The import is in review and **not in `main`** on the date of this amendment; it is a prerequisite for go-live. Before the switch, finish and invoice as many orders as possible. | Fallback if the import is not ready: retype the open orders. Only for a small number that a rehearsal has proven to fit into the freeze window; otherwise the switch is moved. |
+| Partly invoiced orders | Finish in the old system (section 4). If that is not possible in time, invoice what is done and create a new ACP order for the rest, with the old number as reference | – |
 | Open purchase orders (AUT-4479) | Receive as much as possible, close dead orders in the old system, retype the live rest | A rehearsal shows more live orders than staff can retype in the freeze window |
 | Open parts sales orders (AUT-4480) | Invoice everything delivered in the old system, retype orders that wait for parts | Same measure |
 | Booked appointments (AUT-4481) | From a set day, book new appointments for the time after the switch in ACP; retype the earlier ones. An appointment is a planned workshop order; until go-live such orders are only planned, never started, booked or invoiced. This limited early use is the only exception to "one writer" (section 1), because the old system no longer takes appointments for that time. | Several sites switch on the same day |
-| Cars in stock (AUT-4384) | Import as opening balance, [ADR-0016](2026-08-15-vehicle-stock-not-parts-inventory.md) | – |
+| Cars in stock (AUT-4384) | Import as opening balance, [ADR-0016](2026-08-15-vehicle-stock-not-parts-inventory.md); reservations and ordered cars from signed lists | – |
 | Open vendor bills | Stay in accounting, like open receivables (section 6) | – |
 | Customer deposits | Stay in accounting. The retyped or imported order carries a note with amount and old document number, so that the final invoice is checked by a person. | – |
 
@@ -200,7 +200,15 @@ The strategy (hard cutover, one writer, canonical files, fix forward) applies to
 
 A retyped order carries the old number as reference. A second person compares the list from the old system with ACP and signs it. A part ordered for an imported workshop order is linked to it, so that it is not ordered twice.
 
-### C. Open source check
+### C. Old documents after the switch
+
+Customers will pay, return or dispute invoices of the old system after go-live. ACP has no ACP invoice for them, only the read-only document and the open item.
+
+- **Payments** (counter or bank): taken on the register or bank account with the old invoice number, cleared in accounting. No settlement in ACP.
+- **Corrections and credit notes:** section 5 still applies. As long as ACP has no flow for them, accounting issues them in the way agreed with the tax adviser before go-live. The old system is not opened for writing again.
+- **Returned parts from old invoices:** the stock is corrected in ACP with a reason and the old number; the money side is the correction above.
+
+### D. Open source check
 
 Repositories and documentation read on 2026-12-24, nothing installed.
 

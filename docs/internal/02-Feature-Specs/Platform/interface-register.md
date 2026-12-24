@@ -27,15 +27,15 @@ Owner, contract, test access and support contact differ per dealership. They are
 
 | Need | State in ACP | Library or standard | Next step |
 |---|---|---|---|
-| Accounting export DATEV, BMD, RZL | In code | [datev-extf](https://github.com/seamless-engineering/datev-extf) (MIT, one release) | Keep own serializer; use the library as a second check in tests |
+| Accounting export DATEV, BMD, RZL | In code | [datev-extf](https://github.com/seamless-engineering/datev-extf) (MIT, one release, no users visible) | Keep own serializer; library too young |
 | Bank statement camt.053 | In code | [camt053](https://github.com/financica/ts-libs) (MIT, young) | Keep own parser |
-| Payment file to the bank (SEPA) | Missing | [sepa.js](https://github.com/kewisch/sepa.js) (MPL-2.0) or [sepa-xml-ts](https://github.com/codewithagents/sepa-xml-ts) (MIT, young) | Only if a dealer pays bills or collects from ACP; accounting can do it |
+| Payment file to the bank (SEPA) | Missing | [sepa.js](https://github.com/kewisch/sepa.js) (MPL-2.0) or [sepa-xml-ts](https://github.com/codewithagents/sepa-xml-ts) (MIT, first published June 2026) | Only if a dealer pays bills or collects from ACP; accounting can do it |
 | Bank connection (EBICS) | Missing | [ebics-client](https://github.com/node-ebics/node-ebics-client) (MIT) | Later; file upload is enough |
 | E-invoice, outgoing | Decided in [ADR-0054](../../01-ADR/2026-12-22-structured-e-invoicing.md) | [KoSIT validator](https://github.com/itplr-kosit/validator) (Apache-2.0) as in the ADR | Follow ADR-0054 |
 | E-invoice, incoming | Not checked here | [facturx](https://github.com/stafyniaksacha/facturx) (MIT) reads hybrid PDFs | Decide with the vendor bill work |
 | E-invoice, Austrian public sector | Missing | ebInterface or UBL, [federal portal](https://www.erechnung.gv.at/erb/en_GB/info_channel_webservice) | Ask whether a pilot dealer invoices public bodies |
 | Cash register Austria | In code (fiskaly SIGN AT) | Commercial service | – |
-| Cash register Germany | Receipt number by hand | None fits, see [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md) | Decide AUT-4362 |
+| Cash register Germany | Receipt number by hand, standard-tax invoices only | None fits, see [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md) | Decide AUT-4362, ask the tax adviser |
 | E-signature | In code (autosign) | Commercial service | – |
 | Warehouse scanner | In code (autoscan) | Partner contract | – |
 | Vehicle listings | Exports for mobile.de and willhaben and an AutoScout24 connection in code | npm packages are old or scrapers; use the official interfaces ([mobile.de](https://services.mobile.de/docs/seller-api.html), [AutoScout24](https://listing-creation.api.autoscout24.com/docs)) | Thin own client, needs dealer access |

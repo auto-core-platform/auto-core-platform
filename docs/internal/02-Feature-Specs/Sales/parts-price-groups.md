@@ -21,51 +21,74 @@ Customers can have a parts price group with ordered rules. Every document line g
 - As an owner, I change a rule for all customers of a group in one place and test it before saving.
 - As migration operations, I import groups, rules and the customer assignment with a preview.
 
+## Callers to Move (checked on `main` 4377fd60)
+
+| Where | Today |
+|---|---|
+| `mechanic/mechanic-execution.service.ts` | `retail_price`, else 0 |
+| `workshop/workshop-part-requests.service.ts` | `retail_price`, else 0 |
+| `labor/package/labor-package-expand.ts` | Package price, else `retail_price`, else 0 |
+| `workshop/workshop-position-plan.service.ts` | `retail_price` |
+| `workshop-command/workshop-command.resolve.ts` | `retail_price` |
+| `workshop/workshop-catalog-line.service.ts` | Price from the signed catalog hit; it also writes `retail_price` |
+| Web: `SalesOrderCreate.tsx`, `TaskLineItemEditor.tsx`, `useInvoicePartSearch.ts` | Copy `retail_price` in the browser and send `unit_price` |
+
 ## Database Impact (proposed)
 
 | Table | Fields |
 |---|---|
 | `parts_price_groups` | `tenant_id`, `code` (unique per tenant), `name`, `is_active`, timestamps |
-| `parts_price_rules` | `tenant_id`, `group_id`, `sequence` (unique per group), `name`, `brand_id?`, `revenue_group_id?`, `site_id?`, `range_basis?` (`COST`, `SALES_PRICE`), `range_min?`, `range_max?`, `valid_from?`, `valid_to?`, `calculation` (`MARKUP_ON_COST`, `DISCOUNT_ON_SALES_PRICE`, `PERCENT_OF_LIST_PRICE`), `percent`, `rounding`, `is_active` |
-| `catalog_item_site_prices` | `tenant_id`, `catalog_item_id`, `site_id`, `sales_price`; unique per part and site |
+| `parts_price_rules` | `tenant_id`, `group_id`, `sequence` (unique per group), `name`, `brand_id?`, `revenue_group_id?`, `range_basis?` (`COST`, `SALES_PRICE`), `range_min?`, `range_max?`, `valid_from?`, `valid_to?`, `calculation` (`MARKUP_ON_COST`, `DISCOUNT_ON_SALES_PRICE`), `percent`, `is_active` |
+| `catalog_item_site_prices` | `tenant_id`, `catalog_item_id`, `site_id`, `sales_price` (greater than 0); unique per part and site |
 | `customers` | `parts_price_group_id?` |
-| Part lines (workshop order, estimate, sales order) | `price_source`, `price_base_amount?`, `price_percent?`, `price_group_code?`, `price_rule_id?`, `priced_at` |
+| `workshop_task_line_items` | `line_discount_type?`, `line_discount_value?`, same meaning as on sales order and invoice lines |
+| `workshop_task_line_items`, `sales_order_items`, `invoice_items` | `price_source?`, `price_group_code?`, `price_rule_id?`, `priced_at?` |
 
-All references are composite with `tenant_id`. Groups and rules used by a line are deactivated, not deleted; `docs/deletion-policy.md` is updated with the implementation. Prices are net and use decimal arithmetic, rounded half-up to cents once, at the end.
+Estimates have no line table; the same values go into the JSON snapshot of the estimate version. Existing lines keep empty values, and nothing is recalculated.
 
-`valid_from` and `valid_to` are calendar days and both inclusive ([ADR-0045](../../01-ADR/2026-12-13-pure-date-values.md)). The document date decides, in the time zone of the site.
+References are composite with `tenant_id` where the target has such a key; otherwise the service checks the tenant. Groups and rules used by a line are deactivated, not deleted; `docs/deletion-policy.md` is updated with the implementation.
+
+`valid_from` and `valid_to` are calendar days and both inclusive ([ADR-0045](../../01-ADR/2026-12-13-pure-date-values.md)). The day on which the line is priced decides, in the time zone of the site.
 
 ## Price Resolution
 
-Input: part (brand, revenue group, cost, sales price, supplier list price), customer (group, fixed discount), site, document date, optional manual price.
+Input: part (brand, revenue group, `CatalogItem.cost_price`, base price), deciding customer (group, fixed discount), cost bearer, site, day, optional manual or package price.
 
-1. A manual price is returned unchanged with source `MANUAL`.
+1. A manual price is returned unchanged with source `MANUAL`; a package price with source `PACKAGE`.
 2. Base price = site price, otherwise common price.
-3. With an active group: go through active rules by `sequence`. A rule matches when every filled condition matches. The first match that can calculate wins.
-   - `MARKUP_ON_COST`: cost × (1 + percent / 100)
-   - `DISCOUNT_ON_SALES_PRICE`: base price × (1 − percent / 100)
-   - `PERCENT_OF_LIST_PRICE`: supplier list price × percent / 100
-4. Without a match: base price with the customer's fixed discount, if any.
-5. Otherwise the base price.
+3. For cost bearer warranty, goodwill or internal: base price, end.
+4. With an active group: go through active rules by `sequence`. A rule matches when every filled condition matches. The first match that can calculate wins.
+   - `MARKUP_ON_COST`: `unit_price` = cost × (1 + percent / 100), no line discount
+   - `DISCOUNT_ON_SALES_PRICE`: `unit_price` = base price, line discount = percent
+5. Without a match: `unit_price` = base price, line discount = the customer's fixed discount, if any.
 
-A result below cost is a warning on the line, not a refusal. A user without permission to see costs gets the warning without the amount. No usable base price gives no price and a clear message, never 0.00.
+`range_basis = SALES_PRICE` tests the base price of step 2. Cost is `CatalogItem.cost_price`, the value the part shows. The average cost of the stock valuation is deliberately not used, because it would change prices with every goods receipt.
 
-**Which cost is used:** the same cost value the line stores as its cost estimate today. Cost lookups stay in one place.
+**Rounding.** Decimal arithmetic, half-up. `unit_price` has two decimals. A percentage discount is calculated on quantity × unit price and rounded once per line, exactly like the existing line discount of sales orders. Example: 100 × 10.33 with 15 % = 1,033.00 − 154.95 = 878.05, at the counter and in the workshop.
+
+**No price.** If the base price is 0 or missing and no rule can calculate from cost, the result is 0.00 with the mark "no price", as today: the line shows a warning, and the existing check stops an estimate with such a line. The resolver never turns a missing price into a discount.
+
+A net price below cost is a warning on the line, not a refusal. A user without permission to see costs gets the warning without the amount.
+
+**When prices are calculated.** When a line is created, and on "recalculate prices". Changing the quantity does not change the price. Changing the customer, the bill-to customer or the cost bearer asks whether prices are recalculated. Lines with a manual price stay as they are.
 
 ## API (proposed)
 
+- `POST /api/parts-prices/resolve`: customer, bill-to customer, site, cost bearer and part ids → price, discount, source, group and "below cost" per part. Used by all screens.
 - `GET/POST/PATCH /api/parts-price-groups`, with nested rules saved as one ordered list
-- `POST /api/parts-price-groups/preview`: part, customer or group, site, date → price, source, rule, skipped rules with reason
+- `POST /api/parts-price-groups/preview`: like resolve, plus the rule and the skipped rules with reason
 - `PUT/DELETE /api/catalog-items/:id/site-prices/:siteId`
 
-Read follows the permission for customers and parts. Write needs a tenant administrator, like margin rules. A site price can only be written for a site the user is authorized for. OpenAPI and generated types are regenerated with the implementation.
+Line endpoints accept `price_source`. The server recalculates lines that are not `MANUAL` when they are created and returns `price_changed: true` if its price differs from the one sent. A missing `price_source` counts as `MANUAL`.
+
+Resolve follows the permission to create the document. Read of groups follows customers and parts. Write needs a tenant administrator, like margin rules. A site price can only be written for a site the user is authorized for. OpenAPI and generated types are regenerated with the implementation.
 
 ## User Interface
 
 - Settings → Prices: list of groups; one group page with the ordered rules and a test box (part, date → price and rule).
 - Customer: field "Teilepreisgruppe" next to the labor price group.
-- Line: discount in percent, and a short text such as "Preisgruppe WERKSTATT, Regel 20". Prices from "markup on cost" show only the group.
-- Changing the customer of a draft asks whether prices are recalculated. Lines with a manual price stay as they are.
+- Line: base price, discount in percent and a short text such as "Preisgruppe WERKSTATT". Prices from "markup on cost" show only the group.
+- The discount stays editable on the line. An edited discount or price makes the line `MANUAL`.
 - Texts in German and English.
 
 ## Import (proposed for a later format revision)
@@ -75,36 +98,45 @@ Three files after customers and parts. They become part of the canonical format 
 | File | Columns |
 |---|---|
 | `parts_price_groups.csv` | `external_id,code,name` |
-| `parts_price_rules.csv` | `external_id,group_external_id,sequence,brand,revenue_group_code,site_code,range_basis,range_min,range_max,valid_from,valid_to,calculation,percent` |
+| `parts_price_rules.csv` | `external_id,group_external_id,sequence,name,brand,revenue_group_code,range_basis,range_min,range_max,valid_from,valid_to,calculation,percent` |
 | `part_site_prices.csv` | `external_id,part_external_id,site_code,retail_price` |
 
 The customer assignment is a new optional column `parts_price_group_code` in `customers.csv`, like `labor_price_group_code`.
 
-- An unknown brand, revenue group or site is a row error. A condition is never dropped silently, because the rule would then match more parts.
+- An unknown brand or revenue group is a row error. A condition is never dropped silently, because the rule would then match more parts.
+- A rule of the old system that ACP cannot express (for example on the supplier list price or per site) is a row error and listed, so that a person replaces it.
 - Expired rules are reported and skipped.
 - The dry run lists overlapping rules, customers without a known group, and parts whose price differs between sites.
 - Until site prices exist, the import reports parts with different prices per site and does not pick one.
 
 ## Acceptance Cases
 
+Base price 100.00 unless stated.
+
 | # | Case | Expected |
 |---|---|---|
-| 1 | Customer without group or discount | Same price as today |
-| 2 | Fixed discount 15 %, base 100.00 | 85.00, source `CUSTOMER_DISCOUNT` |
-| 3 | Group rule 20 % discount and fixed discount 15 % | 80.00; the discounts are not added |
+| 1 | Customer without group or discount, part with a price | Same price as today |
+| 2 | Fixed discount 15 % | Unit price 100.00, discount 15 %, net 85.00, `CUSTOMER_DISCOUNT` |
+| 3 | Group rule 20 % and fixed discount 15 % | Net 80.00; the discounts are not added |
 | 4 | Two rules match | The lower sequence wins |
 | 5 | Range 10–50 and value 50.00 | No match (upper bound excluded) |
-| 6 | `MARKUP_ON_COST` without cost | Rule skipped, reason in the preview, next rule used |
-| 7 | `valid_to` is the document date | Rule matches |
-| 8 | Site price 90.00, common price 100.00, no group | 90.00 at this site, 100.00 at the other |
-| 9 | Manual price | Stays, also after a customer change |
-| 10 | Rule changed after the order was created | The existing line is unchanged |
-| 11 | Same part, customer, site and day in all callers | Same price |
-| 12 | Another tenant's group | Not found |
+| 6 | `MARKUP_ON_COST` with cost missing or 0.00 | Rule skipped, reason in the preview, next rule used |
+| 7 | `valid_to` is today | Rule matches |
+| 8 | Site price 90.00, no group | 90.00 at this site, 100.00 at the other |
+| 9 | Manual price, then customer change with recalculation | Manual line unchanged |
+| 10 | Rule changed after the line was created | Line unchanged |
+| 11 | 100 pieces, base 10.33, discount 15 % | 878.05 in sales order, workshop order and invoice |
+| 12 | Order customer without group, bill-to customer in a group | Group of the bill-to customer |
+| 13 | Customer in a group, line with cost bearer warranty | Base price 100.00 |
+| 14 | Package item with price 75.00, customer in a group | 75.00, source `PACKAGE` |
+| 15 | Browser sends 100.00 as `GROUP_RULE`, server calculates 80.00 | 80.00 stored, `price_changed` true |
+| 16 | Client without `price_source` | Price as sent, `MANUAL` |
+| 17 | Part with price 0.00 and no cost | 0.00 with warning, as today |
+| 18 | Another tenant's group | Not found |
 
 ## Out of Scope
 
-Quantity breaks, promotions, "best price wins", prices per customer and part, labor prices, vehicle prices.
+Quantity breaks, promotions, "best price wins", prices per customer and part, rules on the supplier list price, rules per site, rounding per rule, price groups for warranty payers, labor prices, vehicle prices.
 
 ## Linear Tracking
 

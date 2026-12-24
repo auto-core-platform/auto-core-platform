@@ -86,12 +86,10 @@ Checked on `main` 09c9b44 (2026-12-04): the shared balance function exists (AUT-
 
 **Result: keep the own design.** The candidates are parts of whole ERP or billing systems in Python, PHP or Java, not libraries. Ideas are used, no code is copied.
 
-Points to check in the open tickets:
+Already there: a block for a single invoice (`src/dunning/dunning-block.*`) and letter texts in German and English per level (`DunningLevel`). Points to check in the open tickets:
 
-1. A block for a single invoice, not only for the customer (partly there: `src/dunning/dunning-block.*`).
-2. A full payment closes the dunning case automatically. A reversed payment opens it again without a new letter.
-3. A run can mark a proposal as "ignored" or "manual follow-up", with a reason.
-4. Letter texts per language.
+1. A full payment closes the dunning case automatically. A reversed payment opens it again without a new letter.
+2. A run can mark a proposal as "ignored" or "manual follow-up", with a reason.
 
 ---
 

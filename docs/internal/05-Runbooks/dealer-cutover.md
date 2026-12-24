@@ -31,7 +31,11 @@ How a dealership moves from an old dealer system to ACP. Strategy: [ADR-0031](..
 | Sites chosen (default: all sites) and mapped | | | ☐ |
 | Data scope and age limits agreed | | | ☐ |
 | Required interfaces checked in the [interface register](../02-Feature-Specs/Platform/interface-register.md) | | | ☐ |
-| Register path decided per legal entity (section 6) | | | ☐ |
+| Register path decided per legal entity (section 6); Germany: written answer of the tax adviser is there | | | ☐ |
+| Import of open workshop orders exists and is part of the rehearsal (AUT-631) | | | ☐ |
+| Way for old invoices after the switch agreed with accounting and tax adviser (section 8) | | | ☐ |
+| Germany: process documentation for ACP written (GoBD) | | | ☐ |
+| Paper forms ready for order, parts issue and receipt if ACP or the network fails | | | ☐ |
 | Accounting export tested with the accountant | | | ☐ |
 | Archive owner and archive format agreed with the tax adviser (section 7) | | | ☐ |
 | Outgoing mail, push and webhooks are off in the rehearsal tenant | | | ☐ |
@@ -59,7 +63,8 @@ One line per area. The switch is only possible when every difference is zero or 
 | Customers, vehicles, vendors (count) | | | | | | |
 | Parts (count) | | | | | | |
 | Parts stock per site (quantity, value) | | | | | | |
-| Cars in stock by kind and tax basis (count, value) | | | | | | |
+| Cars in stock by kind and tax basis (count, **net book value**) | | | | | | |
+| Cars without a purchase price (count) | | | | | | |
 | Open workshop orders (count, net) | | | | | | |
 | Tyre sets (count) | | | | | | |
 | History per year (count, net, VAT, gross) | | | | | | |
@@ -76,13 +81,21 @@ One line per area. The switch is only possible when every difference is zero or 
 | Live purchase orders | Retype after the import, old number as reference, link to imported workshop orders | Freeze | | ☐ |
 | Open parts sales orders | Invoice everything delivered in the old system, retype orders waiting for parts | Last week | | ☐ |
 | Customer deposits | Stay in accounting; note with amount and old document number on the order | Freeze | | ☐ |
-| Partly invoiced workshop orders | Finish in the old system | Last week | | ☐ |
+| Open workshop orders | Finish and invoice as many as possible; the rest is imported | Last 2 weeks | | ☐ |
+| Partly invoiced workshop orders | Finish in the old system; if not possible, new ACP order for the rest with the old number | Last week | | ☐ |
+| Reserved cars, ordered cars | Signed lists; set reservations after the import, receive ordered cars as normal purchases | Freeze | | ☐ |
+| Loaner and rental cars that are out | List with customer and return date; create the bookings in ACP | Freeze | | ☐ |
+| Count of parts and cars | Count all cars and a sample of parts (the most valuable and the most sold), correct in the old system | Last week | | ☐ |
 | Open warranty claims | Submit or close in the old system | Last week | | ☐ |
 | Open vendor bills and receivables | Stay in accounting | – | | ☐ |
 
 **Booking early in ACP.** An appointment in ACP is a planned workshop order with a date. Until go-live, staff create and move such orders only. They do not start work, book hours or parts, or issue estimates and invoices. Order numbers are used from this day on; that is intended. Planned orders of ACP and imported orders of the old system must not describe the same visit; the site lead compares both lists after the import.
 
 Booking early needs customers and vehicles in the production tenant. Import them first, and load the changes with the final import. If go-live is moved, the planned orders are moved or cancelled by the site lead.
+
+**Master data between the first and the final import.** The final import must run with "update existing" on (the default is off, and changed customers and vehicles would then be skipped). It overwrites corrections made in ACP in the meantime. Therefore master data is changed only in the old system until go-live; only what an appointment needs is created in ACP. A person reads the update list of the dry run before it is applied.
+
+Mail is off until go-live, so ACP sends no confirmation for early appointments. Staff confirm by phone or from the old system.
 
 ## 5. Switch
 
@@ -101,18 +114,19 @@ The switch is at a month and VAT period boundary.
 | Number series, users, roles, printers and mail sender checked | | | ☐ |
 | Register test receipt done | | | ☐ |
 | **Go or no-go**, signed by business lead, accounting and migration lead | | | ☐ |
+| **After Go only:** old register retired, new register in use (section 6) | | | ☐ |
 | Mail, push and interfaces switched on, one after the other | | | ☐ |
 
-No-go: open the old system for writing again, note the reason, set a new date.
+No-go: open the old system for writing again, note the reason, set a new date. The old register stays in use; that is why it is retired only after Go.
 
 ## 6. Register
 
-| Country | Before the switch | On the day |
+| Country | Before the switch | After Go |
 |---|---|---|
 | Austria | Choose ACP signing or an external register per legal entity; register is started and tested | Old register: closing receipt, data export stored, taken out of service with the tax office. At a year end the annual receipt comes first. |
 | Germany | External register meets the points of [ADR-0057](../01-ADR/2026-12-24-german-cash-register.md); reported to the tax office by the dealership | Old register: last daily closing, audit export stored, decommissioning reported within one month |
 
-The tax adviser confirms the steps.
+The tax adviser confirms the steps. The register test receipt before Go is a test of the new register; its handling (training or real receipt) follows the product.
 
 ## 7. Archive (before the licence of the old system ends)
 
@@ -122,7 +136,17 @@ The tax adviser confirms the steps.
 - [ ] Named archive owner. Retention: Austria at least 7 years, Germany 8 years for booking vouchers and 10 years for books, from the end of the calendar year. Longer when a tax case is open.
 - [ ] Read access for a tax audit confirmed with the tax adviser.
 
-## 8. First Two Weeks
+## 8. Old Invoices After the Switch
+
+| Case | What to do | Owner |
+|---|---|---|
+| Customer pays an old invoice at the counter | Take it on the register with the old invoice number; list for accounting. No settlement in ACP. | |
+| Bank transfer for an old invoice | Accounting clears it | |
+| Correction or credit note for an old invoice | The way agreed with the tax adviser; the old system is not opened again | |
+| Customer returns a part from an old invoice | Stock correction in ACP with the old number; money as above | |
+| Warranty question about an old repair | Read the old document in ACP | |
+
+## 9. First Two Weeks
 
 - One contact person per site, daily call, one list for all faults.
 - Compare every day: invoices, register totals, stock movements of the ten best-selling parts.
