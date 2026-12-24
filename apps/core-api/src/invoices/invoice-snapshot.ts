@@ -1,3 +1,4 @@
+import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import {
   CustomerType,
   InvoiceTaxMode,
@@ -157,7 +158,7 @@ export const buildInvoiceSnapshot = (
       : null,
 
     items: invoice.items.map((item) => ({
-      description: item.description,
+      description: descriptionWithTaxReason(item.description, item.tax_reason),
       quantity: decimalToString(item.quantity),
       unit_price: decimalToString(item.unit_price),
       tax_rate: decimalToString(item.tax_rate),

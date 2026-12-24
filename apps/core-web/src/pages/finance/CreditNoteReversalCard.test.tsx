@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
@@ -12,6 +13,7 @@ import deFinance from '../../../../../locales/de/finance.json'
 import { CreditNoteReversalCard } from './CreditNoteReversalCard'
 
 vi.mock('@/api/useCreditNotes')
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const reversal = deFinance.creditNotes.reversal
 const reverse = vi.fn()
@@ -76,6 +78,22 @@ describe('CreditNoteReversalCard (AUT-2954)', () => {
     )
   })
 
+  it('shows the translated reason when the server refuses, and keeps the offer', async () => {
+    reverse.mockRejectedValue(
+      Object.assign(new Error('x'), { data: { code: 'CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED' } }),
+    )
+    renderCard()
+
+    fireEvent.click(screen.getByRole('button', { name: reversal.action }))
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: reversal.confirm }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(deErrors.codes.CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED),
+    )
+    expect(screen.getByRole('button', { name: reversal.action, hidden: true })).toBeInTheDocument()
+  })
+
   it('names the reason instead of the button when the vehicle was resold', () => {
     renderCard({ state: { blockedCode: 'CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD' } })
 
@@ -94,10 +112,10 @@ describe('CreditNoteReversalCard (AUT-2954)', () => {
 
   it('names the counter document and offers its PDF once reversed', () => {
     renderCard({
-      creditNote: note('REVERSED', { reversalNumber: 'CNR-2026-0001', reversalDate: '2026-03-05' }),
+      creditNote: note('REVERSED', { reversalNumber: 'ST-GS-2026-0001', reversalDate: '2026-03-05' }),
     })
 
-    expect(screen.getByTestId('credit-note-reversed')).toHaveTextContent('CNR-2026-0001')
+    expect(screen.getByTestId('credit-note-reversed')).toHaveTextContent('ST-GS-2026-0001')
     expect(screen.getByRole('button', { name: reversal.downloadPdf })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: reversal.action })).not.toBeInTheDocument()
   })

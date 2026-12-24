@@ -54,6 +54,23 @@ describe('job logs', () => {
     assert.deepEqual(outcomes(`${log({ failed: ['x'] })}\nRunning 1 test using 1 worker\n`), { x: 'failed' })
   })
 
+  it('reads unit tests, also when their shard number is the one of a UI job', () => {
+    const line = (entry) => `2026-12-23T13:48:33.2261424Z vitest-flaky-report: ${JSON.stringify(entry)}`
+    const test = (title, outcome) => line({ file: 'src/a.test.tsx', title, outcome, error: 'boom' })
+    const done = line({ finished: true })
+    const unit = (...logs) => judgeRun({ 1: [log({ flaky: ['ui'] })] }, { 1: logs.map((lines) => lines.join('\n')) })
+    const titles = (result) => Object.fromEntries(result.tests.map(({ key: k, outcome }) => [JSON.parse(k)[2], outcome]))
+
+    const first = [test('retry', 'flaky'), test('rerun', 'failed'), test('broken', 'failed'), done]
+    const result = unit(first, [test('broken', 'failed'), done])
+    assert.deepEqual(titles(result), { ui: 'flaky', retry: 'flaky', rerun: 'flaky', broken: 'failed' })
+    assert.deepEqual(result.tests.find((entry) => entry.key.includes('retry')), { key: '["unit","src/a.test.tsx","retry"]', outcome: 'flaky', error: 'boom', shard: '1' })
+    assert.equal(result.shards, 2)
+    // A re-run that broke off proves no pass.
+    assert.equal(titles(unit(first, ['npm error'])).rerun, 'failed')
+    assert.equal(judgeRun({}, { 1: ['vitest-flaky-report: {broken'] }), null)
+  })
+
   it('is no evaluated run without a finished Playwright run', () => {
     assert.equal(judgeRun({}), null)
     assert.equal(judgeRun({ 1: ['npm error'] }), null)
@@ -96,7 +113,7 @@ describe('ranking', () => {
   it('states the period and the runs it really covers', () => {
     const listed = Array.from({ length: 10 }, (_, i) => run(i, i))
     const body = render(rank([run(0, 0, [['x', 'flaky']]), run(1, 1), { ...run(2, 2), tests: null }], listed))
-    assert.match(body, /1 flaky tests\*\* in 2 runs with UI tests from 2026-12-22 12:00 to 2026-12-23 12:00 UTC\. 1 of these/)
+    assert.match(body, /1 flaky tests\*\* in 2 runs with frontend tests from 2026-12-22 12:00 to 2026-12-23 12:00 UTC\. 1 of these/)
     assert.match(body, /Checked 3 of the 8 finished .* The newest come first/)
     assert.doesNotMatch(render(rank([run(0, 0)])), /The newest come first/)
   })
@@ -239,6 +256,14 @@ describe('requests', () => {
     const report = rank(Object.entries(state.runs).map(([id, entry]) => ({ id, ...entry })), many)
     assert.deepEqual([report.current, downloads.stopped, downloads.missing], [1, true, 399])
     assert.match(findPublishBlocker(report, { ...downloads, failed: downloads.problems.length }), /refused/)
+  })
+
+  it('reads the logs of the unit test jobs', async () => {
+    const lines = [{ file: 'src/a.test.ts', title: 'x', outcome: 'flaky', error: '' }, { finished: true }].map((entry) => `vitest-flaky-report: ${JSON.stringify(entry)}`)
+    const archive = zipOf('12_Frontend Lint, Build and Unit Tests (shard 2_2).txt', lines.join('\n'))
+    const state = { runs: {} }
+    await evaluateNewRuns(async () => new Response(archive), state, candidates.slice(0, 1), 9)
+    assert.deepEqual(state.runs[1].tests, [{ key: '["unit","src/a.test.ts","x"]', outcome: 'flaky', error: '', shard: '2' }])
   })
 
   it('downloads an archive again that GitHub cut off', async () => {

@@ -365,3 +365,49 @@ describe('A11y route exceptions ratchet against base branch (AUT-1016)', () => {
     }
   })
 })
+
+/** The exceptions of the central phone check as one key per line, so that a second equal problem on a page is a new key. */
+function phoneExceptionKeys({ routesNotVisited, problems }) {
+  const keys = routesNotVisited.map((route) => `not visited: ${route}`)
+  for (const [page, lines] of Object.entries(problems)) {
+    const seen = {}
+    for (const line of lines) {
+      seen[line] = (seen[line] ?? 0) + 1
+      keys.push(`${page} › ${line} (${seen[line]})`)
+    }
+  }
+  return Object.fromEntries(keys.map((key) => [key, true]))
+}
+
+describe('Phone layout exceptions ratchet', () => {
+  const base = { routesNotVisited: ['/hr'], problems: { dashboard: ['under 44px: a "KPI"'] } }
+  const check = (head) => checkA11yRouteExceptionsRatchet(phoneExceptionKeys(base), phoneExceptionKeys(head))
+
+  test('fails on a new problem, on a second equal one and on a page that is no longer visited', () => {
+    assert.equal(check({ ...base, problems: { inventory: ['under 44px: a "KPI"'] } }).ok, false)
+    assert.equal(check({ ...base, problems: { dashboard: ['under 44px: a "KPI"', 'under 44px: a "KPI"'] } }).ok, false)
+    assert.equal(check({ ...base, routesNotVisited: ['/hr', '/vehicles'] }).ok, false)
+  })
+
+  test('passes when entries are removed', () => {
+    assert.equal(check({ routesNotVisited: [], problems: {} }).ok, true)
+  })
+
+  test('committed phone-layout-exceptions.json only gets shorter compared to the base branch', () => {
+    const file = 'apps/core-web/e2e/phone-layout-exceptions.json'
+    let baseRaw
+    try {
+      baseRaw = execFileSync('git', ['show', `${process.env.A11Y_BASELINE_BASE_REF || 'origin/main'}:${file}`], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+    } catch {
+      return // The base branch does not have the file yet.
+    }
+    const head = JSON.parse(readFileSync(resolve(repoRoot, file), 'utf8'))
+    const result = checkA11yRouteExceptionsRatchet(phoneExceptionKeys(JSON.parse(baseRaw)), phoneExceptionKeys(head))
+    const hint = `${file} may only get shorter. Renaming an entry does not work, it counts as a new one. Fix the control or the page and remove the entry.`
+    assert.equal(result.ok, true, `${result.message}\n${hint}`)
+  })
+})

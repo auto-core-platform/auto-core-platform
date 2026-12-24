@@ -122,7 +122,7 @@ describe('Credit note reversal (e2e)', () => {
     expect(reversed.body).toMatchObject({
       status: 'REVERSED',
       creditNumber: credit.creditNumber,
-      reversalNumber: expect.stringMatching(new RegExp(`^CNR-${year}-\\d{4}$`)),
+      reversalNumber: expect.stringMatching(new RegExp(`^ST-(GS|CN)\\d*-${year}-\\d{4}$`)),
       reversalDate: viennaToday(),
     });
     const after = await suite.tenantPrisma.creditNote.findFirstOrThrow({
@@ -341,7 +341,7 @@ describe('Credit note reversal (e2e)', () => {
         .get(`/credit-notes/${credit.id}/reversal/pdf`)
         .expect(200);
       expect(response.headers['content-type']).toContain('application/pdf');
-      expect(response.headers['content-disposition']).toContain('CNR-');
+      expect(response.headers['content-disposition']).toContain('ST-');
     } finally {
       storage.mockRestore();
     }

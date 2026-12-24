@@ -145,6 +145,7 @@ export class CreditNoteReversalService {
     const reversalNumber = await generateCreditNoteReversalNumber(
       tx,
       tenantId,
+      creditNote.legal_entity_id,
       Number(reversalDate.slice(0, 4)),
     );
     await guardedStatusUpdate(bindStatusUpdateMany(tx.creditNote), {

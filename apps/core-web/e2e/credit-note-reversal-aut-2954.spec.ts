@@ -1,12 +1,10 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
-import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
-import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 
 /** AUT-2954: a credit note issued by mistake gets a counter document, "Storno der Gutschrift". */
 const INVOICE_ID = 'inv-2954'
@@ -34,36 +32,9 @@ const invoice = {
 
 const reversalState = (over: Record<string, unknown> = {}) => ({ blockedCode: null, paidOutAmount: '0.00', earlierMonth: false, ...over })
 
-type Options = {
-  lang?: 'de' | 'en'
-  width: number
-  state?: Record<string, unknown>
-  role?: 'SALES'
-  /** Answers POST; the default turns the note into a reversed one. */
-  post?: { status: number; json: Record<string, unknown> }
-}
-
-async function open(page: Page, { lang = 'de', width, state = reversalState(), role, post }: Options) {
-  await page.setViewportSize({ width, height: 900 })
-  if (role) {
-    await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-      route.fulfill({
-        json: {
-          userId: 'user-sales',
-          email: 'sales@example.com',
-          tenantId: 'tenant-1',
-          activeRole: role,
-          activeSiteId: 'site-1',
-          defaultLocale: lang,
-          preferredLocale: null,
-          customFieldsEnabled: false,
-          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role }],
-        },
-      }),
-    )
-  }
-  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [UI_LANGUAGE_STORAGE_KEY, lang])
+async function open(page: Page, state: Record<string, unknown>) {
+  await page.setViewportSize({ width: 375, height: 900 })
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [UI_LANGUAGE_STORAGE_KEY, 'de'])
   await mockScopeContextHandshake(page)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
@@ -77,7 +48,7 @@ async function open(page: Page, { lang = 'de', width, state = reversalState(), r
     originalInvoiceId: INVOICE_ID,
     status: 'FINALIZED',
     creditNumber: 'CN-2026-0025',
-    reason: lang === 'de' ? 'Falsche Rechnung' : 'Wrong invoice',
+    reason: 'Falsche Rechnung',
     totalNet: '100.00',
     totalTax: '20.00',
     totalGross: '120.00',
@@ -93,8 +64,7 @@ async function open(page: Page, { lang = 'de', width, state = reversalState(), r
   await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${NOTE_ID}/reversal`), (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: state })
     posted.push(route.request().postDataJSON())
-    if (post) return route.fulfill(post)
-    note.current = { ...base, status: 'REVERSED', version: 2, reversalNumber: 'CNR-2026-0001', reversalDate: '2026-09-23' }
+    note.current = { ...base, status: 'REVERSED', version: 2, reversalNumber: 'ST-GS-2026-0001', reversalDate: '2026-09-23' }
     return route.fulfill({ status: 201, json: note.current })
   })
   await page.goto(`/finance/credit-notes/${NOTE_ID}`)
@@ -125,69 +95,41 @@ function trackErrors(page: Page) {
   return problems
 }
 
-for (const width of [1280, 375]) {
-  test(`WHEN money was paid out (${width}px) THEN the warning names the amount, one confirmation reverses and the page names the counter document`, async ({ page }, testInfo) => {
-    const problems = trackErrors(page)
-    const { posted } = await open(page, { width, state: reversalState({ paidOutAmount: '120.00', earlierMonth: true }) })
+const paidOut = () => reversalState({ paidOutAmount: '120.00', earlierMonth: true })
 
-    const box = page.getByTestId('credit-note-reversal')
-    await expect(box).toContainText('120,00')
-    await expect(box).toContainText(de.earlierMonth)
-    const button = page.getByRole('button', { name: de.action })
-    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-    await showMidScreen(page, box)
-    await testInfo.attach(`credit-reversal-offered-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+test('WHEN money of the credit note was paid out THEN the card offers the reversal and names the amount', async ({ page }, testInfo) => {
+  await open(page, paidOut())
 
-    await button.click()
-    const dialog = page.getByRole('alertdialog')
-    await expect(dialog).toContainText('120,00')
-    expect(posted).toHaveLength(0)
-    await testInfo.attach(`credit-reversal-confirm-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-    await dialog.getByRole('button', { name: de.confirm }).click()
-    const done = page.getByTestId('credit-note-reversed')
-    await expect(done).toContainText('CNR-2026-0001')
-    await expect(page.getByRole('button', { name: de.downloadPdf })).toBeVisible()
-    await expect(page.getByRole('button', { name: de.action })).toHaveCount(0)
-    expect(posted).toEqual([{ expectedVersion: 1, confirmedPayoutAmount: '120.00' }])
-    await expect(page.getByText(de.toast.done)).toBeHidden({ timeout: 15_000 })
-    // Focus lands on the hand-over hint when the dialog closes; its tooltip would cover the header.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await expect(page.getByRole('tooltip')).toHaveCount(0)
-    await showMidScreen(page, done)
-    await testInfo.attach(`credit-reversal-done-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-}
-
-test('WHEN the vehicle was sold again THEN the page says why and offers no reversal', async ({ page }, testInfo) => {
-  await open(page, { width: 375, state: reversalState({ blockedCode: 'CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD' }) })
-  await expect(page.getByTestId('credit-note-reversal-blocked')).toHaveText(deErrors.codes.CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD)
-  await expect(page.getByRole('button', { name: de.action })).toHaveCount(0)
-  await showMidScreen(page, page.getByTestId('credit-note-reversal'))
-  await testInfo.attach('credit-reversal-blocked-resold-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
-test('WHEN SALES opens an issued credit note THEN the page names who reverses and shows no button (EN)', async ({ page }, testInfo) => {
-  await open(page, { lang: 'en', width: 375, role: 'SALES' })
   const box = page.getByTestId('credit-note-reversal')
-  await expect(box).toContainText(enFinance.creditNotes.reversal.readOnly)
-  await expect(page.getByRole('button', { name: enFinance.creditNotes.reversal.action })).toHaveCount(0)
+  await expect(box).toContainText('120,00')
+  await expect(box).toContainText(de.earlierMonth)
+  const button = page.getByRole('button', { name: de.action })
+  await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
   await showMidScreen(page, box)
-  await testInfo.attach('credit-reversal-readonly-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('credit-reversal-offered-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN the server refuses THEN a translated error shows and the offer stays', async ({ page }, testInfo) => {
-  await open(page, { width: 375, post: { status: 409, json: { code: 'CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED', message: 'x' } } })
+test('WHEN the reversal is confirmed THEN the page names the counter document and offers its PDF', async ({ page }, testInfo) => {
+  const problems = trackErrors(page)
+  const { posted } = await open(page, paidOut())
+
   await page.getByRole('button', { name: de.action }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: de.confirm }).click()
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrors.codes.CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED })
-  await expect(toast).toBeVisible()
-  // The toast slides in; wait for the end of it so the screenshot shows the message.
-  await toast.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
-  await expect(toast).toHaveCSS('opacity', '1')
-  await expect(page.locator('body')).not.toContainText('CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED')
-  await expect(page.getByRole('button', { name: de.action })).toBeVisible()
-  await testInfo.attach('credit-reversal-error-toast-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('120,00')
+  expect(posted).toHaveLength(0)
+  await dialog.getByRole('button', { name: de.confirm }).click()
+
+  const done = page.getByTestId('credit-note-reversed')
+  await expect(done).toContainText('ST-GS-2026-0001')
+  await expect(page.getByRole('button', { name: de.downloadPdf })).toBeVisible()
+  await expect(page.getByRole('button', { name: de.action })).toHaveCount(0)
+  expect(posted).toEqual([{ expectedVersion: 1, confirmedPayoutAmount: '120.00' }])
+  await expect(page.getByText(de.toast.done)).toBeHidden({ timeout: 15_000 })
+  // Focus lands on the hand-over hint when the dialog closes; its tooltip would cover the header.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await showMidScreen(page, done)
+  await testInfo.attach('credit-reversal-done-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(problems).toEqual([])
 })

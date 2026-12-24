@@ -14,7 +14,8 @@ import {
   VehicleStockStatus,
   VehicleTaxScheme,
 } from '@prisma/client';
-import { DEFAULT_VAT_RATE } from './vehicle-sale.finalize.js';
+import { loadSiteVatRates } from './vehicle-sale-vat.js';
+import { taxPurchasePrice } from './vehicle-cost.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -296,6 +297,8 @@ function averagePercent(
 type AskingFiguresVehicle = {
   tax_scheme: VehicleTaxScheme | null;
   stock_cost_basis: Prisma.Decimal | null;
+  stock_received_at: Date | null;
+  ledger_entries: Parameters<typeof taxPurchasePrice>[0];
   sales: { sale_price: Prisma.Decimal }[];
   purchases: {
     listings: {
@@ -306,7 +309,10 @@ type AskingFiguresVehicle = {
 };
 
 /** Asking price (listing of the current cycle, else draft) and the calculated profit at that price. */
-function askingFigures(vehicle: AskingFiguresVehicle) {
+function askingFigures(
+  vehicle: AskingFiguresVehicle,
+  vatRate: Prisma.Decimal | undefined,
+) {
   const listing = vehicle.purchases[0]?.listings[0];
   const asking = pickAskingPrice(
     listing?.price_gross_eur,
@@ -318,12 +324,13 @@ function askingFigures(vehicle: AskingFiguresVehicle) {
       asking?.source === 'LISTING' &&
       listing?.vat_display === VehicleListingVatDisplay.MARGIN);
   const profit =
-    asking && vehicle.stock_cost_basis
+    asking && vehicle.stock_cost_basis && vatRate
       ? calculateAskingProfit(
           asking.price,
           vehicle.stock_cost_basis,
+          taxPurchasePrice(vehicle.ledger_entries),
           marginTaxed,
-          DEFAULT_VAT_RATE,
+          vatRate,
         )
       : null;
   return { asking, profit };
@@ -529,6 +536,7 @@ export class VehicleStockReportsService {
             select: { sale_price: true },
           },
           purchases: currentListingSelect(tenantId, siteId),
+          ledger_entries: { where: { tenant_id: tenantId } },
         },
         orderBy: ageOrderBy(sort),
         ...(pageIds ? {} : { skip, take: limit }),
@@ -574,11 +582,15 @@ export class VehicleStockReportsService {
       (typeof bucketNames)[number],
       number
     >;
+    const vatRates = await loadSiteVatRates(this.prisma, tenantId, siteIds);
     const asOf = new Date();
     let profitTotal = new Prisma.Decimal(0);
     const data = vehicles.map((vehicle) => {
       const age = daysInStock(vehicle.stock_received_at, asOf);
-      const { asking, profit } = askingFigures(vehicle);
+      const { asking, profit } = askingFigures(
+        vehicle,
+        vatRates.get(vehicle.site_id),
+      );
       if (profit) profitTotal = profitTotal.add(profit);
       return {
         id: vehicle.id,

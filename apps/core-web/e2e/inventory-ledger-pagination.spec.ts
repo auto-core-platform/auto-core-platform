@@ -3,6 +3,7 @@ import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem } from './utils/mock-factories'
+import { heightOf } from './utils/height-of'
 import { pageOverflow } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -76,7 +77,7 @@ for (const viewport of [
       await expect(rows.getByText('Bestellung REF-05', { exact: true })).toHaveCount(0)
       const loadMore = page.getByTestId('inventory-ledger-load-more')
       await expect(loadMore).toHaveText(ledger.loadMore)
-      expect((await loadMore.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(loadMore)).toBeGreaterThanOrEqual(44)
       await loadMore.scrollIntoViewIfNeeded()
       await testInfo.attach(`ledger-first-page-load-more-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 

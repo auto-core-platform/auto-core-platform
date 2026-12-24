@@ -131,6 +131,22 @@ export function useInvoiceCreditContext(invoiceId: string) {
   })
 }
 
+/** Read-only proposal: one total discount spread over the invoice lines. */
+export async function fetchCreditDiscountProposal(
+  invoiceId: string,
+  payload: components['schemas']['DistributeCreditDiscountDto'],
+) {
+  const response = await fetchWithAuth(`/api/invoices/${invoiceId}/credit-notes/distribution`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    await parseError(response, 'Failed to distribute the discount')
+  }
+  return response.json() as Promise<components['schemas']['CreditDiscountDistributionResponseDto']>
+}
+
 export function useCreateCreditNote() {
   const queryClient = useQueryClient()
   return useMutation({
