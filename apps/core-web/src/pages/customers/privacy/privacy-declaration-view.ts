@@ -4,6 +4,7 @@ import type { CommunicationEventSummary } from '@/api/customer-consent'
 import type { PrivacyControllerState, PrivacyReceipt, PrivacyRequest } from '@/api/customer-privacy-declarations'
 import { openPrivacyRequest } from '@/features/actions/customer-privacy-actions'
 import { getErrorBody } from '@/lib/error-utils'
+import { formatDateTime } from '@/lib/format'
 
 /** What the card says about the controller's declaration; an open request wins over the receipt. */
 export type PrivacyCardStatus =
@@ -60,6 +61,40 @@ export function signatureSources(
 ): string[] {
   const ids = rows.flatMap((row) => (row.source === 'SIGNATURE' && row.signature_request_id ? [row.signature_request_id] : []))
   return [...new Set(ids)]
+}
+
+const FAILURE_REASONS = [
+  'PROVIDER_REJECTED',
+  'CLIENT_UNKNOWN',
+  'DOCUMENT_TOO_LARGE',
+  'EXTERNAL_LINKS_DISABLED',
+  'PROVIDER_EMAIL_FAILED',
+  'PROVIDER_UNAVAILABLE',
+  'CONNECTION_UNAVAILABLE',
+  'TEMPLATE_MISSING',
+] as const
+
+const CANCEL_REASONS = ['WITHDRAWN', 'TEMPLATE_SUPERSEDED', 'CUSTOMER_ERASED'] as const
+
+const oneOf = <T extends string>(known: readonly T[], value: string | null): T | 'OTHER' =>
+  known.find((entry) => entry === value) ?? 'OTHER'
+
+/** One line about an unsuccessful request: date, channel, result and reason, never a raw code. */
+export function describePrivacyAttempt(request: PrivacyRequest, t: TFunction<'customers'>): string {
+  const values = {
+    date: formatDateTime(request.sentAt ?? request.createdAt),
+    channel: t(`privacy.attempt.channel.${request.channel}`),
+  }
+  if (request.status === 'EXPIRED') return t('privacy.attempt.expired', values)
+  if (request.status === 'CANCELLED') {
+    const reason = t(`privacy.attempt.cancelReason.${oneOf(CANCEL_REASONS, request.cancelReason)}`)
+    return t('privacy.attempt.cancelled', { ...values, reason })
+  }
+  const type = oneOf(FAILURE_REASONS, request.errorType)
+  const reason = t(`privacy.attempt.failureReason.${type}`)
+  return type === 'PROVIDER_REJECTED'
+    ? t('privacy.attempt.rejected', { ...values, reason })
+    : t('privacy.attempt.failed', { ...values, reason })
 }
 
 /** A readable message for an API error code of the privacy routes; the generic one otherwise. */

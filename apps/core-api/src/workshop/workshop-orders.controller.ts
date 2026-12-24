@@ -119,6 +119,7 @@ export class WorkshopOrdersController {
       statuses: query.statuses,
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
+      workshopDay: query.workshopDay,
       pickupFrom: query.pickupFrom,
       pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
@@ -143,6 +144,7 @@ export class WorkshopOrdersController {
       sortField: query.sortField,
       sortDirection: query.sortDirection,
       pickState: query.pickState,
+      when: query.when,
     });
   }
 
