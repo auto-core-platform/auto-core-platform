@@ -1,7 +1,8 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
+import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
@@ -74,7 +75,7 @@ export function WorkshopOrderDetails() {
 
   if (isLoading) return <OrderLoading />;
   if (!order) return <OrderUnavailable orderId={id} error={error} onRetry={() => void refetch()} />;
-  return <WorkshopOrderView order={order} />;
+  return <WorkshopOrderView key={order.id} order={order} />;
 }
 
 /** The vehicle check-in page while the check-in can still be done (Annahme, In Bearbeitung); null otherwise. */
@@ -106,7 +107,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
   const checkInHref = orderCheckInHrefFor(order, access);
-  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [expandedTaskId, setExpandedTaskId] = useExpandedTaskId();
 
   const {
     taskLineItemOverrides,
@@ -201,7 +202,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onTaskDelete={taskActions.requestDeleteTask}
             canDeleteTask={taskActions.canDeleteTasks}
             isDeletingTask={taskActions.isDeletingTask}
-            onSaveReportedIssue={(value) => void orderActions.saveReportedIssue(value)}
+            onSaveReportedIssue={(value, knownValue) => void orderActions.saveReportedIssue(value, knownValue)}
             onSavePriority={(value) => void orderActions.savePriority(value)}
             estimate={<OrderEstimatePanel order={order} isLocked={isLocked} />}
             afterTasks={<OrderWaitingTasksPanel order={order} />}
@@ -256,7 +257,7 @@ function OrderContextColumn({
       <InternalNotesCard
         order={order}
         isLocked={isLocked}
-        onSave={(value) => void orderActions.saveNotes(value)}
+        onSave={(value, knownValue) => void orderActions.saveNotes(value, knownValue)}
         undoNotesAction={<WorkshopOrderUndoNotesAction order={order} runNotesUndo={orderActions.runNotesUndo} />}
       />
       <OrderAdvisorSidePanels order={order} />

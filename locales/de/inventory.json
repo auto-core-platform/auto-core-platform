@@ -97,7 +97,8 @@
       "INVOICE": "Rechnung {{number}}",
       "DELIVERY_NOTE": "Lieferschein {{number}}",
       "WORK_ORDER": "Auftrag {{number}}",
-      "OTHER": "Sonstige Buchung"
+      "OTHER": "Sonstige Buchung",
+      "CREDIT_NOTE": "Kundenretoure {{number}}"
     }
   },
   "itemInfoCard": {
@@ -325,7 +326,12 @@
       "purchaseOrderHint": "Bei einer Bestellung bitte dort den Wareneingang buchen: Menge, Preis und Beleg kommen aus der Bestellung. Hier buchen Sie nur Ware ohne Bestellung.",
       "purchaseOrderLink": "Zu den Bestellungen",
       "invalidCost": "Der Einstandspreis muss 0 oder größer sein.",
-      "purchaseOrderHintLabel": "Hinweis zu Bestellungen"
+      "purchaseOrderHintLabel": "Hinweis zu Bestellungen",
+      "returnTitle": "Kundenretoure buchen",
+      "returnLoading": "Gutschrift wird geladen",
+      "returnUnavailable": "Gutschrift nicht geladen",
+      "returnDone": "Bereits vollständig eingebucht",
+      "returnExceeded": "Höchstens {{remaining}} offen"
     },
     "editItem": {
       "title": "Artikel bearbeiten",
@@ -1298,6 +1304,17 @@
       "checkPending": "Satz wird geprüft …",
       "checkFailed": "Satz konnte nicht geprüft werden",
       "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
+    },
+    "floorSearch": {
+      "title": "Reifensatz suchen",
+      "label": "Kennzeichen, Fach oder TS-Nummer",
+      "hint": "Kennzeichen, Fach oder TS-Nummer eingeben.",
+      "loading": "Sucht …",
+      "empty": "Kein Reifensatz gefunden.",
+      "failed": "Suche nicht möglich.",
+      "results": "Treffer",
+      "noPlate": "Ohne Kennzeichen",
+      "more": "Weitere Treffer, Suche eingrenzen."
     }
   },
   "unit": {

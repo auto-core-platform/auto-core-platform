@@ -26,6 +26,7 @@ export function toPrivacyDeclarationRequestDto(
     sentAt: request.sent_at?.toISOString() ?? null,
     signedAt: request.signed_at?.toISOString() ?? null,
     cancelReason: request.cancel_reason,
+    errorType: request.last_error_type,
     integrityAlert: request.integrity_alert_at !== null,
   };
 }

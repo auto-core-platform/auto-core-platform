@@ -19,7 +19,7 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 - `GET /api/tyre-sets/due-for-swap` and `GET /api/tyre-sets/due-for-swap/export` (CSV, no messaging)
 - `GET/PUT /api/tyre-sets/settings`
 - Set detail and list rows include `latestMeasurement` (wheels, frozen evaluation, `worstStatus`) when tread evidence exists.
-- RBAC: `OWNER` / `ADMIN` / `SALES` write (Linear's SERVICE_ADVISOR maps to tenant `SALES`; no separate tenant role exists); `TECH` read, and `TECH` may call `inspect` with `wheels`.
+- RBAC: `OWNER` / `ADMIN` / `SALES` write (Linear's SERVICE_ADVISOR maps to tenant `SALES`; no separate tenant role exists); `TECH` read on the own site (including `search` and `racks`), and may call `check-in`, `check-out`, `move` and `inspect` with `wheels`, but not bill the storage fee or dispose (AUT-4182).
 - `check-in`, `check-out` and `inspect` accept optional `wheels` and write one event-linked measurement in the same transaction; events without readings behave as before. Validation reuses the measurement capture rules.
 - Legacy backfill: `npm run db:backfill:tyre-measurements --workspace=core-api` (dry-run) then `-- --execute`; idempotent, middle-point only, legacy JSON untouched.
 

@@ -97,7 +97,8 @@
       "INVOICE": "Invoice {{number}}",
       "DELIVERY_NOTE": "Delivery note {{number}}",
       "WORK_ORDER": "Work order {{number}}",
-      "OTHER": "Other posting"
+      "OTHER": "Other posting",
+      "CREDIT_NOTE": "Customer return {{number}}"
     }
   },
   "itemInfoCard": {
@@ -325,7 +326,12 @@
       "purchaseOrderHint": "For a purchase order, book the goods receipt there: quantity, price and document come from the order. Here you only book goods without an order.",
       "purchaseOrderLink": "Go to purchase orders",
       "invalidCost": "Unit cost must be 0 or greater.",
-      "purchaseOrderHintLabel": "Note on purchase orders"
+      "purchaseOrderHintLabel": "Note on purchase orders",
+      "returnTitle": "Book customer return",
+      "returnLoading": "Loading credit note",
+      "returnUnavailable": "Credit note not loaded",
+      "returnDone": "Already fully booked",
+      "returnExceeded": "Only {{remaining}} open"
     },
     "editItem": {
       "title": "Edit item",
@@ -1298,6 +1304,17 @@
       "checkPending": "Checking the set …",
       "checkFailed": "The set could not be checked",
       "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
+    },
+    "floorSearch": {
+      "title": "Find a tyre set",
+      "label": "Plate, bin or TS number",
+      "hint": "Enter a plate, bin or TS number.",
+      "loading": "Searching …",
+      "empty": "No tyre set found.",
+      "failed": "Search is not available.",
+      "results": "Results",
+      "noPlate": "No plate",
+      "more": "More results, narrow the search."
     }
   },
   "unit": {

@@ -17,6 +17,12 @@ import {
   buildBankExportCsv,
   type BankExportLine,
 } from './bank-export-csv.js';
+import {
+  legacyExportLines,
+  loadPendingLegacyFilings,
+  markLegacyFilingsExported,
+} from './bank-legacy-filing.js';
+import { loadTransferRemainders } from './bank-export-remainders.js';
 import type {
   BankExportBatchDto,
   ListBankExportBatchesResponseDto,
@@ -125,25 +131,6 @@ function pendingWhere(
   };
 }
 
-function remainders(
-  settled: { bank_transaction_id: string | null; amount: Prisma.Decimal }[],
-) {
-  const paid = new Map<string, Prisma.Decimal>();
-  for (const { bank_transaction_id, amount } of settled) {
-    if (!bank_transaction_id) continue;
-    paid.set(
-      bank_transaction_id,
-      (paid.get(bank_transaction_id) ?? new Prisma.Decimal(0)).plus(amount),
-    );
-  }
-  return ({ bank_transaction, bank_transaction_id }: ExportPayment) =>
-    bank_transaction
-      ? bank_transaction.amount
-          .minus(paid.get(bank_transaction_id!) ?? 0)
-          .toFixed(2)
-      : '';
-}
-
 /** The statement fields of a line; a transfer recorded by hand carries its own value date and reference. */
 function sourceFields(payment: ExportPayment) {
   const statement = payment.bank_transaction;
@@ -205,7 +192,9 @@ async function loadPendingLines(
     select: PAYMENT_SELECT,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  if (!pending.length) throw bankExportNothingNew();
+  const legacy = await loadPendingLegacyFilings(tx, tenantId, legalEntityId);
+  const legacyCount = legacy.filings.length + legacy.reversals.length;
+  if (!pending.length && !legacyCount) throw bankExportNothingNew();
   // A reversal is exported when the allocation was exported before; the rest never left ACP.
   const reversals = pending
     .filter((payment) => Boolean(payment.bank_export_batch_id))
@@ -217,24 +206,32 @@ async function loadPendingLines(
   const allocations = pending.filter(
     (payment) => !payment.bank_export_batch_id,
   );
-  const settled = await tx.payment.findMany({
-    where: {
-      tenant_id: tenantId,
-      bank_transaction_id: {
-        in: [...new Set(pending.flatMap((p) => p.bank_transaction_id ?? []))],
-      },
-      status: PaymentStatus.SETTLED,
-    },
-    select: { bank_transaction_id: true, amount: true },
-  });
-  const remainderOf = remainders(settled);
+  const remainderOf = await loadTransferRemainders(tx, tenantId, [
+    ...pending.flatMap((p) =>
+      p.bank_transaction
+        ? { id: p.bank_transaction_id!, amount: p.bank_transaction.amount }
+        : [],
+    ),
+    ...[...legacy.filings, ...legacy.reversals].map((filing) => ({
+      id: filing.bank_transaction_id,
+      amount: filing.bank_transaction.amount,
+    })),
+  ]);
   const reversalOf = new Map(
     reversals.map((p) => [p.id, p.bank_export_batch_id!]),
   );
-  const lines = [...allocations, ...reversals].map((payment) =>
-    toLine(payment, remainderOf(payment), reversalOf),
-  );
-  return { allocations, reversals, lines };
+  const lines = [...allocations, ...reversals].map((payment) => {
+    const transferId = payment.bank_transaction_id;
+    // A transfer recorded by hand has no statement line and so no remainder.
+    const remainder = transferId ? remainderOf(transferId) : '';
+    return toLine(payment, remainder, reversalOf);
+  });
+  return {
+    allocations,
+    reversals,
+    legacy,
+    lines: [...lines, ...legacyExportLines(legacy, remainderOf)],
+  };
 }
 
 async function markExported(
@@ -293,11 +290,13 @@ export class BankExportService {
         tenantId,
         legalEntityId,
       );
-      const { allocations, reversals, lines } = await loadPendingLines(
+      const { allocations, reversals, legacy, lines } = await loadPendingLines(
         tx,
         tenantId,
         legalEntityId,
       );
+      const allocationCount = allocations.length + legacy.filings.length;
+      const reversalCount = reversals.length + legacy.reversals.length;
 
       const last = await tx.bankExportBatch.aggregate({
         where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
@@ -315,19 +314,22 @@ export class BankExportService {
           file_name: bankExportFileName(entityName, new Date(), sequence),
           content,
           content_sha256: createHash('sha256').update(content).digest('hex'),
-          allocation_count: allocations.length,
-          reversal_count: reversals.length,
+          allocation_count: allocationCount,
+          reversal_count: reversalCount,
           created_by_user_id: access.userId,
         },
         select: BATCH_SELECT,
       });
       await markExported(tx, tenantId, id, allocations, reversals);
+      if (!(await markLegacyFilingsExported(tx, tenantId, id, legacy))) {
+        throw bankExportNothingNew();
+      }
       await this.audit(tx, access.userId, tenantId, {
         id,
         legalEntityId,
         sequence,
-        allocations: allocations.length,
-        reversals: reversals.length,
+        allocations: allocationCount,
+        reversals: reversalCount,
       });
       return toBatchDto(batch);
     });

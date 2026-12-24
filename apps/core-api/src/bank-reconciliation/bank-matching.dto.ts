@@ -25,7 +25,7 @@ import {
 import { BANK_MATCH_QUALITIES } from './bank-match-overview.js';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
 
-const MAX_ALLOCATIONS = 50;
+export const MAX_ALLOCATIONS = 50;
 const MAX_VERSION = 2147483646;
 const ALLOCATION_AMOUNT = /^(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?$/;
 const CONFIRM_SOURCES = ['MANUAL', 'RULES'] as const;
@@ -161,6 +161,16 @@ export class UndoBankTransactionDto extends BankTransactionVersionDto {
   allocationId?: string;
 }
 
+export class FileBankLegacyItemDto extends BankTransactionVersionDto {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Open item of the previous system to file this credit under; nothing is booked.',
+  })
+  @IsUUID()
+  legacyDocumentId!: string;
+}
+
 export class ConfirmBankReturnDto extends BankTransactionVersionDto {
   @ApiProperty({
     format: 'uuid',
@@ -293,6 +303,20 @@ export class BankRecordedTransferDto {
   transferDate!: string | null;
 }
 
+export class BankLegacyOpenItemDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  docNo!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  remainingAmount!: string;
+}
+
 export class BankSuggestionsDto {
   @ApiProperty({ type: [BankSuggestionDto] })
   data!: BankSuggestionDto[];
@@ -306,6 +330,13 @@ export class BankSuggestionsDto {
 
   @ApiProperty({ type: [BankReferencedInvoiceDto] })
   referencedInvoices!: BankReferencedInvoiceDto[];
+
+  @ApiProperty({
+    type: [BankLegacyOpenItemDto],
+    description:
+      'AUT-2978: open items of the previous system named in the reference; only with legacy_open_item.read.',
+  })
+  legacyOpenItems!: BankLegacyOpenItemDto[];
 }
 
 class BankAllocationDto {

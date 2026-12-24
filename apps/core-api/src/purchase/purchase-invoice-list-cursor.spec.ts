@@ -47,7 +47,14 @@ describe('purchase invoice list cursor helpers', () => {
     });
     expect(
       buildPurchaseInvoiceListWhere('t1', { vendorId: 'v1', status: 'POSTED' }),
-    ).toEqual({ tenant_id: 't1', vendor_id: 'v1', status: 'POSTED' });
+    ).toEqual({
+      tenant_id: 't1',
+      vendor_id: 'v1',
+      status: 'POSTED',
+      // The posted view lists open bills only: reversed bills and counter-entries are settled (AUT-2878).
+      reverses_invoice_id: null,
+      reversals: { none: { status: { not: 'CANCELLED' } } },
+    });
     expect(purchaseInvoiceListFilterContext({ vendorId: 'v1' })).toEqual({
       vendorId: 'v1',
       status: '',

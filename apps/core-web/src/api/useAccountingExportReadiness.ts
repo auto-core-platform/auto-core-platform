@@ -11,6 +11,9 @@ type AccountingExportReadinessQuery = NonNullable<
   paths['/api/finance/accounting-export-readiness']['get']['parameters']['query']
 >
 
+export type AccountingExportReadinessStatus = NonNullable<
+  AccountingExportReadinessQuery['status']
+>
 export type AccountingExportReadinessSortField = NonNullable<
   AccountingExportReadinessQuery['sortField']
 >
@@ -30,6 +33,7 @@ export interface AccountingExportReadinessParams {
   legalEntityId: string
   dateFrom: string
   dateTo: string
+  status?: AccountingExportReadinessStatus
   reason?: AccountingExportBlockerCode
   documentKind?: AccountingExportDocumentKind
   search?: string
@@ -52,6 +56,7 @@ export function buildAccountingExportReadinessQuery(
     dateFrom: params.dateFrom,
     dateTo: params.dateTo,
   })
+  if (params.status) searchParams.set('status', params.status)
   if (params.reason) searchParams.set('reason', params.reason)
   if (params.documentKind) searchParams.set('documentKind', params.documentKind)
   if (params.search) searchParams.set('search', params.search)
