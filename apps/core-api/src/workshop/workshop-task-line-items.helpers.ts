@@ -628,49 +628,48 @@ function workshopLinePrice(
   };
 }
 
+type StoredLine = {
+  id: string;
+  type: WorkshopLineItemType;
+  quantity: Prisma.Decimal;
+  unit_price: Prisma.Decimal;
+  gross_unit_price: Prisma.Decimal | null;
+  tax_rate?: Prisma.Decimal | null;
+};
+
+function keepsStoredPrice(line: StoredLine, item: SubmittedLineItem): boolean {
+  const { grossUnitPrice } = item;
+  // Without any rate the net price cannot be worked back: compare the gross price itself.
+  if (grossUnitPrice != null && (item.taxRate ?? line.tax_rate) == null) {
+    return !!line.gross_unit_price?.equals(grossUnitPrice);
+  }
+  const price = workshopLinePrice(item, undefined, undefined, line.tax_rate);
+  if (!line.unit_price.equals(price.unit_price.toDecimalPlaces(2)))
+    return false;
+  if (price.gross_unit_price == null || line.gross_unit_price == null)
+    return true;
+  return line.gross_unit_price.equals(price.gross_unit_price);
+}
+
+function isRepricedOrRemoved(
+  line: StoredLine,
+  item: SubmittedLineItem | undefined,
+): boolean {
+  if (!item) return true;
+  if (!line.quantity.equals(item.qty) || !keepsStoredPrice(line, item))
+    return true;
+  return item.taxRate !== undefined && !line.tax_rate?.equals(item.taxRate);
+}
+
 /** Stored part lines that the submitted list would remove, or change in quantity, price or VAT rate (AUT-4393). */
 export function repricedOrRemovedPartLineIds(
-  existingItems: Array<{
-    id: string;
-    type: WorkshopLineItemType;
-    quantity: Prisma.Decimal;
-    unit_price: Prisma.Decimal;
-    gross_unit_price: Prisma.Decimal | null;
-    tax_rate?: Prisma.Decimal | null;
-  }>,
+  existingItems: StoredLine[],
   items: ReplaceWorkshopTaskLineItemsDto['items'],
 ): string[] {
   const submitted = new Map(items.map((item) => [item.id, item]));
   return existingItems
     .filter((line) => line.type === WorkshopLineItemType.PART)
-    .filter((line) => {
-      const item = submitted.get(line.id);
-      if (!item) return true;
-      // Without any rate the net price cannot be worked back: compare the gross price itself.
-      if (
-        item.grossUnitPrice != null &&
-        (item.taxRate ?? line.tax_rate) == null
-      ) {
-        return (
-          !line.quantity.equals(item.qty) ||
-          !line.gross_unit_price?.equals(item.grossUnitPrice)
-        );
-      }
-      const price = workshopLinePrice(
-        item,
-        undefined,
-        undefined,
-        line.tax_rate,
-      );
-      return (
-        !line.quantity.equals(item.qty) ||
-        !line.unit_price.equals(price.unit_price.toDecimalPlaces(2)) ||
-        (price.gross_unit_price != null &&
-          line.gross_unit_price != null &&
-          !line.gross_unit_price.equals(price.gross_unit_price)) ||
-        (item.taxRate !== undefined && !line.tax_rate?.equals(item.taxRate))
-      );
-    })
+    .filter((line) => isRepricedOrRemoved(line, submitted.get(line.id)))
     .map((line) => line.id);
 }
 

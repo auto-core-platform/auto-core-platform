@@ -16,7 +16,7 @@ import {
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
-import { getCheckoutCapabilities, getDraftBlockReason, hasAnyOrderInvoice } from './useWorkshopCheckout.logic'
+import { getCheckoutCapabilities, getDraftBlockReason, hasAnyOrderInvoice, hasCreditedInvoice } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 import { useOrderCostBearerView } from './useOrderCostBearerView'
 import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
@@ -40,14 +40,10 @@ export function useWorkshopCheckout({
   const issueConfirm = useIssueConfirmState()
   const discounts = useCheckoutDiscountDraft()
   const issueBlock = useCheckoutIssueOverride(order)
-  const { activeInvoiceId, setCheckoutInvoiceIdOverride, ...draftMaintenance } = useCheckoutInvoiceLink(order)
-  const {
-    data: fetchedInvoice,
-    isLoading: isInvoiceLoading,
-    isPending: isInvoicePending,
-  } = useInvoice(activeInvoiceId ?? '')
+  const { activeInvoiceId, setCheckoutInvoiceIdOverride, invoiceQuery, ...draftMaintenance } = useCheckoutInvoice(order)
+  const { data: fetchedInvoice, isLoading: isInvoiceLoading, isPending: isInvoicePending } = invoiceQuery
 
-  const vatRates = useCheckoutVatRates(order?.id)
+  const vatRates = useCheckoutVatRates(order)
   const calculations = useWorkshopCalculations({
     vatRates: vatRates.data,
     orderTasks: order?.tasks,
@@ -99,7 +95,7 @@ export function useWorkshopCheckout({
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
-    isCredited: order?.invoices?.some((invoice) => !!invoice.fully_credited_at),
+    isCredited: hasCreditedInvoice(order),
   })
 
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
@@ -237,9 +233,16 @@ export function useWorkshopCheckout({
   }
 }
 
+/** The invoice the checkout works on: which one it is, and its data. */
+function useCheckoutInvoice(order: WorkshopOrder | undefined) {
+  const link = useCheckoutInvoiceLink(order)
+  const invoiceQuery = useInvoice(link.activeInvoiceId ?? '')
+  return { ...link, invoiceQuery }
+}
+
 /** The server's rates per line type, and a reload once they failed to load. */
-function useCheckoutVatRates(orderId: string | undefined) {
-  const { data, isError, refetch } = useWorkshopOrderVatRates(orderId)
+function useCheckoutVatRates(order: WorkshopOrder | undefined) {
+  const { data, isError, refetch } = useWorkshopOrderVatRates(order?.id)
   return { data, onRetry: isError ? () => void refetch() : undefined }
 }
 
