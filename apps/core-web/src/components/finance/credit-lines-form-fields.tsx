@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next'
 import type { Invoice } from '@/api/types'
 import { CreditBalanceHint } from '@/components/finance/credit-note-balance-hint'
 import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-credit-note-amount-lines-table'
+import { CreateCreditNoteDiscountField } from '@/components/finance/create-credit-note-discount-field'
 import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
-import type { CreditLinesForm, DialogMode, PartialLineState, SubmitBlocker } from '@/components/finance/use-credit-lines-form'
+import type { CreditLinesForm, DialogMode, SubmitBlocker } from '@/components/finance/use-credit-lines-form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
-import type { CreditQuantityValidation } from '@/lib/credit-note-quantity'
 import { formatCurrency } from '@/lib/utils'
 
 function ReasonField({
@@ -97,28 +97,23 @@ function CorrectionTypeField({
 }
 
 /** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
-function CreditPreview({
+export function CreditPreview({
   invoice,
-  mode,
+  form,
   remainingLines,
-  partialLines,
-  partialLineErrors,
-  amountGross,
 }: {
   invoice: Invoice
-  mode: DialogMode
+  form: CreditLinesForm
   remainingLines: Array<{ remainingGross: string }> | undefined
-  partialLines: PartialLineState[]
-  partialLineErrors: Map<string, CreditQuantityValidation>
-  amountGross: number
 }) {
   const { t } = useTranslation('finance')
+  const { mode, partialLines, partialLineErrors } = form
   if (!remainingLines) return null
   const gross =
     mode === 'FULL'
       ? sumGross(remainingLines)
       : mode === 'AMOUNT'
-        ? amountGross
+        ? form.amount.previewGross
         : sumPartialPreview(partialLines, partialLineErrors)
 
   return (
@@ -134,19 +129,20 @@ function CreditPreview({
 type CreditLinesFieldsProps = {
   invoice: Invoice
   form: CreditLinesForm
-  remainingLines: Array<{ remainingGross: string }> | undefined
   isCreditContextLoading: boolean
   /** The first field that needs input is the reason when nothing above it is empty. */
   autoFocusReason: boolean
+  /** The total discount is calculated by an endpoint of the write roles, so a request has none. */
+  withTotalDiscount?: boolean
 }
 
-/** Reason, correction type, positions or amounts and the expected gross credit. */
+/** Reason, correction type and the positions or amounts to credit. */
 export function CreditLinesFields({
   invoice,
   form,
-  remainingLines,
   isCreditContextLoading,
   autoFocusReason,
+  withTotalDiscount = false,
 }: CreditLinesFieldsProps) {
   const { mode, amount, guard } = form
   return (
@@ -166,24 +162,17 @@ export function CreditLinesFields({
         />
       ) : null}
       {mode === 'AMOUNT' ? (
-        <CreateCreditNoteAmountLinesTable
-          isCreditContextLoading={isCreditContextLoading}
-          lines={amount.lines}
-          unit={amount.unit}
-          errors={amount.errors}
-          onUnitChange={amount.changeUnit}
-          onLinesChange={amount.setLines}
-        />
+        <>
+          {withTotalDiscount ? <CreateCreditNoteDiscountField total={amount.total} /> : null}
+          <CreateCreditNoteAmountLinesTable
+            isCreditContextLoading={isCreditContextLoading}
+            lines={amount.lines}
+            errors={amount.errors}
+            onLineChange={amount.editLine}
+          />
+        </>
       ) : null}
       <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
-      <CreditPreview
-        invoice={invoice}
-        mode={mode}
-        remainingLines={remainingLines}
-        partialLines={form.partialLines}
-        partialLineErrors={form.partialLineErrors}
-        amountGross={amount.previewGross}
-      />
     </>
   )
 }

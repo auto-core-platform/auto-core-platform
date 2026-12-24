@@ -46,6 +46,7 @@ import {
   type OriginalLineSnapshot,
   type PriorCreditLine,
 } from './credit-note-allocation.js';
+import { proposeCreditDiscount } from './credit-note-discount-proposal.js';
 import {
   calendarDateInTimeZone,
   DEFAULT_INVOICE_TIME_ZONE,
@@ -63,6 +64,7 @@ import {
 import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
 import { customerLabel } from '../search/providers/search-format.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
@@ -80,6 +82,7 @@ import {
 } from './credit-note-limits.js';
 import type {
   CreateCreditNoteDto,
+  DistributeCreditDiscountDto,
   CreditNoteListQueryDto,
   FinalizeCreditNoteDto,
   UpdateCreditNoteDto,
@@ -150,6 +153,15 @@ export class CreditNotesService {
     private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
+  /** The issued invoice a credit note may be written for, checked for write access. */
+  private async loadCreditableInvoice(invoiceId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
+    await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
+    const originalSnapshot = this.assertCreditableOriginal(invoice);
+    return { tenantId, invoice, originalSnapshot };
+  }
+
   /**
    * `onCreated` runs in the transaction that creates the draft, so a caller can tie its own
    * state change to it: when it throws, no draft is left behind (AUT-2952).
@@ -163,11 +175,14 @@ export class CreditNotesService {
     ) => Promise<void>,
   ) {
     const reason = requireCreditNoteReason(dto.reason);
-    const tenantId = await this.tenantContext.getTenantId();
-    const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
-    await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
-    const { originalSnapshot, priorCredits, totals, itemPayloads } =
-      await this.prepareDraft(tenantId, invoice, dto);
+    const { tenantId, invoice, originalSnapshot } =
+      await this.loadCreditableInvoice(invoiceId);
+    const { priorCredits, totals, itemPayloads } = await this.prepareDraft(
+      tenantId,
+      invoice,
+      originalSnapshot,
+      dto,
+    );
 
     const timeZone = await resolveSiteTimeZone(
       this.prisma,
@@ -231,18 +246,29 @@ export class CreditNotesService {
     dto: Pick<CreateCreditNoteDto, 'mode' | 'lines'>,
   ) {
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
-    const { totals } = await this.prepareDraft(tenantId, invoice, dto);
+    const originalSnapshot = this.assertCreditableOriginal(invoice);
+    const { totals } = await this.prepareDraft(
+      tenantId,
+      invoice,
+      originalSnapshot,
+      dto,
+    );
     return { invoice, totals };
+  }
+
+  private assertCreditableOriginal(invoice: Invoice): InvoiceSnapshotV2 {
+    this.assertInvoiceIssued(invoice);
+    const originalSnapshot = this.requireV2Snapshot(invoice);
+    this.assertEligibleOriginal(invoice);
+    return originalSnapshot;
   }
 
   private async prepareDraft(
     tenantId: string,
     invoice: Invoice & { items: { id: string }[] },
+    originalSnapshot: InvoiceSnapshotV2,
     dto: Pick<CreateCreditNoteDto, 'mode' | 'lines'>,
   ) {
-    this.assertInvoiceIssued(invoice);
-    const originalSnapshot = this.requireV2Snapshot(invoice);
-    this.assertEligibleOriginal(invoice);
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
     const originalLines = extractOriginalLineSnapshots(originalSnapshot);
     const remaining = computeRemainingLineBalances(originalLines, priorCredits);
@@ -268,7 +294,48 @@ export class CreditNotesService {
       isFullCredit,
       priorCreditTaxBuckets,
     });
-    return { originalSnapshot, priorCredits, totals, itemPayloads };
+
+    return { priorCredits, totals, itemPayloads };
+  }
+
+  /** Read-only proposal: one total discount spread over the open lines, with the gross the draft will have. */
+  async distributeDiscount(
+    invoiceId: string,
+    dto: DistributeCreditDiscountDto,
+  ) {
+    const { tenantId, invoice, originalSnapshot } =
+      await this.loadCreditableInvoice(invoiceId);
+    if (isMarginSchemeSnapshot(originalSnapshot)) {
+      throw new UnprocessableEntityException({
+        code: 'UNSUPPORTED_TAX_PROFILE',
+        message: 'Margin-scheme invoices only support full-document credits.',
+      });
+    }
+    const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
+    const originalLines = extractOriginalLineSnapshots(originalSnapshot);
+    const quantityLines = this.resolveExplicitLines({
+      lines: (dto.quantityLines ?? []).map(({ originalItemId, quantity }) => ({
+        originalItemId,
+        quantity,
+      })),
+      originalSnapshot,
+      remaining: computeRemainingLineBalances(originalLines, priorCredits),
+      priorCredits,
+      originalLines,
+      invoiceItemIds: new Set(invoice.items.map((item) => item.id)),
+    });
+    return proposeCreditDiscount({
+      unit: dto.unit,
+      value: parseCreditNetAmount(dto.value),
+      originalSnapshot,
+      originalLines,
+      priorCredits,
+      quantityLines,
+      priorCreditTaxBuckets: await this.loadPriorCreditTaxBuckets(
+        tenantId,
+        invoice.id,
+      ),
+    });
   }
 
   async listForInvoice(invoiceId: string) {
@@ -597,6 +664,7 @@ export class CreditNotesService {
 
         const invoice = await tx.invoice.findFirstOrThrow({
           where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
+          include: { customer: true },
         });
         const originalSnapshot = this.requireV2Snapshot(invoice);
         await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
@@ -663,11 +731,23 @@ export class CreditNotesService {
           priorCreditTaxBuckets,
         });
 
+        // A correction follows the supply of the original invoice.
+        await assertEInvoiceIssuanceAllowed(tx, {
+          tenantId,
+          legalEntityId: creditNote.legal_entity_id,
+          customer: invoice.customer,
+          supplyDate: invoice.supply_date_to ?? invoice.date,
+        });
+
         const creditNumber = await generateCreditNoteNumber(
           tx,
           tenantId,
           creditNote.date,
-          { siteId: creditNote.site_id, timeZone: siteTimeZone },
+          {
+            legalEntityId: creditNote.legal_entity_id,
+            siteId: creditNote.site_id,
+            timeZone: siteTimeZone,
+          },
         );
 
         await guardedStatusUpdate(bindStatusUpdateMany(tx.creditNote), {

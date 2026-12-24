@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import type { Invoice } from '@/api/types'
 import { useCreateCreditNoteRequest } from '@/api/credit-note-requests'
 import { useInvoiceCreditContext } from '@/api/useCreditNotes'
-import { CreditLinesFields } from '@/components/finance/credit-lines-form-fields'
+import { CreditLinesFields, CreditPreview } from '@/components/finance/credit-lines-form-fields'
 import { useCreditLinesForm } from '@/components/finance/use-credit-lines-form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -44,7 +44,7 @@ export function CreditNoteRequestDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`max-w-2xl ${PHONE_TOUCH_CONTROLS}`} aria-describedby={undefined}>
+      <DialogContent className={`max-w-2xl ${PHONE_TOUCH_CONTROLS}`} aria-describedby={undefined} fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>
             {t('creditNotes.requests.dialog.title', { invoiceNumber: invoice.invoice_number ?? '' })}
@@ -54,19 +54,21 @@ export function CreditNoteRequestDialog({
           <CreditLinesFields
             invoice={invoice}
             form={form}
-            remainingLines={creditContext?.remainingLines}
             isCreditContextLoading={isLoading}
             autoFocusReason
           />
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('actions.cancel')}
-          </Button>
-          <Button onClick={() => void submit()} disabled={mutation.isPending}>
-            {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {t('creditNotes.requests.dialog.submit')}
-          </Button>
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
+          <CreditPreview invoice={invoice} form={form} remainingLines={creditContext?.remainingLines} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              {t('actions.cancel')}
+            </Button>
+            <Button onClick={() => void submit()} disabled={mutation.isPending}>
+              {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {t('creditNotes.requests.dialog.submit')}
+            </Button>
+          </DialogFooter>
         </DialogFooter>
       </DialogContent>
     </Dialog>

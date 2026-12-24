@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { Invoice } from '@/api/types'
 import type { useInvoiceCreditContext } from '@/api/useCreditNotes'
-import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
+import { useCreditDiscount } from '@/components/finance/use-credit-discount'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import {
   parseCreditQuantity,
@@ -34,7 +34,7 @@ function onlyNegativeLinesSelected(lines: PartialLineState[]): boolean {
 type CreatePayloadInput = {
   mode: DialogMode
   reason: string
-  amountLines: Array<{ originalItemId: string; netAmount: string }>
+  amountLines: Array<{ originalItemId: string; netAmount?: string; quantity?: string }>
   quantityLines: Array<{ originalItemId: string; quantity: string }>
 }
 
@@ -164,7 +164,7 @@ export function useCreditLinesForm(
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
-  const amount = useAmountCreditLines(open, mode === 'AMOUNT', creditContext, invoice.items)
+  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, invoice.items)
   const isAmountMode = mode === 'AMOUNT'
   const guard = useSubmitGuard(
     open,

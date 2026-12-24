@@ -500,6 +500,8 @@ describe('Bank reconciliation matching (e2e)', () => {
     expect(Object.keys(entry).sort()).toEqual(
       [
         'amount',
+        'bankTransactionId',
+        'bankTransactionStatus',
         'bookingDate',
         'currency',
         'id',
@@ -510,6 +512,11 @@ describe('Bank reconciliation matching (e2e)', () => {
         'status',
       ].sort(),
     );
+    // AUT-2931: the deep link carries an internal id and the status, no payer data.
+    expect(entry).toMatchObject({
+      bankTransactionId: transfer.id,
+      bankTransactionStatus: 'MATCHED',
+    });
     const serialized = JSON.stringify(result.body);
     for (const secret of [
       'Dritte Zahlerin',

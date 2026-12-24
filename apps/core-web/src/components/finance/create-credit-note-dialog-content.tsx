@@ -7,7 +7,7 @@ import {
   useCreateCreditNote,
   useInvoiceCreditContext,
 } from '@/api/useCreditNotes'
-import { CreditLinesFields } from '@/components/finance/credit-lines-form-fields'
+import { CreditLinesFields, CreditPreview } from '@/components/finance/credit-lines-form-fields'
 import { useCreditLinesForm } from '@/components/finance/use-credit-lines-form'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -112,38 +112,44 @@ function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string)
 /** Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front. */
 function useNothingLeftToCredit(context: { coverageStatus?: string } | undefined) {
   const { t } = useTranslation('finance')
-  const blocked = context?.coverageStatus === 'FULLY_CREDITED'
-  const reason = blocked ? t('creditNotes.createDialog.fullyCredited') : null
-  return { blocked, reason, describedBy: disabledReasonDescribedBy('credit-fully-credited', reason) }
+  const reason = context?.coverageStatus === 'FULLY_CREDITED' ? t('creditNotes.createDialog.fullyCredited') : null
+  return { reason }
 }
 
 function CreateDraftFooter({
   pending,
   invalid,
   creditContext,
+  discountReason,
   onCancel,
   onCreate,
 }: {
   pending: boolean
   invalid: boolean
+  discountReason: string | null
   creditContext: { coverageStatus?: string } | undefined
   onCancel: () => void
   onCreate: () => void
 }) {
   const { t } = useTranslation('finance')
   const nothingLeft = useNothingLeftToCredit(creditContext)
+  const reason = nothingLeft.reason ?? discountReason
   return (
     <>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           {t('actions.cancel')}
         </Button>
-        <Button onClick={onCreate} disabled={pending || invalid || nothingLeft.blocked} aria-describedby={nothingLeft.describedBy}>
+        <Button
+          onClick={onCreate}
+          disabled={pending || invalid || reason !== null}
+          aria-describedby={disabledReasonDescribedBy('credit-create-blocked', reason)}
+        >
           {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           {t('actions.createDraft')}
         </Button>
       </DialogFooter>
-      <DisabledReason id="credit-fully-credited" reason={nothingLeft.reason} className="text-right" />
+      <DisabledReason id="credit-create-blocked" reason={reason} className="text-right" />
     </>
   )
 }
@@ -188,7 +194,7 @@ export function CreateCreditNoteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl" fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>{t('creditNotes.createDialog.title')}</DialogTitle>
           <div className="flex items-center gap-2">
@@ -217,19 +223,24 @@ export function CreateCreditNoteDialog({
           <CreditLinesFields
             invoice={invoice}
             form={form}
-            remainingLines={creditContext?.remainingLines}
             isCreditContextLoading={isCreditContextLoading}
             autoFocusReason={credit.date !== ''}
+            withTotalDiscount
           />
         </div>
 
-        <CreateDraftFooter
-          pending={createMutation.isPending}
-          invalid={credit.invalid}
-          creditContext={creditContext}
-          onCancel={() => onOpenChange(false)}
-          onCreate={guardDateSave(handleCreate)}
-        />
+        {/* Pinned below the scrolling body, so the sum stays in view (AUT-2953). */}
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
+          <CreditPreview invoice={invoice} form={form} remainingLines={creditContext?.remainingLines} />
+          <CreateDraftFooter
+            pending={createMutation.isPending}
+            invalid={credit.invalid}
+            creditContext={creditContext}
+            discountReason={form.amount.blockReason}
+            onCancel={() => onOpenChange(false)}
+            onCreate={guardDateSave(handleCreate)}
+          />
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

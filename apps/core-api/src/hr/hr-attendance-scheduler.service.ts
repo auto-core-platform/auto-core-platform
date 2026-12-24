@@ -7,7 +7,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
-import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { lockEmployeeAttendance } from './hr-attendance-lock.js';
 import { EFFECTIVE_ATTENDANCE_WHERE } from './hr-attendance-sequence.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { openShiftCutoff } from '../scheduler/open-shift-max-age.js';
@@ -152,19 +152,51 @@ export class HrAttendanceSchedulerService {
       `HR shift-close job: closing ${orphaned.length} orphaned shifts.`,
     );
 
-    const results = await chunkedPromiseAll(orphaned, (event) =>
-      this.closeEmployeeShiftWithRetry(
-        event.tenant_id,
-        event.employee_id,
-        now,
-        cutoff,
-      ),
-    );
+    await this.closeShiftsInTurn(orphaned, now, cutoff);
+  }
 
-    const closedCount = results.filter(Boolean).length;
+  /** One employee after the other; a failure never stops the rest and is reported as an error (AUT-3003). */
+  private async closeShiftsInTurn(
+    orphaned: { tenant_id: string; employee_id: string }[],
+    now: Date,
+    cutoff: Date,
+  ): Promise<void> {
+    let closedCount = 0;
+    const failures: { employee: string; error: unknown }[] = [];
+    for (const { tenant_id, employee_id } of orphaned) {
+      try {
+        if (
+          await this.closeEmployeeShiftWithRetry(
+            tenant_id,
+            employee_id,
+            now,
+            cutoff,
+          )
+        ) {
+          closedCount++;
+        }
+      } catch (error) {
+        failures.push({
+          employee: `${employee_id} (tenant ${tenant_id})`,
+          error,
+        });
+      }
+    }
+
     this.logger.log(
       `HR shift-close job completed: closed ${closedCount} shifts.`,
     );
+    if (failures.length === 0) {
+      return;
+    }
+    this.logger.error(
+      `HR shift-close job: ${failures.length} shift(s) stayed open: ${failures.map((f) => f.employee).join(', ')}.`,
+    );
+    // Deadlocks and timeouts are picked up by the next run; anything else still fails the job.
+    const fatal = failures.find((f) => !isRetryableTransactionError(f.error));
+    if (fatal) {
+      throw fatal.error;
+    }
   }
 
   private async closeEmployeeShiftWithRetry(
@@ -177,6 +209,7 @@ export class HrAttendanceSchedulerService {
       try {
         return await this.systemPrisma.$transaction(
           async (tx) => {
+            await lockEmployeeAttendance(tx, tenantId, employeeId);
             const latest = await tx.attendanceEvent.findFirst({
               where: {
                 tenant_id: tenantId,
@@ -241,17 +274,14 @@ export class HrAttendanceSchedulerService {
             });
             return true;
           },
-          { isolationLevel: 'Serializable' },
+          { isolationLevel: 'ReadCommitted' },
         );
       } catch (error) {
-        if (!isRetryableTransactionError(error)) {
+        if (
+          !isRetryableTransactionError(error) ||
+          attempt === MAX_CLOSE_SHIFT_ATTEMPTS
+        ) {
           throw error;
-        }
-        if (attempt === MAX_CLOSE_SHIFT_ATTEMPTS) {
-          this.logger.warn(
-            `HR shift-close job: exhausted ${MAX_CLOSE_SHIFT_ATTEMPTS} serialization attempts for employee ${employeeId} (tenant ${tenantId}); skipping.`,
-          );
-          return false;
         }
       }
     }
