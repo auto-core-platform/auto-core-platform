@@ -63,6 +63,16 @@ function useStoredChecklistAnswers(scope: CheckInOfflineScope | null, onStored: 
   }, [scopeKey])
 }
 
+/** Always the newest `flush`. It also runs when the network is back. */
+function useFlushOnBackOnline(flush: () => Promise<boolean>) {
+  const flushRef = useRef(flush)
+  useEffect(() => {
+    flushRef.current = flush
+  })
+  useOnBackOnline(() => void flushRef.current(), UNSENT_RETRY_MS)
+  return flushRef
+}
+
 /**
  * Reception checklist answers: kept on the device while the server cannot be reached and sent in turn with the
  * draft and the photos (AUT-3901).
@@ -160,11 +170,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
     })
   }
 
-  const flushRef = useRef(flush)
-  useEffect(() => {
-    flushRef.current = flush
-  })
-  useOnBackOnline(() => void flushRef.current(), UNSENT_RETRY_MS)
+  const flushRef = useFlushOnBackOnline(flush)
 
   useStoredChecklistAnswers(scope, (stored) => {
     baseRef.current = stored.serverBaseRevision
@@ -180,13 +186,10 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
       setAnswers(answersRef.current)
       await flushRef.current()
     },
-    [outcome],
+    [flushRef, outcome],
   )
 
-  /** Once the item's answer is no longer waiting on this device: whether the server took it. */
-  const settled = useCallback((id: string) => outcome.wait(id, answersRef.current), [outcome])
-
-  return { answers, save, settled, flush, saving: update.isPending }
+  return { answers, save, settled: outcome.settled, flush, saving: update.isPending }
 }
 
 export type CheckInChecklistSync = ReturnType<typeof useCheckInChecklistSync>
