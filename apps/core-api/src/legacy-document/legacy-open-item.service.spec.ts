@@ -232,20 +232,25 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
       paid > 0 ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }] : [],
   });
 
-  function build(legacyCount: number, invoices: unknown[] = []) {
+  function build(legacyCount: number, invoices: unknown[] = [], net = '15.00') {
     const countMock = jest.fn(() => Promise.resolve(legacyCount));
+    const aggregate = jest.fn(() =>
+      Promise.resolve({
+        _sum: { remaining_amount: new Prisma.Decimal(net) },
+      }),
+    );
     const findMany = jest.fn(() => Promise.resolve(invoices));
     const findFirst = jest.fn(() =>
       Promise.resolve({ payload_json: { balance_as_of: '2026-07-22' } }),
     );
     const service = new LegacyOpenItemService(
       {
-        legacyDocument: { count: countMock, findFirst },
+        legacyDocument: { count: countMock, aggregate, findFirst },
         invoice: { findMany },
       } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
     );
-    return { service, countMock, findMany };
+    return { service, countMock, aggregate, findMany };
   }
 
   const flag = (has_overdue: boolean, as_of: string | null = null) => ({
@@ -264,6 +269,28 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     ];
     expect(args.where.tenant_id).toBe('t1');
     expect(args.where.customer_id).toBe('c1');
+  });
+
+  it.each(['0.00', '-485.00'])(
+    'gives no flag for overdue legacy items when the net balance is %s',
+    async (net) => {
+      const { service, aggregate } = build(1, [], net);
+      await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
+        flag(false),
+      );
+      const [args] = aggregate.mock.calls[0] as unknown as [
+        { where: { tenant_id: string; customer_id: string } },
+      ];
+      expect(args.where.tenant_id).toBe('t1');
+      expect(args.where.customer_id).toBe('c1');
+    },
+  );
+
+  it('still flags an overdue ACP invoice when the legacy balance is a credit', async () => {
+    const { service } = build(1, [invoice()], '-485.00');
+    await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
+      flag(true),
+    );
   });
 
   it('flags an overdue ACP invoice with yes/no only, read for the tenant and customer', async () => {

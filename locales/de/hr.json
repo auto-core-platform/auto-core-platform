@@ -420,6 +420,38 @@
       }
     },
     "addShift": "Schicht nachtragen",
+    "request": {
+      "open": "Korrektur beantragen",
+      "entry": "Stempelung",
+      "missing": "Fehlt (nicht gestempelt)",
+      "time": "Richtige Uhrzeit",
+      "from": "Von",
+      "until": "Bis",
+      "submit": "Antrag senden",
+      "sent": "Antrag gesendet",
+      "failed": "Antrag nicht gesendet",
+      "mine": "Meine Anträge",
+      "status": {
+        "PENDING": "Offen",
+        "APPROVED": "Übernommen",
+        "REJECTED": "Abgelehnt"
+      },
+      "blocked": {
+        "time": "Uhrzeit fehlt",
+        "endTime": "Ende fehlt",
+        "endOrder": "Ende muss nach dem Beginn liegen",
+        "future": "Uhrzeit liegt in der Zukunft",
+        "reason": "Grund fehlt"
+      },
+      "reviewTitle": "Korrekturanträge ({{count}})",
+      "approve": "Übernehmen",
+      "reject": "Ablehnen",
+      "rejectTitle": "Antrag ablehnen?",
+      "rejectReason": "Grund",
+      "approved": "Korrektur übernommen",
+      "rejected": "Antrag abgelehnt",
+      "decideFailed": "Entscheidung nicht gespeichert"
+    },
     "change": {
       "ownTitle": "Geänderte Zeiten",
       "previous": "vorher {{value}}",

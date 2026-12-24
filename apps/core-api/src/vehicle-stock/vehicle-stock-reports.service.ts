@@ -6,6 +6,7 @@ import {
 import {
   CreditNoteStatus,
   InvoiceStatus,
+  InvoiceTaxMode,
   Prisma,
   VehicleInventoryRole,
   VehicleListingVatDisplay,
@@ -13,6 +14,7 @@ import {
   VehicleSaleStatus,
   VehicleStockStatus,
   VehicleTaxScheme,
+  type VehiclePurchaseTaxBasis,
 } from '@prisma/client';
 import { loadSiteVatRates } from './vehicle-sale-vat.js';
 import { taxPurchasePrice } from './vehicle-cost.js';
@@ -33,6 +35,7 @@ import {
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import { deductibleInputVat, isNewOrDemo } from './vehicle-tax.js';
 import { summarizeBySeller } from './vehicle-stock-reports.sellers.js';
 import {
   AGE_REPORT_SORT_FIELDS,
@@ -294,12 +297,14 @@ function averagePercent(
 }
 
 type AskingFiguresVehicle = {
+  inventory_role: VehicleInventoryRole | null;
   tax_scheme: VehicleTaxScheme | null;
   stock_cost_basis: Prisma.Decimal | null;
   stock_received_at: Date | null;
   ledger_entries: Parameters<typeof taxPurchasePrice>[0];
   sales: { sale_price: Prisma.Decimal }[];
   purchases: {
+    tax_basis: VehiclePurchaseTaxBasis | null;
     listings: {
       price_gross_eur: Prisma.Decimal | null;
       vat_display: VehicleListingVatDisplay | null;
@@ -318,7 +323,8 @@ function askingFigures(
     vehicle.sales[0]?.sale_price,
   );
   const marginTaxed =
-    vehicle.tax_scheme === VehicleTaxScheme.MARGIN ||
+    (!isNewOrDemo(vehicle.inventory_role) &&
+      vehicle.tax_scheme === VehicleTaxScheme.MARGIN) ||
     (vehicle.tax_scheme === null &&
       asking?.source === 'LISTING' &&
       listing?.vat_display === VehicleListingVatDisplay.MARGIN);
@@ -326,7 +332,14 @@ function askingFigures(
     asking && vehicle.stock_cost_basis && vatRate
       ? calculateAskingProfit(
           asking.price,
-          vehicle.stock_cost_basis,
+          // Net against net: shown input VAT is no cost (AUT-3579).
+          vehicle.stock_cost_basis.sub(
+            deductibleInputVat(
+              taxPurchasePrice(vehicle.ledger_entries),
+              vehicle.purchases[0]?.tax_basis,
+              vatRate,
+            ),
+          ),
           taxPurchasePrice(vehicle.ledger_entries),
           marginTaxed,
           vatRate,
@@ -342,6 +355,7 @@ function currentListingSelect(tenantId: string, siteId: SiteFilter) {
     orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],
     take: 1,
     select: {
+      tax_basis: true,
       listings: {
         where: {
           tenant_id: tenantId,
@@ -709,6 +723,26 @@ export class VehicleStockReportsService {
             limit,
           )
         : undefined;
+    // AUT-3579: margin-scheme and standard-VAT sales are totalled apart.
+    const byTaxScheme = Object.fromEntries(
+      await Promise.all(
+        [InvoiceTaxMode.MARGIN_SCHEME, InvoiceTaxMode.STANDARD].map(
+          async (mode) => [
+            mode === InvoiceTaxMode.STANDARD ? 'STANDARD' : 'MARGIN',
+            await this.marginSummary(
+              tenantId,
+              siteId,
+              { ...periodInvoiceWhere, tax_mode: mode },
+              undefined,
+              credits.filter(
+                (entry) => entry.note.original_invoice.tax_mode === mode,
+              ),
+              sellerWhere,
+            ),
+          ],
+        ),
+      ),
+    ) as Record<'MARGIN' | 'STANDARD', MarginSummary>;
     const [foundSales, summary, bySeller, ...roleSummaries] = await Promise.all(
       [
         this.prisma.vehicleSale.findMany({
@@ -783,6 +817,7 @@ export class VehicleStockReportsService {
         ...summary,
         by_inventory_role: byInventoryRole,
         by_seller: bySeller,
+        by_tax_scheme: byTaxScheme,
       },
     };
   }
@@ -818,7 +853,7 @@ export class VehicleStockReportsService {
   }
 
   /** Margin figures of the invoiced sales in scope; `role` narrows to one role snapshot (null = unknown). */
-  private async marginSummary(
+  async marginSummary(
     tenantId: string,
     siteId: SiteFilter,
     invoiceWhere: Prisma.InvoiceWhereInput,
@@ -918,6 +953,10 @@ export class VehicleStockReportsService {
     };
   }
 }
+
+type MarginSummary = Awaited<
+  ReturnType<VehicleStockReportsService['marginSummary']>
+>;
 
 type SaleRowSource = Prisma.VehicleSaleGetPayload<{
   include: {

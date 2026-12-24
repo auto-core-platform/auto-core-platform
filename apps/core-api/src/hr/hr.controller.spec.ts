@@ -9,6 +9,7 @@ import {
 import { HrController } from './hr.controller.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
+import { HrAttendanceRequestService } from './hr-attendance-request.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
@@ -72,6 +73,7 @@ describe('HrController', () => {
       providers: [
         { provide: HrAttendanceService, useValue: attendanceService },
         { provide: HrAttendanceCorrectionService, useValue: correctionService },
+        { provide: HrAttendanceRequestService, useValue: {} },
         {
           provide: HrAttendanceShiftService,
           useValue: { createShift: jest.fn() },

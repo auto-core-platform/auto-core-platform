@@ -420,6 +420,38 @@
       }
     },
     "addShift": "Add shift",
+    "request": {
+      "open": "Request correction",
+      "entry": "Entry",
+      "missing": "Missing (not punched)",
+      "time": "Correct time",
+      "from": "From",
+      "until": "Until",
+      "submit": "Send request",
+      "sent": "Request sent",
+      "failed": "Request not sent",
+      "mine": "My requests",
+      "status": {
+        "PENDING": "Open",
+        "APPROVED": "Applied",
+        "REJECTED": "Rejected"
+      },
+      "blocked": {
+        "time": "Enter a time",
+        "endTime": "Enter the end time",
+        "endOrder": "End must be after start",
+        "future": "Time is in the future",
+        "reason": "Enter a reason"
+      },
+      "reviewTitle": "Correction requests ({{count}})",
+      "approve": "Apply",
+      "reject": "Reject",
+      "rejectTitle": "Reject request?",
+      "rejectReason": "Reason",
+      "approved": "Correction applied",
+      "rejected": "Request rejected",
+      "decideFailed": "Decision not saved"
+    },
     "change": {
       "ownTitle": "Changed times",
       "previous": "before {{value}}",

@@ -134,6 +134,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: knownVin,
         make: 'Volkswagen',
         model: 'Golf',
@@ -271,6 +272,7 @@ describe('Vehicle stock trading (e2e)', () => {
         .send({
           seller_type: 'VENDOR',
           vendor_id: vendorId,
+          tax_basis: 'DEALER_MARGIN',
           vin: knownVin,
           make: 'Volkswagen',
           model: 'Golf',
@@ -337,6 +339,7 @@ describe('Vehicle stock trading (e2e)', () => {
         .send({
           seller_type: 'VENDOR',
           vendor_id: vendorId,
+          tax_basis: 'DEALER_MARGIN',
           vin: sentVin,
           make: 'Volkswagen',
           model: 'Golf',
@@ -366,6 +369,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: stockVin,
         make: 'Volkswagen',
         model: 'Golf',
@@ -495,6 +499,7 @@ describe('Vehicle stock trading (e2e)', () => {
         .send({
           seller_type: 'VENDOR',
           vendor_id: vendorId,
+          tax_basis: 'DEALER_MARGIN',
           vin: vin('LOCK01'),
           make: 'Volkswagen',
           model: 'Golf',
@@ -531,6 +536,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: foreignVendor.id,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('XTV01'),
         make: 'Volkswagen',
         model: 'Golf',
