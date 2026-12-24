@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { VendorCreditNotesCard } from '@/features/vendor-credit-notes/VendorCreditNotesCard'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
@@ -112,6 +113,7 @@ export default function VendorDetail() {
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         <div className='min-w-0 space-y-6 lg:col-span-1'>
           <VendorPayablesSummary vendorId={vendor.id} />
+          <VendorCreditNotesCard vendorId={vendor.id} vendorName={vendor.name} />
           <VendorContactCard
             vendor={vendor}
             canEdit={canEdit}

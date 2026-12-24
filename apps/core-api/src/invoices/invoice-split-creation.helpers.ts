@@ -270,7 +270,7 @@ export async function createSplitDraftInvoices(
 }
 
 export async function isSplitInvoicingEnabled(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, 'financeSettings'>,
   tenantId: string,
 ): Promise<boolean> {
   const settings = await tx.financeSettings.findFirst({

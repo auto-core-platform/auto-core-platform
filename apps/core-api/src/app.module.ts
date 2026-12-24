@@ -76,6 +76,7 @@ import { StockTransferModule } from './stock-transfer/stock-transfer.module.js';
 import { InventoryCountModule } from './inventory-count/inventory-count.module.js';
 import { DocumentBrandingModule } from './document-branding/document-branding.module.js';
 import { AppObservabilityModule } from './common/observability/observability.module.js';
+import { LoanerFeesModule } from './loaner-vehicles/loaner-fees.module.js';
 import { LoanerVehiclesModule } from './loaner-vehicles/loaner-vehicles.module.js';
 import { WarrantyClaimModule } from './warranty-claim/warranty-claim.module.js';
 import { ImportModule } from './import/import.module.js';
@@ -135,6 +136,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SalesOrderModule,
     WorkshopModule,
     LoanerVehiclesModule,
+    LoanerFeesModule,
     WarrantyClaimModule,
     MechanicModule,
     NotificationSenderModule,

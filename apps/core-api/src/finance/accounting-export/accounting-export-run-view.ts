@@ -69,8 +69,8 @@ async function loadGrossByDocumentId(
   const reversedIds = idsOf('CREDIT_NOTE_REVERSAL').map((id) =>
     id.replace(REVERSAL_SUFFIX, ''),
   );
-  const [invoices, creditNotes, reversed, bills, writeOffs] = await Promise.all(
-    [
+  const [invoices, creditNotes, reversed, bills, vendorCredits, writeOffs] =
+    await Promise.all([
       prisma.invoice.findMany({
         where: where(idsOf('INVOICE')),
         select: { id: true, snapshot: true },
@@ -87,9 +87,12 @@ async function loadGrossByDocumentId(
         where: where(idsOf('PURCHASE_INVOICE')),
         select: { id: true, total_amount: true },
       }),
+      prisma.vendorCreditNote.findMany({
+        where: where(idsOf('VENDOR_CREDIT_NOTE')),
+        select: { id: true, total_amount: true },
+      }),
       loadWriteOffAmounts(prisma, tenantId, idsOf('WRITE_OFF')),
-    ],
-  );
+    ]);
   return new Map([
     ...writeOffs,
     ...invoices.map(
@@ -116,6 +119,10 @@ async function loadGrossByDocumentId(
     ),
     // Incoming bills count negative, as in the readiness list.
     ...bills.map((row) => [row.id, row.total_amount.neg().toFixed(2)] as const),
+    // Money back from the supplier: the opposite sign of a bill.
+    ...vendorCredits.map(
+      (row) => [row.id, row.total_amount.toFixed(2)] as const,
+    ),
   ]);
 }
 

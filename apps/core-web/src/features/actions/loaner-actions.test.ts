@@ -79,7 +79,15 @@ describe('loaner registry actions', () => {
         ENTITY_ACTION_IDS.loanerBookingCancel,
       ],
     ],
-    ['HANDED_OVER', [ENTITY_ACTION_IDS.loanerBookingReturn, ENTITY_ACTION_IDS.loanerBookingExtend, ENTITY_ACTION_IDS.loanerBookingProtocol]],
+    [
+      'HANDED_OVER',
+      [
+        ENTITY_ACTION_IDS.loanerBookingReturn,
+        ENTITY_ACTION_IDS.loanerBookingExtend,
+        ENTITY_ACTION_IDS.loanerBookingLinkOrder,
+        ENTITY_ACTION_IDS.loanerBookingProtocol,
+      ],
+    ],
     ['RETURNED', [ENTITY_ACTION_IDS.loanerBookingProtocol]],
     ['CANCELLED', []],
   ] as const)('offers the page buttons of a %s booking', (status, offered) => {

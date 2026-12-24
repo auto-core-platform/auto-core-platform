@@ -9,8 +9,10 @@ import type { LoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
 import { parseLoanerKm } from './loaner-km'
 import { loanerLimitIssues } from './loaner-limit-issues'
+import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
+import { useCreateLoanerFeeInvoiceDraft } from './use-create-loaner-fee-invoice'
 import { buildReturnNotice } from './loaner-return-notice'
-import { buildReturnCostPayload, type LoanerReturnCostForm } from './loaner-return-cost'
+import { buildReturnCostPayload, type LoanerReturnCostForm, canInvoiceSeparately } from './loaner-return-cost'
 
 type Input = {
   booking: LoanerReturnTarget | null
@@ -20,6 +22,7 @@ type Input = {
     odometer: string
     fuel: string
     damageNotes: string
+    billing: LoanerReturnBilling
     jump: { confirmed: boolean; reject: (message: string) => void }
   }
   /** The damages to save, or null when the form is not complete. */
@@ -46,6 +49,7 @@ function buildReturnPayload(
     fuelIn: Number(values.fuel),
     damageNotesIn: values.damageNotes.trim() || undefined,
     newDamages: toDamagePayload(drafts),
+    workshopOrderId: values.billing.orderId || undefined,
     ...cost,
   }
 }
@@ -81,10 +85,22 @@ function showReturnSavedToast(
   }
 }
 
+/** Creates the own invoice when it was asked for and the cost reached no order. */
+async function invoiceIfAsked(
+  billing: LoanerReturnBilling,
+  costForm: LoanerReturnCostForm | null,
+  result: { id: string; feeOutcome?: string } | undefined,
+  createDraft: (bookingId: string) => Promise<void>,
+) {
+  if (!billing.ownInvoice || !canInvoiceSeparately(costForm, billing.orderId) || !result) return
+  if (result.feeOutcome === 'NO_ORDER' || result.feeOutcome === 'ORDER_INVOICED') await createDraft(result.id)
+}
+
 /** Submit handler of the return dialog: validates, saves and reports the outcome. */
 export function useLoanerReturnSubmit({ booking, preview, costForm, values, validate, onOdometerRejected, onAmountRejected, onClose, onDamageRecorded }: Input) {
   const { t } = useTranslation('workshop')
   const returnLoaner = useReturnLoanerBooking()
+  const { createDraft } = useCreateLoanerFeeInvoiceDraft()
   const { data: bookingsData } = useLoanerBookings(undefined, { enabled: booking !== null })
 
   async function handleSubmit(event: FormEvent) {
@@ -97,6 +113,7 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
         data: buildReturnPayload(values, drafts, preview, costForm),
       })
       showReturnSavedToast(result, bookingsData?.data ?? [], t)
+      await invoiceIfAsked(values.billing, costForm, result, createDraft)
       if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, drafts, (zone) => t(`loaner.damage.zone.${zone}`)))
       else onClose()
     } catch (error) {

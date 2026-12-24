@@ -3,7 +3,12 @@ import {
   CustomFieldEntity,
   CustomFieldType,
 } from '@prisma/client';
-import { CustomFieldsGdprService } from './custom-fields-gdpr.service.js';
+import {
+  addOneCalendarMonth,
+  CustomFieldsGdprService,
+} from './custom-fields-gdpr.service.js';
+import { canContact } from '../customer-consent/customer-consent.permissions.js';
+import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
 
 describe('CustomFieldsGdprService', () => {
   const signatureRequests = {
@@ -301,9 +306,18 @@ describe('CustomFieldsGdprService', () => {
       customerContactPoint: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      vehicle: {
+      customerCommunicationState: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      vehicle: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
@@ -318,6 +332,7 @@ describe('CustomFieldsGdprService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       loanerBooking: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -451,7 +466,17 @@ describe('CustomFieldsGdprService', () => {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      vehicle: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       workshopBookingRequest: {
@@ -462,6 +487,7 @@ describe('CustomFieldsGdprService', () => {
       importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { updateMany: jest.fn() },
+      customerCommunicationState: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: {
         findFirst: jest
@@ -469,6 +495,7 @@ describe('CustomFieldsGdprService', () => {
           .mockResolvedValueOnce(null)
           .mockResolvedValueOnce({ id: 'erasure-1' }),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = { recordTenantMutation: jest.fn() };
@@ -523,5 +550,410 @@ describe('CustomFieldsGdprService', () => {
     await expect(service.eraseCustomerPersonalData(customerId)).rejects.toThrow(
       `Customer with ID ${customerId} not found`,
     );
+  });
+
+  it('refuses erasure with CUSTOMER_ERASURE_BLOCKED, list, count, and sum when open invoices or orders exist (AUT-2819)', async () => {
+    const prisma = {
+      customer: {
+        findFirst: jest.fn().mockResolvedValue({ id: customerId, email: null }),
+        updateMany: jest.fn(),
+      },
+      auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      invoice: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'inv-1',
+            invoice_number: 'RE-2026-0001',
+            draft_number: null,
+            currency: 'EUR',
+            total_gross: '15759.36',
+            credit_notes: [],
+            payments: [],
+          },
+        ]),
+      },
+      legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'wo-1', order_number: 'WO-2026-0062' }]),
+      },
+      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn(),
+    };
+    const service = new CustomFieldsGdprService(
+      prisma as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
+      } as never,
+      { recordTenantMutation: jest.fn() } as never,
+      signatureRequests as never,
+    );
+
+    await expect(
+      service.eraseCustomerPersonalData(customerId),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'CUSTOMER_ERASURE_BLOCKED',
+        count: 2,
+        totalAmount: '15759.36',
+        currency: 'EUR',
+        blockers: expect.arrayContaining([
+          expect.objectContaining({
+            category: 'OPEN_INVOICE',
+            reference: 'RE-2026-0001',
+            amount: '15759.36',
+          }),
+          expect.objectContaining({
+            category: 'OPEN_WORKSHOP_ORDER',
+            reference: 'WO-2026-0062',
+          }),
+        ]),
+      },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('requestCustomerErasure saves request date, locks marketing immediately, and creates 1-month reply task (AUT-2819)', async () => {
+    let savedRequestedAt: Date | null = null;
+    let savedDueAt: Date | null = null;
+    const prisma = {
+      customer: {
+        findFirst: jest.fn().mockImplementation(async () => ({
+          id: customerId,
+          address_country: 'AT',
+          custom_fields: {},
+          erasure_requested_at: savedRequestedAt,
+          erasure_response_due_at: savedDueAt,
+          erasure_requested_by_user_id: null,
+          erasure_response_completed_at: null,
+        })),
+        updateMany: jest.fn().mockImplementation(async ({ data }) => {
+          savedRequestedAt = data.erasure_requested_at;
+          savedDueAt = data.erasure_response_due_at;
+          return { count: 1 };
+        }),
+      },
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u1' }) },
+      customerCommunicationState: { upsert: jest.fn() },
+      auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legacyDocument: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'leg-1',
+            doc_no: 'ALT-1',
+            remaining_amount: '475.00',
+            currency: 'EUR',
+          },
+        ]),
+      },
+      vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
+    };
+    const auditService = { recordTenantMutation: jest.fn() };
+    const service = new CustomFieldsGdprService(
+      prisma as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
+      } as never,
+      auditService as never,
+      signatureRequests as never,
+    );
+
+    const status = await service.requestCustomerErasure(customerId);
+
+    expect(status.state).toBe('PENDING_BLOCKED');
+    expect(status.erasureRequestedAt).not.toBeNull();
+    expect(status.erasureResponseDueAt).not.toBeNull();
+    expect(status.tasks).toEqual([
+      {
+        kind: 'REPLY_TO_CUSTOMER',
+        dueAt: status.erasureResponseDueAt,
+        completedAt: null,
+      },
+    ]);
+    // The processing status stays ACTIVE: any other value would also stop order e-mails.
+    expect(prisma.customerCommunicationState.upsert).not.toHaveBeenCalled();
+    expect(prisma.customer.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          // Shown as set by this person on the advertising block card, not as an import (AUT-4333).
+          custom_fields: expect.objectContaining({
+            privacy_objection: true,
+            privacy_objection_origin: 'PERSON',
+            privacy_objection_by: 'db-u1',
+            mail_stop: true,
+            mail_stop_origin: 'PERSON',
+          }),
+        }),
+      }),
+    );
+    const flags = readMarketingContactFlags(
+      prisma.customer.updateMany.mock.calls[0]![0].data.custom_fields,
+    );
+    const contact = (purpose: 'ORDER_COMMUNICATION' | 'NEWSLETTER') =>
+      canContact({
+        purpose,
+        channel: 'EMAIL',
+        events: [],
+        processingRestricted: false,
+        ...flags,
+        transactionalProjection: { orderEmailConfirmed: true },
+      });
+    expect(contact('ORDER_COMMUNICATION').allowed).toBe(true);
+    expect(contact('NEWSLETTER')).toEqual({
+      allowed: false,
+      reason: 'PROCESSING_RESTRICTED',
+    });
+  });
+
+  it('reports READY_FOR_ERASURE when last blocker disappears without auto-erasing, and completes reply task (AUT-2819)', async () => {
+    const requestedAt = new Date('2026-12-01T10:00:00.000Z');
+    const dueAt = new Date('2027-01-01T10:00:00.000Z');
+    let completedAt: Date | null = null;
+    const prisma = {
+      customer: {
+        findFirst: jest.fn().mockImplementation(async () => ({
+          id: customerId,
+          erasure_requested_at: requestedAt,
+          erasure_response_due_at: dueAt,
+          erasure_response_completed_at: completedAt,
+        })),
+        updateMany: jest.fn().mockImplementation(async ({ data }) => {
+          completedAt = data.erasure_response_completed_at;
+          return { count: 1 };
+        }),
+      },
+      auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
+    };
+    const service = new CustomFieldsGdprService(
+      prisma as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
+      } as never,
+      { recordTenantMutation: jest.fn() } as never,
+      signatureRequests as never,
+    );
+
+    const statusBefore = await service.getCustomerErasureStatus(customerId);
+    // Nothing blocks, but the erasure waits for the reply.
+    expect(statusBefore.state).toBe('PENDING_REPLY');
+    expect(statusBefore.erased).toBe(false);
+    expect(statusBefore.tasks.map((t) => t.kind)).toEqual([
+      'REPLY_TO_CUSTOMER',
+    ]);
+
+    const statusAfter = await service.completeErasureResponseTask(customerId);
+    expect(statusAfter.state).toBe('READY_FOR_ERASURE');
+    expect(statusAfter.erasureResponseCompletedAt).not.toBeNull();
+    expect(statusAfter.tasks.map((t) => t.kind)).toEqual([
+      'ERASURE_READY_FOR_CONFIRMATION',
+    ]);
+  });
+
+  function createRacePrisma(overrides: Record<string, unknown> = {}) {
+    const empty = () => ({ findMany: jest.fn().mockResolvedValue([]) });
+    const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u1' }) },
+      customer: {
+        findFirst: jest.fn().mockResolvedValue({ id: customerId, email: null }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      vehicle: { ...empty(), updateMany: jest.fn() },
+      invoice: empty(),
+      legacyDocument: empty(),
+      workshopOrder: empty(),
+      salesOrder: empty(),
+      vehicleSale: empty(),
+      warrantyClaim: empty(),
+      tyreSet: empty(),
+      loanerBooking: empty(),
+      customerContactPoint: { updateMany: jest.fn() },
+      auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $transaction: jest.fn(),
+      ...overrides,
+    };
+    prisma.$transaction.mockImplementation(
+      async (fn: (tx: typeof prisma) => unknown) => fn(prisma),
+    );
+    return prisma;
+  }
+
+  function createRaceService(prisma: unknown, auditService: unknown) {
+    return new CustomFieldsGdprService(
+      prisma as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
+      } as never,
+      auditService as never,
+      signatureRequests as never,
+    );
+  }
+
+  it('refuses erasure when an order appears after the first check, under the customer row lock (AUT-2819)', async () => {
+    const prisma = createRacePrisma({
+      workshopOrder: {
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValue([{ id: 'wo-9', order_number: 'WO-2026-0099' }]),
+      },
+    });
+    const auditService = { recordTenantMutation: jest.fn() };
+
+    await expect(
+      createRaceService(prisma, auditService).eraseCustomerPersonalData(
+        customerId,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_ERASURE_BLOCKED', count: 1 },
+    });
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(prisma.customerContactPoint.updateMany).not.toHaveBeenCalled();
+    expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing for an erasure request that lost against an erase (AUT-2819)', async () => {
+    const prisma = createRacePrisma({
+      auditLog: { findFirst: jest.fn().mockResolvedValue({ id: 'erasure-1' }) },
+    });
+    const auditService = { recordTenantMutation: jest.fn() };
+
+    const status = await createRaceService(
+      prisma,
+      auditService,
+    ).requestCustomerErasure(customerId);
+
+    expect(status.state).toBe('ERASED');
+    expect(prisma.customer.updateMany).not.toHaveBeenCalled();
+    expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it('writes no second audit row when the reply task is already completed (AUT-2819)', async () => {
+    const prisma = createRacePrisma();
+    const auditService = { recordTenantMutation: jest.fn() };
+
+    await createRaceService(prisma, auditService).completeErasureResponseTask(
+      customerId,
+    );
+
+    expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['2026-01-31T10:00:00.000Z', '2026-02-28T12:00:00.000Z'],
+    // 00:30 on 1 February in Vienna is still 31 January in UTC.
+    ['2026-01-31T23:30:00.000Z', '2026-03-01T12:00:00.000Z'],
+    ['2026-12-15T10:00:00.000Z', '2027-01-15T12:00:00.000Z'],
+  ])('sets the reply deadline one Vienna month after %s', (from, due) => {
+    expect(addOneCalendarMonth(new Date(from)).toISOString()).toBe(due);
+  });
+
+  it.each([
+    ['refuses erasure while the reply to a recorded request is open', null],
+    ['erases once the reply is done', new Date('2026-12-02T12:00:00.000Z')],
+  ])('%s (AUT-2819)', async (_name, completedAt) => {
+    const prisma = createRacePrisma({
+      customer: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: customerId,
+          email: null,
+          erasure_requested_at: new Date('2026-12-01T12:00:00.000Z'),
+          erasure_response_completed_at: completedAt,
+        }),
+        updateMany: jest.fn(),
+      },
+      auditLog: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValue({ id: 'erasure-1' }),
+      },
+    });
+    const erase = createRaceService(prisma, {}).eraseCustomerPersonalData(
+      customerId,
+    );
+
+    if (completedAt) {
+      await expect(erase).resolves.toMatchObject({ erased: true });
+      expect(prisma.$transaction).toHaveBeenCalled();
+    } else {
+      await expect(erase).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_ERASURE_REPLY_PENDING' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('counts the reply deadline from the day of receipt and rejects a future day (AUT-2819)', async () => {
+    const prisma = createRacePrisma({
+      customer: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: customerId,
+          custom_fields: {},
+          erasure_requested_at: null,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    });
+    const service = createRaceService(prisma, {
+      recordTenantMutation: jest.fn(),
+    });
+
+    await service.requestCustomerErasure(customerId, '2026-01-15');
+
+    expect(prisma.customer.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          erasure_requested_at: new Date('2026-01-15T12:00:00.000Z'),
+          erasure_response_due_at: new Date('2026-02-15T12:00:00.000Z'),
+        }),
+      }),
+    );
+    await expect(
+      service.requestCustomerErasure(customerId, '2999-01-01'),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_ERASURE_RECEIVED_IN_FUTURE' },
+    });
+    await expect(
+      service.requestCustomerErasure(customerId, '2000-01-01'),
+    ).rejects.toMatchObject({ response: { code: 'DATE_INVALID' } });
   });
 });

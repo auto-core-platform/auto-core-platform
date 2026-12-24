@@ -75,6 +75,7 @@ async function setup(page: Page, bookings: unknown[], listStatus = 200) {
   await json(page, '/api/workshop/loaner-vehicles', { data: [vehicle] })
   await json(page, '/api/workshop/loaner-bookings/overdue', { data: [] })
   await json(page, '/api/workshop/loaner-bookings/not-picked-up', { data: [] })
+  await json(page, '/api/workshop/loaner-fees', { data: [] })
   await json(page, '/api/workshop/loaner-bookings/booking-late', lateBooking)
   await json(page, '/api/workshop/loaner-bookings', { data: bookings }, listStatus)
 }

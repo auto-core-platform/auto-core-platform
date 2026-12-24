@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+import { mockErasureStatus } from './utils/mock-erasure-status'
 import { collectFlowErrors } from './helpers/flow-errors'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 
@@ -30,6 +31,7 @@ async function openConsent(page: Page, viewport: (typeof VIEWPORTS)[number], ema
   // matching generic resource-load console lines are dropped, every other console or API error counts.
   const errors = { get current() { return all.filter((e) => !UNRELATED_ERROR.test(e)) } }
   await mockNoLegacyDocuments(page)
+  await mockErasureStatus(page, CUSTOMER_ID)
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
   await page.setViewportSize(viewport)
   const detail = { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Maria', last_name: 'Huber', email }), phone: null, communication_controller_legal_entity_ids: [LE_ID] }

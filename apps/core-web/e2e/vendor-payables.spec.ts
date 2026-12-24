@@ -4,6 +4,7 @@ import { createMockVendor } from './utils/mock-factories'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { pageOverflow } from './utils/phone-layout'
+import { NO_VENDOR_CREDITS } from './utils/vendor-credit-mock'
 
 /** AUT-1841: open and overdue payables per supplier, bill history with due date, open amount, filter and paging. */
 const VENDOR_ID = 'vendor-payables-1841'
@@ -33,6 +34,7 @@ async function mockVendor(page: Page, opts: { empty?: boolean; failInvoices?: bo
   const invoiceUrls: string[] = []
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Volkswagen Parts Direct' })
   await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json(NO_VENDOR_CREDITS)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))

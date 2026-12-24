@@ -9,8 +9,11 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
 import { useLoanerPageActions } from './use-loaner-page-actions'
+import { useLoanerOutDialogs } from './use-loaner-out-dialogs'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { LoanerLinkOrderDialog } from './LoanerLinkOrderDialog'
+import { LoanerOpenFeesCard } from './components/LoanerOpenFeesCard'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerBookingFormDialog'
@@ -54,7 +57,7 @@ export default function LoanerVehiclesPage() {
   const [bookingTarget, setBookingTarget] = useState<LoanerBookingFormTarget | null>(null)
   const [handOverBooking, setHandOverBooking] = useState<LoanerBooking | null>(null)
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
-  const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
+  const outDialogs = useLoanerOutDialogs()
 
   const { selectedVehicleId, selectVehicle, bookingsCardRef } = useLoanerSelectedVehicle()
   const cancelBooking = useCancelLoanerBooking()
@@ -166,7 +169,8 @@ export default function LoanerVehiclesPage() {
     openEdit: (booking) => setBookingTarget({ kind: 'edit', booking }),
     openHandOver: openHandOverDialog,
     openReturn: openReturnDialog,
-    openExtend: setExtendBooking,
+    openExtend: outDialogs.openExtend,
+    openLinkOrder: outDialogs.openLinkOrder,
   })
 
   const tableColumns = withPeriodColumn(columns, { t, kinds: finder.kinds, buttonProps: fleetButtonProps, onBook: bookVehicle })
@@ -267,6 +271,8 @@ export default function LoanerVehiclesPage() {
 
       <LoanerOverdueCard data={overdueData} buttonProps={bookingButtonProps} />
 
+      <LoanerOpenFeesCard />
+
       <LoanerAddVehicleDialog open={addVehicleOpen} onOpenChange={setAddVehicleOpen} />
 
       <LoanerBookingFormDialog target={bookingTarget} fleet={fleetData?.data} onClose={() => setBookingTarget(null)} />
@@ -280,7 +286,9 @@ export default function LoanerVehiclesPage() {
         onClose={fleetManagement.closeDialog}
       />
 
-      <LoanerExtendDialog booking={extendBooking} onClose={() => setExtendBooking(null)} />
+      <LoanerExtendDialog booking={outDialogs.extendBooking} onClose={outDialogs.close} />
+
+      <LoanerLinkOrderDialog booking={outDialogs.linkOrderBooking} onClose={outDialogs.close} />
 
       <LoanerReturnDialog booking={returnBooking} onClose={() => setReturnBooking(null)} />
     </div>

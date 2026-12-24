@@ -88,3 +88,19 @@ describe('useInvoiceEditor restoreItem', () => {
     expect(hook.result.current.items).toHaveLength(1)
   })
 })
+
+describe('useInvoiceEditor price agreed incl. VAT (AUT-3985)', () => {
+    const line = { tempId: 'l1', description: 'Leihwagen', quantity: 7, unit_price: 29.17, gross_unit_price: 35, tax_rate: 20 }
+
+    it.each([
+        ['as stored', {}, 245],
+        ['with another net price', { unit_price: 30 }, 252],
+        ['renamed', { description: 'Leihwagen neu' }, 245.03],
+    ])('totals the line %s like the server', (_case, updates, total) => {
+        const { result } = renderHook(() => useInvoiceEditor())
+        act(() => result.current.hydrateFromSnapshot({ customer: null, dueDate: null, supplyDate: null, supplyDateTo: null, items: [line] }))
+        act(() => result.current.updateItem(0, updates))
+
+        expect(result.current.totals.total).toBeCloseTo(total, 2)
+    })
+})

@@ -7,6 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import { WHO_HAD_ANSWER_ATTRIBUTE } from '@/features/actions/loaner-history-actions'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import type { CustomerErasureStatus } from '@/api/customer-gdpr'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { Invoice, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
@@ -1404,11 +1405,11 @@ describe('vehicle palette context: VIN copy (AUT-1761)', () => {
 })
 
 describe('customer privacy palette entry (AUT-2736)', () => {
-  function customerSection(role: TestRole, query = '') {
+  function customerSection(role: TestRole, query = '', customerErasure?: CustomerErasureStatus) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'customer', id: 'customer-1' }, accessForRole(role), query,
-      { customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example', vehicles: [] } as never },
+      { customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example', vehicles: [] } as never, customerErasure },
       translations,
       {
         workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
@@ -1435,13 +1436,28 @@ describe('customer privacy palette entry (AUT-2736)', () => {
     expect(customerSection('TECH').section?.items.some((item) => item.id === 'customer.privacy.open')).toBe(false)
   })
 
-  it('offers the three GDPR actions to administrators, found by "DSGVO" and "Auskunft" (AUT-2820)', () => {
+  it('offers the GDPR actions to administrators, found by "DSGVO" and "Auskunft" (AUT-2820)', () => {
     expect(customerSection('OWNER', 'Auskunft').section?.items.map((item) => item.id)).toContain('customer.gdprAccess')
     const { section, navigate } = customerSection('OWNER', 'DSGVO')
     const items = section?.items.filter((item) => item.id.startsWith('customer.gdpr')) ?? []
-    expect(items.map((item) => item.id)).toEqual(['customer.gdprAccess', 'customer.gdprExport', 'customer.gdprErase'])
+    expect(items.map((item) => item.id)).toEqual([
+      'customer.gdprAccess',
+      'customer.gdprExport',
+      'customer.gdprErase',
+      'customer.gdprRequestErasure',
+    ])
     items[2]!.onSelect()
     expect(navigate).toHaveBeenCalledWith('/customers/customer-1?action=customer.gdprErase')
+  })
+
+  it.each([
+    ['no request', null, null, ['customer.gdprRequestErasure']],
+    ['an unanswered request', '2026-12-01T12:00:00.000Z', null, ['customer.gdprCompleteResponse']],
+    ['an answered request', '2026-12-01T12:00:00.000Z', '2026-12-02T12:00:00.000Z', []],
+  ])('offers only the open erasure step with %s (AUT-2819)', (_name, erasureRequestedAt, erasureResponseCompletedAt, expected) => {
+    const { section } = customerSection('OWNER', 'DSGVO', { erasureRequestedAt, erasureResponseCompletedAt } as CustomerErasureStatus)
+    const steps = ['customer.gdprRequestErasure', 'customer.gdprCompleteResponse']
+    expect(section?.items.map((item) => item.id).filter((id) => steps.includes(id))).toEqual(expected)
   })
 
   it.each(['SALES', 'ACCOUNTING', 'TECH'] as const)('offers no GDPR action to %s', (role) => {

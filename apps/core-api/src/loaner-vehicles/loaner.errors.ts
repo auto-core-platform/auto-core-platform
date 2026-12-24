@@ -6,6 +6,8 @@ import {
 import {
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
+  LOANER_FEE_NOT_CUSTOMER_BORNE,
+  LOANER_FEE_NOT_OPEN,
   LOANER_FEE_REASON_REQUIRED,
   LOANER_FLEET_DELETE_BLOCKED,
   LOANER_FLEET_NOT_BOOKABLE,
@@ -258,6 +260,22 @@ export function loanerPeriodEndInPastException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_PERIOD_END_IN_PAST,
     message: 'The planned end of a new loaner booking must not be in the past.',
+  });
+}
+
+/** The cost is already billed, on a workshop order, waived or unknown. */
+export function loanerFeeNotOpenException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_FEE_NOT_OPEN,
+    message: 'This loaner cost is no longer open.',
+  });
+}
+
+export function loanerFeeNotCustomerBorneException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_FEE_NOT_CUSTOMER_BORNE,
+    message:
+      'Goodwill and warranty loaner cost cannot be invoiced to the customer.',
   });
 }
 

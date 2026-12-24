@@ -188,6 +188,8 @@ import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions }
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
 import { createFinancePeriodUnlockAction } from './finance-period-unlock-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
+import { createVendorCreditNoteActions } from './vendor-credit-note-actions'
+import { createLoanerFeeActions } from './loaner-fee-actions'
 
 type RecordItem = { id: string; status: string }
 type Context = { navigate: (path: string) => void }
@@ -256,6 +258,7 @@ describe('entity action registry helpers', () => {
         createElement(QueryClientProvider, { client: queryClient }, children),
     })
     const allRegistered = [
+      ...Object.values(createVendorCreditNoteActions(passthroughT as TFunction<'finance'>)),
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
       liftRestriction.current,
       createCustomerBillToAction(passthroughT as TFunction<'customers'>),
@@ -448,6 +451,7 @@ describe('entity action registry helpers', () => {
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
       createCreditNoteReverseAction(passthroughT as TFunction<'finance'>, { eligible: true, warnings: [] }),
       createCreditNoteReversalPdfAction(passthroughT as TFunction<'finance'>, true),
+      ...createLoanerFeeActions(passthroughT as TFunction<'workshop'>),
       createPrintCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createEmailCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),

@@ -2344,7 +2344,7 @@
         "amountInvalid": "Invalid cost amount",
         "reasonRequired": "Reason needed for changed cost"
       },
-      "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
+      "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\"."
     },
     "availability": {
       "free": "Free",
@@ -2396,14 +2396,15 @@
       "bearer": "Cost bearer",
       "amount": "Amount (€) incl. VAT",
       "reason": "Reason",
-      "noOrder": "No order linked: cost is not booked.",
-      "orderInvoiced": "Order already invoiced: cost is not booked.",
+      "noOrder": "No order: the amount goes to \"Still to be billed\".",
+      "orderInvoiced": "Order invoiced: the amount goes to \"Still to be billed\".",
       "bearers": {
         "CUSTOMER": "Customer",
         "GOODWILL": "Goodwill (house)",
         "WARRANTY": "Manufacturer"
       },
-      "previewFailed": "Cost could not be calculated."
+      "previewFailed": "Cost could not be calculated.",
+      "ownInvoice": "Create a separate invoice"
     },
     "discard": {
       "title": "Discard entries?",
@@ -2455,6 +2456,28 @@
       "photoShow": "Show photo",
       "photoLoadFailed": "Photo not available",
       "orderFailed": "Order could not be created"
+    },
+    "fees": {
+      "title": "Still to be billed",
+      "returnedAt": "Returned {{date}}",
+      "invoice": "Create invoice",
+      "invoiced": "Invoice draft created",
+      "openDraft": "Open draft",
+      "invoiceFailed": "Invoice not created",
+      "waive": "Waive",
+      "waived": "Loaner cost waived",
+      "waiveTitle": "Waive loaner cost",
+      "reason": "Reason *",
+      "reasonMissing": "Enter a reason",
+      "loadFailed": "Could not load \"Still to be billed\""
+    },
+    "linkOrder": {
+      "open": "Link order",
+      "title": "Link order",
+      "field": "Link order",
+      "save": "Save",
+      "saved": "Order linked",
+      "unchanged": "Choose a different order"
     },
     "finder": {
       "from": "Free from",
@@ -3540,6 +3563,9 @@
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
     "orderLoanerBook": "Book loaner",
+    "loanerFeeInvoice": "Invoice loaner cost",
+    "loanerFeeWaive": "Waive loaner cost",
+    "loanerLinkOrder": "Link order to loan",
     "warrantyPayCustomer": "Claim: customer pays",
     "warrantyPayWarranty": "Claim: switch to warranty",
     "warrantyPayGoodwill": "Claim: switch to goodwill",
@@ -3845,7 +3871,8 @@
     "recipient": "Recipient",
     "customerIncomplete": "Customer data incomplete: {{fields}}",
     "addAddress": "Add address",
-    "openCustomer": "Open customer"
+    "openCustomer": "Open customer",
+    "loanerOut": "Loaner car is still out. Invoice anyway?"
   },
   "dashboard": {
     "addWidget": "Add widget",

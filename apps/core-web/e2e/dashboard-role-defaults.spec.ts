@@ -14,6 +14,7 @@ import { heightOf } from './utils/height-of'
 import { settledBoxes } from './utils/settled-boxes'
 import { cancelledByNavigation } from './utils/cancelled-by-navigation'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
+import { NO_VENDOR_CREDITS } from './utils/vendor-credit-mock'
 
 /**
  * AUT-1260: a first-time user sees role defaults with real numbers; each links to the filtered order list; the empty
@@ -294,6 +295,8 @@ async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: F
       window.localStorage.setItem('e2e-dunning-enabled', 'true')
     })
   }
+  // AUT-2779: the payables page, which the bill card opens, also lists the open supplier credit.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json(NO_VENDOR_CREDITS)))
   const list = await mockCursorList(page, {
     path: '/api/finance/receivables',
     rows,

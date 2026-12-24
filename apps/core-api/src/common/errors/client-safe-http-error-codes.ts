@@ -248,6 +248,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_CORRECTION_ABOVE_NEXT_HANDOVER',
   'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED',
   'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED',
+  'LOANER_FEE_NOT_CUSTOMER_BORNE',
+  'LOANER_FEE_NOT_OPEN',
   'LOANER_FEE_REASON_REQUIRED',
   'LOANER_ALREADY_RETURNED',
   'LOANER_INVALID_HANDOVER_STATE',
@@ -293,6 +295,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_NOT_FOUND',
   'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
   'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
+  'VENDOR_CREDIT_NOTE_NOT_FOUND',
+  'VENDOR_CREDIT_NOTE_NUMBER_REQUIRED',
+  'VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER',
+  'VENDOR_CREDIT_NOTE_AMOUNT_INVALID',
+  'VENDOR_CREDIT_NOTE_DATE_INVALID',
+  'VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED',
+  'VENDOR_CREDIT_NOTE_BILL_INVALID',
+  'VENDOR_CREDIT_NOTE_VENDOR_MISMATCH',
+  'VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH',
+  'VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING',
   'VENDOR_HAS_LINKED_RECORDS',
   'VENDOR_VAT_ID_INVALID',
   'VENDOR_COUNTRY_INVALID',
@@ -778,6 +790,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
   'CUSTOMER_IS_COST_BEARER_PAYER',
   'CUSTOMER_HAS_SIGNATURE_PROOF',
+  'CUSTOMER_ERASURE_BLOCKED',
+  'CUSTOMER_ERASURE_REPLY_PENDING',
+  'CUSTOMER_ERASURE_RECEIVED_IN_FUTURE',
   'COMMUNICATION_CONTROLLER_REQUIRED',
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
@@ -1918,6 +1933,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_ZERO_RATE_REASON_REQUIRED: ['description'],
   // Comma-joined VAT rates allowed for the legal entity country of the active site.
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
+  VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.
   SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['line'],
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['line'],
@@ -1943,6 +1959,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'purchaseInvoices',
     'vehiclePurchases',
     'vendorArticles',
+    'vendorCreditNotes',
   ],
   // AUT-4169: number and numbers of the stored tyre sets that block a GDPR erasure.
   CUSTOMER_ERASE_TYRE_SETS_STORED: ['count', 'numbers'],
@@ -2084,6 +2101,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the first line, and all lines (comma-joined), without an average or last purchase cost.
   INVENTORY_COUNT_POSTING_NO_VALUATION: ['sku', 'locationCode', 'blockedLines'],
   PDF_TEXT_UNSUPPORTED_CHARACTER: ['character'],
+  CUSTOMER_ERASURE_BLOCKED: ['count', 'totalAmount', 'totalCredit', 'currency'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */

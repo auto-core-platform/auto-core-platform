@@ -660,6 +660,13 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'CustomerController.erasureStatus': op('customer.erase', ADMINS, 'tenant'),
+  'CustomerController.requestErasure': op('customer.erase', ADMINS, 'tenant'),
+  'CustomerController.completeErasureResponse': op(
+    'customer.erase',
+    ADMINS,
+    'tenant',
+  ),
   'CustomerController.erase': op('customer.erase', ADMINS, 'tenant'),
   'CustomerNotesController.list': op(
     'customer.note.read',

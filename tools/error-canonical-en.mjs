@@ -125,6 +125,8 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_ALREADY_EXISTS: "This person is already a member. Role and status are unchanged.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
+  LOANER_FEE_NOT_CUSTOMER_BORNE: "Goodwill and warranty cost cannot be billed to the customer.",
+  LOANER_FEE_NOT_OPEN: "This loaner cost is no longer open.",
   LOANER_FEE_REASON_REQUIRED: "A reason is required for changed or not customer-billed loaner cost.",
   LOANER_ODOMETER_IN_INVALID: "Odometer must be at least {{minOdometer}} (reading at handover).",
   LOANER_PERIOD_END_IN_PAST: "The booking ends in the past. Please check the period.",

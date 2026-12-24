@@ -6,6 +6,7 @@ import type { PurchaseInvoice } from '@/api/types'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { PurchaseBillCreditControls } from '@/features/vendor-credit-notes/PurchaseBillCreditControls'
 import { PurchaseBillCancelControls, PurchaseBillCancelledNotice } from './PurchaseBillCancelSection'
 import { PurchaseBillLegalEntityAssign } from '@/features/purchase-bills/components/PurchaseBillLegalEntityField'
 import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
@@ -42,6 +43,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                 <div className="flex flex-wrap items-center gap-2">
                     <PurchaseBillCancelControls invoice={invoice} />
                     <PurchaseBillPostDraftButton invoice={invoice} />
+                    <PurchaseBillCreditControls invoice={invoice} />
                     <RegistryActionButton
                         action={recordPayment}
                         record={record}

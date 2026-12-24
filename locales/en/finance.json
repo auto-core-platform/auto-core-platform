@@ -187,6 +187,7 @@
       "STOCK_ADJUSTMENT": "Stock adjustment",
       "PURCHASE_INVOICE": "Incoming bill",
       "CREDIT_NOTE_REVERSAL": "Credit note reversal",
+      "VENDOR_CREDIT_NOTE": "Supplier credit note",
       "WRITE_OFF": "Write-off"
     },
     "missingAccount": {
@@ -1191,6 +1192,8 @@
       "deleteConfirm": "Are you sure you want to delete this vendor?",
       "linkPurchaseOrders_one": "{{count}} purchase order",
       "linkPurchaseOrders_other": "{{count}} purchase orders",
+      "linkVendorCreditNotes_one": "{{count}} supplier credit note",
+      "linkVendorCreditNotes_other": "{{count}} supplier credit notes",
       "linkPurchaseInvoices_one": "{{count}} bill",
       "linkPurchaseInvoices_other": "{{count}} bills",
       "linkVehiclePurchases_one": "{{count}} vehicle purchase",
@@ -2121,6 +2124,41 @@
     "transferAlreadyOpen": "Transfer already open:",
     "transferRequested": "Transfer {{number}} requested",
     "transferFailed": "Transfer could not be requested."
+  },
+  "vendorCredit": {
+    "title": "Credit notes",
+    "payablesTitle": "Credit: {{amount}}",
+    "empty": "No credit notes",
+    "record": "Record credit note",
+    "forBill": "For bill {{number}}",
+    "remaining": "Credit left: {{amount}}",
+    "document": "Document",
+    "documentFailed": "The document could not be loaded.",
+    "offsetRow": "Credit note {{number}}",
+    "included": "Credit {{amount}} deducted",
+    "balance": "{{amount}} credit",
+    "showMore": "Load more",
+    "form": {
+      "number": "Credit note number",
+      "date": "Date",
+      "amount": "Amount (gross)",
+      "taxCode": "Tax code",
+      "taxRate": "VAT rate",
+      "document": "Document",
+      "save": "Save",
+      "saved": "Credit note recorded",
+      "saveFailed": "The credit note could not be saved.",
+      "incomplete": "Enter number, date, amount and document."
+    },
+    "offset": {
+      "title": "Offset credit note",
+      "note": "Credit note",
+      "amount": "Amount",
+      "save": "Offset",
+      "saved": "Credit note offset",
+      "saveFailed": "The offset failed.",
+      "max": "Enter an amount from 0.01 to {{amount}}."
+    }
   },
   "revenue": {
     "title": "Revenue",

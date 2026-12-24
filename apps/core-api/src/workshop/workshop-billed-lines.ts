@@ -12,6 +12,7 @@ import {
 import {
   billedLineFilter,
   invoicesOfCurrentRound,
+  type BillingInvoice,
 } from '../invoices/invoice-billing-rounds.helpers.js';
 import {
   BILLING_INVOICE_STATUS,
@@ -309,6 +310,63 @@ export async function assertNoLineMissingOnIssuedInvoices(
   });
 }
 
+/** What the checks below read of an order line. */
+export const UNBILLED_LINE_SELECT = {
+  id: true,
+  description: true,
+  quantity: true,
+  unit_price: true,
+  gross_unit_price: true,
+  cost_bearer: true,
+  customer_share_pct: true,
+  part_execution_status: true,
+} satisfies Prisma.WorkshopTaskLineItemSelect;
+
+/**
+ * AUT-2819: whether the order still has a line to bill: after a full credit note, a supplementary billing, or for a
+ * cost bearer without an issued invoice. Same rule as the next draft (`billedLineFilter`), but a draft bills nothing yet.
+ */
+export function hasUnbilledLine(
+  order: {
+    billing_round: number;
+    invoices: Array<BillingInvoice & { status: InvoiceStatus }>;
+    tasks: Array<
+      TaskBearer & {
+        line_items: Array<
+          BearerLine &
+            SplitLine & {
+              part_execution_status?: WorkshopPartLineExecutionStatus | null;
+            }
+        >;
+      }
+    >;
+  },
+  splitInvoicing: boolean,
+): boolean {
+  const isBilled = billedLineFilter({
+    billing_round: order.billing_round,
+    invoices: order.invoices.filter(
+      ({ status }) =>
+        status !== InvoiceStatus.DRAFT && status !== InvoiceStatus.CANCELLED,
+    ),
+  });
+  // Without split invoicing one invoice carries every line, whoever bears its cost.
+  const isOpen = (task: TaskBearer, line: BearerLine & SplitLine) =>
+    splitInvoicing
+      ? invoicedParts(task, line).some(
+          (bearer) =>
+            bearer !== CostBearer.INTERNAL && !isBilled(line.id, bearer),
+        )
+      : !isBilled(line.id);
+  return order.tasks.some((task) =>
+    task.line_items.some(
+      (line) =>
+        line.part_execution_status !==
+          WorkshopPartLineExecutionStatus.CANCELLED && isOpen(task, line),
+    ),
+  );
+}
+
 /**
  * AUT-2954: whether work of the order is on none of these invoices that still count, drafts included.
  * With split invoicing, internal lines are settled internally and never reach an invoice.
@@ -340,16 +398,7 @@ export async function hasLineOnNoValidInvoice(
       cost_bearer: true,
       line_items: {
         where: { tenant_id: tenantId },
-        select: {
-          id: true,
-          description: true,
-          quantity: true,
-          unit_price: true,
-          gross_unit_price: true,
-          cost_bearer: true,
-          customer_share_pct: true,
-          part_execution_status: true,
-        },
+        select: UNBILLED_LINE_SELECT,
       },
     },
   });

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
@@ -57,6 +57,8 @@ export type LoanerPageHandlers = {
   /** Returns false when it could not open the dialog in place, so the action falls back to the loaner page. */
   return?: (bookingId: string) => boolean | void
   extend?: (bookingId: string) => void
+  /** Opens the order dialog of a car that is out. */
+  linkOrder?: (bookingId: string) => void
   /** Opens the booking dialog for a reserved booking. */
   edit?: (bookingId: string) => void
 }
@@ -252,6 +254,18 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       isAvailable: (booking) => booking.status === 'HANDED_OVER',
       runChild: (booking, context, childId) => {
         if (context.page?.extend) context.page.extend(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
+    }),
+    bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingLinkOrder,
+      permission: 'loaner.booking.update',
+      kind: 'dialog',
+      label: t('registryActions.loanerLinkOrder'),
+      icon: Link2,
+      isAvailable: (booking) => booking.status === 'HANDED_OVER',
+      runChild: (booking, context, childId) => {
+        if (context.page?.linkOrder) context.page.linkOrder(booking.id)
         else openOnLoanerPage(booking, context, childId)
       },
     }),

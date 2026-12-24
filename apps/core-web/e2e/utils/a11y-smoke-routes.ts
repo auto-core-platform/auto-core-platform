@@ -1,3 +1,4 @@
+import { mockErasureStatus } from './mock-erasure-status';
 import { openContactMore } from './open-contact-more';
 import { mockPurchaseInvoiceSummary } from './purchase-invoice-summary-mock';
 import { expect, type Page } from '@playwright/test';
@@ -191,6 +192,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         preferences: [],
       });
       await mockApi(page, `/api/customers/${CUSTOMER_ID}/privacy-declarations`, { controllers: [] });
+      await mockErasureStatus(page, CUSTOMER_ID);
       await mockApi(page, `/api/customers/${CUSTOMER_ID}/communication-history`, {
         data: [],
         meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 },

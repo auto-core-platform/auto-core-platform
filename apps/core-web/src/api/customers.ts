@@ -31,6 +31,7 @@ export const customerKeys = {
     cappedCount: (filters: CursorListQueryParams) =>
         [...customerKeys.cappedCounts(), filters] as const,
     detail: (id: string) => [...customerKeys.all, 'detail', id] as const,
+    erasureStatus: (id: string) => [...customerKeys.detail(id), 'erasure-status'] as const,
     notes: (id: string) => [...customerKeys.detail(id), 'notes'] as const,
     mergePreview: (id: string, targetId: string | undefined) =>
         [...customerKeys.detail(id), 'merge-preview', targetId] as const,

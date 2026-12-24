@@ -4,6 +4,7 @@ export type AccountingExportDocumentKind =
   | 'CREDIT_NOTE_REVERSAL'
   | 'STOCK_ADJUSTMENT'
   | 'PURCHASE_INVOICE'
+  | 'VENDOR_CREDIT_NOTE'
   | 'WRITE_OFF';
 
 export type AccountingExportBlockerCode =

@@ -2,6 +2,34 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "customer.erasure.request",
+      "owningHook": "useRequestCustomerErasure",
+      "sourceFile": "api/customer-gdpr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stamps the request date and reply deadline and locks marketing; the client must not claim the lock before it is committed."
+    },
+    {
+      "operationId": "customer.erasure.completeResponse",
+      "owningHook": "useCompleteErasureResponse",
+      "sourceFile": "api/customer-gdpr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Records that the GDPR reply was sent; this is audit evidence and only counts once the server has stored it."
+    },
+    {
+      "operationId": "vendorCreditNote.create",
+      "owningHook": "useCreateVendorCreditNote",
+      "sourceFile": "api/vendor-credit-notes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A credit note is a booked supplier document with an uploaded file; number, rate and bill reference are checked by the server."
+    },
+    {
+      "operationId": "vendorCreditNote.offset",
+      "owningHook": "useOffsetVendorCreditNote",
+      "sourceFile": "api/vendor-credit-notes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Offsetting changes the open amount and status of a bill; the server checks the remaining credit under a lock."
+    },
+    {
       "operationId": "legacy-open-items.close",
       "owningHook": "useCloseLegacyOpenItems",
       "sourceFile": "api/useLegacyOpenItems.ts",
@@ -951,6 +979,20 @@
       "sourceFile": "api/custom-fields.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Creating a custom field definition enforces OWNER/ADMIN role, Art. 9 keyword blocking/confirmation, per-entity field limits, key uniqueness, and audit logging on the server."
+    },
+    {
+      "operationId": "loaner.fee.invoice",
+      "owningHook": "useCreateLoanerFeeInvoice",
+      "sourceFile": "api/loaner-fees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating the invoice draft is claimed on the server so a loaner cost is billed once; the client only learns the invoice id from the answer."
+    },
+    {
+      "operationId": "loaner.fee.waive",
+      "owningHook": "useWaiveLoanerFee",
+      "sourceFile": "api/loaner-fees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A waiver is only accepted while the cost is still open and removes it from billing for good."
     },
     {
       "operationId": "loaner.extend-booking",

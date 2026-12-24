@@ -84,6 +84,7 @@ async function setup(page: Page, options: { availabilityStatus?: number } = {}) 
   await json(page, '/api/workshop/loaner-bookings', { data: BOOKINGS })
   await json(page, '/api/workshop/loaner-bookings/overdue', { data: [BOOKINGS[1]] })
   await json(page, '/api/workshop/loaner-bookings/not-picked-up', { data: [] })
+  await json(page, '/api/workshop/loaner-fees', { data: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/availability'), async (route) => {
     const url = new URL(route.request().url())
     const from = new Date(url.searchParams.get('from') ?? '')
