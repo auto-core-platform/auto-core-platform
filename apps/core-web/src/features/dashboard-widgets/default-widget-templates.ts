@@ -22,7 +22,10 @@ const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
 const NOT_CANCELLED_STATUSES = `${OPEN_ORDER_STATUSES},COMPLETED,INVOICED`
 const READY_HREF = '/workshop/orders?filter_status=pickup'
 
-/** Role defaults in display order. A role gets exactly the templates whose read permission it holds. */
+/**
+ * Role defaults in display order. A role gets exactly the templates whose read permission it holds. Today, ready and
+ * overdue lead, so they are on the first phone screen together with the online requests after them (AUT-2851).
+ */
 export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
   {
     templateKey: 'workshopToday',
@@ -39,6 +42,15 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
     href: READY_HREF,
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'workshopOverdue',
+    permission: 'workshop.order.read',
+    rolePermission: 'workshop.order.update',
+    sourceKey: 'workshop-orders',
+    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_before=today`,
     displayType: 'metric',
     metricCalculation: 'count',
   },
@@ -66,15 +78,6 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
     href: '/workshop/orders?filter_status=waiting',
-    displayType: 'metric',
-    metricCalculation: 'count',
-  },
-  {
-    templateKey: 'workshopOverdue',
-    permission: 'workshop.order.read',
-    rolePermission: 'workshop.order.update',
-    sourceKey: 'workshop-orders',
-    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_before=today`,
     displayType: 'metric',
     metricCalculation: 'count',
   },

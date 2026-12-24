@@ -4,6 +4,7 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { heightOf } from './utils/height-of'
+import { DASHBOARD_WIDGET_TEMPLATES } from '../src/features/dashboard-widgets/default-widget-templates'
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 
@@ -23,23 +24,20 @@ const VIEWPORTS = [
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const api = (path: string) => AutoCorePage.apiRouteMatcher(path)
 
-const dayWidget = (templateKey: string, index: number, href: string) => ({
-  id: `w-${index}`,
-  templateKey,
-  name: templateKey,
-  sourceKey: 'workshop-orders',
-  sourceLabel: 'workshop-orders',
-  href,
-  displayType: 'metric',
-  metricCalculation: 'count',
-  createdAt: `2026-01-0${index + 1}T08:00:00.000Z`,
-})
-
-const WIDGETS = [
-  dayWidget('workshopToday', 0, '/workshop/orders'),
-  dayWidget('workshopReady', 1, '/workshop/orders'),
-  dayWidget('workshopOverdue', 2, '/workshop/orders'),
-]
+/** The cards a new service advisor gets, in the product's order (AUT-2860): what the first screen really holds. */
+const WIDGETS = DASHBOARD_WIDGET_TEMPLATES.filter((template) => template.rolePermission === 'workshop.order.update').map(
+  ({ templateKey, sourceKey, href, displayType, metricCalculation }, index) => ({
+    id: `w-${index}`,
+    templateKey,
+    name: templateKey,
+    sourceKey,
+    sourceLabel: sourceKey,
+    href,
+    displayType,
+    metricCalculation,
+    createdAt: `2026-01-0${index + 1}T08:00:00.000Z`,
+  }),
+)
 const ORDERS = ['o1', 'o2', 'o3'].map((id) => createMockWorkshopOrder({ id, order_number: id, status: 'SCHEDULED' }))
 
 /** `hidden` is the server's memory: it survives a reload, like the real per-user row. */

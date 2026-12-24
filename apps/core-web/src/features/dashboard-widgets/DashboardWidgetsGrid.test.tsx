@@ -599,7 +599,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget appends, so the defaults go in in template order.
-    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
+    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting'])
     expect(window.localStorage.getItem(MARKER)).toBe('1')
   })
 

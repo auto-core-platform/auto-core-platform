@@ -24,7 +24,7 @@ describe('useRoleDefaultWidgets', () => {
     const { offerDefaults, addWidget } = setup()
     expect(offerDefaults).toHaveBeenCalledTimes(1)
     const names = offerDefaults.mock.calls[0][0].map((template: { templateKey: string }) => template.templateKey)
-    expect(names.slice(0, 6)).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
+    expect(names.slice(0, 6)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting'])
     expect(addWidget).not.toHaveBeenCalled()
   })
 

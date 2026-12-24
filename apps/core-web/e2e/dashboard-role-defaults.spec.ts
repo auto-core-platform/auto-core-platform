@@ -305,9 +305,9 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toBeVisible()
     await expect.poll(() => defaultsCalls.length).toBe(1)
     await expect.poll(storedWidgetsServed).toBe(true)
-    expect(defaultsCalls[0].widgets.map((widget) => widget.name).slice(0, 3)).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday'])
+    expect(defaultsCalls[0].widgets.map((widget) => widget.name).slice(0, 3)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
     // The refetch shows the server order, not the order the requests happened to finish in.
-    expect((await grid.locator('h2').allTextContents()).slice(0, 3)).toEqual([TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopPickupToday])
+    expect((await grid.locator('h2').allTextContents()).slice(0, 3)).toEqual([TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue])
     // The first row must be readable: its three titles are the scenario's end state.
     await grid.locator('h2').first().scrollIntoViewIfNeeded()
     await expect(grid.locator('h2').nth(2)).toBeInViewport()
@@ -498,14 +498,14 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
         const grid = page.locator('.dashboard-widgets-grid')
         await expect.poll(storedWidgetsServed).toBe(true)
-        const six = [TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopPickupToday, TEMPLATES.workshopEstimatePending, TEMPLATES.workshopWaiting, TEMPLATES.workshopOverdue]
+        const six = [TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue, TEMPLATES.workshopPickupToday, TEMPLATES.workshopEstimatePending, TEMPLATES.workshopWaiting]
         await expect.poll(async () => (await grid.locator('h2').allTextContents()).slice(0, 6)).toEqual(six)
         await expect(grid.getByRole('button', { name: TEMPLATES.purchaseBillsOpen, exact: true })).toHaveCount(0)
         expect(defaultsCalls[0].widgets.map((widget) => widget.name)).not.toContain('purchaseBillsOpen')
         const pickup = grid.getByRole('button', { name: TEMPLATES.workshopPickupToday, exact: true })
         await expectTouchTarget(pickup)
-        // Today, ready, pickup today, estimate pending, waiting, overdue.
-        const numbers = ['0', '1', '2', '1', '1', '0']
+        // Today, ready, overdue, pickup today, estimate pending, waiting.
+        const numbers = ['0', '1', '0', '2', '1', '1']
         for (const [index, title] of six.entries()) {
           const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
           await expect(card.getByText(numbers[index], { exact: true })).toBeVisible()
