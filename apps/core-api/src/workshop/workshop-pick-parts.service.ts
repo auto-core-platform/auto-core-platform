@@ -12,6 +12,7 @@ import {
   PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
+  WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -33,6 +34,10 @@ import {
   pickToteMismatchError,
 } from './workshop-pick-errors.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
+import {
+  isOrderPickableNow,
+  PICK_WRITE_ORDER_STATUSES,
+} from './workshop-pick-window.js';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
 import {
   calculatePickAvailability,
@@ -46,7 +51,6 @@ import {
   calculateStagedQuantitiesByLine,
   findFullyStagedLineIds,
   loadAndLockPickContext,
-  PICK_ELIGIBLE_ORDER_STATUSES,
   resolveMissingToTotals,
 } from './workshop-pick-allocation.helpers.js';
 import type {
@@ -207,6 +211,29 @@ async function incrementTaskVersions(
   }
 }
 
+/** The order may be picked now (day window for planned ones) and into this tote. */
+async function assertPickableInTote(
+  db: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  siteId: string,
+  order: {
+    status: WorkshopOrderStatus;
+    scheduled_start_at: Date | null;
+    staging_location_id: string | null;
+  },
+  destinationLocationId: string,
+): Promise<void> {
+  if (!(await isOrderPickableNow(db, tenantId, siteId, order))) {
+    throw pickOrderNotEligibleError(order.status);
+  }
+  if (
+    order.staging_location_id &&
+    order.staging_location_id !== destinationLocationId
+  ) {
+    throw pickToteMismatchError();
+  }
+}
+
 @Injectable()
 export class WorkshopPickPartsService {
   constructor(
@@ -309,6 +336,35 @@ export class WorkshopPickPartsService {
       await this.siteContext.getSiteId(),
     );
     return suggestFreeTote(totes)?.id ?? null;
+  }
+
+  /**
+   * "Zurück ins Lager" for a cancelled order: the box is empty again, so the order lets go of its tote.
+   * Stock was already booked back by the cancel. Repeating it is harmless.
+   */
+  async confirmBoxReturned(orderId: string) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Returning a staged box');
+    const scope = {
+      id: orderId,
+      tenant_id: await this.tenantContext.getTenantId(),
+      site_id: await this.siteContext.getSiteId(),
+    };
+    const { count } = await this.prisma.workshopOrder.updateMany({
+      where: { ...scope, status: WorkshopOrderStatus.CANCELLED },
+      data: { staging_location_id: null },
+    });
+    if (count === 0) {
+      // Nothing was cancelled under this id: say whether the order is unknown or in another status.
+      const order = await this.prisma.workshopOrder.findFirst({
+        where: scope,
+        select: { status: true },
+      });
+      if (!order) {
+        throw new NotFoundException(`Workshop order ${orderId} not found`);
+      }
+      throw pickOrderNotEligibleError(order.status);
+    }
+    return { orderId };
   }
 
   async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
@@ -446,6 +502,7 @@ export class WorkshopPickPartsService {
         id: true,
         site_id: true,
         status: true,
+        scheduled_start_at: true,
         staging_location_id: true,
       },
     });
@@ -456,15 +513,13 @@ export class WorkshopPickPartsService {
     if (order.site_id !== siteId) {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
-    if (!PICK_ELIGIBLE_ORDER_STATUSES.includes(order.status)) {
-      throw pickOrderNotEligibleError(order.status);
-    }
-    if (
-      order.staging_location_id &&
-      order.staging_location_id !== destinationLocationId
-    ) {
-      throw pickToteMismatchError();
-    }
+    await assertPickableInTote(
+      db,
+      tenantId,
+      siteId,
+      order,
+      destinationLocationId,
+    );
 
     const destinationLocation = await db.storageLocation.findFirst({
       where: {
@@ -540,7 +595,8 @@ export class WorkshopPickPartsService {
         tenant_id: tenantId,
         id: orderId,
         site_id: siteId,
-        status: { in: PICK_ELIGIBLE_ORDER_STATUSES },
+        // The day window was checked before the pick; a reschedule in between only turns the row into "Zurück ins Lager".
+        status: { in: PICK_WRITE_ORDER_STATUSES },
         OR: [
           { staging_location_id: null },
           { staging_location_id: destinationLocationId },

@@ -11,6 +11,7 @@ export type LedgerReferenceKind =
   | 'PURCHASE_ORDER'
   | 'INVENTORY_COUNT'
   | 'INVOICE'
+  | 'CREDIT_NOTE'
   | 'DELIVERY_NOTE'
   | 'WORK_ORDER'
   | 'OTHER';
@@ -35,6 +36,7 @@ export type LedgerReferenceLookups = {
   purchaseOrders: ReadonlyMap<string, string>;
   inventoryCounts: ReadonlyMap<string, string>;
   invoices: ReadonlyMap<string, string>;
+  creditNotes: ReadonlyMap<string, string>;
 };
 
 const FIXED_KINDS: Record<string, LedgerReferenceKind> = {
@@ -92,6 +94,7 @@ function classifyByNumber(
     ['PURCHASE_ORDER', lookups.purchaseOrders],
     ['INVENTORY_COUNT', lookups.inventoryCounts],
     ['INVOICE', lookups.invoices],
+    ['CREDIT_NOTE', lookups.creditNotes],
   ] as const;
   for (const [kind, ids] of documents) {
     const id = ids.get(ref);

@@ -18,6 +18,10 @@ function watchForErrors(page: Page) {
 
 /** Shell background calls that have no backend in the mocked e2e run. */
 async function mockShellCalls(page: Page) {
+  // The phone punch sheet names the person (AUT-3023).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ employee: { name: 'Lukas Hofer' } }) }),
+  )
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),

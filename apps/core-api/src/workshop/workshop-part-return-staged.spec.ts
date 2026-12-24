@@ -20,6 +20,10 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
     partsReservation: {
       findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    },
+    inventoryStock: {
+      findFirstOrThrow: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     workshopTaskLineItem: {
       updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -175,6 +179,61 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       data: {
         quantity: new Prisma.Decimal(0),
         part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
+      },
+    });
+  });
+
+  it('keeps the line and reserves the stock again when the appointment moved (AUT-4079)', async () => {
+    tx.partsReservation.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'res-1',
+          status: PartsReservationStatus.STAGED,
+          quantity: new Prisma.Decimal(2),
+          quantity_staged: new Prisma.Decimal(2),
+          quantity_consumed: new Prisma.Decimal(0),
+          quantity_returned: new Prisma.Decimal(0),
+          tote_cost_basis: null,
+          purchase_order_item_id: null,
+          detached_at: null,
+          requisition_line: null,
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    tx.inventoryStock.findFirstOrThrow.mockResolvedValue({ id: 'stock-1' });
+    const atp = {
+      reserveOnHand: jest.fn<(...args: unknown[]) => Promise<void>>(),
+    };
+
+    await returnStagedLineQuantity(tx as never, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      taskId: 'task-1',
+      lineItemId: 'line-1',
+      catalogItemId: 'cat-1',
+      stagingLocationId: 'tote-1',
+      lineQuantity: new Prisma.Decimal(2),
+      lineStatus: WorkshopPartLineExecutionStatus.STAGED,
+      returnLocationId: 'bin-1',
+      ledger: ledger as never,
+      keepDemand: { atp: atp as never },
+    });
+
+    expect(atp.reserveOnHand).toHaveBeenCalledWith(
+      { stockId: 'stock-1', quantity: new Prisma.Decimal(2), siteId: 'site-1' },
+      tx,
+    );
+    expect(tx.partsReservation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        status: PartsReservationStatus.OPEN,
+        location_id: 'bin-1',
+      }),
+    });
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'line-1' },
+      data: {
+        quantity: new Prisma.Decimal(2),
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       },
     });
   });

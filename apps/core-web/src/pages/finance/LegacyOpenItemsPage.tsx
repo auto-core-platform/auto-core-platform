@@ -1,11 +1,19 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLegacyOpenItems } from '@/api/useLegacyOpenItems'
+import {
+  useLegacyOpenItemCustomerOptions,
+  useLegacyOpenItemCustomers,
+  useLegacyOpenItems,
+} from '@/api/useLegacyOpenItems'
 import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { LegacyOpenItemAging } from '@/components/finance/legacy-open-items-aging'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ALL_CUSTOMERS } from '@/components/finance/legacy-open-items-inputs'
 import {
   ExportCsvButton,
+  LegacyOpenItemCustomersBody,
   LegacyOpenItemFilters,
   LegacyOpenItemsBody,
   useClampPage,
@@ -23,10 +31,23 @@ export default function LegacyOpenItemsPage() {
   }, [])
   const access = useAccess()
   const state = useLegacyOpenItemFilter()
-  const list = useLegacyOpenItems(state.filter, state.page)
-  const asOf = list.data?.as_of
-  useDropUnknownCustomer(state.customerId, list.data?.customers)
-  useClampPage(state.page, list.isPlaceholderData ? undefined : list.data)
+  const showCustomers = state.view === 'customers'
+  const list = useLegacyOpenItems(state.filter, state.page, !showCustomers)
+  const customerTotals = useLegacyOpenItemCustomers(state.filter, state.page, showCustomers)
+  const active = showCustomers ? customerTotals : list
+  const asOf = active.data?.as_of
+  const hasCustomer = state.customerId !== ALL_CUSTOMERS
+  const selected = useLegacyOpenItemCustomerOptions({ customerId: state.customerId }, hasCustomer)
+  useDropUnknownCustomer(state.customerId, selected.data)
+  useClampPage(state.page, active.isPlaceholderData ? undefined : active.data)
+  const listState = {
+    isPending: active.isPending,
+    isError: active.isError,
+    isRetrying: active.isFetching,
+    onRetry: () => void active.refetch(),
+    page: state.page,
+    onPageChange: state.setPage,
+  }
 
   if (access.ready && !canReadLegacyOpenItems(access)) {
     return (
@@ -42,18 +63,26 @@ export default function LegacyOpenItemsPage() {
         className='mb-0'
         title={t('legacyOpenItems.title')}
         description={asOf ? <LegacyOpenItemsStand asOf={asOf} /> : t('legacyOpenItems.readOnly')}
-        actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} access={access} />}
+        actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(active.data?.items.length)} access={access} />}
       />
-      <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />
-      <LegacyOpenItemsBody
-        data={list.data}
-        isPending={list.isPending}
-        isError={list.isError}
-        isRetrying={list.isFetching}
-        onRetry={() => void list.refetch()}
-        page={state.page}
-        onPageChange={state.setPage}
-      />
+      <LegacyOpenItemFilters state={state} selectedName={selected.data?.options[0]?.customer_name} />
+      <LegacyOpenItemAging list={active} active={state.bucket} onChange={state.setBucket} />
+      <Tabs value={state.view} onValueChange={(value) => state.setView(value === 'customers' ? 'customers' : 'items')}>
+        <TabsList>
+          <TabsTrigger value='items' className='max-sm:min-h-11'>
+            {t('legacyOpenItems.views.items')}
+          </TabsTrigger>
+          <TabsTrigger value='customers' className='max-sm:min-h-11'>
+            {t('legacyOpenItems.views.customers')}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value='items' className='mt-4 space-y-4'>
+          <LegacyOpenItemsBody data={list.data} sort={state.sort} onSortChange={state.setSort} {...listState} />
+        </TabsContent>
+        <TabsContent value='customers' className='mt-4 space-y-4'>
+          <LegacyOpenItemCustomersBody data={customerTotals.data} {...listState} />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

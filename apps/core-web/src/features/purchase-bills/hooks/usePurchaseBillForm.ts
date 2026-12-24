@@ -16,7 +16,7 @@ import {
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
 import { usePurchaseTaxPolicy } from './usePurchaseTaxPolicy'
-import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
 import {
@@ -41,6 +41,7 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
+import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
@@ -75,6 +76,7 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.dueBeforeInvoiceDate'
   | 'purchaseBills.form.overDeliveryBlocked'
   | 'purchaseBills.form.amountUnreadableBlocked'
+  | SignedLineErrorKey
 
 export function validatePurchaseBillForm(
   vendorId: string,
@@ -227,6 +229,7 @@ export function addOrMergeStagedItem(
     (line) =>
       line.source === 'manual' &&
       !line.purchaseOrderItemId &&
+      !(line.quantity < 0) &&
       line.catalogItemId === stagedItem.id,
   )
 
@@ -235,6 +238,7 @@ export function addOrMergeStagedItem(
     next[existingManualLineIndex] = {
       ...next[existingManualLineIndex],
       quantity: next[existingManualLineIndex].quantity + qty,
+      quantityText: undefined,
       ...stagedCostUpdates(next[existingManualLineIndex], stagedItem.unitCost),
     }
     return next
@@ -352,7 +356,7 @@ function checkBillBeforeSubmit(params: {
   lines: BillLine[]
   onInvalid?: () => void
 }): boolean {
-  const { valid, errorKey } = validatePurchaseBillForm(
+  const result = validatePurchaseBillForm(
     params.vendorId,
     params.vendorInvoiceNumber,
     params.lines.length,
@@ -361,7 +365,8 @@ function checkBillBeforeSubmit(params: {
     hasOverDelivery(params.lines),
     hasUnreadableAmount(params.documentTotal, params.lines),
   )
-  if (valid || !errorKey) return true
+  const errorKey = result.errorKey ?? signedLineErrorKey(params.lines)
+  if (!errorKey) return true
   // Required fields are marked at the field (AUT-1546); other errors keep the toast.
   params.onInvalid?.()
   if (!isRequiredFieldError(errorKey)) toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -473,7 +478,12 @@ export async function executePostPurchaseBill(params: {
     params.onSuccess(posted)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.postFailed', { ns: 'finance' }), {
-      description: getSaveErrorMessage(error),
+      description: getLockAwareErrorMessage(
+        error,
+        '',
+        i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' }),
+        (err) => getSaveErrorMessage(err),
+      ),
     })
   } finally {
     params.setIsPosting(false)
@@ -613,8 +623,8 @@ export function usePurchaseBillLines(params: {
 
   const confirmAddItem = () => {
     if (!stagedItem) return false
-    const qty = Number(newQty)
-    if (!Number.isFinite(qty) || qty <= 0) {
+    const qty = parseLineQuantity(newQty)
+    if (qty === null || qty <= 0) {
       toast.error(i18n.t('purchaseBills.form.toast.invalidQuantity', { ns: 'finance' }), {
         description: i18n.t('purchaseBills.form.toast.positiveQuantity', { ns: 'finance' }),
       })
@@ -632,10 +642,10 @@ export function usePurchaseBillLines(params: {
     return true
   }
 
-  const addFreeTextLine = (description: string) => {
+  const addFreeTextLine = (description: string, overrides?: Partial<BillLine>) => {
     if (!description.trim()) return false
     setLines((previous) => {
-      const next = appendFreeTextLine(previous, description, taxDefaults)
+      const next = appendFreeTextLine(previous, description, taxDefaults, overrides)
       onQueueSave({ lines: next }, true)
       return next
     })

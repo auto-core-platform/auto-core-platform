@@ -17,6 +17,7 @@ import { fetchWithAuth } from "@/api/client";
 import { SavedViewsProvider } from "@/features/saved-views/SavedViewsProvider";
 
 const mockSetActiveSite = vi.hoisted(() => vi.fn());
+vi.mock('@/features/dashboard-widgets/AddToDashboardButton', () => ({ AddToDashboardButton: () => null }))
 vi.mock("@/api/sites", () => ({
   useSetActiveSite: () => ({ mutateAsync: mockSetActiveSite, isPending: false }),
 }));

@@ -26,6 +26,7 @@ import {
   bankVersionOf,
   type BankTransactionActionDto,
   type ConfirmBankReturnDto,
+  type FileBankLegacyItemDto,
   type ConfirmBankTransactionDto,
   type IgnoreBankTransactionDto,
   type LinkBankPaymentDto,
@@ -61,6 +62,15 @@ import {
 } from './bank-matching.query.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 import { BANK_IGNORE_EVENT } from './bank-ignore-info.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
+import {
+  BANK_LEGACY_FILING_REASON,
+  canFileAsLegacy,
+  loadLegacyOpenItemHints,
+  reverseLegacyFiling,
+} from './bank-legacy-filing.js';
 import { isReturnTarget } from './bank-return-debit.js';
 import {
   BankPayableService,
@@ -390,6 +400,7 @@ export class BankAllocationService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly payables: BankPayableService,
+    private readonly permissions: PermissionResolver,
   ) {}
 
   confirm(
@@ -417,6 +428,11 @@ export class BankAllocationService {
         !dto.allocationId
       ) {
         await this.assertNotTakenBackByReturn(context);
+        await reverseLegacyFiling(
+          context.tx,
+          context.access.tenantId,
+          context.transfer.id,
+        );
         return this.commitAction(context, BankTransactionStatus.UNMATCHED, {
           event: 'bank_reconciliation.restore',
         });
@@ -459,6 +475,55 @@ export class BankAllocationService {
         event: 'bank_reconciliation.ignore',
         reason: dto.reason.trim(),
       });
+    });
+  }
+
+  /** AUT-2978: file a credit under an open item of the previous system; no payment, the item stays unchanged. */
+  async fileLegacy(
+    id: string,
+    dto: FileBankLegacyItemDto,
+  ): Promise<BankTransactionActionDto> {
+    if (
+      !(await callerHoldsPermission(
+        this.tenantContext,
+        this.permissions,
+        'legacy_open_item.read',
+      ))
+    ) {
+      throw forbiddenPermission();
+    }
+    return this.runAction(id, (context) => this.createFiling(context, dto));
+  }
+
+  private async createFiling(
+    context: ActionContext,
+    dto: FileBankLegacyItemDto,
+  ) {
+    const { tx, transfer, access, payments } = context;
+    assertBankVersion(transfer.version, bankVersionOf(dto));
+    if (
+      !isAllocatableCredit(transfer) ||
+      !canFileAsLegacy(transfer, payments)
+    ) {
+      throw bankMatchConflict();
+    }
+    const item = (await loadLegacyOpenItemHints(tx, transfer)).find(
+      (hint) => hint.id === dto.legacyDocumentId,
+    );
+    if (!item) throw bankMatchConflict();
+    await tx.bankLegacyFiling.create({
+      data: {
+        tenant_id: access.tenantId,
+        legal_entity_id: transfer.legal_entity_id,
+        bank_transaction_id: transfer.id,
+        legacy_document_id: item.id,
+        doc_no: item.docNo,
+      },
+    });
+    return this.commitAction(context, BankTransactionStatus.IGNORED, {
+      event: BANK_IGNORE_EVENT,
+      reason: BANK_LEGACY_FILING_REASON,
+      legacyDocNo: item.docNo,
     });
   }
 

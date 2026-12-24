@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleDot, ClipboardList, Clock, Search } from 'lucide-react'
+import { CircleDot, ClipboardList, Clock, Search, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 
@@ -20,9 +20,9 @@ function getFindingTarget(tasks: MechanicQueueItem[], shownTaskId: string | unde
 
 /**
  * Bottom bar of the mechanic shell: My tasks, Punch (time clock sheet), + Befund (opens the finding of a task, see
- * `getFindingTarget`) and Search (the Cmd+K palette).
+ * `getFindingTarget`), the tyre storage search and Search (the Cmd+K palette).
  */
-export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void }) {
+export function MechanicPhoneNav({ onOpenSearch, onSignOut }: { onOpenSearch: () => void; onSignOut: () => void }) {
   const { t } = useTranslation('nav')
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -70,10 +70,19 @@ export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void })
           disabled: !finding.hasTask,
           onSelect: openFinding,
         }}
-        end={[{ id: 'search', label: t('phoneNav.search'), icon: Search, onSelect: onOpenSearch }]}
+        end={[
+          {
+            id: 'tyre-storage',
+            label: t('phoneNav.tyreStorage'),
+            icon: Warehouse,
+            to: APP_ROUTE_PATHS.tyreStorage,
+            active: pathname === APP_ROUTE_PATHS.tyreStorage,
+          },
+          { id: 'search', label: t('phoneNav.search'), icon: Search, onSelect: onOpenSearch },
+        ]}
       />
       {pickOpen ? <FindingTaskSheet tasks={finding.open} onOpenChange={setPickOpen} /> : null}
-      {punchOpen ? <PhonePunchSheet open onOpenChange={setPunchOpen} /> : null}
+      {punchOpen ? <PhonePunchSheet open onOpenChange={setPunchOpen} onSignOut={onSignOut} /> : null}
     </>
   )
 }

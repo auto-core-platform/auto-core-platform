@@ -130,6 +130,33 @@
     "mine": "My sites"
   },
   "dashboard": {
+    "revenue": {
+      "title": "Revenue this month (net)",
+      "infoLabel": "About these figures",
+      "info": "Issued invoices of all your sites, credit notes deducted. Compared with the same days of the previous month.",
+      "total": "Total",
+      "kind": "Type",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "labor": "Labor",
+      "parts": "Parts",
+      "vehicles": "Vehicles",
+      "other": "Other",
+      "period": "{{from}}–{{to}} vs. {{previousFrom}}–{{previousTo}}",
+      "empty": "No revenue yet"
+    },
+    "receivables": {
+      "title": "Receivables",
+      "open": "Open",
+      "overdue": "Overdue",
+      "empty": "No open invoices",
+      "nonEur_one": "{{count}} foreign currency invoice left out",
+      "nonEur_other": "{{count}} foreign currency invoices left out"
+    },
+    "sites": {
+      "title": "Workshop by site",
+      "period": "{{from}}–{{to}}"
+    },
     "title": "Dashboard",
     "description": "Your overview built from lists with filters.",
     "addToDashboard": "Add to dashboard",
@@ -172,6 +199,8 @@
     "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
+    "donutOther": "Other ({{count}})",
+    "donutNoFilter": "{{name}}: no filter available",
     "editWidgetTitle": "Edit widget",
     "editWidgetDescription": "Change the name and display of this widget.",
     "saveWidget": "Save",
@@ -209,6 +238,9 @@
     "sourceUnavailable": "Widget source is no longer available.",
     "unknownGroup": "Unknown",
     "sources": {
+      "credit-notes": "Credit notes",
+      "estimates": "Cost estimates",
+      "stock-transfers": "Stock transfers",
       "workshop-orders": "Workshop orders",
       "purchase-bills": "Purchase bills",
       "purchase-orders": "Purchase orders",
@@ -222,6 +254,11 @@
       "pickerl-due": "Pickerl due"
     },
     "fields": {
+      "creditNoteNumber": "Credit note no.",
+      "estimateNumber": "Estimate no.",
+      "fromSite": "From",
+      "toSite": "To",
+      "transferNumber": "Transfer no.",
       "warrantyEnds": "Ends on",
       "orderNumber": "Order No.",
       "orderNumberShort": "Order #",
@@ -373,6 +410,7 @@
       "partsReady": "Parts are ready: {{title}}"
     },
     "loading": "Loading…",
+    "rateLimited": "Too many requests. Retrying in {{seconds}} s.",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {
       "description": "Sign-in could not be completed. Please reload the page or sign in again.",

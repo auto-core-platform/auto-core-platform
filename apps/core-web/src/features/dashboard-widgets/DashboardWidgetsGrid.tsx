@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useEffect } from 'react'
 import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
@@ -17,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DashboardWidgetsToolbar } from '@/features/dashboard-widgets/DashboardWidgetsToolbar'
 import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -42,7 +43,7 @@ import { retryScopeHandshake } from '@/auth/scope-context-client'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeExplicitRefreshRequired, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
-import { useSiteDay } from '@/hooks/use-site-day'
+import { quarterHourOf, useQuarterHour, useSiteDay } from '@/hooks/use-site-day'
 
 const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
 
@@ -52,13 +53,18 @@ type DashboardWidgetsGridProps = {
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 
+/** Some lists filter by the viewer's active site ("to do" transfers). */
+function useActiveSiteId(): string | null {
+  return useAuthSession().data?.activeSiteId ?? null
+}
+
 function widgetApiUrl(widget: DashboardWidget, request: WidgetRequest | null): string | undefined {
   return (usesAggregate(widget) ? request?.aggregateUrl : undefined) ?? request?.apiUrl
 }
 
-function toWidgetData(result: WidgetRowsResult, request: WidgetRequest | null): WidgetData {
+function toWidgetData(result: WidgetRowsResult, request: WidgetRequest | null, activeSiteId: string | null): WidgetData {
   return {
-    rows: filterWidgetRows(result.rows, request),
+    rows: filterWidgetRows(result.rows, request, { activeSiteId }),
     fetchedCount: result.aggregate ? result.total : result.rows.length,
     total: result.total,
     aggregate: result.aggregate,
@@ -72,9 +78,10 @@ function useWidgetRows(widget: DashboardWidget) {
   // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
   const siteDay = useSiteDay()
   const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay), [widget.href, siteDay])
+  const activeSiteId = useActiveSiteId()
   // Sums and diagrams ask the server for totals over every match where it has them.
   const apiUrl = widgetApiUrl(widget, request)
-  const select = useCallback((result: WidgetRowsResult) => toWidgetData(result, request), [request])
+  const select = useCallback((result: WidgetRowsResult) => toWidgetData(result, request, activeSiteId), [activeSiteId, request])
 
   const scoped = request?.scoped ?? false
   const { digest, ready: scopeReady, held } = useWidgetScope()
@@ -93,7 +100,22 @@ function useWidgetRows(widget: DashboardWidget) {
       widget.sourceKey === PICKERL_DUE_SOURCE_KEY && hasUtcDayChanged(query.state.dataUpdatedAt) ? 'always' : false,
   })
 
+  useSiteTodayRefresh(apiUrl, query)
+
   return withScopeWait(query, scoped && !scopeReady && query.data === undefined, scoped && held)
+}
+
+/**
+ * AUT-2872: a `workshopDay=today` URL does not change at midnight, and the web does not know the time zone of the
+ * site, so its rows are read again once a new quarter hour has begun.
+ */
+function useSiteTodayRefresh(apiUrl: string | null | undefined, { dataUpdatedAt, refetch }: { dataUpdatedAt: number; refetch: (options: { cancelRefetch: boolean }) => unknown }) {
+  const quarterHour = useQuarterHour()
+  const followsSiteDay = apiUrl?.includes('workshopDay=today') ?? false
+  useEffect(() => {
+    // Widgets with the same URL share the read that is already running.
+    if (followsSiteDay && dataUpdatedAt > 0 && quarterHourOf(dataUpdatedAt) < quarterHour) void refetch({ cancelRefetch: false })
+  }, [followsSiteDay, quarterHour, dataUpdatedAt, refetch])
 }
 
 /** The scope context a scoped widget read needs: its digest, whether reads may start, and whether the handshake failed. */
@@ -295,9 +317,8 @@ function HiddenWidgetsNote({ count }: { count: number }) {
   )
 }
 
-function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: () => void }) {
+function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
   const { t } = useTranslation('common')
-  const { t: tw } = useTranslation('workshop')
   return (
     <Card>
       <CardContent className="pt-6">
@@ -306,9 +327,6 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
             <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
             <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
           </div>
-          <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={onAdd}>
-            {tw('dashboard.addWidget')}
-          </Button>
         </div>
         <HiddenWidgetsNote count={hiddenCount} />
       </CardContent>
@@ -355,9 +373,10 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   // The picker keeps its place in the tree when the first widget replaces the empty state: it has to finish adding.
   return (
-    <>
+    <div className="space-y-3">
+      <DashboardWidgetsToolbar access={access} onAdd={() => setPickerOpen(true)} />
       {visibleWidgets.length === 0 ? (
-        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
+        <EmptyWidgetsCard hiddenCount={hiddenCount} />
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
@@ -392,6 +411,6 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         </>
       )}
       <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
-    </>
+    </div>
   )
 }

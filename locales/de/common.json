@@ -130,6 +130,33 @@
     "mine": "Meine Standorte"
   },
   "dashboard": {
+    "revenue": {
+      "title": "Umsatz diesen Monat (netto)",
+      "infoLabel": "Info zur Berechnung",
+      "info": "Ausgestellte Rechnungen aller Ihrer Standorte, Gutschriften abgezogen. Vergleich mit den gleichen Tagen des Vormonats.",
+      "total": "Gesamt",
+      "kind": "Art",
+      "thisMonth": "Dieser Monat",
+      "lastMonth": "Vormonat",
+      "labor": "Arbeit",
+      "parts": "Teile",
+      "vehicles": "Fahrzeuge",
+      "other": "Sonstiges",
+      "period": "{{from}}–{{to}} ggü. {{previousFrom}}–{{previousTo}}",
+      "empty": "Noch kein Umsatz"
+    },
+    "receivables": {
+      "title": "Forderungen",
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "empty": "Keine offenen Rechnungen",
+      "nonEur_one": "{{count}} Rechnung in Fremdwährung fehlt",
+      "nonEur_other": "{{count}} Rechnungen in Fremdwährung fehlen"
+    },
+    "sites": {
+      "title": "Werkstatt je Standort",
+      "period": "{{from}}–{{to}}"
+    },
     "title": "Dashboard",
     "description": "Ihre Übersicht aus Listen mit Filtern.",
     "addToDashboard": "Zum Dashboard hinzufügen",
@@ -172,6 +199,8 @@
     "openAmount": "offen {{amount}}",
     "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
+    "donutOther": "Weitere ({{count}})",
+    "donutNoFilter": "{{name}}: kein Filter möglich",
     "editWidgetTitle": "Widget bearbeiten",
     "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
     "saveWidget": "Speichern",
@@ -209,6 +238,9 @@
     "sourceUnavailable": "Widget-Quelle ist nicht mehr verfügbar.",
     "unknownGroup": "Unbekannt",
     "sources": {
+      "credit-notes": "Gutschriften",
+      "estimates": "Kostenvoranschläge",
+      "stock-transfers": "Umlagerungen",
       "workshop-orders": "Werkstattaufträge",
       "purchase-bills": "Eingangsrechnungen",
       "purchase-orders": "Bestellungen",
@@ -222,6 +254,11 @@
       "pickerl-due": "Pickerl fällig"
     },
     "fields": {
+      "creditNoteNumber": "Gutschriftnummer",
+      "estimateNumber": "KV-Nummer",
+      "fromSite": "Von",
+      "toSite": "Nach",
+      "transferNumber": "Umlagerungsnummer",
       "warrantyEnds": "Frist endet",
       "orderNumber": "Auftragsnr.",
       "orderNumberShort": "Auftrag Nr.",
@@ -373,6 +410,7 @@
       "partsReady": "Teile liegen bereit: {{title}}"
     },
     "loading": "Laden…",
+    "rateLimited": "Zu viele Anfragen. Neuer Versuch in {{seconds}} s.",
     "skipToMainContent": "Zum Hauptinhalt springen",
     "authInitTimedOut": {
       "description": "Die Anmeldung konnte nicht abgeschlossen werden. Bitte laden Sie die Seite neu oder melden Sie sich erneut an.",

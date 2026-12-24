@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatImportFieldLabel } from '@/lib/i18n/enum-labels'
+import { formatImportFieldLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 
@@ -43,6 +43,10 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
   const message = getErrorMessage({ data: issue })
   // The quantity text names its column itself, and opening stock has no wizard field labels.
   if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
+  // Legacy documents have no wizard entity type, so legacy amount columns have own labels.
+  if (issue.code === 'IMPORT_AMOUNT_OUT_OF_RANGE') {
+    return `${message} (${translateEnum('importAmountField', issue.field)})`
+  }
 
   const fieldLabel = issue.field.startsWith('custom_fields.')
     ? issue.field.slice('custom_fields.'.length)

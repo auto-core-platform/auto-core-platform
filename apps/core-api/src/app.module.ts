@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { AppThrottlerGuard } from './common/throttling/app-throttler.guard.js';
+import { AuthThrottlerGuard } from './auth/auth-throttler.guard.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
@@ -195,7 +195,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     AppService,
     {
       provide: APP_GUARD,
-      useClass: AppThrottlerGuard,
+      useClass: AuthThrottlerGuard,
     },
     // Order matters: API-key authentication must run before the Firebase session guard (ADR-0026).
     {

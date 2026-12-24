@@ -1,4 +1,5 @@
 import {
+  billedStorageFeePeriod,
   storageFeePeriod,
   feeOpenPeriod,
   planStorageFee,
@@ -69,7 +70,6 @@ describe('planStorageFee', () => {
     const custom = planStorageFee({
       settings: { ...swap, ...fee, storage_fee_description: ' Lager ' },
       orderId: 'o1',
-      billedPeriod: null,
       asOf,
     });
     expect(custom).toEqual({
@@ -82,24 +82,27 @@ describe('planStorageFee', () => {
       planStorageFee({
         settings: { ...swap, ...fee },
         orderId: 'o1',
-        billedPeriod: '2025-W',
         asOf,
       }).description,
     ).toBe('Reifeneinlagerung');
   });
+});
 
-  it('refuses the same season twice with its own error code', () => {
-    expect(() =>
-      planStorageFee({
-        settings: { ...swap, ...fee },
-        orderId: 'o1',
-        billedPeriod: '2026-W',
-        asOf,
+describe('billedStorageFeePeriod', () => {
+  const line = (status: 'INTAKE' | 'CANCELLED') => ({
+    workshop_task: { workshop_order: { status } },
+  });
+
+  it.each([
+    ['the line is on a live order', line('INTAKE'), '2026-W'],
+    ['the order is cancelled', line('CANCELLED'), null],
+    ['the line was deleted', null, null],
+  ])('when %s', (_case, storage_fee_line, expected) => {
+    expect(
+      billedStorageFeePeriod({
+        storage_fee_period: '2026-W',
+        storage_fee_line,
       }),
-    ).toThrow(
-      expect.objectContaining({
-        response: expect.objectContaining({ code: 'TYRE_FEE_ALREADY_BILLED' }),
-      }),
-    );
+    ).toBe(expected);
   });
 });
