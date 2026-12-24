@@ -232,6 +232,7 @@ export const ENTITY_ACTION_IDS = {
   customerPrivacyTablet: 'customerPrivacy.tablet',
   customerPrivacyLinkEmail: 'customerPrivacy.linkEmail',
   customerPrivacyLinkHandout: 'customerPrivacy.linkHandout',
+  customerPrivacyResend: 'customerPrivacy.resend',
   customerPrivacyShowLink: 'customerPrivacy.showLink',
   customerPrivacyRefresh: 'customerPrivacy.refresh',
   customerPrivacyWithdraw: 'customerPrivacy.withdraw',

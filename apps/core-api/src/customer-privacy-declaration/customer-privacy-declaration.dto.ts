@@ -112,6 +112,14 @@ export class PrivacyDeclarationRequestDto {
   @ApiProperty({ nullable: true, type: String })
   cancelReason!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Why a request failed (error type such as CLIENT_UNKNOWN), never a provider code or message.',
+  })
+  errorType!: string | null;
+
   @ApiProperty({ description: 'An integrity alert is open on this request.' })
   integrityAlert!: boolean;
 }

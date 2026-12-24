@@ -27128,6 +27128,8 @@ export interface components {
             /** Format: date-time */
             signedAt: string | null;
             cancelReason: string | null;
+            /** @description Why a request failed (error type such as CLIENT_UNKNOWN), never a provider code or message. */
+            errorType: string | null;
             /** @description An integrity alert is open on this request. */
             integrityAlert: boolean;
         };
