@@ -178,6 +178,42 @@ describe('LegacyOpenItemService.exportCsv', () => {
   });
 });
 
+describe('LegacyOpenItemService.exportCsv sorted', () => {
+  it('reads the sort keys and each chunk inside the tenant and keeps the chosen order', async () => {
+    const rows = ['2020-02-01', '2020-01-01'].map((due, index) => ({
+      id: `id-${index}`,
+      doc_no: `RE-${index}`,
+      doc_date: new Date('2019-12-01T00:00:00.000Z'),
+      due_date: new Date(`${due}T00:00:00.000Z`),
+      instalment_due_date: null,
+      currency: 'EUR',
+      gross_total: new Prisma.Decimal(1),
+      remaining_amount: new Prisma.Decimal(1),
+      customer: null,
+      payload_json: {},
+    }));
+    const findMany = jest.fn((args: { where: { tenant_id?: string } }) =>
+      Promise.resolve(args.where.tenant_id === 't1' ? rows : []),
+    );
+    const service = new LegacyOpenItemService(
+      { legacyDocument: { findMany } } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    const lines: string[] = [];
+    for await (const line of service.exportCsv({ sort: 'dueDate' }, 'de')) {
+      lines.push(line);
+    }
+    expect(lines.slice(1).map((line) => line.split(';')[2])).toEqual([
+      'RE-1',
+      'RE-0',
+    ]);
+    expect(findMany.mock.calls.map(([args]) => args.where.tenant_id)).toEqual([
+      't1',
+      't1',
+    ]);
+  });
+});
+
 describe('LegacyOpenItemService.customerOverdueFlag', () => {
   type InvoiceArgs = {
     where: {
@@ -259,7 +295,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
 });
 
 describe('LegacyOpenItemService.list', () => {
-  it('sums the overdue amount over the same typo hits as the list', async () => {
+  it('reads rows, overdue sum and age groups over the same typo hits', async () => {
     const findMany = jest.fn((_args: { where: object }) => Promise.resolve([]));
     const service = new LegacyOpenItemService(
       {
@@ -280,7 +316,8 @@ describe('LegacyOpenItemService.list', () => {
 
     await service.list({ search: 'Pölzll' }, { page: 1, pageSize: 50 });
 
-    expect(findMany).toHaveBeenCalledTimes(2);
+    // The page, the overdue sum and the four age groups.
+    expect(findMany).toHaveBeenCalledTimes(6);
     for (const [args] of findMany.mock.calls) {
       expect(JSON.stringify(args.where)).toContain(
         '{"customer_id":{"in":["c1"]}}',
