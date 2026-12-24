@@ -1586,6 +1586,55 @@ describe('StockTransferDetail', () => {
       lines: [{ ...baseLine, shippedQty: '2.000', missingQty: '2' }],
     }
 
+    it('reports goods as not arrived after saying that nothing is booked back', async () => {
+      const mutations = setup({ transfer: { status: 'SHIPPED' }, lines: [{ ...baseLine, shippedQty: '2.000' }] })
+      renderPage()
+
+      fireEvent.change(within(lineRow()).getByPlaceholderText(detail.returnQtyPlaceholder), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByLabelText(detail.returnReasons.NOT_ARRIVED))
+      expect(dialog).toHaveAccessibleDescription(detail.returnDialog.effectNotArrived)
+      fireEvent.click(within(dialog).getByRole('button', { name: detail.returnDialog.confirmNotArrived }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.reportedMissing))
+      expect(mutations.return.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'NOT_ARRIVED', lines: [{ id: 'line-1', returnQty: 2 }] }),
+      )
+    })
+
+    it('names the written-off loss and its reason in the history', async () => {
+      setup({})
+      apiMocks.useStockTransferHistory.mockReturnValue({
+        data: [
+          { id: 'lost-0', kind: 'LOST', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: 'Paket fehlt', lines: [] },
+        ],
+        isLoading: false,
+        error: null,
+      })
+      renderPage()
+
+      const lost = await screen.findByTestId('transfer-history-LOST')
+      expect(lost).toHaveTextContent(detail.history.steps.LOST)
+      expect(lost).toHaveTextContent('Paket fehlt')
+    })
+
+    it('keeps the card and names the part when the server refuses the write-off', async () => {
+      const mutations = setup(open)
+      mutations.writeOff.mutateAsync.mockRejectedValue({
+        response: { status: 422, data: { code: 'STOCK_TRANSFER_LOSS_VALUE_MISSING', lineId: 'line-1', sku: 'BRK-001' } },
+      })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.writeOffLoss }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.change(within(dialog).getByLabelText(clarification.note), { target: { value: 'Verlust' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: actions.writeOffLoss }))
+
+      await waitFor(() => expect(within(lineRow()).getByRole('alert')).toHaveTextContent('BRK-001'))
+      expect(screen.getByTestId('transfer-clarification')).toBeInTheDocument()
+    })
+
     it('books a found quantity back after the confirmation', async () => {
       const mutations = setup(open)
       renderPage()

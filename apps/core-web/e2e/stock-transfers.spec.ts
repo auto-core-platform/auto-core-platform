@@ -10,6 +10,7 @@ import { DE_STATUS } from './helpers/de-enums'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import { watchForErrors } from './utils/hr-employee-mocks'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
@@ -1149,7 +1150,7 @@ test.describe('Stock Transfer site switch hint (AUT-1680)', () => {
 test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
   test.use({ viewport: { width: 1400, height: 900 } })
 
-  test('the positions table shows every column without cutting any off', async ({ page }) => {
+  test('the positions table shows every column without cutting any off', async ({ page }, testInfo) => {
     await routeBinDetail(page)
 
     await expect(page.locator('[data-table-list="true"]')).toHaveCount(0)
@@ -1180,6 +1181,38 @@ test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
     await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
     await expect(page.getByText(`${SOURCE_BIN.code} — ${SOURCE_BIN.name}`).first()).toBeVisible()
     await expect(page.getByText(`${DEST_BIN.code} — ${DEST_BIN.name}`).first()).toBeVisible()
+    await testInfo.attach('transfer-detail-columns-de-1400', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
+test.describe('Stock Transfer not-arrived clarification (AUT-3542)', () => {
+  test.use({ viewport: { width: 375, height: 800 } })
+
+  test('WHEN the source site starts writing off missing goods THEN the dialog asks for a reason first', async ({ page }, testInfo) => {
+    const base = binTransfer('SHIPPED', { approved: '2.000', shipped: '2.000', received: '0.000' })
+    await routeTransferDetail(
+      page,
+      { ...base, returnReason: 'NOT_ARRIVED', lines: base.lines.map((line) => ({ ...line, missingQty: '2.000' })) },
+      { activeSiteId: MAIN_SITE_ID },
+    )
+
+    await page.getByRole('button', { name: deInventory.actions.writeOffLoss }).click()
+    const dialog = page.getByRole('alertdialog')
+    const confirm = dialog.getByRole('button', { name: deInventory.actions.writeOffLoss })
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(
+      deInventory.stockTransfers.detail.clarification.blocker.noteMissing,
+    )
+    await expect.poll(heightOf(confirm)).toBeGreaterThanOrEqual(44)
+    await expectNoPageScroll(page)
+
+    await testInfo.attach('transfer-clarification-writeoff-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
 
