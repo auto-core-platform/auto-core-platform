@@ -147,6 +147,14 @@ describe('tyre check-in receipt (Typst)', () => {
     expect(text).toContain(createPdfTranslator('de')('tyreReceipt.l6NoPrices'));
   });
 
+  it('prints a check-in note that no font covers with a substitute', async () => {
+    const { text } = await textOf(data({ conditionNotes: 'Profil ≥ 3 mm' }), {
+      documentLocale: 'de',
+    });
+
+    expect(text).toContain('Profil \uFFFD 3 mm');
+  });
+
   it('fails closed when the frozen logo bytes are missing', async () => {
     await expect(
       renderer.render('tenant-a', data(), { documentLocale: 'de', branding }),

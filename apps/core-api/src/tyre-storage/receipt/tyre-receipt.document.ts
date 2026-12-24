@@ -161,6 +161,8 @@ export function buildTyreReceiptDocument(
   return {
     logoPng: branding?.logo ? options.logoPng : undefined,
     images: signature ? { [signature.name]: signature.bytes } : undefined,
+    // The check-in event and its note cannot be edited, and the customer may already have signed.
+    substituteUnsupported: true,
     snapshot: {
       schema_version: 2,
       tenant_id: tenantId,
