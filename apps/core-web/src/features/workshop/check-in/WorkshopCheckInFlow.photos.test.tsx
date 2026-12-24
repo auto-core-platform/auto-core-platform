@@ -41,7 +41,7 @@ vi.mock('@/api/workshop-check-in', () => ({
   useCompleteWorkshopCheckIn: () => ({ mutateAsync: mocks.complete, isPending: false }),
   useUploadWorkshopCheckInMedia: () => ({ mutateAsync: mocks.upload }),
   useUpdateWorkshopCheckInInspection: () => ({ mutateAsync: vi.fn() }),
-  workshopCheckInKeys: { record: (orderId: string) => ['workshop-check-in', orderId] },
+  workshopCheckInKeys: { record: (orderId: string) => ['workshop-check-in', orderId], inspection: (orderId: string) => ['inspection', orderId], media: (orderId: string) => ['media', orderId] },
   fetchWorkshopCheckInRecord: async () => mocks.record,
 }))
 vi.mock('./useCheckInOffline', async () => {

@@ -285,7 +285,7 @@ describe('VehicleSalePage new sale', () => {
     renderSalePage('/vehicle-stock/sales/new?vehicleId=vehicle-1')
 
     expect(screen.getByRole('heading', { level: 1, name: sale.title })).toBeInTheDocument()
-    expect(screen.getByText(`2018 Volkswagen Golf · ${sale.subtitleMargin}`)).toBeInTheDocument()
+    expect(screen.getByText(`2018 Volkswagen Golf · ${deVehicleStock.tax.margin}`)).toBeInTheDocument()
     expect(screen.queryByText('DRAFT')).not.toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: sale.downloadKaufvertrag })).toBeDisabled()
@@ -691,7 +691,7 @@ describe('VehicleSalePage previews', () => {
 
     expect(screen.getByText(sale.preview.costBasis).nextElementSibling).toHaveTextContent(formattedCurrencyPattern(9500))
     expect(screen.getByText(sale.preview.marginVat).nextElementSibling).toHaveTextContent(formattedCurrencyPattern(416.67))
-    expect(screen.getByText(sale.preview.taxMode).nextElementSibling).toHaveTextContent(sale.preview.taxModeMarginScheme)
+    expect(screen.getByText(sale.preview.taxMode).nextElementSibling).toHaveTextContent(deVehicleStock.tax.margin)
   })
 
   it('falls back to the vehicle cost basis and a dash for a missing margin VAT', () => {

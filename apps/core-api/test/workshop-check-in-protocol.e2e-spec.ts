@@ -1,0 +1,389 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import sharp from 'sharp';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { createGlobalValidationPipe } from '../src/common/index.js';
+import { MechanicMediaStorage } from '../src/mechanic/mechanic-media.storage.js';
+import { FakeEmailProvider } from '../src/notifications/email/fake-email-provider.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { lettersAndDigits, readPdfText } from './pdf-text-test-utils.js';
+import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  runWithTenantContext,
+  seedTestEmployee,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+jest.setTimeout(60000);
+
+const INTERNAL_NOTE = 'Kulanz vom Chef zugesagt';
+const MECHANIC_NOTE = 'Interne Mechanikernotiz';
+const TASK_TITLE = 'Bremsen pruefen';
+const REQUEST = 'Bremsen quietschen beim Anfahren';
+
+describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
+  let app: INestApplication;
+  let base: PrismaService;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let otherTenantId: string;
+  let authToken: string;
+  let otherAuthToken: string;
+  let techToken: string;
+  let siteId: string;
+  let customerId: string;
+  let orderId: string;
+  let mailer: FakeEmailProvider;
+  let photoBytes: Buffer;
+  const env = { ...process.env };
+  const mockMediaStorage: Partial<MechanicMediaStorage> = {
+    uploadCheckInPhoto: jest.fn().mockImplementation(async (params) => ({
+      storageBucket: 'test-workshop-media-bucket',
+      storageKey: `tenants/t/check-in/${params.objectId ?? 'photo'}.jpg`,
+    })),
+    uploadCheckInSignature: jest.fn().mockImplementation(async (params) => ({
+      storageBucket: 'test-workshop-media-bucket',
+      storageKey: `tenants/t/check-in/${params.objectId ?? 'signature'}.png`,
+    })),
+    readObjectBytes: jest.fn().mockImplementation(async () => photoBytes),
+    generateSignedReadUrl: jest
+      .fn()
+      .mockResolvedValue('https://example.test/photo.jpg'),
+    deleteObjectIfExists: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const protocolUrl = (id: string) =>
+    `/api/workshop/orders/${id}/check-in/protocol`;
+
+  const downloadPdf = async (id: string, token = authToken) => {
+    const res = await request(app.getHttpServer())
+      .get(`${protocolUrl(id)}/pdf`)
+      .set('Authorization', `Bearer ${token}`)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect(res.headers['content-type']).toMatch(/application\/pdf/);
+    const { text } = await readPdfText(res.body as Buffer);
+    // pdf.js drops some punctuation glyphs, so wording is compared on letters and digits.
+    return lettersAndDigits(text);
+  };
+
+  const createOrder = async (number: string) => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: 'W-1234X',
+        vin: `VIN-${number}-${Date.now()}`,
+        customer_id: customerId,
+      },
+    });
+    return prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `${number}-${Date.now()}`,
+        site_id: siteId,
+        customer_id: customerId,
+        vehicle_id: vehicle.id,
+        odometer: 125000,
+        fuel_level: 40,
+        status: 'INTAKE',
+        reported_issue: REQUEST,
+        notes: INTERNAL_NOTE,
+        pickup_promised_at: new Date(Date.now() + 86_400_000),
+        callback_phone: '+43 660 1112223',
+        approval_limit_cents: 35000,
+        tasks: {
+          create: {
+            tenant_id: tenantId,
+            title: TASK_TITLE,
+            mechanic_notes: MECHANIC_NOTE,
+          },
+        },
+      },
+    });
+  };
+
+  beforeAll(async () => {
+    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    process.env.WORKSHOP_MEDIA_BUCKET = 'test-workshop-media-bucket';
+    photoBytes = await sharp({
+      create: {
+        width: 120,
+        height: 60,
+        channels: 4,
+        background: { r: 200, g: 0, b: 0, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(MechanicMediaStorage)
+      .useValue(mockMediaStorage)
+      .compile();
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(createGlobalValidationPipe());
+    await app.init();
+    mailer = app.get(FakeEmailProvider, { strict: false });
+
+    base = app.get<PrismaService>(PrismaService);
+    const authService = app.get<AuthService>(AuthService);
+    const tenantA = await createTestTenant(base, 'aut3907a');
+    const tenantB = await createTestTenant(base, 'aut3907b');
+    tenantId = tenantA.tenantId;
+    otherTenantId = tenantB.tenantId;
+    authToken = createTestAuthToken(authService, tenantA);
+    otherAuthToken = createTestAuthToken(authService, tenantB);
+    techToken = await createMemberBearer(base, authService, tenantA, 'TECH');
+    prisma = createTenantAwarePrisma(base, tenantId);
+    siteId = await resolveTestMainSiteId(base, tenantId);
+
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Pilot',
+        last_name: 'Customer',
+        type: 'PRIVATE',
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+        email: 'pilot.customer@example.com',
+        contact_email_ok: true,
+      },
+    });
+    customerId = customer.id;
+    const user = await base.user.findUniqueOrThrow({
+      where: { firebaseUid: tenantA.firebaseUid },
+      select: { id: true },
+    });
+    await runWithTenantContext(tenantId, () =>
+      seedTestEmployee(base, {
+        tenantId,
+        name: 'Advisor',
+        role: 'SERVICE_ADVISOR',
+        userId: user.id,
+      }),
+    );
+    orderId = (await createOrder('WO-AUT3907')).id;
+  });
+
+  afterAll(async () => {
+    process.env = env;
+    await cleanupTestTenantGraph(base, tenantId);
+    await cleanupTestTenantGraph(base, otherTenantId);
+    await teardownTestApp(app);
+  });
+
+  beforeEach(() => {
+    mailer.reset();
+    process.env.NOTIFICATION_EMAIL_MODE = 'fake';
+    process.env.NOTIFICATION_EMAIL_FROM_ADDRESS = 'noreply@example.com';
+  });
+
+  it('refuses the protocol while the check-in is a draft', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${orderId}/check-in`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ id: '39070000-0000-4000-8000-000000000001' })
+      .expect(201);
+    const res = await request(app.getHttpServer())
+      .get(`${protocolUrl(orderId)}/pdf`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(409);
+    expect(res.body.code).toBe('CHECK_IN_PROTOCOL_NOT_COMPLETED');
+  });
+
+  it('WHEN the check-in is signed THEN the customer PDF holds request, condition and commitments, and nothing internal', async () => {
+    const checkInUrl = `/api/workshop/orders/${orderId}/check-in`;
+    await request(app.getHttpServer())
+      .patch(checkInUrl)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expected_revision: 1,
+        items_left: 'Regenschirm',
+        key_count: 2,
+        damage_markers: [
+          {
+            id: '39070000-0000-4000-8000-000000000002',
+            zone_id: 'REAR_BUMPER',
+            type: 'SCRATCH',
+            note: 'Kratzer links',
+            media_ids: [],
+          },
+        ],
+      })
+      .expect(200);
+    const signatureId = '39070000-0000-4000-8000-000000000003';
+    await request(app.getHttpServer())
+      .post(`${checkInUrl}/media`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', '2')
+      .attach('file', photoBytes, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const draft = await request(app.getHttpServer())
+      .get(checkInUrl)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`${checkInUrl}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expected_revision: draft.body.revision,
+        signature_media_id: signatureId,
+        signed_by_name: 'Pilot Customer',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'de',
+        acknowledged: true,
+      })
+      .expect(200);
+
+    const text = await downloadPdf(orderId);
+    for (const expected of [
+      'Annahmeprotokoll',
+      'Pilot Customer',
+      'Golf',
+      'W-1234X',
+      REQUEST,
+      '125.000 km',
+      '40%',
+      'Schlüsselanzahl: 2',
+      'Regenschirm',
+      'Kratzer links',
+      'Zugesagte Abholung',
+      '+43 660 1112223',
+      '350,00',
+      'Ersatzwagen: Keiner',
+      'Kundenbestätigung',
+    ]) {
+      // Headings are upper-cased by CSS.
+      expect(text.toLowerCase()).toContain(
+        lettersAndDigits(expected).toLowerCase(),
+      );
+    }
+    for (const forbidden of [
+      INTERNAL_NOTE,
+      MECHANIC_NOTE,
+      TASK_TITLE,
+      'INTERNES DOKUMENT',
+    ]) {
+      expect(text.toLowerCase()).not.toContain(
+        lettersAndDigits(forbidden).toLowerCase(),
+      );
+    }
+  });
+
+  it('keeps the signed content when the work order changes afterwards', async () => {
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: {
+        reported_issue: 'Nachtraeglich geaendert',
+        approval_limit_cents: 99900,
+      },
+    });
+    const text = await downloadPdf(orderId);
+    expect(text).toContain(lettersAndDigits(REQUEST));
+    expect(text).toContain('35000');
+    expect(text).not.toContain('Nachtraeglichgeaendert');
+  });
+
+  it('mails the protocol as a PDF attachment to the stored address, only on request', async () => {
+    expect(mailer.sent).toHaveLength(0);
+    const res = await request(app.getHttpServer())
+      .post(`${protocolUrl(orderId)}/email`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(res.body).toEqual({ sentTo: 'pilot.customer@example.com' });
+    expect(mailer.sent).toHaveLength(1);
+    const [{ message }] = mailer.sent;
+    expect(message.to).toBe('pilot.customer@example.com');
+    expect(message.subject).toContain('Annahmeprotokoll');
+    expect(message.attachments).toHaveLength(1);
+    const attached = await readPdfText(message.attachments![0].content);
+    expect(lettersAndDigits(attached.text)).not.toContain(
+      lettersAndDigits(INTERNAL_NOTE),
+    );
+  });
+
+  it.each([
+    [
+      'missing',
+      { email: null, contact_email_ok: false },
+      'CHECK_IN_PROTOCOL_EMAIL_MISSING',
+    ],
+    [
+      'not confirmed',
+      { email: 'pilot.customer@example.com', contact_email_ok: false },
+      'CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED',
+    ],
+  ])(
+    'refuses to mail when the address is %s and names it',
+    async (_label, data, code) => {
+      await prisma.customer.update({ where: { id: customerId }, data });
+      const res = await request(app.getHttpServer())
+        .post(`${protocolUrl(orderId)}/email`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(422);
+      expect(res.body.code).toBe(code);
+      expect(mailer.sent).toHaveLength(0);
+      await prisma.customer.update({
+        where: { id: customerId },
+        data: {
+          email: 'pilot.customer@example.com',
+          contact_email_ok: true,
+        },
+      });
+    },
+  );
+
+  it('reports an undeliverable mail when sending is switched off', async () => {
+    process.env.NOTIFICATION_EMAIL_MODE = 'off';
+    const res = await request(app.getHttpServer())
+      .post(`${protocolUrl(orderId)}/email`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(422);
+    expect(res.body.code).toBe('CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED');
+    expect(mailer.sent).toHaveLength(0);
+  });
+
+  it('returns 403 for a technician and 404 across tenants', async () => {
+    await request(app.getHttpServer())
+      .get(`${protocolUrl(orderId)}/pdf`)
+      .set('Authorization', techToken)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`${protocolUrl(orderId)}/email`)
+      .set('Authorization', techToken)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(`${protocolUrl(orderId)}/pdf`)
+      .set('Authorization', `Bearer ${otherAuthToken}`)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(`${protocolUrl(orderId)}/email`)
+      .set('Authorization', `Bearer ${otherAuthToken}`)
+      .expect(404);
+    expect(mailer.sent).toHaveLength(0);
+  });
+});

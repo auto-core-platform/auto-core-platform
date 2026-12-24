@@ -160,6 +160,11 @@ function ListRowAdditionalFields({ row }: { row: DataTableBodyRowModel<object> }
   )
 }
 
+function ListRowDetail<TData extends object>({ record, rowBehaviour }: { record: TData; rowBehaviour?: DataTableRowBehaviour<TData> }) {
+  const detail = rowBehaviour?.renderRowDetail?.(record)
+  return detail ? <div className="w-full">{detail}</div> : null
+}
+
 function DataTableListRow<TData extends object>({
   row,
   slots,
@@ -203,6 +208,7 @@ function DataTableListRow<TData extends object>({
       {/* Wide content (controls, notes) needs its own line: inside the slots it would be truncated or squeeze the row. */}
       {detailsCell ? <div className="w-full px-3 pb-2">{detailsCell}</div> : null}
       <ListRowAdditionalFields row={row} />
+      <ListRowDetail record={record} rowBehaviour={rowBehaviour} />
       {!interactionLocked && !isPending ? (
         <DataTableRowActions row={record} rowBehaviour={rowBehaviour} />
       ) : null}

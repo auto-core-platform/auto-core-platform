@@ -864,7 +864,8 @@
       "free_one": "{{hours}} h frei · {{count}} Auftrag",
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
       "unassign": "Zuweisung entfernen",
-      "informCustomer": "Kunde informieren"
+      "informCustomer": "Kunde informieren",
+      "move": "Termin verschieben"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
@@ -1918,6 +1919,7 @@
     "colQty": "Menge",
     "colUnitPrice": "Einzelpreis",
     "colDiscount": "Rabatt",
+    "rounding": "Rundung",
     "colNet": "Netto",
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
@@ -2349,7 +2351,7 @@
     },
     "cost": {
       "title": "Kosten",
-      "dailyRate": "Tagessatz",
+      "dailyRate": "Tagessatz inkl. USt",
       "noRate": "Kein Tagessatz",
       "days": "Tage (tatsächlich / geplant)",
       "daysValue": "{{actual}} / {{planned}}",
@@ -2357,9 +2359,9 @@
       "lateValue": "{{count}} Tag(e)",
       "fuel": "Tank (Ausgabe → Rückgabe)",
       "fuelValue": "{{out}} % → {{in}} %",
-      "proposal": "Vorschlag",
+      "proposal": "Vorschlag inkl. USt",
       "bearer": "Kostenträger",
-      "amount": "Betrag (€)",
+      "amount": "Betrag (€) inkl. USt",
       "reason": "Grund",
       "noOrder": "Kein Auftrag: Betrag kommt auf „Noch zu verrechnen“.",
       "orderInvoiced": "Auftrag verrechnet: Betrag kommt auf „Noch zu verrechnen“.",
@@ -2840,6 +2842,7 @@
       "net": "Netto",
       "vat": "MwSt.",
       "vatRate": "MwSt. {{rate}} %",
+      "rounding": "Rundung",
       "gross": "Gesamt"
     }
   },
@@ -3075,7 +3078,7 @@
     "address": "Anschrift",
     "phone": "Telefon",
     "termsSection": "Konditionen",
-    "dailyRate": "Tagessatz",
+    "dailyRate": "Tagessatz inkl. USt",
     "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
     "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
     "signatureDatePlace": "Datum, Ort",
@@ -3230,6 +3233,22 @@
       "selectPhoto": "Foto {{id}} auswählen",
       "pending": "Wird verarbeitet…",
       "unassigned": "Noch keinem Schaden zugeordnet"
+    },
+    "protocol": {
+      "title": "Annahmeprotokoll",
+      "print": "Protokoll drucken",
+      "email": "Per E-Mail senden",
+      "printPalette": "Annahmeprotokoll drucken",
+      "emailPalette": "Annahmeprotokoll per E-Mail senden",
+      "confirmTitle": "Protokoll senden?",
+      "confirmBody": "An {{email}}",
+      "confirm": "Senden",
+      "cancel": "Abbrechen",
+      "sent": "Protokoll gesendet an {{email}}",
+      "failed": "Protokoll konnte nicht geladen werden.",
+      "noCustomer": "Am Auftrag fehlt der Kunde.",
+      "noEmail": "Beim Kunden fehlt die E-Mail-Adresse.",
+      "unconfirmed": "E-Mail beim Kunden noch nicht bestätigt."
     },
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
@@ -3821,8 +3840,15 @@
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",
       "invoicesOpen": "Offene Rechnungen",
+      "purchaseBillsDue": "Diese Woche zu zahlen",
+      "bankOpenLines": "Offene Bankzeilen",
+      "dunningDue": "Mahnungen fällig",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
-      "gewaehrleistungDue": "Gewährleistung endet bald"
+      "gewaehrleistungDue": "Gewährleistung endet bald",
+      "partsShortages": "Fehlteile",
+      "purchaseOrdersOverdue": "Bestellungen überfällig",
+      "pickingToday": "Heute zu kommissionieren",
+      "stockTransfersOpen": "Umlagerungen offen"
     }
   },
   "estimateQuote": {
@@ -3885,6 +3911,13 @@
       "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
       "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
       "removeDescriptionGeneric": "Bereitgelegte Teile ({{qty}} Stk.) ins Lager zurückbuchen und Position entfernen?",
+      "demandLabel": "Teil noch benötigt?",
+      "stillNeeded": "Ja, noch benötigt",
+      "notNeeded": "Nein, nicht benötigt",
+      "lineKeeps": "Position bleibt bei {{qty}}, Teil wieder offen.",
+      "lineNewQuantity": "Neue Menge der Position: {{qty}}",
+      "lineRemoved": "Position wird entfernt.",
+      "demandRequired": "Bitte angeben, ob noch benötigt.",
       "quantityLabel": "Rückgabemenge",
       "locationLabel": "Lagerplatz",
       "locationPlaceholder": "Lagerplatz wählen …",
@@ -4074,6 +4107,32 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "moveAppointment": {
+    "title": "Termin verschieben",
+    "date": "Datum",
+    "durationMixed": "{{hours}} h {{minutes}} min",
+    "currentMechanic": "Aktueller Mechaniker",
+    "save": "Verschieben",
+    "saveAnyway": "Trotzdem verschieben",
+    "retry": "Erneut prüfen",
+    "warning": {
+      "outsideHours": "Außerhalb der Öffnungszeiten ({{hours}})",
+      "mechanicAway": "Mechaniker ist abwesend",
+      "mechanicBusy": "Mechaniker ist bei {{orderNumber}} eingeteilt"
+    },
+    "reason": {
+      "input": "Datum und Uhrzeit eingeben",
+      "unchanged": "Noch nichts geändert",
+      "past": "Beginn liegt in der Vergangenheit",
+      "loadFailed": "Zieltag konnte nicht geprüft werden",
+      "checking": "Zieltag wird geprüft …",
+      "closed": "Werkstatt an diesem Tag geschlossen",
+      "bayOccupied": "Arbeitsplatz belegt durch {{orderNumber}}",
+      "selectBay": "Arbeitsplatz wählen",
+      "bayHeld": "Arbeitsplatz durch Online-Anfrage reserviert"
+    },
+    "inactiveBay": "{{name}} (deaktiviert)"
   },
   "costBearers": {
     "customerPays": "Kunde zahlt",

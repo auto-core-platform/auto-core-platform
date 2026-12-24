@@ -9,6 +9,7 @@ import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-el
 import { clearUndoEligibleEntry, getBankUndoEligibleEntry } from '@/features/interaction/undo-eligible-entry-store'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { bankSuggestionFixture } from '@/test/bank-suggestions'
+import { formatIsoDateOnly } from '@/lib/format'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import BankReconciliationPage from './BankReconciliationPage'
@@ -624,6 +625,44 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       await waitFor(() => expect(confirmCalls()).toHaveLength(1))
       expect(JSON.parse(String((confirmCalls()[0][1] as RequestInit).body))).toMatchObject({ invoiceId: 'inv-6' })
     })
+  })
+
+  it('AUT-2918: card and search hit name customer and dates; opening the invoice keeps the selection', async () => {
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+    const facts = { customerName: 'Gerhard Moser', invoiceDate: day(-30), dueDate: day(-10) }
+    const base = mockFetchWithAuth.getMockImplementation()!
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+        return jsonResponse({ data: [{ ...SUGGESTIONS_TX_1.data[0], ...facts }] })
+      }
+      if (url.includes('/candidates?')) {
+        const hit = { invoiceId: 'inv-9', invoiceNumber: 'RE-2026-0009', ...facts, dueDate: day(10) }
+        return jsonResponse({ data: [{ ...hit, outstandingAmount: '300.00', suggestedAmount: '300.00' }] })
+      }
+      return base(url, init)
+    })
+    renderPage()
+
+    const overdue = `überfällig seit ${formatIsoDateOnly(facts.dueDate)}`
+    expect(await screen.findByText(overdue)).toBeInTheDocument()
+    const card = document.querySelector<HTMLElement>('[data-suggestion-card="0"]')!
+    expect(card).toHaveTextContent('Gerhard Moser')
+    expect(card).toHaveTextContent(formatIsoDateOnly(facts.invoiceDate))
+
+    const checkbox = screen.getByRole('checkbox', { name: /RE-2026-0042/ })
+    fireEvent.click(checkbox)
+    const link = screen.getByRole('link', { name: 'RE-2026-0042 in neuem Tab öffnen' })
+    expect(link).toHaveAttribute('target', '_blank')
+    fireEvent.click(link)
+    expect(checkbox).toBeChecked()
+
+    fireEvent.change(screen.getByRole('searchbox', { name: deFinance.bankReconciliation.manual.searchLabel }), {
+      target: { value: 'Moser' },
+    })
+    const row = await screen.findByRole('button', { name: /RE-2026-0009/ })
+    expect(row).toHaveTextContent('Gerhard Moser')
+    expect(row).toHaveTextContent(formatIsoDateOnly(facts.invoiceDate))
+    expect(row).toHaveTextContent(`fällig ${formatIsoDateOnly(day(10))}`)
   })
 
   describe('one payment for four named invoices (AUT-2916)', () => {

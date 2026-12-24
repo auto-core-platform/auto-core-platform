@@ -80,7 +80,9 @@ export function customerTotals(summary: OrderCostBearerSummary, pending: { net: 
   const group = summary.groups.find((candidate) => candidate.cost_bearer === 'CUSTOMER')
   const net = group ? roundMoney(Number(group.total_net) + pending.net) : 0
   const tax = group ? roundMoney(Number(group.total_tax) + pending.tax) : 0
-  return { net, tax, gross: roundMoney(net + tax), vat: null }
+  // The server's gross, not net + VAT: a gross-priced line (loaner rate, AUT-3986) keeps its agreed amount.
+  const gross = group ? roundMoney(Number(group.total_gross) + pending.net + pending.tax) : 0
+  return { net, tax, gross, vat: null }
 }
 
 /** What the billing area shows for an order with other cost bearers. */
