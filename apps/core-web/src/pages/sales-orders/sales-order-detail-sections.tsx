@@ -19,6 +19,8 @@ import { summarizeTax } from './sales-order-tax'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
+import { SalesOrderStockBadge } from './SalesOrderStockBadge'
+import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
 
@@ -173,7 +175,15 @@ export function SalesOrderNotesCard({
 
 type ReleaseLine = (itemId: string) => void | Promise<void>
 
-function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items']; onReleaseLine?: ReleaseLine }) {
+function SalesOrderItemRows({
+  items,
+  stocks,
+  onReleaseLine,
+}: {
+  items: SalesOrder['items']
+  stocks: ReadonlyMap<string, PartStock>
+  onReleaseLine?: ReleaseLine
+}) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
@@ -189,11 +199,17 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
     )
   }
 
+  const stockBadge = (catalogItemId: string | null | undefined) => {
+    const stock = catalogItemId ? stocks.get(catalogItemId) : undefined
+    return stock && <SalesOrderStockBadge {...stock} />
+  }
+
   return items.map((item) => (
     <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2', ITEM_COLUMNS)}>
       <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
         <div className="font-medium">{item.description}</div>
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
+        {stockBadge(item.catalog_item_id)}
       </div>
       <div role="cell">
         <CardLabel>{t('orders.detail.columns.qty')}</CardLabel>
@@ -267,6 +283,7 @@ function SalesOrderDiscountSummary({ items }: { items: SalesOrder['items'] }) {
 
 export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrder; onReleaseLine?: ReleaseLine }) {
   const { t } = useTranslation('sales')
+  const stocks = useOpenSalesOrderStock(order)
 
   return (
     <Card>
@@ -283,7 +300,7 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
             <span role="columnheader">{t('orders.detail.columns.tax')}</span>
             <span role="columnheader" className="text-right">{t('orders.detail.columns.total')}</span>
           </LineHeaderRow>
-          <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
+          <SalesOrderItemRows items={order.items} stocks={stocks} onReleaseLine={onReleaseLine} />
         </div>
         <SalesOrderDiscountSummary items={order.items} />
         <OrderTotalsFooter

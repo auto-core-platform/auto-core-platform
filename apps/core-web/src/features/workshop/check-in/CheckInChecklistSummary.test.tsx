@@ -39,4 +39,11 @@ describe('CheckInChecklistSummary', () => {
     expect(defects).toHaveTextContent('Punkt 2 — Riss')
     expect(defects).not.toHaveTextContent('Punkt 1')
   })
+  it('AUT-3918: lists the note of an OK item, as the signed PDF prints it', () => {
+    items = [row('1', true, 'Wischer erneuert'), row('2', true)]
+    render(<CheckInChecklistSummary orderId="o1" />)
+    const listed = screen.getByTestId('check-in-checklist-summary-defects')
+    expect(listed).toHaveTextContent('Punkt 1 — Wischer erneuert')
+    expect(listed).not.toHaveTextContent('Punkt 2')
+  })
 })

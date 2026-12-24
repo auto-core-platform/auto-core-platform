@@ -10,6 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
+import { lockCreditNoteStockReturn } from '../credit-notes/credit-note-stock-return.js';
 import {
   findSkuConflict,
   isUniqueViolation,
@@ -143,10 +144,18 @@ export class InventoryItemMutationsService {
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
     assertStockQuantityValid({ unit: item.unit, quantity: dto.quantity });
-    const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      const referenceId = dto.creditNoteId
+        ? await lockCreditNoteStockReturn(tx, {
+            tenantId,
+            creditNoteId: dto.creditNoteId,
+            itemId,
+            quantity: dto.quantity,
+            authorizedSiteIds,
+          })
+        : dto.reference || MANUAL_RECEIPT_REFERENCE;
       // Same automatic value the receive dialog previews (average, else last EK).
       let costBasis: number | null = dto.unitCost ?? null;
       if (dto.unitCost === undefined) {

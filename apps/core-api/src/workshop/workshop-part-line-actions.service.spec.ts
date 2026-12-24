@@ -46,6 +46,7 @@ describe('WorkshopPartLineActionsService.issue', () => {
       siteContext as never,
       ledger as never,
       {} as never,
+      {} as never,
     );
   });
 

@@ -76,7 +76,7 @@ export function WorkshopPartRequestsPanel() {
     [cancelMutate, t],
   )
 
-  // Cmd+K: one child per open request (publishes through the palette's shared page-section slot).
+  // Cmd+K: one child per open request (its own section key, the pick queue publishes next to it).
   useEffect(() => {
     const entries = allowed
       ? requests.map((request) => ({
@@ -89,8 +89,8 @@ export function WorkshopPartRequestsPanel() {
       createWorkshopPartRequestCancelAction({ label: cancelLabel, entries }),
     ]
     const items = mapRegistryActionsToPalette(actions, access, {}, { open: setAssignActionId, cancel: (id) => void cancelById(id) }, () => '')
-    publishSelectionPaletteSection(items.length > 0 ? { heading: t('pick.requests.title'), items } : null)
-    return () => publishSelectionPaletteSection(null)
+    publishSelectionPaletteSection(items.length > 0 ? { heading: t('pick.requests.title'), items } : null, 'part-requests')
+    return () => publishSelectionPaletteSection(null, 'part-requests')
   }, [access, allowed, assignLabel, cancelById, cancelLabel, requests, t])
 
   if (!allowed) return null

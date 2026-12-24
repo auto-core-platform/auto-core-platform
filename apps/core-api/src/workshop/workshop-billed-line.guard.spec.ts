@@ -127,6 +127,7 @@ describe('WorkshopPartLineActionsService billed lines (AUT-4393)', () => {
     { getSiteId: () => Promise.resolve('site-1') } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
   it.each(['IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED'])(

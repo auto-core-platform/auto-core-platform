@@ -179,18 +179,6 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     createHandler: (deps) =>
       new VehicleNoticeImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
-  [ImportEntityType.LEGACY_OPEN_ITEM]: {
-    template: LEGACY_OPEN_ITEM_TEMPLATE,
-    applyOrder: 'row_no',
-    wizard: false,
-    createHandler: (deps) =>
-      new LegacyOpenItemImportHandler(
-        deps.prisma,
-        deps.audit,
-        deps.rowRunner,
-        deps.dashboardRealtime,
-      ),
-  },
   [ImportEntityType.OPEN_WORKSHOP_ORDER]: {
     template: OPEN_WORKSHOP_ORDER_TEMPLATE,
     applyOrder: 'row_no',
@@ -234,6 +222,18 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: true,
     createHandler: (deps) =>
       new TyreSetImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.LEGACY_OPEN_ITEM]: {
+    template: LEGACY_OPEN_ITEM_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new LegacyOpenItemImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+        deps.dashboardRealtime,
+      ),
   },
 } satisfies Partial<Record<ImportEntityType, ImportEntityTypeRegistration>>;
 

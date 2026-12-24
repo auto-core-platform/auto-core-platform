@@ -25,6 +25,7 @@ describe('import entity types from the core-api registry', () => {
       'VENDOR',
       'PART',
       'TYRE_SET',
+      'LEGACY_OPEN_ITEM',
     ])
     expect(types.indexOf('VENDOR')).toBeLessThan(types.indexOf('PART'))
   })
@@ -50,7 +51,6 @@ describe('import entity types from the core-api registry', () => {
       'LABOR_PRICE_GROUP',
       'LABOR_STANDARD_TIME',
       'LEGACY_INVOICE',
-      'LEGACY_OPEN_ITEM',
       'LEGACY_SERVICE_ORDER',
       'OPEN_WORKSHOP_ORDER',
       'STOCK_OPENING_BALANCE',

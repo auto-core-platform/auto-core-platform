@@ -339,10 +339,12 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await odometer.blur()
     await expect(odometer).toHaveValue('125.000')
     await expect(page.getByTestId('loaner-return-diff')).toContainText('110.000 km')
+    // Implausible for 3 days, so the dialog asks before saving (AUT-3978).
+    await page.getByRole('checkbox', { name: /110\.000 km in 3 Tagen/ }).check()
     await odometer.scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-km-grouped-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
-    await expect.poll(() => returnBody?.odometerIn).toBe(125000)
+    await expect.poll(() => returnBody).toMatchObject({ odometerIn: 125000, confirmOdometerJump: true })
     expect(problems).toEqual([])
   })
 
@@ -861,6 +863,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toHaveCount(0)
     await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Rückgabe korrigieren' })).toHaveCount(0)
     await testInfo.attach('loaner-read-only-no-write-actions-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -3419,4 +3422,155 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test.describe('AUT-3978: implausible return reading and correction of the last return', () => {
+    const lastReturn = {
+      ...mockBookings.data[0],
+      status: 'RETURNED',
+      odometerOut: 10000,
+      odometerIn: 101000,
+      fuelOut: 80,
+      fuelIn: 50,
+      damageNotesIn: null,
+      handedOverAt: '2026-10-10T09:00:00.000Z',
+      returnedAt: '2026-10-11T08:00:00.000Z',
+    }
+    const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+    async function shot(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
+      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    }
+
+    async function setupCorrection(
+      page: Page,
+      booking: unknown,
+      onCorrect: (body: Record<string, unknown>) => { status: number; body: unknown } = () => ({ status: 201, body: lastReturn }),
+    ) {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/last-return'), (route) =>
+        route.fulfill(json(200, { booking })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return-correction'), (route) => {
+        const result = onCorrect(route.request().postDataJSON() as Record<string, unknown>)
+        return route.fulfill(json(result.status, result.body))
+      })
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Rückgabe korrigieren' }).click()
+    }
+
+    test('101.000 km in 3 days asks before saving and sends the confirmation (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackBrowserErrors(page, 0)
+      let returnBody: Record<string, unknown> | undefined
+      await setupReturnRoutes(page, costPreview, (body) => {
+        returnBody = body
+        return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED' } }
+      })
+      await page.getByLabel('Kilometerstand').fill('106000')
+      const confirm = page.getByRole('checkbox', { name: '91.000 km in 3 Tagen, stimmt das?' })
+      await expect(confirm).not.toBeChecked()
+      await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+      await expect(page.getByText('Bitte bestätigen, dass der Stand stimmt')).toBeVisible()
+      expect(returnBody).toBeUndefined()
+      await confirm.scrollIntoViewIfNeeded()
+      await shot(page, testInfo, 'loaner-return-jump-unconfirmed-de-375')
+
+      await confirm.check()
+      await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+      await expect.poll(() => returnBody).toMatchObject({ odometerIn: 106000, confirmOdometerJump: true })
+      expect(problems).toEqual([])
+    })
+
+    test('a confirmation the server asks for is offered in the dialog (error state, de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const bodies: Record<string, unknown>[] = []
+      await setupReturnRoutes(page, costPreview, (body) => {
+        bodies.push(body)
+        return body.confirmOdometerJump
+          ? { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED' } }
+          : { status: 409, body: { statusCode: 409, code: 'LOANER_ODOMETER_IN_CONFIRM_REQUIRED', drivenKm: '1100', days: '1' } }
+      })
+      await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+      const confirm = page.getByRole('checkbox', { name: /1\.100 km in 1 Tag/ })
+      await confirm.scrollIntoViewIfNeeded()
+      await shot(page, testInfo, 'loaner-return-jump-server-de-375')
+      await confirm.check()
+      await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+      await expect.poll(() => bodies.at(-1)).toMatchObject({ confirmOdometerJump: true })
+    })
+
+    test('101000 is corrected to 10100 with a reason, then the car is handed over again (de, 375px)', async ({ page }, testInfo) => {
+      const problems = trackBrowserErrors(page, 0)
+      let correctionBody: Record<string, unknown> | undefined
+      let handOverBody: Record<string, unknown> | undefined
+      const note = '✎ 11.10.2026 10:15 · km 101000 → 10100 · Eine Null zu viel'
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), (route) => {
+        handOverBody = route.request().postDataJSON() as Record<string, unknown>
+        return route.fulfill(json(201, { ...mockBookings.data[0], status: 'HANDED_OVER' }))
+      })
+      await setupCorrection(page, lastReturn, (body) => {
+        correctionBody = body
+        return { status: 201, body: { ...lastReturn, odometerIn: 10100, notes: note } }
+      })
+      const dialog = page.getByRole('dialog', { name: 'Rückgabe korrigieren' })
+      await expect(dialog.getByLabel('Kilometerstand')).toHaveValue('101.000')
+      const save = dialog.getByRole('button', { name: 'Korrektur speichern' })
+      await expect(save).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund fehlt')
+      await shot(page, testInfo, 'loaner-correction-prefilled-de-375')
+
+      await dialog.getByLabel('Kilometerstand').fill('10100')
+      await dialog.getByRole('radio', { name: '¾' }).click()
+      await dialog.getByLabel('Grund *').fill('Eine Null zu viel')
+      await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+      await expect(dialog.getByText('Die Leihkosten bleiben unverändert.')).toBeVisible()
+      await save.scrollIntoViewIfNeeded()
+      await shot(page, testInfo, 'loaner-correction-filled-de-375')
+      await mockLastOdometer(page, { odometer: 10100, recordedAt: lastReturn.returnedAt })
+      await save.click()
+      await expectMountedToast(page, 'Rückgabe korrigiert')
+      expect(correctionBody).toMatchObject({ odometerIn: 10100, fuelIn: 75, reason: 'Eine Null zu viel' })
+      expect(correctionBody).not.toHaveProperty('confirmOdometerJump')
+
+      await page.getByRole('button', { name: 'Übergabe' }).click()
+      await expect(page.getByLabel('Kilometerstand')).toHaveValue('10.100')
+      await page.getByLabel('Kilometerstand').fill('10150')
+      await page.getByRole('radio', { name: '¾' }).click()
+      await page.getByLabel('Führerschein geprüft').check()
+      await shot(page, testInfo, 'loaner-correction-next-handover-de-375')
+      await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+      await expect.poll(() => handOverBody).toMatchObject({ odometerOut: 10150 })
+      expect(problems).toEqual([])
+    })
+
+    test('the old value stays visible in the booking history (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupLoanerRoutes(page)
+      await mockBookingsList(page, [{ ...lastReturn, odometerIn: 10100, notes: 'km 101000 → 10100 · Eine Null zu viel' }])
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      const note = page.getByTestId('loaner-note-booking-1')
+      await expect(note).toContainText('km 101000 → 10100')
+      await note.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await shot(page, testInfo, 'loaner-correction-history-de-375')
+    })
+
+    test('a vehicle without a return shows the empty state (de, 375px)', async ({ page }, testInfo) => {
+      await setupCorrection(page, null)
+      await expect(page.getByText('Noch keine Rückgabe vorhanden')).toBeVisible()
+      await shot(page, testInfo, 'loaner-correction-empty-de-375')
+    })
+
+    test('a rejected correction keeps the dialog open and says why (error state, de, 375px)', async ({ page }, testInfo) => {
+      await setupCorrection(page, lastReturn, () => ({
+        status: 409,
+        body: { statusCode: 409, code: 'LOANER_RETURN_NOT_CORRECTABLE' },
+      }))
+      const dialog = page.getByRole('dialog', { name: 'Rückgabe korrigieren' })
+      await dialog.getByLabel('Grund *').fill('Tippfehler')
+      await dialog.getByRole('button', { name: 'Korrektur speichern' }).click()
+      await expectMountedToast(page, 'Nur die letzte Rückgabe ist korrigierbar')
+      await expect(dialog).toBeVisible()
+      await shot(page, testInfo, 'loaner-correction-rejected-de-375')
+    })
+  })
 })

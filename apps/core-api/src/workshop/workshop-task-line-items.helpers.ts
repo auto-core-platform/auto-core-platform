@@ -190,6 +190,7 @@ export async function validateSubmittedLineItemIds(
         tax_rate: true,
         part_execution_status: true,
         catalog_item_id: true,
+        item_no: true,
       },
     })) ?? [];
 
@@ -263,6 +264,24 @@ export function assertSubmittedQuantitiesPositive(
 ): void {
   if (dto.items.some((item) => item.qty < 0.001)) {
     throw new BadRequestException('qty must not be less than 0.001');
+  }
+}
+
+/** The DTO lets an existing line pass without a number; only a line stored that way may keep it empty. */
+export function assertEmptyItemNoUnchanged(
+  existingItems: Array<{ id: string; item_no: string }>,
+  dto: ReplaceWorkshopTaskLineItemsDto,
+): void {
+  const storedWithout = new Set(
+    existingItems.filter((item) => item.item_no === '').map((item) => item.id),
+  );
+  const refused = dto.items.findIndex(
+    (item) => item.itemNo === '' && !storedWithout.has(item.id ?? ''),
+  );
+  if (refused >= 0) {
+    throw new BadRequestException([
+      `items.${refused}.itemNo should not be empty`,
+    ]);
   }
 }
 
@@ -679,6 +698,38 @@ export function buildNewTaskLineItemRecord(
   };
 }
 
+/**
+ * AUT-4413: a caller without the cost right never reads an operation's internal cost, so a new labor line without
+ * a rate takes it here.
+ */
+async function withOperationCostRates(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+): Promise<ReplaceWorkshopTaskLineItemsDto['items']> {
+  const unrated = items.filter(
+    (item) =>
+      resolveWorkshopLineItemType(item.type) === WorkshopLineItemType.LABOR &&
+      item.internalCostRate == null &&
+      item.laborOperationId,
+  );
+  if (unrated.length === 0) return items;
+  const operations = await tx.laborOperation.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: unrated.map((item) => item.laborOperationId!) },
+    },
+    select: { id: true, internal_cost: true },
+  });
+  const costs = new Map(operations.map((row) => [row.id, row.internal_cost]));
+  return items.map((item) => {
+    const cost = unrated.includes(item)
+      ? costs.get(item.laborOperationId!)
+      : null;
+    return cost == null ? item : { ...item, internalCostRate: Number(cost) };
+  });
+}
+
 export async function createNewTaskLineItems(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -691,7 +742,8 @@ export async function createNewTaskLineItems(
   }
 
   const batchStart = new Date();
-  const records = newItems.map((item, index) =>
+  const ratedItems = await withOperationCostRates(tx, tenantId, newItems);
+  const records = ratedItems.map((item, index) =>
     buildNewTaskLineItemRecord(
       tenantId,
       taskId,

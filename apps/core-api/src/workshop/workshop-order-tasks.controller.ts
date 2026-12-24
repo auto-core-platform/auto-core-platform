@@ -264,6 +264,19 @@ export class WorkshopOrderTasksController {
     return this.pickPartsService.releaseOrderedLine(orderId, lineId);
   }
 
+  @Post('orders/:id/pick-box-returned')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_confirmPickBoxReturned',
+    summary:
+      'Confirm that the staged box of a cancelled order went back to stock (frees its tote)',
+  })
+  @ApiOkResponse({ description: 'The tote is free again.' })
+  confirmPickBoxReturned(@Param('id') orderId: string) {
+    this.logAction('confirmPickBoxReturned');
+    return this.pickPartsService.confirmBoxReturned(orderId);
+  }
+
   @Get('orders/:id/staging-totes')
   @ApiOperation({ operationId: 'WorkshopController_getStagingTotes' })
   @ApiOkResponse({

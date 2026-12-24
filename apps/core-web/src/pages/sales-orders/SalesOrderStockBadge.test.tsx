@@ -16,4 +16,19 @@ describe('SalesOrderStockBadge', () => {
     expect(badge).toHaveAttribute('data-stock-state', state)
     expect(badge).toHaveTextContent(text)
   })
+  it.each([
+    [22, 100, 'verfügbar 22, 78 fehlen'],
+    [0, 1, 'verfügbar 0, 1 fehlt'],
+  ])('renders %s of %s as short', (available, required, text) => {
+    const { container } = render(<SalesOrderStockBadge available={available} required={required} />)
+    const badge = container.querySelector('[data-stock-state]')
+    expect(badge).toHaveAttribute('data-stock-state', 'short')
+    expect(badge).toHaveClass('text-destructive')
+    expect(badge).toHaveTextContent(text)
+  })
+
+  it('stays green while the quantity is covered', () => {
+    const { container } = render(<SalesOrderStockBadge available={22} required={22} />)
+    expect(container.querySelector('[data-stock-state]')).toHaveAttribute('data-stock-state', 'in-stock')
+  })
 })
