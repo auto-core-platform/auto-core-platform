@@ -63,8 +63,16 @@ type Options = {
   onPhotoUploaded: (media: WorkshopCheckInMedia) => void
   sendTurn?: CheckInSendTurn
   onPhotoRejected?: () => void
-  /** A photo was refused because the check-in was completed elsewhere. */
+  /** The check-in was completed elsewhere while photos or a draft still wait on this device. */
   onCompletedRemotely?: () => void
+}
+
+/** The device still has photos or draft values that the server lacks. */
+async function hasUnsentWork(scope: CheckInOfflineScope, checkIn: WorkshopCheckIn): Promise<boolean> {
+  if ((await listQueuedPhotosForScope(scope)).length > 0) return true
+  const stored = await loadCheckInOfflineDraft(scope)
+  if (!stored?.dirty) return false
+  return !(await serverHoldsDraft(scope, checkIn, stored.draft))
 }
 
 /** An unsent draft keeps the revision it was typed on, not the latest one seen. */
@@ -114,6 +122,7 @@ export function useCheckInOffline({
   const onRevisionSyncedRef = useRef(onRevisionSynced)
   const onRefreshRevisionRef = useRef(onRefreshRevision)
   const onPhotoUploadedRef = useRef(onPhotoUploaded)
+  const onCompletedRemotelyRef = useRef(onCompletedRemotely)
   const queuePausedRef = useRef(queuePaused)
   const prevActiveSiteIdRef = useRef<string | null>(null)
   const pausedForSiteSwitchRef = useRef(false)
@@ -130,8 +139,10 @@ export function useCheckInOffline({
     onRevisionSyncedRef.current = onRevisionSynced
     onRefreshRevisionRef.current = onRefreshRevision
     onPhotoUploadedRef.current = onPhotoUploaded
+    onCompletedRemotelyRef.current = onCompletedRemotely
   }, [
     onApplyLocalDraft,
+    onCompletedRemotely,
     onHydrateConflict,
     onPhotoUploaded,
     onRefreshRevision,
@@ -260,7 +271,7 @@ export function useCheckInOffline({
   }, [refreshQueuedPhotos])
 
   useEffect(() => {
-    if (!scope || !checkIn || readOnly) {
+    if (!scope || !checkIn) {
       return
     }
     const scopeKey = buildCheckInOfflineScopeKey(scope)
@@ -268,6 +279,12 @@ export function useCheckInOffline({
       return
     }
     hydratedScopeKeyRef.current = scopeKey
+    if (readOnly) {
+      void hasUnsentWork(scope, checkIn).then((unsent) => {
+        if (unsent) onCompletedRemotelyRef.current?.()
+      })
+      return
+    }
 
     void (async () => {
       const stored = await loadCheckInOfflineDraft(scope)
@@ -437,7 +454,11 @@ export function useCheckInOffline({
   )
 
   const retryFailedUploads = useCallback(() => {
-    if (!scope || readOnly) {
+    if (!scope) {
+      return
+    }
+    if (readOnly) {
+      onCompletedRemotelyRef.current?.()
       return
     }
     setQueuePaused(false)

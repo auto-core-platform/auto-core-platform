@@ -19,6 +19,8 @@ export type CheckInDraftSync = {
   unsent: { baseRevision: number } | null
   /** The save on its way, so that its own result is not taken for a change by someone else. */
   inFlight: UnansweredDraft | null
+  /** Saves that have started and not ended, also while they wait in line: the server may still get another draft. */
+  running: number
   unanswered: { current: UnansweredDraft[] }
   /** The draft the server refused for good. It is not sent again until it changes. */
   refused: CheckInDraftSnapshot | null
@@ -59,6 +61,7 @@ export function createDraftSync(): CheckInDraftSync {
     stored: null,
     unsent: null,
     inFlight: null,
+    running: 0,
     unanswered: { current: [] },
     refused: null,
     refusalShown: null,

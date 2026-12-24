@@ -3112,6 +3112,7 @@
     },
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
+      "changed": "Jemand anderes hat die Annahme inzwischen geändert. Die Änderungen wurden übernommen. Bitte prüfen Sie die Angaben und lassen Sie erneut unterschreiben.",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {

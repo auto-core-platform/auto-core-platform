@@ -40,30 +40,33 @@ const checkIn = {
   fuel_level: 50,
 } as unknown as WorkshopCheckIn
 
+const completedCheckIn = { ...checkIn, status: 'COMPLETED' } as WorkshopCheckIn
 const saved = draftFromCheckIn(checkIn)
 const withPhoto = { ...saved, damage_markers: [{ ...saved.damage_markers[0], media_ids: ['photo-1'] }] }
 
 /** Opens the page with a draft stored on revision 1, before the answer to its save arrived. */
-function reopen(draft: CheckInDraftSnapshot, queuedPhotoIds: string[] = []) {
-  store.load.mockImplementation(async (scope: unknown) => ({ scope, draft, dirty: true, serverBaseRevision: 1, updatedAt: Date.now() }))
+function reopen(draft: CheckInDraftSnapshot, queuedPhotoIds: string[] = [], { completed = false, dirty = true } = {}) {
+  store.load.mockImplementation(async (scope: unknown) => ({ scope, draft, dirty, serverBaseRevision: 1, updatedAt: Date.now() }))
   store.photos.mockResolvedValue(queuedPhotoIds.map((clientUploadId) => ({ clientUploadId, byteSize: 1, status: 'pending' })))
   const onApplyLocalDraft = vi.fn()
   const onHydrateConflict = vi.fn()
+  const onCompletedRemotely = vi.fn()
   const { result } = renderHook(() =>
     useCheckInOffline({
       orderId: 'order-1',
-      checkIn,
+      checkIn: completed ? completedCheckIn : checkIn,
       draft: saved,
       serverRevision: 2,
-      readOnly: false,
+      readOnly: completed,
       onApplyLocalDraft,
       onHydrateConflict,
       onRevisionSynced: vi.fn(),
       onRefreshRevision: vi.fn(),
       onPhotoUploaded: vi.fn(),
+      onCompletedRemotely,
     }),
   )
-  return { onApplyLocalDraft, onHydrateConflict, result }
+  return { onApplyLocalDraft, onHydrateConflict, onCompletedRemotely, result }
 }
 
 describe('useCheckInOffline after a reload during a save', () => {
@@ -102,4 +105,33 @@ it.each([
 
   expect(store.deleteDraft).toHaveBeenCalledTimes(1)
   expect(store.clearPhotos).toHaveBeenCalledTimes(deletions)
+})
+
+describe('a check-in that is already completed when the page loads', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const unsent = { ...saved, items_left: 'Koffer' }
+
+  it.each([
+    ['queued photos', saved, ['photo-1'], false],
+    ['an unsent draft', unsent, [], true],
+  ])('offers to discard %s', async (_name, draft, photos, dirty) => {
+    const { onCompletedRemotely } = reopen(draft, photos, { completed: true, dirty })
+    await waitFor(() => expect(onCompletedRemotely).toHaveBeenCalledTimes(1))
+  })
+
+  it.each([
+    ['nothing is left', saved, false],
+    ['the server holds the stored draft', saved, true],
+  ])('says nothing when %s', async (_name, draft, dirty) => {
+    const { onCompletedRemotely } = reopen(draft, [], { completed: true, dirty })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(onCompletedRemotely).not.toHaveBeenCalled()
+  })
+
+  it('opens the dialog from the retry button, because nothing can be uploaded', async () => {
+    const { onCompletedRemotely, result } = reopen(saved, [], { completed: true, dirty: false })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    act(() => result.current.retryFailedUploads())
+    expect(onCompletedRemotely).toHaveBeenCalledTimes(1)
+  })
 })

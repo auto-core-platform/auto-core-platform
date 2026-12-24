@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
+import { createCheckInSendTurn } from './check-in-send'
 import { fetchWorkshopCheckInRecord, type WorkshopCheckIn } from '@/api/workshop-check-in'
 import { toast } from 'sonner'
 
@@ -482,7 +483,7 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     )
     await waitFor(() => expect(hook.result.current.draft?.odometer).toBe(88000))
     const flush = async () => {
-      let revision: number | undefined
+      let revision: number | 'merged' | undefined
       await act(async () => {
         revision = await hook.result.current.flushBeforeNavigate()
       })
@@ -584,7 +585,7 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValueOnce(theirs)
     act(() => result.current.patchDraft({ odometer: 88100 }))
 
-    expect(await flush()).toBeUndefined()
+    expect(await flush()).toBe('merged')
     expect(result.current.draft).toMatchObject({ odometer: 88100, items_left: 'Kindersitz' })
     expect(await flush()).toBe(4)
   })
@@ -599,6 +600,33 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
 
     expect(await flush()).toBe(4)
     expect(onRevisionConflict).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['is answered', [40, 60]],
+    ['is overtaken', [60]],
+    ['fails', [40]],
+  ])('leaves no other value on the server when one is put back while its save waits in line and that save %s', async (outcome, expected) => {
+    mutateAsync.mockReset()
+    mutateAsync.mockImplementation(async ({ body }) => ({ ...baseRecord, ...body, revision: body.expected_revision + 1 }))
+    const sendTurn = createCheckInSendTurn()
+    const { result } = renderHook(() => useCheckInDraftAutosave({ orderId: 'order-1', record: baseRecord, readOnly: false, sendTurn }))
+    await waitFor(() => expect(result.current.draft).not.toBeNull())
+    // A photo upload is running.
+    let uploaded = () => {}
+    void sendTurn.run(() => new Promise<void>((resolve) => {
+      uploaded = resolve
+    }))
+    act(() => result.current.patchDraft({ fuel_level: 40 }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+    if (outcome === 'fails') mutateAsync.mockRejectedValueOnce(http(500))
+    act(() => result.current.patchDraft({ fuel_level: 60 }))
+    if (outcome === 'is overtaken') await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+    await act(async () => uploaded())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+
+    const sent = mutateAsync.mock.calls.map(([call]) => call.body.fuel_level)
+    expect(sent).toEqual(expected)
   })
 
   it('refuses a stored draft that is older than the record on the page', async () => {

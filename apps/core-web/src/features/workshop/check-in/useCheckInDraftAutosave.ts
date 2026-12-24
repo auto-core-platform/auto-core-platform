@@ -100,9 +100,19 @@ async function sendTracked<T>(
   }
 }
 
+/** Counts the save as running until it ends, whatever its outcome. */
+async function whileRunning(sync: CheckInDraftSync, run: () => Promise<void>): Promise<void> {
+  sync.running += 1
+  try {
+    await run()
+  } finally {
+    sync.running -= 1
+  }
+}
+
 /** The server holds exactly this draft, and no running save is about to change that. */
 function isStored(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot): boolean {
-  return sync.unsent === null && sync.inFlight === null && holdsDraft(sync, snapshot)
+  return sync.unsent === null && sync.running === 0 && holdsDraft(sync, snapshot)
 }
 
 function isRefused(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot): boolean {
@@ -258,11 +268,8 @@ export function useCheckInDraftAutosave({
     setDraft(merged)
   }, [])
 
-  const save = useCallback(
-    async function saveDraft(snapshot: CheckInDraftSnapshot, signal: AbortSignal): Promise<void> {
-      if (readOnlyRef.current || !recordRef.current || !shouldSaveSnapshot(snapshot)) {
-        return
-      }
+  const sendDraft = useCallback(
+    async function sendDraft(snapshot: CheckInDraftSnapshot, signal: AbortSignal): Promise<void> {
       const sync = syncRef.current
       const { merges } = sync
       const outdated = () => sync.merges !== merges
@@ -315,10 +322,18 @@ export function useCheckInDraftAutosave({
         throw error
       }
       if (!rebased.draft) return
-      if (shouldSaveSnapshot(rebased.draft)) await saveDraft(rebased.draft, signal)
+      if (sync.unsent || !holdsDraft(sync, rebased.draft)) await sendDraft(rebased.draft, signal)
       else await onServerDraftSavedRef.current?.(rebased.draft, sync.revision)
     },
-    [currentBase, orderId, rememberSaved, shouldSaveSnapshot, showRebased, turn],
+    [currentBase, orderId, rememberSaved, showRebased, turn],
+  )
+
+  const save = useCallback(
+    async (snapshot: CheckInDraftSnapshot, signal: AbortSignal) => {
+      if (readOnlyRef.current || !recordRef.current || !shouldSaveSnapshot(snapshot)) return
+      await whileRunning(syncRef.current, () => sendDraft(snapshot, signal))
+    },
+    [sendDraft, shouldSaveSnapshot],
   )
 
   const handleSaveError = useCallback(
@@ -435,14 +450,17 @@ export function useCheckInDraftAutosave({
     [persistEdit, triggerAutoSave],
   )
 
-  const flushBeforeNavigate = useCallback(async () => {
+  /** The revision that holds the draft; `merged` when the save also brought in changes of a colleague. */
+  const flushBeforeNavigate = useCallback(async (): Promise<number | 'merged' | undefined> => {
     const sync = syncRef.current
     if (!draft || readOnly) {
       return sync.revision
     }
+    const { merges } = sync
     if (!isRefused(sync, draft)) await triggerAutoSave(draft, { immediate: true })
+    if (isStored(sync, draft)) return turn.revision(sync.revision)
     // Undefined: the server does not hold this draft yet.
-    return isStored(sync, draft) ? turn.revision(sync.revision) : undefined
+    return sync.merges !== merges && draftRef.current && isStored(sync, draftRef.current) ? 'merged' : undefined
   }, [draft, readOnly, triggerAutoSave, turn])
 
   const { replaceDraft, restoreLocalDraft, reapplyLocalDraft, settleWithoutServer } = useCheckInLocalDraft({

@@ -23,11 +23,12 @@ import {
   useWorkshopCheckIn,
   useWorkshopCheckInInspection,
   useWorkshopCheckInMedia,
+  workshopCheckInKeys,
   type WorkshopCheckInInspection,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
 import { waitForInspectionSave } from '@/api/workshop-check-in-inspection-save'
-import { describeWorkshopCheckInError } from './check-in-errors'
+import { describeWorkshopCheckInError, resolveWorkshopCheckInErrorCode } from './check-in-errors'
 import { CheckInSaveIndicator } from './CheckInSaveIndicator'
 import { CheckInVehicleStep } from './CheckInVehicleStep'
 import { CheckInConditionStep } from './CheckInConditionStep'
@@ -243,7 +244,7 @@ function completionWaitMessageKey() {
 }
 
 /** Completion needs the checklist answers and the draft on the server; undefined while either is not. */
-async function flushForCompletion(flushChecklist: () => Promise<boolean>, flushDraft: () => Promise<number | undefined>) {
+async function flushForCompletion<T>(flushChecklist: () => Promise<boolean>, flushDraft: () => Promise<T | undefined>) {
   return (await flushChecklist()) ? flushDraft() : undefined
 }
 
@@ -271,6 +272,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const [acknowledged, setAcknowledged] = useState(false)
   const [signatureMediaId, setSignatureMediaId] = useState<string | null>(null)
   const signatureInkRef = useRef(createSignatureInk())
+  /** Signatures given before a colleague changed the check-in; the server may still name one as the stored one. */
+  const outdatedSignaturesRef = useRef(new Set<string>())
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -298,7 +301,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     if (checkInQuery.data.signed_by_name) {
       setSignedByName(checkInQuery.data.signed_by_name)
     }
-    if (checkInQuery.data.signature_media_id) {
+    if (checkInQuery.data.signature_media_id && !outdatedSignaturesRef.current.has(checkInQuery.data.signature_media_id)) {
       setSignatureMediaId(checkInQuery.data.signature_media_id)
     }
     if (checkInQuery.data.status === 'COMPLETED') {
@@ -648,6 +651,25 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const handleNext = () =>
     attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
+  const askToSignAgain = (signatureId: string | null) => {
+    if (signatureId) outdatedSignaturesRef.current.add(signatureId)
+    signaturePadRef.current?.clear()
+    setSignatureMediaId(null)
+    toast.error(t('checkIn.complete.changed'))
+  }
+
+  /** Someone else saved while the customer signed: loads their version, or every further try fails the same way. */
+  const loadChangedCheckIn = async (error: unknown, signatureId: string | null) => {
+    const { data, isError } = await checkInQuery.refetch()
+    if (isError || data?.status === 'COMPLETED') {
+      toast.error(data?.status === 'COMPLETED' ? t('checkIn.errors.CHECK_IN_COMPLETED') : describeWorkshopCheckInError(error))
+      return
+    }
+    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.inspection(orderId) })
+    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.media(orderId) })
+    askToSignAgain(signatureId)
+  }
+
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
     const blocker = checkInCompleteBlocker({
@@ -668,9 +690,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       toast.error(t(completionWaitMessageKey()))
       return
     }
+    if (revision === 'merged') {
+      askToSignAgain(signatureMediaId)
+      return
+    }
 
+    let mediaId = signatureMediaId
     try {
-      const mediaId = await resolveSignatureMediaId({
+      mediaId = await resolveSignatureMediaId({
         signaturePad: signaturePadRef.current,
         existingMediaId: signatureMediaId,
         orderId,
@@ -699,7 +726,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
     } catch (error: unknown) {
-      toast.error(describeWorkshopCheckInError(error))
+      if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') await loadChangedCheckIn(error, mediaId)
+      else toast.error(describeWorkshopCheckInError(error))
     }
   }
 
