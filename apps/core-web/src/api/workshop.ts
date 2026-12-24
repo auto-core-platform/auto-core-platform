@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { parseHttpError, throwHttpError } from '@/lib/error-utils'
+import { getErrorCode, parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -684,6 +684,13 @@ export const useCreateWorkshopOrder = () => {
   })
 }
 
+/** Someone else changed the appointment: show the current one at once (AUT-4121). */
+function refreshAfterScheduleConflict(queryClient: QueryClient, error: unknown) {
+  if (getErrorCode(error) !== 'WORKSHOP_SCHEDULE_CHANGED') return
+  queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+  return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+}
+
 export const useUpdateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -698,10 +705,17 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      expectedBayId,
+      expectedScheduledStartAt,
+      expectedScheduledEndAt,
       expectedPickupPromisedAt,
       ...intakeValues
     }: {
       id: string
+      /** The appointment the caller saw (AUT-4121); the move answers 409 when it changed. */
+      expectedBayId?: string
+      expectedScheduledStartAt?: string | null
+      expectedScheduledEndAt?: string | null
       notes?: string
       reportedIssue?: string
       /** Pickup promised to the customer (ISO); null clears it. */
@@ -733,6 +747,9 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          expectedBayId,
+          expectedScheduledStartAt,
+          expectedScheduledEndAt,
           expectedPickupPromisedAt,
           ...intakeValues,
         }),
@@ -746,16 +763,20 @@ export const useUpdateWorkshopOrder = () => {
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
       // The intake history lives under the detail key, and a corrected odometer is the new last known one.
       queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
       // A moved appointment changes the stand of a warranty-due case.
       dropGewaehrleistungDueLists(queryClient)
+      // Awaited: the planner sends the appointment it shows with the next move (AUT-4121).
+      return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
     },
     // A refused save means the page shows an outdated order.
-    onError: (_error, { id }) => void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) }),
+    onError: (error, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) })
+      return refreshAfterScheduleConflict(queryClient, error)
+    },
   })
 }
 

@@ -1417,6 +1417,7 @@
     "WORKSHOP_REGISTER_FIELD_TOO_LONG": "The value is too long.",
     "WORKSHOP_REGISTER_VALIDATION_FAILED": "Some fields are invalid.",
     "WORKSHOP_ROLE_FORBIDDEN": "Workshop role forbidden.",
+    "WORKSHOP_SCHEDULE_CHANGED": "{{orderNumber}} has since been changed.",
     "WORKSHOP_SCHEDULE_DAY_CLOSED": "Workshop closed on this day.",
     "WORKSHOP_SCHEDULE_END_BEFORE_START": "The end must be after the start.",
     "WORKSHOP_SCHEDULE_END_REQUIRED": "Please enter an end for the appointment.",

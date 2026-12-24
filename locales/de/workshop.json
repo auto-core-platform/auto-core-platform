@@ -762,6 +762,8 @@
       "rescheduledNoNumber": "Verschoben: {{target}}",
       "undo": "Rückgängig",
       "rescheduleUndone": "Verschieben rückgängig gemacht",
+      "scheduleChanged": "Inzwischen auf {{target}} verschoben",
+      "scheduleRemoved": "Termin wurde inzwischen geändert",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {

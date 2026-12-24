@@ -6106,6 +6106,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "bayId",
+        "startAt",
+        "endAt"
+      ]
+    },
     "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,
       "params": []

@@ -117,6 +117,33 @@ export class UpdateWorkshopOrderDto {
 
   @ApiPropertyOptional({
     format: 'uuid',
+    description:
+      'Bay the caller saw before a move; the move answers 409 when it changed.',
+  })
+  @IsOptional()
+  @IsUUID()
+  expectedBayId?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Start the caller saw before a move; null when it saw none.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  expectedScheduledStartAt?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'End the caller saw before a move; null when it saw none.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  expectedScheduledEndAt?: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
     nullable: true,
     type: String,
     description: 'Payer; null clears it. Rejected once the order is invoiced.',

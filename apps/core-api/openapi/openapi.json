@@ -60329,6 +60329,21 @@
           "scheduledEndAt": {
             "type": "string"
           },
+          "expectedBayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bay the caller saw before a move; the move answers 409 when it changed."
+          },
+          "expectedScheduledStartAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start the caller saw before a move; null when it saw none."
+          },
+          "expectedScheduledEndAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "End the caller saw before a move; null when it saw none."
+          },
           "billToCustomerId": {
             "type": "string",
             "format": "uuid",

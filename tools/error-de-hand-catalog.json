@@ -1330,6 +1330,7 @@
   "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Dieser Arbeitsplatz ist durch eine Online-Anfrage von {{customerName}} reserviert.",
   "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Dieser Arbeitsplatz ist durch eine Online-Anfrage reserviert.",
   "WORKSHOP_BAY_OCCUPIED": "Dieser Arbeitsplatz ist durch {{orderNumber}} belegt.",
+  "WORKSHOP_SCHEDULE_CHANGED": "{{orderNumber}} wurde inzwischen geändert.",
   "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto.",
   "MISSING_LEGAL_ENTITY": "Der Beleg ist keinem Rechtsträger zugeordnet.",
   "EXPORT_AMOUNT_UNWRITABLE": "Ein Betrag des Belegs kann nicht in die Exportdatei geschrieben werden.",

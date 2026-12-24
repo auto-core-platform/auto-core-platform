@@ -762,6 +762,8 @@
       "rescheduledNoNumber": "Moved: {{target}}",
       "undo": "Undo",
       "rescheduleUndone": "Move undone",
+      "scheduleChanged": "Meanwhile moved to {{target}}",
+      "scheduleRemoved": "Appointment changed meanwhile",
       "rescheduleFailed": "Failed to reschedule workshop order"
     },
     "createSheet": {
