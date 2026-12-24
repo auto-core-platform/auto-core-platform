@@ -2412,6 +2412,33 @@
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
     },
+    "finder": {
+      "from": "Frei von",
+      "to": "bis",
+      "quickRange": "Schnellwahl",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "twoDays": "2 Tage",
+      "reset": "Zurücksetzen",
+      "stateFilter": "Statusfilter",
+      "state": {
+        "free": "Frei",
+        "loaned": "Beim Kunden",
+        "overdue": "Überfällig",
+        "workshop": "In Werkstatt"
+      },
+      "view": "Ansicht",
+      "list": "Liste",
+      "week": "Woche",
+      "inPeriod": "Im Zeitraum",
+      "book": "Buchen",
+      "bookAria": "{{name}} buchen",
+      "emptyFilter": "Keine Fahrzeuge für diesen Filter.",
+      "weekAria": "Wochenansicht",
+      "gapAria": "{{name}} am {{day}} buchen",
+      "barAria": "{{customer}}, {{from}} bis {{to}}",
+      "bookingsFailed": "Buchungen konnten nicht geladen werden."
+    },
     "returnJump_one": "{{km}} km in {{count}} Tag, stimmt das?",
     "returnJump_other": "{{km}} km in {{count}} Tagen, stimmt das?",
     "returnJumpUnconfirmed": "Bitte bestätigen, dass der Stand stimmt",

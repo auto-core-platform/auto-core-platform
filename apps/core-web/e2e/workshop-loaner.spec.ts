@@ -1452,7 +1452,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       // Anti-criterion: no second representation of the fleet.
       await expect(page.getByTestId('availability-row-loaner-1')).toHaveCount(0)
       await expect(page.getByRole('heading', { name: 'Verfügbarkeit' })).toHaveCount(0)
-      await expect(page.getByRole('radio', { name: 'Morgen' })).toHaveCount(0)
       await testInfo.attach(`loaner-fleet-once-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -1461,14 +1460,12 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   }
 
-  test('AUT-2522: WHEN the page loads on a 768px tablet THEN each vehicle shows once and has no Heute/Morgen quick range', async ({ page }, testInfo) => {
+  test('AUT-2522: WHEN the page loads on a 768px tablet THEN each vehicle shows once', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 768, height: 1024 })
     await setupLoanerRoutes(page)
     await page.goto('/workshop/loaner-vehicles')
     await expect(page.locator('[data-table-row="true"]')).toHaveCount(1)
-    await expect(page.getByRole('radio', { name: 'Heute' })).toHaveCount(0)
-    await expect(page.getByRole('radio', { name: 'Morgen' })).toHaveCount(0)
     await testInfo.attach('loaner-fleet-once-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })

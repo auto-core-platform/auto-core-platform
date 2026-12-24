@@ -2412,6 +2412,33 @@
       "photoLoadFailed": "Photo not available",
       "orderFailed": "Order could not be created"
     },
+    "finder": {
+      "from": "Free from",
+      "to": "to",
+      "quickRange": "Quick range",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "twoDays": "2 days",
+      "reset": "Reset",
+      "stateFilter": "Status filter",
+      "state": {
+        "free": "Free",
+        "loaned": "With customer",
+        "overdue": "Overdue",
+        "workshop": "In workshop"
+      },
+      "view": "View",
+      "list": "List",
+      "week": "Week",
+      "inPeriod": "In period",
+      "book": "Book",
+      "bookAria": "Book {{name}}",
+      "emptyFilter": "No vehicles for this filter.",
+      "weekAria": "Week view",
+      "gapAria": "Book {{name}} on {{day}}",
+      "barAria": "{{customer}}, {{from}} to {{to}}",
+      "bookingsFailed": "Bookings could not be loaded."
+    },
     "returnJump_one": "{{km}} km in {{count}} day, is that right?",
     "returnJump_other": "{{km}} km in {{count}} days, is that right?",
     "returnJumpUnconfirmed": "Please confirm the reading is correct",
