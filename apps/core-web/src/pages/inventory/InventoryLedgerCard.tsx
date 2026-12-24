@@ -79,6 +79,8 @@ function canReverseTransaction(transaction: InventoryTransaction, canManage: boo
     canManage &&
       itemId &&
       transaction.type === 'ADJUSTMENT' &&
+      // AUT-3542: a transfer loss sits on the in-transit location and cannot be reversed there.
+      transaction.reference?.kind !== 'STOCK_TRANSFER' &&
       !transaction.reversal_of_transaction_id &&
       !transaction.reversed_by_transaction_id,
   )

@@ -30,7 +30,7 @@ import { AvailabilityCell } from './StockTransferAvailability'
 import { hasAvailability } from './stock-transfer-approval-shortfall'
 import { ShipSourceField, ShipSourceSelect, SplitSummary } from './ShipSourceField'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
-import { outstandingQty, returningQty } from './stock-transfer-progress'
+import { lostQty, missingQty, outstandingQty, returningQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 import { useReceivePrefill } from './use-receive-prefill'
 import { formatLocationLabel } from '@/lib/location-label'
@@ -455,7 +455,16 @@ const qtyColumns = [
   { key: 'shipped', field: 'shippedQty' },
   { key: 'received', field: 'receivedQty' },
   { key: 'returned', field: 'returnedQty' },
+  // AUT-3542: only shown once a line has something under clarification or written off.
+  { key: 'missing', field: 'missingQty' },
+  { key: 'lost', field: 'lostQty' },
 ] as const
+
+function usedQtyColumns(showMissing: boolean, showLost: boolean) {
+  return qtyColumns.filter(
+    (column) => (column.key !== 'missing' || showMissing) && (column.key !== 'lost' || showLost),
+  )
+}
 
 function lineSearchText(line: TransferLine): string {
   return [
@@ -476,8 +485,10 @@ function buildLineColumns(
   t: InventoryT,
   showAvailability: boolean,
   isPhone: boolean,
+  showMissing: boolean,
+  showLost: boolean,
 ): ColumnDef<TransferLine>[] {
-  const quantityColumns: ColumnDef<TransferLine>[] = qtyColumns.map((column) => ({
+  const quantityColumns: ColumnDef<TransferLine>[] = usedQtyColumns(showMissing, showLost).map((column) => ({
     id: column.key,
     header: t(`stockTransfers.detail.columns.${column.key}`),
     cell: ({ row }) =>
@@ -555,9 +566,11 @@ export function StockTransferLinesCard({ locations, ...rest }: StockTransferLine
   const isPhone = useIsBelowWidth(TABLET_LIST_BELOW)
   const ctx = { ...rest, bins: locations.filter((location) => location.type === 'bin') }
   const showAvailability = ctx.transfer.lines.some(hasAvailability)
+  const showMissing = ctx.transfer.lines.some((line) => missingQty(line) > 0)
+  const showLost = ctx.transfer.lines.some((line) => lostQty(line) > 0)
   const columns = useMemo(
-    () => buildLineColumns(t, showAvailability, isPhone),
-    [t, showAvailability, isPhone],
+    () => buildLineColumns(t, showAvailability, isPhone, showMissing, showLost),
+    [t, showAvailability, isPhone, showMissing, showLost],
   )
   const [globalFilter, setGlobalFilter] = useState('')
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])

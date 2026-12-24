@@ -184,6 +184,13 @@
       "serverConfirmedReason": "Accepting a return books the stock movement into a bin or the blocked location under a version check."
     },
     {
+      "operationId": "stock-transfer.clarify",
+      "owningHook": "useClarificationMutation",
+      "sourceFile": "api/stock-transfers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resolving a not-arrived quantity books it back to stock or writes it off with its value under a version check."
+    },
+    {
       "operationId": "purchase-order.create",
       "owningHook": "useCreatePO",
       "sourceFile": "api/purchase-orders.ts",

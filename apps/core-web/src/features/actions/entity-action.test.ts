@@ -101,6 +101,7 @@ import {
 } from './tyre-set-row-actions'
 import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountDiscardUnsavedAction, createInventoryCountFinishAction, createInventoryCountLineRecountAction, createInventoryCountRecountSelectionActions } from './inventory-count-actions'
 import {
+  createStockTransferClarificationActions,
   createStockTransferCreateAction,
   createStockTransferDetailActions,
   createStockTransferDocumentActions,
@@ -310,6 +311,7 @@ describe('entity action registry helpers', () => {
       createStockTransferSwitchSiteAction(passthroughT as TFunction<'inventory'>, null),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createStockTransferDocumentActions(passthroughT as TFunction<['inventory', 'common']>),
+      ...createStockTransferClarificationActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopHolidayRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),

@@ -215,6 +215,8 @@ export const ENTITY_ACTION_IDS = {
   stockTransferShip: 'stockTransfer.ship',
   stockTransferReceive: 'stockTransfer.receive',
   stockTransferReturn: 'stockTransfer.return',
+  stockTransferFound: 'stockTransfer.found',
+  stockTransferWriteOff: 'stockTransfer.writeOff',
   stockTransferAcceptReturn: 'stockTransfer.acceptReturn',
   stockTransferPrintPackingSlip: 'stockTransfer.printPackingSlip',
   stockTransferPrintDeliveryNote: 'stockTransfer.printDeliveryNote',

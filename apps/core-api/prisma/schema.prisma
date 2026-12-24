@@ -2025,6 +2025,8 @@ enum StockTransferCommandAction {
   RECEIVE
   RETURN
   ACCEPT_RETURN
+  FOUND
+  WRITE_OFF
 }
 
 model StockTransfer {
@@ -2098,6 +2100,10 @@ model StockTransferLine {
   blocked_qty        Decimal          @default(0) @db.Decimal(10, 3)
   /// Part found in the parcel instead (WRONG_DELIVERY): part number or free text.
   wrong_item_note    String?          @db.VarChar(200)
+  /// AUT-3542: reported as not arrived and not resolved yet; the goods stay in transit and are available nowhere.
+  missing_qty        Decimal          @default(0) @db.Decimal(10, 3)
+  /// AUT-3542: written off as lost by the source site.
+  lost_qty           Decimal          @default(0) @db.Decimal(10, 3)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

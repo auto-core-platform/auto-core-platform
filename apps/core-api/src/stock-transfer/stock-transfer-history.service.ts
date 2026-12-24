@@ -56,7 +56,7 @@ export class StockTransferHistoryService {
           tenant_id: access.tenantId,
           stock_transfer_id: id,
           site_id: { in: [transfer.from_site_id, transfer.to_site_id] },
-          type: { in: ['TRANSFER_IN', 'TRANSFER_OUT'] },
+          type: { in: ['TRANSFER_IN', 'TRANSFER_OUT', 'ADJUSTMENT'] },
         },
         orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
         select: {
@@ -66,6 +66,7 @@ export class StockTransferHistoryService {
           site_id: true,
           quantity: true,
           created_by_user_id: true,
+          note: true,
           item: { select: { sku: true, name: true } },
           location: { select: { type: true, code: true } },
         },

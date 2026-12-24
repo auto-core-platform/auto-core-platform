@@ -28,6 +28,8 @@
     "addSet": "Add set",
     "allSets": "All sets",
     "dueForSwap": "Due for swap",
+    "foundMissing": "Found it, back on the shelf",
+    "writeOffLoss": "Write off loss",
     "acceptReturn": "Accept return"
   },
   "supersession": {
@@ -671,7 +673,8 @@
     },
     "progress": {
       "partial": "Partially received",
-      "difference": "Completed with difference"
+      "difference": "Completed with difference",
+      "clarification": "Clarification open"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -695,7 +698,9 @@
         "outstanding": "Open",
         "sourceBin": "Source bin",
         "destBin": "Dest bin",
-        "available": "Available"
+        "available": "Available",
+        "missing": "Unresolved",
+        "lost": "Lost"
       },
       "confirmSourceBin": "Confirm source bin",
       "noSourceStock": "No stock at this site",
@@ -752,6 +757,8 @@
         "hintLabel": "Return info",
         "reasonLegend": "Reason",
         "confirm": "Return stock",
+        "effectNotArrived": "The quantity stays in transit until the sender clarifies it.",
+        "confirmNotArrived": "Open clarification",
         "wrongItem": "Delivered instead ({{part}})",
         "wrongItemPlaceholder": "Part number or text"
       },
@@ -782,6 +789,9 @@
         "enterReturnQty": "Enter return quantity for at least one line",
         "qtyInvalid": "Check the quantity",
         "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals",
+        "reportedMissing": "Reported as not arrived",
+        "found": "Booked back to the shelf",
+        "writtenOff": "Loss written off",
         "returnAccepted": "Return accepted"
       },
       "availability": {
@@ -811,7 +821,8 @@
           "RECEIVED": "Received",
           "RETURN_ANNOUNCED": "Return announced",
           "RETURN_BLOCKED": "Return accepted: blocked",
-          "RETURNED": "Returned to stock"
+          "RETURNED": "Returned to stock",
+          "LOST": "Loss written off"
         },
         "by": "by {{name}}",
         "lineQty": "{{qty}} × {{label}}"
@@ -822,6 +833,22 @@
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
       "note": "Note",
+      "clarification": {
+        "title": "Not arrived",
+        "hintLabel": "Clarification info",
+        "effect": "Unavailable until {{site}} clarifies.",
+        "line": "{{qty}} × {{label}} in transit",
+        "waiting": "Waiting for {{site}} to clarify.",
+        "foundEffect": "The quantity returns to the source bin.",
+        "writeOffEffect": "The quantity is booked as shrinkage with its value.",
+        "note": "Reason *",
+        "confirmFound": "Back on the shelf",
+        "blocker": {
+          "qtyRange": "Enter a quantity between 0 and the open one",
+          "qtyMissing": "Enter at least one quantity",
+          "noteMissing": "Enter a reason"
+        }
+      },
       "switchToSourceSiteForReturn": "Switch the active site to {{site}} to accept the return.",
       "acceptDialog": {
         "title": "Has the return arrived?",
@@ -889,6 +916,7 @@
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer",
       "historyLoadFailed": "Could not load history",
+      "resolveFailed": "Could not book the clarification",
       "acceptReturnFailed": "Could not accept the return"
     },
     "notices": {

@@ -29450,6 +29450,88 @@
         ]
       }
     },
+    "/api/stock-transfers/{id}/found": {
+      "post": {
+        "operationId": "StockTransferController_found",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book \"not arrived\" quantities back to the source bin as found (from-site membership)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
+    "/api/stock-transfers/{id}/write-off": {
+      "post": {
+        "operationId": "StockTransferController_writeOff",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Write \"not arrived\" quantities off as lost (from-site membership and stock.adjust)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
     "/api/stock-transfers/{id}/accept-return": {
       "post": {
         "operationId": "StockTransferController_acceptReturn",
@@ -79256,6 +79338,16 @@
             "type": "string",
             "example": "0.000"
           },
+          "missingQty": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Reported as not arrived, not resolved yet (AUT-3542)."
+          },
+          "lostQty": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Written off as lost."
+          },
           "returningQty": {
             "type": "string",
             "description": "Announced return not yet accepted by the source site"
@@ -79327,6 +79419,8 @@
           "shippedQty",
           "receivedQty",
           "returnedQty",
+          "missingQty",
+          "lostQty",
           "returningQty",
           "blockedQty",
           "wrongItemNote",
@@ -79532,7 +79626,8 @@
               "RECEIVED",
               "RETURN_ANNOUNCED",
               "RETURN_BLOCKED",
-              "RETURNED"
+              "RETURNED",
+              "LOST"
             ]
           },
           "occurredAt": {
@@ -79833,6 +79928,72 @@
           "idempotencyKey",
           "reason",
           "lines"
+        ]
+      },
+      "ClarificationStockTransferLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "qty"
+        ]
+      },
+      "FoundStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClarificationStockTransferLineDto"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
+          "lines"
+        ]
+      },
+      "WriteOffStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClarificationStockTransferLineDto"
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
+          "lines",
+          "note"
         ]
       },
       "AcceptReturnStockTransferLineDto": {

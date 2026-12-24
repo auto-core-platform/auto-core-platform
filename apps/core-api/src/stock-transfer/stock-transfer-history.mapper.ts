@@ -10,7 +10,8 @@ export type StockTransferHistoryKind =
   | 'RECEIVED'
   | 'RETURN_ANNOUNCED'
   | 'RETURN_BLOCKED'
-  | 'RETURNED';
+  | 'RETURNED'
+  | 'LOST';
 
 export interface StockTransferHistoryLine {
   sku: string | null;
@@ -59,6 +60,7 @@ export interface HistoryLedgerRow {
   created_by_user_id: string | null;
   item: { sku: string; name: string } | null;
   location: { type: string; code?: string | null } | null;
+  note?: string | null;
 }
 
 /** A stored return command; acceptance is read from the ledger, the announcement books nothing. */
@@ -98,7 +100,8 @@ function auditTransition(
 }
 
 interface SettlementGroup {
-  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED' | 'RETURN_BLOCKED';
+  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED' | 'RETURN_BLOCKED' | 'LOST';
+  reason: string | null;
   at: Date;
   userId: string | null;
   lines: StockTransferHistoryLine[];
@@ -110,6 +113,8 @@ function settlementKind(
   transfer: HistoryTransfer,
   row: HistoryLedgerRow,
 ): SettlementKind | null {
+  // AUT-3542: a written-off loss leaves the in-transit location as an adjustment.
+  if (row.type === 'ADJUSTMENT') return 'LOST';
   if (row.location?.type === IN_TRANSIT) return null;
   if (row.type === 'TRANSFER_OUT') {
     return row.site_id === transfer.from_site_id ? 'SHIPPED' : null;
@@ -147,6 +152,7 @@ function settlementGroups(
       kind,
       at: row.createdAt,
       userId: row.created_by_user_id,
+      reason: row.note ?? null,
       lines: [],
     };
     // AUT-3547: shipped and restocked rows sit on a source bin; a receipt or a blocked return does not.
@@ -261,7 +267,7 @@ export function buildStockTransferHistory(
               ? (transfer.received_by_user_id ?? null)
               : null),
         ),
-        reason: null,
+        reason: group.reason,
         lines: group.lines,
       }),
     );

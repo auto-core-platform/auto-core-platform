@@ -70,6 +70,8 @@
   "STOCK_TRANSFER_DEST_BIN_INVALID": "Der Zielplatz ist am Empfangsstandort kein aktiver Lagerplatz.",
   "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": "Diese Position gehört nicht zur Umlagerung.",
   "STOCK_TRANSFER_NOTHING_SHIPPED": "{{sku}}: Es wurde noch nichts versendet.",
+  "STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING": "{{sku}}: Es sind nur {{missing}} Stk. in Klärung.",
+  "STOCK_TRANSFER_LOSS_VALUE_MISSING": "{{sku}}: Bitte zuerst einen Einkaufspreis beim Artikel hinterlegen.",
   "STOCK_TRANSFER_APPROVED_QTY_INVALID": "{{sku}}: Freigabe nur von 0 bis {{requested}} Stk.",
   "STOCK_TRANSFER_SHIP_NO_APPROVED_LINES": "Keine Position hat eine freigegebene Menge.",
   "STOCK_TRANSFER_SHIP_LINE_MISSING": "{{sku}}: Position fehlt im Versand.",

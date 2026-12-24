@@ -4729,6 +4729,14 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "missing"
+      ]
+    },
     "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": {
       "public": true,
       "params": []
@@ -4772,6 +4780,13 @@
       "public": true,
       "params": [
         "lineId"
+      ]
+    },
+    "STOCK_TRANSFER_LOSS_VALUE_MISSING": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
       ]
     },
     "STOCK_TRANSFER_NEEDED_BY_IN_PAST": {
