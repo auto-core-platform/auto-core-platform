@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useLegacyOpenItems } from '@/api/useLegacyOpenItems'
 import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { LegacyOpenItemAging } from '@/components/finance/legacy-open-items-aging'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   ExportCsvButton,
@@ -51,7 +52,10 @@ export default function LegacyOpenItemsPage() {
         }
       />
       <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />
+      <LegacyOpenItemAging list={list} active={state.bucket} onChange={state.setBucket} />
       <LegacyOpenItemsBody
+        sort={state.sort}
+        onSortChange={state.setSort}
         data={list.data}
         isPending={list.isPending}
         isError={list.isError}

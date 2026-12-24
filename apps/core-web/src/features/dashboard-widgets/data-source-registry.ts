@@ -35,6 +35,8 @@ type WidgetSourceDefinition = {
    * known to the widget: it is never matched on a row (which would drop every row) and the widget says so instead.
    */
   clientFilterFields?: readonly string[]
+  /** `filter_*` fields the client also matches against a second row field: a match in either one keeps the row. */
+  clientFilterAlsoMatch?: Readonly<Record<string, string>>
   /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
   widgetHref?: (href: string) => string
   /**
@@ -86,6 +88,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
     serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
     clientFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
+    // A "Kunde" segment carries the full customer name; widgets saved earlier carry the last name.
+    clientFilterAlsoMatch: { 'customer.last_name': 'customer_name' },
     buildApiUrl: (queryParams, _searchParams, today) =>
       buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams), today), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
@@ -296,6 +300,8 @@ export type WidgetRequest = {
   hasClientOnlyFilters: boolean
   /** `filter_*` fields the source knows neither as API parameter nor as row field: not applied, never a silent 0. */
   unsupportedFilters: string[]
+  /** The source's `clientFilterAlsoMatch`. */
+  alsoMatch?: Readonly<Record<string, string>>
   /** The source is read under the scope context (ADR-0038): fetch only once it is ready, keyed by its digest. */
   scoped: boolean
 }
@@ -338,6 +344,7 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
     queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },
     hasClientOnlyFilters: hasClientFilters,
     unsupportedFilters,
+    alsoMatch: source.clientFilterAlsoMatch,
   }
 }
 
@@ -370,7 +377,10 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
     const aggregate = await fetchWidgetAggregate(apiUrl, signal, scope?.digest)
     return { rows: [], total: aggregate.count, aggregate }
   }
-  if (cappedCountPath) return fetchScopedWidgetRows(apiUrl, cappedCountPath, signal, scope?.digest)
+  if (cappedCountPath) {
+    const page = await fetchScopedWidgetRows(apiUrl, cappedCountPath, signal, scope?.digest)
+    return { ...page, rows: normalizeWidgetRows(sourceKey, page.rows) }
+  }
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
   const response = await fetchWithAuth(apiUrl)
   if (!response.ok) {
@@ -382,5 +392,5 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
 }
 
 export function filterWidgetRows(rows: unknown[], request: WidgetRequest | null): unknown[] {
-  return request ? applyClientFiltersAndSort(rows, request.queryParams) : rows
+  return request ? applyClientFiltersAndSort(rows, request.queryParams, request.alsoMatch) : rows
 }

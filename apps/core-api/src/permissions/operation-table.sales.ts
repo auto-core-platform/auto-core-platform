@@ -372,6 +372,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'AccountingExportReadinessController.drafts': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'AccountingExportController.preview': op(
     'accounting_export.preview',
     ADMINS_ACCOUNTING,
