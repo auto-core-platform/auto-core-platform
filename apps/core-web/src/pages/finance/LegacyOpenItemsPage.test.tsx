@@ -305,7 +305,11 @@ describe('LegacyOpenItemsPage', () => {
   })
 
   it('shows balance date, sum and assignment per legal entity from two legal entities on', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(entityPage())))
+    const items = [
+      { ...ITEM, legal_entity_id: LE1, legal_entity_name: 'Firma Eins' },
+      { ...ITEM, id: 'oi-le2', doc_no: 'OLD-002', legal_entity_id: LE2, legal_entity_name: 'Firma Zwei' },
+    ]
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(entityPage(items))))
     renderPage()
     const totals = await screen.findAllByTestId('legacy-open-items-entity-total')
     expect(totals[0]).toHaveTextContent(/Firma Eins: .*70,00.*überfällig: .*70,00.*Stand 18\. Dez\. 2026/)
@@ -313,7 +317,12 @@ describe('LegacyOpenItemsPage', () => {
     expect(screen.getByText(deFinance.legacyOpenItems.asOfNoteEntities)).toBeInTheDocument()
     expect(screen.queryByTestId('legacy-open-items-total')).not.toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: deFinance.legacyOpenItems.columns.legalEntity })).toBeInTheDocument()
-    expect(screen.getByTestId('legacy-open-item-card')).toHaveTextContent('Rechtsträger: Firma Eins')
+    const [first, second] = screen.getAllByTestId('legacy-open-item-row')
+    expect(within(first).getByRole('cell', { name: 'Firma Eins' })).toBeInTheDocument()
+    expect(within(second).getByRole('cell', { name: 'Firma Zwei' })).toBeInTheDocument()
+    const [firstCard, secondCard] = screen.getAllByTestId('legacy-open-item-card')
+    expect(firstCard).toHaveTextContent('Rechtsträger: Firma Eins')
+    expect(secondCard).toHaveTextContent('Rechtsträger: Firma Zwei')
     expect(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.legalEntityFilter })).toBeInTheDocument()
   })
 
