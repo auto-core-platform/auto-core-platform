@@ -1,5 +1,7 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING: "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
+  WORKSHOP_STOCK_PREP_PART_COST_MISSING: "Purchase cost missing for used parts: {{lines}}.",
   WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
   AGENT_PROPOSAL_ALREADY_DECIDED: "This proposal was already decided.",
@@ -10,6 +12,9 @@ export const CANONICAL_EN_MESSAGES = {
   ESTIMATE_ORDER_CLOSED:
     'This estimate is no longer valid because the order is cancelled or invoiced.',
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
+  LEGACY_OPEN_ITEM_CLOSURE_OUTDATED:
+    "The open items changed in the meantime. Please check again.",
+  LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE: "There are no open items to close.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
   WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed or invoiced order.",
@@ -27,6 +32,9 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_INVOICE_HAS_PAYMENTS: "The bill has payments. Cancel the payments first.",
   PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
   PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
+  PURCHASE_INVOICE_NOT_REVERSIBLE: "Only posted or paid bills can be reversed with a counter-entry.",
+  PURCHASE_INVOICE_ALREADY_REVERSED: "A counter-entry already exists for this bill.",
+  PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID: "Please enter a valid date in the open month.",
   VALIDATION_FAILED: 'Some fields are invalid.',
   CUSTOMER_VALIDATION_FAILED: 'Some fields are invalid.',
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
@@ -1080,6 +1088,7 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
   SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
+  WORKSHOP_ORDER_FIELD_STALE: "Changed in the meantime. Check both versions.",
   SHORTAGE_ALREADY_ORDERED: "{{itemNo}} for {{workshopOrderNumber}} is already ordered ({{orderNumber}}). Your order was not created.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",

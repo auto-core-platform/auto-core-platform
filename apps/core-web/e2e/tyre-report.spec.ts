@@ -20,6 +20,7 @@ const ORDER_ENDPOINT = `/api/workshop-orders/${ORDER_ID}/tyre-measurements`
 const CHECK_IN_ENDPOINT = `/api/workshop-check-ins/${CHECK_IN_ID}/tyre-measurements`
 const HOTEL_ENDPOINT = `/api/tyre-sets/${TYRE_SET_ID}/inspect`
 const report = deWorkshop.tyreReport
+const SIGNATURE_ON_PAD = '80400000-0000-4000-8000-000000000006'
 const TASK_ID = '80400000-0000-4000-8000-000000000005'
 const POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const
 
@@ -47,7 +48,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
   let failSaves = false
   const submissions: Submission[] = []
   const forbiddenOrderFetches: string[] = []
-  const completions: unknown[] = []
+  const completions: Array<{ signature_media_id: string }> = []
   const requestedPaths: string[] = []
   const uploadedOrderMedia: Array<{ id: string; purpose: string; mime_type: string; size_bytes: number; preview_url: string; processing_status: string }> = []
   const checkIn = {
@@ -143,6 +144,10 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
       return json(checkIn)
     }
     if (endpoint.endsWith('/check-in/inspection')) return json({}, 404)
+    if (endpoint.endsWith('/check-in/media') && method === 'POST') {
+      checkIn.revision += 1
+      return json({ id: SIGNATURE_ON_PAD, purpose: 'CHECK_IN_SIGNATURE', mime_type: 'image/png', size_bytes: 128, preview_url: null, processing_status: 'READY' }, 201)
+    }
     if (endpoint.endsWith('/check-in/media')) return json({ data: [] })
     if (endpoint === '/api/search/stream') return route.fulfill({ contentType: 'application/x-ndjson', body: '' })
     if (endpoint === '/api/workshop/resources') return json({ mechanics: [], bays: [] })
@@ -205,6 +210,17 @@ async function openMeasurement(page: Page, entity: 'workOrder' | 'tyreSet') {
   await expect(page).toHaveURL(/action=recordTyreMeasurement/)
   if (entity === 'tyreSet') await dialog.getByRole('checkbox', { name: report.record, exact: true }).check()
   return dialog
+}
+
+async function signOnPad(page: Page) {
+  const canvas = page.getByTestId('check-in-signature-canvas')
+  await canvas.scrollIntoViewIfNeeded()
+  const box = (await canvas.boundingBox())!
+  await page.mouse.move(box.x + 30, box.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 140, box.y + 90, { steps: 6 })
+  await page.mouse.up()
+  await expect(page.getByTestId('check-in-signature-error')).toHaveCount(0)
 }
 
 async function assertNoOverflow(scope: Locator) {
@@ -305,7 +321,7 @@ test.describe('Synthetic tyre reports', () => {
   })
 
   for (const resolution of ['save', 'discard'] as const) {
-    test(`check-in cannot complete unsaved readings until ${resolution}`, async ({ page }) => {
+    test(`check-in cannot complete unsaved readings until ${resolution}`, async ({ page }, testInfo) => {
       const state = await mockTyreReport(page, 'ADMIN', true)
       await navigateToPlacement(page, 'check-in')
       const form = page.locator('form').filter({ has: page.getByRole('button', { name: report.save, exact: true }) })
@@ -325,10 +341,14 @@ test.describe('Synthetic tyre reports', () => {
         await expect(treadInput(form, 'FL')).toHaveValue('')
       }
       await page.getByTestId('check-in-next').click()
+      // The signature stored with the draft does not count.
+      await expect(page.getByTestId('check-in-complete')).toBeDisabled()
+      await signOnPad(page)
       await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+      await testInfo.attach(`tyre-report-complete-after-${resolution}-de-1280`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       await page.getByTestId('check-in-complete').click()
       await expect(page.getByTestId('check-in-complete')).toHaveCount(0)
-      expect(state.completions).toHaveLength(1)
+      expect(state.completions.map((body) => body.signature_media_id)).toEqual([SIGNATURE_ON_PAD])
       expect(state.submissions).toHaveLength(resolution === 'save' ? 1 : 0)
     })
   }
@@ -370,10 +390,10 @@ test.describe('Synthetic tyre reports', () => {
         await expect(treadInput(dialog, 'FL')).toBeVisible()
         await page.keyboard.press('Escape')
         if (role === 'TECH') {
-          await expect(page.getByRole('button', { name: deInventory.actions.checkOut, exact: true })).toHaveCount(0)
+          await expect(page.getByRole('button', { name: deInventory.actions.checkOut, exact: true })).toBeVisible()
           state.setHotelStatus('RETURNED')
           await navigateToPlacement(page, 'hotel')
-          await expect(page.getByRole('button', { name: deInventory.actions.checkIn, exact: true })).toHaveCount(0)
+          await expect(page.getByRole('button', { name: deInventory.actions.checkIn, exact: true })).toBeVisible()
           await expect(page.locator('[data-action-id="tyreSet.recordTyreMeasurement"]')).toBeVisible()
         }
       }

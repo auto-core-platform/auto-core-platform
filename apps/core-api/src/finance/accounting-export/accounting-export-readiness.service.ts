@@ -33,6 +33,7 @@ import {
   assertCompleteAccountingExportScope,
   listAccountingExportSites,
 } from './accounting-export-scope.js';
+import { loadExportedDocuments } from './accounting-export-exported-documents.js';
 import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
 import type { AccountingExportDraftsQueryDto } from './dto/accounting-export-drafts.dto.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
@@ -117,27 +118,35 @@ export class AccountingExportReadinessService {
       tenantId,
       currentUser.id,
     );
-    const [candidates, ownershipBlockers] = await Promise.all([
-      loadAccountingExportCandidates(
-        this.prisma,
-        tenantId,
-        query.legalEntityId,
-        dateFrom,
-        dateTo,
-        allocationRulesForProfile(
-          settings.profile?.profile_code ?? null,
-          settings.profile?.serializer_params,
+    const [candidates, ownershipBlockers, exportedDocuments] =
+      await Promise.all([
+        loadAccountingExportCandidates(
+          this.prisma,
+          tenantId,
+          query.legalEntityId,
+          dateFrom,
+          dateTo,
+          allocationRulesForProfile(
+            settings.profile?.profile_code ?? null,
+            settings.profile?.serializer_params,
+          ),
+          authorizedSiteIds,
         ),
-        authorizedSiteIds,
-      ),
-      loadTenantOwnershipBlockers(
-        this.prisma,
-        tenantId,
-        dateFrom,
-        dateTo,
-        authorizedSiteIds,
-      ),
-    ]);
+        loadTenantOwnershipBlockers(
+          this.prisma,
+          tenantId,
+          dateFrom,
+          dateTo,
+          authorizedSiteIds,
+        ),
+        loadExportedDocuments(
+          this.prisma,
+          tenantId,
+          query.legalEntityId,
+          dateFrom,
+          dateTo,
+        ),
+      ]);
 
     const view = buildAccountingExportReadiness({
       candidates,
@@ -147,10 +156,13 @@ export class AccountingExportReadinessService {
         entityCountryIso,
       ),
       sites,
+      exportedDocuments,
       filters: {
+        status: query.status,
         reason: query.reason,
         documentKind: query.documentKind,
         search: query.search,
+        exportStatus: query.exportStatus,
       },
       sortField: query.sortField,
       sortDirection: query.sortDirection,

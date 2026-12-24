@@ -207,6 +207,17 @@
   "agent": {
     "genericName": "Agent"
   },
+  "importAmountField": {
+    "original_amount": "Ursprungsbetrag",
+    "remaining_amount": "Restbetrag",
+    "net_total": "Netto gesamt",
+    "vat_total": "USt gesamt",
+    "gross_total": "Brutto gesamt",
+    "unit_price": "Einzelpreis",
+    "net": "Netto",
+    "vat": "USt",
+    "gross": "Brutto"
+  },
   "importEntityType": {
     "CUSTOMER": "Kunde",
     "VEHICLE": "Fahrzeug",

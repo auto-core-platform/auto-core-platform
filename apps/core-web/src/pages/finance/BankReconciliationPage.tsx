@@ -284,6 +284,9 @@ export default function BankReconciliationPage() {
                     recordedTransfers={review.recordedTransfers}
                     onLinkRecordedTransfer={(transfer) => void review.handleLink(transfer)}
                     isLinking={review.isLinking}
+                    legacyOpenItems={review.legacyOpenItems}
+                    onFileLegacy={(item) => void review.fileLegacy(item)}
+                    isFilingLegacy={review.isFilingLegacy}
                     isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}

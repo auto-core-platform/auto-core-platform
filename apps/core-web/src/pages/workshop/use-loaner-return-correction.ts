@@ -4,7 +4,8 @@ import { toast } from 'sonner'
 import { useCorrectLoanerReturn, type LoanerBooking } from '@/api/loaner-vehicles'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatLoanerKm, parseLoanerKm } from './loaner-km'
-import { toDamagePayload, type LoanerDamageDraft } from './loaner-damage'
+import { toDamagePayload } from './loaner-damage'
+import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { findLoanerReturnJump, loanerLoanDays } from './loaner-return-jump'
 import { useLoanerReturnJump } from './use-loaner-return-jump'
@@ -32,7 +33,7 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
   const [odometer, setOdometerValue] = useState(formatLoanerKm(text(booking.odometerIn)))
   const [fuel, setFuel] = useState(text(booking.fuelIn))
   const [damageNotes, setDamageNotes] = useState(booking.damageNotesIn ?? '')
-  const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
+  const damage = useLoanerDamageCapture()
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
@@ -47,7 +48,9 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
     event.preventDefault()
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking.odometerOut })
     setErrors(fieldErrors)
-    if (hasLoanerProtocolErrors(fieldErrors) || !jump.validate()) return
+    const fieldsOk = !hasLoanerProtocolErrors(fieldErrors) && jump.validate()
+    const damageDrafts = damage.collect({ focus: fieldsOk })
+    if (!fieldsOk || !damageDrafts) return
     try {
       await correct.mutateAsync({
         id: booking.id,
@@ -72,7 +75,7 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
   }
 
   return {
-    odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts,
+    odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage,
     reason, setReason, errors, serverError, jump, handleSubmit, isPending: correct.isPending,
   }
 }

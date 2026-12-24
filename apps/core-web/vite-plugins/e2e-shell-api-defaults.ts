@@ -1,7 +1,9 @@
 import type { Connect, Plugin } from 'vite'
 
+const NO_REVENUE = { from: '2026-01-01', to: '2026-01-01', total: '0.00', labor: '0.00', parts: '0.00', vehicles: '0.00', other: '0.00' }
+
 /**
- * GET endpoints that the app shell (sidebar, header) loads on every page, with their empty answer.
+ * GET endpoints that the app shell (sidebar, header) or the dashboard's fixed cards load, with their empty answer.
  *
  * UI specs have no backend: an unmocked call ends as 502 and fails every spec that asserts "no console or network
  * errors", also specs of unrelated pages. Pull requests run only part of the UI suite, so that shows up first in the
@@ -11,6 +13,11 @@ import type { Connect, Plugin } from 'vite'
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
+  '/api/finance/receivables/summary': {
+    referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,
+    nonEurInvoiceCount: 0, totalCustomerCredit: '0.00', creditInvoiceCount: 0, buckets: [],
+  },
   // The customer dialog asks for duplicates before every create with a phone number or UID (AUT-2822).
   '/api/customers/duplicate-check': { data: [] },
   '/api/me/sites': [],
@@ -23,8 +30,22 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
 /** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
 const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 
+/** Every customer page loads its advertising block (AUT-4333). */
+const ADVERTISING_BLOCK_PATH = /^\/api\/customers\/[^/]+\/advertising-block$/
+const NO_BLOCK = {
+  active: false,
+  origin: null,
+  set_at: null,
+  set_by_name: null,
+  removed_at: null,
+  removed_by_name: null,
+  removal_reason: null,
+  consent_event_id: null,
+}
+
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (ADVERTISING_BLOCK_PATH.test(path)) return { body: { mail_stop: NO_BLOCK, privacy_objection: NO_BLOCK } }
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }
 
