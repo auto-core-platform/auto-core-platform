@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  Max,
   Min,
   MinLength,
 } from 'class-validator';
@@ -268,11 +269,12 @@ export class AccountingExportListQueryDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ default: 25 })
+  @ApiPropertyOptional({ default: 25, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number;
 
   @ApiPropertyOptional()

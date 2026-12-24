@@ -128,7 +128,7 @@ export function ReadinessFilters({
   return (
     <>
       <PeriodQuickSelect period={period} fiscalYearStartMonth={fiscalYearStartMonth} onChange={onPeriodChange} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 mb-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 mb-6">
         <div className="space-y-1.5">
           <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
           <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>

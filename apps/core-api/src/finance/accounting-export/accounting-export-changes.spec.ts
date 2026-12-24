@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import {
   diffExportManifest,
   loadAccountingExportChanges,
+  type AccountingExportRunForChanges,
   readManifest,
   withOverlapChanges,
 } from './accounting-export-changes.js';
@@ -139,6 +140,60 @@ describe('AUT-2888: tenant-scoped loads', () => {
     expect(prisma.siteMembership.findMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', user_id: 'user-1', is_active: true },
       select: { site_id: true },
+    });
+  });
+
+  it('loads each legal entity once, however many periods are listed', async () => {
+    type Find = (args: {
+      where: Record<string, unknown>;
+    }) => Promise<unknown[]>;
+    const table = (rows: unknown[] = []) => ({
+      findMany: jest.fn<Find>(async () => rows),
+    });
+    const prisma = {
+      siteMembership: table(),
+      legalEntityAccountingProfile: table(),
+      legalEntity: table([{ id: 'le-1' }, { id: 'le-2' }]),
+      invoice: table(),
+      creditNote: table(),
+      inventoryTransaction: table(),
+      purchaseInvoice: table(),
+    };
+    const month = (
+      entity: string,
+      number: number,
+      documentId: string,
+    ): AccountingExportRunForChanges => ({
+      id: `${entity}-${number}`,
+      legal_entity_id: entity,
+      date_from: new Date(Date.UTC(2026, number - 1, 1)),
+      date_to: new Date(Date.UTC(2026, number, 0)),
+      document_manifest: [entry(documentId)],
+      site_ids: [],
+    });
+
+    const changes = await loadAccountingExportChanges(
+      prisma as never,
+      'tenant-1',
+      'user-1',
+      [month('le-1', 3, 'a'), month('le-1', 1, 'b'), month('le-2', 2, 'c')],
+    );
+
+    expect(changes.size).toBe(3);
+    expect(prisma.legalEntityAccountingProfile.findMany).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(prisma.invoice.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.creditNote.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.purchaseInvoice.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.invoice.findMany.mock.calls[0]?.[0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      legal_entity_id: 'le-1',
+      date: {
+        gte: new Date('2026-01-01'),
+        lt: new Date('2026-04-01'),
+      },
     });
   });
 

@@ -317,7 +317,7 @@ describe('AccountingExportService.list (characterisation)', () => {
     accountingExport: { findMany: jest.fn<() => Promise<unknown>>() },
     site: { findMany: jest.fn<() => Promise<unknown>>() },
     siteMembership: { findMany: jest.fn<() => Promise<unknown>>() },
-    legalEntityAccountingProfile: { findFirst: async () => null },
+    legalEntityAccountingProfile: { findMany: async () => [] },
   };
 
   beforeEach(() => {

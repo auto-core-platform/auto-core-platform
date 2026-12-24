@@ -113,34 +113,70 @@ export function diffExportManifest(
   return changes;
 }
 
-async function loadPeriodCandidates(
-  prisma: PrismaService,
-  tenantId: string,
-  run: AccountingExportRunForChanges,
-  authorizedSiteIds: Set<string>,
-) {
-  const profile = await prisma.legalEntityAccountingProfile.findFirst({
-    where: { tenant_id: tenantId, legal_entity_id: run.legal_entity_id },
-    select: { profile_code: true, serializer_params: true },
-  });
-  return loadAccountingExportCandidates(
-    prisma,
-    tenantId,
-    run.legal_entity_id,
-    run.date_from,
-    run.date_to,
-    allocationRulesForProfile(
-      profile?.profile_code ?? null,
-      profile?.serializer_params,
-    ),
-    authorizedSiteIds,
-  );
+type ProfileRow = {
+  legal_entity_id: string;
+  profile_code: string | null;
+  serializer_params: unknown;
+};
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }
 
 /**
- * Changes per run id. A run with a site the user does not cover gets no entry.
- * Runs of the same entity and period share one candidate load.
+ * One candidate load per legal entity, over the span of all its runs, so that
+ * the number of queries does not grow with the number of listed periods.
  */
+async function loadEntityCandidates(
+  prisma: PrismaService,
+  tenantId: string,
+  runs: readonly AccountingExportRunForChanges[],
+  authorizedSiteIds: Set<string>,
+): Promise<Map<string, AccountingExportCandidate[]>> {
+  const spans = new Map<string, { from: Date; to: Date }>();
+  for (const run of runs) {
+    const span = spans.get(run.legal_entity_id);
+    spans.set(run.legal_entity_id, {
+      from: span && span.from < run.date_from ? span.from : run.date_from,
+      to: span && span.to > run.date_to ? span.to : run.date_to,
+    });
+  }
+  const profiles: ProfileRow[] =
+    await prisma.legalEntityAccountingProfile.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: { in: [...spans.keys()] },
+      },
+      select: {
+        legal_entity_id: true,
+        profile_code: true,
+        serializer_params: true,
+      },
+    });
+  const loaded = await Promise.all(
+    [...spans].map(async ([legalEntityId, span]) => {
+      const profile = profiles.find(
+        (row) => row.legal_entity_id === legalEntityId,
+      );
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        tenantId,
+        legalEntityId,
+        span.from,
+        span.to,
+        allocationRulesForProfile(
+          profile?.profile_code ?? null,
+          profile?.serializer_params,
+        ),
+        authorizedSiteIds,
+      );
+      return [legalEntityId, candidates] as const;
+    }),
+  );
+  return new Map(loaded);
+}
+
+/** Changes per run id. A run with a site the user does not cover gets no entry. */
 export async function loadAccountingExportChanges(
   prisma: PrismaService,
   tenantId: string,
@@ -156,28 +192,30 @@ export async function loadAccountingExportChanges(
     select: { site_id: true },
   });
   const authorizedSiteIds = new Set(memberships.map((row) => row.site_id));
-  const loads = new Map<string, Promise<AccountingExportCandidate[]>>();
-
-  for (const run of runs) {
-    const covered = readExportSiteIds(run.site_ids).every((siteId) =>
+  const covered = runs.filter((run) =>
+    readExportSiteIds(run.site_ids).every((siteId) =>
       authorizedSiteIds.has(siteId),
+    ),
+  );
+  if (covered.length === 0) {
+    return result;
+  }
+  const candidates = await loadEntityCandidates(
+    prisma,
+    tenantId,
+    covered,
+    authorizedSiteIds,
+  );
+
+  for (const run of covered) {
+    const from = isoDay(run.date_from);
+    const to = isoDay(run.date_to);
+    const inPeriod = (candidates.get(run.legal_entity_id) ?? []).filter(
+      (candidate) => candidate.date >= from && candidate.date <= to,
     );
-    if (!covered) {
-      continue;
-    }
-    const key = [
-      run.legal_entity_id,
-      run.date_from.toISOString(),
-      run.date_to.toISOString(),
-    ].join('|');
-    let load = loads.get(key);
-    if (!load) {
-      load = loadPeriodCandidates(prisma, tenantId, run, authorizedSiteIds);
-      loads.set(key, load);
-    }
     result.set(
       run.id,
-      diffExportManifest(run.document_manifest, await load, authorizedSiteIds),
+      diffExportManifest(run.document_manifest, inPeriod, authorizedSiteIds),
     );
   }
   return result;
