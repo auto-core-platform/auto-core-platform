@@ -150,7 +150,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'workshop.order.read',
     rolePermission: 'workshop.parts.pick',
     sourceKey: 'workshop-pick-list',
-    href: '/workshop/pick-list',
+    href: '/workshop/pick-list?when=today',
     displayType: 'metric',
     metricCalculation: 'count',
   },

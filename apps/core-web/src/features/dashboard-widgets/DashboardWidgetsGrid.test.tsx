@@ -696,6 +696,20 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     expect(scheduledParams()[1]).toBe('|2026-12-19T23:00:00.000Z')
   })
 
+  it('WHEN a new day begins THEN "Heute zu kommissionieren" reads again, although its URL stays the same (AUT-2861)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [widget('picking', '/workshop/pick-list?when=today', { sourceKey: 'workshop-pick-list' })]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(1))
+
+    vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(requestedUrls().length).toBe(2))
+    expect(new Set(requestedUrls())).toEqual(new Set(['/api/workshop/pick-list?page=1&pageSize=100&when=today']))
+  })
+
   it('WHEN the day stays the same THEN no further request goes out', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
     mocks.widgets = [widget('overdue', OVERDUE_HREF, { sourceKey: 'workshop-orders' })]

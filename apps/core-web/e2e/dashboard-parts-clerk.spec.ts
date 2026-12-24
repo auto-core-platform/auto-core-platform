@@ -29,7 +29,14 @@ const order = (n: number, expected: string) =>
   createMockPurchaseOrder({ id: `po-${n}`, order_number: `PO-000${n}`, status: 'SENT', expected_delivery_date: expected } as never)
 const ORDERS = [order(1, '2000-01-01'), order(2, '2000-01-02'), order(3, '2999-01-01')]
 
-const pickOrders = [1, 2, 3].map((n) => createMockWorkshopOrder({ id: `pick-${n}`, order_number: `WA-10${n}`, status: 'IN_PROGRESS' }))
+/** Planned for tomorrow: the list shows it under "Alle" and "Morgen", not under "Heute". */
+const TOMORROW_PICK = createMockWorkshopOrder({
+  id: 'pick-tomorrow', order_number: 'WA-104', status: 'SCHEDULED', scheduled_start_at: new Date(Date.now() + 86_400_000).toISOString(),
+} as never)
+const pickOrders = [
+  ...[1, 2, 3].map((n) => createMockWorkshopOrder({ id: `pick-${n}`, order_number: `WA-10${n}`, status: 'IN_PROGRESS' })),
+  TOMORROW_PICK,
+]
 
 const transfer = (n: number, status: string, fromSiteId: string, toSiteId: string) => {
   const mock = createMockStockTransfer({ id: `st-${n}`, transferNumber: `TR-000${n}`, status, fromSiteId, toSiteId } as never)
@@ -68,9 +75,10 @@ async function mockDashboard(page: Page, data: Data = FULL, store: { widgets?: W
     return route.fulfill(json({ data: widgets, defaultsOffered, employeeRole: store.employeeRole ?? 'PARTS_CLERK' }))
   })
 
-  for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations', '/api/workshop/resources', '/api/workshop/part-requests']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations', '/api/workshop/resources']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) => route.fulfill(json({ data: [] })))
   for (const path of ['/api/vendors', '/api/inventory', '/api/customers', '/api/vehicles', '/api/tyre-sets', '/api/vehicles/pickerl-due', '/api/purchase-invoices']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(list([])))
   }
@@ -91,7 +99,10 @@ async function mockDashboard(page: Page, data: Data = FULL, store: { widgets?: W
         : rows,
   })
   await page.route(/.*\/api\/workshop\/pick-shortages(\?.*)?$/, (route) => route.fulfill(json({ shortageOrderIds: [] })))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => route.fulfill(list(data.picks)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => {
+    const today = new URL(route.request().url()).searchParams.get('when') === 'today'
+    return route.fulfill(list(today ? data.picks.filter((pick) => pick.id !== TOMORROW_PICK.id) : data.picks))
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.fulfill(json(data.transfers)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill(json({ count: 0 })))
   return { offers }
@@ -128,7 +139,7 @@ test.describe('AUT-2861: dashboard of a parts clerk', () => {
   const TARGETS = [
     { title: TEMPLATES.partsShortages, url: /\/purchase-orders\/shortages$/, attachment: 'parts-clerk-target-shortages', rows: ['WO-2026-0001', 'WO-2026-0002'], absent: [] },
     { title: TEMPLATES.purchaseOrdersOverdue, url: /\/purchase-orders\?filter_status=OVERDUE$/, attachment: 'parts-clerk-target-overdue-orders', rows: ['PO-0001', 'PO-0002'], absent: ['PO-0003'] },
-    { title: TEMPLATES.pickingToday, url: /\/workshop\/pick-list$/, attachment: 'parts-clerk-target-pick-list', rows: ['WA-101', 'WA-102', 'WA-103'], absent: [] },
+    { title: TEMPLATES.pickingToday, url: /\/workshop\/pick-list\?when=today$/, attachment: 'parts-clerk-target-pick-list', rows: ['WA-101', 'WA-102', 'WA-103'], absent: ['WA-104'] },
     { title: TEMPLATES.stockTransfersOpen, url: /\/stock-transfers\?filter_todo=1$/, attachment: 'parts-clerk-target-stock-transfers', rows: ['TR-0001', 'TR-0002'], absent: ['TR-0003', 'TR-0004'] },
   ]
   for (const target of TARGETS) {
@@ -142,6 +153,10 @@ test.describe('AUT-2861: dashboard of a parts clerk', () => {
       await expect(page).toHaveURL(target.url)
       for (const row of target.rows) await expect(page.getByText(row, { exact: false }).first()).toBeVisible()
       for (const row of target.absent) await expect(page.getByText(row, { exact: false })).toHaveCount(0)
+      if (target.title === TEMPLATES.pickingToday) {
+        await expect(page.getByRole('radio', { name: workshopDe.pick.queue.when.today })).toBeChecked()
+        await expect(page.getByText(workshopDe.pick.requests.loadFailed)).toHaveCount(0)
+      }
       await testInfo.attach(`${target.attachment}-de-desktop`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }

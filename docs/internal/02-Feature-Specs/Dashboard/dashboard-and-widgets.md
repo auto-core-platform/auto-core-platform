@@ -73,7 +73,7 @@ The Dashboard does **not** have dedicated backend API endpoints. It consumes the
 |--------|----------|-------------|
 | Fehlteile | `GET /parts-requisitions/shortages` | `/purchase-orders/shortages` |
 | Bestellungen überfällig | `GET /purchase-orders?status=OVERDUE` | `/purchase-orders?filter_status=OVERDUE` |
-| Heute zu kommissionieren | `GET /workshop/pick-list` | `/workshop/pick-list` |
+| Heute zu kommissionieren | `GET /workshop/pick-list?when=today` | `/workshop/pick-list?when=today` |
 | Umlagerungen offen | `GET /stock-transfers` (list filter for the active site) | `/stock-transfers?filter_todo=1` |
 
 ### WebSocket Events

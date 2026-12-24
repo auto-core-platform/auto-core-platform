@@ -213,8 +213,17 @@ describe('parts clerk templates (AUT-2861)', () => {
     const urls = defaultWidgetsForAccess(accessForRole('SALES'), 'PARTS_CLERK').map((widget) => resolveWidgetRequest(widget.href)?.apiUrl)
     expect(urls[0]).toBe('/api/parts-requisitions/shortages')
     expect(new URL(urls[1] ?? '', 'http://localhost').searchParams.get('status')).toBe('OVERDUE')
-    expect(urls[2]).toBe('/api/workshop/pick-list?page=1&pageSize=100')
+    expect(urls[2]).toBe('/api/workshop/pick-list?page=1&pageSize=100&when=today')
     expect(urls[3]).toBe('/api/stock-transfers')
+  })
+
+  it.each([
+    ['/workshop/pick-list?when=tomorrow', 'tomorrow'],
+    ['/workshop/pick-list?when=next-week', null],
+    ['/workshop/pick-list', null],
+  ])('WHEN a pick list widget links to %s THEN it asks the API for the day %s, as the list does', (href, when) => {
+    const apiUrl = resolveWidgetRequest(href)?.apiUrl ?? ''
+    expect(new URL(apiUrl, 'http://localhost').searchParams.get('when')).toBe(when)
   })
 
   it('WHEN the transfer widget counts THEN it keeps the open transfers with a step for the active site, as the list does', () => {

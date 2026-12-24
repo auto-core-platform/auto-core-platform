@@ -165,7 +165,12 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'workshop-pick-list',
     pathPrefix: '/workshop/pick-list',
-    buildApiUrl: () => `/api/workshop/pick-list?page=1&pageSize=${MAX_LIST_PAGE_SIZE}`,
+    // The list's day filter (Heute / Morgen) lives in its URL; without it the API returns every pickable order.
+    buildApiUrl: (_queryParams, searchParams) => {
+      const when = searchParams.get('when')
+      const day = when === 'today' || when === 'tomorrow' ? `&when=${when}` : ''
+      return `/api/workshop/pick-list?page=1&pageSize=${MAX_LIST_PAGE_SIZE}${day}`
+    },
   },
   {
     key: 'stock-transfers',
