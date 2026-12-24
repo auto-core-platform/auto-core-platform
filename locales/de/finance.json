@@ -186,6 +186,7 @@
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung",
       "PURCHASE_INVOICE": "Eingangsrechnung",
+      "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
       "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
       "WRITE_OFF": "Ausbuchung"
     },
@@ -311,7 +312,7 @@
       "remainingHintLabel": "Hinweis zur Spalte Rest",
       "remainingHint": "Noch gutschreibbare Menge dieser Position: Rechnung minus bisherige Gutschriften.",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
-      "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
+      "finalizedHint": "Irrtümlich ausgestellt? „Gutschrift stornieren“ erstellt den Gegenbeleg.",
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
@@ -454,6 +455,26 @@
       "draftPlain": "Gutschrift-Entwurf",
       "voided": "{{title}} (ungültig)"
     },
+    "reversal": {
+      "title": "Storno der Gutschrift",
+      "action": "Gutschrift stornieren",
+      "status": "Storniert",
+      "readOnly": "Stornieren kann die Buchhaltung.",
+      "confirmTitle": "Gutschrift stornieren?",
+      "confirmDescription": "Es entsteht ein Gegenbeleg mit eigener Nummer. Die Rechnung ist danach wieder offen.",
+      "confirm": "Stornieren",
+      "paidOutWarning": "{{amount}} wurden bereits ausbezahlt oder verrechnet und sind danach wieder offen.",
+      "earlierMonth": "Gutschrift aus früherem Monat: Das Storno zählt im laufenden Monat.",
+      "stockWarning": "Ins Lager zurückgebuchte Artikel bitte selbst wieder ausbuchen.",
+      "doneTitle": "Storniert mit {{number}} am {{date}}",
+      "downloadPdf": "Storno-PDF herunterladen",
+      "handOverLabel": "Hinweis zur Übergabe",
+      "handOver": "Hat die Kundschaft die Gutschrift, auch den Storno-Beleg übergeben.",
+      "toast": {
+        "done": "Gutschrift storniert",
+        "failed": "Gutschrift konnte nicht storniert werden"
+      }
+    },
     "requests": {
       "cardTitle": "Gutschrift-Anforderungen",
       "palette": "Gutschriftanfrage",
@@ -473,7 +494,8 @@
         "rejected": "Abgelehnt",
         "draft": "Im Entwurf",
         "issued": "Ausgestellt",
-        "voided": "Storniert"
+        "voided": "Storniert",
+        "reversed": "Storniert"
       },
       "dialog": {
         "title": "Anfordern zu {{invoiceNumber}}",
@@ -2177,7 +2199,8 @@
     },
     "kind": {
       "invoice": "Rechnung",
-      "credit_note": "Gutschrift"
+      "credit_note": "Gutschrift",
+      "credit_note_reversal": "Storno der Gutschrift"
     }
   }
 }

@@ -180,41 +180,56 @@ export class DashboardRevenueService {
     sites: ReportSite[],
     period: DashboardPeriod,
   ) {
-    const rows = await this.prisma.creditNote.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: { in: sites.map((site) => site.id) },
-        status: CreditNoteStatus.FINALIZED,
-        date: {
-          gte: new Date(`${period.from}T00:00:00.000Z`),
-          lte: new Date(`${period.to}T00:00:00.000Z`),
+    const dated = {
+      gte: new Date(`${period.from}T00:00:00.000Z`),
+      lte: new Date(`${period.to}T00:00:00.000Z`),
+    };
+    // AUT-2954: a reversed note keeps counting on its date; its reversal adds it back on its own.
+    const load = (where: Prisma.CreditNoteWhereInput) =>
+      this.prisma.creditNote.findMany({
+        where: {
+          ...where,
+          tenant_id: tenantId,
+          site_id: { in: sites.map((site) => site.id) },
         },
-      },
-      select: {
-        id: true,
-        total_net: true,
-        total_tax: true,
-        total_gross: true,
-        snapshot: true,
-        original_invoice: {
-          select: {
-            workshop_order_id: true,
-            vehicle_sale_id: true,
-            cost_bearer: true,
-            tax_mode: true,
-            total_tax: true,
+        select: {
+          id: true,
+          total_net: true,
+          total_tax: true,
+          total_gross: true,
+          snapshot: true,
+          original_invoice: {
+            select: {
+              workshop_order_id: true,
+              vehicle_sale_id: true,
+              cost_bearer: true,
+              tax_mode: true,
+              total_tax: true,
+            },
+          },
+          items: {
+            where: { tenant_id: tenantId },
+            select: {
+              snapshot: true,
+              original_invoice_item: { select: lineKindSelect },
+            },
           },
         },
-        items: {
-          where: { tenant_id: tenantId },
-          select: {
-            snapshot: true,
-            original_invoice_item: { select: lineKindSelect },
-          },
+        orderBy: { id: 'asc' },
+      });
+    const [credits, reversals] = await Promise.all([
+      load({
+        status: {
+          in: [CreditNoteStatus.FINALIZED, CreditNoteStatus.REVERSED],
         },
-      },
-      orderBy: { id: 'asc' },
-    });
+        date: dated,
+      }),
+      load({ status: CreditNoteStatus.REVERSED, reversal_date: dated }),
+    ]);
+    const rows = [
+      ...credits.map((note) => ({ ...note, reversal: false })),
+      ...reversals.map((note) => ({ ...note, reversal: true })),
+    ];
     return rows.map((note) => ({
       ...note,
       items: note.items.map((item) => ({

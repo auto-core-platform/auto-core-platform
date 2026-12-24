@@ -478,7 +478,15 @@ None. Attendance, schedules, and leave are not invoices and do not touch `lock_d
 |------|-----------|---------------|-----------|----------------|-----------|------------|--------------|
 | OWNER / ADMIN | Full | Read/write | Yes (if linked) | Full | Yes | Full | Yes |
 | SALES | Roster write; HR fields read-only | Read only | Yes | No | Yes | Read | No |
+| ACCOUNTING | No | No | Read only | Month report and CSV, read only | Own bookings | Absence types in the month report only | No |
 | TECH | No (mechanic shell) | No | Yes | No | API only | No | No |
+
+Decision 2026-12-20 (AUT-3018): ACCOUNTING reads the team month report and both of its CSVs for payroll (`hr.attendance.report.read`: `GET /api/hr/attendance`, `/attendance/day-totals`, `/attendance/calendar`, `/attendance/report-context`, `/attendance/hints`). Punching, correcting and the other team attendance reads stay OWNER/ADMIN.
+
+- Visible and exported: times, work, break, doctor and night hours, holidays, and each employee's absence types per day, **including sick leave**. Absence notes are never loaded.
+- Working time hints (AUT-3010): ACCOUNTING gets the break hints only, which set the "Pause zu kurz" days and CSV text. No other limit hints, no week totals, no hint list and no limit settings (those could tell that someone is a youth).
+- Not returned to ACCOUNTING: entry notes, void reasons and the change history of punches (`note`, `voidReason`, `change` are `null`).
+- Open: the decision names "Monatsauswertung und CSV"; product has not separately confirmed sick leave per person.
 
 ---
 

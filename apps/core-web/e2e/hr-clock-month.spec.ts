@@ -269,6 +269,37 @@ test('WHEN a shift crosses the month change THEN each month shows its own share 
   expect(errors).toEqual([])
 })
 
+test('WHEN ACCOUNTING opens the month view on a phone THEN totals and CSV show without controls or forbidden requests (AUT-3018)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+  const errors = collectErrors(page)
+  await mockHr(page)
+  const forbidden: string[] = []
+  const deny = (route: import('@playwright/test').Route) => {
+    forbidden.push(route.request().url())
+    return route.fulfill(json({ statusCode: 403, message: 'Missing permission for this operation.' }, 403))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), deny)
+  await page.route(/\/api\/hr\/(me|me\/clock)(\?.*)?$/, deny)
+  await page.route(/\/api\/hr\/attendance\/report-context/, (route) =>
+    route.fulfill(json({ timezone: ZONE, employees: [ANNA, BERND].map((member) => ({ ...member, isActive: true })) })),
+  )
+  await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+
+  const region = page.getByRole('region', { name: 'Monatsauswertung' })
+  await expect(region.getByText('17:10').first()).toBeVisible()
+  await region.getByRole('button', { name: 'Anna Leiter' }).click()
+  await expect(region.getByTestId('month-day').first()).toBeVisible()
+  await expect(region.getByRole('button', { name: /^\d{2}\.\d{2}\.\d{4}/ })).toHaveCount(0)
+  await expect(page.getByTestId('hr-clock-manager-actions')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Mitarbeiter', exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('month-attendance-export')).toBeEnabled()
+  await expectNoPageScroll(page)
+  await testInfo.attach('hr-clock-month-accounting-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  expect(forbidden).toEqual([])
+  expect(errors).toEqual([])
+})
+
 test.describe('Zeiterfassung month days at 375px (AUT-3017)', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 

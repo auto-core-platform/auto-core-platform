@@ -77,6 +77,12 @@ export function toRenderableCreditNoteSnapshot(
       : { tax_breakdown: snapshot.tax_breakdown }),
     document_kind: 'CREDIT_NOTE',
     credit_title: snapshot.credit_title,
+    ...(record.reversed_credit_note
+      ? {
+          reversed_credit_note:
+            record.reversed_credit_note as InvoiceSnapshot['reversed_credit_note'],
+        }
+      : {}),
     original_document: snapshot.original_document,
     ...(localeFields ?? {}),
   };

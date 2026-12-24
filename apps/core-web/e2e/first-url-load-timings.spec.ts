@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import { isShellApiDefault } from '../vite-plugins/e2e-shell-api-defaults'
 import { CPU_SLOWDOWN } from './utils/cpu-slowdown'
 import { createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
@@ -279,6 +281,11 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
       })
       return
     }
+    // The web server knows the right shape for the shell and the dashboard cards: an empty list crashes the revenue card.
+    if (isShellApiDefault(route.request().method(), path)) {
+      await route.fallback()
+      return
+    }
     if (path.startsWith('/api/')) {
       await route.fulfill({
         status: 200,
@@ -338,6 +345,10 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
     })
     expect(dashboard.workshopResourcesRequests).toBe(0)
     expect(dashboard.readyMs).toBeLessThan(10_000)
+    // The heading shows before the cards have their answers: a card that crashes on its answer replaces the whole page.
+    await expect(page.getByTestId('dashboard-revenue')).toContainText(deCommon.dashboard.revenue.empty)
+    await expect(page.getByTestId('dashboard-receivables')).toContainText(deCommon.dashboard.receivables.empty)
+    await expect(page.locator('#main-content h1')).toBeVisible()
   })
 
   test('records /sales/invoices hard-load timings without spurious workshop/resources fetch', async ({ page }, testInfo) => {

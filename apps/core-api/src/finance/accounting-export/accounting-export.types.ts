@@ -1,6 +1,7 @@
 export type AccountingExportDocumentKind =
   | 'INVOICE'
   | 'CREDIT_NOTE'
+  | 'CREDIT_NOTE_REVERSAL'
   | 'STOCK_ADJUSTMENT'
   | 'PURCHASE_INVOICE'
   | 'VENDOR_CREDIT_NOTE'

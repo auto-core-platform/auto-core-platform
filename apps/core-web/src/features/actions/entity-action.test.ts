@@ -3,6 +3,7 @@ import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
 import { createAttendanceAddBreakAction } from './hr-attendance-break-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
+import { createCreditNoteReversalPdfAction, createCreditNoteReverseAction } from './credit-note-reversal-actions'
 import { createPlatformTenantMemberActions } from './platform-tenant-member-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
@@ -445,6 +446,8 @@ describe('entity action registry helpers', () => {
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
+      createCreditNoteReverseAction(passthroughT as TFunction<'finance'>, { eligible: true, warnings: [] }),
+      createCreditNoteReversalPdfAction(passthroughT as TFunction<'finance'>, true),
       createPrintCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createEmailCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),

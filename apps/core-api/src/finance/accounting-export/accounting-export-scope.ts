@@ -57,8 +57,10 @@ export async function listAccountingExportSites(
       where: {
         tenant_id: tenantId,
         legal_entity_id: legalEntityId,
-        status: 'FINALIZED',
-        date: dateFilter,
+        OR: [
+          { status: { in: ['FINALIZED', 'REVERSED'] }, date: dateFilter },
+          { status: 'REVERSED', reversal_date: dateFilter },
+        ],
       },
       select: { site_id: true },
       distinct: ['site_id'],

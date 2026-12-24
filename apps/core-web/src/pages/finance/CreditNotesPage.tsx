@@ -24,6 +24,7 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { creditNoteStatusLabel } from './credit-note-status-label'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { CreditNoteRequestsQueue } from './CreditNoteRequestsQueue'
 import { creditNoteDisplayTitle } from './credit-note-title'
@@ -154,7 +155,9 @@ function useCreditNoteColumns(t: TFunction<'finance'>) {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.status')} />
         ),
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        cell: ({ row }) => (
+          <StatusBadge status={row.original.status} label={creditNoteStatusLabel(t, row.original.status)} />
+        ),
       },
     ],
     [t],
@@ -252,6 +255,7 @@ export default function CreditNotesPage() {
         toolbarFilters={
           <DataTableStatusQuickFilter
             statuses={CREDIT_NOTE_STATUS_FILTERS}
+            labels={{ REVERSED: t('creditNotes.reversal.status') }}
             active={creditNoteStatusFilter(queryParams)}
             counts={draftCount === undefined ? undefined : { DRAFT: draftCount }}
             onChange={(status) => tableState.setColumnFilters((previous) => withStatusFilter(previous, status))}

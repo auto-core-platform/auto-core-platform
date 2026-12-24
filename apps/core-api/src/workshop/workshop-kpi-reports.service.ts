@@ -4,7 +4,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  CreditNoteStatus,
   EmployeeRole,
   InvoiceStatus,
   Prisma,
@@ -56,6 +55,11 @@ import {
   splitTaskHours,
 } from './workshop-kpi-labor-allocation.js';
 import { lastClockedDatesByEmployee } from './workshop-kpi-target-dates.js';
+import {
+  invoiceItemSelect,
+  loadKpiCreditNotes,
+  workshopOrderSelect,
+} from './workshop-kpi-credit-notes.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
@@ -263,46 +267,6 @@ function addHours(
 
 function decimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
   return value ?? new Prisma.Decimal(0);
-}
-
-const invoiceItemSelect = {
-  id: true,
-  workshop_task_line_item_id: true,
-  is_shop_supplies: true,
-  quantity: true,
-  unit_price: true,
-  line_total: true,
-} satisfies Prisma.InvoiceItemSelect;
-
-function workshopOrderSelect(tenantId: string) {
-  return {
-    select: {
-      id: true,
-      order_number: true,
-      mechanic_id: true,
-      tasks: {
-        where: { tenant_id: tenantId },
-        select: {
-          mechanic_id: true,
-          cost_bearer: true,
-          labor_entries: {
-            where: { tenant_id: tenantId, ended_at: { not: null } },
-            select: { employee_id: true, started_at: true, ended_at: true },
-          },
-          line_items: {
-            where: { tenant_id: tenantId },
-            select: {
-              id: true,
-              type: true,
-              quantity: true,
-              cost_bearer: true,
-              customer_share_pct: true,
-            },
-          },
-        },
-      },
-    },
-  } satisfies Prisma.WorkshopOrderDefaultArgs;
 }
 
 type ReportData = Awaited<
@@ -829,7 +793,8 @@ function fullCreditDates(
     invoices.map((invoice) => [invoice.id, invoice.total_net]),
   );
   const byInvoice = new Map<string, ReportCreditNote[]>();
-  for (const credit of creditNotes) {
+  // A reversed credit note (AUT-2954) does not take the order out of the count.
+  for (const credit of creditNotes.filter((c) => c.status !== 'REVERSED')) {
     const id = credit.original_invoice.id;
     if (!invoiceNet.has(id)) continue;
     byInvoice.set(id, [...(byInvoice.get(id) ?? []), credit]);
@@ -1231,51 +1196,10 @@ export class WorkshopKpiReportsService {
           },
         },
       }),
-      this.prisma.creditNote.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: query.siteId,
-          status: CreditNoteStatus.FINALIZED,
-          // Calendar date (@db.Date): compare with the queried days, not with site-local instants.
-          date: {
-            gte: dateOnly(query.from),
-            lt: dateOnly(this.nextDate(query.to)),
-          },
-          original_invoice: {
-            is: {
-              tenant_id: tenantId,
-              site_id: query.siteId,
-              workshop_order_id: { not: null },
-              workshop_order: {
-                is: { tenant_id: tenantId, site_id: query.siteId },
-              },
-            },
-          },
-        },
-        select: {
-          id: true,
-          date: true,
-          total_net: true,
-          original_invoice: {
-            select: {
-              id: true,
-              total_net: true,
-              workshop_order: workshopOrderSelect(tenantId),
-              items: {
-                where: { tenant_id: tenantId },
-                select: invoiceItemSelect,
-              },
-            },
-          },
-          items: {
-            where: { tenant_id: tenantId },
-            select: {
-              original_invoice_item_id: true,
-              quantity: true,
-              snapshot: true,
-            },
-          },
-        },
+      // Calendar date (@db.Date): compare with the queried days, not with site-local instants.
+      loadKpiCreditNotes(this.prisma, tenantId, query.siteId, {
+        gte: dateOnly(query.from),
+        lt: dateOnly(this.nextDate(query.to)),
       }),
       canReadAttendance
         ? loadKpiAttendanceEvents(this.prisma, tenantId, rangeStart, rangeEnd)

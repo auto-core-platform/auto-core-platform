@@ -11,7 +11,13 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 import { trackErrors } from './utils/track-errors'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 
-test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
+test.beforeEach(async ({ page }) => {
+  await mockNoLegacyDocuments(page)
+  // Every opening of the page by an owner or admin asks what can be closed (AUT-2970): nothing, unless a test says otherwise.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/closure'), (route) =>
+    route.fulfill({ json: { legal_entities: [] } }),
+  )
+})
 
 const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_CUSTOMER_ID = '22222222-2222-4222-8222-222222222222'
@@ -160,10 +166,6 @@ function customerOptions(all: typeof ITEMS, params: URLSearchParams) {
 }
 
 async function mockOpenItems(page: Page, items = ITEMS, status = 200, pageSize = 50) {
-  // The owner and admin page asks what can be closed (AUT-2970): nothing, unless a test says otherwise.
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/closure'), (route) =>
-    route.fulfill({ json: { legal_entities: [] } }),
-  )
   for (const [path, respond] of [
     ['customers', customerTotals],
     ['customer-options', customerOptions],
@@ -269,9 +271,6 @@ test.describe('Legacy open items (AUT-630)', () => {
       )
       await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), (route) =>
         route.fulfill({ json: { ...list([], new URLSearchParams()), as_of: null } }),
-      )
-      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/closure'), (route) =>
-        route.fulfill({ json: { legal_entities: [] } }),
       )
       await page.goto('/finance/legacy-open-items')
       const link = page.getByRole('link', { name: deFinance.legacyOpenItems.importAction })

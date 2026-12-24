@@ -2514,6 +2514,7 @@
       "kind": {
         "INVOICE": "Rechnung",
         "CREDIT_NOTE": "Gutschrift",
+        "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
         "PURCHASE_INVOICE": "Eingangsrechnung",
         "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",

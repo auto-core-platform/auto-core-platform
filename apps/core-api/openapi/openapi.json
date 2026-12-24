@@ -10326,6 +10326,7 @@
               "enum": [
                 "INVOICE",
                 "CREDIT_NOTE",
+                "CREDIT_NOTE_REVERSAL",
                 "STOCK_ADJUSTMENT",
                 "PURCHASE_INVOICE",
                 "VENDOR_CREDIT_NOTE",
@@ -22595,7 +22596,8 @@
               "enum": [
                 "DRAFT",
                 "FINALIZED",
-                "VOID"
+                "VOID",
+                "REVERSED"
               ]
             }
           },
@@ -22721,7 +22723,8 @@
               "enum": [
                 "DRAFT",
                 "FINALIZED",
-                "VOID"
+                "VOID",
+                "REVERSED"
               ]
             }
           },
@@ -23116,6 +23119,105 @@
         },
         "tags": [
           "InvoiceCreditNotes"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/reversal": {
+      "get": {
+        "operationId": "CreditNoteReversalController_getState",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteReversalStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
+        ]
+      },
+      "post": {
+        "operationId": "CreditNoteReversalController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCreditNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/reversal/pdf": {
+      "get": {
+        "operationId": "CreditNoteReversalController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
         ]
       }
     },
@@ -27517,7 +27619,7 @@
             }
           }
         },
-        "summary": "Get team attendance event log for date range (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get team attendance event log for date range (OWNER/ADMIN/ACCOUNTING, max 31 days)",
         "tags": [
           "HR"
         ]
@@ -27602,7 +27704,29 @@
             }
           }
         },
-        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN/ACCOUNTING, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/report-context": {
+      "get": {
+        "operationId": "HrController_attendanceReportContext",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceReportContextDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the tenant time zone and employee names of the month report (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "HR"
         ]
@@ -27657,7 +27781,7 @@
             }
           }
         },
-        "summary": "Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN/ACCOUNTING, max 31 days)",
         "tags": [
           "HR"
         ]
@@ -28802,7 +28926,7 @@
             }
           }
         },
-        "summary": "Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN)",
+        "summary": "Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN; ACCOUNTING gets break hints only)",
         "tags": [
           "HR"
         ]
@@ -51846,8 +51970,10 @@
             "type": "string",
             "enum": [
               "invoice",
-              "credit_note"
-            ]
+              "credit_note",
+              "credit_note_reversal"
+            ],
+            "description": "A reversal has the id of the credit note it reverses."
           },
           "number": {
             "type": "string"
@@ -51906,7 +52032,7 @@
             ]
           },
           "credited": {
-            "description": "Credit notes only (negative).",
+            "description": "Credit notes (negative) and their reversals (positive).",
             "allOf": [
               {
                 "$ref": "#/components/schemas/RevenueAmountsDto"
@@ -53503,6 +53629,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
@@ -53625,6 +53752,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
@@ -53655,6 +53783,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
@@ -54006,6 +54135,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
@@ -54226,6 +54356,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
@@ -54405,6 +54536,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
@@ -69026,6 +69158,9 @@
             "type": "string",
             "nullable": true
           },
+          "credit_note_reversal": {
+            "type": "boolean"
+          },
           "sale_price": {
             "type": "string"
           },
@@ -72241,7 +72376,8 @@
         "enum": [
           "DRAFT",
           "FINALIZED",
-          "VOID"
+          "VOID",
+          "REVERSED"
         ]
       },
       "CreditNoteItemResponseDto": {
@@ -72365,6 +72501,14 @@
             "nullable": true
           },
           "pdfGenerationError": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalDate": {
             "type": "string",
             "nullable": true
           },
@@ -72803,6 +72947,54 @@
           "date",
           "reason",
           "mode"
+        ]
+      },
+      "CreditNoteReversalStateDto": {
+        "type": "object",
+        "properties": {
+          "blockedCode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CREDIT_NOTE_NOT_REVERSIBLE",
+              "CREDIT_NOTE_ALREADY_REVERSED",
+              "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
+              "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
+              "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
+              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED"
+            ]
+          },
+          "paidOutAmount": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "earlierMonth": {
+            "type": "boolean",
+            "description": "The credit note is from an earlier month than today."
+          }
+        },
+        "required": [
+          "blockedCode",
+          "paidOutAmount",
+          "earlierMonth"
+        ]
+      },
+      "ReverseCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "confirmedPayoutAmount": {
+            "type": "string",
+            "description": "Required when money of the credit note was already paid out: that amount, as returned by GET.",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "expectedVersion"
         ]
       },
       "CreateCreditNoteRequestDto": {
@@ -78655,6 +78847,46 @@
           "nightMinutes",
           "breakMissing",
           "incomplete"
+        ]
+      },
+      "AttendanceReportEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isActive"
+        ]
+      },
+      "AttendanceReportContextDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Vienna",
+            "description": "Tenant time zone of the report days"
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceReportEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "employees"
         ]
       },
       "LeaveType": {

@@ -1016,7 +1016,7 @@ test.describe('Credit notes UI', () => {
     ).toBeVisible();
     await expect(
       page.getByText(DE_FINANCE.creditNotes.detail.finalizedHint),
-    ).toHaveCount(0);
+    ).toBeVisible();
   });
 
   for (const scenario of [

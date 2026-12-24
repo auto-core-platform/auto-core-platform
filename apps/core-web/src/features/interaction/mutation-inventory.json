@@ -1604,6 +1604,13 @@
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
     },
     {
+      "operationId": "finance.credit-note.reverse",
+      "owningHook": "useReverseCreditNote",
+      "sourceFile": "api/useCreditNotes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The reversal takes a document number and changes balances, lists and the workshop order; the server alone decides whether it is allowed."
+    },
+    {
       "operationId": "finance.creditNoteRequest.create",
       "owningHook": "useCreateCreditNoteRequest",
       "sourceFile": "api/credit-note-requests.ts",

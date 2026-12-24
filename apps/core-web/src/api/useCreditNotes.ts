@@ -18,6 +18,8 @@ export type CreateCreditNoteDto = components['schemas']['CreateCreditNoteDto']
 export type UpdateCreditNoteDto = components['schemas']['UpdateCreditNoteDto']
 export type FinalizeCreditNoteDto = components['schemas']['FinalizeCreditNoteDto']
 export type VoidCreditNoteDto = components['schemas']['VoidCreditNoteDto']
+export type CreditNoteReversalStateDto = components['schemas']['CreditNoteReversalStateDto']
+export type ReverseCreditNoteDto = components['schemas']['ReverseCreditNoteDto']
 export type CreditNoteStockReturnsResponseDto = components['schemas']['CreditNoteStockReturnsResponseDto']
 export type InvoiceCreditContextResponseDto =
   components['schemas']['InvoiceCreditContextResponseDto']
@@ -37,6 +39,7 @@ export const creditNoteKeys = {
     [...creditNoteKeys.all, 'capped-count', filters] as const,
   draftCount: (digest: string | undefined) => [...creditNoteKeys.all, 'draft-count', digest] as const,
   detail: (id: string) => [...creditNoteKeys.all, 'detail', id] as const,
+  reversal: (id: string) => [...creditNoteKeys.detail(id), 'reversal'] as const,
   stockReturnsAll: () => [...creditNoteKeys.all, 'stock-returns'] as const,
   stockReturns: (id: string) => [...creditNoteKeys.stockReturnsAll(), id] as const,
   invoiceContext: (invoiceId: string) =>
@@ -276,6 +279,50 @@ export function useVoidCreditNote() {
       })
     },
   })
+}
+
+export function useCreditNoteReversalState(id: string, enabled: boolean) {
+  return useQuery<CreditNoteReversalStateDto>({
+    queryKey: creditNoteKeys.reversal(id),
+    enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${CREDIT_NOTES_API}/${id}/reversal`)
+      if (!response.ok) {
+        await parseError(response, 'Failed to load credit note reversal')
+      }
+      return response.json() as Promise<CreditNoteReversalStateDto>
+    },
+  })
+}
+
+/** AUT-2954: creates the "Storno der Gutschrift"; balances, lists and the workshop order change with it. */
+export function useReverseCreditNote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['finance.credit-note.reverse'],
+    mutationFn: async ({ id, payload }: { id: string; payload: ReverseCreditNoteDto }) => {
+      const response = await fetchWithAuth(`${CREDIT_NOTES_API}/${id}/reversal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) {
+        await parseError(response, 'Failed to reverse credit note')
+      }
+      return response.json() as Promise<CreditNoteResponseDto>
+    },
+    onSuccess: (creditNote) => {
+      queryClient.setQueryData(creditNoteKeys.detail(creditNote.id), creditNote)
+      queryClient.invalidateQueries({ queryKey: creditNoteKeys.all })
+      queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(creditNote.originalInvoiceId) })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+      refreshReceivables(queryClient)
+    },
+  })
+}
+
+export function downloadCreditNoteReversalPdf(creditNoteId: string): Promise<Blob> {
+  return downloadPdfFromGetUrl(`${CREDIT_NOTES_API}/${creditNoteId}/reversal/pdf`, { poll: false })
 }
 
 export async function fetchCreditNotePdfGenerationError(

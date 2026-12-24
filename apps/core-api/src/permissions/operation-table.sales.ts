@@ -190,6 +190,24 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'CreditNoteReversalController.getState': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CreditNoteReversalController.getPdf': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CreditNoteReversalController.reverse': op(
+    'credit_note.void',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'CreditNotesController.generatePdf': op(
     'credit_note.pdf.generate',
     ADMINS_ACCOUNTING,

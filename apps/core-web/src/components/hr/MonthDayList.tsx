@@ -10,7 +10,7 @@ import { absenceMinutes, absenceTypeText, dayHints, isSunday, type MonthExportLa
 type MonthDayListProps = {
   row: MonthEmployeeRow
   today: string
-  onOpenDay: (employeeId: string, day: string) => void
+  onOpenDay?: (employeeId: string, day: string) => void
 }
 
 /** Same precedence as the CSV status column; a day that is fine has no status. */
@@ -58,15 +58,15 @@ function extraValues(day: MonthDay, night: string, absence: string): string[][] 
   ]
 }
 
-type DayButtonProps = {
+type DayEntryProps = {
   day: MonthDay
   hints: readonly string[]
   labels: MonthExportLabels
   showDoctor: boolean
-  onOpen: () => void
+  onOpen?: () => void
 }
 
-function DayButton({ day, hints, labels, showDoctor, onOpen }: DayButtonProps) {
+function DayEntry({ day, hints, labels, showDoctor, onOpen }: DayEntryProps) {
   const { t } = useTranslation('hr')
   const shifts = day.shifts.length > 0 ? day.shifts : [{ in: null, out: null }]
   // A running day is not part of the month totals, so it shows no minutes either.
@@ -77,8 +77,8 @@ function DayButton({ day, hints, labels, showDoctor, onOpen }: DayButtonProps) {
         [t('clock.summary.pause'), formatHoursMinutes(day.pauseMinutes)],
         ...(showDoctor ? [[t('clock.summary.doctor'), formatHoursMinutes(day.doctorMinutes)]] : []),
       ]
-  return (
-    <Button type='button' variant='ghost' className='h-auto min-h-11 w-full flex-col items-start gap-1 whitespace-normal px-3 py-2 text-left' data-testid='month-day' onClick={onOpen}>
+  const content = (
+    <>
       <span className='flex w-full flex-wrap items-center justify-between gap-2'>
         <span className='font-medium'>{formatDate(day.day)}</span>
         <DayStatus day={day} />
@@ -88,11 +88,18 @@ function DayButton({ day, hints, labels, showDoctor, onOpen }: DayButtonProps) {
         <ValueLine key={index} values={[[t('clock.month.days.in'), shift.in ?? '–'], [t('clock.month.days.out'), shift.out ?? '–']]} />
       ))}
       <ValueLine values={[...minutes, ...extraValues(day, t('clock.month.night'), t('clock.month.absences'))]} />
+    </>
+  )
+  const layout = 'flex min-h-11 w-full flex-col items-start gap-1 px-3 py-2 text-left'
+  if (!onOpen) return <div className={layout} data-testid='month-day'>{content}</div>
+  return (
+    <Button type='button' variant='ghost' className={`h-auto whitespace-normal ${layout}`} data-testid='month-day' onClick={onOpen}>
+      {content}
     </Button>
   )
 }
 
-/** The employee's days with a punch, an absence or a hint, incomplete ones first; a day opens its day view. */
+/** The employee's days with a punch, an absence or a hint, incomplete ones first; with `onOpenDay` a day opens its day view. */
 export function MonthDayList({ row, today, onOpenDay }: MonthDayListProps) {
   const { t } = useTranslation('hr')
   const { labels } = useMonthExportLabels()
@@ -106,7 +113,7 @@ export function MonthDayList({ row, today, onOpenDay }: MonthDayListProps) {
     <ul className='divide-y border-t bg-muted/30' aria-label={t('clock.month.days.label', { name: row.name })}>
       {days.map(({ day, hints }) => (
         <li key={day.day}>
-          <DayButton day={day} hints={hints} labels={labels} showDoctor={row.doctorMinutes > 0} onOpen={() => onOpenDay(row.employeeId, day.day)} />
+          <DayEntry day={day} hints={hints} labels={labels} showDoctor={row.doctorMinutes > 0} onOpen={onOpenDay && (() => onOpenDay(row.employeeId, day.day))} />
         </li>
       ))}
     </ul>

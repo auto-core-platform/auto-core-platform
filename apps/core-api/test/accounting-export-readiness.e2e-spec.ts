@@ -431,6 +431,12 @@ describe('Accounting export readiness (e2e)', () => {
           blockedCount: 0,
         },
         {
+          kind: 'CREDIT_NOTE_REVERSAL',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
           kind: 'STOCK_ADJUSTMENT',
           documentCount: 0,
           exportableCount: 0,

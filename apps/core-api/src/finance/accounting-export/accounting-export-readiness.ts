@@ -95,6 +95,7 @@ export type AccountingExportReadinessSummary = {
 const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   INVOICE: '/sales/invoices/:id',
   CREDIT_NOTE: '/finance/credit-notes/:id',
+  CREDIT_NOTE_REVERSAL: '/finance/credit-notes/:id',
   STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
   PURCHASE_INVOICE: '/purchase-bills/:id',
   // Supplier credit notes have no page of their own; they are listed under payables.
@@ -112,7 +113,7 @@ export function accountingExportDocumentHref(
   }
   return DOCUMENT_PAGE_PATH[kind]
     .replace(':itemId', encodeURIComponent(inventoryItemId ?? ''))
-    .replace(':id', encodeURIComponent(id));
+    .replace(':id', encodeURIComponent(id.replace(/:reversal$/, '')));
 }
 
 export type AccountingExportReadinessInput = {
@@ -147,6 +148,7 @@ export type AccountingExportReadinessView = {
 const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   INVOICE: 'invoice',
   CREDIT_NOTE: 'credit note',
+  CREDIT_NOTE_REVERSAL: 'credit note reversal',
   STOCK_ADJUSTMENT: 'stock adjustment',
   PURCHASE_INVOICE: 'purchase invoice',
   VENDOR_CREDIT_NOTE: 'supplier credit note',

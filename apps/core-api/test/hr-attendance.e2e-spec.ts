@@ -1522,4 +1522,159 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       await get(unlinkedTechToken, `/api/hr/me/attendance/events?${range}`).expect(403);
     });
   });
+
+  describe('AUT-3018 month report per role', () => {
+    const tokens: Record<string, string> = {};
+    // Far enough back that no other test of this file writes into the day.
+    const day = utcDateOnly(-240);
+    const reads = () => [
+      `/api/hr/attendance?from=${day}&to=${day}`,
+      `/api/hr/attendance/day-totals?from=${day}&to=${day}`,
+      `/api/hr/attendance/calendar?from=${day}&to=${day}`,
+      '/api/hr/attendance/report-context',
+      `/api/hr/attendance/hints?from=${day}&to=${day}`,
+    ];
+
+    beforeAll(async () => {
+      const authService = app.get<AuthService>(AuthService);
+      await runWithTenantContext(tenantId, async () => {
+        for (const role of ['ACCOUNTING', 'SALES'] as const) {
+          const uid = `e2e-${role}-hr-${Date.now()}`;
+          const user = await basePrisma.user.create({
+            data: { firebaseUid: uid, email: `${uid}@test.local` },
+          });
+          await seedTestTenantMember(basePrisma, {
+            tenantId,
+            userId: user.id,
+            role,
+          });
+          tokens[role] = authService.createTestToken({
+            sub: uid,
+            email: user.email,
+            tenantId,
+            role,
+          });
+        }
+        await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: otherEmployeeId,
+            start_on: new Date(`${day}T00:00:00Z`),
+            end_on: new Date(`${day}T00:00:00Z`),
+            leave_type: 'SICK',
+            minutes_charged: 480,
+            note: 'Diagnose',
+          },
+        });
+        await basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: otherEmployeeId,
+            type: 'CLOCK_IN',
+            source: 'MANAGER',
+            occurred_at: new Date(`${day}T08:00:00Z`),
+            note: 'Nachtrag',
+          },
+        });
+      });
+    });
+
+    const get = (token: string, url: string) =>
+      request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${token}`);
+
+    it('ACCOUNTING reads the month events, day totals and names without an employee record', async () => {
+      for (const url of reads()) {
+        await get(tokens.ACCOUNTING, url).expect(200);
+      }
+      const context = await get(
+        tokens.ACCOUNTING,
+        '/api/hr/attendance/report-context',
+      ).expect(200);
+      expect(context.body.timezone).toBeTruthy();
+      expect(context.body.employees).toContainEqual({
+        id: otherEmployeeId,
+        name: 'Desk Employee',
+        isActive: true,
+      });
+      expect(
+        context.body.employees.map((e: { id: string }) => e.id),
+      ).not.toContain(crossTenantEmployeeId);
+    });
+
+    it('ACCOUNTING sees the sick day and the punch, but no absence or entry texts', async () => {
+      const calendar = await get(
+        tokens.ACCOUNTING,
+        `/api/hr/attendance/calendar?from=${day}&to=${day}`,
+      ).expect(200);
+      expect(calendar.body).toContainEqual(
+        expect.objectContaining({
+          employeeId: otherEmployeeId,
+          day,
+          absences: [{ type: 'SICK', minutes: 480 }],
+        }),
+      );
+      expect(JSON.stringify(calendar.body)).not.toContain('Diagnose');
+      const events = await get(
+        tokens.ACCOUNTING,
+        `/api/hr/attendance?from=${day}&to=${day}`,
+      ).expect(200);
+      expect(events.body).toEqual([
+        expect.objectContaining({
+          employeeId: otherEmployeeId,
+          note: null,
+          voidReason: null,
+          change: null,
+        }),
+      ]);
+    });
+
+    it.each(['SALES', 'TECH'])(
+      '%s receives 403 on every month report read',
+      async (role) => {
+        const token = role === 'TECH' ? techAuthToken : tokens[role];
+        for (const url of reads()) {
+          await get(token, url).expect(403);
+        }
+      },
+    );
+
+    it('ACCOUNTING receives 403 on the other attendance reads and on every attendance write', async () => {
+      await get(
+        tokens.ACCOUNTING,
+        `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=${day}`,
+      ).expect(403);
+      await get(
+        tokens.ACCOUNTING,
+        `/api/hr/attendance/${otherEmployeeId}/clock`,
+      ).expect(403);
+      await get(tokens.ACCOUNTING, '/api/employees').expect(403);
+      await get(tokens.ACCOUNTING, '/api/hr/attendance/rules').expect(403);
+      await request(app.getHttpServer())
+        .put('/api/hr/attendance/rules')
+        .set('Authorization', `Bearer ${tokens.ACCOUNTING}`)
+        .send({})
+        .expect(403);
+      await get(tokens.ACCOUNTING, '/api/hr/attendance-requests').expect(403);
+      const eventId = '00000000-0000-4000-8000-000000000000';
+      for (const url of [
+        '/api/hr/me/clock',
+        '/api/hr/attendance',
+        '/api/hr/attendance/shift',
+        '/api/hr/attendance/break',
+        `/api/hr/attendance/${eventId}/cancel`,
+        `/api/hr/attendance/${eventId}/correct`,
+        `/api/hr/attendance/${eventId}/confirm-review`,
+        `/api/hr/attendance-requests/${eventId}/approve`,
+        `/api/hr/attendance-requests/${eventId}/reject`,
+      ]) {
+        await request(app.getHttpServer())
+          .post(url)
+          .set('Authorization', `Bearer ${tokens.ACCOUNTING}`)
+          .send({})
+          .expect(403);
+      }
+    });
+  });
 });

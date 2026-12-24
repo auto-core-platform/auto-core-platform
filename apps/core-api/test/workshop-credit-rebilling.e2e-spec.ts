@@ -213,6 +213,7 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
         idempotencyKey: randomUUID(),
       })
       .expect(201);
+    return draft.body as { id: string };
   }
 
   const orderDetail = async (orderId: string) =>
@@ -360,6 +361,166 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
       [first.id, second.id].sort(),
     );
     expect(after.billedLineItemIds).toHaveLength(2);
+  });
+
+  it('AUT-2954 reverses the credit note of the first invoice although a supplementary one exists', async () => {
+    const { orderId, taskId } = await createPickedAndFinishedOrder();
+    const first = await issueInvoiceFor(orderId);
+    await auth(
+      api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
+    ).expect(200);
+    await changeLines(orderId, taskId, (items) => [
+      ...items,
+      {
+        type: 'LABOR',
+        itemNo: 'LAB-2',
+        description: 'Forgotten hour',
+        qty: 1,
+        unitPrice: 90,
+      },
+    ]);
+    await issueInvoiceFor(orderId);
+    const note = await credit(first.id);
+    const stored = await prisma.creditNote.findFirstOrThrow({
+      where: { id: note.id },
+    });
+
+    await auth(api().post(`/api/credit-notes/${note.id}/reversal`))
+      .send({ expectedVersion: stored.version })
+      .expect(201);
+
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+    });
+    expect(order).toMatchObject({ status: 'INVOICED', billing_round: 1 });
+  });
+
+  it('AUT-2954 blocks the reversal once a regenerated supplementary draft bills the credited lines', async () => {
+    const { orderId, taskId } = await createPickedAndFinishedOrder();
+    const first = await issueInvoiceFor(orderId);
+    await auth(
+      api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
+    ).expect(200);
+    await changeLines(orderId, taskId, (items) => [
+      ...items,
+      {
+        type: 'LABOR',
+        itemNo: 'LAB-2',
+        description: 'Forgotten hour',
+        qty: 1,
+        unitPrice: 90,
+      },
+    ]);
+    const draft = await auth(
+      api().post(`/api/workshop/orders/${orderId}/create-invoice`),
+    ).expect(201);
+    const note = await credit(first.id);
+    await auth(api().patch(`/api/invoices/${draft.body.id}/regenerate`)).expect(
+      200,
+    );
+    await auth(api().patch(`/api/invoices/${draft.body.id}/issue`)).expect(200);
+    const stored = await prisma.creditNote.findFirstOrThrow({
+      where: { id: note.id },
+    });
+
+    const refused = await auth(
+      api().post(`/api/credit-notes/${note.id}/reversal`),
+    )
+      .send({ expectedVersion: stored.version })
+      .expect(409);
+    expect(refused.body.code).toBe('CREDIT_NOTE_REVERSAL_ORDER_REBILLED');
+  });
+
+  async function reverse(noteId: string, status: number) {
+    const stored = await prisma.creditNote.findFirstOrThrow({
+      where: { id: noteId },
+    });
+    return auth(api().post(`/api/credit-notes/${noteId}/reversal`))
+      .send({ expectedVersion: stored.version })
+      .expect(status);
+  }
+
+  const orderRow = (orderId: string) =>
+    prisma.workshopOrder.findFirstOrThrow({ where: { id: orderId } });
+
+  it('AUT-2954 keeps the order open for a line added after the credit note', async () => {
+    const { orderId, taskId } = await createPickedAndFinishedOrder();
+    const first = await issueInvoiceFor(orderId);
+    const note = await credit(first.id);
+    await changeLines(orderId, taskId, (items) => [
+      ...items,
+      {
+        type: 'LABOR',
+        itemNo: 'LAB-2',
+        description: 'Forgotten hour',
+        qty: 1,
+        unitPrice: 90,
+      },
+    ]);
+
+    await reverse(note.id, 201);
+
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'COMPLETED',
+      billing_round: 1,
+    });
+    const second = await issueInvoiceFor(orderId);
+    expect(second.items.map((item) => item.description)).toEqual([
+      'Forgotten hour',
+    ]);
+    expect((await orderRow(orderId)).status).toBe('INVOICED');
+  });
+
+  it('AUT-2954 restores an order whose internal line is on no invoice (split invoicing)', async () => {
+    const setSplitInvoicing = (enabled: boolean) =>
+      prisma.financeSettings.updateMany({
+        where: { tenant_id: suite.tenantId },
+        data: { split_invoicing_enabled: enabled },
+      });
+    const { orderId, taskId } = await createPickedAndFinishedOrder();
+    // The line editor only takes an internal line while split invoicing is on.
+    await setSplitInvoicing(true);
+    try {
+      await changeLines(orderId, taskId, (items) => [
+        ...items,
+        {
+          type: 'LABOR',
+          itemNo: 'LAB-INT',
+          description: 'Internal check',
+          qty: 1,
+          unitPrice: 30,
+          costBearer: 'INTERNAL',
+        },
+      ]);
+      const first = await issueInvoiceFor(orderId);
+      const note = await credit(first.id);
+
+      await reverse(note.id, 201);
+
+      expect(await orderRow(orderId)).toMatchObject({
+        status: 'INVOICED',
+        billing_round: 0,
+      });
+    } finally {
+      await setSplitInvoicing(false);
+    }
+  });
+
+  it('AUT-2954 refuses the reversal while a task is open again and allows it once done', async () => {
+    const order = await createPickedAndFinishedOrder();
+    const first = await issueInvoiceFor(order.orderId);
+    const note = await credit(first.id);
+    await setTaskStatus(order, 'IN_PROGRESS');
+
+    const refused = await reverse(note.id, 409);
+    expect(refused.body.code).toBe('CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED');
+
+    await setTaskStatus(order, 'DONE');
+    await reverse(note.id, 201);
+    expect(await orderRow(order.orderId)).toMatchObject({
+      status: 'INVOICED',
+      billing_round: 0,
+    });
   });
 
   it('refuses a supplementary billing for an order that is not invoiced or not found', async () => {

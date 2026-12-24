@@ -186,6 +186,7 @@
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment",
       "PURCHASE_INVOICE": "Incoming bill",
+      "CREDIT_NOTE_REVERSAL": "Credit note reversal",
       "VENDOR_CREDIT_NOTE": "Supplier credit note",
       "WRITE_OFF": "Write-off"
     },
@@ -311,7 +312,7 @@
       "remainingHintLabel": "Note on the Remaining column",
       "remainingHint": "Quantity of this line that can still be credited: invoice minus earlier credit notes.",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
-      "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
+      "finalizedHint": "Issued in error? \"Reverse credit note\" creates the counter document.",
       "stockReturn": {
         "title": "Book items back into stock?",
         "action": "Book into stock",
@@ -454,6 +455,26 @@
       "draftPlain": "Credit note draft",
       "voided": "{{title}} (void)"
     },
+    "reversal": {
+      "title": "Credit note reversal",
+      "action": "Reverse credit note",
+      "status": "Reversed",
+      "readOnly": "Accounting can reverse it.",
+      "confirmTitle": "Reverse this credit note?",
+      "confirmDescription": "This creates a counter document with its own number. The invoice is open again.",
+      "confirm": "Reverse",
+      "paidOutWarning": "{{amount}} was already paid out or offset and will be open again.",
+      "earlierMonth": "Credit note from an earlier month: the reversal counts in the current month.",
+      "stockWarning": "Please book returned stock items out again yourself.",
+      "doneTitle": "Reversed with {{number}} on {{date}}",
+      "downloadPdf": "Download reversal PDF",
+      "handOverLabel": "Hint on handing over",
+      "handOver": "If the customer has the credit note, give them the reversal too.",
+      "toast": {
+        "done": "Credit note reversed",
+        "failed": "Could not reverse the credit note"
+      }
+    },
     "requests": {
       "cardTitle": "Credit note requests",
       "palette": "Credit note request",
@@ -473,7 +494,8 @@
         "rejected": "Rejected",
         "draft": "In draft",
         "issued": "Issued",
-        "voided": "Voided"
+        "voided": "Voided",
+        "reversed": "Reversed"
       },
       "dialog": {
         "title": "Request for {{invoiceNumber}}",
@@ -2177,7 +2199,8 @@
     },
     "kind": {
       "invoice": "Invoice",
-      "credit_note": "Credit note"
+      "credit_note": "Credit note",
+      "credit_note_reversal": "Credit note reversal"
     }
   }
 }

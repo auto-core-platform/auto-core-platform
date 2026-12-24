@@ -7,12 +7,16 @@ describe('working time limits operation table (AUT-3010)', () => {
     return [...entry.legacy].sort();
   };
 
-  it.each(['getRules', 'updateRules', 'getHints'])(
+  it.each(['getRules', 'updateRules'])(
     'keeps %s to OWNER and ADMIN (403 for every other role)',
     (handler) => {
       expect(legacy(handler)).toEqual(['ADMIN', 'OWNER']);
     },
   );
+
+  it('lets ACCOUNTING read the hints of the month report (AUT-3018)', () => {
+    expect(legacy('getHints')).toEqual(['ACCOUNTING', 'ADMIN', 'OWNER']);
+  });
 
   it('lets every role read its own hints', () => {
     expect(legacy('getMyHints')).toContain('TECH');

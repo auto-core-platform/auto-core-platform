@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
+import { findCandidates, readLimit } from './burn-in-decision.mjs'
 import {
   UI_SMOKE_PROJECTS,
   discoverUiSmokeSpecs,
@@ -151,8 +152,12 @@ function run(env) {
   const { status } = spawnSync(process.execPath, [playwrightCli, ...args], { cwd: webRoot, env, stdio: 'inherit' })
   rmSync(listDir, { recursive: true, force: true })
 
-  const summary = toBurnInSummary(readResults(), { selected: words(env.BURN_IN_SPECS), leftOut: words(env.BURN_IN_LEFT_OUT) })
+  const results = readResults()
+  const summary = toBurnInSummary(results, { selected: words(env.BURN_IN_SPECS), leftOut: words(env.BURN_IN_LEFT_OUT) })
   console.log(summary)
+  // Starts the job that runs the same tests on the base commit.
+  const needsComparison = findCandidates(results.tests, readLimit(env)).length > 0
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `compare=${needsComparison}\n`)
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`)
   process.exitCode = status ?? 1
 }

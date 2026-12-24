@@ -1,5 +1,6 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
@@ -85,8 +86,8 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'HrAttendanceRulesController.getHints': op(
-    'hr.attendance.read',
-    ADMINS,
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'HrAttendanceRulesController.getMyHints': op(
@@ -130,15 +131,25 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'tenant',
     ['business_state'],
   ),
-  'HrController.getAttendance': op('hr.attendance.read', ADMINS, 'tenant'),
+  // Month report and CSV for payroll: ACCOUNTING reads them, but no other attendance route (AUT-3018).
+  'HrController.getAttendance': op(
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'HrController.attendanceDayTotals': op(
-    'hr.attendance.read',
-    ADMINS,
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'HrController.attendanceReportContext': op(
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'HrController.attendanceCalendarDays': op(
-    'hr.attendance.read',
-    ADMINS,
+    'hr.attendance.report.read',
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'HrController.attendanceSummary': op('hr.attendance.read', ADMINS, 'tenant'),

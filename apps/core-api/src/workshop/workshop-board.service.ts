@@ -205,7 +205,7 @@ export class WorkshopBoardService {
       tenantId,
       mechanics.map((m) => m.id),
       today,
-      // Same gate as HrController.getAttendance (hr.attendance.read, ADMINS): SALES and DEMO only learn about leave.
+      // Gate of the team clock reads (hr.attendance.read, ADMINS): SALES and DEMO only learn about leave.
       // Clock events describe the present, so on another board day only the leave of that day is reported.
       canReadBoardAttendance(this.tenantContext.getAuthenticatedUser()?.role) &&
         today.getTime() === siteToday.getTime(),

@@ -36,12 +36,12 @@ function amountsDto(amounts: RevenueReportAmounts): RevenueAmountsDto {
 
 function sumOfKind(
   documents: readonly RevenueReportDocument[],
-  kind: RevenueReportDocument['kind'],
+  ...kinds: RevenueReportDocument['kind'][]
 ): RevenueAmountsDto {
   const zero = new Prisma.Decimal(0);
   return amountsDto(
     documents
-      .filter((document) => document.kind === kind)
+      .filter((document) => kinds.includes(document.kind))
       .reduce<RevenueReportAmounts>(
         (sum, document) => ({
           net: sum.net.add(document.net),
@@ -90,7 +90,7 @@ export class RevenueStatementService {
       site_id: siteId,
       totals: amountsDto(report.totals),
       invoiced: sumOfKind(documents, 'invoice'),
-      credited: sumOfKind(documents, 'credit_note'),
+      credited: sumOfKind(documents, 'credit_note', 'credit_note_reversal'),
       by_source: report.by_source.map((row) => ({
         source: row.source,
         ...amountsDto(row),
@@ -125,7 +125,7 @@ export class RevenueStatementService {
   ): Promise<RevenueDocumentRowDto[]> {
     const idsOf = (kind: RevenueReportDocument['kind']) =>
       documents.filter((row) => row.kind === kind).map((row) => row.id);
-    const [invoices, creditNotes] = await Promise.all([
+    const [invoices, creditNotes, reversed] = await Promise.all([
       this.prisma.invoice.findMany({
         where: { tenant_id: tenantId, id: { in: idsOf('invoice') } },
         select: {
@@ -144,10 +144,23 @@ export class RevenueStatementService {
           original_invoice: { select: { customer: CUSTOMER_NAME_SELECT } },
         },
       }),
+      this.prisma.creditNote.findMany({
+        where: {
+          tenant_id: tenantId,
+          id: { in: idsOf('credit_note_reversal') },
+        },
+        select: {
+          id: true,
+          reversal_number: true,
+          reversal_date: true,
+          original_invoice: { select: { customer: CUSTOMER_NAME_SELECT } },
+        },
+      }),
     ]);
+    // By kind and id: a credit note and its reversal share the id.
     const headers = new Map<string, DocumentHeader>([
       ...invoices.map((row): [string, DocumentHeader] => [
-        row.id,
+        `invoice:${row.id}`,
         {
           number: row.invoice_number ?? '',
           date: calendarDateInTimeZone(row.date, timezone),
@@ -155,11 +168,19 @@ export class RevenueStatementService {
         },
       ]),
       ...creditNotes.map((row): [string, DocumentHeader] => [
-        row.id,
+        `credit_note:${row.id}`,
         {
           number: row.credit_number ?? '',
           // A credit note date is a calendar day without a time.
           date: row.date.toISOString().slice(0, 10),
+          customer_name: customerName(row.original_invoice.customer),
+        },
+      ]),
+      ...reversed.map((row): [string, DocumentHeader] => [
+        `credit_note_reversal:${row.id}`,
+        {
+          number: row.reversal_number ?? '',
+          date: row.reversal_date?.toISOString().slice(0, 10) ?? '',
           customer_name: customerName(row.original_invoice.customer),
         },
       ]),
@@ -169,7 +190,7 @@ export class RevenueStatementService {
         id: document.id,
         kind: document.kind,
         source: document.source,
-        ...(headers.get(document.id) as DocumentHeader),
+        ...(headers.get(`${document.kind}:${document.id}`) as DocumentHeader),
         ...amountsDto(document),
       }))
       .sort(

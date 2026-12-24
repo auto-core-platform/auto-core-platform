@@ -16,7 +16,7 @@ export type RevenueReportPeriod = {
 
 export type RevenueReportDocument = RevenueReportAmounts & {
   id: string;
-  kind: 'invoice' | 'credit_note';
+  kind: 'invoice' | 'credit_note' | 'credit_note_reversal';
   source: RevenueReportSource;
 };
 

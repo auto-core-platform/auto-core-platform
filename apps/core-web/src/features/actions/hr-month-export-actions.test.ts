@@ -13,11 +13,12 @@ const t = ((key: string) => key) as TFunction<'hr'>
 describe('month export actions (AUT-3015)', () => {
   const { days, totals } = createHrMonthExportActions(t)
 
-  it('are registered and allowed for owner and admin only', () => {
+  it('are registered and allowed for the month report readers only', () => {
     for (const action of [days, totals]) {
       expect(isRegisteredEntityActionId(action.id)).toBe(true)
-      expect((['OWNER', 'ADMIN'] as const).map((role) => action.isAllowed(accessForRole(role)))).toEqual([true, true])
-      expect((['SALES', 'ACCOUNTING', 'TECH', null] as const).map((role) => action.isAllowed(accessForRole(role)))).toEqual([false, false, false, false])
+      // ACCOUNTING reads the month report and its payroll CSVs (AUT-3018).
+      expect((['OWNER', 'ADMIN', 'ACCOUNTING'] as const).map((role) => action.isAllowed(accessForRole(role)))).toEqual([true, true, true])
+      expect((['SALES', 'TECH', null] as const).map((role) => action.isAllowed(accessForRole(role)))).toEqual([false, false, false])
     }
   })
 

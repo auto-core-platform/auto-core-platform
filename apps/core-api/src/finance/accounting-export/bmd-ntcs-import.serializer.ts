@@ -144,7 +144,10 @@ export function buildBmdNtcsBookingFields(
   if (row.documentKind === 'STOCK_ADJUSTMENT') {
     return buildBmdStockAdjustmentFields(row);
   }
-  const isCredit = row.documentKind === 'CREDIT_NOTE';
+  // A reversal (AUT-2954) debits again, on the open item of the original invoice.
+  const isCredit =
+    row.documentKind === 'CREDIT_NOTE' ||
+    row.documentKind === 'CREDIT_NOTE_REVERSAL';
   const expectedPolarity = BMD_SOLLHABEN_BY_DOCUMENT_KIND[row.documentKind];
   // A negative rounding adjustment is booked on the opposite side (AUT-2898).
   if (!row.lineReversed && row.polarity !== expectedPolarity) {
