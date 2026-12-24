@@ -9,6 +9,7 @@ import { draftFromCheckIn, snapshotsEqual, withoutMedia } from './check-in-draft
 import {
   flushPhotoQueueRetries,
   processCheckInPhotoQueue,
+  removeQueuedCheckInPhoto,
   type UploadRefusal,
 } from './check-in-offline-photo-queue'
 import { downscaleCheckInPhoto } from './check-in-photo-downscale'
@@ -459,6 +460,14 @@ export function useCheckInOffline({
     [buildQueueContext, orderId, readOnly, refreshQueuedPhotos, scope],
   )
 
+  const removeQueuedPhoto = useCallback(
+    async (clientUploadId: string) => {
+      await removeQueuedCheckInPhoto(clientUploadId)
+      await refreshQueuedPhotos()
+    },
+    [refreshQueuedPhotos],
+  )
+
   const retryFailedUploads = useCallback(() => {
     if (!scope) {
       return
@@ -539,6 +548,7 @@ export function useCheckInOffline({
     pendingPhotoIds,
     removePhotos,
     queuedPhotos,
+    removeQueuedPhoto,
     /** Why the server stopped the uploads, until the user tries again. */
     uploadRefusal: queuedPhotos.length > 0 ? uploadRefusal : null,
     retryFailedUploads,

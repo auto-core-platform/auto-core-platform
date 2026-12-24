@@ -200,6 +200,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     pick_tote_slip: false,
     booking_request: isLoadingBookingRequests,
     credit_note: creditNoteQuery.isLoading,
+    credit_note_request: false,
     sales_order: salesOrderQuery.isLoading,
     purchase_order: purchaseOrderData.isLoading,
     vendor: vendorQuery.isLoading,

@@ -1,14 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CostBearer, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { resolveSalesOrderTaxPolicy } from '../sales/helpers/sales-order-update.helpers.js';
 import { convertGrossUnitPriceToNet } from '../invoices/invoice-snapshot-v2.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { resolveSalesOrderTaxPolicy } from '../sales/helpers/sales-order-update.helpers.js';
 import { SalesOrderService } from '../sales/sales-order/sales-order.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { LOANER_FEE_DESCRIPTION } from '../workshop/workshop-loaner-fee.helpers.js';
+import {
+  LOANER_FEE_DESCRIPTION,
+  loadLoanerFeeVatRate,
+} from '../workshop/workshop-loaner-fee.helpers.js';
 import { getLoanerNow } from './loaner-clock.js';
 import { buildOpenLoanerFeeWhere } from './loaner-fee.helpers.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
@@ -112,15 +115,19 @@ export class LoanerFeesService {
     const day = (value: Date) => formatLoanerPeriodBound(value).slice(0, 10);
     const from = booking.handed_over_at ?? booking.planned_from;
     const to = booking.returned_at ?? booking.planned_to;
-    // The rate includes VAT and the order stores net, at the rate of the site's legal entity.
-    const { defaultRate } = await resolveSalesOrderTaxPolicy(
-      this.prisma,
-      tenantId,
-      booking.loaner_vehicle.site_id,
-    );
+    // The rate includes VAT and the order stores net, at the loaner fee's VAT rate (AUT-4343).
+    const siteId = booking.loaner_vehicle.site_id;
+    const [groupRate, policy] = await Promise.all([
+      loadLoanerFeeVatRate(this.prisma, tenantId, siteId),
+      resolveSalesOrderTaxPolicy(this.prisma, tenantId, siteId),
+    ]);
+    // A group rate the country does not have is ignored, as on workshop lines.
+    const vatRate = policy.allowedRates.includes(groupRate.toNumber())
+      ? groupRate
+      : new Prisma.Decimal(policy.defaultRate);
     const netUnitPrice = convertGrossUnitPriceToNet(
       new Prisma.Decimal(booking.fee_unit_price_cents ?? 0).div(100),
-      new Prisma.Decimal(defaultRate),
+      vatRate,
     );
     const order = await this.salesOrders.create({
       customer_id: booking.customer_id,
@@ -129,7 +136,7 @@ export class LoanerFeesService {
           description: `${LOANER_FEE_DESCRIPTION} ${booking.loaner_vehicle.display_name}, ${day(from)}–${day(to)}`,
           quantity: booking.fee_quantity_days ?? 1,
           unit_price: Number(netUnitPrice),
-          tax_rate: defaultRate,
+          tax_rate: vatRate.toNumber(),
         },
       ],
     });

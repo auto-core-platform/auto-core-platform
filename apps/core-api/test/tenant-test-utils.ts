@@ -643,6 +643,8 @@ export async function cleanupTestTenantGraph(
   // ON DELETE SET NULL cannot null tenant_id, so they must go first.
   await tenantPrisma.tyreSetOutboundAssignment.deleteMany({});
   await tenantPrisma.tyreSetPreparation.deleteMany({});
+  await tenantPrisma.tyreSetDisposal.deleteMany({});
+  await tenantPrisma.tyreSetDocument.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});

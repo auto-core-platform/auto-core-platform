@@ -103,7 +103,12 @@ import type {
 import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dto.js';
 
 type LocationEventType =
-  'CHECK_IN' | 'CHECK_OUT' | 'MOVED' | 'DISPOSED' | 'INSPECTED';
+  | 'CHECK_IN'
+  | 'CHECK_OUT'
+  | 'MOVED'
+  | 'DISPOSED'
+  | 'DISPOSAL_REVERTED'
+  | 'INSPECTED';
 
 const MEASURED_EVENT_TYPES: readonly LocationEventType[] = [
   'CHECK_IN',
@@ -411,6 +416,7 @@ export class TyreStorageService {
       include: {
         ...tyreSetListInclude(canReadCustomer),
         events: includeEvents ? { orderBy: { occurred_at: 'desc' } } : false,
+        _count: { select: { disposals: true } },
       },
     });
     if (!row) {
@@ -422,7 +428,11 @@ export class TyreStorageService {
       [id],
     );
     const latestMeasurement = latest.get(id);
-    const response = this.toResponse(row, canReadCustomer, latestMeasurement);
+    const response = {
+      ...this.toResponse(row, canReadCustomer, latestMeasurement),
+      /** The page loads consent data only for sets that have it (AUT-4168). */
+      hasDisposalRecord: Boolean(row._count?.disposals),
+    };
     if (canReadCustomer && response.events) {
       const names = await loadOwnerChangeNames(
         this.prisma,
@@ -775,8 +785,24 @@ export class TyreStorageService {
     return this.recordLocationEvent(id, 'MOVED', dto);
   }
 
-  async dispose(id: string, dto: TyreSetLocationActionDto) {
-    return this.recordLocationEvent(id, 'DISPOSED', dto);
+  /** Ledger step only: consent is checked by TyreDisposalService, which passes the guard. */
+  async dispose(id: string, note: string, guard: TyreEventGuard) {
+    return this.recordLocationEvent(id, 'DISPOSED', { note }, {}, guard);
+  }
+
+  /** Puts a disposed set back into storage, in the rack it was disposed from. */
+  async revertDisposal(
+    id: string,
+    locationId: string | null,
+    guard: TyreEventGuard,
+  ) {
+    return this.recordLocationEvent(
+      id,
+      'DISPOSAL_REVERTED',
+      { locationId: locationId ?? undefined },
+      {},
+      guard,
+    );
   }
 
   /** Condition-only ledger entry; technicians may record it. */
@@ -970,6 +996,7 @@ export class TyreStorageService {
         confirmed: draft.dto.confirmOtherOwner,
       });
     }
+    await cancelPendingDisposal(tx, draft);
     if (draft.eventType === 'CHECK_OUT' && draft.dto.workshopOrderId) {
       await settleOtherSetAssignment(tx, {
         tenantId,
@@ -1287,6 +1314,26 @@ async function lockMeasuredSite(
   await lockSitesAndAssertActive(tx, draft.tenantId, [draft.set.site_id]);
 }
 
+/** Handing the wheels back ends a marked disposal (AUT-4168). */
+async function cancelPendingDisposal(
+  tx: Prisma.TransactionClient,
+  draft: LocationEventDraft,
+): Promise<void> {
+  if (draft.eventType !== 'CHECK_OUT') return;
+  await tx.tyreSetDisposal.updateMany({
+    where: {
+      tenant_id: draft.tenantId,
+      tyre_set_id: draft.set.id,
+      state: 'PENDING',
+    },
+    data: {
+      state: 'CANCELLED',
+      closed_at: draft.occurredAt,
+      closed_by_user_id: draft.userId,
+    },
+  });
+}
+
 /**
  * Fach written by a placing event. An explicit Fach always wins; a MOVED to
  * another rack without one clears the old Fach (it belongs to the old rack).
@@ -1429,6 +1476,7 @@ function resolveEventLocationId(
 ): string | null {
   if (eventType === 'CHECK_OUT' || eventType === 'DISPOSED') return null;
   if (eventType === 'INSPECTED') return currentLocationId;
+  if (eventType === 'DISPOSAL_REVERTED') return requestedLocationId ?? null;
   const requiredTarget = requestedLocationId ?? currentLocationId;
   if (!requiredTarget) {
     throw new UnprocessableEntityException({

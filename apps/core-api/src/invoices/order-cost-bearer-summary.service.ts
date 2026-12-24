@@ -1,3 +1,4 @@
+import { loadLineTaxContext } from './line-tax-rate.js';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -151,6 +152,7 @@ export class OrderCostBearerSummaryService {
               tenantId,
               order.site_id,
             ),
+            tax: await loadLineTaxContext(tx, tenantId, order.site_id),
           })
         : { groups: [], internal: null };
       return {

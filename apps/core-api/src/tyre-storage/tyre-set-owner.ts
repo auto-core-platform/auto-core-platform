@@ -58,7 +58,10 @@ async function referenceCustomerId(
   return vehicle?.customer_id;
 }
 
-/** Writes the new owner and the history entry that names both, in the caller's transaction. */
+/**
+ * Writes the new owner and the history entry that names both, in the caller's transaction. A marked disposal
+ * ends with it: the new owner has not agreed (AUT-4168).
+ */
 export async function reassignTyreSetOwner(
   tx: Prisma.TransactionClient,
   input: {
@@ -83,6 +86,18 @@ export async function reassignTyreSetOwner(
   if (updated.count === 0) {
     throw new ConflictException({ code: 'TYRE_SET_STATE_CHANGED' });
   }
+  await tx.tyreSetDisposal.updateMany({
+    where: {
+      tenant_id: input.tenantId,
+      tyre_set_id: input.tyreSetId,
+      state: 'PENDING',
+    },
+    data: {
+      state: 'CANCELLED',
+      closed_at: input.occurredAt,
+      closed_by_user_id: input.userId,
+    },
+  });
   await tx.tyreSetEvent.create({
     data: {
       tenant_id: input.tenantId,

@@ -28,6 +28,8 @@
     "addSet": "Satz hinzufügen",
     "allSets": "Alle Sätze",
     "dueForSwap": "Fällig zum Wechsel",
+    "foundMissing": "Doch gefunden, zurück ins Regal",
+    "writeOffLoss": "Verlust ausbuchen",
     "acceptReturn": "Rückware annehmen"
   },
   "supersession": {
@@ -671,7 +673,8 @@
     },
     "progress": {
       "partial": "Teilweise empfangen",
-      "difference": "Abgeschlossen mit Differenz"
+      "difference": "Abgeschlossen mit Differenz",
+      "clarification": "Klärung offen"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -695,7 +698,9 @@
         "outstanding": "Offen",
         "sourceBin": "Quell-Lagerplatz",
         "destBin": "Ziel-Lagerplatz",
-        "available": "Verfügbar"
+        "available": "Verfügbar",
+        "missing": "In Klärung",
+        "lost": "Verlust"
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
@@ -752,6 +757,8 @@
         "hintLabel": "Hinweis zur Rückbuchung",
         "reasonLegend": "Grund",
         "confirm": "Zurückbuchen",
+        "effectNotArrived": "Die Menge bleibt unterwegs, bis der Absender sie klärt.",
+        "confirmNotArrived": "Klärung öffnen",
         "wrongItem": "Stattdessen geliefert ({{part}})",
         "wrongItemPlaceholder": "Teilenummer oder Text"
       },
@@ -782,6 +789,9 @@
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
         "qtyInvalid": "Menge prüfen",
         "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen",
+        "reportedMissing": "Als nicht angekommen gemeldet",
+        "found": "Zurück ins Regal gebucht",
+        "writtenOff": "Verlust ausgebucht",
         "returnAccepted": "Rückware angenommen"
       },
       "availability": {
@@ -811,7 +821,8 @@
           "RECEIVED": "Empfangen",
           "RETURN_ANNOUNCED": "Rückweg gemeldet",
           "RETURN_BLOCKED": "Rückware angenommen: gesperrt",
-          "RETURNED": "Zurück ins Regal gebucht"
+          "RETURNED": "Zurück ins Regal gebucht",
+          "LOST": "Verlust ausgebucht"
         },
         "by": "von {{name}}",
         "lineQty": "{{qty}} × {{label}}"
@@ -822,6 +833,22 @@
       "neededBy": "Benötigt bis",
       "workshopOrder": "Werkstattauftrag",
       "note": "Notiz",
+      "clarification": {
+        "title": "Nicht angekommen",
+        "hintLabel": "Hinweis zur Klärung",
+        "effect": "Nirgends verfügbar, bis {{site}} klärt.",
+        "line": "{{qty}} × {{label}} unterwegs",
+        "waiting": "Wartet auf Klärung durch {{site}}.",
+        "foundEffect": "Die Menge kommt zurück auf den Quell-Lagerplatz.",
+        "writeOffEffect": "Die Menge wird mit Wert als Schwund gebucht.",
+        "note": "Grund *",
+        "confirmFound": "Zurück ins Regal",
+        "blocker": {
+          "qtyRange": "Menge zwischen 0 und offener Menge eingeben",
+          "qtyMissing": "Mindestens eine Menge eingeben",
+          "noteMissing": "Grund eingeben"
+        }
+      },
       "switchToSourceSiteForReturn": "Wechseln Sie den aktiven Standort zu {{site}}, um die Rückware anzunehmen.",
       "acceptDialog": {
         "title": "Rückware angekommen?",
@@ -889,6 +916,7 @@
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
       "historyLoadFailed": "Verlauf konnte nicht geladen werden",
+      "resolveFailed": "Klärung konnte nicht gebucht werden",
       "acceptReturnFailed": "Rückware konnte nicht angenommen werden"
     },
     "notices": {
@@ -1065,7 +1093,6 @@
       "checkIn": "Einlagern",
       "checkOut": "Auslagern",
       "move": "Umlagern",
-      "dispose": "Entsorgen",
       "location": "Lagerort",
       "selectRack": "Regal wählen",
       "bin": "Fach",
@@ -1315,6 +1342,62 @@
       "results": "Treffer",
       "noPlate": "Ohne Kennzeichen",
       "more": "Weitere Treffer, Suche eingrenzen."
+    },
+    "disposal": {
+      "more": "Mehr",
+      "title": "Satz entsorgen",
+      "reason": "Grund",
+      "consentType": "Kunde hat zugestimmt",
+      "consentHintLabel": "Hinweis zur Zustimmung",
+      "consentHint": "Schweigen ist keine Zustimmung. Schriftlich (Brief, E-Mail, SMS, Unterschrift am Gerät): sofort entsorgbar. Mündlich: Der Kunde bekommt eine Bestätigung per E-Mail, entsorgt wird frühestens nach 14 Tagen ohne Widerspruch.",
+      "type": {
+        "WRITTEN": "Schriftlich",
+        "VERBAL": "Mündlich"
+      },
+      "consentDate": "Zugestimmt am",
+      "document": "Dokument (PDF oder Foto)",
+      "personName": "Name der Person",
+      "consentTime": "Uhrzeit",
+      "staffName": "Mitarbeiter",
+      "mark": "Vormerken",
+      "disposed": "Satz entsorgt",
+      "marked": "Zur Entsorgung vorgemerkt",
+      "failed": "Entsorgung fehlgeschlagen",
+      "loadFailed": "Entsorgungsdaten konnten nicht geladen werden",
+      "cardTitle": "Entsorgung",
+      "reasonLine": "Grund: {{value}}",
+      "consentWritten": "Schriftlich zugestimmt am {{date}}",
+      "consentVerbal": "Mündlich: {{person}}, {{date}} {{time}}, aufgenommen von {{staff}}",
+      "pendingFrom": "Zur Entsorgung vorgemerkt, frei ab {{date}}",
+      "objected": "Widerspruch: Der Satz bleibt im Lager.",
+      "objection": "Widerspruch",
+      "completeNow": "Jetzt entsorgen",
+      "undo": "Rückgängig",
+      "reinstate": "Wieder aufnehmen",
+      "addProof": "Entsorgernachweis ablegen",
+      "proofSaved": "Nachweis abgelegt",
+      "kind": {
+        "CONSENT": "Zustimmung",
+        "DISPOSER_PROOF": "Entsorgernachweis"
+      },
+      "done": {
+        "complete": "Satz entsorgt",
+        "objection": "Widerspruch eingetragen",
+        "revert": "Satz wieder im Lager"
+      },
+      "blocked": {
+        "reason": "Grund eingeben",
+        "type": "Schriftlich oder mündlich wählen",
+        "date": "Datum der Zustimmung eingeben",
+        "dateFuture": "Datum darf nicht in der Zukunft liegen",
+        "document": "Dokument auswählen",
+        "documentTooLarge": "Datei ist größer als 10 MB",
+        "person": "Name der Person eingeben",
+        "time": "Uhrzeit eingeben",
+        "staff": "Mitarbeiter eingeben",
+        "waiting": "Widerspruchsfrist läuft noch",
+        "notSent": "Bestätigung wurde noch nicht versendet"
+      }
     },
     "owner": {
       "belongsTo": "Gehört {{name}}",

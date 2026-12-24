@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
+import type { TyreDisposalService } from './tyre-disposal.service.js';
 import type { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
 import type { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
@@ -32,7 +33,7 @@ describe('TyreStorageController mechanic access', () => {
     ).toBe(true);
   });
 
-  it.each(['create', 'update', 'remove', 'dispose', 'updateSettings', 'list'] as const)(
+  it.each(['create', 'update', 'remove', 'dispose', 'getDisposal', 'completeDisposal', 'objectDisposal', 'revertDisposal', 'uploadDocument', 'updateSettings', 'list'] as const)(
     'keeps %s restricted to office sessions',
     (method) => {
       expect(
@@ -51,6 +52,7 @@ describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {
     {} as unknown as TyreSetResolveService,
     {} as unknown as TyrePrepareService,
     {} as unknown as TyreSwapReminderService,
+    {} as unknown as TyreDisposalService,
     {} as unknown as TyreSwapService,
     {} as unknown as TyreSetMechanicService,
   );

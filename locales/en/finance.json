@@ -452,6 +452,40 @@
       "draftForInvoice": "Credit note draft for {{invoice}}",
       "draftPlain": "Credit note draft",
       "voided": "{{title}} (void)"
+    },
+    "requests": {
+      "cardTitle": "Credit note requests",
+      "palette": "Credit note request",
+      "queueTitle": "Requested ({{total}})",
+      "convert": "Create draft",
+      "reject": "Reject",
+      "fullInvoice": "Whole invoice (open lines)",
+      "quantity": "Quantity {{quantity}}",
+      "netAmount": "{{amount}} net",
+      "grossAmount": "{{amount}} gross",
+      "rejectedBecause": "Rejected: {{reason}}",
+      "openCreditNote": "View draft",
+      "loadFailed": "Requests not loaded.",
+      "retry": "Reload",
+      "status": {
+        "open": "Requested",
+        "rejected": "Rejected",
+        "draft": "In draft",
+        "issued": "Issued",
+        "voided": "Voided"
+      },
+      "dialog": {
+        "title": "Request for {{invoiceNumber}}",
+        "submit": "Request",
+        "created": "Credit note requested",
+        "failed": "Request failed"
+      },
+      "rejectDialog": {
+        "title": "Reject request",
+        "reasonMissing": "Enter a reason",
+        "done": "Request rejected",
+        "failed": "Rejection failed"
+      }
     }
   },
   "settlement": {

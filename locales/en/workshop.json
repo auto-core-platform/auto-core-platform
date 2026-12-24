@@ -2870,6 +2870,8 @@
       "draftDiscardFailed": "Failed to discard draft"
     },
     "totals": {
+      "vatRatesError": "VAT rate not loaded",
+      "vatRatesRetry": "Reload",
       "label": "Order totals",
       "net": "Net",
       "vat": "VAT",
@@ -3264,6 +3266,8 @@
       "galleryAria": "Photos for this check-in",
       "selectPhoto": "Select photo {{id}}",
       "pending": "Processing…",
+      "removeAction": "Remove photo",
+      "removeOption": "Remove photo {{index}}",
       "unassigned": "Not linked to damage yet"
     },
     "protocol": {
@@ -3344,7 +3348,9 @@
       "CHECK_IN_SIGNATURE_REQUIRED": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
       "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
       "CHECK_IN_CHECKLIST_INCOMPLETE": "Mark every check as OK or Issue before completing.",
-      "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media."
+      "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media.",
+      "CHECK_IN_MEDIA_IN_USE": "The photo belongs to a saved tyre report.",
+      "CHECK_IN_MEDIA_NOT_FOUND": "The photo was not found."
     },
     "inspection": {
       "sectionLabel": "Intake checklist",
@@ -3363,6 +3369,21 @@
         "okCount": "{{ok}} of {{total}} OK",
         "unchecked": "{{count}} not checked"
       }
+    },
+    "damage": {
+      "zonePlaceholder": "Select area",
+      "typePlaceholder": "Select type",
+      "reasonZone": "Select an area",
+      "reasonType": "Select a type",
+      "reasonBoth": "Select area and type",
+      "edit": "Edit",
+      "remove": "Remove",
+      "save": "Save",
+      "cancel": "Cancel",
+      "removed": "Damage removed",
+      "undo": "Undo",
+      "editAria": "Edit {{zone}}",
+      "removeAria": "Remove {{zone}}"
     }
   },
   "publicEstimateApproval": {

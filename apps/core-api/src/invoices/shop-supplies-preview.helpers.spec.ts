@@ -30,6 +30,7 @@ function database(options: {
   split?: boolean;
   billingRound?: number;
   invoices?: unknown[];
+  country?: 'AT' | 'DE';
 }) {
   const orderFindFirst = jest.fn(async (_args: unknown) =>
     options.missing
@@ -45,6 +46,7 @@ function database(options: {
   );
   const siteFindFirst = jest.fn(async (_args: unknown) => ({
     legal_entity: {
+      country_iso: options.country ?? 'AT',
       shop_supplies_enabled: options.enabled ?? true,
       shop_supplies_percent: new Prisma.Decimal(3),
       shop_supplies_base: ShopSuppliesBase.LABOR,
@@ -57,6 +59,7 @@ function database(options: {
     workshopOrder: { findFirst: orderFindFirst },
     site: { findFirst: siteFindFirst },
     costBearerPayer: { findMany: jest.fn(async () => []) },
+    revenueGroup: { findMany: jest.fn(async () => []) },
     financeSettings: {
       findFirst: jest.fn(async () => ({
         split_invoicing_enabled: options.split ?? false,
@@ -88,6 +91,13 @@ describe('loadShopSuppliesPreview (AUT-4048)', () => {
         where: { id: 'site-1', tenant_id: 'tenant-1' },
       }),
     );
+  });
+
+  it('takes the rate of the country of the legal entity (AUT-4343)', async () => {
+    await expect(load(database({ country: 'DE' }).tx)).resolves.toMatchObject({
+      net: '6.00',
+      tax_rate: '19.00',
+    });
   });
 
   it('applies the cap', async () => {

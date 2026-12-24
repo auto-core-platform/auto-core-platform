@@ -77,6 +77,11 @@ function setup(options: {
       findMany: jest.fn().mockResolvedValue([] as unknown[]),
     },
     workshopTaskLineItem: { create: lineCreate },
+    // The fee line's VAT rate: the site's country (AUT-4343).
+    site: {
+      findFirst: jest.fn().mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     loanerVehicleDamage: {
       createMany: jest
         .fn()

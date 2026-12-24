@@ -1,5 +1,4 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
 import { assertDocumentTotalsWithinCap } from './workshop-document-total-cap.js';
 import {
   assertLineSumWithinCap,
@@ -10,7 +9,7 @@ import {
 
 describe('workshop line total cap (AUT-2495)', () => {
   it('sums net and gross, a gross price counting as entered in gross', () => {
-    const factor = 1 + Number(DEFAULT_VAT_RATE) / 100;
+    const factor = 1.2;
     const { net, gross } = sumLineTotals([
       { quantity: 2, unitPrice: 100 },
       { quantity: 1, unitPrice: 0, grossUnitPrice: 120 },

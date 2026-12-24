@@ -251,6 +251,13 @@ test.describe('AUT-3901: check-in without network', () => {
       ),
     })
     await expect(page.getByText('1 Upload ausstehend')).toBeVisible()
+    for (const [label, option] of [
+      [deWorkshop.checkIn.fields.damageZone, deWorkshop.checkIn.zones.FRONT_BUMPER],
+      [deWorkshop.checkIn.fields.damageType, deWorkshop.checkIn.damageTypes.SCRATCH],
+    ]) {
+      await page.getByRole('combobox', { name: label }).click()
+      await page.getByRole('option', { name: option, exact: true }).click()
+    }
     // The new photo is selected, so the marker links it while it is still queued.
     await page.getByTestId('check-in-add-marker').click()
     await expect(page.getByTestId('check-in-damage-marker')).toHaveCount(1)

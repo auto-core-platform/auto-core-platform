@@ -20,13 +20,36 @@ function openBooking(orderStatus: SalesOrderStatus) {
   };
 }
 
-function setup(orderStatus: SalesOrderStatus, country = 'AT') {
+function setup(
+  orderStatus: SalesOrderStatus,
+  country = 'AT',
+  feeGroupRate?: number,
+) {
+  const feeGroup = {
+    id: 1,
+    name: 'Leihwagen',
+    is_active: true,
+    tax_rate: new Prisma.Decimal(feeGroupRate ?? 0),
+  };
   const prisma = {
     site: {
       findFirst: jest
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: country } }),
     },
+    financeSettings: {
+      findFirst: jest.fn().mockResolvedValue(
+        feeGroupRate === undefined
+          ? null
+          : {
+              default_revenue_group_labor_id: null,
+              default_revenue_group_fee_id: feeGroup.id,
+              default_revenue_group_vehicle_margin_id: null,
+              default_revenue_group_manual_id: null,
+            },
+      ),
+    },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([feeGroup]) },
     loanerBooking: {
       findFirst: jest.fn().mockResolvedValue(openBooking(orderStatus)),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -66,14 +89,17 @@ describe('LoanerFeesService.createInvoice', () => {
 
   // The order stores net at the legal entity's rate; the draft must still charge the listed 2 x 39.00.
   it.each([
-    ['AT', 20, 32.5],
-    ['DE', 19, 32.77],
+    ['at an AT company', 'AT', undefined, 20, 32.5],
+    ['at a DE company', 'DE', undefined, 19, 32.77],
+    ['with a 10 % fee revenue group', 'AT', 10, 10, 35.45],
+    ['with a fee group rate Germany lacks', 'DE', 20, 19, 32.77],
   ])(
-    'at a %s company charges the listed amount (AUT-3985)',
-    async (country, taxRate, netPrice) => {
+    '%s charges the listed amount (AUT-3985)',
+    async (_case, country, feeGroupRate, taxRate, netPrice) => {
       const { service, salesOrders } = setup(
         SalesOrderStatus.CANCELLED,
         country,
+        feeGroupRate,
       );
 
       await service.createInvoice('b-1');

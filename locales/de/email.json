@@ -24,6 +24,12 @@
       "body": "die Arbeiten an Ihrem Fahrzeug {{vehicleLabel}} sind abgeschlossen. Sie können Ihr Fahrzeug bei uns abholen.",
       "footer": "Diese E-Mail betrifft Ihren Auftrag Nr. {{orderNumber}}."
     },
+    "tyreDisposalConfirmation": {
+      "subject": "Entsorgung Ihrer Räder: {{setLabel}}",
+      "body": "Sie haben uns am {{consentDate}} gesagt, dass wir Ihre Räder {{setLabel}} entsorgen dürfen. Das machen wir ab {{disposalDate}}.",
+      "object": "War das ein Missverständnis? Dann melden Sie sich bitte vorher: {{contact}}.",
+      "objectWithoutContact": "War das ein Missverständnis? Dann melden Sie sich bitte vorher bei uns."
+    },
     "tyreSwapReminder": {
       "subject": "Erinnerung: Reifenwechsel für {{setLabel}}",
       "body": "Ihr bei uns eingelagerter Reifensatz {{setLabel}} (Kennzeichen {{plate}}) ist demnächst für den saisonalen Wechsel fällig.",

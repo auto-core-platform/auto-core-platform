@@ -52,6 +52,8 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
 
     await page.getByRole('button', { name: DE_FULLSTACK_VEHICLE_STOCK.purchase.receive }).click()
     await expect(page.getByText(DE_FULLSTACK_VEHICLE_STOCK.purchase.receivedSuccess)).toBeVisible()
+    // Scan the loaded page, not its skeleton: which one is up depends on timing.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await scanA11y(page, 'vehicle-stock-detail')
 
     await page.getByRole('button', { name: DE_FULLSTACK_VEHICLE_STOCK.stockDetail.sell }).click()

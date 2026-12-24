@@ -19,6 +19,8 @@ describe('WorkshopEstimateSendProposeService enrichInput', () => {
 
   const service = new WorkshopEstimateSendProposeService(
     {
+      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
       site: {
         findFirst: jest.fn().mockResolvedValue({ id: SITE_ID }),
       },
@@ -114,6 +116,8 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
   const build = (items: ReturnType<typeof line>[]) =>
     new WorkshopEstimateSendProposeService(
       {
+        financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+        revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
         site: {
           findFirst: jest
             .fn()

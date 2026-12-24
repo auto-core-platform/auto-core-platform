@@ -1,3 +1,4 @@
+import { atEstimatePricing } from '../invoices/line-tax-rate.spec.support.js';
 import { Logger } from '@nestjs/common';
 import {
   AuditActorType,
@@ -64,6 +65,7 @@ function prismaStub() {
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
     site: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn(
       async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
     ),
@@ -519,7 +521,7 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
       baseline([{ source_line_id: 'line-1' }], '120.00'),
       order,
       '15',
-      SUPPLIES,
+      atEstimatePricing(SUPPLIES),
     );
     expect(warning).toBeNull();
     expect(currentGross.toFixed(2)).toBe('120.00');
@@ -530,7 +532,7 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
       baseline([{ source_line_id: 'line-1' }], '120.00'),
       order,
       '15',
-      null,
+      atEstimatePricing(),
     );
     expect(currentGross.toFixed(2)).toBe('120.00');
   });
@@ -543,7 +545,7 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
       ),
       order,
       '15',
-      SUPPLIES,
+      atEstimatePricing(SUPPLIES),
     );
     expect(warning).toBeNull();
     expect(currentGross.toFixed(2)).toBe('126.00');
@@ -595,7 +597,7 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
       ),
       grossOrder,
       '15',
-      null,
+      atEstimatePricing(),
     );
     expect(warning).toBeNull();
     expect(currentGross.toFixed(2)).toBe('270.42');
@@ -624,7 +626,7 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
       baseline([{ source_line_id: 'fee' }], '10.00', false),
       grossOrder,
       '15',
-      SUPPLIES,
+      atEstimatePricing(SUPPLIES),
     );
     expect(warning).toBeNull();
     expect(currentGross.toFixed(2)).toBe('10.00');
@@ -646,6 +648,7 @@ describe('evaluateOverrun with line rates (AUT-4368)', () => {
         tasks: [{ id: 'task-1', cost_bearer: null, line_items: [line] }],
       } as never,
       '0.00',
+      atEstimatePricing(null),
     );
 
     expect(currentGross.toFixed(2)).toBe(gross);

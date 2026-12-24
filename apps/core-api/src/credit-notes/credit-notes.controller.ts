@@ -34,6 +34,7 @@ import {
 import { PdfWorker } from '../common/pdf/index.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { CreditNoteListService } from './credit-note-list.service.js';
+import { CreditNoteRequestsService } from './credit-note-requests.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
 import {
   CreateCreditNoteDto,
@@ -228,12 +229,20 @@ export class CreditNotesController {
 
 @Controller('invoices')
 export class InvoiceCreditNotesController {
-  constructor(private readonly creditNotesService: CreditNotesService) {}
+  constructor(
+    private readonly creditNotesService: CreditNotesService,
+    private readonly creditNoteRequests: CreditNoteRequestsService,
+  ) {}
 
   @Get(':id/credit-notes')
   @ApiOkResponse({ type: InvoiceCreditContextResponseDto })
-  listForInvoice(@Param('id') invoiceId: string) {
-    return this.creditNotesService.listForInvoice(invoiceId);
+  async listForInvoice(@Param('id') invoiceId: string) {
+    // The service call is the read gate (role and site) for the requests too.
+    const context = await this.creditNotesService.listForInvoice(invoiceId);
+    return {
+      ...context,
+      requests: await this.creditNoteRequests.listForInvoice(invoiceId),
+    };
   }
 
   @Post(':id/credit-notes/distribution')

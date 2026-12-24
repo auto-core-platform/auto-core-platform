@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
-import { buildMonthRows, formatHoursMinutes, sortDaysForReview, sortMonthRows } from './month-attendance'
+import { buildMonthRows, formatHoursMinutes, sortDaysForReview, sortMonthRows, withConfiguredShortBreaks } from './month-attendance'
+import { buildMonthDayCsvRows, type MonthExportLabels } from './month-attendance-export'
 
 const ZONE = 'Europe/Vienna'
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -162,6 +163,34 @@ describe('former employees and sorting', () => {
     const rows = buildMonthRows([...fullDay(ANNA, '2026-11-03'), event(BERND, 'CLOCK_IN', '2026-11-03T07:00:00Z'), event(BERND, 'CLOCK_OUT', '2026-11-03T08:00:00Z')], names, ZONE, [...fullDayTotals(ANNA, '2026-11-03'), total(BERND, '2026-11-03', 60)])
     expect(sortMonthRows(rows, 'workMinutes', 'asc').map((r) => r.name)).toEqual(['Bernd Mechaniker', 'Anna Leiter'])
     expect(sortMonthRows(rows, 'workMinutes', 'desc').map((r) => r.name)).toEqual(['Anna Leiter', 'Bernd Mechaniker'])
+  })
+})
+
+describe('withConfiguredShortBreaks (AUT-3010)', () => {
+  const day = { day: '2026-12-07', workMinutes: 600, pauseMinutes: 30, doctorMinutes: 0, shifts: [], running: false, incomplete: false, breakMissing: false, booked: true, nightMinutes: 0, absences: [], holidayName: null, expectedWork: true }
+  const row = {
+    employeeId: 'e1', name: 'Anna', workMinutes: 600, pauseMinutes: 30, doctorMinutes: 0, workDays: 1, incompleteDays: 0, running: false,
+    shortBreakDays: [], autoClosedCount: 0, correctionCount: 0, days: [day],
+  }
+  const hint = { kind: 'BREAK' as const, day: '2026-12-07', actualMinutes: 30, limitMinutes: 45, weeks: null }
+
+  it('flags the day against the configured limit, also in the CSV', () => {
+    const [result] = withConfiguredShortBreaks([row], [{ employeeId: 'e1', hints: [hint], weeks: [] }])
+
+    expect(result?.shortBreakDays).toEqual(['2026-12-07'])
+    const labels: MonthExportLabels = {
+      locale: 'de-AT', absenceType: (type) => type, absenceAndWork: (types) => types, holidayWork: '', noBooking: '',
+      incomplete: '', running: '', shortBreak: (pause, limit) => `${pause}/${limit}`, yes: 'ja', no: 'nein',
+    }
+    const csv = buildMonthDayCsvRows([result!], [], '2026-12-20', labels)
+    expect(csv[1]?.at(-1)).toBe('0:30/0:45')
+  })
+
+  it('clears the fixed-rule flag when the limits raise no hint, and keeps it without hints data', () => {
+    const flagged = { ...row, shortBreakDays: ['2026-12-07'], days: [{ ...day, breakMissing: true }] }
+
+    expect(withConfiguredShortBreaks([flagged], [{ employeeId: 'e1', hints: [], weeks: [] }])[0]?.shortBreakDays).toEqual([])
+    expect(withConfiguredShortBreaks([flagged], undefined)[0]?.shortBreakDays).toEqual(['2026-12-07'])
   })
 })
 

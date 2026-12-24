@@ -21,8 +21,9 @@ import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 const ACP_VAT_RATE = 20;
 
 /**
- * Workshop drafts fall back to 20% whatever the entity's country, so issued
- * invoices of German companies carry it and must stay payable (AUT-4344).
+ * Until AUT-4343 workshop drafts fell back to 20% whatever the entity's country,
+ * so invoices German companies issued then carry it and must stay payable
+ * (AUT-4344).
  */
 const FALLBACK_VAT_RATE = 20;
 

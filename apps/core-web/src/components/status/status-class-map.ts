@@ -129,6 +129,7 @@ export const statusClassMap: Record<string, string> = {
   CHECK_OUT: INFO,
   INSPECTED: NEUTRAL,
   IMPORT_BASELINE: NEUTRAL,
+  DISPOSAL_REVERTED: NEUTRAL,
   OWNER_CHANGED: NEUTRAL,
   // Agent supervision statuses & tiers
   PENDING: WARNING,

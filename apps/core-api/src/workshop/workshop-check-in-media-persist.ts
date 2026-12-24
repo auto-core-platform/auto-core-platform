@@ -76,7 +76,7 @@ export function uploadIdReusedError(): ConflictException {
   });
 }
 
-function staleRevisionError(): ConflictException {
+export function staleRevisionError(): ConflictException {
   return new ConflictException({
     code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
     message: 'Check-in revision is stale. Reload and retry.',
@@ -84,9 +84,12 @@ function staleRevisionError(): ConflictException {
 }
 
 /** Locks the check-in and asserts it is a DRAFT at the expected revision. */
-async function lockDraftAtRevision(
+export async function lockDraftAtRevision(
   tx: Prisma.TransactionClient,
-  params: CheckInMediaPersistParams,
+  params: Pick<
+    CheckInMediaPersistParams,
+    'tenantId' | 'orderId' | 'checkInId' | 'expectedRevision'
+  >,
 ): Promise<{ id: string; revision: number }> {
   const { tenantId, orderId, checkInId, expectedRevision } = params;
   const locked = await lockWorkshopCheckInForUpdate(tx, tenantId, checkInId);

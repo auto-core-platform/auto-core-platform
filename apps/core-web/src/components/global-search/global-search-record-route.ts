@@ -7,7 +7,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'customer'; id: string }
   | { entity: 'vehicle'; id: string }
   | { entity: 'tyre_set'; id: string }
-  | { entity: 'credit_note'; id: string }
+  /** `credit_note_request` is a focused open request above the credit note list; the queue publishes its decisions. */
+  | { entity: 'credit_note' | 'credit_note_request'; id: string }
   | { entity: 'invoice'; id: string; fromList?: boolean }
   | { entity: 'sales_order'; id: string }
   | { entity: 'purchase_order'; id: string }
@@ -65,8 +66,11 @@ const RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS = new Set([
 
 const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   path: string
-  /** Page-level records have no id in their path; excluding them also keeps the union small enough to assign. */
-  entity: Exclude<GlobalSearchRecordRef['entity'], 'booking_request' | 'loaner_history'>
+  /**
+   * Page-level records have no id in their path, and request rows are resolved as focused rows. Excluding them
+   * also keeps the union small enough to assign.
+   */
+  entity: Exclude<GlobalSearchRecordRef['entity'], 'booking_request' | 'loaner_history' | 'credit_note_request'>
   reservedSegments?: ReadonlySet<string>
 }> = [
   { path: APP_ROUTE_PATHS.workshopLoanerBookingPrint, entity: 'loaner_booking' },
@@ -106,9 +110,18 @@ function focusedListRecord(pathname: string, id: string | null | undefined): Glo
   return route ? { entity: route.entity, id } : null
 }
 
+/** Marks the `data-row-id` of a request row, which shares its page with the credit note rows. */
+export const CREDIT_NOTE_REQUEST_ROW_PREFIX = 'credit-note-request:'
+
+function focusedCreditNotesPageRecord(id: string): GlobalSearchRecordRef {
+  return id.startsWith(CREDIT_NOTE_REQUEST_ROW_PREFIX)
+    ? { entity: 'credit_note_request', id: id.slice(CREDIT_NOTE_REQUEST_ROW_PREFIX.length) }
+    : { entity: 'credit_note', id }
+}
+
 function focusedSalesListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
   if (!id) return null
-  if (matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) return { entity: 'credit_note', id }
+  if (matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) return focusedCreditNotesPageRecord(id)
   if (matchPath(APP_ROUTE_PATHS.salesInvoices, pathname)) return { entity: 'invoice', id, fromList: true }
   return null
 }

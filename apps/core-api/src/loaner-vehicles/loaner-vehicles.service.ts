@@ -21,6 +21,7 @@ import {
 } from '@prisma/client';
 import {
   buildLoanerFeeLineItemData,
+  loadLoanerFeeVatRate,
   LOANER_FEE_DESCRIPTION,
 } from '../workshop/workshop-loaner-fee.helpers.js';
 import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
@@ -1487,6 +1488,7 @@ export class LoanerVehiclesService {
       tenantId,
       workshopTaskId: taskId,
       ...resolveLoanerFeeLineAmount(cost, feeCents),
+      vatRate: await loadLoanerFeeVatRate(tx, tenantId, params.siteId),
     });
     const created = await tx.workshopTaskLineItem.create({
       data: {
