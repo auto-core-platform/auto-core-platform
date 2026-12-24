@@ -1,6 +1,8 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Search, X } from 'lucide-react'
 import type { BankCandidate } from '@/api/useBankReconciliation'
+import { BankInvoiceFacts, BankInvoiceLink } from './bank-invoice-facts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
@@ -12,40 +14,48 @@ export const BANK_CANDIDATE_SEARCH_ATTR = 'data-bank-candidate-search'
 function CandidateRow({
   candidate,
   isPicked,
+  isBill,
   onChoose,
 }: {
   candidate: BankCandidate
   isPicked: boolean
+  isBill: boolean
   onChoose: () => void
 }) {
   const { t } = useTranslation('finance')
+  const numberId = `${useId()}-number`
+  const buttonId = `${numberId}-pick`
   return (
-    <button
-      type="button"
-      data-candidate-id={candidate.invoiceId}
-      aria-pressed={isPicked}
-      onClick={onChoose}
+    // The button's ::after covers the whole row, so a click anywhere but the invoice link picks it.
+    <div
+      data-candidate-row
       className={cn(
-        'flex w-full flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-left text-sm transition-colors duration-150 max-sm:min-h-11 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        'relative flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border p-3 text-sm transition-colors duration-150 has-[button:focus-visible]:ring-1 has-[button:focus-visible]:ring-ring',
         isPicked ? 'border-foreground bg-muted/60' : 'border-border bg-card hover:bg-muted/40',
       )}
     >
-      <span className="min-w-0">
-        <span className="font-semibold text-foreground">{candidate.invoiceNumber}</span>
-        {candidate.customerName ? (
-          <span className="ml-2 text-muted-foreground">{candidate.customerName}</span>
-        ) : null}
-      </span>
-      <span className="tabular-nums text-muted-foreground">
-        {t('bankReconciliation.outstandingLabel', {
-          amount: formatCurrency(Number(candidate.outstandingAmount)),
-        })}
-      </span>
-    </button>
+      <BankInvoiceLink id={numberId} invoiceId={candidate.invoiceId} invoiceNumber={candidate.invoiceNumber} isBill={isBill} />
+      <button
+        type="button"
+        id={buttonId}
+        aria-labelledby={`${numberId} ${buttonId}`}
+        data-candidate-id={candidate.invoiceId}
+        aria-pressed={isPicked}
+        onClick={onChoose}
+        className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-left after:absolute after:inset-0 max-sm:min-h-11 max-sm:basis-full focus-visible:outline-none"
+      >
+        <BankInvoiceFacts invoice={candidate} />
+        <span className="tabular-nums text-muted-foreground">
+          {t('bankReconciliation.outstandingLabel', {
+            amount: formatCurrency(Number(candidate.outstandingAmount)),
+          })}
+        </span>
+      </button>
+    </div>
   )
 }
 
-function ManualResults({ manual }: { manual: BankManualMatch }) {
+function ManualResults({ manual, isBill }: { manual: BankManualMatch; isBill: boolean }) {
   const { t } = useTranslation('finance')
   const { candidatesQuery, hasTerm } = manual
   if (!hasTerm) return null
@@ -75,6 +85,7 @@ function ManualResults({ manual }: { manual: BankManualMatch }) {
           key={candidate.invoiceId}
           candidate={candidate}
           isPicked={manual.pick?.invoiceId === candidate.invoiceId}
+          isBill={isBill}
           onChoose={() => manual.choose(candidate)}
         />
       ))}
@@ -146,9 +157,11 @@ function ManualAmountField({
 
 export function ManualMatchSection({
   manual,
+  isBill,
   disabled,
   onSubmit,
 }: {
+  isBill: boolean
   manual: BankManualMatch
   disabled: boolean
   onSubmit: () => void
@@ -175,7 +188,7 @@ export function ManualMatchSection({
           onChange={(event) => manual.setQuery(event.target.value)}
         />
       </div>
-      <ManualResults manual={manual} />
+      <ManualResults manual={manual} isBill={isBill} />
       <ManualAmountField manual={manual} disabled={disabled} onSubmit={onSubmit} />
     </div>
   )

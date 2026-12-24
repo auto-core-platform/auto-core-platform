@@ -1,8 +1,12 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
+  HttpCode,
+  HttpStatus,
   Param,
+  Post,
   Query,
   Req,
   StreamableFile,
@@ -11,7 +15,17 @@ import {
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import type { Request } from 'express';
 import { Readable } from 'node:stream';
-import { ApiHeader, ApiOkResponse, ApiProduces } from '@nestjs/swagger';
+import {
+  ApiHeader,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiProduces,
+} from '@nestjs/swagger';
+import { LegacyOpenItemClosureService } from './legacy-open-item-closure.service.js';
+import {
+  CloseLegacyOpenItemsDto,
+  LegacyOpenItemClosurePreviewDto,
+} from './legacy-open-item-closure.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   LegacyOpenItemCustomerOptionsQueryDto,
@@ -25,11 +39,27 @@ import {
 } from './legacy-open-item.dto.js';
 import { LegacyOpenItemService } from './legacy-open-item.service.js';
 
-/** Read-only view of the imported legacy open items (no payments, dunning or export rows). */
+/** Imported legacy open items (no payments, dunning or export rows); the only write closes a stock. */
 @UseGuards(PermissionGuard)
 @Controller('finance/legacy-open-items')
 export class LegacyOpenItemController {
-  constructor(private readonly service: LegacyOpenItemService) {}
+  constructor(
+    private readonly service: LegacyOpenItemService,
+    private readonly closure: LegacyOpenItemClosureService,
+  ) {}
+
+  @Get('closure')
+  @ApiOkResponse({ type: LegacyOpenItemClosurePreviewDto })
+  closurePreview() {
+    return this.closure.preview();
+  }
+
+  @Post('closure')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  close(@Body() body: CloseLegacyOpenItemsDto) {
+    return this.closure.close(body);
+  }
 
   @Get()
   @ApiOkResponse({ type: LegacyOpenItemListResponseDto })

@@ -69,7 +69,7 @@ HTTP errors carry a stable `code` next to the message. The web app maps each cod
 | `VEHICLE_PARTY_PREVIOUS_OWNER_END_REQUIRED` | 422 | PREVIOUS_OWNER without an end date up to today |
 | `VEHICLE_PARTY_FUTURE_START_UNSUPPORTED` | 422 | future-dated OWNER, BILL_TO or LEASING |
 | `CUSTOMER_HAS_VEHICLE_PARTIES` | 409 | customer delete while a party references the customer |
-| `CUSTOMER_HAS_ACTIVE_REFERENCES` | 400 | customer delete with orders or invoices |
+| `CUSTOMER_HAS_ACTIVE_REFERENCES` | 400 | customer delete with orders, invoices or tyre sets |
 | `CUSTOMER_HAS_VEHICLES` | 400 | customer delete with linked vehicles |
 | `CUSTOMER_RETENTION_BLOCKS_DELETE` | 400 | customer delete while consent or contact preferences are retained |
 

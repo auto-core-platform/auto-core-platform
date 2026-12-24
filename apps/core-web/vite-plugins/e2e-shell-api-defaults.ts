@@ -13,6 +13,10 @@ const NO_REVENUE = { from: '2026-01-01', to: '2026-01-01', total: '0.00', labor:
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  // AUT-3022: correction requests load with the time clock (punch sheet, queue head, /hr/clock).
+  '/api/hr/attendance-requests': [],
+  '/api/hr/me/attendance': [],
+  '/api/hr/me/attendance-requests': [],
   '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
   '/api/finance/receivables/summary': {
     referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,
@@ -30,8 +34,26 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
 /** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
 const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 
+/** Every customer page loads its advertising block (AUT-4333). */
+const ADVERTISING_BLOCK_PATH = /^\/api\/customers\/[^/]+\/advertising-block$/
+const NO_BLOCK = {
+  active: false,
+  origin: null,
+  set_at: null,
+  set_by_name: null,
+  removed_at: null,
+  removed_by_name: null,
+  removal_reason: null,
+  consent_event_id: null,
+}
+
+/** The order page asks for the invoice surcharge (AUT-4048). */
+const BILLING_PREVIEW_PATH = /^\/api\/workshop\/orders\/[^/]+\/billing-preview$/
+
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (ADVERTISING_BLOCK_PATH.test(path)) return { body: { mail_stop: NO_BLOCK, privacy_objection: NO_BLOCK } }
+  if (BILLING_PREVIEW_PATH.test(path)) return { body: { shop_supplies: null } }
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }
 

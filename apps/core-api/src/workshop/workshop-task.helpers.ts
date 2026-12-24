@@ -1,5 +1,5 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
+import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
 import {
@@ -66,6 +66,7 @@ import {
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import { guardBilledLines } from './workshop-billed-lines.js';
 
 export * from './workshop-task-line-items.helpers.js';
 
@@ -578,7 +579,7 @@ export async function executeLineItemReplacement(
     ids: reservationHistory.map((reservation) => reservation.id),
     siteId,
   });
-  await assertPartLinesNotBilled(
+  await assertLinesNotBilled(
     tx,
     tenantId,
     repricedOrRemovedPartLineIds(existingItems, dto.items),
@@ -593,40 +594,43 @@ export async function executeLineItemReplacement(
     expectedLineItemsVersion: dto.expectedLineItemsVersion,
   });
 
-  await handleDeletedLineItems(
-    {
+  let createdLines: Awaited<ReturnType<typeof createNewTaskLineItems>> = [];
+  await guardBilledLines(tx, tenantId, taskId, async () => {
+    await handleDeletedLineItems(
+      {
+        tx,
+        tenantId,
+        siteId,
+        taskId,
+        returnLocationId: dto.returnLocationId,
+        releaseReservation,
+      },
+      existingItems,
+      submittedIds,
+      reservationHistory,
+    );
+    await assertSplitInvoicingAllowedFor(
       tx,
       tenantId,
-      siteId,
-      taskId,
-      returnLocationId: dto.returnLocationId,
-      releaseReservation,
-    },
-    existingItems,
-    submittedIds,
-    reservationHistory,
-  );
-  await assertSplitInvoicingAllowedFor(
-    tx,
-    tenantId,
-    dto.items.map((item) => item.costBearer),
-  );
-  const createdLines = await createNewTaskLineItems(
-    tx,
-    tenantId,
-    taskId,
-    dto.items,
-  );
-  await updateExistingTaskLineItems(
-    {
+      dto.items.map((item) => item.costBearer),
+    );
+    createdLines = await createNewTaskLineItems(
       tx,
       tenantId,
-      siteId,
       taskId,
-    },
-    dto.items,
-    new Map(existingItems.map((item) => [item.id, item.unit_price])),
-  );
+      dto.items,
+    );
+    await updateExistingTaskLineItems(
+      {
+        tx,
+        tenantId,
+        siteId,
+        taskId,
+      },
+      dto.items,
+      new Map(existingItems.map((item) => [item.id, item.unit_price])),
+    );
+  });
   if (atp) {
     await reserveNewPartLines(
       tx,
@@ -935,15 +939,20 @@ export async function executeTaskUpdateTransaction(params: {
     nextStatus: dto.status,
     endOpenLabor: dto.endOpenLabor,
   });
-  await executeTaskUpdate({
-    tx,
-    tenantId,
-    orderId,
-    taskId,
-    currentStatus: task.status,
-    dto,
-    siteId,
-  });
+  const update = () =>
+    executeTaskUpdate({
+      tx,
+      tenantId,
+      orderId,
+      taskId,
+      currentStatus: task.status,
+      dto,
+      siteId,
+    });
+  // Only the cost bearer of the task can move its lines onto or off an issued invoice.
+  await (dto.costBearer === undefined
+    ? update()
+    : guardBilledLines(tx, tenantId, taskId, update));
 
   await recalculateAndApplyOrderStatus({
     tx,

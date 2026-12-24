@@ -227,6 +227,15 @@ export class PlatformAdminService {
     return this.tenantMembers.resendInviteAsPlatformAdmin(id, memberId, actor);
   }
 
+  async reactivateMember(
+    id: string,
+    memberId: string,
+    actor: AuthenticatedUser,
+  ) {
+    await this.assertTenantActive(id);
+    return this.tenantMembers.reactivateAsPlatformAdmin(id, memberId, actor);
+  }
+
   private async assertTenantActive(id: string): Promise<void> {
     const tenant = await this.systemPrisma.tenant.findFirst({
       where: { id },

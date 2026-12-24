@@ -1,9 +1,15 @@
+import { accessForRole } from '@/access/test-access'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerPaymentTermsEditorSection } from './CustomerPaymentTermsEditorSection'
 import * as customersApi from '@/api/customers'
+import { toast } from 'sonner'
+import { createHttpError } from '@/lib/error-utils'
 import { deCustomers } from '@/test/de-customers'
+import errorsDe from '../../../../../locales/de/errors.json' with { type: 'json' }
 
+const session = vi.hoisted(() => ({ role: 'ADMIN' as 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' | 'DEMO' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
 vi.mock('@/api/customers')
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -14,11 +20,12 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    session.role = 'ADMIN'
     update.mockResolvedValue({ id: 'cust-1' })
-    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+    vi.mocked(customersApi.useUpdateCustomerPaymentTerms).mockReturnValue({
       mutateAsync: update,
       isPending: false,
-    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomerPaymentTerms>)
   })
 
   afterEach(() => cleanup())
@@ -63,5 +70,45 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
 
     expect(await screen.findByText(message)).toBeTruthy()
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it.each(['OWNER', 'ACCOUNTING'] as const)('lets %s save through the payment-terms route', async (role) => {
+    session.role = role
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} />)
+    fireEvent.change(screen.getByLabelText(T.days), { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({ id: 'cust-1', data: { payment_terms_days: 30, payment_terms_text: null } }),
+    )
+  })
+
+  it('shows the German reason for a refused save and keeps the input', async () => {
+    update.mockRejectedValue(createHttpError('Access denied.', 403, { code: 'CUSTOMER_PAYMENT_TERMS_FORBIDDEN' }))
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={14} text={null} />)
+    fireEvent.change(screen.getByLabelText(T.days), { target: { value: '90' } })
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(errorsDe.codes.CUSTOMER_PAYMENT_TERMS_FORBIDDEN))
+    expect((screen.getByLabelText(T.days) as HTMLInputElement).value).toBe('90')
+  })
+
+  it.each(['SALES', 'DEMO'] as const)('shows %s the values without any way to change them', (role) => {
+    session.role = role
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={30} text="Netto 30" />)
+
+    expect(screen.getByText('30')).toBeTruthy()
+    expect(screen.getByText('Netto 30')).toBeTruthy()
+    expect(screen.getByRole('button', { name: T.readOnlyHintLabel })).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(screen.queryByRole('button', { name: T.save })).toBeNull()
+  })
+
+  it('shows SALES the company default for a customer without own terms', () => {
+    session.role = 'SALES'
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} />)
+
+    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual([T.daysPlaceholder, '—'])
   })
 })

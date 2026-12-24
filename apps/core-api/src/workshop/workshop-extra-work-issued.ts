@@ -2,6 +2,8 @@ import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import { resolveCostBearerPayer } from '../invoices/invoice-split.helpers.js';
 import type { WorkshopExtraWorkIssuedLineDto } from './dto/resolve-workshop-extra-work.dto.js';
+import { findBilledLineIds } from './workshop-billed-line.guard.js';
+import { guardBilledLines } from './workshop-billed-lines.js';
 import type { ExtraWorkState } from './workshop-estimate-extra-work.js';
 import { planTask } from './workshop-extra-work-limit.js';
 import {
@@ -17,7 +19,8 @@ type Scope = {
 
 /**
  * AUT-4400: lines that limiting cannot remove or shrink because their parts are issued. An extra line can move to
- * another cost bearer; an approved line that grew cannot, the customer pays its approved part.
+ * another cost bearer; an approved line that grew cannot, the customer pays its approved part. Nor can a line
+ * that is already billed (AUT-4050).
  */
 export async function findIssuedBlockers(
   { tx, tenantId, siteId }: Scope,
@@ -33,6 +36,7 @@ export async function findIssuedBlockers(
       (issued.get(id) ?? new Prisma.Decimal(0)).add(row.quantity_consumed),
     );
   }
+  const billed = await findBilledLineIds(tx, tenantId, [...issued.keys()]);
   return state.order.tasks.flatMap((task) => {
     const { removeIds, restores } = planTask(task, state);
     const restored = new Map(
@@ -41,15 +45,15 @@ export async function findIssuedBlockers(
     return task.line_items.flatMap((line) => {
       const quantity = issued.get(line.id);
       if (!quantity?.gt(0)) return [];
-      const movable = removeIds.has(line.id);
+      const extra = removeIds.has(line.id);
       const approved = restored.get(line.id);
-      if (!movable && !approved?.lt(quantity)) return [];
+      if (!extra && !approved?.lt(quantity)) return [];
       return [
         {
           line_id: line.id,
           task_id: task.id,
           description: line.description,
-          movable,
+          movable: extra && !billed.has(line.id),
         },
       ];
     });
@@ -114,13 +118,16 @@ export async function moveIssuedExtraLines(
       taskId,
       expectedLineItemsVersion: task?.line_items_version ?? 0,
     });
-    await tx.workshopTaskLineItem.updateMany({
-      where: {
-        tenant_id: tenantId,
-        workshop_task_id: taskId,
-        id: { in: moved.map((line) => line.line_id) },
-      },
-      data: { cost_bearer: bearer, customer_share_pct: null },
+    // AUT-4050: a moved line must not join an already invoiced cost bearer.
+    await guardBilledLines(tx, tenantId, taskId, async () => {
+      await tx.workshopTaskLineItem.updateMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_task_id: taskId,
+          id: { in: moved.map((line) => line.line_id) },
+        },
+        data: { cost_bearer: bearer, customer_share_pct: null },
+      });
     });
   }
   return moved.map((line) => line.description);

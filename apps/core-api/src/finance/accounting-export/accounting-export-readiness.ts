@@ -3,7 +3,10 @@ import {
   ACCOUNTING_EXPORT_BLOCKER_CODES,
   ACCOUNTING_EXPORT_DOCUMENT_KINDS,
 } from './accounting-export-codes.js';
+import { manifestKey } from './accounting-export-changes.js';
+import type { ExportedDocument } from './accounting-export-exported-documents.js';
 import type {
+  AccountingExportBlockedLine,
   AccountingExportBlocker,
   AccountingExportBlockerCode,
   AccountingExportCandidate,
@@ -33,9 +36,19 @@ export const ACCOUNTING_EXPORT_READINESS_STATUSES = [
 export type AccountingExportReadinessStatus =
   (typeof ACCOUNTING_EXPORT_READINESS_STATUSES)[number];
 
+export const ACCOUNTING_EXPORT_STATUS_FILTERS = [
+  'EXPORTED',
+  'NOT_EXPORTED',
+] as const;
+
+export type AccountingExportStatusFilter =
+  (typeof ACCOUNTING_EXPORT_STATUS_FILTERS)[number];
+
 export type AccountingExportReadinessBlocker = {
   code: AccountingExportBlockerCode;
   message: string;
+  /** Lines without a frozen account, when that is (one of) the causes. */
+  lines?: AccountingExportBlockedLine[];
 };
 
 export type AccountingExportReadinessDocument = {
@@ -50,6 +63,9 @@ export type AccountingExportReadinessDocument = {
   status: AccountingExportReadinessStatus;
   blockers: AccountingExportReadinessBlocker[];
   href: string;
+  // Time of the latest export run that wrote this document; null if none did.
+  exportedAt: string | null;
+  changedSinceExport: boolean;
 };
 
 export type AccountingExportReadinessFilters = {
@@ -57,6 +73,7 @@ export type AccountingExportReadinessFilters = {
   reason?: AccountingExportBlockerCode;
   documentKind?: AccountingExportDocumentKind;
   search?: string;
+  exportStatus?: AccountingExportStatusFilter;
 };
 
 export type AccountingExportReadinessSummary = {
@@ -104,6 +121,7 @@ export type AccountingExportReadinessInput = {
   // Set when the export profile belongs to another country than the legal entity.
   profileCountryMismatch?: AccountingExportBlocker | null;
   sites: AccountingExportSite[];
+  exportedDocuments?: ReadonlyMap<string, ExportedDocument>;
   filters: AccountingExportReadinessFilters;
   sortField?: AccountingExportReadinessSortField;
   sortDirection?: AccountingExportReadinessSortDirection;
@@ -162,6 +180,7 @@ export function buildAccountingExportReadiness(
       mismatch ? foldCountryBlockers(candidate, mismatch) : candidate,
       sitesById,
       input.hrefFor,
+      input.exportedDocuments?.get(manifestKey(candidate)),
     ),
   );
   const filtered = sortDocuments(
@@ -219,6 +238,7 @@ function toReadinessDocument(
   candidate: AccountingExportCandidate,
   sitesById: Map<string, AccountingExportSite>,
   hrefFor: AccountingExportReadinessInput['hrefFor'],
+  exported: ExportedDocument | undefined,
 ): AccountingExportReadinessDocument {
   const blockers = uniqueBlockersByCode(candidate.blockers);
   const site = candidate.siteId ? sitesById.get(candidate.siteId) : undefined;
@@ -235,19 +255,45 @@ function toReadinessDocument(
     status: blockers.length > 0 ? 'BLOCKED' : 'EXPORTABLE',
     blockers,
     href: hrefFor(candidate.kind, candidate.id, candidate.inventoryItemId),
+    ...exportState(candidate, exported),
   };
+}
+
+function exportState(
+  candidate: AccountingExportCandidate,
+  exported: ExportedDocument | undefined,
+) {
+  return {
+    exportedAt: exported?.exportedAt ?? null,
+    changedSinceExport: Boolean(
+      exported?.snapshotHash &&
+      exported.snapshotHash !== candidate.snapshotHash,
+    ),
+  };
+}
+
+function matchesExportStatus(
+  document: AccountingExportReadinessDocument,
+  status: AccountingExportStatusFilter | undefined,
+): boolean {
+  return !status || (status === 'EXPORTED') === (document.exportedAt !== null);
 }
 
 function uniqueBlockersByCode(
   blockers: AccountingExportBlocker[],
 ): AccountingExportReadinessBlocker[] {
-  const firstByCode = new Map<AccountingExportBlockerCode, string>();
-  for (const blocker of blockers) {
-    if (!firstByCode.has(blocker.code)) {
-      firstByCode.set(blocker.code, blocker.message);
-    }
+  const byCode = new Map<
+    AccountingExportBlockerCode,
+    AccountingExportReadinessBlocker
+  >();
+  for (const { code, message, line } of blockers) {
+    const entry = byCode.get(code) ?? { code, message };
+    byCode.set(
+      code,
+      line ? { ...entry, lines: [...(entry.lines ?? []), line] } : entry,
+    );
   }
-  return [...firstByCode].map(([code, message]) => ({ code, message }));
+  return [...byCode.values()];
 }
 
 function matchesFilters(
@@ -258,6 +304,9 @@ function matchesFilters(
     return false;
   }
   if (filters.documentKind && document.kind !== filters.documentKind) {
+    return false;
+  }
+  if (!matchesExportStatus(document, filters.exportStatus)) {
     return false;
   }
   if (

@@ -106,7 +106,7 @@ export function useCustomers(
                         if (queryParams.sortField) params.append('sortField', queryParams.sortField)
                         if (queryParams.sortDirection) params.append('sortDirection', queryParams.sortDirection)
 
-                        for (const field of ['type', 'restricted', 'privacy_stale']) {
+                        for (const field of ['type', 'restricted', 'privacy_stale', 'advertising_blocked']) {
                             const value = queryParams.filters.find((f) => f.field === field)?.value
                             if (value) params.append(field, value)
                         }
@@ -240,6 +240,25 @@ export function useUpdateCustomer() {
                 ])
             }
         },
+    })
+}
+
+/** AUT-2827: the payment terms have their own permission and route; accounting holds no other customer write. */
+export function useUpdateCustomerPaymentTerms() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...customerKeys.all, 'payment-terms'],
+        mutationFn: async ({ id, data }: { id: string; data: Pick<Customer, 'payment_terms_days' | 'payment_terms_text'> }) => {
+            const response = await fetchWithAuth(`/api/customers/${id}/payment-terms`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            })
+            if (!response.ok) await throwApiResponseError(response, 'Failed to update payment terms')
+            return response.json()
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all }),
     })
 }
 

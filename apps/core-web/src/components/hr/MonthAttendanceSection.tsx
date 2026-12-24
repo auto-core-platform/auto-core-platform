@@ -2,30 +2,32 @@ import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ChevronDown, Download } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
 import { useHrAttendance, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
+import { MonthDayList } from '@/components/hr/MonthDayList'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
+import { MonthSwitcher } from '@/components/hr/MonthSwitcher'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatMonthYear } from '@/lib/format'
-import { parseMonthParam, shiftMonth } from '@/pages/hr/leave-month-url-state'
+import { parseMonthParam } from '@/pages/hr/leave-month-url-state'
 import {
   buildMonthCsvRows,
   buildMonthRows,
   formatHoursMinutes,
   getMonthCsvFileName,
+  monthRange,
   sortMonthRows,
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
-import { useSearchParamValue } from '@/pages/hr/clock-url-state'
+import { useExpandedEmployee, useSearchParamValue } from '@/pages/hr/clock-url-state'
 import { ShortBreakDays } from '@/components/hr/ShortBreakDays'
 
 type MonthAttendanceSectionProps = {
@@ -35,36 +37,15 @@ type MonthAttendanceSectionProps = {
   onOpenDay: (employeeId: string, day: string) => void
 }
 
-function monthRange(month: string) {
-  const [year, monthNumber] = month.split('-').map(Number)
-  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
-  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
-}
-
-function monthLabel(month: string): string {
-  const [year, monthNumber] = month.split('-').map(Number)
-  return formatMonthYear(new Date(Date.UTC(year, monthNumber - 1, 1)), 'UTC')
-}
-
-function MonthSwitcher({ month, currentMonth, onChange }: { month: string; currentMonth: string; onChange: (month: string) => void }) {
-  const { t } = useTranslation('common')
-  const previousMonth = shiftMonth(currentMonth, -1)
+/** Reads the expanded row itself, so toggling keeps the columns (and with them the focused button) mounted. */
+function EmployeeToggle({ employeeId, name }: { employeeId: string; name: string }) {
+  const [expandedId, toggle] = useExpandedEmployee()
+  const expanded = expandedId === employeeId
   return (
-    <div role='group' aria-label={t('period.quickSelect')} className='flex flex-wrap items-center gap-2'>
-      <Button type='button' variant='outline' size='icon' className='min-h-11 min-w-11' aria-label={t('period.previousMonthShift')} onClick={() => onChange(shiftMonth(month, -1))}>
-        <ChevronLeft />
-      </Button>
-      <span className='min-w-32 text-center text-sm font-medium' data-testid='month-attendance-label'>{monthLabel(month)}</span>
-      <Button type='button' variant='outline' size='icon' className='min-h-11 min-w-11' aria-label={t('period.nextMonthShift')} onClick={() => onChange(shiftMonth(month, 1))}>
-        <ChevronRight />
-      </Button>
-      <Button type='button' size='sm' className='min-h-11' variant={month === previousMonth ? 'default' : 'outline'} aria-pressed={month === previousMonth} onClick={() => onChange(previousMonth)}>
-        {t('period.presets.previousMonth')}
-      </Button>
-      <Button type='button' size='sm' className='min-h-11' variant={month === currentMonth ? 'default' : 'outline'} aria-pressed={month === currentMonth} onClick={() => onChange(currentMonth)}>
-        {t('period.presets.currentMonth')}
-      </Button>
-    </div>
+    <Button type='button' variant='link' className='h-auto min-h-11 gap-1 p-0' data-action-exempt='ui-state' aria-expanded={expanded} onClick={() => toggle(employeeId)}>
+      <ChevronDown aria-hidden='true' className={expanded ? 'rotate-180' : undefined} />
+      {name}
+    </Button>
   )
 }
 
@@ -75,7 +56,7 @@ function RunningBadge({ running }: { running: boolean }) {
   ) : null
 }
 
-function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionProps['onOpenDay'], firstDayOf: (row: MonthEmployeeRow) => string) {
+function useMonthColumns(t: TFunction<'hr'>) {
   return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
     const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
       id: key,
@@ -98,9 +79,7 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
         cell: ({ row }) => (
           <span className='inline-flex flex-wrap items-center gap-2'>
-            <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
-              {row.original.name}
-            </Button>
+            <EmployeeToggle employeeId={row.original.employeeId} name={row.original.name} />
             <RunningBadge running={row.original.running} />
           </span>
         ),
@@ -133,7 +112,7 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
       count('autoClosedCount', t('clock.month.autoClosed')),
       count('correctionCount', t('clock.month.corrections')),
     ]
-  }, [t, onOpenDay, firstDayOf])
+  }, [t])
 }
 
 /** Events (times, review flags) and server day totals (minutes) of the month, loaded together. */
@@ -148,7 +127,7 @@ function useMonthData(from: string, to: string) {
   }
 }
 
-/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every shift. */
+/** Month overview for payroll: one row per employee with totals and incomplete days, expandable to its days; CSV has every shift. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)
@@ -170,8 +149,12 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
     ),
     [events, employeeNames, timezone, totals, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
   )
-  const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days[0]?.day ?? from, [from])
-  const columns = useMonthColumns(t, onOpenDay, firstDayOf)
+  const [expandedId] = useExpandedEmployee()
+  const columns = useMonthColumns(t)
+  const rowBehaviour = {
+    renderRowDetail: (row: MonthEmployeeRow) =>
+      row.employeeId === expandedId ? <MonthDayList row={row} onOpenDay={onOpenDay} /> : null,
+  }
   const pageCount = Math.max(1, Math.ceil(rows.length / queryParams.pageSize))
   const pagedRows = rows.slice((Math.min(queryParams.page, pageCount) - 1) * queryParams.pageSize, Math.min(queryParams.page, pageCount) * queryParams.pageSize)
 
@@ -214,6 +197,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
       {error ? null : <DataTable
         columns={columns}
         data={pagedRows}
+        rowBehaviour={rowBehaviour}
         pageCount={pageCount}
         isLoading={isLoading}
         hideSearch

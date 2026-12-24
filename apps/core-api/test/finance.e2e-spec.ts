@@ -386,7 +386,7 @@ describe('FinanceModule (e2e)', () => {
     expect(saved?.lock_date?.toISOString()).toBe(fixtureLockDate.toISOString());
   });
 
-  // AUT-1067 Scenario 1 & 2: clearing or moving lock_date backward returns 422 and leaves lock_date unchanged
+  // AUT-1067 Scenario 1 & 2, AUT-2921: a settings update never rewinds; only POST /finance/period-unlock does
   it.each([
     { label: 'earlier date', payload: { lock_date: '2026-09-30' } },
     { label: 'null', payload: { lock_date: null } },

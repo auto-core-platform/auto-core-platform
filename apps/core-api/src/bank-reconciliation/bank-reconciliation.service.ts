@@ -66,6 +66,7 @@ import {
   Camt053ContentError,
   Camt053EmptyError,
 } from './camt053.parser.js';
+import { fileBalances, type FileBalances } from './bank-statement-balances.js';
 import { Camt053EncodingError } from './camt053.encoding.js';
 
 const DEFAULT_LIST_LIMIT = 50;
@@ -203,6 +204,7 @@ function toImportRecord(p: {
   screened: ReturnType<typeof screenBankEntries>;
   pendingCount: number;
   bookingPeriod: { from: Date; to: Date } | null;
+  balances: FileBalances;
 }): Prisma.BankStatementImportUncheckedCreateInput {
   return {
     tenant_id: p.tenantId,
@@ -224,6 +226,9 @@ function toImportRecord(p: {
     skipped_pending_count: p.pendingCount,
     booking_from: p.bookingPeriod?.from ?? null,
     booking_to: p.bookingPeriod?.to ?? null,
+    opening_balance: p.balances.opening,
+    closing_balance: p.balances.closing,
+    balance_difference: p.balances.difference,
   };
 }
 
@@ -361,12 +366,22 @@ function latestPayment(payments: BankPaymentRow[]): BankPaymentRow | null {
   );
 }
 
+const NOT_IGNORED = {
+  reason: null,
+  returnDebitId: null,
+  legacyDocNo: null,
+  by: null,
+  at: null,
+};
+
 function ignoreFields(ignore?: BankIgnoreInfo) {
+  const info = ignore ?? NOT_IGNORED;
   return {
-    ignored_reason: ignore?.reason ?? null,
-    ignored_return_debit_id: ignore?.returnDebitId ?? null,
-    ignored_by: ignore?.by ?? null,
-    ignored_at: ignore?.at.toISOString() ?? null,
+    ignored_reason: info.reason,
+    ignored_return_debit_id: info.returnDebitId,
+    ignored_legacy_doc_no: info.legacyDocNo,
+    ignored_by: info.by,
+    ignored_at: info.at?.toISOString() ?? null,
   };
 }
 
@@ -416,6 +431,9 @@ async function claimRecovery(
       skipped_pending_count: record.skipped_pending_count,
       booking_from: record.booking_from,
       booking_to: record.booking_to,
+      opening_balance: record.opening_balance,
+      closing_balance: record.closing_balance,
+      balance_difference: record.balance_difference,
     },
   });
   return count === 1;
@@ -452,6 +470,7 @@ function existingImportResult(
     skippedZeroCount: existing.skipped_zero_count,
     rejectedFutureCount: existing.rejected_future_count,
     warnings: toImportWarnings(existing.warnings),
+    balanceDifference: existing.balance_difference?.toFixed(2) ?? null,
     skippedPendingCount: pendingCount,
     deduplicated: true,
   };
@@ -517,6 +536,7 @@ export class BankReconciliationService {
     const creditEntries = allEntries.filter((e) => e.isCredit).length;
     const debitEntries = allEntries.length - creditEntries;
     const bookingPeriod = statementBookingPeriod(parsed.statements);
+    const balances = fileBalances(parsed.statements);
     const pendingCount = parsed.statements.reduce(
       (sum, statement) => sum + statement.pendingCount,
       0,
@@ -573,6 +593,7 @@ export class BankReconciliationService {
         screened,
         pendingCount,
         bookingPeriod,
+        balances,
       });
       const storedImport = await storeImport(tx, existingImport, record);
       if (!storedImport) {
@@ -602,6 +623,7 @@ export class BankReconciliationService {
         skippedZeroCount: screened.skippedZeroCount,
         rejectedFutureCount: screened.rejectedFutureCount,
         warnings: screened.warnings,
+        balanceDifference: balances.difference,
         skippedPendingCount: pendingCount,
         deduplicated: false,
       };
@@ -722,9 +744,11 @@ export class BankReconciliationService {
     );
     const listWhere = (statusWhere: Record<string, unknown>) =>
       bankListWhere(tenantId, query, statusWhere, remainders);
-    const openWhere = listWhere(
-      bankStatusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
+    const openStatus = bankStatusWhere(
+      { status: BankTransactionStatus.UNMATCHED },
+      true,
     );
+    const openWhere = listWhere(openStatus);
     const [
       unmatchedCount,
       matchedCount,
@@ -732,6 +756,7 @@ export class BankReconciliationService {
       untouched,
       partial,
       followUpCount,
+      unmatchedForeignCount,
     ] = await Promise.all([
       this.prisma.bankTransaction.count({ where: openWhere }),
       this.prisma.bankTransaction.count({
@@ -772,6 +797,9 @@ export class BankReconciliationService {
       this.prisma.bankTransaction.count({
         where: listWhere({ ...BANK_FOLLOW_UP_WHERE }),
       }),
+      this.prisma.bankTransaction.count({
+        where: listWhere({ ...openStatus, currency: { not: 'EUR' } }),
+      }),
     ]);
     const remainder = partial.reduce(
       (sum, row) => sum.plus(unallocatedRemainder(row)),
@@ -785,6 +813,7 @@ export class BankReconciliationService {
       matchedCount,
       ignoredCount,
       followUpCount,
+      unmatchedForeignCount,
     };
   }
 

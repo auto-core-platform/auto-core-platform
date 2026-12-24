@@ -31,6 +31,7 @@ import {
   assertDraftMatchesOrder,
   loadLockedOrderForDraft,
 } from './invoice-draft-staleness.helpers.js';
+import { assertNoLineMissingOnIssuedInvoices } from '../workshop/workshop-billed-lines.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
@@ -184,6 +185,7 @@ export async function executeIssueInvoice(
   assertOrderCompletedForIssue(lockedOrder);
   // AUT-3871: a version declined after the draft was made leaves the lines unchanged, so issuing asks as well.
   await assertOrderExtraWorkConfirmed(tx, tenantId, lockedOrder.id);
+  await assertNoLineMissingOnIssuedInvoices(tx, tenantId, lockedOrder);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

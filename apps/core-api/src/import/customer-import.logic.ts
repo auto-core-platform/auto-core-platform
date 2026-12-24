@@ -11,7 +11,7 @@ import type {
   NormalizedCustomerRow,
 } from './import.types.js';
 import { ImportRowAction } from '@prisma/client';
-import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { CONSENT_COLUMN_KEYS, IMPORT_ERROR_CODES } from './import.constants.js';
 import { normalizeImportCountry } from './import-german-values.js';
 import type { CustomFieldDefinitionLike } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -34,22 +34,18 @@ import {
   type EmailHolderInFile,
 } from './customer-import.email-match.js';
 
+import {
+  keepsStoredBlock,
+  planBlockUpdate,
+  readCustomerTermsFields,
+} from './customer-import.terms.js';
+
 export { customerNameKey };
 
 export type CustomFieldsDryRunContext = {
   mappedFields: readonly MappedCustomField[];
   defsByKey: ReadonlyMap<string, CustomFieldDefinitionLike>;
 };
-
-const CONSENT_COLUMN_KEYS = new Set([
-  'consent',
-  'marketing',
-  'newsletter',
-  'email_opt_in',
-  'sms_opt_in',
-  'werbung',
-  'einwilligung',
-]);
 
 export type CustomerMatchContext = {
   mappingByExternalId: Map<string, string>;
@@ -280,6 +276,34 @@ function consentColumnWarnings(
     }));
 }
 
+/**
+ * A company row keeps only a real contact person (AUT-2994): a name part that repeats the company name, or the "-"
+ * placeholder, is none. A company row without a company name takes its only (or twice given) name as that.
+ */
+function readCompanyIdentity(
+  companyName: string | null,
+  firstName: string,
+  lastName: string,
+) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const single =
+    !firstName || !lastName || same(firstName, lastName)
+      ? lastName || firstName
+      : null;
+  const name = companyName ?? single;
+  if (!name) {
+    return null;
+  }
+  const contact = (part: string) =>
+    part === '-' || same(part, name) ? '' : part;
+  return {
+    type: 'COMPANY' as const,
+    companyName: name,
+    firstName: contact(firstName),
+    lastName: contact(lastName),
+  };
+}
+
 /** Type and names of a row; null (with an issue) when no name is given at all. */
 function readCustomerIdentity(
   record: Record<string, string>,
@@ -306,12 +330,18 @@ function readCustomerIdentity(
     });
     return null;
   }
-  const fallback = type === 'COMPANY' && companyName ? companyName : '-';
+  const company =
+    type === 'COMPANY'
+      ? readCompanyIdentity(companyName, firstName, lastName)
+      : null;
+  if (company) {
+    return company;
+  }
   if (isEmpty(lastName)) {
-    lastName = fallback;
+    lastName = '-';
   }
   if (isEmpty(firstName)) {
-    firstName = fallback;
+    firstName = '-';
   }
   return { type, companyName, firstName, lastName };
 }
@@ -381,6 +411,7 @@ export function normalizeCustomerRow(
     customFieldsContext,
     issues,
   );
+  const terms = readCustomerTermsFields(record, mapping, issues, warnings);
 
   const row: NormalizedCustomerRow = {
     external_id: externalId,
@@ -396,6 +427,7 @@ export function normalizeCustomerRow(
     address_city: cellValue(record, mapping, 'address_city') || null,
     address_country: country || null,
     custom_fields: customFields,
+    ...terms,
     ...priceGroupField,
     ...resolveBillToField(record, mapping, externalId, issues),
     ...gdprNormalizedFields(gdpr),
@@ -427,6 +459,58 @@ export function customerComparableForUpdate(
   );
 }
 
+const TERMS_KEYS = [
+  'salutation',
+  'title',
+  'title_suffix',
+  'letter_salutation',
+  'block_level',
+  'block_reason',
+  'payment_terms_days',
+  'payment_terms_text',
+] as const;
+
+function pickTermsFields(row: NormalizedCustomerRow) {
+  return Object.fromEntries(
+    TERMS_KEYS.filter((key) => row[key] !== undefined).map((key) => [
+      key,
+      row[key],
+    ]),
+  );
+}
+
+/**
+ * Whether an update of this customer would write nothing. The block follows its own rule: the stored
+ * NONE counts as empty, and a block is never lowered.
+ */
+function writesNothing(
+  existing: Record<string, unknown>,
+  desired: Record<string, unknown>,
+  options: ImportJobOptions,
+): boolean {
+  const profile = { ...desired };
+  delete profile.block_level;
+  delete profile.block_reason;
+  return (
+    recordsEqual(existing, profile, options.fill_empty_only === true) &&
+    Object.keys(planBlockUpdate(existing, desired, options)).length === 0
+  );
+}
+
+function warnOnKeptBlock(
+  existing: Record<string, unknown> | undefined,
+  payload: Record<string, unknown>,
+  warnings: ImportRowIssue[],
+): void {
+  if (existing && keepsStoredBlock(existing, payload)) {
+    warnings.push({
+      code: 'IMPORT_CUSTOMER_BLOCK_KEPT',
+      message: 'The stored customer block is kept; an import never lowers it',
+      field: 'block_level',
+    });
+  }
+}
+
 function buildCustomerPayload(row: NormalizedCustomerRow) {
   return {
     type: row.type,
@@ -450,6 +534,7 @@ function buildCustomerPayload(row: NormalizedCustomerRow) {
       ? { has_deferred_bill_to_dependents: true }
       : {}),
     ...(row.custom_fields ? { custom_fields: row.custom_fields } : {}),
+    ...pickTermsFields(row),
     ...(row.legacy_restricted !== undefined
       ? { legacy_restricted: row.legacy_restricted }
       : {}),
@@ -711,7 +796,13 @@ export function planCustomerDryRunRow(
   );
 
   if (!updateExisting) {
-    if (existing && !recordsEqual(existing, comparablePayload, false)) {
+    if (
+      existing &&
+      !writesNothing(existing, comparablePayload, {
+        ...options,
+        fill_empty_only: false,
+      })
+    ) {
       warnings.push({
         code: 'IMPORT_EXISTING_NOT_UPDATED',
         message: 'Existing customer matched but update_existing is false',
@@ -728,13 +819,9 @@ export function planCustomerDryRunRow(
     };
   }
 
+  warnOnKeptBlock(existing, payload, warnings);
   if (existing) {
-    const unchanged = recordsEqual(
-      existing,
-      comparablePayload,
-      options.fill_empty_only === true,
-    );
-    if (unchanged) {
+    if (writesNothing(existing, comparablePayload, options)) {
       return {
         row_no: rowNo,
         external_id: row.external_id,

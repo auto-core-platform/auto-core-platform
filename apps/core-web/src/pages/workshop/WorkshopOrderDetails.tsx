@@ -25,6 +25,7 @@ import {
 } from "@/features/actions/action-role-predicates";
 import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
+import { CheckInProtocolCard } from "@/features/workshop/check-in/CheckInProtocolCard";
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
@@ -40,6 +41,7 @@ import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
@@ -172,6 +174,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
               <OrderPartLinePalette order={order} isLocked={isLocked} />
@@ -218,7 +221,12 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           checkInHref={footerCheckInHref(order, checkInHref)}
           acceptAction={acceptActionOf(order, access)}
           isLocked={isLocked}
-          invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
+          invoiceWarning={
+            <>
+              <ClaimBillingWarning order={order} />
+              <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
+            </>
+          }
         />
       </div>
 

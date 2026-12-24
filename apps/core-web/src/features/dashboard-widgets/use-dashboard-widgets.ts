@@ -47,6 +47,8 @@ type DashboardWidgetsContextValue = {
    * undefined while loading and without a tenant (then the browser marker decides).
    */
   defaultsOffered?: boolean
+  /** Server mode only: function of the member's employee record; picks the role templates. */
+  employeeRole?: DashboardWidgetsListResponseDto['employeeRole']
   /** Server mode only: offers the templates once, in the given order; an empty list only records the offer. */
   offerDefaults?: (templates: CreateDashboardWidgetInput[]) => void
   /** Where the widgets are stored; nothing is stored for a never-configured dashboard (role defaults go in then). */
@@ -209,8 +211,8 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     (update: (list: DashboardWidgetDto[]) => DashboardWidgetDto[]) => {
       const cached = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data
       const next = update(cached ?? (tenantId ? [] : loadWidgets(storageKey)))
-      const offered = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.defaultsOffered ?? true
-      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { data: next, defaultsOffered: offered })
+      const current = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)
+      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { ...current, data: next, defaultsOffered: current?.defaultsOffered ?? true })
       if (!tenantId) writeLocalWidgets(storageKey, next)
     },
     [queryClient, queryKey, tenantId, storageKey],
@@ -264,6 +266,7 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
       const widgets = templates.map((input, index) => ({ ...input, id: generateId(), createdAt: new Date(base + index).toISOString() }))
       // Templates are shown at once and replaced by the refetch; without templates the list on screen stays as it is.
       queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, {
+        ...previous,
         data: templates.length > 0 ? widgets : (previous?.data ?? []),
         defaultsOffered: true,
       })
@@ -392,10 +395,11 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
 
   const widgets = React.useMemo(() => (query.data?.data ?? []).map(withCurrentTemplateHref), [query.data])
   const defaultsOffered = tenantId ? query.data?.defaultsOffered : undefined
+  const employeeRole = query.data?.employeeRole
   const reload = React.useCallback(() => void query.refetch(), [query])
 
   return React.useMemo(
-    () => ({ widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
-    [widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
+    () => ({ widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, employeeRole, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
+    [widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, employeeRole, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
   )
 }

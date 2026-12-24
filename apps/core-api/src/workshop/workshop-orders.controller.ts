@@ -39,6 +39,7 @@ import {
   WorkshopOrdersCappedCountQueryDto,
   WorkshopPickListQueryDto,
 } from './dto/index.js';
+import { WorkshopBillingPreviewDto } from './dto/workshop-billing-preview.dto.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import {
   ApiWorkshopPaginationQueries,
@@ -124,6 +125,7 @@ export class WorkshopOrdersController {
       pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      includeDue: query.includeDue,
       readyForPickup: query.readyForPickup,
       matchExactNumber: query.matchExactNumber,
     });
@@ -193,6 +195,17 @@ export class WorkshopOrdersController {
     @Body() dto: UndoWorkshopOrderNotesDto,
   ) {
     return this.intakeService.undoOrderNotes(id, dto);
+  }
+
+  @Get('orders/:id/billing-preview')
+  @ApiOperation({
+    operationId: 'WorkshopController_getBillingPreview',
+    summary:
+      'Shop supplies surcharge the invoice of this order would carry (AUT-4048)',
+  })
+  @ApiOkResponse({ type: WorkshopBillingPreviewDto })
+  billingPreview(@Param('id') id: string) {
+    return this.invoiceService.getBillingPreview(id);
   }
 
   @Get('orders/:id/cancel-preview')

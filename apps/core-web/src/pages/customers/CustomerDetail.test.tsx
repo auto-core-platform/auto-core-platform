@@ -543,16 +543,15 @@ describe('CustomerDetail characterization', () => {
   })
 
   describe('read-only file without customer.update (AUT-2826)', () => {
-    it('shows ACCOUNTING the fields as text, without save buttons, add prompts or the consent tab', () => {
+    it('shows ACCOUNTING the fields as text, without add prompts or the consent tab; payment terms stay editable (AUT-2827)', () => {
       mockRole = 'ACCOUNTING'
       renderDetail(baseCustomer({ email: null, vat_id: null, payment_terms_days: 30 }))
 
       expect(screen.queryByText(detail.empty.email)).not.toBeInTheDocument()
       expect(screen.queryByText(detail.empty.vatId)).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: deCustomers.dialog.paymentTerms.save })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: detail.addressBlock.editBlock })).not.toBeInTheDocument()
-      expect(screen.queryByLabelText(deCustomers.dialog.paymentTerms.days)).not.toBeInTheDocument()
-      expect(screen.getByTestId('customer-payment-terms-readonly')).toHaveTextContent('30')
+      expect(screen.getByLabelText(deCustomers.dialog.paymentTerms.days)).toHaveValue(30)
+      expect(screen.getByRole('button', { name: deCustomers.dialog.paymentTerms.save })).toBeInTheDocument()
       expect(screen.queryByText('John')?.closest('button') ?? null).toBeNull()
       expect(screen.queryByRole('tab', { name: deCustomers.consent.tab })).not.toBeInTheDocument()
     })
@@ -569,7 +568,7 @@ describe('CustomerDetail characterization', () => {
       mockRole = role
       renderDetail(baseCustomer())
 
-      expect(screen.getByRole('button', { name: deCustomers.dialog.paymentTerms.save })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: deCustomers.dialog.paymentTerms.save }) !== null).toBe(role === 'ADMIN')
       expect(screen.getByRole('button', { name: detail.addressBlock.editBlock })).toBeInTheDocument()
       expect(screen.getByRole('tab', { name: deCustomers.consent.tab })).toBeInTheDocument()
     })

@@ -303,6 +303,14 @@ export class VehicleStockMarginRoleTotalsDto {
     string | null;
 }
 
+/** AUT-3579: margin-scheme and standard-VAT sales are recorded separately. */
+export class VehicleStockMarginTaxSchemeTotalsDto {
+  @ApiProperty({ type: VehicleStockMarginRoleTotalsDto })
+  MARGIN!: VehicleStockMarginRoleTotalsDto;
+  @ApiProperty({ type: VehicleStockMarginRoleTotalsDto })
+  STANDARD!: VehicleStockMarginRoleTotalsDto;
+}
+
 export class VehicleStockMarginReportTotalsDto {
   @ApiProperty() count!: number;
   @ApiProperty() gross_margin_known_count!: number;
@@ -325,6 +333,8 @@ export class VehicleStockMarginReportTotalsDto {
   by_inventory_role!: Record<string, VehicleStockMarginRoleTotalsDto>;
   @ApiProperty({ type: [VehicleStockMarginSellerTotalsDto] })
   by_seller!: VehicleStockMarginSellerTotalsDto[];
+  @ApiProperty({ type: VehicleStockMarginTaxSchemeTotalsDto })
+  by_tax_scheme!: VehicleStockMarginTaxSchemeTotalsDto;
 }
 
 export class VehicleStockMarginReportResponseDto {

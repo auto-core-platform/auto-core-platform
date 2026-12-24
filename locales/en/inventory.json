@@ -1304,6 +1304,32 @@
       "checkPending": "Checking the set …",
       "checkFailed": "The set could not be checked",
       "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
+    },
+    "floorSearch": {
+      "title": "Find a tyre set",
+      "label": "Plate, bin or TS number",
+      "hint": "Enter a plate, bin or TS number.",
+      "loading": "Searching …",
+      "empty": "No tyre set found.",
+      "failed": "Search is not available.",
+      "results": "Results",
+      "noPlate": "No plate",
+      "more": "More results, narrow the search."
+    },
+    "owner": {
+      "belongsTo": "Belongs to {{name}}",
+      "belongsToPrevious": "Belongs to {{name}} (previous owner)",
+      "otherUnnamed": "Belongs to another customer",
+      "previousUnnamed": "Belongs to the previous owner",
+      "confirm": "Release anyway",
+      "confirmReason": "Confirm the release first",
+      "label": "Owner",
+      "transferTitle": "Transfer stored wheels too?",
+      "transferHint": "They still belong to {{name}}.",
+      "transfer": "Transfer",
+      "keep": "Do not transfer",
+      "transferred": "Wheels transferred",
+      "transferFailed": "Transfer failed"
     }
   },
   "unit": {

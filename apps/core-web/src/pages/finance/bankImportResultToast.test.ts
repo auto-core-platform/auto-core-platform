@@ -127,3 +127,20 @@ describe('bankImportToast (AUT-1325)', () => {
     expect(bankImportToast(await tFor(lng), result)).toEqual(expected)
   })
 })
+
+describe('bankImportToast balances (AUT-2926)', () => {
+  it.each(['de', 'en'] as const)('warns with the amount and keeps the summary (%s)', async (lng) => {
+    const t = await tFor(lng)
+    const toast = bankImportToast(t, { ...base, balanceDifference: '3900.00' })
+    expect(toast.kind).toBe('warning')
+    expect(toast.message).toMatch(lng === 'de' ? /^Differenz im Auszug: .*3\.900,00/ : /^Statement difference: .*3[.,]900/)
+    expect(toast.message).toContain(bankImportToast(t, base).message)
+  })
+
+  it('stays a normal success when balances add up or are absent, and on a re-upload', async () => {
+    const t = await tFor('de')
+    expect(bankImportToast(t, { ...base, balanceDifference: '0.00' }).kind).toBe('success')
+    expect(bankImportToast(t, { ...base, balanceDifference: null }).kind).toBe('success')
+    expect(bankImportToast(t, { ...base, deduplicated: true, balanceDifference: '5.00' }).kind).toBe('info')
+  })
+})

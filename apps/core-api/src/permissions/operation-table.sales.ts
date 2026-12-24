@@ -281,6 +281,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-2921: the controller's filter answers a refusal with FISCAL_PERIOD_UNLOCK_FORBIDDEN.
+  'FiscalPeriodUnlockController.preview': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FiscalPeriodUnlockController.unlock': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.getSettings': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -330,6 +342,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'finance.dunning.settings.update',
     ADMINS,
     'tenant',
+  ),
+  'DunningProposalController.dueSummary': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
   ),
   'DunningProposalController.proposal': op(
     'finance.dunning.run',
@@ -386,10 +404,41 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'PaymentJournalController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.summary': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'PaymentJournalController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'AccountingExportReadinessController.readiness': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,
     'tenant',
+  ),
+  'AccountingAllocationBackfillController.missing': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  // No fiscal_lock: an export needs a locked period, and the invoice is not changed.
+  'AccountingAllocationBackfillController.backfill': op(
+    'accounting_export.create',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
   ),
   'AccountingExportReadinessController.drafts': op(
     'accounting_export.read',
@@ -421,6 +470,16 @@ export const SALES_OPERATIONS: OperationTable = {
   'AccountingExportController.download': op(
     'accounting_export.download',
     ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.closurePreview': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemController.close': op(
+    'legacy_open_item.close',
+    ADMINS,
     'tenant',
   ),
   'LegacyOpenItemController.list': op(
@@ -517,6 +576,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  // AUT-2827: the due date of the next invoice follows these terms, so SALES only reads them.
+  'CustomerController.updatePaymentTerms': op(
+    'customer.payment_terms.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'CustomerController.liftLegacyRestriction': op(
     'customer.update',
     BACK_OFFICE,
@@ -596,6 +661,26 @@ export const SALES_OPERATIONS: OperationTable = {
   'CustomerConsentController.recordGrants': op(
     'customer.consent.record',
     BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.get': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.set': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.remove': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.liftPrivacyObjection': op(
+    'customer.privacy_objection.lift',
+    ADMINS,
     'tenant',
   ),
   'CustomerPrivacyDeclarationController.create': op(
@@ -697,6 +782,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileLegacy': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

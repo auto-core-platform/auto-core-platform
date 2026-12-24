@@ -81,6 +81,7 @@ describe('CustomerContactCard', () => {
     tyreSummary.hidden = false
     signedIn.role = 'ADMIN'
     mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
+    vi.mocked(customersApi.useUpdateCustomerPaymentTerms).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
   })
 
   afterEach(() => {
@@ -526,5 +527,41 @@ describe('CustomerContactCard', () => {
       expect(screen.getByTestId('customer-email-confirmation')).toHaveTextContent(text)
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('CustomerContactCard of a company without a contact person (AUT-2994)', () => {
+  const lonely = { ...CUSTOMER, first_name: '', last_name: '' }
+  const firstNameEdit = () => screen.queryByRole('button', { name: deCustomers.detail.empty.firstName })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    signedIn.role = 'ADMIN'
+    mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
+  })
+  afterEach(cleanup)
+
+  it('says so, and opens the name fields with the first one focused on request', async () => {
+    render(<CustomerContactCard customer={lonely as never} />)
+    expect(screen.getByText(deCustomers.detail.noContactPerson)).toBeInTheDocument()
+    expect(firstNameEdit()).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.detail.addContactPerson }))
+
+    expect(screen.queryByText(deCustomers.detail.noContactPerson)).not.toBeInTheDocument()
+    await waitFor(() => expect(firstNameEdit()).toHaveFocus())
+  })
+
+  it('offers nothing to add without customer.update', () => {
+    signedIn.role = 'ACCOUNTING'
+    render(<CustomerContactCard customer={lonely as never} />)
+    expect(screen.getByText(deCustomers.detail.noContactPerson)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deCustomers.detail.addContactPerson })).not.toBeInTheDocument()
+  })
+
+  it('keeps a real contact person', () => {
+    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    expect(screen.queryByText(deCustomers.detail.noContactPerson)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Max' })).toBeInTheDocument()
   })
 })

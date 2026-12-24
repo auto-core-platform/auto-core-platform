@@ -7,6 +7,7 @@ import {
   type BankTransactionSummary,
 } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -52,12 +53,15 @@ function tabCount(summary: BankTransactionSummary | undefined, status: BankTrans
 function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined }) {
   const { t } = useTranslation('finance')
   if (!summary) return null
+  // The count stands beside the Euro sum, so foreign bookings are named only in the addition (AUT-2920).
+  const foreignCount = summary.unmatchedForeignCount ?? 0
   return (
     <p className="text-sm font-medium lg:mb-2" data-testid="bank-open-summary">
       {t('bankReconciliation.openSummary', {
-        count: summary.unmatchedCount,
+        count: summary.unmatchedCount - foreignCount,
         amount: formatCurrency(Number(summary.unmatchedOpenAmount)),
       })}
+      {foreignCount > 0 ? ` ${t('bankReconciliation.openSummaryForeign', { count: foreignCount })}` : null}
     </p>
   )
 }
@@ -176,6 +180,7 @@ export default function BankReconciliationPage() {
       <PageHeader
         className={layout.header}
         title={t('bankReconciliation.title')}
+        description={<ListSiteScopeNote />}
         actions={
           <>
             <input
@@ -281,6 +286,9 @@ export default function BankReconciliationPage() {
                     recordedTransfers={review.recordedTransfers}
                     onLinkRecordedTransfer={(transfer) => void review.handleLink(transfer)}
                     isLinking={review.isLinking}
+                    legacyOpenItems={review.legacyOpenItems}
+                    onFileLegacy={(item) => void review.fileLegacy(item)}
+                    isFilingLegacy={review.isFilingLegacy}
                     isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}

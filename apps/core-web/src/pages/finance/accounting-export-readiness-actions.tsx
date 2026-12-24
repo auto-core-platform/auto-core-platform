@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
@@ -44,28 +45,31 @@ const settingsHref = (legalEntityId: string, code: AccountingExportBlockerCode) 
 export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> {
   const { t } = useTranslation('finance')
   const canOpenProfile = useCanOpenExportProfile()
-  const texts: Record<AccountingExportBlockerCode, string> = {
-    LEGACY_DOCUMENT_UNSUPPORTED: t('accountingExportReadiness.whatToDo.LEGACY_DOCUMENT_UNSUPPORTED'),
-    UNSUPPORTED_EXPORT_TAX_MODE: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_TAX_MODE'),
-    EXPORT_PROFILE_COUNTRY_MISMATCH: t('accountingExportReadiness.whatToDo.EXPORT_PROFILE_COUNTRY_MISMATCH'),
-    UNSUPPORTED_EXPORT_COUNTRY: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY'),
-    ACCOUNTING_MAPPING_INCOMPLETE: t('accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE'),
-    ROUNDING_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.ROUNDING_ACCOUNT_MISSING'),
-    MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),
-    CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
-    INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
-    MISSING_CREDITOR_ACCOUNT: t('accountingExportReadiness.whatToDo.MISSING_CREDITOR_ACCOUNT'),
-    MISSING_LEGAL_ENTITY: t('accountingExportReadiness.whatToDo.MISSING_LEGAL_ENTITY'),
-    PURCHASE_NUMBER_UNWRITABLE: t('accountingExportReadiness.whatToDo.PURCHASE_NUMBER_UNWRITABLE'),
-    EXPORT_AMOUNT_UNWRITABLE: t('accountingExportReadiness.whatToDo.EXPORT_AMOUNT_UNWRITABLE'),
-    PURCHASE_PROFILE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_PROFILE_UNSUPPORTED'),
-    PURCHASE_TAX_RATE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_TAX_RATE_UNSUPPORTED'),
-    PURCHASE_EXPORT_TAX_KEY_MISSING: t('accountingExportReadiness.whatToDo.PURCHASE_EXPORT_TAX_KEY_MISSING'),
-    PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'),
-    TRADE_IN_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.TRADE_IN_ACCOUNT_MISSING'),
-    PURCHASE_RATED_LINE_NOT_EXPORTABLE: t('accountingExportReadiness.whatToDo.PURCHASE_RATED_LINE_NOT_EXPORTABLE'),
-  }
-  return canOpenProfile ? texts : withProfileOwner(texts, t('accountingExportReadiness.profileOwnerHint'))
+  // Memoized: a new object per render rebuilds the table cells and closes an open "What to do?".
+  return useMemo(() => {
+    const texts: Record<AccountingExportBlockerCode, string> = {
+      LEGACY_DOCUMENT_UNSUPPORTED: t('accountingExportReadiness.whatToDo.LEGACY_DOCUMENT_UNSUPPORTED'),
+      UNSUPPORTED_EXPORT_TAX_MODE: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_TAX_MODE'),
+      EXPORT_PROFILE_COUNTRY_MISMATCH: t('accountingExportReadiness.whatToDo.EXPORT_PROFILE_COUNTRY_MISMATCH'),
+      UNSUPPORTED_EXPORT_COUNTRY: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY'),
+      ACCOUNTING_MAPPING_INCOMPLETE: t('accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE'),
+      ROUNDING_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.ROUNDING_ACCOUNT_MISSING'),
+      MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),
+      CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
+      INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
+      MISSING_CREDITOR_ACCOUNT: t('accountingExportReadiness.whatToDo.MISSING_CREDITOR_ACCOUNT'),
+      MISSING_LEGAL_ENTITY: t('accountingExportReadiness.whatToDo.MISSING_LEGAL_ENTITY'),
+      PURCHASE_NUMBER_UNWRITABLE: t('accountingExportReadiness.whatToDo.PURCHASE_NUMBER_UNWRITABLE'),
+      EXPORT_AMOUNT_UNWRITABLE: t('accountingExportReadiness.whatToDo.EXPORT_AMOUNT_UNWRITABLE'),
+      PURCHASE_PROFILE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_PROFILE_UNSUPPORTED'),
+      PURCHASE_TAX_RATE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_TAX_RATE_UNSUPPORTED'),
+      PURCHASE_EXPORT_TAX_KEY_MISSING: t('accountingExportReadiness.whatToDo.PURCHASE_EXPORT_TAX_KEY_MISSING'),
+      PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'),
+      TRADE_IN_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.TRADE_IN_ACCOUNT_MISSING'),
+      PURCHASE_RATED_LINE_NOT_EXPORTABLE: t('accountingExportReadiness.whatToDo.PURCHASE_RATED_LINE_NOT_EXPORTABLE'),
+    }
+    return canOpenProfile ? texts : withProfileOwner(texts, t('accountingExportReadiness.profileOwnerHint'))
+  }, [t, canOpenProfile])
 }
 
 /** Without the profile right, reasons fixed in the profile also name who can do it (AUT-2891). */

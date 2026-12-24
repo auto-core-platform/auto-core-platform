@@ -126,7 +126,7 @@ test.describe('Workshop loaner fleet: search and sort (AUT-3977)', () => {
     // "2021 Renault Captur" < "2021 Skoda Fabia" < "2021 VW Polo"
     await sortBy('Fahrzeug')
     await expectOrder(['Bravo', 'Charlie', 'Alpha'])
-    await sortBy('Tagessatz')
+    await sortBy('Tagessatz inkl. USt')
     await expectOrder(['Bravo', 'Alpha', 'Charlie'])
     // "Ausgeliehen" comes before "Verfügbar", so descending puts the free car on top
     await sortBy('Status')

@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatImportFieldLabel } from '@/lib/i18n/enum-labels'
+import { formatImportFieldLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 
@@ -43,6 +43,10 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
   const message = getErrorMessage({ data: issue })
   // The quantity text names its column itself, and opening stock has no wizard field labels.
   if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
+  // Legacy documents have no wizard entity type, so legacy amount columns have own labels.
+  if (issue.code === 'IMPORT_AMOUNT_OUT_OF_RANGE') {
+    return `${message} (${translateEnum('importAmountField', issue.field)})`
+  }
 
   const fieldLabel = issue.field.startsWith('custom_fields.')
     ? issue.field.slice('custom_fields.'.length)
@@ -81,6 +85,18 @@ function DryRunCreatedState(props: { row: ImportJobRow; show: boolean }) {
       {props.row.entity_id
         ? t('dataImport.dryRun.rowState.created')
         : t('dataImport.dryRun.rowState.notCreated')}
+    </div>
+  )
+}
+
+/** Labor rows show the time in hours, so that a wrong unit is noticed. */
+function DryRunLaborHours(props: { row: ImportJobRow }) {
+  const { t } = useTranslation('settings')
+  const hours = (props.row.normalized as { standard_hours?: unknown } | null)?.standard_hours
+  if (typeof hours !== 'number') return null
+  return (
+    <div data-testid={`dry-run-hours-${props.row.row_no}`} className="whitespace-nowrap font-sans">
+      {t('dataImport.dryRun.laborHours', { hours: formatNumber(hours) })}
     </div>
   )
 }
@@ -173,6 +189,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
             ? String(row.external_id)
             : '—'}
         <DryRunPlannedCode rowNo={row.row_no} code={computedCode} />
+        <DryRunLaborHours row={row} />
       </TableCell>
       <TableCell className="text-xs max-w-md whitespace-pre-wrap">
         {issueText(row, issues)}

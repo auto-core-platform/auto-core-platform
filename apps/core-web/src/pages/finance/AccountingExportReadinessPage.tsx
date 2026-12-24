@@ -11,8 +11,10 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { AccountingAllocationBackfillDialog } from './accounting-allocation-backfill-dialog'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
+import { useCanOpenExportProfile } from './accounting-export-readiness-actions'
 import { CreditorAccountDialog, useCreditorAccountDialog } from './accounting-export-creditor-account'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
@@ -24,6 +26,7 @@ import {
 import { LegalEntitiesLoadError, NoLegalEntities } from '@/components/finance/accounting-export-readiness-states'
 import { useReadinessEmptyState } from './accounting-export-readiness-empty'
 import { useAccountingExportReadinessState } from './useAccountingExportReadinessState'
+import { useAllocationBackfillTarget } from './use-allocation-backfill-target'
 
 export default function AccountingExportReadinessPage() {
   const { t } = useTranslation('finance')
@@ -34,6 +37,8 @@ export default function AccountingExportReadinessPage() {
   const state = useAccountingExportReadinessState()
   const { resetToFirstPage } = state
   const response = state.readiness.data
+
+  const entityName = state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name
 
   const exportScope = {
     legalEntityId: state.legalEntityId,
@@ -54,13 +59,9 @@ export default function AccountingExportReadinessPage() {
             </InfoHint>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 max-sm:w-full">
-          <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />
-          <Button variant="outline" asChild className="min-h-11">
-            <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>
-              {t('actions.openSettings')}
-            </Link>
-          </Button>
+        <div className="flex flex-wrap items-start gap-2 max-sm:w-full">
+          <AccountingExportCreateAction response={response} scope={exportScope} entityName={entityName} periodReversed={state.periodReversed} />
+          <ExportProfileLink />
         </div>
       </div>
 
@@ -78,6 +79,7 @@ export default function AccountingExportReadinessPage() {
             fiscalYearStartMonth={state.fiscalYearStartMonth}
             reason={state.reason}
             documentKind={state.documentKind}
+            exportStatus={state.exportStatus}
             periodReversed={state.periodReversed}
             onEntityChange={(id) => {
               state.setSelectedEntityId(id)
@@ -95,6 +97,10 @@ export default function AccountingExportReadinessPage() {
               state.setDocumentKind(next)
               resetToFirstPage()
             }}
+            onExportStatusChange={(next) => {
+              state.setExportStatus(next)
+              resetToFirstPage()
+            }}
           />
 
           {!state.legalEntityId ? (
@@ -108,12 +114,23 @@ export default function AccountingExportReadinessPage() {
   )
 }
 
+function ExportProfileLink() {
+  const { t } = useTranslation('finance')
+  if (!useCanOpenExportProfile()) return null
+  return (
+    <Button variant="link" asChild className="min-h-11">
+      <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>{t('actions.exportProfile')}</Link>
+    </Button>
+  )
+}
+
 function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExportReadinessState> }) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const { readiness, resetToFirstPage, filters } = state
+  const backfill = useAllocationBackfillTarget(readiness.data)
   const creditorDialog = useCreditorAccountDialog(readiness.data?.data)
-  const columns = useReadinessColumns(state.legalEntityId, creditorDialog.open)
+  const columns = useReadinessColumns(state.legalEntityId, backfill.open, creditorDialog.open)
   const csvFileName = readinessCsvFileName(
     state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name,
     state.period,
@@ -162,6 +179,7 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         setGlobalFilter={state.changeSearch}
       />
       {resetAction}
+      <AccountingAllocationBackfillDialog target={backfill.target} onClose={backfill.close} />
       {creditorDialog.vendor ? (
         <CreditorAccountDialog
           key={creditorDialog.vendor.id}

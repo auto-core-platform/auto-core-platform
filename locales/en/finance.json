@@ -7,7 +7,7 @@
     "backToBills": "Back to bills",
     "backToPayables": "Back to payables",
     "backToVendors": "Back to vendors",
-    "openSettings": "Open settings",
+    "exportProfile": "Export profile",
     "createDraft": "Create draft",
     "postBill": "Post bill",
     "markAsPaid": "Record payment",
@@ -23,7 +23,7 @@
     "send": "Send by e-mail",
     "cancelOrder": "Cancel order",
     "cancelRest": "Cancel remainder",
-    "openExportSettings": "Go to export settings"
+    "createExport": "Create export"
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
@@ -187,6 +187,23 @@
       "STOCK_ADJUSTMENT": "Stock adjustment",
       "PURCHASE_INVOICE": "Incoming bill"
     },
+    "missingAccount": {
+      "action": "Add account",
+      "title": "Add account: {{number}}",
+      "hintLabel": "About adding an account",
+      "invoiceUnchanged": "The invoice stays unchanged. The entry is logged.",
+      "whatToDo": "No account: {{positions}}. Choose “Add account”, check the account and save.",
+      "position": "item {{number}} “{{description}}”",
+      "account": "Revenue account",
+      "suggestion": "Suggested by the export profile: {{account}}",
+      "noSuggestion": "No suggestion in the export profile. Enter the account.",
+      "accountRequired": "Enter a revenue account per item (1–9 digits)",
+      "debtorMissing": "Debtor account missing in the export profile",
+      "loading": "Loading items …",
+      "none": "Every item already has an account.",
+      "noneOnPage": "No invoice without an account on this page",
+      "saved": "Account added"
+    },
     "whatToDoLabel": "What to do?",
     "whatToDoHint": "What to do? Hint for reason {{reason}}",
     "actionSettings": "Open export profile",
@@ -196,7 +213,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "This profile cannot book it (e.g. margin scheme, 0 %). Missing from the file, please book manually.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Switch the export profile to the legal entity's country (DE: DATEV, AT: RZL or BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile country (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile. For margin-scheme invoices (DATEV), switch on the margin scheme in the export profile.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Add the revenue account for the category in the export profile. Issued invoice without account: “Add account” in the row. Margin scheme (DATEV): enable it in the export profile.",
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
@@ -239,16 +256,31 @@
     "lockNoDate": "No lock date set",
     "lockExportRule": "Export only for a locked period",
     "lockHintLabel": "Period lock info",
-    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. A lock date cannot be moved back.",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Only an owner or admin can move a lock date back.",
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
+    "createReason": {
+      "period": "Choose a closed period.",
+      "profile": "Complete the export profile.",
+      "noDocuments": "No exportable documents."
+    },
+    "runPeriod": "{{from}} to {{to}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Export status",
+      "all": "All",
+      "NOT_EXPORTED": "Not exported yet",
+      "EXPORTED": "Exported",
+      "exportedAt": "Exported on {{date}}",
+      "changed": "Changed since"
+    },
     "askOwnerOrAdmin": "Locking: ask the owner or an admin",
     "profileOwnerHint": "Export profile: ask the owner or an admin.",
     "closeMonth": {
       "label": "Close previous month",
       "action": "Close {{month}}",
-      "confirm": "Locks all bookings up to {{date}}. This cannot be undone.",
+      "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
       "confirmButton": "Close month",
       "done": "{{month}} is closed"
     }
@@ -303,7 +335,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not margin-scheme stock, or the cost basis is missing.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not dealer stock, or the cost basis is missing.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
         }
       },
@@ -1309,6 +1341,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "due {{date}}",
+      "overdueSince": "overdue since {{date}}",
+      "openInNewTab": "{{number}}, open in new tab"
+    },
     "title": "Bank reconciliation",
     "uploadStatement": "Upload statement",
     "uploadFormatHint": "Bank statement as XML file – in online banking under “Export statement”",
@@ -1328,6 +1365,7 @@
     "uploadPendingSkipped_one": "{{count}} pending entry not imported",
     "uploadPendingSkipped_other": "{{count}} pending entries not imported",
     "uploadAlreadyImported": "This statement was already uploaded. No new transactions.",
+    "uploadBalanceDifference": "Statement difference: {{amount}}.",
     "uploadNothingNew": "No new transactions (all already present).",
     "showFirstOpen": "Show first open transaction",
     "openLegalEntitySettings": "Open settings",
@@ -1396,6 +1434,18 @@
       "weak": "Weak"
     },
     "referenceConflictWarning": "Reference mentions {{number}}",
+    "legacy": {
+      "heading": "Previous system",
+      "infoLabel": "About the legacy item",
+      "item": "Legacy item {{number}}",
+      "remaining": "remaining {{amount}}",
+      "settlementHint": "Settled in accounting.",
+      "file": "File as legacy item",
+      "open": "View legacy item",
+      "reason": "Previous system item {{number}}",
+      "filed": "Filed as legacy item {{number}}.",
+      "fileFailed": "Filing failed."
+    },
     "referenced": {
       "heading": "Named invoice cannot be matched",
       "refundHint": "Possible overpayment – check refund.",
@@ -1486,6 +1536,11 @@
     },
     "openSummary_one": "Open: {{count}} transaction · {{amount}}",
     "openSummary_other": "Open: {{count}} transactions · {{amount}}",
+    "openSummaryForeign": "+ {{count}} in foreign currency",
+    "foreignCurrency": {
+      "title": "Foreign currency, cannot be matched",
+      "nextStep": "Record the payment in euros on the invoice, then ignore it here."
+    },
     "filter": {
       "searchLabel": "Search transactions",
       "searchPlaceholder": "Name, reference, bank ref or amount",
@@ -1539,9 +1594,16 @@
       "gapSingle": "Gap: {{date}}",
       "gapHint": "Booking days are missing between statements.",
       "loadMore": "Load more",
+      "openingBalance": "Opening balance {{amount}}",
+      "closingBalance": "Closing balance {{amount}}",
+      "difference": "Statement difference: {{amount}}",
+      "missing": "Statement missing (difference {{amount}})",
+      "issueDifference": "Statement from {{date}}: difference {{amount}}",
+      "issueMissing": "Statement missing before {{date}}: {{amount}}",
       "unknownUser": "Unknown",
       "account": "Account {{iban}}",
       "gapShort": "Gap",
+      "balanceShort": "Balance",
       "accountCount_one": "{{count}} account",
       "accountCount_other": "{{count}} accounts",
       "summaryUntil": "As of {{date}}"
@@ -1668,6 +1730,10 @@
     "overdueOnly": "Overdue only",
     "customerFilter": "Filter customer",
     "allCustomers": "All customers",
+    "legalEntityFilter": "Legal entity",
+    "allLegalEntities": "All legal entities",
+    "entityTotal": "{{name}}: {{amount}} open · overdue: {{overdue}}",
+    "asOfNoteEntities": "Payments after each balance date are not included.",
     "search": "Search",
     "searchPlaceholder": "Search document or customer",
     "customerSearchPlaceholder": "Search customer…",
@@ -1682,6 +1748,7 @@
     "forbidden": "No access to open items.",
     "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
+      "legalEntity": "Legal entity",
       "customer": "Customer",
       "docType": "Type",
       "docNo": "Document",
@@ -1710,6 +1777,21 @@
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
+    "close": {
+      "action": "Close old items",
+      "title": "Close old items?",
+      "hint": "List and customers then show no old items. They stay stored.",
+      "legalEntity": "Legal entity",
+      "count": "Open items",
+      "sum": "Total",
+      "asOf": "As of",
+      "confirm": "Close",
+      "done": "Old items closed.",
+      "nothing": "No old items to close.",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the old items.",
+      "failed": "Closing failed."
+    },
     "nextPage": "Next page",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
@@ -1774,6 +1856,58 @@
       "overdue": "Overdue",
       "due": "Due {{date}}",
       "skonto": "Discount until {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Payment journal",
+    "saveViewTitle": "Payment journal",
+    "export": "Export CSV",
+    "exportFailed": "CSV export failed",
+    "summaryFailed": "Could not load the totals",
+    "empty": "No payments today",
+    "emptyFiltered": "No payments for this filter",
+    "pageHintLabel": "How the journal counts",
+    "pageHint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
+    "recordedAt": "Recorded {{at}}",
+    "valueDate": "Value date {{date}}",
+    "filters": {
+      "region": "Filters",
+      "from": "From",
+      "to": "To",
+      "dateBasis": "Date type",
+      "recorded": "Recording date",
+      "value": "Value date",
+      "method": "Payment type",
+      "allMethods": "All payment types",
+      "site": "Site",
+      "allSites": "All sites",
+      "reset": "Reset"
+    },
+    "methods": {
+      "CASH": "Cash",
+      "CARD": "Card",
+      "BANK_TRANSFER": "Bank transfer",
+      "CREDIT_REFUND": "Credit payout",
+      "CREDIT_OFFSET": "Credit offset"
+    },
+    "totals": {
+      "region": "Totals",
+      "total": "Total",
+      "offset": "Offset: {{amount}} (not in the total)"
+    },
+    "columns": {
+      "date": "Date",
+      "invoice": "Invoice",
+      "customer": "Customer",
+      "method": "Type",
+      "amount": "Amount",
+      "reference": "Receipt / reference",
+      "user": "User"
+    },
+    "flags": {
+      "reversal": "Reversal",
+      "reversed": "Reversed",
+      "notMoney": "Not money received"
     }
   },
   "receivables": {

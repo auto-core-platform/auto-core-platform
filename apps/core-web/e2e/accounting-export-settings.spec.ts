@@ -399,7 +399,8 @@ test.describe('Accounting export settings', () => {
     const year = PICK_NOW.getFullYear();
     const month = PICK_NOW.getMonth();
 
-    await expect(page.locator('#export-date-from')).toHaveValue('');
+    // AUT-2892: without a period in the URL the previous month is prefilled.
+    await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, month - 1, 1));
     await page.getByRole('button', { name: 'Vormonat' }).click();
     await expect(page.locator('#export-date-from')).toHaveValue(dotted(year, month - 1, 1));
     await expect(page.locator('#export-date-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));

@@ -146,4 +146,12 @@ export class TyreSetSwapDto {
   @IsOptional()
   @IsBoolean()
   confirmOtherSet?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Hands out outgoingId although it belongs to another customer than the order.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherOwner?: boolean;
 }
