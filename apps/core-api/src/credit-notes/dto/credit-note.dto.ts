@@ -366,3 +366,28 @@ export class InvoiceCreditContextResponseDto {
   @ApiProperty({ type: () => [CreditNoteRequestResponseDto] })
   requests!: CreditNoteRequestResponseDto[];
 }
+
+export class CreditNoteStockReturnLineDto {
+  @ApiProperty({ format: 'uuid', description: 'Catalog (stock) item' })
+  itemId!: string;
+
+  @ApiProperty({ type: String })
+  creditedQuantity!: string;
+
+  @ApiProperty({ type: String })
+  bookedQuantity!: string;
+
+  @ApiProperty({ type: String })
+  remainingQuantity!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  lastBookedAt!: string | null;
+}
+
+export class CreditNoteStockReturnsResponseDto {
+  @ApiProperty({ type: String, nullable: true })
+  creditNumber!: string | null;
+
+  @ApiProperty({ type: [CreditNoteStockReturnLineDto] })
+  lines!: CreditNoteStockReturnLineDto[];
+}

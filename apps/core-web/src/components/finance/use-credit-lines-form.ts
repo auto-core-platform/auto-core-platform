@@ -164,7 +164,8 @@ export function useCreditLinesForm(
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
-  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, invoice.items)
+  const isMarginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
+  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, invoice.items, isMarginScheme)
   const isAmountMode = mode === 'AMOUNT'
   const guard = useSubmitGuard(
     open,

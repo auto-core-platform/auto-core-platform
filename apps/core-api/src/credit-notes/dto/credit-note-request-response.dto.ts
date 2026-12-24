@@ -37,6 +37,12 @@ export class CreditNoteRequestResponseDto {
   @ApiProperty()
   reason!: string;
 
+  @ApiProperty({
+    description:
+      'Margin-scheme invoice: each line `netAmount` is a gross price reduction.',
+  })
+  amountsAreGross!: boolean;
+
   @ApiProperty({ type: [CreditNoteRequestLineDto] })
   lines!: CreditNoteRequestLineDto[];
 

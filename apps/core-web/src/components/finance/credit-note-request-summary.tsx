@@ -16,7 +16,9 @@ export function CreditNoteRequestSummary({ request }: { request: CreditNoteReque
             {line.description}
             {' · '}
             {line.netAmount
-              ? t('creditNotes.requests.netAmount', { amount: formatCurrency(Number(line.netAmount)) })
+              ? t(request.amountsAreGross ? 'creditNotes.requests.grossAmount' : 'creditNotes.requests.netAmount', {
+                  amount: formatCurrency(Number(line.netAmount)),
+                })
               : t('creditNotes.requests.quantity', { quantity: formatQuantity(Number(line.quantity)) })}
           </li>
         ))}

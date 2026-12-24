@@ -803,6 +803,7 @@
         "vehicle": "Fahrzeug wählen",
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
+        "windowMissing": "Beginn und Ende wählen",
         "window": "Ende muss nach dem Beginn liegen",
         "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen",
         "checking": "Prüfung läuft noch"
@@ -1105,6 +1106,7 @@
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
+      "noAppointment": "Ohne Termin",
       "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
       "emptyOpenElsewhere_one": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
@@ -3673,7 +3675,7 @@
     "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
     "pickSourceEmpty": "Keine Quelle verfügbar.",
     "templates": {
-      "workshopToday": "Heute geplant",
+      "workshopToday": "Heute in der Werkstatt",
       "workshopReady": "Fertig zur Abholung",
       "workshopPickupToday": "Abholung heute zugesagt",
       "workshopEstimatePending": "KVA wartet auf Antwort",
@@ -3971,6 +3973,22 @@
       "EMAIL": "E-Mail"
     },
     "amount": "Betrag (brutto, €)",
+    "issued": {
+      "title": "Bereits entnommen",
+      "hintLabel": "Hinweis zu entnommenen Teilen",
+      "info": "Das Teil bleibt ausgebucht. Intern: Die Werkstatt trägt die Kosten, ohne Rechnung. Kulanz: Rechnung an den hinterlegten Empfänger. Sonst die Entnahme zurücknehmen und das Teil ins Lager zurücklegen.",
+      "undo": "Entnahme zurücknehmen",
+      "undoAria": "Entnahme zurücknehmen: {{part}}",
+      "bearer": "Kosten trägt",
+      "reason": "Grund",
+      "splitOff": "Kulanz/Intern: „Geteilte Rechnungen“ ist aus",
+      "noGoodwillPayer": "Kulanz: kein Empfänger hinterlegt",
+      "undoFirst": "Erst die Entnahme zurücknehmen",
+      "reasonMissing": "Grund eingeben",
+      "loading": "Entnommene Teile werden geprüft",
+      "loadFailed": "Entnommene Teile nicht geladen",
+      "retry": "Erneut laden"
+    },
     "fieldsMissing": "Name, Datum, Uhrzeit und Betrag ausfüllen",
     "cancel": "Abbrechen",
     "confirm": "Übernehmen",

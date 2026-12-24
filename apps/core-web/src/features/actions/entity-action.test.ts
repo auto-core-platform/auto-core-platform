@@ -164,6 +164,7 @@ import { listVehicleListingActions } from './vehicle-listing-actions'
 import { createWorkshopKpiExportActions } from './workshop-kpi-actions'
 import { createEstimateSignatureActions } from './estimate-signature-actions'
 import { createCustomerPrivacyActions } from './customer-privacy-actions'
+import { createCustomerGdprActions } from './customer-gdpr-actions'
 import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions } from './autosign-privacy-actions'
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
@@ -385,6 +386,7 @@ describe('entity action registry helpers', () => {
       ...createAutosignFailedRequestActions(passthroughT as TFunction<'settings'>),
       ...createEstimateSignatureActions(passthroughT as TFunction<'workshop'>, (orderId) => `/workshop/${orderId}`),
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
+      ...createCustomerGdprActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createSetCreditorAccountAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),

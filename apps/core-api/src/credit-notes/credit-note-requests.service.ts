@@ -30,6 +30,7 @@ const REQUEST_INCLUDE = {
   invoice: {
     select: {
       invoice_number: true,
+      tax_mode: true,
       customer: {
         select: {
           type: true,
@@ -73,6 +74,7 @@ function toResponse(row: RequestRow): CreditNoteRequestResponseDto {
     status: row.status,
     mode: row.mode as CreditNoteRequestResponseDto['mode'],
     reason: row.reason,
+    amountsAreGross: row.invoice.tax_mode === 'MARGIN_SCHEME',
     lines: lines.map((line) => ({
       description: line.description,
       quantity: line.quantity ?? null,

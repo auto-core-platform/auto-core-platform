@@ -4,6 +4,7 @@ import {
 } from './workshop-intake-query.helpers.js';
 import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { workshopOrderListFilterContext } from './workshop-order-list-cursor.js';
+import { workshopDayWhere } from './workshop-order-day-filter.js';
 
 describe('buildWorkshopOrderListWhere status and schedule filters', () => {
   const base = { tenantId: 'tenant-1', siteId: 'site-1' };
@@ -339,5 +340,40 @@ describe('exact order number in any status (AUT-4021)', () => {
     expect(
       workshopOrderListFilterContext({ matchExactNumber: 'true' }),
     ).not.toEqual(workshopOrderListFilterContext({}));
+  });
+});
+
+describe('workshop day filter (AUT-2872)', () => {
+  const window = {
+    gte: new Date('2026-12-19T23:00:00.000Z'),
+    lt: new Date('2026-12-20T23:00:00.000Z'),
+  };
+
+  it('keeps tenant and site and adds appointments or walk-ins of the day beside the search', () => {
+    const where = buildWorkshopOrderListWhere(
+      'tenant-1',
+      'site-1',
+      { search: 'Muster', readyForPickup: 'true' },
+      window,
+    );
+    expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    expect(where.OR).toBeDefined();
+    expect(where.AND).toEqual([workshopDayWhere(window), boardPickupWhere()]);
+    expect(workshopDayWhere(window).OR).toEqual([
+      { scheduled_start_at: window },
+      {
+        scheduled_start_at: null,
+        status: { not: 'SCHEDULED' },
+        createdAt: window,
+      },
+    ]);
+  });
+
+  it('resets the cursor chain when the day changes', () => {
+    expect(
+      workshopOrderListFilterContext({ workshopDay: '2026-12-20' }),
+    ).not.toEqual(
+      workshopOrderListFilterContext({ workshopDay: '2026-12-21' }),
+    );
   });
 });

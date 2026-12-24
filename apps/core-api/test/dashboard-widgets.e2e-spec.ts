@@ -435,6 +435,21 @@ describe('Dashboard widgets (AUT-1256)', () => {
       );
     });
 
+    it('repairs the outdated "planned today" link when the widget is edited, and only that one (AUT-2872)', async () => {
+      const outdated =
+        '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today&filter_scheduled_before=tomorrow';
+      const repaired = '/workshop/orders?filter_status=today';
+      const save = await linkEditor('dw-today', outdated, {
+        displayType: 'metric',
+        metricCalculation: 'count',
+      });
+
+      expect(await save('workshopToday', 'Heute')).toBe(repaired);
+      expect(await save('Heute geplant', 'Heute')).toBe(repaired);
+      expect(await save('Planned today', 'Planned today')).toBe(repaired);
+      expect(await save('Meine Termine', 'Heute geplant')).toBe(outdated);
+    });
+
     it('swaps two widgets that look identical without losing either', async () => {
       const tenant = await createTestTenant(prisma, 'dw-swap');
       tenantIds.push(tenant.tenantId);

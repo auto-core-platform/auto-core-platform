@@ -43,6 +43,7 @@ import {
   CreditNoteCursorPageResponseDto,
   CreditNoteListQueryDto,
   CreditNoteResponseDto,
+  CreditNoteStockReturnsResponseDto,
   DistributeCreditDiscountDto,
   FinalizeCreditNoteDto,
   InvoiceCreditContextResponseDto,
@@ -171,6 +172,12 @@ export class CreditNotesController {
   async getPdf(@Param('id', ResourceIdPipe) id: string) {
     const pdf = await this.creditNotePdfService.getPdf(id);
     return toPdfStreamableFile(pdf);
+  }
+
+  @Get(':id/stock-returns')
+  @ApiOkResponse({ type: CreditNoteStockReturnsResponseDto })
+  getStockReturns(@Param('id', ResourceIdPipe) id: string) {
+    return this.creditNotesService.getStockReturns(id);
   }
 
   @Get(':id')

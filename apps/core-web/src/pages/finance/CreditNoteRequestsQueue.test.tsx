@@ -81,6 +81,13 @@ describe('CreditNoteRequestsQueue (AUT-2952)', () => {
     expect(screen.getByRole('dialog', { name: texts.rejectDialog.title })).toBeInTheDocument()
   })
 
+  it('labels the amounts of a margin-scheme request as gross', () => {
+    openRequests({ data: { data: [{ ...request, amountsAreGross: true, lines: [{ description: 'Car', quantity: null, netAmount: '60.00' }] }], total: 1 } })
+    renderQueue()
+
+    expect(screen.getByText(/Car · .*60,00.*brutto/)).toBeInTheDocument()
+  })
+
   it('offers SALES no decision', () => {
     asMock(useAccess).mockReturnValue(accessForRole('SALES'))
     renderQueue()

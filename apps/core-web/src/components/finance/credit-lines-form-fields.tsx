@@ -71,27 +71,28 @@ function QuantityError({
 function CorrectionTypeField({
   mode,
   onChange,
-  locked,
+  marginScheme,
 }: {
   mode: DialogMode
   onChange: (mode: DialogMode) => void
-  locked: boolean
+  /** Differenzbesteuerung: full credit or gross price reduction; quantities cannot be split (AUT-2947). */
+  marginScheme: boolean
 }) {
   const { t } = useTranslation('finance')
   return (
     <div className="space-y-2">
       <Label>{t('creditNotes.createDialog.correctionType')}</Label>
-      <Select value={mode} onValueChange={(value: DialogMode) => onChange(value)} disabled={locked}>
+      <Select value={mode} onValueChange={(value: DialogMode) => onChange(value)}>
         <SelectTrigger>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="FULL">{t('creditNotes.createDialog.modeFull')}</SelectItem>
-          <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>
+          {marginScheme ? null : <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>}
           <SelectItem value="AMOUNT">{t('creditNotes.createDialog.modeAmount')}</SelectItem>
         </SelectContent>
       </Select>
-      {locked && <p className="text-xs text-muted-foreground">{t('creditNotes.createDialog.marginSchemeHint')}</p>}
+      {marginScheme && <p className="text-xs text-muted-foreground">{t('creditNotes.createDialog.marginSchemeHint')}</p>}
     </div>
   )
 }
@@ -145,13 +146,14 @@ export function CreditLinesFields({
   withTotalDiscount = false,
 }: CreditLinesFieldsProps) {
   const { mode, amount, guard } = form
+  const marginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
   return (
     <>
       <div className="space-y-2">
         <ReasonField inputRef={guard.reasonRef} value={form.reason} invalid={guard.reasonInvalid} dateFilled={autoFocusReason} onChange={form.setReason} />
       </div>
 
-      <CorrectionTypeField mode={mode} onChange={form.setMode} locked={invoice.tax_mode === 'MARGIN_SCHEME'} />
+      <CorrectionTypeField mode={mode} onChange={form.setMode} marginScheme={marginScheme} />
 
       {mode === 'PARTIAL' ? (
         <CreateCreditNotePartialLinesTable
@@ -163,10 +165,12 @@ export function CreditLinesFields({
       ) : null}
       {mode === 'AMOUNT' ? (
         <>
-          {withTotalDiscount ? <CreateCreditNoteDiscountField total={amount.total} /> : null}
+          {/* The server spreads no total discount on a margin-scheme invoice. */}
+          {withTotalDiscount && !marginScheme ? <CreateCreditNoteDiscountField total={amount.total} /> : null}
           <CreateCreditNoteAmountLinesTable
             isCreditContextLoading={isCreditContextLoading}
             lines={amount.lines}
+            gross={marginScheme}
             errors={amount.errors}
             onLineChange={amount.editLine}
           />
