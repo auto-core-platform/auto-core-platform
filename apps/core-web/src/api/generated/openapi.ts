@@ -4216,6 +4216,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/vat-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** VAT rates an invoice draft of this order gets, per line type */
+        get: operations["WorkshopController_vatRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/notes/undo": {
         parameters: {
             query?: never;
@@ -19098,6 +19115,23 @@ export interface components {
         };
         WorkshopOrderIntakeChangesResponseDto: {
             data: components["schemas"]["WorkshopOrderIntakeChangeEntryDto"][];
+        };
+        WorkshopOrderVatRatesResponseDto: {
+            /**
+             * @description Decimal string, two places.
+             * @example 19.00
+             */
+            PART: string;
+            /**
+             * @description Decimal string, two places.
+             * @example 19.00
+             */
+            LABOR: string;
+            /**
+             * @description Decimal string, two places.
+             * @example 19.00
+             */
+            FEE: string;
         };
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
@@ -36745,6 +36779,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderIntakeChangesResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_vatRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderVatRatesResponseDto"];
                 };
             };
         };

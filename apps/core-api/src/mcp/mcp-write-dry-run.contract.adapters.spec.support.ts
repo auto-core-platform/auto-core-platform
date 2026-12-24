@@ -85,6 +85,8 @@ export function buildRealAdapterServices(): RealAdapterServices {
         legal_entity: { name: 'Seller GmbH', is_ready: true },
       }),
     },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     user: {
       findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
     },

@@ -11,7 +11,6 @@ import {
   Prisma,
   WorkshopPartLineExecutionStatus,
   WorkshopOrderStatus,
-  WorkshopLineItemType,
 } from '@prisma/client';
 import {
   isTaskBlockedByParts,
@@ -19,7 +18,12 @@ import {
 } from '../parts-requisition/parts-requisition.helpers.js';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
-import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
+import {
+  lineRevenueGroup,
+  requireLineTaxRate,
+  withLineTaxRates,
+  type LineTaxContext,
+} from './line-tax-rate.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import {
   revenueGroupColumns,
@@ -43,9 +47,6 @@ import {
   type BillingOrder,
 } from './invoice-billing-rounds.helpers.js';
 
-export const DEFAULT_VAT_RATE = new Prisma.Decimal(
-  resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE),
-);
 export const DEFAULT_DUE_DAYS = 14;
 
 export interface CustomerAddressLike {
@@ -162,16 +163,6 @@ export function buildInvoiceDueDate(
   return dueDate;
 }
 
-/** Labor and ancillary-service lines take the default group configured in the finance settings (AUT-2595). */
-function defaultGroupForLine(
-  item: { type?: string | null },
-  defaults: DefaultRevenueGroups | undefined,
-) {
-  if (item.type === WorkshopLineItemType.LABOR) return defaults?.labor;
-  if (item.type === WorkshopLineItemType.FEE) return defaults?.fee;
-  return undefined;
-}
-
 /** A line that only carries a group name (e.g. shop supplies) gets the id of the group with that name. */
 function namedGroupColumns(
   name: string | null,
@@ -212,9 +203,7 @@ export function buildDraftInvoiceLineItem(
 ): Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price ?? item.unitPrice ?? 0);
-  const taxRate = new Prisma.Decimal(
-    item.tax_rate ?? item.taxRate ?? DEFAULT_VAT_RATE,
-  );
+  const taxRate = requireLineTaxRate(item);
   const net = quantity.mul(unitPrice);
   const taxReason = zeroRateReason(item, taxRate, net);
 
@@ -231,9 +220,7 @@ export function buildDraftInvoiceLineItem(
     );
   }
 
-  // An explicit group name (e.g. shop supplies) wins; the source default only fills lines without a name.
-  const explicitName = item.revenue_group_name ?? item.revenueGroupName ?? null;
-  const group = explicitName ? undefined : defaultGroupForLine(item, defaults);
+  const { name: explicitName, group } = lineRevenueGroup(item, defaults);
 
   return {
     tenant_id: tenantId ?? item.tenant_id ?? '',
@@ -251,9 +238,9 @@ export function buildDraftInvoiceLineItem(
     line_discount_type: discountType,
     line_discount_value: discountValue,
     line_total: net,
-    ...(group
-      ? revenueGroupColumns(group)
-      : namedGroupColumns(explicitName, defaults)),
+    ...(explicitName
+      ? namedGroupColumns(explicitName, defaults)
+      : revenueGroupColumns(group)),
     is_shop_supplies: item.is_shop_supplies === true,
   };
 }
@@ -281,9 +268,7 @@ export function calculateInvoiceTotals(
       item.gross_unit_price == null
         ? null
         : new Prisma.Decimal(item.gross_unit_price),
-    taxRate: new Prisma.Decimal(
-      item.tax_rate ?? item.taxRate ?? DEFAULT_VAT_RATE,
-    ),
+    taxRate: requireLineTaxRate(item),
     lineDiscountType: item.line_discount_type ?? null,
     lineDiscountValue: isPresent(item.line_discount_value)
       ? new Prisma.Decimal(item.line_discount_value)
@@ -580,18 +565,17 @@ export function buildDraftInvoiceLinesFromOrder(
     }>;
   },
   tenantId: string,
-  shopSupplies: ShopSuppliesSettings | null = null,
-  defaults?: DefaultRevenueGroups,
+  shopSupplies: ShopSuppliesSettings | null,
+  tax: LineTaxContext,
   excludeInvoiceId?: string,
 ): DraftInvoiceLinesResult {
-  const lineItems = draftLineInputsFromOrder(
-    order,
-    shopSupplies,
-    excludeInvoiceId,
+  const lineItems: DraftInvoiceLineItemInput[] = withLineTaxRates(
+    draftLineInputsFromOrder(order, shopSupplies, excludeInvoiceId),
+    tax,
   );
 
   const itemsData = lineItems.map((line, index) =>
-    buildDraftInvoiceLineItem(line, index, tenantId, defaults),
+    buildDraftInvoiceLineItem(line, index, tenantId, tax.defaults),
   );
   const totals = calculateInvoiceTotals(lineItems);
   // Above the Decimal(10,2) total columns the insert would end in P2020 (AUT-2495): answer 422 with an own code instead.

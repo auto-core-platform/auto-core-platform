@@ -73,7 +73,8 @@ function withSupplies(input: BillingInput, supplies: CheckoutShopSupplies | null
     discountTotal: input.order.discountTotal,
     net,
     tax,
-    gross: roundMoney(net + tax + rounding),
+    // Without a VAT rate (AUT-4343) the gross is unknown too; rounding would show it as 0.
+    gross: Number.isFinite(tax) ? roundMoney(net + tax + rounding) : Number.NaN,
   }
 }
 

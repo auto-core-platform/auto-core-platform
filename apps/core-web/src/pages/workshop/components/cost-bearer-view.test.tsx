@@ -70,7 +70,7 @@ describe('cost bearer view (AUT-4047)', () => {
     // The draft already stores it, written with a dot: nothing is left to apply.
     ['PERCENTAGE', '7,5', { net: 0, tax: 0 }, '7.5'],
   ] as const)('applies an unsaved %s discount of %s to the customer part', (type, value, expected, stored?: string) => {
-    const lineItem = { id: 'l1', qty: 1, unitPrice: 300, type: 'LABOR', costBearer: 'GOODWILL', customerSharePct: 50 }
+    const lineItem = { id: 'l1', qty: 1, unitPrice: 300, type: 'LABOR', costBearer: 'GOODWILL', customerSharePct: 50, taxRate: 20 }
     const pending = pendingCustomerDiscount({
       rows: [{ rowKey: 't1:l1', taskId: 't1', lineItem: lineItem as never }],
       tasks: [{ id: 't1' }],

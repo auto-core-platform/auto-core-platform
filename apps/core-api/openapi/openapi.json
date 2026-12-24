@@ -14151,6 +14151,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/vat-rates": {
+      "get": {
+        "operationId": "WorkshopController_vatRates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderVatRatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "VAT rates an invoice draft of this order gets, per line type",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/notes/undo": {
       "post": {
         "operationId": "WorkshopController_undoOrderNotes",
@@ -61167,6 +61198,31 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "WorkshopOrderVatRatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "PART": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          },
+          "LABOR": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          },
+          "FEE": {
+            "type": "string",
+            "example": "19.00",
+            "description": "Decimal string, two places."
+          }
+        },
+        "required": [
+          "PART",
+          "LABOR",
+          "FEE"
         ]
       },
       "UpdateWorkshopOrderDto": {
