@@ -21,8 +21,7 @@ const CUSTOMER: TyreSwapReminderCustomer = {
 
 const BASE = {
   customer: CUSTOMER,
-  tyreSetLabel: 'Winter 205/55 R16',
-  vehiclePlate: 'W-12345A',
+  tyreSets: [{ label: 'Winter 205/55 R16', vehiclePlate: 'W-12345A' }],
   sellerName: 'Autohaus Test',
   bookingUrl: 'https://app.example.test/book/shop-ab12?type=type-1',
   tenantDefaultLocale: 'de' as const,
@@ -32,7 +31,9 @@ describe('buildTyreSwapReminderDraft (AUT-2100)', () => {
   it('writes the set, the plate and the booking link into the German message', () => {
     const draft = buildTyreSwapReminderDraft(BASE);
 
-    expect(draft?.subject).toBe('Erinnerung: Reifenwechsel für Winter 205/55 R16');
+    expect(draft?.subject).toBe(
+      'Erinnerung: Reifenwechsel für Winter 205/55 R16',
+    );
     expect(draft?.text).toContain('Sehr geehrte Frau Muster,');
     expect(draft?.text).toContain('Kennzeichen W-12345A');
     expect(draft?.text).toContain(BASE.bookingUrl);
@@ -57,9 +58,26 @@ describe('buildTyreSwapReminderDraft (AUT-2100)', () => {
   });
 
   it('leaves the plate out when the set has no vehicle', () => {
-    const draft = buildTyreSwapReminderDraft({ ...BASE, vehiclePlate: null });
+    const draft = buildTyreSwapReminderDraft({
+      ...BASE,
+      tyreSets: [{ label: 'Winter 205/55 R16', vehiclePlate: null }],
+    });
 
     expect(draft?.text).not.toContain('Kennzeichen');
+  });
+
+  it('lists several sets in one English message', () => {
+    const draft = buildTyreSwapReminderDraft({
+      ...BASE,
+      customer: { ...CUSTOMER, preferred_language: 'en' },
+      tyreSets: [
+        { label: 'Winter', vehiclePlate: 'W-1A' },
+        { label: 'Spare', vehiclePlate: null },
+      ],
+    });
+
+    expect(draft?.subject).toBe('Reminder: tyre change for 2 tyre sets');
+    expect(draft?.text).toContain('- Winter (plate W-1A)\n- Spare');
   });
 
   it.each([null, '', '   ', 'not-an-address', 'a@b.test, c@d.test'])(

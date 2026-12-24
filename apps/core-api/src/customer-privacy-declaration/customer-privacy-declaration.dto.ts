@@ -1,16 +1,22 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   CustomerConsentChannel,
   CustomerConsentPurpose,
+  CustomerPrivacyNoticeSource,
   CustomerType,
   SignatureRequestChannel,
   SignatureRequestStatus,
 } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEmail,
   IsEnum,
   IsOptional,
+  IsString,
   IsUUID,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
@@ -49,6 +55,37 @@ export class CreatePrivacyDeclarationSignatureRequestDto {
   workshopOrderId?: string;
 }
 
+/** Multipart body of `POST /customers/:id/privacy-declarations/paper` (AUT-2833), with the scan in `file`. */
+export class RecordPaperDeclarationDto {
+  @ApiProperty({ format: 'uuid', description: 'The controller legal entity.' })
+  @IsUUID()
+  controllerLegalEntityId!: string;
+
+  @ApiProperty({ format: 'uuid', description: 'The version that was signed.' })
+  @IsUUID()
+  templateVersionId!: string;
+
+  @ApiProperty({ format: 'date', description: 'The day of the signature.' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @MaxLength(10)
+  signedOn!: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'The ticked consent boxes, each `PURPOSE:CHANNEL`.',
+  })
+  // A multipart field sent once arrives as a string, sent several times as a list.
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? [value] : value,
+  )
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  granted?: string[];
+}
+
 /** A signature request as the customer page needs it: ids, status and times. No URL, no signee, no values. */
 export class PrivacyDeclarationRequestDto {
   @ApiProperty({ format: 'uuid' })
@@ -74,6 +111,14 @@ export class PrivacyDeclarationRequestDto {
 
   @ApiProperty({ nullable: true, type: String })
   cancelReason!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Why a request failed (error type such as CLIENT_UNKNOWN), never a provider code or message.',
+  })
+  errorType!: string | null;
 
   @ApiProperty({ description: 'An integrity alert is open on this request.' })
   integrityAlert!: boolean;
@@ -112,11 +157,25 @@ export class PrivacyNoticeReceiptDto {
   @ApiProperty({ type: String, format: 'date-time' })
   suppliedAt!: string;
 
-  @ApiProperty({ enum: SignatureRequestChannel })
-  deliveryChannel!: SignatureRequestChannel;
+  @ApiProperty({ enum: CustomerPrivacyNoticeSource })
+  source!: CustomerPrivacyNoticeSource;
+
+  @ApiProperty({
+    enum: SignatureRequestChannel,
+    nullable: true,
+    description: 'Null for a signature on paper.',
+  })
+  deliveryChannel!: SignatureRequestChannel | null;
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   signatureRequestId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Who recorded a signature on paper.',
+  })
+  recordedByName!: string | null;
 
   @ApiProperty({ type: [PrivacyDeclarationFieldOutcomeDto] })
   fields!: PrivacyDeclarationFieldOutcomeDto[];
@@ -131,6 +190,29 @@ export class PrivacyDeclarationCurrentVersionDto {
 
   @ApiProperty()
   noticeTextVersion!: string;
+}
+
+export class PrivacyPaperConsentDto {
+  @ApiProperty({ enum: CustomerConsentPurpose })
+  purpose!: CustomerConsentPurpose;
+
+  @ApiProperty({ enum: CustomerConsentChannel })
+  channel!: CustomerConsentChannel;
+
+  @ApiProperty({ description: 'The wording of the box in this version.' })
+  text!: string;
+}
+
+/** A version a signed paper can belong to, with its consent boxes. */
+export class PrivacyPaperVersionDto {
+  @ApiProperty({ format: 'uuid' })
+  templateVersionId!: string;
+
+  @ApiProperty()
+  noticeTextVersion!: string;
+
+  @ApiProperty({ type: [PrivacyPaperConsentDto] })
+  consents!: PrivacyPaperConsentDto[];
 }
 
 export class PrivacyDeclarationControllerStateDto {
@@ -149,6 +231,12 @@ export class PrivacyDeclarationControllerStateDto {
     description: 'The published version for the customer type, if any.',
   })
   currentVersion!: PrivacyDeclarationCurrentVersionDto | null;
+
+  @ApiProperty({
+    type: [PrivacyPaperVersionDto],
+    description: 'Published and retired versions, newest first.',
+  })
+  paperVersions!: PrivacyPaperVersionDto[];
 
   @ApiProperty({
     description:

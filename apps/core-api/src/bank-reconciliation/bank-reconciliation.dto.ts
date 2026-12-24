@@ -18,6 +18,10 @@ import {
   IsCalendarDate,
   IsNotBeforeDate,
 } from '../common/validation/calendar-date.js';
+import {
+  BANK_MATCH_QUALITIES,
+  type BankMatchQuality,
+} from './bank-match-overview.js';
 
 export class BankImportWarningDto {
   @ApiProperty({ enum: ['future_date'] })
@@ -83,6 +87,9 @@ export class BankStatementImportResponseDto {
 
   @ApiProperty({ type: () => [BankImportWarningDto] })
   warnings!: BankImportWarningDto[];
+
+  @ApiProperty({ description: 'Pending entries (PDNG), not imported.' })
+  skippedPendingCount!: number;
 
   @ApiProperty()
   deduplicated!: boolean;
@@ -236,6 +243,14 @@ export class BankTransactionItemDto {
 
   @ApiProperty({
     type: String,
+    nullable: true,
+    description:
+      'AUT-2978: document number when filed under an open item of the previous system.',
+  })
+  ignored_legacy_doc_no!: string | null;
+
+  @ApiProperty({
+    type: String,
     format: 'uuid',
     nullable: true,
     description:
@@ -249,7 +264,7 @@ export class BankTransactionFilterQueryDto {
   @ApiPropertyOptional({
     maxLength: 200,
     description:
-      'Name, reference, bank reference or exact amount; terms are ANDed.',
+      'Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.',
   })
   @IsOptional()
   @IsString()
@@ -283,6 +298,14 @@ export class BankTransactionFilterQueryDto {
     typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : value,
   )
   receiving_iban?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'AUT-2931: only this transaction (deep link from an invoice).',
+  })
+  @IsOptional()
+  @IsUUID()
+  transaction_id?: string;
 }
 
 export class BankTransactionSummaryDto {
@@ -359,6 +382,15 @@ export class ListBankTransactionsQueryDto extends BankTransactionFilterQueryDto 
   @IsIn(['CREDIT', 'DEBIT'])
   direction?: 'CREDIT' | 'DEBIT';
 
+  @ApiPropertyOptional({
+    enum: BANK_MATCH_QUALITIES,
+    description:
+      'AUT-2924: with status UNMATCHED, only open payments of this match quality.',
+  })
+  @IsOptional()
+  @IsIn(BANK_MATCH_QUALITIES)
+  match?: BankMatchQuality;
+
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()
   @IsIn(['asc', 'desc'])
@@ -411,6 +443,9 @@ export class BankStatementImportItemDto {
 
   @ApiProperty()
   rejected_future_count!: number;
+
+  @ApiProperty({ description: 'Pending entries (PDNG), not imported.' })
+  skipped_pending_count!: number;
 
   @ApiProperty({ type: () => [BankImportWarningDto] })
   warnings!: BankImportWarningDto[];

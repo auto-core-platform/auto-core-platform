@@ -10,6 +10,10 @@ import {
   WORKSHOP_ORDER_ESTIMATE_STATES,
   type WorkshopOrderEstimateState,
 } from '../workshop-order-estimate-state.js';
+import {
+  WORKSHOP_ORDER_BLOCKER_KINDS,
+  type WorkshopOrderBlockerKind,
+} from '../workshop-order-blocker.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { WorkshopReadyEmailNoticeDto } from './workshop-ready-email-notice.dto.js';
 import {
@@ -52,6 +56,24 @@ export class WorkshopOrderOnlineBookingRequestDto {
   requester!: WorkshopOrderBookingRequesterDto | null;
 }
 
+export class WorkshopOrderBlockerDto {
+  @ApiProperty({ enum: WORKSHOP_ORDER_BLOCKER_KINDS })
+  kind!: WorkshopOrderBlockerKind;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null while the appointment is still ahead.',
+  })
+  since!: string | Date | null;
+
+  @ApiProperty({ type: Number, required: false })
+  count?: number;
+
+  @ApiProperty({ type: Number, required: false })
+  total?: number;
+}
+
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   id!: string;
@@ -73,6 +95,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).',
   })
   estimateState?: WorkshopOrderEstimateState | null;
+
+  @ApiProperty({
+    type: () => WorkshopOrderBlockerDto,
+    required: false,
+    nullable: true,
+    description:
+      'AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders.',
+  })
+  blocker?: WorkshopOrderBlockerDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   customer_id?: string | null;
@@ -133,6 +164,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   mechanic_name?: string | null;
 
+  @ApiProperty({
+    enum: ['PLANNED', 'RETURN'],
+    required: false,
+    nullable: true,
+    description:
+      'Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock.',
+  })
+  pick_stage?: 'PLANNED' | 'RETURN' | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   scheduled_start_at?: string | Date | null;
 
@@ -187,6 +227,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   onlineBookingRequest?: WorkshopOrderOnlineBookingRequestDto | null;
 
+  @ApiProperty({
+    type: [Number],
+    required: false,
+    description:
+      'VAT rates a line of this order may carry, by the country of its site (order detail).',
+  })
+  allowedTaxRates?: number[];
+
   @ApiProperty({ required: false, type: () => WorkshopInvoiceSummaryDto })
   invoice?: WorkshopInvoiceSummaryDto | null;
 
@@ -197,6 +245,21 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice.',
   })
   invoices?: WorkshopInvoiceSummaryDto[];
+
+  @ApiProperty({
+    required: false,
+    type: () => [String],
+    description:
+      'AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out.',
+  })
+  billedLineItemIds?: string[];
+
+  @ApiProperty({
+    required: false,
+    description:
+      'AUT-4049: raised when a full credit note or a supplementary billing reopened the order.',
+  })
+  billing_round?: number;
 
   @ApiProperty({
     required: false,

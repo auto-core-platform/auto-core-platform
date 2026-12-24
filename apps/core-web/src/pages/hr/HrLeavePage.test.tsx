@@ -318,6 +318,24 @@ describe('HrLeavePage', () => {
     expect(areHrLeavePageActionsHidden()).toBe(true)
   })
 
+  it('offers ACCOUNTING without an employee record no link to the employees (AUT-3019)', () => {
+    setupPage('ACCOUNTING')
+    apiMocks.useHrMe.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: Object.assign(new Error('No employee record linked'), { status: 403 }),
+    })
+
+    render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(deHr.leave.missingEmployee.title)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deHr.leave.missingEmployee.link })).not.toBeInTheDocument()
+  })
+
   it('shows a toast when leave cancellation fails', () => {
     const cancelLeave = vi.fn(
       (_id: string, options?: { onError?: (error: Error) => void }) => {

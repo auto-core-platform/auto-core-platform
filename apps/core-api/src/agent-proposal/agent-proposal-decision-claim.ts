@@ -130,6 +130,7 @@ export async function claimAndExecuteProposal(
       proposal,
       tenantId,
       now,
+      approverId,
     );
   } catch (rawError) {
     const error = sanitizeValidatorError(rawError);
@@ -179,7 +180,13 @@ export async function markExecutionFailed(params: {
               decided_by: null,
               decided_at: null,
             }
-          : { status: AgentProposalStatus.FAILED, reason },
+          : {
+              status: AgentProposalStatus.FAILED,
+              reason,
+              // The rolled-back claim took the decider with it (AUT-2793).
+              decided_by: approverId,
+              decided_at: new Date(),
+            },
       });
       if (failed.count === 0 || stale) return;
       await deleteCommandReplays(tx, tenantId, [proposal.command_id]);

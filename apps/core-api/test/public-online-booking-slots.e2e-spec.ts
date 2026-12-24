@@ -275,6 +275,53 @@ describe('Public online booking slots (AUT-1150 e2e)', () => {
     }
   });
 
+  it('AUT-3432: WHEN tenant A has a day at the daily cap THEN its list drops the day and tenant B keeps it', async () => {
+    const dbA = createTenantAwarePrisma(basePrisma, a.tenantId);
+    const startsOf = async (fixture: Fixture) =>
+      (
+        (await getSlots(fixture.slug, fixture.typeId).expect(200)).body
+          .slots as { startAt: string }[]
+      ).map((slot) => slot.startAt);
+    const taken = (await startsOf(a))[0];
+    const dayOf = (iso: string) =>
+      new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Vienna' });
+    await dbA.workshopOnlineBookingSettings.updateMany({
+      where: { tenant_id: a.tenantId, site_id: a.siteId },
+      data: { daily_online_cap: 1 },
+    });
+    const booking = await dbA.workshopBookingRequest.create({
+      data: {
+        tenant_id: a.tenantId,
+        site_id: a.siteId,
+        appointment_type_id: a.typeId,
+        status: 'HELD',
+        hold_expires_at: new Date(Date.now() + DAY_MS),
+        customer_name: 'Cap Customer',
+        email: 'cap@example.com',
+        email_normalized: 'cap@example.com',
+        plate: 'W-3432',
+        plate_normalized: 'W3432',
+        pending_expires_at: new Date(),
+        scheduled_start_at: new Date(taken),
+        scheduled_end_at: new Date(Date.parse(taken) + 60 * 60_000),
+      },
+    });
+    try {
+      const onDay = (starts: string[]) =>
+        starts.filter((start) => dayOf(start) === dayOf(taken));
+      expect(onDay(await startsOf(a))).toEqual([]);
+      expect(onDay(await startsOf(b))).not.toEqual([]);
+    } finally {
+      await dbA.workshopBookingRequest.deleteMany({
+        where: { id: booking.id, tenant_id: a.tenantId },
+      });
+      await dbA.workshopOnlineBookingSettings.updateMany({
+        where: { tenant_id: a.tenantId, site_id: a.siteId },
+        data: { daily_online_cap: 4 },
+      });
+    }
+  });
+
   it('AUT-2153: WHEN a type requires an alignment rig THEN a window with only the lift free is not offered, and is once the rig is free', async () => {
     const c = await seedTenant(
       'aut2153c',

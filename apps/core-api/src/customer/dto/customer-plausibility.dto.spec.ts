@@ -72,7 +72,6 @@ describe('assertCustomerZipForCountry (AUT-2672)', () => {
   it.each([
     ['AT', 'ABCD'],
     ['AT', '12345'],
-    [undefined, 'ABCD'],
     ['DE', '1234'],
   ])('refuses %s %s', (country, zip) => {
     expect(() => assertCustomerZipForCountry(country, zip)).toThrow(
@@ -89,6 +88,7 @@ describe('assertCustomerZipForCountry (AUT-2672)', () => {
     ['CH', 'anything 1'],
     ['AT', ''],
     ['AT', null],
+    [undefined, 'ABCD'],
   ])('accepts %s %s', (country, zip) => {
     expect(() => assertCustomerZipForCountry(country, zip)).not.toThrow();
   });

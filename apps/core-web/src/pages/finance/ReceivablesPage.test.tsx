@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -180,7 +180,7 @@ describe('ReceivablesPage', () => {
     expect(calls(fetchWithAuth).some((url) => url.startsWith('/api/finance/receivables/summary'))).toBe(true)
   })
 
-  it('offers no toolbar search (the API has no search parameter)', async () => {
+  it('offers no table toolbar search (the page has its own search box)', async () => {
     renderPage()
     await screen.findByText('RE-a')
     expect(screen.queryByPlaceholderText(deCommon.dataTable.filterPlaceholder)).not.toBeInTheDocument()
@@ -252,5 +252,41 @@ describe('ReceivablesPage', () => {
     await waitFor(() => expect(fetchCursorListPage).toHaveBeenCalledTimes(2))
     expect(vi.mocked(fetchCursorListPage).mock.calls[1][2]).toEqual({ expectedScopeDigest: 'tenant-b' })
     expect(client.getQueryCache().findAll({ queryKey: ['receivables', 'invoices'] }).map((q) => q.queryKey.at(-1))).toContain('tenant-b')
+  })
+
+  it('AUT-2932 writes the typed search into the URL, list, summary and CSV', async () => {
+    renderPage()
+    await screen.findByText('RE-a')
+    fireEvent.change(screen.getByRole('searchbox', { name: t.filters.search }), { target: { value: '1.889,28 ' } })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('search=1.889%2C28'))
+    expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('1.889,28 ')
+    await waitFor(() => expect(calls(fetchCursorListPage).at(-1)).toContain('search=1.889%2C28'))
+    await waitFor(() => expect(calls(fetchWithAuth).at(-1)).toContain('/summary?search=1.889%2C28'))
+    fireEvent.click(await screen.findByRole('button', { name: t.export }))
+    await waitFor(() => expect(calls(fetchWithAuth).at(-1)).toContain('/export.csv?search=1.889%2C28'))
+  })
+
+  it('AUT-2932 restores the search from the URL, keeps it across tabs and clears it with reset', async () => {
+    renderPage('/finance/receivables?search=Muster')
+    await screen.findByText('RE-a')
+    const box = screen.getByRole('searchbox', { name: t.filters.search })
+    expect(box).toHaveValue('Muster')
+    expect(calls(fetchCursorListPage)[0]).toContain('search=Muster')
+    fireEvent.mouseDown(screen.getByRole('tab', { name: t.tabs.customers }), { button: 0 })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('tab=customers'))
+    expect(screen.getByTestId('location')).toHaveTextContent('search=Muster')
+    fireEvent.click(within(screen.getByRole('group', { name: t.filters.region })).getByRole('button', { name: t.filters.reset }))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('search='))
+    expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('')
+  })
+
+  it('AUT-2932 reset drops text that has not reached the URL yet', async () => {
+    renderPage('/finance/receivables?overdueOnly=true')
+    await screen.findByText('RE-a')
+    fireEvent.change(screen.getByRole('searchbox', { name: t.filters.search }), { target: { value: 'Muster' } })
+    fireEvent.click(within(screen.getByRole('group', { name: t.filters.region })).getByRole('button', { name: t.filters.reset }))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.getByTestId('location')).not.toHaveTextContent('search=')
+    expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('')
   })
 })

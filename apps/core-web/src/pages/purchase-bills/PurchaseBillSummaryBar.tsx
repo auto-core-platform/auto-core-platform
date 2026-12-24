@@ -3,7 +3,7 @@ import { formatCurrency } from '@/lib/format'
 import type { PurchaseInvoiceSummary } from '@/api/purchase-invoice-summary'
 import type { PurchaseInvoiceDueFilter } from '@/api/purchase-invoice-filters'
 
-export type PurchaseBillSummaryKey = 'open' | 'overdue' | 'due_soon'
+export type PurchaseBillSummaryKey = 'open' | 'overdue' | 'due_soon' | 'skonto'
 
 const TILES: readonly PurchaseBillSummaryKey[] = ['open', 'overdue', 'due_soon']
 
@@ -12,7 +12,7 @@ export function activeSummaryTile(
     status: string | undefined,
     due: PurchaseInvoiceDueFilter | undefined,
 ): PurchaseBillSummaryKey | undefined {
-    if (due) return due === 'skonto' ? undefined : due
+    if (due) return due === 'overdue' || due === 'due_soon' ? due : undefined
     return status === 'POSTED' ? 'open' : undefined
 }
 
@@ -21,22 +21,23 @@ type Props = {
     isError: boolean
     active: PurchaseBillSummaryKey | undefined
     onSelect: (key: PurchaseBillSummaryKey) => void
+    tiles?: readonly PurchaseBillSummaryKey[]
 }
 
 /** Header sums of the bill list; each tile applies its filter, a second click clears it. */
-export function PurchaseBillSummaryBar({ summary, isError, active, onSelect }: Props) {
+export function PurchaseBillSummaryBar({ summary, isError, active, onSelect, tiles = TILES }: Props) {
     const { t } = useTranslation('finance')
     if (isError) {
         return <p className="mb-4 text-sm text-muted-foreground" role="status">{t('purchaseBills.list.summary.loadFailed')}</p>
     }
     return (
         <div
-            className="mb-4 grid grid-cols-3 gap-2"
+            className={`mb-4 grid gap-2 ${tiles.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}
             role="group"
             aria-label={t('purchaseBills.list.summary.title')}
             data-testid="purchase-bill-summary"
         >
-            {TILES.map((key) => {
+            {tiles.map((key) => {
                 const bucket = summary?.[key]
                 const pressed = active === key
                 return (

@@ -23,7 +23,8 @@ describe('plannerSubmitReason', () => {
     ['no bay', { bayId: '' }, 'bay'],
     ['end before start', { endAt: '2026-08-21T06:00:00.000Z' }, 'window'],
     ['end equals start', { endAt: '2026-08-21T07:00:00.000Z' }, 'window'],
-    ['an empty end', { endAt: '' }, 'window'],
+    ['an empty end', { endAt: '' }, 'windowMissing'],
+    ['an empty start', { startAt: '' }, 'windowMissing'],
     ['a bay collision', { bayCollision: 'WO-1' }, 'collision'],
     ['an existing order needs no vehicle', { orderId: 'o1', vehicleSelected: false, customerId: undefined }, null],
   ])('%s -> %s', (_name, patch, expected) => {

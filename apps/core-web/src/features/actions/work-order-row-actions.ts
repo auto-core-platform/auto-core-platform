@@ -10,6 +10,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
 import { toast } from 'sonner'
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
 import { askEndRunningLabor, runningLaborMechanic } from '@/features/workshop/labor-running'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -63,6 +64,9 @@ export type WorkshopOrderListRow = {
   total?: number | null
   status: WorkshopOrder['status']
   estimateState?: WorkshopOrder['estimateState']
+  pickupPromisedAt?: string | null
+  /** What the order hangs on and since when (AUT-4022). */
+  blocker?: WorkshopOrder['blocker']
   /** Task states that block the order: shown next to the order status (AUT-2034). */
   waitingStates?: WorkshopWaitingState[]
   mechanicId?: string | null
@@ -273,6 +277,16 @@ export async function runUpdateWorkshopOrderTaskStatus(
     }
     return true
   } catch (error: unknown) {
+    const extraWork = extraWorkConflictOf(error)
+    if (extraWork) {
+      void requestExtraWork({
+        orderId,
+        conflict: extraWork,
+        resume: () =>
+          void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor),
+      })
+      return false
+    }
     const estimateNumber = estimateNotApprovedNumber(error)
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)

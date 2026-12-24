@@ -5,8 +5,8 @@
 export const NEUTRAL = 'border-border bg-muted text-muted-foreground'
 const INFO = 'border-info/30 bg-info/10 text-info'
 const SUCCESS = 'border-success/30 bg-success/10 text-success'
-const WARNING = 'border-warning/40 bg-warning/10 text-warning'
-const DESTRUCTIVE = 'border-destructive/30 bg-destructive/10 text-destructive'
+export const WARNING = 'border-warning/40 bg-warning/10 text-warning'
+export const DESTRUCTIVE = 'border-destructive/30 bg-destructive/10 text-destructive'
 
 export const statusClassMap: Record<string, string> = {
   DRAFT: NEUTRAL,
@@ -141,6 +141,7 @@ export const statusClassMap: Record<string, string> = {
   REVOKED: DESTRUCTIVE,
   AUTO: SUCCESS,
   PROPOSE: WARNING,
+  PROPOSED: WARNING,
   HUMAN_ONLY: INFO,
   NOT_EVALUATED: NEUTRAL,
   GOOD: SUCCESS,

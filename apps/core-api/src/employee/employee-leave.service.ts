@@ -4,6 +4,7 @@ import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
 import {
   averageExpectedMinutesPerWorkday,
+  expectedMinutesForScheduleDay,
   FALLBACK_AVG_WORKDAY_MINUTES,
 } from '../hr/hr-work-schedule.time.js';
 import {
@@ -11,7 +12,13 @@ import {
   currentYearAllowanceChange,
   entitledAllowanceMinutes,
 } from '../hr/hr-leave.helpers.js';
+import {
+  leaveEntitlementMonths,
+  loadLeaveCountry,
+  suggestedLeaveRaiseMinutes,
+} from '../hr/hr-leave.entitlement.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findSettingsSite } from '../site/settings-site.js';
 import {
   accountDisplayName,
   EmployeeAccount,
@@ -39,10 +46,7 @@ export class EmployeeLeaveService {
   }
 
   async getCurrentLocalDateString(tenantId: string): Promise<string> {
-    const settings = await this.prisma.site.findFirst({
-      where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
+    const settings = await findSettingsSite(this.prisma, tenantId);
     return formatLocalDate(new Date(), settings?.timezone ?? DEFAULT_TIME_ZONE);
   }
 
@@ -86,7 +90,7 @@ export class EmployeeLeaveService {
     const year = Number(localDate.slice(0, 4));
     const employeeIds = employees.map((employee) => employee.id);
     const accountByUser = await this.loadAccounts(tenantId, employees);
-    const [balances, bookedMinutes, schedules] = await Promise.all([
+    const [balances, bookedMinutes, schedules, country] = await Promise.all([
       this.prisma.employeeLeaveBalance.findMany({
         where: {
           tenant_id: tenantId,
@@ -133,9 +137,10 @@ export class EmployeeLeaveService {
           },
         },
       }),
+      loadLeaveCountry(this.prisma, tenantId),
     ]);
 
-    const averageWorkdayByEmployee = currentAverageWorkdayByEmployee(
+    const currentSchedules = currentScheduleByEmployee(
       schedules,
       toDateOnly(localDate),
     );
@@ -156,9 +161,12 @@ export class EmployeeLeaveService {
         balance?.allowance_minutes ?? employee.annual_leave_minutes,
         employee.hired_on,
         year,
+        country,
       );
       const carryoverMinutes = balance?.carryover_minutes ?? 0;
       const booked = bookedMinutesByEmployee.get(employee.id) ?? 0;
+
+      const days = currentSchedules.get(employee.id)?.days;
 
       return mapEmployee(
         employee,
@@ -167,9 +175,25 @@ export class EmployeeLeaveService {
           entitledLeaveMinutes: allowanceMinutes,
           carryoverMinutes,
           leaveBalanceYear: balance?.year ?? year,
-          averageWorkdayMinutes:
-            averageWorkdayByEmployee.get(employee.id) ??
-            FALLBACK_AVG_WORKDAY_MINUTES,
+          averageWorkdayMinutes: days
+            ? averageExpectedMinutesPerWorkday(days)
+            : FALLBACK_AVG_WORKDAY_MINUTES,
+          leaveCountry: country,
+          leaveEntitlementMonths: leaveEntitlementMonths(
+            employee.hired_on,
+            year,
+            country,
+          ),
+          leaveRaiseMinutes: suggestedLeaveRaiseMinutes({
+            country,
+            serviceFrom: employee.leave_service_from ?? employee.hired_on,
+            year,
+            weeklyMinutes: (days ?? []).reduce(
+              (sum, day) => sum + expectedMinutesForScheduleDay(day),
+              0,
+            ),
+            annualMinutes: employee.annual_leave_minutes,
+          }),
         },
         employee.user_id ? accountByUser.get(employee.user_id) : undefined,
       );
@@ -238,23 +262,14 @@ export class EmployeeLeaveService {
  * Versions come ascending by effective_from: the last one already in effect is current; without one (hire date in
  * the future) the earliest future version applies.
  */
-export function currentAverageWorkdayByEmployee<
-  T extends {
-    employee_id: string;
-    effective_from: Date;
-    days: Parameters<typeof averageExpectedMinutesPerWorkday>[0];
-  },
->(schedules: T[], today: Date): Map<string, number> {
+export function currentScheduleByEmployee<
+  T extends { employee_id: string; effective_from: Date },
+>(schedules: T[], today: Date): Map<string, T> {
   const chosen = new Map<string, T>();
   for (const schedule of schedules) {
     const existing = chosen.get(schedule.employee_id);
     const inEffect = schedule.effective_from.getTime() <= today.getTime();
     if (!existing || inEffect) chosen.set(schedule.employee_id, schedule);
   }
-  return new Map(
-    [...chosen].map(([id, schedule]) => [
-      id,
-      averageExpectedMinutesPerWorkday(schedule.days),
-    ]),
-  );
+  return chosen;
 }

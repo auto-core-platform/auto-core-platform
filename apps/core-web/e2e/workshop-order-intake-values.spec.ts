@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { DE_COMMON } from './helpers/de-common'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import deWorkshopLocale from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
@@ -47,14 +46,14 @@ async function openOrder(page: Page, intake: { odometer: number | null; fuel_lev
 }
 
 test.describe('Workshop order km and fuel (AUT-1815)', () => {
-  test('an order without km and fuel shows "—" instead of 0', async ({ page }, testInfo) => {
+  test('an order without km and fuel shows "Nicht gesetzt" instead of 0', async ({ page }, testInfo) => {
     const browserErrors = collectBrowserErrors(page)
     await openOrder(page, { odometer: null, fuel_level: null })
 
     const mileage = page.getByText(DE_WORKSHOP.orderHeader.mileage, { exact: true }).locator('xpath=..')
     const fuel = page.getByText(DE_WORKSHOP.orderHeader.fuel, { exact: true }).locator('xpath=..')
-    await expect(mileage).toContainText(DE_COMMON.placeholders.missing)
-    await expect(fuel).toContainText(DE_COMMON.placeholders.missing)
+    await expect(mileage).toContainText(deWorkshopLocale.orderHeader.notSet)
+    await expect(fuel).toContainText(deWorkshopLocale.orderHeader.notSet)
     await expect(mileage).not.toContainText('0 km')
     await expect(fuel).not.toContainText('0%')
     await mileage.scrollIntoViewIfNeeded()
@@ -109,7 +108,7 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     )
     await page.getByRole('option', { name: deWorkshopLocale.taskList.priority.HIGH }).click()
 
-    await expect.poll(() => patches).toEqual([{ priority: 'HIGH' }])
+    await expect.poll(() => patches).toEqual([{ priority: 'HIGH', expectedPriority: null }])
     await refetch
     await expect(picker).toContainText(deWorkshopLocale.taskList.priority.HIGH)
     await picker.scrollIntoViewIfNeeded()

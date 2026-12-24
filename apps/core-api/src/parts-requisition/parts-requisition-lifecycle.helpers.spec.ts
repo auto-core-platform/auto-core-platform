@@ -274,6 +274,9 @@ describe('parts-requisition-lifecycle.helpers', () => {
         scheduledStartAt: new Date('2026-12-09T08:00:00.000Z'),
         catalogItemId: 'cat-1',
         suggestedUnitCost: '3.5',
+        vendorCosts: [],
+        vendorHistory: [],
+        brandHasVendor: true,
         freeQuantity: '0',
         reserveLocationId: null,
         openOrderQuantity: '0',
@@ -281,6 +284,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
         catalogItemUnit: null,
         otherSiteStock: [],
         openTransfers: [],
+        suggestedVendorIds: [],
         catalogItemBrandId: 7,
         catalogItemBrandName: 'Bosch',
       });
@@ -430,7 +434,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
         tx,
         tenantId,
         siteId,
-        'req-1',
+        ['req-1'],
         [{ reservationId: 'res-1', unitCost: '50.00' }],
         vendor,
         reservations as any,
@@ -480,7 +484,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
           tx,
           tenantId,
           siteId,
-          'req-1',
+          ['req-1'],
           [{ reservationId: 'res-1', unitCost: '50.00' }],
           vendor,
           reservations as any,
@@ -975,6 +979,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
       };
 
       const tx = {
+        invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
         partsReservation: {
           findFirst: jest
             .fn()

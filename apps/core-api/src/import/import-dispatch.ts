@@ -1,4 +1,4 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import { InternalServerErrorException, Logger } from '@nestjs/common';
 import type { ImportCloudTasksService } from './import-cloud-tasks.service.js';
 import type { ImportWorkerPhase } from './import-job.worker-state.js';
 import type { ImportWorkerTaskIdentity } from './import-worker-task-identity.js';
@@ -23,11 +23,42 @@ export function resolveImportDispatch(params: {
 }
 
 const scheduledInlineWorkers = new Set<ReturnType<typeof setTimeout>>();
+const runningInlineWorkers = new Set<Promise<void>>();
+const logger = new Logger('ImportDispatch');
+
+/** Nobody awaits a retry that runs from a timer, so its error ends here instead of as an unhandled rejection. */
+async function runScheduledInlineWorker(
+  runInline: () => Promise<void>,
+): Promise<void> {
+  try {
+    await runInline();
+  } catch (error) {
+    logger.error(
+      `import.inline_retry.failed cause=${error instanceof Error ? error.name : 'unknown'}`,
+    );
+  }
+}
 
 /** Drops inline retries still waiting on a timer. Tests call this before closing the database. */
 export function clearScheduledInlineImportWorkers(): void {
   for (const timer of scheduledInlineWorkers) clearTimeout(timer);
   scheduledInlineWorkers.clear();
+}
+
+/** Drops scheduled inline retries and waits for running ones, so that none outlives the test file that caused it. */
+export async function stopInlineImportWorkers(): Promise<void> {
+  clearScheduledInlineImportWorkers();
+  while (runningInlineWorkers.size > 0) {
+    await Promise.all(runningInlineWorkers);
+    clearScheduledInlineImportWorkers();
+  }
+}
+
+/** Waits until inline retries (a serialization conflict schedules one) have run. For tests that read the result. */
+export async function settleInlineImportWorkers(): Promise<void> {
+  while (scheduledInlineWorkers.size > 0 || runningInlineWorkers.size > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 export async function enqueueOrRunImportWorker(params: {
@@ -54,7 +85,10 @@ export async function enqueueOrRunImportWorker(params: {
     if (delaySeconds > 0) {
       const timer = setTimeout(() => {
         scheduledInlineWorkers.delete(timer);
-        void params.runInline();
+        const run = runScheduledInlineWorker(params.runInline).finally(() =>
+          runningInlineWorkers.delete(run),
+        );
+        runningInlineWorkers.add(run);
       }, delaySeconds * 1000);
       timer.unref?.();
       scheduledInlineWorkers.add(timer);

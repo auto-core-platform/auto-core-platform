@@ -61,6 +61,12 @@ import {
   WorkshopOverrunNoticeDto,
 } from './dto/record-workshop-overrun-notice.dto.js';
 import {
+  ResolveWorkshopExtraWorkDto,
+  WorkshopExtraWorkIssuedDto,
+  WorkshopExtraWorkResolutionDto,
+} from './dto/resolve-workshop-extra-work.dto.js';
+import { WorkshopExtraWorkResolutionService } from './workshop-extra-work-resolution.service.js';
+import {
   SendWorkshopEstimateVersionDto,
   WorkshopPdfGenerationResponseDto,
 } from './dto/index.js';
@@ -117,6 +123,7 @@ export class WorkshopEstimateController {
     private readonly followUpCalls: WorkshopEstimateFollowUpCallService,
     private readonly signatures: WorkshopEstimateSignatureService,
     private readonly signatureOptions: WorkshopEstimateSignatureOptionsService,
+    private readonly extraWork: WorkshopExtraWorkResolutionService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -314,6 +321,23 @@ export class WorkshopEstimateController {
     @Body() body: RecordWorkshopOverrunNoticeDto,
   ) {
     return this.overrunNotices.recordNotice(id, body);
+  }
+
+  /** AUT-4400: issued parts that limiting cannot remove, and whether they can move to another cost bearer. */
+  @Get('orders/:id/extra-work-resolution')
+  @ApiOkResponse({ type: WorkshopExtraWorkIssuedDto })
+  findIssuedExtraWork(@Param('id', ResourceIdPipe) id: string) {
+    return this.extraWork.findIssued(id);
+  }
+
+  /** AUT-3871: limit the order to the approved amount, or record that the customer agreed to the extra work. */
+  @Post('orders/:id/extra-work-resolution')
+  @ApiCreatedResponse({ type: WorkshopExtraWorkResolutionDto })
+  resolveExtraWork(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() body: ResolveWorkshopExtraWorkDto,
+  ) {
+    return this.extraWork.resolve(id, body);
   }
 
   @Post('estimates/:versionId/pdf')

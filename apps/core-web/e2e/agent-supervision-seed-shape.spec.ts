@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { DE_AGENT } from './helpers/de-agent'
 import { agentProposal, openSupervision, watchErrors, type ProposalFixture } from './helpers/agent-proposals'
 
@@ -71,7 +71,7 @@ test.describe('UI audit seed proposals in "Nur ausstehend" (AUT-2224)', () => {
     expect(errors, 'console or network errors').toEqual([])
   })
 
-  test('WHEN tenant-wide proposals are open THEN vehicle, discount and refund are manual-only: no approve, discount shows "Nur manuell"', async ({ page }, testInfo) => {
+  test('WHEN tenant-wide proposals are open THEN vehicle, discount and refund are manual-only: no approve, each can be marked done', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     const errors = watchErrors(page)
     await openSupervision(page, [VEHICLE, DISCOUNT, REFUND])
@@ -84,7 +84,7 @@ test.describe('UI audit seed proposals in "Nur ausstehend" (AUT-2224)', () => {
     for (const proposal of [VEHICLE, DISCOUNT, REFUND]) {
       await expect(page.getByTestId(`approve-btn-${proposal.id}`)).toHaveCount(0)
       await expect(page.getByTestId(`select-${proposal.id}`)).toHaveCount(0)
-      await expect(page.getByTestId(`proposal-card-${proposal.id}`).getByText(DE_AGENT.approvals.doManually)).toBeVisible()
+      await expect(page.getByTestId(`complete-btn-${proposal.id}`)).toBeEnabled()
     }
     await expect(page.getByTestId(`reject-btn-${DISCOUNT.id}`)).toBeEnabled()
     await expect(page.getByTestId(`reject-btn-${REFUND.id}`)).toBeEnabled()

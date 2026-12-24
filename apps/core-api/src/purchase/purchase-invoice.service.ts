@@ -14,11 +14,13 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
+import { SKONTO_DEADLINE_SORT } from './purchase-invoice-skonto-sort.js';
 import {
   assertValidPurchaseInvoiceDue,
   summarizePurchaseInvoices,
   type PurchaseInvoiceDueFilter,
 } from './purchase-invoice-due.js';
+import { fetchPurchaseInvoiceOffsetRows } from './purchase-invoice-offset-rows.js';
 import {
   PURCHASE_INVOICE_CANCEL_ERROR_CODES,
   PurchaseInvoiceLifecycleService,
@@ -270,6 +272,10 @@ export class PurchaseInvoiceService {
         vendor_invoice_number_normalized: wanted,
         // A cancelled bill frees its number for the corrected re-entry (AUT-1539).
         status: { not: PurchaseInvoiceStatus.CANCELLED },
+        // A bill reversed by a counter-entry frees its number too (AUT-2878).
+        reversals: {
+          none: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+        },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
       select: { id: true, vendor_invoice_number: true },
@@ -626,28 +632,59 @@ export class PurchaseInvoiceService {
     return this.afterPaymentChange(tenantId, id);
   }
 
+  /** AUT-2878: counter-entry in an open fiscal period reversing a posted/paid bill. */
+  async createCounterEntry(
+    id: string,
+    dto: { invoiceDate: string; reason: string },
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const created = await this.lifecycleService.createCounterEntry(
+      tenantId,
+      id,
+      dto.invoiceDate,
+      dto.reason,
+    );
+    return this.findOne(created.id);
+  }
+
   /** New DRAFT with head and lines of a cancelled bill, for the corrected re-entry (AUT-1539). */
   async copyAsDraft(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const source = await this.prisma.purchaseInvoice.findFirst({
       where: { id, tenant_id: tenantId },
-      include: { lines: true },
+      include: {
+        lines: true,
+        reversals: {
+          where: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+          select: { invoice_date: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
     });
     if (!source) throw new NotFoundException('Invoice not found');
-    if (source.status !== PurchaseInvoiceStatus.CANCELLED) {
+    // A bill reversed by a counter-entry (AUT-2878) is re-entered like a cancelled one, dated in the open month.
+    const counterEntryDate = source.reversals[0]?.invoice_date;
+    if (
+      source.status !== PurchaseInvoiceStatus.CANCELLED &&
+      !counterEntryDate
+    ) {
       throw new BadRequestException({
         code: PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_COPYABLE,
         message: 'Only cancelled bills can be copied as a draft.',
       });
     }
+    const invoiceDate = counterEntryDate ?? source.invoice_date;
+    const dueDate =
+      source.due_date < invoiceDate ? invoiceDate : source.due_date;
     return this.create({
       vendorId: source.vendor_id,
       ...(source.legal_entity_id
         ? { legalEntityId: source.legal_entity_id }
         : {}),
       vendorInvoiceNumber: source.vendor_invoice_number,
-      invoiceDate: source.invoice_date.toISOString(),
-      dueDate: source.due_date.toISOString(),
+      invoiceDate: invoiceDate.toISOString(),
+      dueDate: dueDate.toISOString(),
       skontoDeadline: source.skonto_deadline?.toISOString(),
       skontoPercent: source.skonto_percent?.toNumber(),
       documentTotal: source.document_total
@@ -726,7 +763,7 @@ export class PurchaseInvoiceService {
     return result;
   }
 
-  /** Open, overdue and due-soon sums of posted bills, aggregated inside the tenant (AUT-1531). */
+  /** Open, overdue, due-soon and Skonto sums of posted bills, aggregated inside the tenant (AUT-1531, AUT-2767). */
   async summary(filters: { vendorId?: string; search?: string }) {
     const tenantId = await this.tenantContext.getTenantId();
     const rows = await this.prisma.purchaseInvoice.findMany({
@@ -737,6 +774,7 @@ export class PurchaseInvoiceService {
       select: {
         total_amount: true,
         due_date: true,
+        skonto_deadline: true,
         payments: {
           where: { cancelled_at: null },
           select: { amount: true, discount_amount: true },
@@ -758,10 +796,11 @@ export class PurchaseInvoiceService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
-    const orderBy = purchaseInvoiceOffsetOrderBy(
-      sortBy,
-      order === 'desc' ? 'desc' : 'asc',
-    );
+    const direction = order === 'desc' ? 'desc' : 'asc';
+    const orderBy =
+      sortBy === SKONTO_DEADLINE_SORT
+        ? null
+        : purchaseInvoiceOffsetOrderBy(sortBy, direction);
     const skip = (page - 1) * pageSize;
 
     const where = buildPurchaseInvoiceListWhere(tenantId, {
@@ -770,20 +809,16 @@ export class PurchaseInvoiceService {
       search,
       due,
     });
-
-    const [data, total] = await Promise.all([
-      this.prisma.purchaseInvoice.findMany({
-        where,
-        include: {
-          vendor: true,
-          payments: { where: { cancelled_at: null } },
-        },
-        orderBy,
-        skip,
-        take: pageSize,
-      }),
-      this.prisma.purchaseInvoice.count({ where }),
-    ]);
+    const [data, total] = await fetchPurchaseInvoiceOffsetRows(this.prisma, {
+      tenantId,
+      where,
+      orderBy,
+      due,
+      sortBy,
+      order: direction,
+      skip,
+      take: pageSize,
+    });
 
     const pageCount = Math.ceil(total / pageSize);
 
@@ -806,6 +841,24 @@ export class PurchaseInvoiceService {
         vendor: true,
         cancelled_by_user: {
           select: { id: true, firstName: true, lastName: true, email: true },
+        },
+        reverses_invoice: {
+          select: {
+            id: true,
+            invoice_number: true,
+            vendor_invoice_number: true,
+            invoice_date: true,
+          },
+        },
+        reversals: {
+          where: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+          select: {
+            id: true,
+            invoice_number: true,
+            vendor_invoice_number: true,
+            invoice_date: true,
+          },
+          orderBy: { createdAt: 'asc' },
         },
         lines: {
           include: {

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { fetchWithAuth } from '@/api/client'
+import { resolveWidgetRequest } from './data-source-registry'
 import { DashboardWidgetsProvider, useDashboardWidgets } from './DashboardWidgetsProvider'
 
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -81,7 +82,7 @@ function installServer(initial: Record<string, Stored[]>, options: { importFails
 }
 
 function Probe({ load = true }: { load?: boolean }) {
-  const { widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, isLoading, isError } = useDashboardWidgets({ load })
+  const { widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, isLoading, isError } = useDashboardWidgets({ load })
   return (
     <div>
       <span data-testid="state">{isLoading ? 'loading' : isError ? 'error' : 'ready'}</span>
@@ -89,12 +90,17 @@ function Probe({ load = true }: { load?: boolean }) {
         {widgets.map((w) => (
           <li key={w.id}>
             {w.name}
+            <output data-testid={`href-${w.id}`}>{w.href}</output>
             <button type="button" onClick={() => removeWidget(w.id)}>{`remove ${w.name}`}</button>
             <button type="button" onClick={() => updateWidget(w.id, { name: 'Umbenannt', displayType: 'donut', groupByField: 'status' })}>{`edit ${w.name}`}</button>
+            <button type="button" onClick={() => updateWidget(w.id, { name: 'Fertig zur Abholung', displayType: 'metric' })}>{`save ${w.name}`}</button>
             <button type="button" onClick={() => swapWidgets(w.id, widgets.find((o) => o.id !== w.id)?.id ?? w.id)}>{`swap ${w.name}`}</button>
           </li>
         ))}
       </ul>
+      <button type="button" onClick={() => void replaceWidgets([widget('w7', 'Vorlage')], false, 'Zurücksetzen fehlgeschlagen.')}>
+        replace
+      </button>
       <button type="button" onClick={() => restoreWidget(widget('w9', 'Zurück'), 0)}>
         restore
       </button>
@@ -195,6 +201,37 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
     expect(server.calls.some((c) => c.method === 'DELETE' || c.url.endsWith('/import'))).toBe(false)
   })
 
+  const outdatedReady = (name: string) => ({ ...widget('w1', name), href: '/workshop/orders?filter_statuses=COMPLETED' })
+  const readyForPickup = () =>
+    new URL(resolveWidgetRequest(screen.getByTestId('href-w1').textContent ?? '')?.apiUrl ?? '', 'http://localhost').searchParams.get('readyForPickup')
+
+  it.each(['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'])(
+    'WHEN the outdated default "%s" is edited and saved THEN it still asks for cars ready for pickup (AUT-2849)',
+    async (name) => {
+      const server = installServer({ 'tenant-a': [outdatedReady(name)] })
+      renderProvider('tenant-a')
+      expect(await screen.findByText(name)).toBeTruthy()
+
+      fireEvent.click(screen.getByText(`save ${name}`))
+
+      await waitFor(() => expect(server.calls.filter((c) => c.method === 'GET')).toHaveLength(2))
+      expect(screen.getByText('Fertig zur Abholung')).toBeTruthy()
+      expect(readyForPickup()).toBe('true')
+    },
+  )
+
+  it('WHEN an outdated default without a tenant is renamed THEN the browser keeps the pickup link (AUT-2849)', async () => {
+    window.localStorage.setItem(LEGACY_KEY, JSON.stringify([outdatedReady('workshopReady')]))
+    installServer({})
+    renderProvider(null)
+
+    fireEvent.click(await screen.findByText('edit workshopReady'))
+
+    expect(await screen.findByText('Umbenannt')).toBeTruthy()
+    expect(readyForPickup()).toBe('true')
+    expect(window.localStorage.getItem(LEGACY_KEY)).toContain('filter_status=pickup')
+  })
+
   it('moves a widget with one swap request and rolls the order back when it fails', async () => {
     const server = installServer({ 'tenant-a': [widget('w1', 'Erstes'), widget('w2', 'Zweites')] })
     renderProvider('tenant-a')
@@ -211,6 +248,35 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
     )
     fireEvent.click(screen.getByText('swap Erstes'))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.'))
+  })
+
+  it('replaces the whole list with one request, without creation times (AUT-2854)', async () => {
+    const server = installServer({ 'tenant-a': [widget('w1', 'Erstes')] })
+    renderProvider('tenant-a')
+    expect(await screen.findByText('Erstes')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('replace'))
+
+    await waitFor(() => expect(server.calls.some((c) => c.url === '/api/dashboard-widgets/replace')).toBe(true))
+    const sent: Partial<Stored> = widget('w7', 'Vorlage')
+    delete sent.createdAt
+    expect(server.calls.find((c) => c.url === '/api/dashboard-widgets/replace')?.body).toEqual({ widgets: [sent] })
+    expect(server.calls.some((c) => c.method === 'DELETE')).toBe(false)
+  })
+
+  it('keeps the old list and reports it when the replacement fails (AUT-2854)', async () => {
+    installServer({ 'tenant-a': [widget('w1', 'Erstes')] })
+    renderProvider('tenant-a')
+    expect(await screen.findByText('Erstes')).toBeTruthy()
+    vi.mocked(fetchWithAuth).mockImplementation(async (input) =>
+      String(input).endsWith('/replace') ? jsonResponse({ statusCode: 500 }, 500) : jsonResponse({ data: [widget('w1', 'Erstes')] }),
+    )
+
+    fireEvent.click(screen.getByText('replace'))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.getByText('Erstes')).toBeTruthy()
+    expect(screen.queryByText('Vorlage')).toBeNull()
   })
 
   it('restores a removed widget through create with its id and original position', async () => {
