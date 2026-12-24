@@ -38,6 +38,7 @@ import {
   loadWriteOffExportEntries,
   type WriteOffExportEntry,
 } from './accounting-export-write-offs.js';
+import { signedWriteOffAmount } from './accounting-export-write-off-ids.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -720,7 +721,7 @@ function buildWriteOffCandidate(
         rows: blockers.length > 0 ? [] : buildWriteOffRows(entry, rules),
         blockers,
         partyName: documentFacts(entry.invoiceSnapshot, 1).partyName,
-        grossTotal: `${entry.isReversal ? '' : '-'}${entry.amount}`,
+        grossTotal: signedWriteOffAmount(entry.amount, entry.isReversal),
       },
       rules,
     ),

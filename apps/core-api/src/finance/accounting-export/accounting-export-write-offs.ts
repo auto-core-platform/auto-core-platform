@@ -5,15 +5,13 @@ import type { WriteOffTaxLine } from '../write-off/write-off-tax.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { buildCreditRows } from './accounting-export-booking-rows.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import { REVERSAL_SUFFIX } from './accounting-export-write-off-ids.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 
 const REASON_LABEL: Record<InvoiceWriteOffReason, string> = {
   SKONTO: 'Skonto',
   SMALL_AMOUNT: 'Kleinbetrag',
 };
-
-/** The counter booking carries this id suffix; the original entry keeps the write-off id. */
-const REVERSAL_SUFFIX = ':reversal';
 
 type LoadedWriteOff = Awaited<ReturnType<typeof findWriteOffs>>[number];
 
