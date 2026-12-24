@@ -1313,6 +1313,7 @@
   "BRAND_IN_USE_PARTS_REQUISITIONS": "{{brandName}} wird von {{count}} Teileanforderungen verwendet und lässt sich nicht löschen.",
   "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
   "PURCHASE_INVOICE_TOTAL_MISMATCH": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
+  "PAYMENT_JOURNAL_TOO_LARGE": "Der Zeitraum enthält mehr als 50.000 Zahlungen. Bitte einen kürzeren Zeitraum wählen.",
   "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
   "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
   "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Dieser Arbeitsplatz ist durch eine Online-Anfrage von {{customerName}} reserviert.",

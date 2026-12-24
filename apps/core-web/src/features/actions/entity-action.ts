@@ -219,6 +219,7 @@ export const ENTITY_ACTION_IDS = {
   legacyOpenItemsClose: 'legacyOpenItems.close',
   receivablesExportCsv: 'receivables.exportCsv',
   revenueExportCsv: 'revenue.exportCsv',
+  paymentJournalExportCsv: 'paymentJournal.exportCsv',
   workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
   workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',
   autosignConnectionCreate: 'autosign.connectionCreate',

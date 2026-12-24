@@ -56,6 +56,7 @@ export const APP_ROUTE_PATHS = {
   legacyOpenItems: '/finance/legacy-open-items',
   receivables: '/finance/receivables',
   revenue: '/finance/revenue',
+  paymentJournal: '/finance/payment-journal',
   payables: '/finance/payables',
   bankReconciliation: '/finance/bank-reconciliation',
   purchaseInvoiceNew: '/purchase-invoices/new',
