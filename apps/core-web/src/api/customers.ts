@@ -106,7 +106,7 @@ export function useCustomers(
                         if (queryParams.sortField) params.append('sortField', queryParams.sortField)
                         if (queryParams.sortDirection) params.append('sortDirection', queryParams.sortDirection)
 
-                        for (const field of ['type', 'restricted', 'privacy_stale']) {
+                        for (const field of ['type', 'restricted', 'privacy_stale', 'advertising_blocked']) {
                             const value = queryParams.filters.find((f) => f.field === field)?.value
                             if (value) params.append(field, value)
                         }
