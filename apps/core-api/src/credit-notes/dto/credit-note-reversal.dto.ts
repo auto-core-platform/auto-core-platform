@@ -1,14 +1,25 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import {
   CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES,
   type CreditNoteReversalBlockCode,
 } from '../credit-note-reversal.rules.js';
 
+/** Largest value of the version column (int4). */
+const MAX_VERSION = 2_147_483_647;
+
 export class ReverseCreditNoteDto {
-  @ApiProperty({ minimum: 1 })
+  @ApiProperty({ minimum: 1, maximum: MAX_VERSION })
   @IsInt()
   @Min(1)
+  @Max(MAX_VERSION)
   expectedVersion!: number;
 
   @ApiPropertyOptional({

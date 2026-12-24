@@ -75,6 +75,91 @@ function useReversalContext(creditNote: CreditNoteResponseDto, state: CreditNote
   return { runContext, pending: reverse.isPending }
 }
 
+type ActionProps<Action> = {
+  creditNote: CreditNoteResponseDto
+  access: Access
+  action: Action
+  runContext: CreditNoteReversalContext
+}
+
+/** The counter document of a reversed credit note: number, date, hand-over hint and PDF. */
+function ReversedDocument({ creditNote, access, action, runContext }: ActionProps<ReturnType<typeof createCreditNoteReversalPdfAction>>) {
+  const { t } = useTranslation('finance')
+  return (
+    <Alert data-testid="credit-note-reversed">
+      <div className="flex items-center gap-2">
+        <AlertTitle as="h3">
+          {t('creditNotes.reversal.doneTitle', {
+            number: creditNote.reversalNumber,
+            date: formatIsoDateOnlyLocalized(creditNote.reversalDate ?? ''),
+          })}
+        </AlertTitle>
+        <InfoHint label={t('creditNotes.reversal.handOverLabel')} data-testid="credit-note-reversal-handover">
+          {t('creditNotes.reversal.handOver')}
+        </InfoHint>
+      </div>
+      <div className="mt-2">
+        <RegistryActionButton
+          action={action}
+          record={creditNote}
+          access={access}
+          runContext={runContext}
+          variant="outline"
+          className="min-h-11"
+        />
+      </div>
+    </Alert>
+  )
+}
+
+type OfferProps = ActionProps<ReturnType<typeof createCreditNoteReverseAction>> & {
+  blockedCode: CreditNoteReversalStateDto['blockedCode']
+  warnings: string[]
+  pending: boolean
+}
+
+/** An issued credit note: the button with its warnings, or why it is not offered. */
+function ReversalOffer({ creditNote, access, action, runContext, blockedCode, warnings, pending }: OfferProps) {
+  const { t } = useTranslation('finance')
+  const canReverse = can(access, 'credit_note.void')
+  return (
+    <Alert data-testid="credit-note-reversal">
+      <AlertTitle as="h3">{t('creditNotes.reversal.title')}</AlertTitle>
+      {blockedCode ? (
+        <p className="mt-2 text-sm" data-testid="credit-note-reversal-blocked">
+          {getErrorMessage({ data: { code: blockedCode } }, t('creditNotes.reversal.toast.failed'))}
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm">
+            {t(canReverse ? 'creditNotes.detail.finalizedHint' : 'creditNotes.reversal.readOnly')}
+          </p>
+          {canReverse ? (
+            <>
+              {warnings.map((warning) => (
+                <p key={warning} className="mt-2 text-sm font-medium" data-testid="credit-note-reversal-warning">
+                  {warning}
+                </p>
+              ))}
+              <div className="mt-2">
+                <RegistryActionButton
+                  action={action}
+                  record={creditNote}
+                  access={access}
+                  runContext={runContext}
+                  variant="outline"
+                  className="min-h-11"
+                  loading={pending}
+                />
+              </div>
+            </>
+          ) : null}
+        </>
+      )}
+    </Alert>
+  )
+}
+
 /**
  * AUT-2954: the way back from a credit note issued by mistake. An issued note offers
  * "Gutschrift stornieren" (or says why not); a reversed one names its counter document.
@@ -98,70 +183,18 @@ export function CreditNoteReversalCard({ creditNote, hasStockLines, access }: Pr
   )
 
   if (reversed) {
-    return (
-      <Alert data-testid="credit-note-reversed">
-        <div className="flex items-center gap-2">
-          <AlertTitle as="h3">
-            {t('creditNotes.reversal.doneTitle', {
-              number: creditNote.reversalNumber,
-              date: formatIsoDateOnlyLocalized(creditNote.reversalDate ?? ''),
-            })}
-          </AlertTitle>
-          <InfoHint label={t('creditNotes.reversal.handOverLabel')} data-testid="credit-note-reversal-handover">
-            {t('creditNotes.reversal.handOver')}
-          </InfoHint>
-        </div>
-        <div className="mt-2">
-          <RegistryActionButton
-            action={pdfAction}
-            record={creditNote}
-            access={access}
-            runContext={runContext}
-            variant="outline"
-            className="min-h-11"
-          />
-        </div>
-      </Alert>
-    )
+    return <ReversedDocument creditNote={creditNote} access={access} action={pdfAction} runContext={runContext} />
   }
-
   if (!issued || !state) return null
-
-  const canReverse = can(access, 'credit_note.void')
   return (
-    <Alert data-testid="credit-note-reversal">
-      <AlertTitle as="h3">{t('creditNotes.reversal.title')}</AlertTitle>
-      {state.blockedCode ? (
-        <p className="mt-2 text-sm" data-testid="credit-note-reversal-blocked">
-          {getErrorMessage({ data: { code: state.blockedCode } }, t('creditNotes.reversal.toast.failed'))}
-        </p>
-      ) : (
-        <>
-          <p className="mt-2 text-sm">
-            {t(canReverse ? 'creditNotes.detail.finalizedHint' : 'creditNotes.reversal.readOnly')}
-          </p>
-          {canReverse ? (
-            <>
-              {warnings.map((warning) => (
-                <p key={warning} className="mt-2 text-sm font-medium" data-testid="credit-note-reversal-warning">
-                  {warning}
-                </p>
-              ))}
-              <div className="mt-2">
-                <RegistryActionButton
-                  action={reverseAction}
-                  record={creditNote}
-                  access={access}
-                  runContext={runContext}
-                  variant="outline"
-                  className="min-h-11"
-                  loading={pending}
-                />
-              </div>
-            </>
-          ) : null}
-        </>
-      )}
-    </Alert>
+    <ReversalOffer
+      creditNote={creditNote}
+      access={access}
+      action={reverseAction}
+      runContext={runContext}
+      blockedCode={state.blockedCode}
+      warnings={warnings}
+      pending={pending}
+    />
   )
 }
