@@ -129,19 +129,10 @@ export class LegacyOpenItemResponseDto {
   @ApiProperty() overdue_amount!: string;
 }
 
-export class LegacyOpenItemCustomerTotalDto {
-  @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
-  @ApiProperty() customer_name!: string;
-  @ApiProperty() count!: number;
-  @ApiProperty() remaining_amount!: string;
-}
-
 export class LegacyOpenItemTotalsDto {
   @ApiProperty() remaining_amount!: string;
   @ApiProperty({ description: 'Past due part; future instalments excluded' })
   overdue_amount!: string;
-  @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
-  by_customer!: LegacyOpenItemCustomerTotalDto[];
 }
 
 export class LegacyOpenItemAgeGroupDto {
@@ -155,11 +146,6 @@ export class LegacyOpenItemAgeGroupDto {
 export class LegacyOpenItemAgingDto {
   @ApiProperty({ type: [LegacyOpenItemAgeGroupDto] })
   buckets!: LegacyOpenItemAgeGroupDto[];
-}
-
-export class LegacyOpenItemCustomerOptionDto {
-  @ApiProperty() customer_id!: string;
-  @ApiProperty() customer_name!: string;
 }
 
 export class LegacyOpenItemLegalEntityDto {
@@ -189,14 +175,72 @@ export class LegacyOpenItemListResponseDto {
   @ApiProperty() page_size!: number;
   @ApiProperty({ description: 'Items in the filtered snapshot' })
   total!: number;
-  @ApiProperty({ type: [LegacyOpenItemCustomerOptionDto] })
-  customers!: LegacyOpenItemCustomerOptionDto[];
   @ApiProperty({ type: [LegacyOpenItemResponseDto] })
   items!: LegacyOpenItemResponseDto[];
   @ApiProperty({ type: LegacyOpenItemTotalsDto })
   totals!: LegacyOpenItemTotalsDto;
   @ApiProperty({ type: LegacyOpenItemAgingDto })
   aging!: LegacyOpenItemAgingDto;
+}
+
+export class LegacyOpenItemCustomerTotalDto {
+  @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
+  @ApiProperty() customer_name!: string;
+  @ApiProperty() count!: number;
+  @ApiProperty() remaining_amount!: string;
+  @ApiProperty() overdue_amount!: string;
+}
+
+export class LegacyOpenItemCustomerTotalListResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Oldest balance date of the current snapshot',
+  })
+  as_of!: string | null;
+  @ApiProperty({
+    type: [LegacyOpenItemLegalEntityDto],
+    description: 'Legal entities of the current snapshot',
+  })
+  legal_entities!: LegacyOpenItemLegalEntityDto[];
+  @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
+  items!: LegacyOpenItemCustomerTotalDto[];
+  @ApiProperty() page!: number;
+  @ApiProperty() page_size!: number;
+  @ApiProperty({ description: 'Customers in the filtered snapshot' })
+  total!: number;
+  @ApiProperty({ type: LegacyOpenItemTotalsDto })
+  totals!: LegacyOpenItemTotalsDto;
+  @ApiProperty({ type: LegacyOpenItemAgingDto })
+  aging!: LegacyOpenItemAgingDto;
+}
+
+export class LegacyOpenItemCustomerOptionsQueryDto {
+  @ApiPropertyOptional({ maxLength: 100, description: 'Customer name part' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only this customer, to name a preselected filter',
+  })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+}
+
+export class LegacyOpenItemCustomerOptionDto {
+  @ApiProperty() customer_id!: string;
+  @ApiProperty() customer_name!: string;
+}
+
+export class LegacyOpenItemCustomerOptionsResponseDto {
+  @ApiProperty({ type: [LegacyOpenItemCustomerOptionDto] })
+  options!: LegacyOpenItemCustomerOptionDto[];
+  @ApiProperty({ description: 'More customers match than are listed' })
+  has_more!: boolean;
 }
 
 export class LegacyOpenItemCustomerSummaryDto {

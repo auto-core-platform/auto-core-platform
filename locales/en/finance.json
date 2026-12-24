@@ -1693,7 +1693,9 @@
       "docDate": "Doc. date",
       "dueDate": "Due",
       "original": "Original",
-      "remaining": "Remaining"
+      "remaining": "Remaining",
+      "count": "Count",
+      "open": "Open"
     },
     "docType": {
       "INVOICE": "Invoice",
@@ -1719,6 +1721,13 @@
       "toggle": "Instalments ({{count}})",
       "number": "Instalment {{n}}"
     },
+    "views": {
+      "items": "Items",
+      "customers": "Customers"
+    },
+    "noCustomer": "No customer",
+    "moreCustomers": "More matches: refine search.",
+    "customersLoadFailed": "Could not load customers.",
     "overdueSince_one": "Overdue by {{count}} day",
     "overdueSince_other": "Overdue by {{count}} days",
     "firstPage": "First page",

@@ -5,6 +5,7 @@ import * as customersApi from '@/api/customers'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { deWorkshop } from '@/test/de-workshop'
 
+vi.mock('@/components/customers/use-company-country', () => ({ useCompanyCountry: () => 'AT' }))
 vi.mock('@/api/workshop')
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('sonner', () => ({

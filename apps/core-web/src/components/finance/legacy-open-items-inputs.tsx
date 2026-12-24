@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
+import { useLegacyOpenItemCustomerOptions, type LegacyOpenItemList } from '@/api/useLegacyOpenItems'
 import { Button } from '@/components/ui/button'
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -49,12 +48,7 @@ export function LegacyOpenItemLegalEntitySelect({
   )
 }
 
-/** Matches the typed text against the keywords only; the item value is an id and must not take part. */
-export function matchesCustomerKeywords(_itemValue: string, search: string, keywords: string[] = []) {
-  const needle = search.trim().toLowerCase()
-  if (!needle) return 1
-  return keywords.some((keyword) => keyword.toLowerCase().includes(needle)) ? 1 : 0
-}
+const CUSTOMER_SEARCH_DEBOUNCE_MS = 300
 
 export function LegacyOpenItemSearchInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t } = useTranslation('finance')
@@ -71,23 +65,107 @@ export function LegacyOpenItemSearchInput({ value, onChange }: { value: string; 
   )
 }
 
-/** Searchable customer filter: typing narrows the options by first name, last name or company. */
+type CustomerSelectProps = { value: string; onSelect: (value: string) => void }
+
+function CustomerOption({ value, onSelect, id, label }: CustomerSelectProps & { id: string; label: string }) {
+  return (
+    <CommandItem className='min-h-11' value={id} onSelect={() => onSelect(id)}>
+      <Check className={cn('mr-2 h-4 w-4', value === id ? 'opacity-100' : 'opacity-0')} />
+      {label}
+    </CommandItem>
+  )
+}
+
+/** Mounted only while the popover is open, so nothing is loaded before and the typed text resets on close. */
+function CustomerSearchList({ value, onSelect }: CustomerSelectProps) {
+  const { t } = useTranslation(['finance', 'common'])
+  const [input, setInput] = useState('')
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(input.trim()), input.trim() ? CUSTOMER_SEARCH_DEBOUNCE_MS : 0)
+    return () => clearTimeout(timer)
+  }, [input])
+  const query = useLegacyOpenItemCustomerOptions({ search }, true)
+  // Enter picks the highlighted first entry, so only entries that answer the typed text are offered.
+  const typed = input.trim()
+  const data = typed === search ? query.data : undefined
+  return (
+    <Command shouldFilter={false}>
+      <CommandInput
+        value={input}
+        onValueChange={setInput}
+        maxLength={100}
+        placeholder={t('legacyOpenItems.customerSearchPlaceholder')}
+      />
+      <CommandList>
+        <CommandGroup>
+          {typed ? null : (
+            <CustomerOption value={value} onSelect={onSelect} id={ALL_CUSTOMERS} label={t('legacyOpenItems.allCustomers')} />
+          )}
+          {data?.options.map((customer) => (
+            <CustomerOption
+              key={customer.customer_id}
+              value={value}
+              onSelect={onSelect}
+              id={customer.customer_id}
+              label={customer.customer_name}
+            />
+          ))}
+        </CommandGroup>
+        <CustomerListStatus
+          isPending={typed !== search || query.isPending}
+          isError={typed === search && query.isError}
+          count={data?.options.length}
+          hasMore={data?.has_more}
+        />
+      </CommandList>
+    </Command>
+  )
+}
+
+function CustomerListStatus({
+  isPending,
+  isError,
+  count,
+  hasMore,
+}: {
+  isPending: boolean
+  isError: boolean
+  count: number | undefined
+  hasMore: boolean | undefined
+}) {
+  const { t } = useTranslation(['finance', 'common'])
+  const message = () => {
+    if (isError) return t('legacyOpenItems.customersLoadFailed')
+    if (isPending) return t('common:shell.loading')
+    if (count === 0) return t('legacyOpenItems.customerEmpty')
+    return hasMore ? t('legacyOpenItems.moreCustomers') : null
+  }
+  const text = message()
+  return text ? (
+    <p role='status' className='px-3 py-2 text-sm text-muted-foreground'>
+      {text}
+    </p>
+  ) : null
+}
+
+/** Customer filter searched on the server by first name, last name or company. */
 export function LegacyOpenItemCustomerCombobox({
   value,
+  selectedName,
   onChange,
-  customers,
 }: {
   value: string
+  selectedName: string | undefined
   onChange: (value: string) => void
-  customers: LegacyOpenItemList['customers']
 }) {
   const { t } = useTranslation('finance')
   const [open, setOpen] = useState(false)
-  const selected = customers.find((customer) => customer.customer_id === value)
   const select = (next: string) => {
     onChange(next)
     setOpen(false)
   }
+  const label = value === ALL_CUSTOMERS ? t('legacyOpenItems.allCustomers') : (selectedName ?? '…')
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -98,34 +176,12 @@ export function LegacyOpenItemCustomerCombobox({
           aria-label={t('legacyOpenItems.customerFilter')}
           className='min-h-11 w-full justify-between font-normal sm:w-64'
         >
-          <span className='truncate'>{selected?.customer_name ?? t('legacyOpenItems.allCustomers')}</span>
+          <span className='truncate'>{label}</span>
           <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
         </Button>
       </PopoverTrigger>
       <PopoverContent className='w-[--radix-popover-trigger-width] min-w-64 p-0' align='start'>
-        <Command filter={matchesCustomerKeywords}>
-          <CommandInput placeholder={t('legacyOpenItems.customerSearchPlaceholder')} />
-          <CommandList>
-            <CommandEmpty>{t('legacyOpenItems.customerEmpty')}</CommandEmpty>
-            <CommandGroup>
-              <CommandItem value={ALL_CUSTOMERS} keywords={[t('legacyOpenItems.allCustomers')]} onSelect={() => select(ALL_CUSTOMERS)}>
-                <Check className={cn('mr-2 h-4 w-4', value === ALL_CUSTOMERS ? 'opacity-100' : 'opacity-0')} />
-                {t('legacyOpenItems.allCustomers')}
-              </CommandItem>
-              {customers.map((customer) => (
-                <CommandItem
-                  key={customer.customer_id}
-                  value={customer.customer_id}
-                  keywords={[customer.customer_name]}
-                  onSelect={() => select(customer.customer_id)}
-                >
-                  <Check className={cn('mr-2 h-4 w-4', value === customer.customer_id ? 'opacity-100' : 'opacity-0')} />
-                  {customer.customer_name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
+        <CustomerSearchList value={value} onSelect={select} />
       </PopoverContent>
     </Popover>
   )

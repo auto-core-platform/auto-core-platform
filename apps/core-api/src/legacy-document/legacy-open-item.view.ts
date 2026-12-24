@@ -55,13 +55,6 @@ export type LegacyOpenItemView = {
   overdue_amount: string;
 };
 
-export type LegacyOpenItemCustomerTotal = {
-  customer_id: string | null;
-  customer_name: string;
-  count: number;
-  remaining_amount: string;
-};
-
 export type LegacyOpenItemLegalEntity = {
   legal_entity_id: string;
   name: string;
@@ -69,11 +62,6 @@ export type LegacyOpenItemLegalEntity = {
   count: number;
   remaining_amount: string;
   overdue_amount: string;
-};
-
-export type LegacyOpenItemCustomerOption = {
-  customer_id: string;
-  customer_name: string;
 };
 
 const day = (value: Date | null): string | null =>

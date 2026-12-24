@@ -4,7 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { fetchLegacyOpenItemsCsv, type LegacyOpenItemFilter } from '@/api/useLegacyOpenItems'
+import {
+  fetchLegacyOpenItemsCsv,
+  type LegacyOpenItemCustomerOptions,
+  type LegacyOpenItemCustomerTotals,
+  type LegacyOpenItemFilter,
+  type LegacyOpenItemList,
+} from '@/api/useLegacyOpenItems'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
@@ -24,7 +30,7 @@ import {
   LegacyOpenItemsSkeleton,
   LegacyOpenItemsTable,
 } from '@/components/finance/legacy-open-items-parts'
-import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
+import { LegacyOpenItemCustomersList } from '@/components/finance/legacy-open-items-customers'
 import { LegacyOpenItemSortSelect, type LegacyOpenItemSortProps } from './legacy-open-items-sort'
 import {
   parseLegacyOpenItemBucket,
@@ -38,6 +44,8 @@ import { LegacyOpenItemsNoImport } from './legacy-open-items-no-import'
 
 const SEARCH_DEBOUNCE_MS = 300
 
+type PageInfo = { total: number; page_size: number }
+
 // The API validates customerId as UUID and answers 400 otherwise, so anything else counts as "all customers".
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -50,24 +58,11 @@ function readPage(raw: string | null) {
 const readId = (raw: string | null, all: string) => (raw && UUID_PATTERN.test(raw) ? raw : all)
 const pickedId = (value: string, all: string) => (value === all ? undefined : value)
 
-/** Filter, overdue switch and page live in the URL (`?customerId=…&overdue=true&page=2`), so reload, back and shared links keep them. */
-export function useLegacyOpenItemFilter() {
+export type LegacyOpenItemsView = 'items' | 'customers'
+
+/** The search box and its debounced, URL-synced value (`?search=`); a new value returns to page 1. */
+function useLegacyOpenItemSearch() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const customerId = readId(searchParams.get('customerId'), ALL_CUSTOMERS)
-  const overdueOnly = searchParams.get('overdue') === 'true'
-  const includeSettled = searchParams.get('settled') === 'true'
-  const legalEntityId = readId(searchParams.get('legalEntityId'), ALL_LEGAL_ENTITIES)
-  const page = readPage(searchParams.get('page'))
-  const sort = parseLegacyOpenItemSort(searchParams)
-  const bucket = parseLegacyOpenItemBucket(searchParams)
-  const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
-    const next = new URLSearchParams(searchParams)
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === null) next.delete(key)
-      else next.set(key, value)
-    }
-    setSearchParams(next, options)
-  }
   // A Cmd+K hit opens the list with `?search=<doc no>`; the box shows it and the list is filtered at once.
   const urlSearch = (searchParams.get('search') ?? '').trim()
   const [searchInput, setSearchInput] = useState(urlSearch)
@@ -98,6 +93,29 @@ export function useLegacyOpenItemFilter() {
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [searchInput, search, setSearchParams])
+  return { search, searchInput, setSearchInput }
+}
+
+/** Filter, overdue switch and page live in the URL (`?customerId=…&overdue=true&page=2`), so reload, back and shared links keep them. */
+export function useLegacyOpenItemFilter() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const customerId = readId(searchParams.get('customerId'), ALL_CUSTOMERS)
+  const legalEntityId = readId(searchParams.get('legalEntityId'), ALL_LEGAL_ENTITIES)
+  const overdueOnly = searchParams.get('overdue') === 'true'
+  const includeSettled = searchParams.get('settled') === 'true'
+  const page = readPage(searchParams.get('page'))
+  const sort = parseLegacyOpenItemSort(searchParams)
+  const bucket = parseLegacyOpenItemBucket(searchParams)
+  const view: LegacyOpenItemsView = searchParams.get('tab') === 'customers' ? 'customers' : 'items'
+  const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key)
+      else next.set(key, value)
+    }
+    setSearchParams(next, options)
+  }
+  const { search, searchInput, setSearchInput } = useLegacyOpenItemSearch()
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     includeSettled: includeSettled || undefined,
@@ -116,6 +134,8 @@ export function useLegacyOpenItemFilter() {
     setBucket: (value: LegacyOpenItemAgeBucket | undefined) => update({ bucket: value ?? null, page: null }),
     filter,
     page,
+    view,
+    setView: (next: LegacyOpenItemsView) => update({ tab: next === 'customers' ? next : null, page: null }),
     setPage: (value: number) => update({ page: value > 1 ? String(value) : null }),
     overdueOnly,
     setOverdueOnly: (toggle: (value: boolean) => boolean) =>
@@ -133,37 +153,61 @@ export function useLegacyOpenItemFilter() {
   }
 }
 
-/** A malformed or unknown (foreign, stale) id is dropped from the URL, falling back to "all". */
-function useDropUnknownId(param: 'customerId' | 'legalEntityId', value: string, knownIds: string[] | undefined) {
+/** A malformed or unknown (foreign, stale) legal entity id is dropped from the URL, falling back to "all". */
+function useDropUnknownLegalEntity(value: string, knownIds: string[]) {
   const [searchParams, setSearchParams] = useSearchParams()
-  // `value` is the parsed id, or the "all" marker when the URL has none or a malformed one.
-  const malformed = searchParams.has(param) && !UUID_PATTERN.test(value)
-  const unknown = UUID_PATTERN.test(value) && knownIds !== undefined && knownIds.length > 0 && !knownIds.includes(value)
+  const malformed = searchParams.has('legalEntityId') && value === ALL_LEGAL_ENTITIES
+  const unknown = value !== ALL_LEGAL_ENTITIES && knownIds.length > 0 && !knownIds.includes(value)
   useEffect(() => {
     if (!malformed && !unknown) return
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous)
-        next.delete(param)
+        next.delete('legalEntityId')
         next.delete('page')
         return next
       },
       { replace: true },
     )
-  }, [param, malformed, unknown, setSearchParams])
+  }, [malformed, unknown, setSearchParams])
 }
 
-/** Legal entities and header date of the list; unknown ids in the URL are dropped once the list is known. */
-export function useLegacyOpenItemScope(state: ReturnType<typeof useLegacyOpenItemFilter>, data: LegacyOpenItemList | undefined) {
+/** A malformed or unknown (foreign, stale) customer id is dropped from the URL, falling back to "all customers". */
+export function useDropUnknownCustomer(customerId: string, options: LegacyOpenItemCustomerOptions | undefined) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const hasRawCustomer = searchParams.has('customerId')
+  const malformed = hasRawCustomer && customerId === ALL_CUSTOMERS
+  const unknown = customerId !== ALL_CUSTOMERS && options?.options.length === 0
+  useEffect(() => {
+    if (!malformed && !unknown) return
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('customerId')
+        next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }, [malformed, unknown, setSearchParams])
+}
+
+/** Legal entities and header date of the shown view; unknown ids in the URL are dropped once they are known. */
+export function useLegacyOpenItemScope(
+  legalEntityId: string,
+  data: Pick<LegacyOpenItemList, 'as_of' | 'legal_entities'> | undefined,
+) {
   const legalEntities = data?.legal_entities ?? []
-  useDropUnknownId('customerId', state.customerId, data?.customers.map((entry) => entry.customer_id))
-  useDropUnknownId('legalEntityId', state.legalEntityId, legalEntities.map((entry) => entry.legal_entity_id))
+  useDropUnknownLegalEntity(
+    legalEntityId,
+    legalEntities.map((entry) => entry.legal_entity_id),
+  )
   // With several legal entities each has its own date, shown next to its sum.
   return { legalEntities, asOf: legalEntities.length > 1 ? null : data?.as_of }
 }
 
 /** A stale link to a page beyond the end (the snapshot shrank) steps back to the last page. */
-export function useClampPage(page: number, data: LegacyOpenItemList | undefined) {
+export function useClampPage(page: number, data: PageInfo | undefined) {
   const [, setSearchParams] = useSearchParams()
   const lastPage = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1
   const outOfRange = Boolean(data) && page > lastPage
@@ -229,12 +273,12 @@ type FilterState = ReturnType<typeof useLegacyOpenItemFilter>
 
 export function LegacyOpenItemFilters({
   state,
-  customers,
   legalEntities,
+  selectedName,
 }: {
   state: FilterState
-  customers: LegacyOpenItemList['customers']
   legalEntities: LegacyOpenItemList['legal_entities']
+  selectedName: string | undefined
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -256,7 +300,7 @@ export function LegacyOpenItemFilters({
         {t('legacyOpenItems.showSettled')}
       </Button>
       <LegacyOpenItemSearchInput value={state.searchInput} onChange={state.setSearchInput} />
-      <LegacyOpenItemCustomerCombobox value={state.customerId} onChange={state.setCustomerId} customers={customers} />
+      <LegacyOpenItemCustomerCombobox value={state.customerId} selectedName={selectedName} onChange={state.setCustomerId} />
       {legalEntities.length > 1 ? (
         <LegacyOpenItemLegalEntitySelect
           value={state.legalEntityId}
@@ -264,7 +308,7 @@ export function LegacyOpenItemFilters({
           legalEntities={legalEntities}
         />
       ) : null}
-      <LegacyOpenItemSortSelect sort={state.sort} onSortChange={state.setSort} />
+      {state.view === 'items' ? <LegacyOpenItemSortSelect sort={state.sort} onSortChange={state.setSort} /> : null}
     </div>
   )
 }
@@ -274,7 +318,7 @@ function LegacyOpenItemsPager({
   page,
   onPageChange,
 }: {
-  data: LegacyOpenItemList
+  data: PageInfo
   page: number
   onPageChange: (page: number) => void
 }) {
@@ -328,11 +372,11 @@ function LegacyOpenItemsTotals({ totals }: { totals: LegacyOpenItemList['totals'
 }
 
 /** One legal entity: the sums of the filtered items. Several: a line each, which stays when the filter leaves no items. */
-function LegacyOpenItemsSums({ data, selected }: { data: LegacyOpenItemList; selected: string }) {
+function LegacyOpenItemsSums({ data, selected, isEmpty }: { data: SumData; selected: string; isEmpty: boolean }) {
   if ((data.legal_entities?.length ?? 0) > 1) {
     return <LegacyOpenItemEntityTotals legalEntities={data.legal_entities} selected={selected} />
   }
-  return data.items.length > 0 ? <LegacyOpenItemsTotals totals={data.totals} /> : null
+  return isEmpty ? null : <LegacyOpenItemsTotals totals={data.totals} />
 }
 
 /** Nothing imported yet (no balance date at all), or nothing left after the filters. */
@@ -347,7 +391,21 @@ function LegacyOpenItemsEmpty({ asOf, sums }: { asOf: string | null | undefined;
   )
 }
 
-export function LegacyOpenItemsBody({
+type SumData = Pick<LegacyOpenItemList, 'totals' | 'legal_entities'>
+
+type ListStateProps = {
+  data: (PageInfo & SumData & Pick<LegacyOpenItemList, 'as_of'>) | undefined
+  selectedLegalEntity: string
+  isPending: boolean
+  isError: boolean
+  isRetrying: boolean
+  onRetry: () => void
+  page: number
+  onPageChange: (page: number) => void
+}
+
+/** Error, loading and empty states, the signed total and the pager shared by both views. */
+function LegacyOpenItemsState({
   data,
   isPending,
   isError,
@@ -356,18 +414,9 @@ export function LegacyOpenItemsBody({
   page,
   onPageChange,
   selectedLegalEntity,
-  sort,
-  onSortChange,
-}: LegacyOpenItemSortProps & {
-  selectedLegalEntity: string
-  data: LegacyOpenItemList | undefined
-  isPending: boolean
-  isError: boolean
-  isRetrying: boolean
-  onRetry: () => void
-  page: number
-  onPageChange: (page: number) => void
-}) {
+  isEmpty,
+  children,
+}: ListStateProps & { isEmpty: boolean; children: ReactNode }) {
   const { t } = useTranslation(['finance', 'common'])
   if (isError) {
     return (
@@ -380,16 +429,39 @@ export function LegacyOpenItemsBody({
     )
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
-  const items = data?.items ?? []
-  const sums = data ? <LegacyOpenItemsSums data={data} selected={selectedLegalEntity} /> : null
-  if (items.length === 0) return <LegacyOpenItemsEmpty asOf={data?.as_of} sums={sums} />
-  const withLegalEntity = (data?.legal_entities?.length ?? 0) > 1
+  const sums = data ? <LegacyOpenItemsSums data={data} selected={selectedLegalEntity} isEmpty={isEmpty} /> : null
+  if (!data || isEmpty) return <LegacyOpenItemsEmpty asOf={data?.as_of} sums={sums} />
   return (
     <>
       {sums}
+      {children}
+      <LegacyOpenItemsPager data={data} page={page} onPageChange={onPageChange} />
+    </>
+  )
+}
+
+export function LegacyOpenItemsBody({
+  sort,
+  onSortChange,
+  ...props
+}: LegacyOpenItemSortProps & Omit<ListStateProps, 'data'> & { data: LegacyOpenItemList | undefined }) {
+  const items = props.data?.items ?? []
+  const withLegalEntity = (props.data?.legal_entities?.length ?? 0) > 1
+  return (
+    <LegacyOpenItemsState {...props} isEmpty={items.length === 0}>
       <LegacyOpenItemsTable items={items} sort={sort} onSortChange={onSortChange} withLegalEntity={withLegalEntity} />
       <LegacyOpenItemsCards items={items} withLegalEntity={withLegalEntity} />
-      {data ? <LegacyOpenItemsPager data={data} page={page} onPageChange={onPageChange} /> : null}
-    </>
+    </LegacyOpenItemsState>
+  )
+}
+
+export function LegacyOpenItemCustomersBody(
+  props: Omit<ListStateProps, 'data'> & { data: LegacyOpenItemCustomerTotals | undefined },
+) {
+  const customers = props.data?.items ?? []
+  return (
+    <LegacyOpenItemsState {...props} isEmpty={customers.length === 0}>
+      <LegacyOpenItemCustomersList customers={customers} />
+    </LegacyOpenItemsState>
   )
 }

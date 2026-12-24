@@ -356,6 +356,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
+  'DashboardRevenueController.summary': op(
+    'report.revenue.read',
+    BACK_OFFICE,
+    'tenant',
+    ['site_membership'],
+  ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
@@ -418,6 +424,16 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LegacyOpenItemController.list': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerTotals': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOptions': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
     'tenant',

@@ -306,6 +306,150 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
   });
 });
 
+describe('LegacyOpenItemService.customerTotals', () => {
+  type Args = { where: unknown };
+
+  function build(groups: unknown[], overdueRows: unknown[] = []) {
+    const groupBy = jest.fn((args: Args & { by?: string[] }) =>
+      Promise.resolve<unknown[]>(
+        args.by?.[0] === 'legal_entity_id'
+          ? [{ legal_entity_id: 'le1', _sum: {}, _count: { _all: 0 } }]
+          : groups,
+      ),
+    );
+    const aggregate = jest.fn((_args: Args) =>
+      Promise.resolve({
+        _sum: { remaining_amount: new Prisma.Decimal(groups.length * 10) },
+      }),
+    );
+    const findMany = jest.fn((_args: Args) => Promise.resolve(overdueRows));
+    const customers = jest.fn((_args: Args) =>
+      Promise.resolve([
+        { id: 'c1', company_name: 'Alpha GmbH', first_name: null },
+      ]),
+    );
+    const service = new LegacyOpenItemService(
+      {
+        legacyDocument: {
+          groupBy,
+          aggregate,
+          findMany,
+          findFirst: () =>
+            Promise.resolve({ payload_json: { balance_as_of: '2000-01-31' } }),
+        },
+        customer: { findMany: customers },
+        legalEntity: {
+          findMany: () =>
+            Promise.resolve([{ id: 'le1', name: 'Autohaus Eins' }]),
+        },
+      } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    return { service, groupBy, aggregate, findMany, customers };
+  }
+
+  const group = (customer_id: string | null) => ({
+    customer_id,
+    _sum: { remaining_amount: new Prisma.Decimal(10) },
+    _count: { _all: 1 },
+  });
+
+  it('returns one page of totals, counting customers and reading only the tenant', async () => {
+    const overdueRow = {
+      id: 'd1',
+      doc_no: 'RE-1',
+      doc_date: new Date('2000-01-01'),
+      due_date: new Date('2000-02-01'),
+      currency: 'EUR',
+      gross_total: new Prisma.Decimal(10),
+      remaining_amount: new Prisma.Decimal(10),
+      customer_id: null,
+      customer: null,
+      payload_json: {},
+    };
+    const { service, groupBy, aggregate, findMany, customers } = build(
+      [group('c1'), group(null)],
+      [overdueRow],
+    );
+    const result = await service.customerTotals({}, { page: 2, pageSize: 1 });
+    expect(result).toEqual({
+      as_of: '2000-01-31',
+      legal_entities: [
+        {
+          legal_entity_id: 'le1',
+          name: 'Autohaus Eins',
+          as_of: '2000-01-31',
+          count: 0,
+          remaining_amount: '0.00',
+          overdue_amount: '0.00',
+        },
+      ],
+      items: [
+        {
+          customer_id: null,
+          customer_name: '',
+          count: 1,
+          remaining_amount: '10.00',
+          overdue_amount: '10.00',
+        },
+      ],
+      page: 2,
+      page_size: 1,
+      total: 2,
+      totals: { remaining_amount: '20.00', overdue_amount: '10.00' },
+      aging: { buckets: expect.any(Array) },
+    });
+    for (const mock of [groupBy, aggregate, findMany, customers]) {
+      expect(JSON.stringify(mock.mock.calls[0][0].where)).toContain(
+        '"tenant_id":"t1"',
+      );
+    }
+  });
+
+  it('is empty without a snapshot', async () => {
+    const { service } = build([]);
+    await expect(
+      service.customerTotals({}, { page: 1, pageSize: 50 }),
+    ).resolves.toMatchObject({
+      items: [],
+      total: 0,
+      totals: { remaining_amount: '0.00', overdue_amount: '0.00' },
+    });
+  });
+});
+
+describe('LegacyOpenItemService.customerOptions', () => {
+  it('caps the options, flags more matches and reads only the tenant', async () => {
+    const findMany = jest.fn((_args: { where: unknown; take: number }) =>
+      Promise.resolve(
+        Array.from({ length: 21 }, (_, i) => ({
+          id: `c${i}`,
+          company_name: null,
+          first_name: 'Franz',
+          last_name: `Huber ${i}`,
+        })),
+      ),
+    );
+    const service = new LegacyOpenItemService(
+      { customer: { findMany } } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    const result = await service.customerOptions({ search: 'Hub' });
+    expect(result.options).toHaveLength(20);
+    expect(result.options[0]).toEqual({
+      customer_id: 'c0',
+      customer_name: 'Franz Huber 0',
+    });
+    expect(result.has_more).toBe(true);
+    const [args] = findMany.mock.calls[0];
+    expect(args.take).toBe(21);
+    expect(args.where).toMatchObject({
+      tenant_id: 't1',
+      legacyDocumentsAsCustomer: { some: { tenant_id: 't1' } },
+    });
+  });
+});
+
 describe('LegacyOpenItemService.list', () => {
   it('reads rows, overdue sum and age groups over the same typo hits', async () => {
     const findMany = jest.fn((_args: { where: object }) => Promise.resolve([]));

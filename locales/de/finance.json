@@ -1693,7 +1693,9 @@
       "docDate": "Belegdatum",
       "dueDate": "Fällig",
       "original": "Ursprung",
-      "remaining": "Rest"
+      "remaining": "Rest",
+      "count": "Anzahl",
+      "open": "Offen"
     },
     "docType": {
       "INVOICE": "Rechnung",
@@ -1719,6 +1721,13 @@
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
     },
+    "views": {
+      "items": "Posten",
+      "customers": "Kunden"
+    },
+    "noCustomer": "Ohne Kunde",
+    "moreCustomers": "Mehr Treffer: genauer suchen.",
+    "customersLoadFailed": "Kunden konnten nicht geladen werden.",
     "overdueSince_one": "Überfällig seit {{count}} Tag",
     "overdueSince_other": "Überfällig seit {{count}} Tagen",
     "firstPage": "Erste Seite",
