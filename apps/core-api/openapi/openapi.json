@@ -7623,6 +7623,47 @@
         ]
       }
     },
+    "/api/customers/{id}/payment-terms": {
+      "patch": {
+        "operationId": "CustomerController_updatePaymentTerms",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerPaymentTermsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the payment terms of a customer (accounting, admin, owner)",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
     "/api/customers/{id}/lift-legacy-restriction": {
       "post": {
         "operationId": "CustomerController_liftLegacyRestriction",
@@ -49216,6 +49257,22 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "UpdateCustomerPaymentTermsDto": {
+        "type": "object",
+        "properties": {
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 365
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
           }
         }
       },

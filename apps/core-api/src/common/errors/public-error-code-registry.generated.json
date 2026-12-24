@@ -1036,6 +1036,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_PRICE_GROUP_INACTIVE": {
       "public": false,
       "params": []

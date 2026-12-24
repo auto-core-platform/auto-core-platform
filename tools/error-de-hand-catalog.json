@@ -189,6 +189,7 @@
   "CUSTOMER_BLOCKED_INVOICING": "Für diesen Kunden dürfen keine Rechnungen ausgestellt werden, da eine Rechnungssperre aktiv ist.",
   "CUSTOMER_BLOCKED_ORDERS": "Für diesen Kunden dürfen keine neuen Aufträge oder Kostenvoranschläge angelegt werden, da eine Vollsperre aktiv ist.",
   "CUSTOMER_BLOCK_FORBIDDEN": "Nur Inhaber oder Administratoren dürfen den Sperrstatus eines Kunden ändern.",
+  "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": "Das Zahlungsziel ändern nur Buchhaltung, Admin oder Inhaber.",
   "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": "Nur Inhaber dürfen eine Kundensperre aufheben.",
   "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": "Bitte geben Sie einen Grund für die Aufhebung der Kundensperre an.",
   "CUSTOMER_ERASE_TYRE_SETS_STORED": "Reifensätze im Lager ({{count}}): {{numbers}}. Bitte zuerst ausgeben oder entsorgen.",

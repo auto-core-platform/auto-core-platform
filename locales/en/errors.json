@@ -251,6 +251,7 @@
     "CUSTOMER_NAME_REQUIRED": "Enter a name: last or first name, or the company name for companies.",
     "CUSTOMER_NOT_FOUND": "Customer not found.",
     "CUSTOMER_NO_CHANGES": "No changes to save.",
+    "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": "Only accounting, admins or owners change payment terms.",
     "CUSTOMER_PRICE_GROUP_INACTIVE": "Customer price group inactive.",
     "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Customer price group not found.",
     "CUSTOMER_PROPOSAL_INVALID": "CUSTOMER_PROPOSAL_INVALID: not a customer create proposal",

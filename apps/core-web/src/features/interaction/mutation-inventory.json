@@ -361,6 +361,12 @@
       "serverConfirmedReason": "GDPR erasure is irreversible and guarded by the server (loaner out, open reservations, roles); the client cannot predict or roll it back."
     },
     {
+      "operationId": "customer.payment-terms",
+      "owningHook": "useUpdateCustomerPaymentTerms",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",

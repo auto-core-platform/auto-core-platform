@@ -251,6 +251,7 @@
     "CUSTOMER_NAME_REQUIRED": "Bitte einen Namen eingeben: Nachname oder Vorname, bei Firmen den Firmennamen.",
     "CUSTOMER_NOT_FOUND": "Kunde nicht gefunden.",
     "CUSTOMER_NO_CHANGES": "Die übermittelten Änderungen entsprechen den aktuellen Kundendaten.",
+    "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": "Das Zahlungsziel ändern nur Buchhaltung, Admin oder Inhaber.",
     "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
     "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
     "CUSTOMER_PROPOSAL_INVALID": "Der Kundenvorschlag ist ungültig oder unvollständig.",
