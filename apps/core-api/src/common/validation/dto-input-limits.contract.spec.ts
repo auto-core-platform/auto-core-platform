@@ -30,7 +30,7 @@ const BASELINE: string[] = JSON.parse(
   ),
 ) as string[];
 
-const BASELINE_SIZE_CAP = 428;
+const BASELINE_SIZE_CAP = 427;
 
 describe('DTO input limits (baseline ratchet)', () => {
   let violations: string[];
