@@ -34,8 +34,8 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
-  const { billing, setBilling, chosen } = useLoanerReturnBilling()
-  const discard = useLoanerDiscardGuard(form.dirty || chosen, onClose)
+  const { billing, setBilling, dirty } = useLoanerReturnBilling(form.dirty)
+  const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
