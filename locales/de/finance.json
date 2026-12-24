@@ -1894,5 +1894,47 @@
     "transferAlreadyOpen": "Umlagerung schon offen:",
     "transferRequested": "Umlagerung {{number}} angefordert",
     "transferFailed": "Umlagerung konnte nicht angefordert werden."
+  },
+  "revenue": {
+    "title": "Umsatz",
+    "from": "Von",
+    "to": "Bis",
+    "site": "Standort",
+    "export": "CSV exportieren",
+    "fileName": "umsatz",
+    "totals": "Summen",
+    "invoiced": "Rechnungen",
+    "credited": "Gutschriften",
+    "revenue": "Umsatz",
+    "bySource": "Nach Bereich",
+    "byGroup": "Nach Erlösgruppe",
+    "documents": "Belege",
+    "sum": "Summe ({{count}})",
+    "showMore": "Mehr anzeigen",
+    "noGroup": "Ohne Erlösgruppe",
+    "empty": "Keine Belege im Zeitraum.",
+    "reversedPeriod": "Von liegt nach Bis.",
+    "loadFailed": "Umsatz konnte nicht geladen werden.",
+    "totalsHintLabel": "So wird gerechnet",
+    "totalsHint": "Ausgestellte Rechnungen nach Rechnungsdatum, finalisierte Gutschriften abgezogen. Bei Differenzbesteuerung ist die USt die Margen-USt.",
+    "columns": {
+      "date": "Datum",
+      "kind": "Belegart",
+      "number": "Nummer",
+      "customer": "Kunde",
+      "source": "Bereich",
+      "net": "Netto",
+      "vat": "USt",
+      "gross": "Brutto"
+    },
+    "source": {
+      "workshop": "Werkstatt",
+      "vehicle_sales": "Fahrzeugverkauf",
+      "other": "Theke & Sonstiges"
+    },
+    "kind": {
+      "invoice": "Rechnung",
+      "credit_note": "Gutschrift"
+    }
   }
 }
