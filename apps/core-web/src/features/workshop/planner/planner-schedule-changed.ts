@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { getErrorBody, getErrorCode } from '@/lib/error-utils'
+import { formatDateLabel, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 import type { PlannerBooking } from '@/api/workshop'
 import { storedWindow } from '@/components/workshop/planner/planner-extend'
 
@@ -21,6 +22,25 @@ export function expectedSlotPayload(slot: SeenSlot | undefined) {
     expectedScheduledStartAt: slot.startIso,
     expectedScheduledEndAt: slot.endIso,
   }
+}
+
+/** "Bay, date from–to" of a slot on the planner's clock. */
+export function slotLabel(
+  slot: { bayId: string; startIso: string; endIso: string },
+  context: { bays?: Array<{ id: string; name: string }>; plannerTimezone: string },
+): string {
+  const start = new Date(slot.startIso)
+  const date = formatDateLabel(formatLocalDateInZone(start, context.plannerTimezone), context.plannerTimezone)
+  const startTime = formatTimeInZone(slot.startIso, context.plannerTimezone)
+  const endTime = formatTimeInZone(slot.endIso, context.plannerTimezone)
+  const endDay = formatLocalDateInZone(new Date(slot.endIso), context.plannerTimezone)
+  // An end on a later day (AUT-2410) names that day, so the toast does not read like an unchanged booking.
+  const range =
+    endDay === formatLocalDateInZone(start, context.plannerTimezone)
+      ? `${startTime}–${endTime}`
+      : `${startTime} – ${formatDateLabel(endDay, context.plannerTimezone)} ${endTime}`
+  const bay = context.bays?.find((row) => row.id === slot.bayId)?.name
+  return bay ? `${bay}, ${date} ${range}` : `${date} ${range}`
 }
 
 /**

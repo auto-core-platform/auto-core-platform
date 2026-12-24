@@ -10,9 +10,9 @@ import {
   expectedSlotPayload,
   scheduleChangedMessage,
   seenSlot,
+  slotLabel,
   type SeenSlot,
 } from '@/features/workshop/planner/planner-schedule-changed'
-import { formatDateLabel, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
 type RescheduleContext = {
   bookings: PlannerBooking[]
@@ -57,21 +57,6 @@ function plannerMove(input: {
     })
   }
   return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce }
-}
-
-function slotLabel(slot: Slot, context: RescheduleContext): string {
-  const start = new Date(slot.startIso)
-  const date = formatDateLabel(formatLocalDateInZone(start, context.plannerTimezone), context.plannerTimezone)
-  const startTime = formatTimeInZone(slot.startIso, context.plannerTimezone)
-  const endTime = formatTimeInZone(slot.endIso, context.plannerTimezone)
-  const endDay = formatLocalDateInZone(new Date(slot.endIso), context.plannerTimezone)
-  // An end on a later day (AUT-2410) names that day, so the toast does not read like an unchanged booking.
-  const range =
-    endDay === formatLocalDateInZone(start, context.plannerTimezone)
-      ? `${startTime}–${endTime}`
-      : `${startTime} – ${formatDateLabel(endDay, context.plannerTimezone)} ${endTime}`
-  const bay = context.bays?.find((row) => row.id === slot.bayId)?.name
-  return bay ? `${bay}, ${date} ${range}` : `${date} ${range}`
 }
 
 export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: RescheduleContext) {
