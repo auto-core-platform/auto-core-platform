@@ -207,7 +207,7 @@ test.describe('AUT-1539: Gebuchte Eingangsrechnung stornieren und als Entwurf ko
     await expect(dialog.getByRole('alert')).toContainText('Sperrdatum 30.11.2026')
     await expect(dialog.getByRole('alert')).toContainText(CANCEL.periodLockedHint)
     const dateInput = dialog.getByLabel(COUNTER_ENTRY.dateLabel)
-    await expect(dateInput).toHaveValue('2026-12-01')
+    await expect(dateInput).toHaveValue('01.12.2026')
     await testInfo.attach('purchase-bill-cancel-period-locked-de', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: COUNTER_ENTRY.confirm }).click()
