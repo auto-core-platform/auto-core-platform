@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentPolicyRule } from '@/api/agent-policy'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -90,6 +91,27 @@ describe('AgentRulesSettingsTab', () => {
     render(<AgentRulesSettingsTab />)
 
     expect(row('customer.create').getByRole('radio', { name: 'Nur Vorschlag' })).toBeDisabled()
+  })
+
+  it('shows the message when saving fails and keeps the old choice', () => {
+    const failed = vi.spyOn(toast, 'error')
+    state.mutate.mockImplementation((_variables, options: { onError: (error: unknown) => void }) => options.onError(new Error('Nicht erlaubt')))
+    render(<AgentRulesSettingsTab />)
+
+    fireEvent.click(row('customer.create').getByRole('radio', { name: 'Nur Vorschlag' }))
+
+    expect(failed).toHaveBeenCalledWith('Nicht erlaubt')
+    expect(row('customer.create').getByRole('radio', { name: 'Aus' })).toBeChecked()
+  })
+
+  it('names the actions and choices in English', async () => {
+    await i18n.changeLanguage('en')
+    await Promise.all([ensureNamespaceLoaded('settings'), ensureNamespaceLoaded('agent')])
+    render(<AgentRulesSettingsTab />)
+
+    expect(row('customer.create').getByText('Create customer')).toBeInTheDocument()
+    expect(row('customer.create').getByRole('radio', { name: 'Propose only' })).toBeInTheDocument()
+    await i18n.changeLanguage('de')
   })
 
   it('offers a retry when the rules cannot be loaded', () => {
