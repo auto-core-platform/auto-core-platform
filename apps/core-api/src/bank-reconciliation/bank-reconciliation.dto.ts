@@ -243,6 +243,14 @@ export class BankTransactionItemDto {
 
   @ApiProperty({
     type: String,
+    nullable: true,
+    description:
+      'AUT-2978: document number when filed under an open item of the previous system.',
+  })
+  ignored_legacy_doc_no!: string | null;
+
+  @ApiProperty({
+    type: String,
     format: 'uuid',
     nullable: true,
     description:

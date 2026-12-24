@@ -1108,7 +1108,9 @@
         "plate": "Kennzeichen",
         "scheduled": "Termin",
         "mechanic": "Mechaniker",
-        "total": "Summe (netto)"
+        "total": "Summe (netto)",
+        "pickup": "Abholung",
+        "reason": "Grund"
       },
       "overdue": "Überfällig",
       "quickFilters": {
@@ -1122,6 +1124,21 @@
       },
       "noAppointment": "Ohne Termin",
       "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
+      "blocker": {
+        "overApproval": "Mehrkosten mit dem Kunden klären",
+        "waitingParts": "Wartet auf Teile",
+        "waitingCustomer": "Wartet auf Kunde",
+        "pickupOverdue": "Abholung überfällig",
+        "noMechanic": "Kein Mechaniker"
+      },
+      "since": {
+        "minutes_one": "seit {{count}} min",
+        "minutes_other": "seit {{count}} min",
+        "hours_one": "seit {{count}} h",
+        "hours_other": "seit {{count}} h",
+        "days_one": "seit {{count}} T.",
+        "days_other": "seit {{count}} T."
+      },
       "emptyOpenElsewhere_one": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
@@ -3756,7 +3773,7 @@
     "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
     "pickSourceEmpty": "Keine Quelle verfügbar.",
     "templates": {
-      "workshopToday": "Heute in der Werkstatt",
+      "workshopToday": "Heute fällig",
       "workshopReady": "Fertig zur Abholung",
       "workshopPickupToday": "Abholung heute zugesagt",
       "workshopEstimatePending": "KVA wartet auf Antwort",

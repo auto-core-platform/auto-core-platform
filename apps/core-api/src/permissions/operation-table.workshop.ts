@@ -902,13 +902,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'TyreOutboundAssignmentController.assign': op(
-    'tyre.set.check_out',
+    'tyre.set.update',
     BACK_OFFICE,
     'site',
     ['business_state'],
   ),
   'TyreOutboundAssignmentController.release': op(
-    'tyre.set.check_out',
+    'tyre.set.update',
     BACK_OFFICE,
     'site',
     ['business_state'],
@@ -927,8 +927,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'TyreStorageController.cappedCount': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.binOccupancy': op(
-    'tyre.set.read',
-    BACK_OFFICE,
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
+    'site',
+  ),
+  'TyreStorageController.search': op(
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
+    'site',
+  ),
+  'TyreStorageController.racks': op(
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
     'site',
   ),
   'TyreStorageController.findOne': op(
@@ -939,8 +949,9 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'TyreStorageController.create': op('tyre.set.create', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  // Desk-only: check-in and check-out are also the technician's, so the swap names desk rights (AUT-4182).
   'TyreStorageController.swap': op(
-    ['tyre.set.check_out', 'tyre.set.check_in', 'tyre.set.create'],
+    ['tyre.set.update', 'tyre.set.create'],
     BACK_OFFICE,
     'site',
     ['business_state'],
@@ -951,23 +962,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ]),
   'TyreStorageController.checkIn': op(
     'tyre.set.check_in',
-    BACK_OFFICE,
+    BACK_OFFICE_TECH,
     'site',
     ['business_state'],
   ),
+  // Desk-only like the other keys on `tyre.set.update`: technicians hold check-in (AUT-4182).
   'TyreStorageController.billStorageFee': op(
-    'tyre.set.check_in',
+    'tyre.set.update',
     BACK_OFFICE,
     'site',
     ['business_state'],
   ),
   'TyreStorageController.checkOut': op(
     'tyre.set.check_out',
-    BACK_OFFICE,
+    BACK_OFFICE_TECH,
     'site',
     ['business_state'],
   ),
-  'TyreStorageController.move': op('tyre.set.move', BACK_OFFICE, 'site', [
+  'TyreStorageController.move': op('tyre.set.move', BACK_OFFICE_TECH, 'site', [
     'business_state',
   ]),
   'TyreStorageController.dispose': op('tyre.set.dispose', BACK_OFFICE, 'site', [
@@ -978,15 +990,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_TECH,
     'site',
   ),
-  'TyreReceiptController.generate': op(
-    'tyre.set.check_in',
-    BACK_OFFICE,
-    'site',
-    ['business_state'],
-  ),
+  // Desk-only work keys on `tyre.set.update`: technicians hold the check-in/out keys for the floor (AUT-4182).
+  'TyreReceiptController.generate': op('tyre.set.update', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
   'TyreReceiptController.download': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreReceiptController.addSignature': op(
-    'tyre.set.check_in',
+    'tyre.set.update',
     BACK_OFFICE,
     'site',
     ['business_state'],

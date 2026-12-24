@@ -1,42 +1,50 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import type { GewaehrleistungDueWindow } from '@/api/vehicle-stock'
+import type { GewaehrleistungDueWindow, GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { useMySites, type MeSite } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import type { DueRow } from './gewaehrleistung-due-rows'
+import {
+  DEFAULT_DUE_STAND,
+  DEFAULT_DUE_WINDOW,
+  DUE_WINDOWS,
+  parseDueStand,
+  parseDueWindow,
+} from './gewaehrleistung-due-params'
 
-export const DUE_WINDOWS: readonly GewaehrleistungDueWindow[] = [30, 60, 90, 'expired']
 export type DueWindow = GewaehrleistungDueWindow
 
-const DEFAULT_WINDOW: DueWindow = 30
-
-/** Unknown or hand-edited values (`?days=45`) fall back to the default window instead of reaching the API. */
-function parseWindow(value: string | null): DueWindow {
-  return DUE_WINDOWS.find((window) => String(window) === value) ?? DEFAULT_WINDOW
-}
-
-/** Due window kept in `?days=`, so Back, reload and shared links keep it. The default stays out of the URL. */
-export function useDueWindowParam(): [DueWindow, (value: DueWindow) => void] {
+/** A list filter kept in the URL, so Back, reload, shared links and dashboard widgets keep it; the default stays out. */
+function useDueUrlParam(key: string, fallback: string): [string | null, (value: string) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
-  const windowDays = parseWindow(searchParams.get('days'))
-  const setWindowDays = useCallback(
-    (value: DueWindow) =>
+  const setValue = useCallback(
+    (value: string) =>
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
-          if (value === DEFAULT_WINDOW) next.delete('days')
-          else next.set('days', String(value))
+          if (value === fallback) next.delete(key)
+          else next.set(key, value)
           return next
         },
         { replace: true },
       ),
-    [setSearchParams],
+    [fallback, key, setSearchParams],
   )
-  return [windowDays, setWindowDays]
+  return [searchParams.get(key), setValue]
+}
+
+export function useDueWindowParam(): [DueWindow, (value: DueWindow) => void] {
+  const [value, setValue] = useDueUrlParam('days', String(DEFAULT_DUE_WINDOW))
+  const setWindowDays = useCallback((window: DueWindow) => setValue(String(window)), [setValue])
+  return [parseDueWindow(value), setWindowDays]
+}
+
+export function useDueStandParam(): [GewaehrleistungFollowUpStand, (value: GewaehrleistungFollowUpStand) => void] {
+  const [value, setValue] = useDueUrlParam('stand', DEFAULT_DUE_STAND)
+  return [parseDueStand(value), setValue]
 }
 
 function windowOptionLabel(t: TFunction<'vehicles'>, window: DueWindow) {
@@ -57,7 +65,7 @@ export function WindowSelect({ value, onChange }: { value: DueWindow; onChange: 
         aria-label={t('gewaehrleistungDue.windowAria')}
         className="h-10 w-full rounded-md border bg-background px-3 text-base md:text-sm"
         value={value}
-        onChange={(event) => onChange(parseWindow(event.target.value))}
+        onChange={(event) => onChange(parseDueWindow(event.target.value))}
       >
         {DUE_WINDOWS.map((days) => (
           <option key={days} value={days}>
@@ -136,7 +144,8 @@ const NO_SITES: MeSite[] = []
 /** Site filter state of the list and what depends on it: the sites to offer, the shown scope and whether the site column shows. */
 export function useDueSiteScope() {
   const { t } = useTranslation('vehicles')
-  const [siteFilter, setSiteFilter] = useState('')
+  const [siteParam, setSiteFilter] = useDueUrlParam('siteId', '')
+  const siteFilter = siteParam ?? ''
   const sites = useMySites().data ?? NO_SITES
   const activeSiteId = useAuthSession().data?.activeSiteId ?? undefined
   return {

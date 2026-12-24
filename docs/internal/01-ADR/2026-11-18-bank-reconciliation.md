@@ -128,3 +128,12 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 - **Manual transfers.** A transfer recorded by hand on the invoice (AUT-2640) is exported in the same file with Art `Manuell`; Bankreferenz and Rest der Überweisung are empty, Verwendungszweck is its reference, Buchungsdatum its value date. Its reversal is a `Storno` line if it was exported before; reversed before the first export, both are omitted. Transfers recorded before this change are part of the next batch.
 - **Exactly once.** A manual transfer exported as `Manuell` and later linked to a statement line is not exported again. It can still be unlinked; an exported `Zuordnung` cannot.
 - **Unchanged.** One batch per legal entity, every query bound to `tenant_id` and legal entity. Credit refunds and credit offsets are not part of this file.
+
+## Amendment (2026-12-23) — Credits for open items of the previous system
+
+[AUT-2978](https://linear.app/auto-core-platform/issue/AUT-2978): a customer may pay a debt that exists only in the legacy open items (ADR-0031). ACP books nothing for it; accounting settles it.
+
+- **Hint.** For a whole, open EUR credit whose reference names the document number of an open receivable (current applied snapshot, same tenant and legal entity, remaining amount above zero), the suggestions name that item with customer and remaining amount. Only callers with `legacy_open_item.read` get it.
+- **Filing.** One action moves the credit to Ignoriert with the reason "Altposten Vorsystem" and the document number. No `Payment` is written and the legacy document stays unchanged. A `bank_legacy_filings` row records the filing.
+- **Undo.** Restoring the credit marks the filing reversed.
+- **Export.** The reconciliation CSV carries each filing once as `Altposten Vorsystem`, and an exported filing that was undone once as `Storno` with a negative amount. These lines have no payment in ACP, so the column Betrag adds up to the active payments plus the active filings.

@@ -238,6 +238,9 @@
     "sourceUnavailable": "Widget-Quelle ist nicht mehr verfügbar.",
     "unknownGroup": "Unbekannt",
     "sources": {
+      "credit-notes": "Gutschriften",
+      "estimates": "Kostenvoranschläge",
+      "stock-transfers": "Umlagerungen",
       "workshop-orders": "Werkstattaufträge",
       "purchase-bills": "Eingangsrechnungen",
       "purchase-orders": "Bestellungen",
@@ -251,6 +254,11 @@
       "pickerl-due": "Pickerl fällig"
     },
     "fields": {
+      "creditNoteNumber": "Gutschriftnummer",
+      "estimateNumber": "KV-Nummer",
+      "fromSite": "Von",
+      "toSite": "Nach",
+      "transferNumber": "Umlagerungsnummer",
       "warrantyEnds": "Frist endet",
       "orderNumber": "Auftragsnr.",
       "orderNumberShort": "Auftrag Nr.",
