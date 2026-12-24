@@ -15,7 +15,7 @@ import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
-import { createDashboardAddWidgetAction } from './dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -385,6 +385,7 @@ describe('entity action registry helpers', () => {
       createSetCreditorAccountAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
+      createDashboardResetWidgetsAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
       createTriageSeenAction(passthroughT as TFunction<'agent'>),

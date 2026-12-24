@@ -33097,6 +33097,30 @@
         ]
       }
     },
+    "/api/dashboard-widgets/replace": {
+      "post": {
+        "operationId": "DashboardWidgetsController_replace",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/dashboard-widgets/swap": {
       "post": {
         "operationId": "DashboardWidgetsController_swap",
@@ -81986,6 +82010,22 @@
           "href",
           "displayType",
           "id"
+        ]
+      },
+      "ReplaceDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "description": "The caller's complete list afterwards, in display order; an empty list removes every widget.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateDashboardWidgetDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
         ]
       },
       "SwapDashboardWidgetsDto": {

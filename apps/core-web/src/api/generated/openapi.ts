@@ -10293,6 +10293,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_replace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard-widgets/swap": {
         parameters: {
             query?: never;
@@ -25521,6 +25537,10 @@ export interface components {
             id: string;
             /** @description Original creation time (ISO 8601, in the past); keeps the slot of a restored widget. */
             createdAt?: string;
+        };
+        ReplaceDashboardWidgetsDto: {
+            /** @description The caller's complete list afterwards, in display order; an empty list removes every widget. */
+            widgets: components["schemas"]["CreateDashboardWidgetDto"][];
         };
         SwapDashboardWidgetsDto: {
             firstId: string;
@@ -46221,6 +46241,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OfferDashboardWidgetDefaultsResponseDto"];
                 };
+            };
+        };
+    };
+    DashboardWidgetsController_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
