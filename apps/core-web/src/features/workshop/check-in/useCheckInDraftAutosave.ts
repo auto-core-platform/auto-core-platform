@@ -15,6 +15,7 @@ import {
 import {
   type CheckInOrderPrefill,
   snapshotsEqual,
+  withoutMedia,
   type CheckInDraftSnapshot,
 } from './check-in-draft'
 import {
@@ -57,6 +58,8 @@ type Options = {
   sendTurn?: CheckInSendTurn
   /** Photos still queued for upload; damage markers are sent without them until they are on the server. */
   pendingMediaIds?: () => Promise<string[]>
+  /** Queued photos that will not upload on their own: a draft missing only their links may be completed. */
+  givenUpMediaIds?: () => string[]
 }
 
 type PersistDraft = Options['persistDraftLocally']
@@ -113,6 +116,12 @@ async function whileRunning(sync: CheckInDraftSync, run: () => Promise<void>): P
 /** The server holds exactly this draft, and no running save is about to change that. */
 function isStored(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot): boolean {
   return sync.unsent === null && sync.running === 0 && holdsDraft(sync, snapshot)
+}
+
+/** The server holds this draft, apart from links to photos whose upload gave up. They stay unsent for a retry. */
+function isStoredWithout(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot, mediaIds: string[]): boolean {
+  const stripped = withoutMedia(snapshot, mediaIds)
+  return stripped !== snapshot && sync.running === 0 && holdsDraft(sync, stripped)
 }
 
 function isRefused(sync: CheckInDraftSync, snapshot: CheckInDraftSnapshot): boolean {
@@ -176,6 +185,7 @@ export function useCheckInDraftAutosave({
   orderPrefill,
   sendTurn,
   pendingMediaIds,
+  givenUpMediaIds,
 }: Options) {
   const { t } = useTranslation('workshop')
   const updateDraft = useUpdateWorkshopCheckInDraft()
@@ -458,10 +468,12 @@ export function useCheckInDraftAutosave({
     }
     const { merges } = sync
     if (!isRefused(sync, draft)) await triggerAutoSave(draft, { immediate: true })
-    if (isStored(sync, draft)) return turn.revision(sync.revision)
+    const isReady = (current: CheckInDraftSnapshot) =>
+      isStored(sync, current) || isStoredWithout(sync, current, givenUpMediaIds?.() ?? [])
+    if (isReady(draft)) return turn.revision(sync.revision)
     // Undefined: the server does not hold this draft yet.
-    return sync.merges !== merges && draftRef.current && isStored(sync, draftRef.current) ? 'merged' : undefined
-  }, [draft, readOnly, triggerAutoSave, turn])
+    return sync.merges !== merges && draftRef.current && isReady(draftRef.current) ? 'merged' : undefined
+  }, [draft, givenUpMediaIds, readOnly, triggerAutoSave, turn])
 
   const { replaceDraft, restoreLocalDraft, reapplyLocalDraft, settleWithoutServer } = useCheckInLocalDraft({
     syncRef,

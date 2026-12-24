@@ -61,6 +61,9 @@ async function openTyreSetForPrint(
   await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/${tyreSet.id}`), (route) =>
     route.fulfill({ json: tyreSet }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/settings'), (route) =>
+    route.fulfill({ json: { storageFeeCurrentPeriod: null } }),
+  )
   await new AutoCorePage(page, 'Reifenlager').navigate(`/workshop/tyre-storage/${tyreSet.id}`)
   await expect(page.getByRole('heading', { name: tyreSet.label, exact: true })).toBeVisible()
   return page.locator('.tyre-set-print-tag')
@@ -876,6 +879,9 @@ test.describe('Reifenlager', () => {
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
     }
+    // AUT-4159: a stored set asks for the current fee season.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/settings'), (route) =>
+      route.fulfill({ json: { storageFeeCurrentPeriod: null } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
       route.fulfill({ json: createMockListResponse([]) }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {

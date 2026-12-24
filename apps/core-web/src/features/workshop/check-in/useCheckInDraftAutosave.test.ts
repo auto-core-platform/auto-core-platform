@@ -472,13 +472,13 @@ describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => 
 describe('useCheckInDraftAutosave: the revision belongs to the record the draft is based on', () => {
   const http = (status: number, code?: string) => Object.assign(new Error('refused'), { status, code })
 
-  async function openDraft() {
+  async function openDraft(photos: Pick<Parameters<typeof useCheckInDraftAutosave>[0], 'pendingMediaIds' | 'givenUpMediaIds'> = {}) {
     mutateAsync.mockReset()
     mutateAsync.mockImplementation(async ({ body }) => ({ ...baseRecord, ...body, revision: body.expected_revision + 1 }))
     vi.mocked(toast.error).mockClear()
     const onRevisionConflict = vi.fn(async () => null)
     const hook = renderHook(
-      ({ record }) => useCheckInDraftAutosave({ orderId: 'order-1', record, readOnly: record.status === 'COMPLETED', onRevisionConflict }),
+      ({ record }) => useCheckInDraftAutosave({ orderId: 'order-1', record, readOnly: record.status === 'COMPLETED', onRevisionConflict, ...photos }),
       { initialProps: { record: baseRecord } },
     )
     await waitFor(() => expect(hook.result.current.draft?.odometer).toBe(88000))
@@ -587,6 +587,20 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
 
     expect(await flush()).toBe('merged')
     expect(result.current.draft).toMatchObject({ odometer: 88100, items_left: 'Kindersitz' })
+    expect(await flush()).toBe(4)
+  })
+
+  it('says the same when a marker names a photo whose upload gave up', async () => {
+    const { result, flush } = await openDraft({ pendingMediaIds: async () => ['lost'], givenUpMediaIds: () => ['lost'] })
+    mutateAsync.mockRejectedValueOnce(http(409, 'CHECK_IN_CONFLICT'))
+    vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValueOnce({ ...baseRecord, revision: 3, items_left: 'Kindersitz' })
+    const marker = { id: 'm', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: ['lost'] }
+    act(() => result.current.patchDraft({ damage_markers: [marker] }))
+
+    expect(await flush()).toBe('merged')
+    expect(lastBody()).toMatchObject({ items_left: 'Kindersitz', damage_markers: [{ ...marker, media_ids: [] }], expected_revision: 3 })
+    // The link stays on the device for a retry and does not block completing.
+    expect(result.current.draft?.damage_markers).toEqual([marker])
     expect(await flush()).toBe(4)
   })
 

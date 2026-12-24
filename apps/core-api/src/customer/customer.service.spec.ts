@@ -70,6 +70,11 @@ describe('CustomerService', () => {
     getAuthenticatedUser: mockGetAuthenticatedUser,
   };
   const mockPrisma = {
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
     customerMerge: { findFirst: jest.fn() },
     registrationDocumentIntake,
     customer,
@@ -1002,6 +1007,93 @@ describe('CustomerService', () => {
 
     expect(mockPrisma.customer.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ vat_id: 'ATU12345675' }),
+    });
+  });
+
+  describe('company country of a new customer (AUT-4404)', () => {
+    const companies = [
+      { country: 'AT', zip: '1010', vatId: 'ATU12345675', other: '10115' },
+      { country: 'DE', zip: '10115', vatId: 'DE123456789', other: '1010' },
+    ];
+    const company = (country: string) =>
+      mockPrisma.site.findFirst.mockResolvedValueOnce({
+        legal_entity: { country_iso: country },
+      });
+
+    it.each(companies)(
+      'stores $country and checks ZIP and UID against it when none is sent',
+      async ({ country, zip, vatId }) => {
+        company(country);
+        mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
+
+        await service.create({
+          type: 'COMPANY',
+          company_name: 'Pilot customer GmbH',
+          address_zip: zip,
+          vat_id: vatId,
+        });
+
+        expect(mockPrisma.customer.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ address_country: country }),
+        });
+      },
+    );
+
+    it.each(companies)(
+      'refuses a ZIP of another format for a company in $country',
+      async ({ country, other }) => {
+        company(country);
+
+        await expect(
+          service.create({
+            type: 'COMPANY',
+            company_name: 'Pilot customer GmbH',
+            address_zip: other,
+          }),
+        ).rejects.toMatchObject({
+          response: {
+            field_issues: [{ field: 'address_zip', code: 'invalid_zip' }],
+          },
+        });
+        expect(mockPrisma.customer.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps the chosen country over the company country', async () => {
+      mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
+
+      await service.create({
+        type: 'COMPANY',
+        company_name: 'Pilot customer GmbH',
+        address_country: 'DE',
+        address_zip: '10115',
+      });
+
+      expect(mockPrisma.customer.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ address_country: 'DE' }),
+      });
+    });
+
+    it('leaves the stored country of an existing customer on update', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        id: 'c-1',
+        type: 'PRIVATE',
+        last_name: 'Muster',
+        address_country: 'AT',
+        address_zip: '1010',
+        vat_id: null,
+      });
+      mockPrisma.customer.update.mockResolvedValue({ id: 'c-1' });
+
+      await service.update('c-1', { address_city: 'Wien' });
+
+      expect(mockPrisma.customer.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.not.objectContaining({
+            address_country: expect.anything(),
+          }),
+        }),
+      );
     });
   });
 

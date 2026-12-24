@@ -43,7 +43,7 @@ import {
   REGISTRATION_INTAKE_MAX_FILES,
 } from './registration-intake-limits.js';
 import { assertRegistrationIntakeRole } from './registration-intake.authorization.js';
-import type { CreateWorkshopOrderDto } from '../workshop/dto/create-workshop-order.dto.js';
+import type { CreateRegistrationIntakeOrderDto } from './dto/create-registration-intake-order.dto.js';
 import { WorkshopIntakeService } from '../workshop/workshop-intake.service.js';
 import { RegistrationIntakeApplyService } from './registration-intake-apply.service.js';
 import type { ApplyRegistrationIntakeDto } from './dto/apply-registration-intake.dto.js';
@@ -286,10 +286,7 @@ export class RegistrationIntakeService {
 
   async createOrder(
     id: string,
-    dto: Pick<
-      CreateWorkshopOrderDto,
-      'odometer' | 'fuelLevel' | 'reportedIssue' | 'notes'
-    >,
+    dto: CreateRegistrationIntakeOrderDto,
   ): Promise<{
     state: string;
     workshopOrderId: string;

@@ -110,7 +110,7 @@ One record per frozen line allocation with a non-zero gross. Eleven fields, in t
 | 4 | Konto | Frozen collective debtor account (`default_debtor_account`) | yes |
 | 5 | Gegenkonto | Frozen revenue account of the line's allocation | yes |
 | 6 | Betrag | Frozen gross of the line, decimal comma, positive | no |
-| 7 | Sollhabenkennzeichen | `S` for an invoice line, `H` for a credit line on the debtor (**A16**). | no |
+| 7 | Sollhabenkennzeichen | `S` for an invoice line, `H` for a credit line on the debtor (**A16**). A negative rounding adjustment uses the opposite side (AUT-2898). | no |
 | 8 | Steuercode | BMD tax key for the line's frozen VAT rate, read from the run's frozen profile snapshot | no |
 | 9 | Text | Deterministic booking text: `RE <number>`, or `CN <number> / RE <original number>` for a credit. The candidate step cuts it to 60 characters for every profile, so a long number shortens this field. OP-Nummer keeps the full number. | yes |
 | 10 | Kostenstelle | Always empty. Cost centers are not modeled. | no |

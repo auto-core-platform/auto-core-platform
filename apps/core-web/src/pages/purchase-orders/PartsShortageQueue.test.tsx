@@ -8,6 +8,7 @@ import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import type { PartsShortage } from '@/api/types'
+import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import PartsShortageQueue from './PartsShortageQueue'
 import type { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
 
@@ -93,6 +94,9 @@ const brakePads: PartsShortage = {
   catalogItemUnit: 'pcs',
   otherSiteStock: [],
   openTransfers: [],
+  vendorCosts: [],
+  vendorHistory: [],
+  brandHasVendor: true,
   suggestedVendorIds: [],
 }
 const freeText: PartsShortage = {
@@ -102,6 +106,24 @@ const freeText: PartsShortage = {
   description: 'Sonderteil',
   catalogItemId: null,
 }
+
+type ListedVendor = { id: string; name: string; supportedBrands: { id: number; name: string }[] }
+
+/** Answers like the server: `requiredBrandIds` (all of them), name search and one page (AUT-2782). */
+function mockVendorList(...vendors: ListedVendor[]) {
+  asMock(vendorApi.useVendors).mockImplementation(((params: DataTableQueryParams) => {
+    const required = params.filters.find((filter) => filter.field === 'requiredBrandIds')?.value?.toString().split(',').map(Number) ?? []
+    const rows = vendors
+      .filter((vendor) => required.every((id) => vendor.supportedBrands.some((brand) => brand.id === id)))
+      .filter((vendor) => vendor.name.toLowerCase().includes((params.search ?? '').toLowerCase()))
+    return { data: { data: rows.slice(0, params.pageSize), meta: { total: rows.length } }, isError: false, isPlaceholderData: false }
+  }) as never)
+}
+
+const vw = [{ id: 7, name: 'VW' }]
+const teileNord: ListedVendor = { id: 'v-1', name: 'Teile Nord', supportedBrands: vw }
+const audiOnly: ListedVendor = { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }
+const teileSued: ListedVendor = { id: 'v-3', name: 'Teile Süd', supportedBrands: vw }
 
 describe('PartsShortageQueue', () => {
   let mutate: ReturnType<typeof vi.fn>
@@ -126,10 +148,7 @@ describe('PartsShortageQueue', () => {
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     reserveMutate = vi.fn()
     asMock(requisitionApi.useReserveShortage).mockReturnValue({ mutate: reserveMutate, isPending: false })
-    asMock(vendorApi.useVendors).mockReturnValue({
-      isSuccess: true,
-      data: { data: [{ id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] }, { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }] },
-    })
+    mockVendorList(teileNord, audiOnly, teileSued)
   })
   afterEach(cleanup)
 
@@ -153,11 +172,10 @@ describe('PartsShortageQueue', () => {
       catalogItemBrandId: 7,
       catalogItemBrandName: 'Volkswagen',
     }
-    const setVendors = (...vendors: unknown[]) =>
-      asMock(vendorApi.useVendors).mockReturnValue({ isSuccess: true, data: { data: vendors } })
-
+    const bosch2 = { id: 'v-bosch2', name: 'Bosch Zentrale', supportedBrands: [{ id: 5, name: 'Bosch' }] }
+    const all2 = { ...allVendor, id: 'v-all2', name: 'Alle Teile' }
     it('offers the Bosch vendor, not the vehicle-make vendor, for a Bosch part on a Skoda, and orders from it', async () => {
-      setVendors(skodaVendor, boschVendor)
+      mockVendorList(skodaVendor, boschVendor, bosch2)
       setShortages({ data: [skodaBosch] })
       renderPage()
       fireEvent.click(screen.getByRole('combobox'))
@@ -171,7 +189,7 @@ describe('PartsShortageQueue', () => {
     })
 
     it('offers only vendors that carry every selected part', async () => {
-      setVendors(boschVendor, allVendor)
+      mockVendorList(boschVendor, allVendor, all2)
       setShortages({ data: [skodaBosch, skodaVw] })
       renderPage()
       fireEvent.click(screen.getByRole('combobox'))
@@ -180,8 +198,8 @@ describe('PartsShortageQueue', () => {
     })
 
     it('names the parts no vendor carries, and offers a vendor again once the selection is split', () => {
-      setVendors(boschVendor, skodaVendor)
-      setShortages({ data: [skodaBosch, skodaVw] })
+      mockVendorList(boschVendor, bosch2, skodaVendor)
+      setShortages({ data: [skodaBosch, { ...skodaVw, brandHasVendor: false }] })
       renderPage()
       expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent('SP-1029-VOL (Volkswagen)')
       expect(screen.getByTestId('no-vendor-hint')).not.toHaveTextContent('BP-1020-BOS')
@@ -192,7 +210,7 @@ describe('PartsShortageQueue', () => {
     })
 
     it('names every branded part when each has a vendor but none carries all', () => {
-      setVendors(boschVendor, { id: 'v-vw', name: 'VW Dienst', supportedBrands: [{ id: 7, name: 'VW' }] })
+      mockVendorList(boschVendor, { id: 'v-vw', name: 'VW Dienst', supportedBrands: [{ id: 7, name: 'VW' }] })
       setShortages({ data: [skodaBosch, skodaVw] })
       renderPage()
       const hint = screen.getByTestId('no-vendor-hint')
@@ -327,9 +345,108 @@ describe('PartsShortageQueue', () => {
 
   it('does not claim a missing vendor while the vendors are still loading', () => {
     setShortages({ data: [brakePads] })
-    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isSuccess: false })
+    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isError: false })
     renderPage()
     expect(screen.queryByText(text.noVendors)).not.toBeInTheDocument()
+  })
+
+  describe('vendor preselection and price (AUT-2782)', () => {
+    const price = () => screen.getByLabelText(deFinance.columns.unitCost)
+    const picker = () => screen.getByRole('combobox', { name: deFinance.columns.vendor })
+    const used = (vendor: ListedVendor, lastOrderedAt: string) => ({ vendorId: vendor.id, vendorName: vendor.name, brandIds: vendor.supportedBrands.map((brand) => brand.id), lastOrderedAt })
+    const known: PartsShortage = {
+      ...brakePads,
+      vendorCosts: [{ vendorId: 'v-1', unitCost: '39.9' }, { vendorId: 'v-3', unitCost: '37.5' }],
+      vendorHistory: [used(audiOnly, '2030-03-03T00:00:00.000Z'), used(teileSued, '2030-03-02T00:00:00.000Z'), used(teileNord, '2030-03-01T00:00:00.000Z')],
+    }
+    const pick = async (name: string) => {
+      fireEvent.click(picker())
+      fireEvent.click(await screen.findByRole('option', { name }))
+    }
+
+    it('preselects the only fitting vendor, so one click orders with the article price', () => {
+      mockVendorList(teileNord, audiOnly)
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(picker()).toHaveTextContent('Teile Nord')
+      expect(price()).toHaveValue('42.50')
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1' }), expect.anything())
+    })
+
+    it('preselects the fitting vendor last used for the part and suggests that vendor’s last price', () => {
+      setShortages({ data: [known] })
+      renderPage()
+      expect(picker()).toHaveTextContent('Teile Süd')
+      expect(price()).toHaveValue('37.5')
+      expect(screen.getByRole('button', { name: text.order })).toBeEnabled()
+    })
+
+    it('follows the vendor with the suggested price, falls back to the article price and keeps a typed price', async () => {
+      mockVendorList(teileNord, teileSued, { id: 'v-4', name: 'Teile West', supportedBrands: vw })
+      setShortages({ data: [known] })
+      renderPage()
+      await pick('Teile Nord')
+      expect(price()).toHaveValue('39.9')
+      await pick('Teile West')
+      expect(price()).toHaveValue('42.50')
+      fireEvent.change(price(), { target: { value: '41' } })
+      await pick('Teile Süd')
+      expect(price()).toHaveValue('41')
+    })
+
+    it('finds the 101st vendor by searching on the server', async () => {
+      const many = Array.from({ length: 101 }, (_, index) => ({ id: `v-${index}`, name: `Lieferant ${String(index + 1).padStart(3, '0')}`, supportedBrands: vw }))
+      mockVendorList(...many)
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.click(picker())
+      expect(screen.queryByRole('option', { name: 'Lieferant 101' })).not.toBeInTheDocument()
+      fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'Lieferant 101' } })
+      fireEvent.click(await screen.findByRole('option', { name: 'Lieferant 101' }))
+      expect(picker()).toHaveTextContent('Lieferant 101')
+      expect(asMock(vendorApi.useVendors)).toHaveBeenCalledWith(expect.objectContaining({ search: 'Lieferant 101' }))
+    })
+
+    it('says so when the search matches nothing', async () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.click(picker())
+      fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'xyz' } })
+      expect(await screen.findByText(text.vendorNoMatch)).toBeInTheDocument()
+    })
+
+    it('says in the list that a search failed', async () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.click(picker())
+      asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isError: true })
+      fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'Teile' } })
+      expect(await screen.findByText(text.vendorLoadFailed)).toBeInTheDocument()
+    })
+
+    it('keeps the picker when a later refresh of the loaded list fails', () => {
+      asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [teileNord, teileSued], meta: { total: 2 } }, isError: true })
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(picker()).toBeInTheDocument()
+      expect(screen.queryByText(text.vendorLoadFailed)).not.toBeInTheDocument()
+    })
+
+    it('says so when there is no vendor at all', () => {
+      mockVendorList()
+      setShortages({ data: [{ ...brakePads, catalogItemBrandId: null }] })
+      renderPage()
+      expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent(text.noVendors)
+      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+    })
+
+    it('says so when the vendors cannot be loaded', () => {
+      asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isError: true })
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(screen.getByText(text.vendorLoadFailed)).toBeInTheDocument()
+    })
   })
 
   it('keeps the row, vendor and price after a rejected order so both can be changed (AUT-2758)', async () => {

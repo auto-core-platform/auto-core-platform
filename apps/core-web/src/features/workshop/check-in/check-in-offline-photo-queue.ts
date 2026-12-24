@@ -29,6 +29,8 @@ export type PhotoQueueUploadContext = {
   /** The check-in was completed elsewhere: the server takes none of the queued photos any more. */
   onCompleted?: () => void
   onRejected?: () => void
+  /** After each pass, also the timer-driven retries: rows may have changed state. */
+  onPassSettled?: () => void
 }
 
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -239,6 +241,10 @@ async function settleFinalUploadError(
   return null
 }
 
+function notifyPassSettled(context: PhotoQueueUploadContext): void {
+  context.onPassSettled?.()
+}
+
 export async function processCheckInPhotoQueue(
   context: PhotoQueueUploadContext,
 ): Promise<void> {
@@ -342,6 +348,7 @@ export async function processCheckInPhotoQueue(
     }
   } finally {
     processingScopeKeys.delete(scopeKey)
+    notifyPassSettled(context)
     if (pendingRerunByScope.get(scopeKey)) {
       pendingRerunByScope.delete(scopeKey)
       void processCheckInPhotoQueue(context)

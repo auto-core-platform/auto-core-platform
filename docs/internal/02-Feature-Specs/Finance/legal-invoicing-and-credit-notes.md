@@ -136,6 +136,7 @@ A third correction type credits a **net amount** per invoice line (goodwill, pri
 - Document and exports: the line reads "Preisnachlass: <original description>" (EN "Price reduction: …"), 1 × net amount, same VAT rate and revenue group as the original line. PDF and the DATEV/BMD/RZL exports read the credit note's totals, tax breakdown and revenue group, so they need no special case. `tenant_id` scoping is unchanged.
 - UI: correction type "Preisnachlass (Betrag oder %)" with a preview of the expected gross. Each line takes either a net reduction or a returned quantity; both kinds can be in one draft.
 - Total discount (AUT-2950): one input in gross euros, net euros or percent. `POST /api/invoices/:id/credit-notes/distribution` (`credit_note.create`, read-only) spreads it in proportion to the remaining net over the open positive lines that are not returned by quantity, never above a line's remainder, and returns the net share per line. A gross total is met to the cent with the same per-rate VAT summary that books the draft. Some values cannot be produced by a single rate (13 %: 99,99 or 100,01, never 100,00); the next lower value is then returned and the dialog says so.
+- Draft editing (AUT-2951): in an open draft the net amount of each price reduction is editable up to the remaining net, and invoice lines can be added or removed (at least one stays; not on margin-scheme invoices). Totals come from the saved draft.
 
 ## API Contract Changes
 

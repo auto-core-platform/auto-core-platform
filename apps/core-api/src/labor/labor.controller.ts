@@ -13,6 +13,7 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { LaborService } from './labor.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
+import { LaborCostRateAccess } from './labor-cost-rate-access.js';
 import { LaborPriceGroupService } from './labor-price-group.service.js';
 import {
   CreateLaborPriceGroupDto,
@@ -55,6 +56,7 @@ export class LaborController {
     private readonly laborService: LaborService,
     private readonly laborCategoryService: LaborCategoryService,
     private readonly laborPriceGroupService: LaborPriceGroupService,
+    private readonly costRateAccess: LaborCostRateAccess,
   ) {}
 
   @Get('search')
@@ -96,7 +98,8 @@ export class LaborController {
 
   @Post('operations')
   @ApiCreatedResponse({ type: LaborOperationResponseDto })
-  createOperation(@Body() dto: CreateLaborOperationDto) {
+  async createOperation(@Body() dto: CreateLaborOperationDto) {
+    await this.costRateAccess.assertMayWrite(dto.internalCost);
     return this.laborService.create(dto);
   }
 
@@ -108,10 +111,11 @@ export class LaborController {
 
   @Patch('operations/:id')
   @ApiOkResponse({ type: LaborOperationResponseDto })
-  updateOperation(
+  async updateOperation(
     @Param('id') id: string,
     @Body() dto: UpdateLaborOperationDto,
   ) {
+    await this.costRateAccess.assertMayWrite(dto.internalCost);
     return this.laborService.update(id, dto);
   }
 
@@ -133,7 +137,8 @@ export class LaborController {
   @ApiCreatedResponse({
     schema: { type: 'object' },
   })
-  createCategory(@Body() dto: CreateLaborCategoryDto) {
+  async createCategory(@Body() dto: CreateLaborCategoryDto) {
+    await this.costRateAccess.assertMayWrite(dto.default_internal_cost_rate);
     return this.laborCategoryService.create(dto);
   }
 
@@ -141,7 +146,11 @@ export class LaborController {
   @ApiOkResponse({
     schema: { type: 'object' },
   })
-  updateCategory(@Param('id') id: string, @Body() dto: UpdateLaborCategoryDto) {
+  async updateCategory(
+    @Param('id') id: string,
+    @Body() dto: UpdateLaborCategoryDto,
+  ) {
+    await this.costRateAccess.assertMayWrite(dto.default_internal_cost_rate);
     return this.laborCategoryService.update(id, dto);
   }
 

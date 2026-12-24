@@ -31,6 +31,8 @@ vi.mock('@/features/interaction/use-run-workshop-order-notes-undo', () => ({
   useRunWorkshopOrderNotesUndo: vi.fn(),
 }))
 
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -110,7 +112,7 @@ describe('useWorkshopOrderActions optimistic notes and reported issue', () => {
     await act(async () => {
       await result.current.saveNotes('After')
     })
-    expect(mutateAsync).toHaveBeenCalledWith({ id: 'order-1', notes: 'After' })
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'order-1', notes: 'After', expectedNotes: 'Before' })
     expect(toastSuccessWithUndo).not.toHaveBeenCalled()
 
     await act(async () => confirm({ ...order, notes: 'After', updatedAt: '2026-11-05T12:00:00.000Z' }))
