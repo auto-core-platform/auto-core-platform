@@ -67,6 +67,17 @@ const compute = (amount: string, source: WriteOffInvoice) => {
 };
 
 describe('computeWriteOffTax (AUT-2915)', () => {
+  it('leaves only the margin VAT an earlier price reduction has not taken back', () => {
+    const source = invoice([{ rate: '0.00', gross: '1000.00' }], {
+      margin: { tax_rate: '20.00', margin_tax: '10.00' },
+    });
+    source.credit_notes = [{ snapshot: { margin: { margin_tax: '7.00' } } }];
+    expect(compute('51.30', source)).toMatchObject({
+      tax: '3.00',
+      net: '48.30',
+    });
+  });
+
   it('splits 51.30 of an Austrian 20 % invoice into 42.75 net and 8.55 VAT', () => {
     const result = compute(
       '51.30',

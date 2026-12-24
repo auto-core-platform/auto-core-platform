@@ -112,8 +112,9 @@ export async function submitWorkshopIntakeOrder(deps: IntakeCreateDeps): Promise
 }
 
 async function resolveIntakeVehicle(deps: IntakeCreateDeps): Promise<ExistingVehicle | undefined> {
-  if (deps.activeTab === 'existing') return existingVehicleForIntake(deps)
-  return registeredVehicleForIntake(deps)
+  if (deps.activeTab === 'new-vehicle') return registeredVehicleForIntake(deps)
+  // On the Zulassungsschein tab the selected vehicle is the one the document was confirmed for (AUT-3910).
+  return existingVehicleForIntake(deps)
 }
 
 function existingVehicleForIntake(deps: IntakeCreateDeps): ExistingVehicle | undefined {

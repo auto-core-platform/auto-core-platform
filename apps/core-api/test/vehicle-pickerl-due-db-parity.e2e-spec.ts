@@ -11,6 +11,10 @@ import {
 import { teardownTestApp } from './test-lifecycle.js';
 import { indexEffectiveHides } from '../src/vehicle/pickerl/pickerl-hidden.js';
 import { attachPickerlDue } from '../src/vehicle/pickerl/attach-pickerl-due.js';
+import { computePickerlDue } from '../src/vehicle/pickerl/compute-pickerl-due.js';
+import { monthIndex } from '../src/vehicle/pickerl/pickerl-due-buckets.js';
+import { parseYearMonthString } from '../src/vehicle/pickerl/pickerl-date.util.js';
+import { KFG42_EFFECTIVE_DATE } from '../src/vehicle/pickerl/pickerl-rule-sets.js';
 import { VehiclePickerlBarrierService } from '../src/vehicle/vehicle-pickerl-barrier.service.js';
 import { VehiclePickerlDueService } from '../src/vehicle/vehicle-pickerl-due.service.js';
 import {
@@ -28,6 +32,9 @@ const fixtureClocks = [
   Date.UTC(2026, 11, 9, 12),
   Date.UTC(2027, 0, 1, 12),
   Date.UTC(2027, 3, 15, 12),
+  // AUT-4238: the day before and the day of the KFG 42 switch.
+  Date.UTC(2027, 4, 18, 12),
+  Date.UTC(2027, 4, 19, 12),
   Date.UTC(2027, 7, 10, 12),
   Date.UTC(2028, 0, 31, 12),
 ].map((ms) => new Date(ms));
@@ -565,6 +572,39 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
     expect(hit.rows.map((row) => row.plate)).toEqual(['P-REC-2027-3']);
     expect(hit.total).toBe(1);
   });
+
+  it.each(fixtureClocks)(
+    'stores the computed due month of every vehicle on %s, per tenant (AUT-4238)',
+    async (onDate) => {
+      for (const tenant of [tenantId, otherTenantId]) {
+        const vehicles = await runWithTenantContext(tenant, () =>
+          prisma.vehicle.findMany({
+            where: { tenant_id: tenant },
+            include: { inspection_records: true },
+          }),
+        );
+        const mismatches = vehicles.flatMap((vehicle) => {
+          const dueMonth = computePickerlDue(
+            vehicle,
+            vehicle.inspection_records,
+            onDate,
+          ).due_month;
+          // UNKNOWN has no due month; manual ambiguity picks between records of one day.
+          if (!dueMonth || vehicle.pickerl_forced_unknown) return [];
+          const stored =
+            onDate >= new Date(KFG42_EFFECTIVE_DATE)
+              ? vehicle.pickerl_due_idx_kfg42
+              : vehicle.pickerl_due_idx_legacy;
+          return stored === monthIndex(parseYearMonthString(dueMonth))
+            ? []
+            : [{ plate: vehicle.plate, stored, dueMonth }];
+        });
+
+        expect(vehicles.length).toBeGreaterThan(0);
+        expect(mismatches).toEqual([]);
+      }
+    },
+  );
 
   it('keeps the persisted month in step with record changes (trigger)', async () => {
     const [vehicle, ambiguous, latest] = await runWithTenantContext(

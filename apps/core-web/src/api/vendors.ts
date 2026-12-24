@@ -53,7 +53,7 @@ export function useVendors(
                     const url = queryParams
                         ? buildDataTableUrl(VENDORS_API, queryParams, {
                               searchFallbackFilterFields: ['name'],
-                              exactFilterMap: { supportedBrands: 'brandIds' },
+                              exactFilterMap: { supportedBrands: 'brandIds', requiredBrandIds: 'requiredBrandIds' },
                               extraParams: includeInactive ? { includeInactive: 'true' } : undefined,
                           })
                         : includeInactive

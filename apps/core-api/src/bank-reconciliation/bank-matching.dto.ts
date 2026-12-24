@@ -23,9 +23,10 @@ import {
   type ValidationArguments,
   type ValidatorConstraintInterface,
 } from 'class-validator';
+import { BANK_MATCH_QUALITIES } from './bank-match-overview.js';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
 
-const MAX_ALLOCATIONS = 50;
+export const MAX_ALLOCATIONS = 50;
 const MAX_VERSION = 2147483646;
 const ALLOCATION_AMOUNT = /^(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?$/;
 const CONFIRM_SOURCES = ['MANUAL', 'RULES'] as const;
@@ -400,4 +401,60 @@ class BankCandidateDto {
 export class BankCandidatesDto {
   @ApiProperty({ type: [BankCandidateDto] })
   data!: BankCandidateDto[];
+}
+
+class BankMatchOverviewInvoiceDto {
+  @ApiProperty({ format: 'uuid' })
+  invoiceId!: string;
+
+  @ApiProperty()
+  invoiceNumber!: string;
+
+  @ApiProperty({ description: 'Customer, or vendor for a debit.' })
+  customerName!: string;
+
+  @ApiProperty()
+  outstandingAmount!: string;
+}
+
+class BankMatchOverviewItemDto {
+  @ApiProperty({ format: 'uuid' })
+  transactionId!: string;
+
+  @ApiProperty({ description: 'Version to pass to confirm.' })
+  version!: number;
+
+  @ApiProperty({
+    enum: BANK_MATCH_QUALITIES,
+    description:
+      'UNAMBIGUOUS: invoice number and amount match and no other hit is equally good.',
+  })
+  quality!: (typeof BANK_MATCH_QUALITIES)[number];
+
+  @ApiProperty({ example: '2026-11-10' })
+  bookingDate!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  remitterName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  referenceText!: string | null;
+
+  @ApiProperty()
+  isCredit!: boolean;
+
+  @ApiProperty({ description: 'Amount still to allocate.' })
+  amount!: string;
+
+  @ApiProperty({
+    type: BankMatchOverviewInvoiceDto,
+    nullable: true,
+    description: 'Set only when the match is unambiguous.',
+  })
+  match!: BankMatchOverviewInvoiceDto | null;
+}
+
+export class BankMatchOverviewDto {
+  @ApiProperty({ type: [BankMatchOverviewItemDto] })
+  data!: BankMatchOverviewItemDto[];
 }

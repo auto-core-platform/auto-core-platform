@@ -46,8 +46,13 @@ const shortage = {
   catalogItemUnit: 'pcs',
   otherSiteStock: [],
   openTransfers: [],
+  vendorCosts: [] as { vendorId: string; unitCost: string }[],
+  vendorHistory: [] as { vendorId: string; vendorName: string; brandIds: number[]; lastOrderedAt: string }[],
+  brandHasVendor: true,
   suggestedVendorIds: [] as string[],
 }
+/** A second VW vendor: with two fitting and no history, the user has to choose. */
+const secondVendor = createMockVendor({ id: 'vendor-sued', name: 'Teile Süd', supportedBrands: [{ id: 7, name: 'VW' }] as never })
 const jobReservation = {
   status: 'ORDERED',
   workshopOrderId: 'wo-3',
@@ -87,12 +92,25 @@ async function mockShell(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill(json(createMockListResponse([]))))
 }
 
-async function mockQueue(page: Page, shortages: unknown[]) {
+/** `GET /api/vendors` as the server answers it: `requiredBrandIds` (all of them), name search and one page (AUT-2782). */
+async function mockVendors(page: Page, vendors: ReturnType<typeof createMockVendor>[]) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const required = params.get('requiredBrandIds')?.split(',').map(Number) ?? []
+    const rows = vendors
+      .filter((entry) => required.every((id) => (entry.supportedBrands ?? []).some((brand) => brand.id === id)))
+      .filter((entry) => entry.name.toLowerCase().includes((params.get('search') ?? '').toLowerCase()))
+    const pageSize = Number(params.get('pageSize') ?? rows.length)
+    return route.fulfill(json({ data: rows.slice(0, pageSize), meta: { total: rows.length, page: 1, pageSize, pageCount: 1 } }))
+  })
+}
+
+async function mockQueue(page: Page, shortages: unknown[], vendors = [vendor, secondVendor]) {
   await mockShell(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
     route.fulfill(json({ data: shortages, meta: { total: shortages.length, page: 1, pageSize: 1, pageCount: 1 } })),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+  await mockVendors(page, vendors)
 }
 
 async function pickVendor(page: Page) {
@@ -327,6 +345,42 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(errors).toEqual([])
   })
 
+  for (const { width, size } of [{ width: 1280, size: DESKTOP }, { width: 375, size: PHONE }]) {
+    test(`AUT-2785: a unit cost outside the limits marks its field and sends nothing; 0 stays allowed (de-${width})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posts: unknown[] = []
+      await mockQueue(page, [shortage, { ...shortage, workshopTaskLineItemId: 'line-7', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), (route) => {
+        posts.push(route.request().postDataJSON())
+        return route.fulfill(json(orderedPo, 201))
+      })
+      await page.setViewportSize(size)
+      await page.goto('/purchase-orders/shortages')
+      await pickVendor(page)
+      const field = page.getByRole('textbox', { name: 'Stückkosten AF-1030-AUD' })
+      const other = page.getByRole('textbox', { name: 'Stückkosten BP-1' })
+      const order = page.getByRole('button', { name: text.order })
+
+      for (const value of ['', 'abc', '-3', '12,345', '99999999999']) {
+        await field.fill(value)
+        await expect(field).toHaveAttribute('aria-invalid', 'true')
+        await expect(field).toHaveAccessibleDescription(text.unitCostError)
+        await expect(other).not.toHaveAttribute('aria-invalid')
+        await expect(order).toBeDisabled()
+      }
+      expect(posts).toEqual([])
+      await expectNoPageScroll(page)
+      await testInfo.attach(`shortages-unit-cost-out-of-range-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await field.fill('0')
+      await expect(field).not.toHaveAttribute('aria-invalid')
+      await expect(page.getByTestId('field-error')).toHaveCount(0)
+      await expect(order).toBeEnabled()
+      await testInfo.attach(`shortages-unit-cost-zero-allowed-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
   test('is usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
     await page.setViewportSize(PHONE)
@@ -470,7 +524,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
       route.fulfill(json({ data: rows, meta: { total: rows.length, page: 1, pageSize: 1, pageCount: 1 } })),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([skodaVendor, boschVendor]))))
+    await mockVendors(page, [skodaVendor, boschVendor])
   }
 
   test('WHEN a Bosch part is short on a Skoda THEN the Bosch vendor is offered and the order is created (AUT-2757)', async ({ page }, testInfo) => {
@@ -511,7 +565,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
 
   for (const { width, size } of [{ width: 375, size: PHONE }, { width: 1280, size: DESKTOP }]) {
     test(`WHEN no vendor carries all parts THEN the page names the part and splitting the selection offers a vendor (de-${width}, AUT-2757)`, async ({ page }, testInfo) => {
-      await mockSkoda(page, [skodaBosch, skodaVw])
+      await mockSkoda(page, [skodaBosch, { ...skodaVw, brandHasVendor: false }])
       await page.setViewportSize(size)
       await page.goto(MAKE_VIEW)
       const hint = page.getByTestId('no-vendor-hint')
@@ -578,13 +632,13 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto(MAKE_VIEW)
     await pickVendor(page)
-    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('99999999999')
+    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('99999')
     await page.getByRole('button', { name: text.order }).click()
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
 
     // The row stays with its vendor and price, so both can be changed right here.
     await expect(page.getByTestId('shortage-row')).toBeVisible()
-    await expect(page.getByLabel(DE_FINANCE.columns.unitCost)).toHaveValue('99999999999')
+    await expect(page.getByLabel(DE_FINANCE.columns.unitCost)).toHaveValue('99999')
     await testInfo.attach('shortages-order-rejected-row-kept-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     // Another session: nothing was kept on the server, nothing in the browser storage either.
@@ -598,8 +652,110 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('45')
     await page.getByRole('button', { name: text.order }).click()
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
-    expect(bodies.map((body) => body.items[0]?.unitCost)).toEqual([99999999999, 45])
+    expect(bodies.map((body) => body.items[0]?.unitCost)).toEqual([99999, 45])
     expect(errors.filter((error) => !/422/.test(error))).toEqual([])
+  })
+
+  for (const { width, size } of [{ width: 375, size: PHONE }, { width: 1280, size: DESKTOP }]) {
+    test(`WHEN one vendor fits THEN it is preselected and one click orders (de-${width}, AUT-2782)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posts: unknown[] = []
+      await mockQueue(page, [shortage], [vendor])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
+        posts.push(route.request().postDataJSON())
+        await route.fulfill(json(orderedPo, 201))
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+      await page.setViewportSize(size)
+      await page.goto('/purchase-orders/shortages')
+
+      await expect(page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })).toHaveText('Teile Nord')
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`shortages-single-vendor-preselected-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      await page.getByRole('button', { name: text.order }).click()
+      await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+      await expect(page.getByTestId('job-reservation')).toBeVisible()
+      await testInfo.attach(`shortages-single-vendor-ordered-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(posts).toEqual([
+        { vendorId: 'vendor-vw', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1, unitCost: 42.5 }] },
+      ])
+      expect(errors).toEqual([])
+    })
+
+    test(`WHEN several vendors fit THEN the last used one is preselected with its last price (de-${width}, AUT-2782)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const known = {
+        ...shortage,
+        vendorCosts: [{ vendorId: 'vendor-sued', unitCost: '37.5' }],
+        vendorHistory: [{ vendorId: 'vendor-sued', vendorName: 'Teile Süd', brandIds: [7], lastOrderedAt: '2026-11-02T00:00:00.000Z' }],
+      }
+      await mockQueue(page, [known])
+      await page.setViewportSize(size)
+      await page.goto('/purchase-orders/shortages')
+      const picker = page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })
+      const price = page.getByLabel(DE_FINANCE.columns.unitCost)
+
+      await expect(picker).toHaveText('Teile Süd')
+      await expect(price).toHaveValue('37.5')
+      await expectNoPageScroll(page)
+      await testInfo.attach(`shortages-last-used-vendor-last-price-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await picker.click()
+      await page.getByRole('option', { name: 'Teile Nord' }).click()
+      await expect(price).toHaveValue('42.50')
+      await testInfo.attach(`shortages-price-article-fallback-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await price.fill('41')
+      await picker.click()
+      await page.getByRole('option', { name: 'Teile Süd' }).click()
+      await expect(price).toHaveValue('41')
+      await testInfo.attach(`shortages-typed-price-kept-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test(`WHEN there are 101 vendors THEN the 101st is found by searching (de-${width}, AUT-2782)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const many = Array.from({ length: 101 }, (_, index) =>
+        createMockVendor({ id: `vendor-${index}`, name: `Lieferant ${String(index + 1).padStart(3, '0')}`, supportedBrands: [{ id: 7, name: 'VW' }] as never }),
+      )
+      await mockQueue(page, [shortage], many)
+      await page.setViewportSize(size)
+      await page.goto('/purchase-orders/shortages')
+      const picker = page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })
+      await picker.click()
+      await expect(page.getByRole('option', { name: 'Lieferant 101' })).toHaveCount(0)
+      await page.getByPlaceholder(text.vendorSearch).fill('Lieferant 101')
+      await expect(page.getByRole('option')).toHaveText(['Lieferant 101'])
+      await expect.poll(async () => Math.round((await page.getByRole('option').boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`shortages-vendor-101-found-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByRole('option', { name: 'Lieferant 101' }).click()
+      await expect(picker).toHaveText('Lieferant 101')
+      await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('says so when the vendors cannot be loaded (AUT-2782)', async ({ page }, testInfo) => {
+    await mockQueue(page, [shortage])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
+      route.fulfill(json({ statusCode: 500, message: 'Internal Server Error' }, 500)),
+    )
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByText(text.vendorLoadFailed)).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
+    await testInfo.attach('shortages-vendors-load-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('says so when there is no vendor at all (AUT-2782)', async ({ page }, testInfo) => {
+    await mockQueue(page, [{ ...shortage, catalogItemBrandId: null }], [])
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByTestId('no-vendor-hint')).toHaveText(text.noVendors)
+    await testInfo.attach('shortages-no-vendors-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('closes to no access without the ordering permission and hides the entry', async ({ page }, testInfo) => {

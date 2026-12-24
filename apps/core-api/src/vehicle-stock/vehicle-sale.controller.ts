@@ -24,6 +24,7 @@ import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
 import { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
+import { FinalizeVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
 import { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
 import { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
@@ -85,8 +86,10 @@ export class VehicleSaleController {
   }
 
   @Post(':id/finalize')
-  finalize(@Param('id') id: string) {
-    return this.costVisibility.project(this.finalizer.finalize(id));
+  finalize(@Param('id') id: string, @Body() dto: FinalizeVehicleSaleDto) {
+    return this.costVisibility.project(
+      this.finalizer.finalize(id, dto.confirmed),
+    );
   }
 
   @Get(':id/reversal')

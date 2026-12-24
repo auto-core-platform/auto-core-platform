@@ -119,8 +119,21 @@ function taxLine(
   };
 }
 
+/** Margin VAT that earlier price reductions (AUT-2947) have not already taken back. */
+function remainingMarginTax(
+  invoice: WriteOffInvoice,
+  marginTax: string,
+): Prisma.Decimal {
+  const rest = invoice.credit_notes.reduce((left, { snapshot }) => {
+    const credit = snapshot as { margin?: { margin_tax: string } } | null;
+    return left.minus(credit?.margin?.margin_tax ?? 0);
+  }, new Prisma.Decimal(marginTax));
+  return Prisma.Decimal.max(rest, ZERO);
+}
+
 function marginLines(
   amount: Prisma.Decimal,
+  invoice: WriteOffInvoice,
   snapshot: InvoiceSnapshotV2,
   allocations: ReturnType<typeof allocationsOf>,
 ): WriteOffTaxLine[] | null {
@@ -129,7 +142,7 @@ function marginLines(
   // The margin VAT can drop to 0, never below.
   const tax = Prisma.Decimal.min(
     containedTax(amount, rate),
-    snapshot.margin.margin_tax,
+    remainingMarginTax(invoice, snapshot.margin.margin_tax),
   );
   return [taxLine(amount, tax, rate, true, allocationFor(allocations, null))];
 }
@@ -165,7 +178,7 @@ export function computeWriteOffTax(
   if (!isInvoiceSnapshotV2(snapshot)) return null;
   const lines =
     snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
-      ? marginLines(amount, snapshot, allocationsOf(invoice, snapshot))
+      ? marginLines(amount, invoice, snapshot, allocationsOf(invoice, snapshot))
       : standardLines(amount, invoice, snapshot);
   if (!lines) return null;
   const tax = lines.reduce((sum, line) => sum.plus(line.tax), ZERO);

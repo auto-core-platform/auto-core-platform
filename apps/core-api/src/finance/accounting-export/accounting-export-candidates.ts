@@ -592,19 +592,12 @@ function readRoundingFacts(snapshot: unknown) {
 
 function roundingPostingSetup(
   rules: AccountingExportAllocationRules,
-  isNegative: boolean,
 ): { account: string; steuercode?: string } | AccountingExportRuleIssue {
   const { roundingAccount, roundingSteuercode, countryIso } = rules;
   if (!roundingAccount || (countryIso === 'AT' && !roundingSteuercode)) {
     return {
-      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      code: 'ROUNDING_ACCOUNT_MISSING',
       message: 'The export profile is missing a non-VAT rounding mapping.',
-    };
-  }
-  if (countryIso === 'AT' && isNegative) {
-    return {
-      code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-      message: 'This export format cannot post a negative rounding adjustment.',
     };
   }
   return { account: roundingAccount, steuercode: roundingSteuercode };
@@ -640,9 +633,12 @@ function buildRoundingPosting(
 ): AccountingExportBookingRow {
   return {
     ...base,
-    polarity: rounding.isNegative()
-      ? REVERSE_BOOKING_POLARITY[base.polarity]
-      : base.polarity,
+    ...(rounding.isNegative()
+      ? {
+          polarity: REVERSE_BOOKING_POLARITY[base.polarity],
+          lineReversed: true,
+        }
+      : {}),
     net: '0.00',
     tax: '0.00',
     taxRate: '0.00',
@@ -671,7 +667,7 @@ function withDocumentRounding(
     );
   }
   const rounding = new Prisma.Decimal(amount);
-  const setup = roundingPostingSetup(rules, rounding.isNegative());
+  const setup = roundingPostingSetup(rules);
   if ('code' in setup) {
     return blockRoundedCandidate(candidate, setup.code, setup.message);
   }

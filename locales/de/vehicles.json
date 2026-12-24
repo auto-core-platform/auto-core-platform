@@ -454,6 +454,7 @@
       "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
       "annualVehicle": "Jährlich fällig: 1 Jahr",
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
+      "cappedAtTenthYear": "Höchstens {{years}} Jahre, danach jährlich",
       "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"
     },

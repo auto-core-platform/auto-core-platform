@@ -122,11 +122,15 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 
 - **What it is.** A price reduction. The VAT drops in the month of the payment, no document goes to the customer, and ACP keeps an `InvoiceWriteOff` entry with person, booking day, reason and the frozen VAT split. A receipt can be printed on request.
 - **When.** Only when the transfer is fully used and one invoice keeps a rest within the limit: small amount (default 5 EUR) or Skonto (default 3 % of the gross). Both limits are finance settings. Higher rests need a credit note.
-- **VAT.** Split over the still invoiced gross per rate, rounding rest on the largest amount. Margin scheme: the VAT contained in the rest, never above the margin VAT. Invoices without frozen VAT facts cannot be written off.
+- **VAT.** Split over the still invoiced gross per rate, rounding rest on the largest amount. Margin scheme: the VAT contained in the rest, never above the margin VAT that price reductions (AUT-2947) have not already taken back; a later price reduction counts the write-off the same way. Invoices without frozen VAT facts cannot be written off.
 - **Printed receipt.** For a margin-scheme invoice it shows the gross amount and the country's margin-scheme note only: no net, no VAT and no input VAT sentence, so the dealer's margin is not disclosed.
 - **Balance.** A standing write-off counts as settled for the open amount. It is never money to refund.
 - **Undo and export.** Undo of the allocation reverses the write-off. The accounting export books it like a credit; one that was already exported gets a counter booking on the day of the undo. A full credit note is refused while a write-off stands.
 - **Not part of it.** The revenue report does not yet subtract write-offs.
+
+### Amendment 2026-12-23: bulk confirmation of unambiguous matches
+
+[AUT-2924](https://linear.app/auto-core-platform/issue/AUT-2924): staff can confirm several unambiguous payments in one step. A match is unambiguous when the reference names the invoice, the amount is exactly its open amount, no other invoice matches both or scores as high (the tie rule of AUT-2917), no other open payment claims the invoice and no hand-recorded transfer of that amount waits on it. The overview shows every payment beside its invoice and nothing is booked before the user confirms it. Each payment is confirmed on its own (source `RULES`), so one refusal does not stop the others, and the booked ones can be undone together.
 
 ## Amendment (2026-12-23) — Signed amounts and manual transfers in the reconciliation CSV
 

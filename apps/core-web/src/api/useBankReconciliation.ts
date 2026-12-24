@@ -25,10 +25,21 @@ export type BankStatementImportItem = components['schemas']['BankStatementImport
 export type ListBankStatementImportsResponse = components['schemas']['ListBankStatementImportsResponseDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
 export type BankTransactionSummary = components['schemas']['BankTransactionSummaryDto']
+export type BankMatchOverviewItem = components['schemas']['BankMatchOverviewDto']['data'][number]
+export type BankMatchQuality = BankMatchOverviewItem['quality']
 
 /** Search and booking date filters shared by the list and its summary. */
 /** `iban` narrows the list to one receiving account (AUT-2922); empty = all accounts. */
-export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string; iban: string; tx?: string }
+export type BankTransactionFilters = {
+  q: string
+  dateFrom: string
+  dateTo: string
+  iban: string
+  /** Deep link to one transaction (AUT-2931). */
+  tx?: string
+  /** Match quality of the open list only (AUT-2924). */
+  match?: BankMatchQuality | ''
+}
 export const NO_BANK_FILTERS: BankTransactionFilters = { q: '', dateFrom: '', dateTo: '', iban: '' }
 
 function filterParams(filters: BankTransactionFilters, params = new URLSearchParams()) {
@@ -36,6 +47,7 @@ function filterParams(filters: BankTransactionFilters, params = new URLSearchPar
   if (filters.dateFrom) params.set('dateFrom', filters.dateFrom)
   if (filters.dateTo) params.set('dateTo', filters.dateTo)
   if (filters.iban) params.set('receiving_iban', filters.iban)
+  if (filters.match) params.set('match', filters.match)
   if (filters.tx) params.set('transaction_id', filters.tx)
   return params
 }
@@ -83,6 +95,9 @@ export const bankReconciliationKeys = {
   summaryAll: ['bank-reconciliation', 'summary'] as const,
   summary: (scopeDigest: string | undefined, filters: BankTransactionFilters = NO_BANK_FILTERS) =>
     [...bankReconciliationKeys.summaryAll, scopeDigest ?? 'default', filters] as const,
+  matchOverviewAll: ['bank-reconciliation', 'match-overview'] as const,
+  matchOverview: (scopeDigest: string | undefined, filters: BankTransactionFilters = NO_BANK_FILTERS) =>
+    [...bankReconciliationKeys.matchOverviewAll, scopeDigest ?? 'default', filters] as const,
   importAccountsAll: () => [...bankReconciliationKeys.all, 'import-accounts'] as const,
   importHistoryAll: () => [...bankReconciliationKeys.all, 'import-history'] as const,
   importAccounts: (scopeDigest: string | undefined) =>
@@ -129,7 +144,52 @@ async function refreshBankTransactions(
   await Promise.all([
     ...cached.map((query) => refreshInfiniteList(queryClient, query.queryKey)),
     queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.summaryAll }, { cancelRefetch: false }),
+    queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.matchOverviewAll }, { cancelRefetch: false }),
   ])
+}
+
+/** One refresh after a whole batch of confirmations or undos (AUT-2924). */
+export async function refreshAfterBankBatch(
+  queryClient: QueryClient,
+  scopeDigest: string | undefined,
+  rows: readonly { transactionId: string; refused: boolean }[],
+) {
+  refreshReceivables(queryClient)
+  for (const { transactionId, refused } of rows) {
+    // A refused row stays listed and reloads now; the others leave the list and reload when opened again.
+    void queryClient.invalidateQueries(
+      {
+        queryKey: bankReconciliationKeys.suggestions(scopeDigest, transactionId),
+        exact: true,
+        refetchType: refused ? 'active' : 'none',
+      },
+      { cancelRefetch: false },
+    )
+  }
+  await Promise.all([
+    refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
+    refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
+  ])
+}
+
+/** How safe the best hit of every open payment is, for the same filters as the list. */
+export function useBankMatchOverview(filters: BankTransactionFilters, enabled: boolean) {
+  const scopeDigest = useScopeContextDigest()
+
+  return useQuery({
+    queryKey: bankReconciliationKeys.matchOverview(scopeDigest, filters),
+    enabled,
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/match-overview?${filterParams(filters).toString()}`,
+        { signal },
+      )
+      return parseJsonOrThrow<components['schemas']['BankMatchOverviewDto']>(
+        response,
+        i18n.t('finance:bankReconciliation.loadFailed'),
+      )
+    },
+  })
 }
 
 function dropTransactionAndSuggestions(
@@ -403,42 +463,43 @@ function confirmSelection(input: {
   return { invoiceId: input.invoiceId, writeOff: input.writeOff?.reason }
 }
 
+export async function postBankConfirm(input: {
+  transactionId: string
+  expectedVersion: number
+  invoiceId?: string
+  /** Manual amount (EUR, 2 decimals); without it the API allocates the maximum possible amount. */
+  amount?: string
+  /** Several invoices in one atomic request; takes precedence over invoiceId. */
+  allocations?: { invoiceId: string; amount: string }[]
+  /** Deliberate second booking although the invoice holds a recorded transfer of the same amount (AUT-2913). */
+  acknowledgeRecordedTransfer?: boolean
+  /** Write off the rest of one of these invoices in the same step (AUT-2915). */
+  writeOff?: ConfirmWriteOff
+  /** `RULES` marks a bulk booking of unambiguous matches in the audit log. */
+  source?: 'MANUAL' | 'RULES'
+}) {
+  const response = await fetchWithAuth(`/api/bank-reconciliation/transactions/${input.transactionId}/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      expectedVersion: input.expectedVersion,
+      ...confirmSelection(input),
+      ...(input.acknowledgeRecordedTransfer ? { acknowledgeRecordedTransfer: true } : {}),
+      source: input.source ?? 'MANUAL',
+    }),
+  })
+  // HttpError keeps the code and params, so the toast can name the lock date (AUT-2907).
+  if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.confirmFailed'))
+  return (await response.json()) as BankTransactionActionResult
+}
+
 export function useConfirmBankTransaction() {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
 
   return useMutation({
     mutationKey: ['bank-reconciliation', 'confirm'],
-    mutationFn: async (input: {
-      transactionId: string
-      expectedVersion: number
-      invoiceId?: string
-      /** Manual amount (EUR, 2 decimals); without it the API allocates the maximum possible amount. */
-      amount?: string
-      /** Several invoices in one atomic request; takes precedence over invoiceId. */
-      allocations?: { invoiceId: string; amount: string }[]
-      /** Deliberate second booking although the invoice holds a recorded transfer of the same amount (AUT-2913). */
-      acknowledgeRecordedTransfer?: boolean
-      /** Write off the rest of one of these invoices in the same step (AUT-2915). */
-      writeOff?: ConfirmWriteOff
-    }) => {
-      const response = await fetchWithAuth(
-        `/api/bank-reconciliation/transactions/${input.transactionId}/confirm`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            expectedVersion: input.expectedVersion,
-            ...confirmSelection(input),
-            ...(input.acknowledgeRecordedTransfer ? { acknowledgeRecordedTransfer: true } : {}),
-            source: 'MANUAL',
-          }),
-        },
-      )
-      // HttpError keeps the code and params, so the toast can name the lock date (AUT-2907).
-      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.confirmFailed'))
-      return (await response.json()) as BankTransactionActionResult
-    },
+    mutationFn: postBankConfirm,
     onSuccess: async (data, variables) => {
       refreshReceivables(queryClient)
       if (Number(data.unallocatedAmount) > 0) {
@@ -517,33 +578,28 @@ export function useIgnoreBankTransaction() {
   })
 }
 
+export async function postBankUndo(input: { transactionId: string; expectedVersion: number; allocationId?: string }) {
+  const response = await fetchWithAuth(`/api/bank-reconciliation/transactions/${input.transactionId}/undo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      expectedVersion: input.expectedVersion,
+      ...(input.allocationId ? { allocationId: input.allocationId } : {}),
+    }),
+  })
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.undoFailed'))
+  }
+  return (await response.json()) as BankTransactionActionResult
+}
+
 export function useUndoBankTransaction() {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
 
   return useMutation({
     mutationKey: ['bank-reconciliation', 'undo'],
-    mutationFn: async (input: {
-      transactionId: string
-      expectedVersion: number
-      allocationId?: string
-    }) => {
-      const response = await fetchWithAuth(
-        `/api/bank-reconciliation/transactions/${input.transactionId}/undo`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            expectedVersion: input.expectedVersion,
-            ...(input.allocationId ? { allocationId: input.allocationId } : {}),
-          }),
-        },
-      )
-      if (!response.ok) {
-        await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.undoFailed'))
-      }
-      return (await response.json()) as BankTransactionActionResult
-    },
+    mutationFn: postBankUndo,
     onSuccess: async (_data, variables) => {
       refreshReceivables(queryClient)
       await Promise.all([
