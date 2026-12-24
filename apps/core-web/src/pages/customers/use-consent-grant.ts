@@ -12,10 +12,11 @@ type Input = {
   preferences: CommunicationPreferencesResponse | undefined
   open: boolean
   onDone: () => void
+  onGranted?: () => void
 }
 
 /** State of the grant dialog: the template wording, the ticked pairs and the one save for all of them. */
-export function useConsentGrant({ customerId, contact, preferences, open, onDone }: Input) {
+export function useConsentGrant({ customerId, contact, preferences, open, onDone, onGranted }: Input) {
   const { t } = useTranslation('customers')
   const controllerId = preferences?.controller_legal_entity_id
   const texts = useCustomerConsentTexts(customerId, controllerId, open && Boolean(preferences))
@@ -50,6 +51,7 @@ export function useConsentGrant({ customerId, contact, preferences, open, onDone
       })
       toast.success(t('consent.saved'))
       close()
+      onGranted?.()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('consent.failed')))
       void texts.refetch()

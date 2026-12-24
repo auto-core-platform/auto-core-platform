@@ -1,5 +1,6 @@
 import { ImportEntityType, type Prisma } from '@prisma/client';
 import request from 'supertest';
+import { settleInlineImportWorkers } from '../src/import/import-dispatch.js';
 import {
   createImportTestClient,
   setupImportE2eSuite,
@@ -92,6 +93,7 @@ describe('Vehicle import rows outside the value range (e2e, AUT-3479)', () => {
     await patchPlannedRow(job.id, { first_registration_date: 'not-a-date' });
 
     await post(`${job.id}/apply`);
+    await settleInlineImportWorkers();
 
     const stored = await suite.prisma.importJob.findFirstOrThrow({
       where: { tenant_id: suite.tenant.tenantId, id: job.id },

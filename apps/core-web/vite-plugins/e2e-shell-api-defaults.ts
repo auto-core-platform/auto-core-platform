@@ -33,8 +33,22 @@ const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 /** The reversal status loads on every issued credit note: its path carries the id. */
 const CREDIT_NOTE_REVERSAL_PATH = /^\/api\/credit-notes\/[^/]+\/reversal$/
 
+/** Every customer page loads its advertising block (AUT-4333). */
+const ADVERTISING_BLOCK_PATH = /^\/api\/customers\/[^/]+\/advertising-block$/
+const NO_BLOCK = {
+  active: false,
+  origin: null,
+  set_at: null,
+  set_by_name: null,
+  removed_at: null,
+  removed_by_name: null,
+  removal_reason: null,
+  consent_event_id: null,
+}
+
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (ADVERTISING_BLOCK_PATH.test(path)) return { body: { mail_stop: NO_BLOCK, privacy_objection: NO_BLOCK } }
   if (CREDIT_NOTE_REVERSAL_PATH.test(path)) {
     return { body: { blockedCode: null, paidOutAmount: '0.00', earlierMonth: false } }
   }

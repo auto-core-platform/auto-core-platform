@@ -94,7 +94,8 @@
     "filters": {
       "restricted": "Legacy (GDPR-restricted)",
       "hidden": "{{count}} hidden",
-      "privacyStale": "Privacy notice outdated"
+      "privacyStale": "Privacy notice outdated",
+      "advertisingBlocked": "Advertising blocked"
     },
     "deleteBlockedAskAdmin": "Linked orders or invoices. Please ask an administrator."
   },
@@ -299,7 +300,9 @@
       "default_bill_to_customer_id": "Default bill-to",
       "labor_price_group_id": "Labor price group",
       "custom_fields": "Custom fields",
-      "dunning_block": "Dunning block"
+      "dunning_block": "Dunning block",
+      "mail_stop": "Advertising block",
+      "privacy_objection": "Privacy objection"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -606,6 +609,51 @@
         "CUSTOMER_ERASED": "customer deleted",
         "OTHER": "not completed"
       }
+    }
+  },
+  "advertisingBlock": {
+    "blockedTitle": "Advertising blocked",
+    "historyTitle": "Earlier advertising block",
+    "hintLabel": "About the advertising block",
+    "scope": "Blocks advertising and reminders. Order and invoice messages stay allowed.",
+    "origin": "Origin: {{source}} · {{date}}",
+    "originImport": "Import",
+    "originStaff": "Staff",
+    "dateUnknown": "date unknown",
+    "removed": "removed on {{date}} by {{name}}",
+    "newConsent": "New consent on file. The block still applies.",
+    "adminOnly": "Only an owner or admin can lift this",
+    "set": "Block advertising",
+    "setTitle": "Block advertising",
+    "setText": "The customer wants no advertising.",
+    "cancel": "Cancel",
+    "keep": "Keep block",
+    "saved": "Advertising blocked",
+    "failed": "The block could not be saved",
+    "useConsent": "Use new consent as proof",
+    "reason": "Reason",
+    "reasonRequired": "Reason *",
+    "missingEither": "Reason or new consent missing",
+    "missingConsent": "New consent missing",
+    "missingReason": "Reason missing",
+    "objectionStillApplies": "Privacy objection still applies (lift: owner/admin)",
+    "mail_stop": {
+      "title": "Advertising block",
+      "remove": "Remove block",
+      "removeTitle": "Remove advertising block",
+      "rule": "A reason or a new consent is needed.",
+      "stillApplies": "New consent recorded. The advertising block still applies.",
+      "removedToast": "Advertising block removed",
+      "notActive": "No advertising block active"
+    },
+    "privacy_objection": {
+      "title": "Privacy objection",
+      "remove": "Lift objection",
+      "removeTitle": "Lift privacy objection",
+      "rule": "A new consent and a reason are needed.",
+      "stillApplies": "New consent recorded. The objection still applies.",
+      "removedToast": "Privacy objection lifted",
+      "notActive": "No privacy objection active"
     }
   },
   "gdpr": {
