@@ -12,6 +12,13 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+/** Calendar day relative to the run (UTC), so the spec never ages. */
+function utcDay(offsetDays: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
 describe('HR working time limits and hints (AUT-3010, e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -21,6 +28,8 @@ describe('HR working time limits and hints (AUT-3010, e2e)', () => {
   let techToken: string;
   let techEmployeeId: string;
   let foreignEmployeeId: string;
+  const workDay = utcDay(-10);
+  const youthUntil = utcDay(200);
 
   const get = (token: string, url: string) =>
     request(app.getHttpServer())
@@ -76,7 +85,7 @@ describe('HR working time limits and hints (AUT-3010, e2e)', () => {
           userId: tech.userId,
         })
       ).id;
-      // 13:00-21:00 and 22:00-23:00 UTC on a past day: 1 h rest.
+      // 05:00-18:00 and 19:00-20:00 UTC on a past day: 14 h of work, 1 h rest.
       for (const [type, time] of [
         ['CLOCK_IN', '05:00'],
         ['CLOCK_OUT', '18:00'],
@@ -88,7 +97,7 @@ describe('HR working time limits and hints (AUT-3010, e2e)', () => {
             tenant_id: tenantId,
             employee_id: techEmployeeId,
             type,
-            occurred_at: new Date(`2026-03-10T${time}:00Z`),
+            occurred_at: new Date(`${workDay}T${time}:00Z`),
           },
         });
       }
@@ -102,7 +111,7 @@ describe('HR working time limits and hints (AUT-3010, e2e)', () => {
     await teardownTestApp(app);
   });
 
-  const day = 'from=2026-03-10&to=2026-03-10';
+  const day = `from=${workDay}&to=${workDay}`;
 
   it('shows rest, daily work and break hints to the owner and the employee', async () => {
     const owner = await get(
@@ -141,12 +150,10 @@ describe('HR working time limits and hints (AUT-3010, e2e)', () => {
     expect(hints.body[0].hints).toEqual([]);
 
     const youth = await put(ownerToken, {
-      youthEmployees: [
-        { employeeId: techEmployeeId, youthUntil: '2027-01-01' },
-      ],
+      youthEmployees: [{ employeeId: techEmployeeId, youthUntil }],
     }).expect(200);
     expect(youth.body.youthEmployees).toEqual([
-      { employeeId: techEmployeeId, youthUntil: '2027-01-01' },
+      { employeeId: techEmployeeId, youthUntil },
     ]);
     const reset = await put(ownerToken, { adult: null }).expect(200);
     expect(reset.body.adult.dailyMaxMinutes).toBe(720);
@@ -158,9 +165,7 @@ describe('HR working time limits and hints (AUT-3010, e2e)', () => {
       `/api/hr/attendance/hints?${day}&employeeId=${foreignEmployeeId}`,
     ).expect(404);
     await put(ownerToken, {
-      youthEmployees: [
-        { employeeId: foreignEmployeeId, youthUntil: '2027-01-01' },
-      ],
+      youthEmployees: [{ employeeId: foreignEmployeeId, youthUntil }],
     }).expect(404);
   });
 
