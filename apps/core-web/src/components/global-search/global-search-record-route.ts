@@ -23,7 +23,7 @@ export type GlobalSearchRecordRef =
   /** The tote slip print page of a pick order (the id is the order id). */
   | { entity: 'pick_tote_slip'; id: string }
   /** The booking request list: page-level accept and reject actions (the id stays empty). */
-  | { entity: 'booking_request'; id: string }
+  | { entity: 'booking_request' | 'loaner_history'; id: string }
   | { entity: 'vehicle_stock'; id: string }
   /** A focused row of the vehicle stock list (a draft purchase id, or a stock vehicle id). */
   | { entity: 'vehicle_stock_list'; id: string }
@@ -64,8 +64,11 @@ const RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS = new Set([
 
 const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   path: string
-  /** Narrowed so `{ entity, id }` stays within the union size TypeScript can relate. */
-  entity: Exclude<GlobalSearchRecordRef['entity'], 'credit_note_request'>
+  /**
+   * Page-level records have no id in their path, and request rows are resolved as focused rows. Excluding them
+   * also keeps the union small enough to assign.
+   */
+  entity: Exclude<GlobalSearchRecordRef['entity'], 'booking_request' | 'loaner_history' | 'credit_note_request'>
   reservedSegments?: ReadonlySet<string>
 }> = [
   { path: APP_ROUTE_PATHS.workshopLoanerBookingPrint, entity: 'loaner_booking' },
@@ -129,6 +132,10 @@ export function parseGlobalSearchRecordRef(
 
   if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerVehicles, end: true }, pathname)) {
     return { entity: 'loaner_vehicle', id: focusedListRowId ?? '' }
+  }
+
+  if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerWhoHad, end: true }, pathname)) {
+    return { entity: 'loaner_history', id: '' }
   }
 
   if (matchPath({ path: APP_ROUTE_PATHS.workshopBookingRequests, end: true }, pathname)) {
