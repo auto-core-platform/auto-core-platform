@@ -143,7 +143,7 @@ These are UI acceptance checks, not a claim that the backend fixtures below exer
 - Shared report tests cover server snapshot status/reasons/thresholds, amber recommendation wording, lowest/worst tread highlighting, DOT age versus legacy minimum age, unsupported evaluation and blank missing fields.
 - Form tests cover all wheel positions and optional spare, numeric range/invalid values, three tread points, metadata and weight class, copy-only brand/model/size, pending/error save handling and no offline measurement persistence.
 - Order/check-in integration checks cover the registry action and Cmd+K role parity, condition-step placement with three steps unchanged, existing offline photo queuing, and blocking measurement save until referenced photos upload.
-- Hotel integration checks cover latest report rendering, opt-in capture on all three supported events, unchanged actions without readings, required vehicle, `TECH` gating (no storage fee, no disposal), and photo controls only in the guided check-in, not in the plain event dialog.
+- Hotel integration checks cover latest report rendering, opt-in capture on all three supported events, unchanged actions without readings, required vehicle, `TECH` gating (no storage fee, no disposal), and photo controls in the guided check-in but not in the plain event dialog.
 
 ## Verification
 
