@@ -227,6 +227,23 @@
     "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
+    "legacyOpenItem": {
+      "external_id": "Posten-Nr",
+      "document_external_id": "Beleg-Nr",
+      "customer_external_id": "Kunden-Nr",
+      "legal_entity_code": "Gesellschaft",
+      "site_code": "Standort-Code",
+      "doc_type": "Belegart",
+      "doc_no": "Belegnummer",
+      "doc_date": "Belegdatum",
+      "due_date": "Fälligkeit",
+      "currency": "Währung",
+      "original_amount": "Ursprungsbetrag",
+      "remaining_amount": "Restbetrag",
+      "balance_as_of": "Stichtag",
+      "instalments": "Raten (JSON)",
+      "legal_hold": "Aufbewahrungssperre"
+    },
     "customer": {
       "external_id": "Kunden-Nr",
       "type": "Typ",
