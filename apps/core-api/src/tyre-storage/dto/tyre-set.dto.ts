@@ -349,6 +349,12 @@ export class TyreSetLocationActionDto {
   billStorageFee?: boolean;
 }
 
+export class BillTyreStorageFeeDto {
+  @ApiProperty({ description: 'Open work order that gets the FEE line.' })
+  @IsUUID()
+  workshopOrderId!: string;
+}
+
 export class TyreSetEventResponseDto {
   @ApiProperty()
   id!: string;

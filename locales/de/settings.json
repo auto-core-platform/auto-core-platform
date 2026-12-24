@@ -2237,6 +2237,13 @@
         "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
         "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
         "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      },
+      "rounding": {
+        "title": "Rundung",
+        "infoAria": "Hinweis zum Rundungskonto",
+        "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
+        "accountLabel": "Rundungskonto",
+        "steuercodeLabel": "Steuercode ohne USt"
       }
     },
     "shopSupplies": {
@@ -2345,7 +2352,8 @@
       "finance": "Finanzeinstellungen öffnen",
       "legalEntities": "Einstellungen für Rechtsträger öffnen",
       "sites": "Standorteinstellungen öffnen",
-      "default": "Einstellungen öffnen"
+      "default": "Einstellungen öffnen",
+      "roundingAccount": "Rundungskonto eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {

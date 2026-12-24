@@ -985,6 +985,13 @@
       "serverConfirmedReason": "Updating an appointment type enforces role, the online_booking flag and per-tenant name uniqueness on the server."
     },
     {
+      "operationId": "tyreStorage.billStorageFee",
+      "owningHook": "useBillTyreStorageFee",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
+    },
+    {
       "operationId": "tyreStorage.updateSettings",
       "owningHook": "useUpdateTyreStorageSettings",
       "sourceFile": "api/tyre-storage.ts",

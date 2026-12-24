@@ -9528,6 +9528,7 @@
                 "UNSUPPORTED_EXPORT_COUNTRY",
                 "EXPORT_PROFILE_COUNTRY_MISMATCH",
                 "ACCOUNTING_MAPPING_INCOMPLETE",
+                "ROUNDING_ACCOUNT_MISSING",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
@@ -20238,6 +20239,15 @@
             "description": "Only proposals created before this instant",
             "schema": {
               "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "next_cursor of the previous page; returns older proposals",
+            "schema": {
               "type": "string"
             }
           },
@@ -31043,6 +31053,47 @@
         ]
       }
     },
+    "/api/tyre-sets/{id}/storage-fee": {
+      "post": {
+        "operationId": "TyreStorageController_billStorageFee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillTyreStorageFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put the storage fee of the current season on an open work order (AUT-4159)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/{id}/check-out": {
       "post": {
         "operationId": "TyreStorageController_checkOut",
@@ -33147,6 +33198,30 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/replace": {
+      "post": {
+        "operationId": "DashboardWidgetsController_replace",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -50038,6 +50113,7 @@
               "UNSUPPORTED_EXPORT_COUNTRY",
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
+              "ROUNDING_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -50139,6 +50215,7 @@
               "UNSUPPORTED_EXPORT_COUNTRY",
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
+              "ROUNDING_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -66396,10 +66473,22 @@
             "items": {
               "$ref": "#/components/schemas/AgentProposalResponseDto"
             }
+          },
+          "total": {
+            "type": "number",
+            "nullable": true,
+            "description": "All proposals matching the filters. Set on the first page only; null on later pages or when a site-scoped count is too large."
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next (older) page; null on the last page"
           }
         },
         "required": [
-          "data"
+          "data",
+          "total",
+          "next_cursor"
         ]
       },
       "BatchApplyAgentProposalsDto": {
@@ -80301,6 +80390,18 @@
           }
         }
       },
+      "BillTyreStorageFeeDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string",
+            "description": "Open work order that gets the FEE line."
+          }
+        },
+        "required": [
+          "workshopOrderId"
+        ]
+      },
       "TyrePrepareTickDto": {
         "type": "object",
         "properties": {
@@ -82133,6 +82234,22 @@
           "href",
           "displayType",
           "id"
+        ]
+      },
+      "ReplaceDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "description": "The caller's complete list afterwards, in display order; an empty list removes every widget.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateDashboardWidgetDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
         ]
       },
       "SwapDashboardWidgetsDto": {
