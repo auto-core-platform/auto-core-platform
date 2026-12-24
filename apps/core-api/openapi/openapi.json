@@ -1849,6 +1849,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body books once; a repeat returns the order.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2996,7 +3005,7 @@
             }
           }
         },
-        "summary": "Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)",
+        "summary": "Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -7114,6 +7123,47 @@
         ]
       }
     },
+    "/api/customers/duplicate-check": {
+      "get": {
+        "operationId": "CustomerController_duplicateCheck",
+        "parameters": [
+          {
+            "name": "phone",
+            "required": false,
+            "in": "query",
+            "description": "Phone number in any spelling",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vat_id",
+            "required": false,
+            "in": "query",
+            "description": "UID, spaces and case are ignored",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDuplicateCheckResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Existing customers with the same phone number (any spelling) or UID",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
     "/api/customers/capped-count": {
       "get": {
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
@@ -9355,6 +9405,54 @@
         ]
       }
     },
+    "/api/finance/accounting-export-readiness/drafts": {
+      "get": {
+        "operationId": "AccountingExportReadinessController_drafts",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingExportDraftCountsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportReadiness"
+        ]
+      }
+    },
     "/api/finance/accounting-export-readiness": {
       "get": {
         "operationId": "AccountingExportReadinessController_readiness",
@@ -9508,12 +9606,39 @@
         "operationId": "LegacyOpenItemController_list",
         "parameters": [
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9564,6 +9689,20 @@
               "maxLength": 100,
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
+            }
           }
         ],
         "responses": {
@@ -9597,12 +9736,39 @@
             }
           },
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9631,6 +9797,20 @@
             "schema": {
               "maxLength": 100,
               "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
             }
           }
         ],
@@ -10269,7 +10449,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10282,6 +10462,16 @@
             "description": "AUT-2922: only transactions of this receiving account.",
             "schema": {
               "maxLength": 42,
+              "type": "string"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -10388,7 +10578,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10423,6 +10613,16 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/BankTransactionStatus"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -16299,7 +16499,7 @@
             "name": "from",
             "required": false,
             "in": "query",
-            "description": "Only bookings that end at or after this time.",
+            "description": "Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -16348,7 +16548,7 @@
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "Only bookings that start at or before this time.",
+            "description": "Only bookings out at or before this time: real hand-over, planned start if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -17204,6 +17404,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeVehicleSaleDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -19962,6 +20172,15 @@
             "description": "Only proposals created before this instant",
             "schema": {
               "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "next_cursor of the previous page; returns older proposals",
+            "schema": {
               "type": "string"
             }
           },
@@ -25337,6 +25556,37 @@
           }
         },
         "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/confirm-review": {
+      "post": {
+        "operationId": "HrController_confirmAttendanceReview",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -39855,12 +40105,20 @@
           },
           "due_soon": {
             "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "skonto": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "pay_week": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
           }
         },
         "required": [
           "open",
           "overdue",
-          "due_soon"
+          "due_soon",
+          "skonto",
+          "pay_week"
         ]
       },
       "PurchaseInvoicePaginatedResponseDto": {
@@ -46147,6 +46405,56 @@
           }
         }
       },
+      "CustomerDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "match_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "phone",
+                "vat_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "phone",
+          "vat_id",
+          "match_reasons"
+        ]
+      },
+      "CustomerDuplicateCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerDuplicateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "CustomerActivityItemDto": {
         "type": "object",
         "properties": {
@@ -47987,6 +48295,18 @@
           "invoice_prefix": {
             "type": "string"
           },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "Absent without legal entity."
+          },
+          "next_credit_note_number": {
+            "type": "number",
+            "description": "Next credit note number of a prefix with {YYYY}."
+          },
+          "next_credit_note_number_without_year": {
+            "type": "number",
+            "description": "Next credit note number of a prefix without {YYYY}."
+          },
           "next_sales_order_number": {
             "type": "number"
           },
@@ -48085,6 +48405,10 @@
           },
           "invoice_prefix": {
             "type": "string"
+          },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "AUT-2948: credit note number prefix of the legal entity."
           },
           "bank_reconciliation_enabled": {
             "type": "boolean"
@@ -49551,6 +49875,21 @@
           "siteIds"
         ]
       },
+      "AccountingExportDraftCountsDto": {
+        "type": "object",
+        "properties": {
+          "purchaseInvoices": {
+            "type": "number"
+          },
+          "creditNotes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "purchaseInvoices",
+          "creditNotes"
+        ]
+      },
       "AccountingExportReadinessProfileGapDto": {
         "type": "object",
         "properties": {
@@ -49803,6 +50142,11 @@
             "type": "string",
             "nullable": true
           },
+          "vendorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier of an incoming bill; null for other documents."
+          },
           "grossTotal": {
             "type": "string",
             "nullable": true,
@@ -49835,6 +50179,7 @@
           "date",
           "site",
           "partyName",
+          "vendorId",
           "grossTotal",
           "status",
           "blockers",
@@ -50001,6 +50346,10 @@
           "overdue": {
             "type": "boolean"
           },
+          "days_overdue": {
+            "type": "number",
+            "description": "Days past due; 0 when not overdue"
+          },
           "next_due_date": {
             "type": "string",
             "nullable": true
@@ -50030,6 +50379,7 @@
           "original_amount",
           "remaining_amount",
           "overdue",
+          "days_overdue",
           "next_due_date",
           "instalments",
           "overdue_instalment_count",
@@ -50083,6 +50433,46 @@
           "by_customer"
         ]
       },
+      "LegacyOpenItemAgeGroupDto": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "DAYS_1_30",
+              "DAYS_31_60",
+              "DAYS_61_90",
+              "DAYS_91_PLUS"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Past due part; future instalments excluded"
+          }
+        },
+        "required": [
+          "bucket",
+          "count",
+          "overdue_amount"
+        ]
+      },
+      "LegacyOpenItemAgingDto": {
+        "type": "object",
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemAgeGroupDto"
+            }
+          }
+        },
+        "required": [
+          "buckets"
+        ]
+      },
       "LegacyOpenItemListResponseDto": {
         "type": "object",
         "properties": {
@@ -50114,6 +50504,9 @@
           },
           "totals": {
             "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
           }
         },
         "required": [
@@ -50123,7 +50516,8 @@
           "total",
           "customers",
           "items",
-          "totals"
+          "totals",
+          "aging"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {
@@ -57633,7 +58027,8 @@
             ]
           },
           "itemNo": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty only for an existing line stored without a number (open part request)."
           },
           "description": {
             "type": "string"
@@ -62503,6 +62898,62 @@
           }
         }
       },
+      "ConfirmedTradeInDto": {
+        "type": "object",
+        "properties": {
+          "vin": {
+            "type": "string",
+            "description": "VIN of the confirmed trade-in vehicle."
+          },
+          "allowance": {
+            "type": "number",
+            "description": "Confirmed trade-in value."
+          }
+        },
+        "required": [
+          "vin",
+          "allowance"
+        ]
+      },
+      "ConfirmedVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "sale_price": {
+            "type": "number"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "trade_in": {
+            "nullable": true,
+            "description": "Null when the user confirmed a sale without a trade-in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedTradeInDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sale_price",
+          "customer_id",
+          "trade_in"
+        ]
+      },
+      "FinalizeVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "description": "What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedVehicleSaleDto"
+              }
+            ]
+          }
+        }
+      },
       "VehicleSaleStatus": {
         "type": "string",
         "enum": [
@@ -65786,10 +66237,22 @@
             "items": {
               "$ref": "#/components/schemas/AgentProposalResponseDto"
             }
+          },
+          "total": {
+            "type": "number",
+            "nullable": true,
+            "description": "All proposals matching the filters. Set on the first page only; null on later pages or when a site-scoped count is too large."
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next (older) page; null on the last page"
           }
         },
         "required": [
-          "data"
+          "data",
+          "total",
+          "next_cursor"
         ]
       },
       "BatchApplyAgentProposalsDto": {
@@ -72214,6 +72677,10 @@
             "type": "number",
             "description": "Minutes at the doctor on this local day"
           },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked with less than 30 minutes break"
+          },
           "incomplete": {
             "type": "boolean",
             "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
@@ -72225,6 +72692,7 @@
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",
+          "breakMissing",
           "incomplete"
         ]
       },
@@ -80623,6 +81091,21 @@
             "nullable": true,
             "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
           },
+          "bankTransactionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bank transaction of this payment, for the deep link."
+          },
+          "bankTransactionStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "UNMATCHED",
+              "MATCHED",
+              "IGNORED"
+            ],
+            "description": "Current status of that transaction (the list tab it is in)."
+          },
           "manual": {
             "type": "boolean",
             "description": "True for a transfer recorded by hand without a statement."
@@ -80645,6 +81128,8 @@
           "currency",
           "bookingDate",
           "reference",
+          "bankTransactionId",
+          "bankTransactionStatus",
           "manual",
           "reversalReason"
         ]

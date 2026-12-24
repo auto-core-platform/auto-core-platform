@@ -86,6 +86,8 @@ export interface DashboardWidgetFieldDefinition {
   listFilter?: false | ((value: string) => boolean)
   /** The list's own URL parameter for this field, when it is not `filter_<key>`. */
   listParam?: string
+  /** Row field a donut reads instead of `key`, when the list filters by `key` but shows another value (customer name). */
+  valueKey?: string
 }
 
 export interface DashboardWidgetTableSource {
@@ -95,6 +97,8 @@ export interface DashboardWidgetTableSource {
   permission: PermissionId
   fields: DashboardWidgetFieldDefinition[]
   listPreviewFields: string[]
+  /** Preview fields shown as a date or an open amount instead of the raw wire value. */
+  previewFormats?: Record<string, 'dateTime' | 'dueDate' | 'openAmount'>
   /** Route of the record behind a list row; null when the row has no id. Omitted when the source has no detail page. */
   detailHref?: (row: unknown) => string | null
 }

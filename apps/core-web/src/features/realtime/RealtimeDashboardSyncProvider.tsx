@@ -13,6 +13,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
 import { getQueryKeysToInvalidateForEntity, getRealtimeInvalidationWindowMs, isEntityUpdatedPayload } from '@/features/realtime/dashboard-entity-map'
 import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
+import { announceLegacyOpenItemSnapshot } from '@/features/realtime/legacy-open-item-snapshot-notice'
 import { createRealtimeResync } from '@/features/realtime/realtime-resync'
 import { buildRealtimeSocketOptions, createHandshakeRetry } from '@/features/realtime/realtime-socket-options'
 import {
@@ -180,6 +181,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
       for (const queryKey of getQueryKeysToInvalidateForEntity(payload)) {
         echoSafeInvalidatorRef.current?.invalidate(queryKey)
       }
+      void announceLegacyOpenItemSnapshot(queryClient, payload)
     }
 
     const onStockTransferUpdated = (payload: unknown) => {

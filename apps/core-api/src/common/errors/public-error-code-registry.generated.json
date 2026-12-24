@@ -40,6 +40,22 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_MANUAL_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ORDER_CANCELLED": {
       "public": true,
       "params": []
@@ -783,6 +799,22 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
+    },
+    "CREDIT_NOTE_PREFIX_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REASON_REQUIRED": {
       "public": true,
       "params": []
@@ -1427,6 +1459,18 @@
     },
     "E_FAILED_SCHEMA_VALIDATION": {
       "public": false,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_REVIEW_REQUIRED": {
+      "public": true,
       "params": []
     },
     "E_RECEIPT_NOT_FOUND": {
@@ -2404,6 +2448,10 @@
       "params": []
     },
     "INVOICE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_PREFIX_USED_BY_CREDIT_NOTES": {
       "public": true,
       "params": []
     },
@@ -5233,6 +5281,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
       "params": []
@@ -5616,6 +5668,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
       "public": true,
       "params": []
@@ -5651,6 +5707,13 @@
     "WORKSHOP_ORDER_ALREADY_INVOICED": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": [
+        "siteId",
+        "siteName"
+      ]
     },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,

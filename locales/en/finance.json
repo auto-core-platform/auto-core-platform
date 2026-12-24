@@ -109,6 +109,21 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Enter creditor account",
+      "label": "Creditor # *",
+      "save": "Save",
+      "saved": "Saved, documents rechecked",
+      "failed": "Saving failed.",
+      "invalid": "Digits only, 9 at most.",
+      "emptyReason": "Enter the creditor number"
+    },
+    "drafts": {
+      "title_one": "{{count}} draft in this period is not booked yet",
+      "title_other": "{{count}} drafts in this period are not booked yet",
+      "purchaseInvoices": "Incoming invoices: {{count}}",
+      "creditNotes": "Credit notes: {{count}}"
+    },
     "title": "Accounting export readiness",
     "pageHint": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
@@ -666,6 +681,7 @@
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
         "quantityCheck": "Check the quantity",
+        "offlineQueued": "No connection, will send once the network is back",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -786,6 +802,7 @@
         "open": "Open",
         "overdue": "Overdue",
         "due_soon": "Due in 7 days",
+        "skonto": "Discount possible in 7 days",
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
@@ -856,7 +873,9 @@
       "quickCost": {
         "freight": "Freight",
         "packaging": "Packaging",
-        "deposit": "Deposit"
+        "deposit": "Deposit",
+        "depositReturn": "Deposit return",
+        "discount": "Discount"
       },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
@@ -897,7 +916,33 @@
       "changeVendorAction": "Change",
       "addLineAction": "Add line item",
       "removeLineAction": "Remove line item",
-      "lineOption": "Line {{index}}: {{label}}"
+      "lineOption": "Line {{index}}: {{label}}",
+      "quantityIssue": {
+        "required": "Quantity missing",
+        "unreadable": "Unreadable quantity",
+        "zero": "Quantity must not be 0",
+        "minusWithOrder": "Minus only without order reference"
+      },
+      "quantityBlocked": "Please check the line quantities.",
+      "totalNotPositive": "Total must be greater than 0.",
+      "minusInPrice": "Enter the minus in the quantity",
+      "discount": {
+        "mode": "Type",
+        "percent": "Percent",
+        "amount": "Amount",
+        "percentValue": "Percent",
+        "amountValue": "Amount (net, €)",
+        "base": "of {{amount}} net",
+        "preview": "Line: {{amount}} net",
+        "submit": "Add discount",
+        "issue": {
+          "noPositions": "Add a priced line first",
+          "required": "Enter a value",
+          "unreadable": "Enter a number above 0",
+          "percentTooHigh": "At most 100%",
+          "totalNotPositive": "Total must be greater than 0"
+        }
+      }
     },
     "payment": {
       "title": "Record payment",
@@ -1049,6 +1094,7 @@
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Creditor #:",
+      "accountNumberRule": "Digits only (9 at most) for the accounting export.",
       "accountNumberPlaceholder": "Creditor number",
       "addAccountNumber": "Add creditor number",
       "accountNumberAria": "Vendor creditor number",
@@ -1208,7 +1254,7 @@
       "title": "Add vendor",
       "accountNumber": "Creditor number (accounting)",
       "accountNumberHintLabel": "About the creditor number",
-      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Digits only (9 at most) for the export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
@@ -1571,6 +1617,7 @@
     "loadFailed": "Could not load open items.",
     "exportFailed": "Export failed.",
     "forbidden": "No access to open items.",
+    "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
       "customer": "Customer",
       "docType": "Type",
@@ -1593,7 +1640,8 @@
       "no": "No",
       "nextDue": "Next due",
       "overdueInstalments": "Overdue instalments",
-      "overdueAmount": "Overdue amount"
+      "overdueAmount": "Overdue amount",
+      "daysOverdue": "Days overdue"
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
@@ -1602,6 +1650,23 @@
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
       "toggle": "Instalments ({{count}})",
       "number": "Instalment {{n}}"
+    },
+    "overdueSince_one": "Overdue by {{count}} day",
+    "overdueSince_other": "Overdue by {{count}} days",
+    "firstPage": "First page",
+    "lastPage": "Last page",
+    "aging": {
+      "region": "Age groups"
+    },
+    "sort": {
+      "label": "Sort order",
+      "default": "Default",
+      "customerAsc": "Customer A–Z",
+      "customerDesc": "Customer Z–A",
+      "dueDateAsc": "Oldest first",
+      "dueDateDesc": "Newest first",
+      "remainingDesc": "Largest balance",
+      "remainingAsc": "Smallest balance"
     }
   },
   "payables": {
@@ -1625,6 +1690,8 @@
       "skontoAmount": "Discount amount",
       "reason": "Reason"
     },
+    "matches_one": "Matches: {{amount}} ({{count}} bill)",
+    "matches_other": "Matches: {{amount}} ({{count}} bills)",
     "filter": {
       "label": "Due",
       "overdue": "Overdue",
@@ -1729,6 +1796,8 @@
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
+    "unitCostLabel": "Unit cost {{item}}",
+    "unitCostError": "0 to 99,999.99, max. 2 decimals",
     "reason": {
       "noFit": "Order parts separately",
       "vendor": "Select a vendor",

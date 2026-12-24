@@ -911,7 +911,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531) */
+        /** Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531) */
         get: operations["PurchaseInvoiceController_summary"];
         put?: never;
         post?: never;
@@ -2309,6 +2309,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Existing customers with the same phone number (any spelling) or UID */
+        get: operations["CustomerController_duplicateCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/capped-count": {
         parameters: {
             query?: never;
@@ -2968,6 +2985,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["AccountingExportController_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-readiness/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportReadinessController_drafts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7753,6 +7786,23 @@ export interface paths {
         put?: never;
         /** Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only) */
         post: operations["HrController_correctAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/{eventId}/confirm-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only) */
+        post: operations["HrController_confirmAttendanceReview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12562,6 +12612,8 @@ export interface components {
             open: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             overdue: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            skonto: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            pay_week: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
         };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
@@ -14509,6 +14561,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        CustomerDuplicateDto: {
+            id: string;
+            display_name: string;
+            phone: string | null;
+            vat_id: string | null;
+            match_reasons: ("phone" | "vat_id")[];
+        };
+        CustomerDuplicateCheckResponseDto: {
+            data: components["schemas"]["CustomerDuplicateDto"][];
+        };
         CustomerActivityItemDto: {
             /** @description Stable item identifier within its source */
             id: string;
@@ -15010,6 +15072,12 @@ export interface components {
             lock_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
+            /** @description Absent without legal entity. */
+            credit_note_prefix?: string;
+            /** @description Next credit note number of a prefix with {YYYY}. */
+            next_credit_note_number?: number;
+            /** @description Next credit note number of a prefix without {YYYY}. */
+            next_credit_note_number_without_year?: number;
             next_sales_order_number: number;
             sales_order_prefix: string;
             next_workshop_order_number: number;
@@ -15034,6 +15102,8 @@ export interface components {
             lock_date?: string | null;
             next_invoice_number?: number;
             invoice_prefix?: string;
+            /** @description AUT-2948: credit note number prefix of the legal entity. */
+            credit_note_prefix?: string;
             bank_reconciliation_enabled?: boolean;
             /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
             split_invoicing_enabled?: boolean;
@@ -15477,6 +15547,10 @@ export interface components {
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };
+        AccountingExportDraftCountsDto: {
+            purchaseInvoices: number;
+            creditNotes: number;
+        };
         AccountingExportReadinessProfileGapDto: {
             /** @enum {string} */
             code: "profileMissing" | "inactive" | "serializerNotReleased" | "missingField" | "missingSourceMappings";
@@ -15543,6 +15617,8 @@ export interface components {
             date: string;
             site: components["schemas"]["AccountingExportReadinessSiteDto"] | null;
             partyName: string | null;
+            /** @description Supplier of an incoming bill; null for other documents. */
+            vendorId: string | null;
             /**
              * @description Gross total from the frozen snapshot; credit notes negative.
              * @example 18900.00
@@ -15602,6 +15678,8 @@ export interface components {
             original_amount: string;
             remaining_amount: string;
             overdue: boolean;
+            /** @description Days past due; 0 when not overdue */
+            days_overdue: number;
             next_due_date: string | null;
             instalments: components["schemas"]["LegacyOpenItemInstalmentDto"][];
             overdue_instalment_count: number;
@@ -15619,6 +15697,16 @@ export interface components {
             overdue_amount: string;
             by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
+        LegacyOpenItemAgeGroupDto: {
+            /** @enum {string} */
+            bucket: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+            count: number;
+            /** @description Past due part; future instalments excluded */
+            overdue_amount: string;
+        };
+        LegacyOpenItemAgingDto: {
+            buckets: components["schemas"]["LegacyOpenItemAgeGroupDto"][];
+        };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
             page: number;
@@ -15628,6 +15716,7 @@ export interface components {
             customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
             items: components["schemas"]["LegacyOpenItemResponseDto"][];
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
+            aging: components["schemas"]["LegacyOpenItemAgingDto"];
         };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
@@ -17966,6 +18055,7 @@ export interface components {
             id?: string;
             /** @enum {string} */
             type: "LABOR" | "PART" | "FEE";
+            /** @description Empty only for an existing line stored without a number (open part request). */
             itemNo: string;
             description: string;
             /**
@@ -19362,6 +19452,22 @@ export interface components {
             garantie_months?: number | null;
             garantie_terms?: string | null;
         };
+        ConfirmedTradeInDto: {
+            /** @description VIN of the confirmed trade-in vehicle. */
+            vin: string;
+            /** @description Confirmed trade-in value. */
+            allowance: number;
+        };
+        ConfirmedVehicleSaleDto: {
+            sale_price: number;
+            customer_id: string;
+            /** @description Null when the user confirmed a sale without a trade-in. */
+            trade_in: components["schemas"]["ConfirmedTradeInDto"] | null;
+        };
+        FinalizeVehicleSaleDto: {
+            /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
+            confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
+        };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
         VehicleSaleReversalStatusDto: {
@@ -20342,6 +20448,10 @@ export interface components {
         };
         AgentProposalListResponseDto: {
             data: components["schemas"]["AgentProposalResponseDto"][];
+            /** @description All proposals matching the filters. Set on the first page only; null on later pages or when a site-scoped count is too large. */
+            total: number | null;
+            /** @description Cursor of the next (older) page; null on the last page */
+            next_cursor: string | null;
         };
         BatchApplyAgentProposalsDto: {
             ids: string[];
@@ -22240,6 +22350,8 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description More than 6 h worked with less than 30 minutes break */
+            breakMissing: boolean;
             /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
             incomplete: boolean;
         };
@@ -25106,6 +25218,13 @@ export interface components {
             bookingDate: string | null;
             /** @description Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
+            /** @description Bank transaction of this payment, for the deep link. */
+            bankTransactionId: string | null;
+            /**
+             * @description Current status of that transaction (the list tab it is in).
+             * @enum {string|null}
+             */
+            bankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED" | null;
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
@@ -27944,7 +28063,10 @@ export interface operations {
     PurchaseController_receiveItems: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. The same key (per tenant) with the same body books once; a repeat returns the order. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -30991,6 +31113,30 @@ export interface operations {
             };
         };
     };
+    CustomerController_duplicateCheck: {
+        parameters: {
+            query?: {
+                /** @description Phone number in any spelling */
+                phone?: string;
+                /** @description UID, spaces and case are ignored */
+                vat_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDuplicateCheckResponseDto"];
+                };
+            };
+        };
+    };
     CustomerController_cappedCount: {
         parameters: {
             query?: {
@@ -32235,6 +32381,29 @@ export interface operations {
             };
         };
     };
+    AccountingExportReadinessController_drafts: {
+        parameters: {
+            query: {
+                dateFrom?: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingExportDraftCountsDto"];
+                };
+            };
+        };
+    };
     AccountingExportReadinessController_readiness: {
         parameters: {
             query: {
@@ -32268,7 +32437,10 @@ export interface operations {
     LegacyOpenItemController_list: {
         parameters: {
             query?: {
+                /** @description Only overdue items of this age group (days past due) */
+                bucket?: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
                 customerId?: string;
+                direction?: "asc" | "desc";
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
@@ -32277,6 +32449,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
+                /** @description Sort column over all pages; also orders the CSV export */
+                sort?: "customer" | "dueDate" | "remaining";
             };
             header?: never;
             path?: never;
@@ -32297,13 +32471,18 @@ export interface operations {
     LegacyOpenItemController_exportCsv: {
         parameters: {
             query?: {
+                /** @description Only overdue items of this age group (days past due) */
+                bucket?: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
                 customerId?: string;
+                direction?: "asc" | "desc";
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
+                /** @description Sort column over all pages; also orders the CSV export */
+                sort?: "customer" | "dueDate" | "remaining";
             };
             header?: {
                 /** @description Export language (de or en); defaults to the user preference */
@@ -32701,10 +32880,12 @@ export interface operations {
                 dateFrom?: string;
                 dateTo?: string;
                 legal_entity_id?: string;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
@@ -32736,12 +32917,14 @@ export interface operations {
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
@@ -36206,7 +36389,7 @@ export interface operations {
             query?: {
                 /** @description nextCursor of the previous page. */
                 cursor?: string;
-                /** @description Only bookings that end at or after this time. */
+                /** @description Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over. */
                 from?: string;
                 /** @description Page size; without it the whole matching list is returned. */
                 limit?: number;
@@ -36214,7 +36397,7 @@ export interface operations {
                 loanerVehicleId?: string;
                 /** @description Comma separated statuses. */
                 status?: ("RESERVED" | "HANDED_OVER" | "RETURNED" | "CANCELLED" | "NO_SHOW")[];
-                /** @description Only bookings that start at or before this time. */
+                /** @description Only bookings out at or before this time: real hand-over, planned start if never handed over. */
                 to?: string;
             };
             header?: never;
@@ -36825,7 +37008,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeVehicleSaleDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -38393,6 +38580,8 @@ export interface operations {
                 created_from?: string;
                 /** @description Only proposals created before this instant */
                 created_to?: string;
+                /** @description next_cursor of the previous page; returns older proposals */
+                cursor?: string;
                 /** @description When set, return only proposals with these IDs (still tenant-scoped) */
                 ids?: string[];
                 /** @description Maximum number of items to return */
@@ -41484,6 +41673,27 @@ export interface operations {
                 "application/json": components["schemas"]["CorrectHrAttendanceDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_confirmAttendanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

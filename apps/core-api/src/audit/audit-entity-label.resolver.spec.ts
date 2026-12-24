@@ -14,6 +14,7 @@ function makePrisma() {
     workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
     workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
     laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
+    creditNote: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }
 
@@ -99,6 +100,35 @@ describe('resolveAuditEntityLabels (AUT-2656)', () => {
     expect(prisma.workshopTask.findMany).not.toHaveBeenCalled();
     expect(prisma.workshopTaskLineItem.findMany).not.toHaveBeenCalled();
     expect(prisma.laborEntry.findMany).not.toHaveBeenCalled();
+  });
+
+  it('labels an unnumbered draft row with the credit note number, in authorized sites only (AUT-4412)', async () => {
+    const prisma = makePrisma();
+    prisma.creditNote.findMany.mockResolvedValue([
+      { id: 'c1', credit_number: 'GS-2026-0003' },
+      { id: 'c2', credit_number: null },
+    ]);
+
+    const labels = await resolveAuditEntityLabels(
+      prisma as never,
+      'tenant-1',
+      ['site-1'],
+      [
+        { entity_type: 'CreditNote', entity_id: 'c1', entity_label: null },
+        { entity_type: 'CreditNote', entity_id: 'c2', entity_label: null },
+      ],
+    );
+
+    expect(labels.get(key('CreditNote', 'c1'))).toBe('GS-2026-0003');
+    expect(labels.has(key('CreditNote', 'c2'))).toBe(false);
+    expect(prisma.creditNote.findMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        id: { in: ['c1', 'c2'] },
+        site_id: { in: ['site-1'] },
+      },
+      select: { id: true, credit_number: true },
+    });
   });
 
   it('gives no label for records the scoped query does not return (other tenant, other site, deleted)', async () => {

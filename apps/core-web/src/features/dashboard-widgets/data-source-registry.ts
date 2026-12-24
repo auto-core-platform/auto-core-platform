@@ -30,6 +30,7 @@ import {
 } from '@/api/purchase-invoice-filters'
 import { VENDOR_BRAND_FILTER_FIELD } from '@/api/vendor-list'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
 /** What the list behind a widget knows about the viewer. */
@@ -53,6 +54,8 @@ type WidgetSourceDefinition = {
    * known to the widget: it is never matched on a row (which would drop every row) and the widget says so instead.
    */
   clientFilterFields?: readonly string[]
+  /** `filter_*` fields the client also matches against a second row field: a match in either one keeps the row. */
+  clientFilterAlsoMatch?: Readonly<Record<string, string>>
   /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
   widgetHref?: (href: string) => string
   /**
@@ -82,6 +85,14 @@ function explicitWorkshopOrderHref(href: string): string {
   if (saysSo) return href
   url.searchParams.set('filter_status', 'open')
   return `${url.pathname}${url.search}`
+}
+
+/** The payables page is the bill list fixed to posted bills, so its widget is stored as exactly that list. */
+function billListHref(href: string): string {
+  const url = new URL(href, 'http://localhost')
+  if (url.pathname !== APP_ROUTE_PATHS.payables) return href
+  url.searchParams.set('filter_status', 'POSTED')
+  return `/purchase-bills${url.search}`
 }
 
 /** The href to store for a widget created from the list the user is looking at. */
@@ -136,6 +147,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
     serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
     clientFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
+    // A "Kunde" segment carries the full customer name; widgets saved earlier carry the last name.
+    clientFilterAlsoMatch: { 'customer.last_name': 'customer_name' },
     buildApiUrl: (queryParams, _searchParams, today) =>
       buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams), today), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
@@ -153,6 +166,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'purchase-bills',
     pathPrefix: '/purchase-bills',
+    widgetHref: billListHref,
     // The list's status, due (`overdue`, `due_soon`, `skonto`, `pay_week`) and vendor filters, sent as the list sends them.
     serverFilterFields: ['status', 'due', 'vendorId'],
     clientFilterFields: ['vendor_invoice_number', 'vendor.name'],
@@ -381,6 +395,8 @@ export type WidgetRequest = {
   unsupportedFilters: string[]
   /** Set when the source filters its rows like its list page does. */
   matchRows?: WidgetSourceDefinition['matchRows']
+  /** The source's `clientFilterAlsoMatch`. */
+  alsoMatch?: Readonly<Record<string, string>>
   /** The source is read under the scope context (ADR-0038): fetch only once it is ready, keyed by its digest. */
   scoped: boolean
 }
@@ -424,6 +440,7 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
     queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },
     hasClientOnlyFilters: hasClientFilters,
     unsupportedFilters,
+    alsoMatch: source.clientFilterAlsoMatch,
   }
 }
 
@@ -455,7 +472,10 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
     const aggregate = await fetchWidgetAggregate(apiUrl, signal, scope?.digest)
     return { rows: [], total: aggregate.count, aggregate }
   }
-  if (cappedCountPath) return fetchScopedWidgetRows(apiUrl, cappedCountPath, signal, scope?.digest)
+  if (cappedCountPath) {
+    const page = await fetchScopedWidgetRows(apiUrl, cappedCountPath, signal, scope?.digest)
+    return { ...page, rows: normalizeWidgetRows(sourceKey, page.rows) }
+  }
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
   const response = await fetchWithAuth(apiUrl)
   if (!response.ok) {
@@ -468,5 +488,7 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
 
 export function filterWidgetRows(rows: unknown[], request: WidgetRequest | null, context: WidgetRowsContext = { activeSiteId: null }): unknown[] {
   if (!request) return rows
-  return request.matchRows ? request.matchRows(rows, request.queryParams, context) : applyClientFiltersAndSort(rows, request.queryParams)
+  return request.matchRows
+    ? request.matchRows(rows, request.queryParams, context)
+    : applyClientFiltersAndSort(rows, request.queryParams, request.alsoMatch)
 }

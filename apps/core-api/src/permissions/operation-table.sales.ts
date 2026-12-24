@@ -372,6 +372,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'AccountingExportReadinessController.drafts': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'AccountingExportController.preview': op(
     'accounting_export.preview',
     ADMINS_ACCOUNTING,
@@ -451,6 +456,11 @@ export const SALES_OPERATIONS: OperationTable = {
   'CustomerController.create': op(
     'customer.create',
     BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'CustomerController.duplicateCheck': op(
+    'customer.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
   'CustomerController.findAll': op(

@@ -9,6 +9,8 @@ export interface BillLine {
   purchaseOrderItemId?: string
   description: string
   quantity: number
+  /** Quantity as typed (a minus must survive typing); unset while the value comes from the server or a part. */
+  quantityText?: string
   unitCost: number
   /** Unit cost as typed; unset while the value comes from the server or a part. */
   unitCostText?: string

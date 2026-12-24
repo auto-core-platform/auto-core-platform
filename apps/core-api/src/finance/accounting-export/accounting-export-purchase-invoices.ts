@@ -39,7 +39,7 @@ export type ExportPurchaseInvoice = {
   invoice_date: Date;
   total_amount: Prisma.Decimal;
   legal_entity_id: string | null;
-  vendor: { name: string; account_number: string | null };
+  vendor: { id: string; name: string; account_number: string | null };
   lines: PurchaseInvoiceLineFacts[];
 };
 
@@ -57,7 +57,9 @@ export type OwnedPurchaseInvoice = {
  * there is exactly one. Otherwise the owner stays null ("legal entity missing").
  */
 export function resolvePurchaseInvoiceOwner(
-  invoice: ExportPurchaseInvoice,
+  invoice: Pick<ExportPurchaseInvoice, 'legal_entity_id'> & {
+    lines: Pick<PurchaseInvoiceLineFacts, 'purchase_order_item'>[];
+  },
   tenantLegalEntityIds: string[],
 ): { legalEntityId: string | null; siteId: string | null } {
   if (invoice.legal_entity_id) {
@@ -105,7 +107,7 @@ export async function loadOwnedPurchaseInvoices(
         invoice_date: true,
         total_amount: true,
         legal_entity_id: true,
-        vendor: { select: { name: true, account_number: true } },
+        vendor: { select: { id: true, name: true, account_number: true } },
         lines: {
           select: {
             id: true,
@@ -525,6 +527,7 @@ export function buildPurchaseInvoiceCandidate(
       ? { exportTaxRateAssumed: true }
       : {}),
     partyName: invoice.vendor.name,
+    vendorId: invoice.vendor.id,
     // Incoming bills reduce what the company earns; shown as a credit like credit notes.
     grossTotal: invoice.total_amount.neg().toFixed(2),
   };

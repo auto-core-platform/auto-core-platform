@@ -2,6 +2,7 @@ import type { QueryKey } from '@tanstack/react-query'
 import * as Sentry from '@sentry/react'
 
 import { fetchWithAuth } from '@/api/client'
+import { fetchWithRateLimitRetry } from '@/api/rate-limit-wait'
 import type { components } from '@/api/generated/openapi'
 import {
   SCOPE_CONTEXT_HANDSHAKE_PATH,
@@ -276,8 +277,14 @@ class HandshakeHttpError extends Error {
   }
 }
 
-async function postHandshake(): Promise<components['schemas']['ScopeContextHandshakeResponseDto']> {
-  const response = await fetchWithAuth(SCOPE_CONTEXT_HANDSHAKE_PATH, { method: 'POST' })
+async function postHandshake(
+  epochAtStart: number,
+): Promise<components['schemas']['ScopeContextHandshakeResponseDto']> {
+  const response = await fetchWithRateLimitRetry(
+    SCOPE_CONTEXT_HANDSHAKE_PATH,
+    { method: 'POST' },
+    () => epochAtStart === handshakeEpoch,
+  )
   if (!response.ok) throw new HandshakeHttpError(response.status)
   return response.json() as Promise<components['schemas']['ScopeContextHandshakeResponseDto']>
 }
@@ -293,7 +300,7 @@ function isRetryableHandshakeError(error: unknown): boolean {
 async function postHandshakeWithRetry(epochAtStart: number) {
   for (const delay of HANDSHAKE_RETRY_DELAYS_MS) {
     try {
-      return await postHandshake()
+      return await postHandshake(epochAtStart)
     } catch (error) {
       if (!isRetryableHandshakeError(error)) throw error
       await new Promise((resolve) => setTimeout(resolve, delay))
@@ -301,7 +308,7 @@ async function postHandshakeWithRetry(epochAtStart: number) {
       if (epochAtStart !== handshakeEpoch) throw error
     }
   }
-  return postHandshake()
+  return postHandshake(epochAtStart)
 }
 
 /** Starts the handshake again after the user tapped "Erneut versuchen" on a list that could not get its scope. */
