@@ -11,6 +11,7 @@ import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import type {
@@ -231,6 +232,13 @@ export class VendorCreditNoteService {
     const numberKey = normalizeVendorInvoiceNumber(creditNumber);
 
     const row = await this.prisma.$transaction(async (tx) => {
+      // AUT-2878: saving books the credit note, so the lock date of its legal entity applies.
+      await lockFinanceSettingsAndAssertOpen(
+        tx,
+        tenantId,
+        creditDate,
+        legalEntity.id,
+      );
       await lockVendorBillNumbers(tx, tenantId, vendor.id);
       const duplicate = await tx.vendorCreditNote.findFirst({
         where: {
