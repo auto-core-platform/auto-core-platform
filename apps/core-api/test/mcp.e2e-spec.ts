@@ -5155,7 +5155,6 @@ describe('MCP server (e2e)', () => {
     const loanerVehicleRecord = await prismaA.vehicle.create({
       data: {
         tenant_id: tenantA,
-        customer_id: draftVehicle.customerId,
         make: 'VW',
         model: 'Golf',
         year: 2020,
@@ -5253,7 +5252,6 @@ describe('MCP server (e2e)', () => {
     const loanerVehicleRecord = await prismaA.vehicle.create({
       data: {
         tenant_id: tenantA,
-        customer_id: draftVehicle.customerId,
         make: 'VW',
         model: 'Polo',
         year: 2019,

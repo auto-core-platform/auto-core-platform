@@ -1474,6 +1474,7 @@
       "empty": "Keine Kategorien vorhanden. Mit Formular anlegen.",
       "notSet": "Nicht festgelegt",
       "invalidRate": "Ungültiges Format für den Stundensatz",
+      "invalidCostRate": "Ungültiges Format für den Kostensatz",
       "tree": {
         "collapse": "Einklappen",
         "expand": "Ausklappen",
@@ -1506,7 +1507,10 @@
         "activeAria": "Aktiv: {{state}}",
         "stateOn": "ein",
         "stateOff": "aus",
-        "submit": "Kategorie hinzufügen"
+        "submit": "Kategorie hinzufügen",
+        "costRate": "Interner Kostensatz (€/h)",
+        "costRateInfoAria": "Info zum internen Kostensatz",
+        "costRateInfo": "Kosten je Stunde, wenn Arbeitswert oder Zeile keinen eigenen Satz hat. Freie Zeilen nehmen die Standard-Arbeitskategorie (Fahrzeugdaten)."
       },
       "editDialog": {
         "title": "Kategorie bearbeiten",
@@ -1641,7 +1645,8 @@
         "description": "Beschreibung angeben",
         "aw": "AW ab 0 angeben",
         "rate": "Stundensatz über 0 angeben",
-        "duplicate": "Code bereits vergeben"
+        "duplicate": "Code bereits vergeben",
+        "internalCost": "Kostensatz ab 0 angeben"
       },
       "bulk": {
         "open": "Stundensatz ändern",
@@ -1658,7 +1663,8 @@
         "saveFailed": "Arbeitswert nicht gespeichert",
         "loadFailed": "Arbeitswerte nicht geladen",
         "bulkFailed": "Stundensatz nicht geändert"
-      }
+      },
+      "internalCost": "Interner Kostensatz (€/h)"
     },
     "priceGroups": {
       "title": "Preisgruppen",
@@ -2378,6 +2384,8 @@
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
       "assumedTaxRate": "Für {{count}} IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: {{numbers}}. Steuerschlüssel mit der Kanzlei abstimmen. Ist für eine Rechnung 7 % richtig: Rechnung stornieren, als Entwurf kopieren, dort 7 % wählen und neu buchen.",
+      "reasonCount_one": "{{reason}}: {{count}} Beleg",
+      "reasonCount_other": "{{reason}}: {{count}} Belege",
       "blockersNote": "Behebbare Probleme sperren den Export. Belege, die das Profil nicht buchen kann, fehlen in der Datei und stehen im Block „Belege fehlen in der Datei“.",
       "blockersInfoAria": "Hinweis zu blockierenden Belegen anzeigen",
       "emptyPeriod": "Keine exportierbaren Belege im Zeitraum.",
@@ -2416,7 +2424,8 @@
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "leftOut": "Ausgelassen"
+        "leftOut": "Ausgelassen",
+        "changes": "Seit dem Lauf"
       }
     },
     "detail": {
@@ -2483,6 +2492,16 @@
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
         "PURCHASE_INVOICE": "Eingangsrechnung",
         "WRITE_OFF": "Ausbuchung"
+      }
+    },
+    "changes": {
+      "none": "Unverändert",
+      "summary": "Seitdem geändert: {{cancelled}} storniert, {{changed}} geändert, {{added}} neu",
+      "run": "Lauf vom {{createdAt}}",
+      "groups": {
+        "cancelled": "Storniert",
+        "changed": "Geändert",
+        "added": "Neu"
       }
     }
   },
@@ -2720,6 +2739,16 @@
         "notCreated": "Nicht angelegt"
       }
     },
+    "openItems": {
+      "title": "Vergleich mit aktuellem Stand",
+      "before_one": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "before_other": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "after_one": "Neu: {{value}} Posten, {{sum}}",
+      "after_other": "Neu: {{value}} Posten, {{sum}}",
+      "delta": "Wegfallend: {{removed}} · neu: {{added}} · geändert: {{changed}}",
+      "largeDrop": "Mehr als die Hälfte fällt weg",
+      "sourceChanged": "Anderes Quellsystem (bisher: {{sources}})"
+    },
     "errorReport": {
       "unknownError": "Die Zeile konnte nicht importiert werden. Bitte prüfen Sie die Werte und versuchen Sie es erneut.",
       "normalizedFallback": "Die Originaldatei ist nicht mehr verfügbar. Diese Zeile enthält nur die gespeicherten, aufbereiteten Werte."
@@ -2747,6 +2776,9 @@
       "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
       "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
       "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
+      "snapshotReplacementHint": "Viele Posten fallen weg oder das Quellsystem wechselt. Das Anwenden ersetzt den Bestand.",
+      "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
+      "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen",
       "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
     },

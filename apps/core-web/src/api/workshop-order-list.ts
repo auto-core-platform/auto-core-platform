@@ -55,6 +55,7 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
     pickupBefore: valueOf('pickup_before'),
     waitingTasks: valueOf('waiting_tasks'),
     readyForPickup: valueOf('pickup_ready'),
+    includeDue: valueOf('include_due'),
   }
 }
 

@@ -12,11 +12,13 @@ import type { ExportPeriod } from './accounting-export-period'
 type EmptyStateSource = {
   period: ExportPeriod
   fiscalYearStartMonth: number | null | undefined
+  status: string
   reason: string
   documentKind: string
+  exportStatus: string
   tableState: { globalFilter: string }
   changePeriod: (patch: Partial<ExportPeriod>) => void
-  clearReasonAndKind: () => void
+  clearListFilters: () => void
   changeSearch: (value: string) => void
   resetToFirstPage: () => void
 }
@@ -26,7 +28,9 @@ export function useReadinessEmptyState(state: EmptyStateSource, isEmpty: boolean
   const { t } = useTranslation('finance')
   const access = useAccess()
   const actions = createAccountingExportReadinessEmptyActions(t)
-  const hasListFilter = Boolean(state.reason || state.documentKind || state.tableState.globalFilter)
+  const hasListFilter = Boolean(
+    state.status || state.reason || state.documentKind || state.exportStatus || state.tableState.globalFilter,
+  )
   const current = resolvePeriodPreset('currentMonth', new Date(), state.fiscalYearStartMonth)
   const isCurrent = current.dateFrom === state.period.dateFrom && current.dateTo === state.period.dateTo
   const showCurrentMonth = () => {
@@ -34,7 +38,7 @@ export function useReadinessEmptyState(state: EmptyStateSource, isEmpty: boolean
     state.resetToFirstPage()
   }
   const resetFilters = () => {
-    state.clearReasonAndKind()
+    state.clearListFilters()
     if (state.tableState.globalFilter) state.changeSearch('')
     state.resetToFirstPage()
   }

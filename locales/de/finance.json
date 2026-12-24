@@ -244,6 +244,15 @@
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Exportstatus",
+      "all": "Alle",
+      "NOT_EXPORTED": "Noch nicht exportiert",
+      "EXPORTED": "Exportiert",
+      "exportedAt": "Exportiert am {{date}}",
+      "changed": "Seitdem geändert"
+    },
     "askOwnerOrAdmin": "Sperren: bitte Inhaber oder Admin",
     "profileOwnerHint": "Exportprofil: bitte Inhaber oder Admin.",
     "closeMonth": {
@@ -826,6 +835,8 @@
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Offen",
+      "statusReversed": "Korrigiert",
+      "statusCounterEntry": "Gegenbuchung",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
       "vendorFilterAll": "Alle Lieferanten",
@@ -938,6 +949,7 @@
         "createFailedHint": "Bitte Eingaben prüfen und erneut versuchen.",
         "billPosted": "Eingangsrechnung erfolgreich gebucht",
         "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
+        "periodLockedHint": "Rechnungsdatum im offenen Monat wählen.",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "itemAdded": "Position zur Rechnung hinzugefügt",
@@ -1035,6 +1047,7 @@
       "confirm": "Stornieren",
       "done": "Rechnung storniert",
       "failed": "Rechnung konnte nicht storniert werden",
+      "periodLockedHint": "Stattdessen Gegenbuchung im offenen Monat erstellen.",
       "copyAsDraft": "Als Entwurf kopieren",
       "copied": "Entwurf angelegt",
       "copyFailed": "Entwurf konnte nicht angelegt werden",
@@ -1042,6 +1055,14 @@
       "cancelledBy": "Storniert am {{date}} von {{user}}",
       "paidHintLabel": "Hinweis zum Stornieren",
       "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
+    },
+    "counterEntry": {
+      "dateLabel": "Belegdatum im offenen Monat",
+      "confirm": "Gegenbuchung erstellen",
+      "done": "Gegenbuchung im offenen Monat gebucht",
+      "failed": "Gegenbuchung konnte nicht erstellt werden",
+      "reversesNotice": "Gegenbuchung zu Rechnung {{number}}",
+      "reversedByNotice": "Korrigiert durch Gegenbuchung {{number}}"
     },
     "document": {
       "title": "Originalbeleg",
@@ -1344,6 +1365,7 @@
     "uploadPendingSkipped_one": "{{count}} Vormerkung nicht übernommen",
     "uploadPendingSkipped_other": "{{count}} Vormerkungen nicht übernommen",
     "uploadAlreadyImported": "Dieser Kontoauszug wurde bereits hochgeladen. Keine neuen Umsätze.",
+    "uploadBalanceDifference": "Differenz im Auszug: {{amount}}.",
     "uploadNothingNew": "Keine neuen Umsätze (alle bereits vorhanden).",
     "showFirstOpen": "Ersten offenen Umsatz anzeigen",
     "openLegalEntitySettings": "Zu den Einstellungen",
@@ -1412,6 +1434,18 @@
       "weak": "Schwach"
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "legacy": {
+      "heading": "Vorsystem",
+      "infoLabel": "Info zum Altposten",
+      "item": "Altposten {{number}}",
+      "remaining": "Rest {{amount}}",
+      "settlementHint": "Wird in der Buchhaltung ausgeglichen.",
+      "file": "Als Altposten ablegen",
+      "open": "Altposten anzeigen",
+      "reason": "Altposten Vorsystem {{number}}",
+      "filed": "Als Altposten {{number}} abgelegt.",
+      "fileFailed": "Ablage fehlgeschlagen."
+    },
     "referenced": {
       "heading": "Genannte Rechnung nicht zuordenbar",
       "refundHint": "Mögliche Überzahlung – Rückerstattung prüfen.",
@@ -1555,9 +1589,16 @@
       "gapSingle": "Lücke: {{date}}",
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
+      "openingBalance": "Anfangssaldo {{amount}}",
+      "closingBalance": "Endsaldo {{amount}}",
+      "difference": "Differenz im Auszug: {{amount}}",
+      "missing": "Auszug fehlt (Differenz {{amount}})",
+      "issueDifference": "Auszug ab {{date}}: Differenz {{amount}}",
+      "issueMissing": "Auszug fehlt vor {{date}}: {{amount}}",
       "unknownUser": "Unbekannt",
       "account": "Konto {{iban}}",
       "gapShort": "Lücke",
+      "balanceShort": "Saldo",
       "accountCount_one": "{{count}} Konto",
       "accountCount_other": "{{count}} Konten",
       "summaryUntil": "Stand {{date}}"
@@ -1704,7 +1745,9 @@
       "docDate": "Belegdatum",
       "dueDate": "Fällig",
       "original": "Ursprung",
-      "remaining": "Rest"
+      "remaining": "Rest",
+      "count": "Anzahl",
+      "open": "Offen"
     },
     "docType": {
       "INVOICE": "Rechnung",
@@ -1724,12 +1767,34 @@
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
+    "close": {
+      "action": "Altbestand abschließen",
+      "title": "Altbestand abschließen?",
+      "hint": "Liste und Kunden zeigen danach keine Altposten. Gespeichert bleiben sie.",
+      "legalEntity": "Rechtsträger",
+      "count": "Offene Posten",
+      "sum": "Summe",
+      "asOf": "Stichtag",
+      "confirm": "Abschließen",
+      "done": "Altbestand abgeschlossen.",
+      "nothing": "Kein offener Altbestand.",
+      "loading": "Wird geladen…",
+      "loadFailed": "Bestand konnte nicht geladen werden.",
+      "failed": "Abschließen fehlgeschlagen."
+    },
     "nextPage": "Nächste Seite",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
     },
+    "views": {
+      "items": "Posten",
+      "customers": "Kunden"
+    },
+    "noCustomer": "Ohne Kunde",
+    "moreCustomers": "Mehr Treffer: genauer suchen.",
+    "customersLoadFailed": "Kunden konnten nicht geladen werden.",
     "overdueSince_one": "Überfällig seit {{count}} Tag",
     "overdueSince_other": "Überfällig seit {{count}} Tagen",
     "firstPage": "Erste Seite",
@@ -1910,5 +1975,47 @@
     "transferAlreadyOpen": "Umlagerung schon offen:",
     "transferRequested": "Umlagerung {{number}} angefordert",
     "transferFailed": "Umlagerung konnte nicht angefordert werden."
+  },
+  "revenue": {
+    "title": "Umsatz",
+    "from": "Von",
+    "to": "Bis",
+    "site": "Standort",
+    "export": "CSV exportieren",
+    "fileName": "umsatz",
+    "totals": "Summen",
+    "invoiced": "Rechnungen",
+    "credited": "Gutschriften",
+    "revenue": "Umsatz",
+    "bySource": "Nach Bereich",
+    "byGroup": "Nach Erlösgruppe",
+    "documents": "Belege",
+    "sum": "Summe ({{count}})",
+    "showMore": "Mehr anzeigen",
+    "noGroup": "Ohne Erlösgruppe",
+    "empty": "Keine Belege im Zeitraum.",
+    "reversedPeriod": "Von liegt nach Bis.",
+    "loadFailed": "Umsatz konnte nicht geladen werden.",
+    "totalsHintLabel": "So wird gerechnet",
+    "totalsHint": "Ausgestellte Rechnungen nach Rechnungsdatum, finalisierte Gutschriften abgezogen. Bei Differenzbesteuerung ist die USt die Margen-USt.",
+    "columns": {
+      "date": "Datum",
+      "kind": "Belegart",
+      "number": "Nummer",
+      "customer": "Kunde",
+      "source": "Bereich",
+      "net": "Netto",
+      "vat": "USt",
+      "gross": "Brutto"
+    },
+    "source": {
+      "workshop": "Werkstatt",
+      "vehicle_sales": "Fahrzeugverkauf",
+      "other": "Theke & Sonstiges"
+    },
+    "kind": {
+      "invoice": "Rechnung",
+      "credit_note": "Gutschrift"
+    }
   }
 }

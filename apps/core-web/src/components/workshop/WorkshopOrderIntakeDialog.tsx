@@ -1,3 +1,4 @@
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -201,7 +202,7 @@ export function WorkshopOrderIntakeDialog({
     if (!open || !customer) return
     setCustomerMode('existing')
     setSelectedCustomer(customer)
-    setSearch(`${customer.first_name} ${customer.last_name}`.trim())
+    setSearch(formatCustomerName(customer))
   }, [open, initialCustomerQuery.data])
 
   useEffect(() => {

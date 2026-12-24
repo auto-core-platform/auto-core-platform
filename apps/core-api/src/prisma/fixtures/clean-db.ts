@@ -266,6 +266,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
   {
+    table: 'bank_legacy_filings',
+    clean: (p) => p.bankLegacyFiling.deleteMany(),
+  },
+  {
     table: 'bank_export_batches',
     clean: (p) => p.bankExportBatch.deleteMany(),
   },

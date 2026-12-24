@@ -17,9 +17,11 @@ import { AssumedTaxRateNotice } from './accounting-export-assumed-tax-rate-notic
 import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { LeftOutNotice, generatedToastDescription } from './accounting-export-left-out'
+import { OverlapDialogChanges, changesColumn } from './accounting-export-changes'
 import { ExportRunDetail } from './accounting-export-run-detail'
 import { exportTargetLabel, RZL_PROFILE_CODE } from './accounting-export-target-label'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
+import { ExportPreviewBlockers } from './accounting-export-preview-blockers'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
 
@@ -32,7 +34,6 @@ import {
   useGenerateAccountingExport,
   usePreviewAccountingExport,
 } from '@/api/useAccountingExports'
-import type { components } from '@/api/generated/openapi'
 import { useAccountingProfile, useLegalEntities } from '@/api/site-admin'
 import { SettingsSectionHeading, SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
 import {
@@ -40,7 +41,6 @@ import {
   SettingsTabLoadingState,
 } from '@/components/settings/settings-tab-shared'
 import { LegalEntityAccountingProfileForm } from '@/components/settings/LegalEntitiesSettingsTab'
-import { RoundingFieldLink } from '@/components/settings/rounding-account-fields'
 import { DataTable } from '@/components/data-table/DataTable'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
@@ -101,39 +101,6 @@ function truncateHash(value: string, visible = 10): string {
   return `${value.slice(0, visible)}…${value.slice(-visible)}`
 }
 
-type AccountingExportBlockerDto =
-  components['schemas']['AccountingExportBlockerDto']
-
-function getBlockerSettingsTab(blocker: AccountingExportBlockerDto): string | null {
-  switch (blocker.code) {
-    case 'EXPORT_PERIOD_NOT_CLOSED':
-      return 'finance'
-    case 'ACCOUNTING_MAPPING_INCOMPLETE':
-    case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
-    case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
-    case 'TRADE_IN_ACCOUNT_MISSING':
-    case 'EXPORT_PROFILE_NOT_READY':
-    case 'EXPORT_PROFILE_DISABLED':
-      return 'legal-entities'
-    case 'EXPORT_SCOPE_INCOMPLETE':
-      return 'sites'
-    default:
-      return null
-  }
-}
-
-function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string {
-  switch (tab) {
-    case 'finance':
-      return t('accountingExport.settingsLinks.finance')
-    case 'legal-entities':
-      return t('accountingExport.settingsLinks.legalEntities')
-    case 'sites':
-      return t('accountingExport.settingsLinks.sites')
-    default:
-      return t('accountingExport.settingsLinks.default')
-  }
-}
 
 /** Draft-format mark next to the export action; the preview names the profile for roles that cannot read it. */
 function ExportRzlDraftMark({
@@ -500,6 +467,7 @@ export function AccountingExportSettingsPanel({
         meta: { mobile: 'additional' },
         cell: ({ row }) => formatNumber(row.original.leftOutCount),
       },
+      changesColumn(t),
       {
         accessorKey: 'createdAt',
         enableSorting: false,
@@ -723,33 +691,11 @@ export function AccountingExportSettingsPanel({
                     {t('accountingExport.preview.blockersNote')}
                   </InfoHint>
               </div>
-              <ul className="space-y-2">
-                {preview.blockers.map((blocker, index) => {
-                  const settingsTab = getBlockerSettingsTab(blocker)
-                  return (
-                    <li
-                      key={`${blocker.code}-${blocker.documentId ?? 'period'}-${index}`}
-                      className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-                    >
-                      <p>{getErrorMessage({ data: blocker })}</p>
-                      {blocker.documentNumber ? (
-                        <p className="mt-1 font-mono text-xs">{blocker.documentNumber}</p>
-                      ) : null}
-                      <RoundingFieldLink code={blocker.code} hidden={hideProfile} />
-                      {settingsTab ? (
-                        <Button
-                          type="button"
-                          variant="link"
-                          className="mt-1 h-auto px-0 text-destructive"
-                          onClick={() => openSettingsTab(settingsTab)}
-                        >
-                          {getBlockerSettingsLabel(settingsTab, t)}
-                        </Button>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
+              <ExportPreviewBlockers
+                blockers={preview.blockers}
+                scope={{ legalEntityId, dateFrom, dateTo }}
+                hideProfile={hideProfile}
+              />
             </div>
           ) : null}
 
@@ -886,6 +832,7 @@ export function AccountingExportSettingsPanel({
               {t('accountingExport.overlap.dialogDescription', { system: exportSystem })}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <OverlapDialogChanges preview={preview} />
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void runGenerate(true)}>

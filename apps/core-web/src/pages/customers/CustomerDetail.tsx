@@ -16,6 +16,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { NewEstimateDialog } from '@/components/workshop/NewEstimateDialog'
+import { CustomerAdvertisingBlock } from './advertising-block/CustomerAdvertisingBlock'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
@@ -159,6 +160,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
       <CustomerReceivablesCredit customerId={customer.id} />
 
       <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
+
+      <CustomerAdvertisingBlock customerId={customer.id} />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         {/* Below lg the tabs come first (AUT-2837): orders and history must not sit under the whole card. */}

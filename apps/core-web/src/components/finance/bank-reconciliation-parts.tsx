@@ -7,6 +7,7 @@ import {
   type BankMatchQuality,
   type BankRecordedTransfer,
   type BankReferencedInvoice,
+  type BankLegacyOpenItem,
   type BankSuggestion,
   type BankTransactionAllocation,
   type BankTransactionItem,
@@ -32,6 +33,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { LegacyOpenItemsNotice } from '@/components/finance/bank-legacy-open-items'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import { RecordedTransfersSuggestion } from './bank-recorded-transfers'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
@@ -981,6 +983,9 @@ type DetailPaneProps = {
   recordedTransfers: readonly BankRecordedTransfer[]
   onLinkRecordedTransfer: (transfer: BankRecordedTransfer) => void
   isLinking: boolean
+  legacyOpenItems: readonly BankLegacyOpenItem[]
+  onFileLegacy: (item: BankLegacyOpenItem) => void
+  isFilingLegacy: boolean
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -1051,6 +1056,9 @@ function OpenTransactionPanel({
   | 'recordedTransfers'
   | 'onLinkRecordedTransfer'
   | 'isLinking'
+  | 'legacyOpenItems'
+  | 'onFileLegacy'
+  | 'isFilingLegacy'
   | 'onRequestUndo'
   | 'onRequestAllocationUndo'
   | 'canUndoTransaction'
@@ -1087,12 +1095,58 @@ function OpenTransactionPanel({
   )
 }
 
+/** What the reference of an open transaction points to besides the invoice suggestions. */
+function ReferenceMatchNotices({
+  isConfirming,
+  isIgnoring,
+  recordedTransfers,
+  isLinking,
+  onLinkRecordedTransfer,
+  referencedInvoices,
+  legacyOpenItems,
+  isFilingLegacy,
+  onFileLegacy,
+}: Pick<
+  DetailPaneProps,
+  | 'recordedTransfers'
+  | 'isLinking'
+  | 'onLinkRecordedTransfer'
+  | 'referencedInvoices'
+  | 'legacyOpenItems'
+  | 'isFilingLegacy'
+  | 'onFileLegacy'
+  | 'isConfirming'
+  | 'isIgnoring'
+>) {
+  const isBusy = isConfirming || isIgnoring
+  return (
+    <>
+      <RecordedTransfersSuggestion
+        transfers={recordedTransfers}
+        isBusy={isBusy}
+        isLinking={isLinking}
+        onLink={onLinkRecordedTransfer}
+      />
+      <ReferencedInvoicesNotice invoices={referencedInvoices} />
+      <LegacyOpenItemsNotice
+        items={legacyOpenItems}
+        disabled={isFilingLegacy || isBusy}
+        isFiling={isFilingLegacy}
+        onFile={onFileLegacy}
+      />
+    </>
+  )
+}
+
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
   recordedTransfers,
   onLinkRecordedTransfer,
   isLinking,
+  legacyOpenItems,
+  onFileLegacy,
+  isFilingLegacy,
   onRequestAllocationUndo,
   returnDebit,
   canManageReturn,
@@ -1128,20 +1182,24 @@ export function TransactionDetailPane({
           />
         ) : null}
         {isOpen ? (
-          <RecordedTransfersSuggestion
-            transfers={recordedTransfers}
-            isBusy={pane.isConfirming || pane.isIgnoring}
+          <>
+          <ReferenceMatchNotices
+            isConfirming={pane.isConfirming}
+            isIgnoring={pane.isIgnoring}
+            recordedTransfers={recordedTransfers}
             isLinking={isLinking}
-            onLink={onLinkRecordedTransfer}
+            onLinkRecordedTransfer={onLinkRecordedTransfer}
+            referencedInvoices={referencedInvoices}
+            legacyOpenItems={legacyOpenItems}
+            isFilingLegacy={isFilingLegacy}
+            onFileLegacy={onFileLegacy}
           />
-        ) : null}
-        {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
-        {isOpen ? (
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}
             canIgnore={transaction.status === 'UNMATCHED'}
           />
+          </>
         ) : null}
         {pane.canUndoTransaction ? (
           <PersistentUndoFooter pinned={!isOpen} isUndoing={pane.isUndoing} onRequestUndo={pane.onRequestUndo} />

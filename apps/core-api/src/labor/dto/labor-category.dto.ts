@@ -9,13 +9,26 @@ import {
   IsInt,
   IsNumber,
   IsUUID,
+  Max,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 
 // ── Response DTOs ─────────────────────────────────────────────────────────────
 
-export class LaborCategoryChildDto {
+class LaborCategoryRatesDto {
+  @ApiPropertyOptional({ nullable: true })
+  default_hourly_rate!: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Omitted without vehicle_stock.cost.read',
+  })
+  default_internal_cost_rate?: number | null;
+}
+
+export class LaborCategoryChildDto extends LaborCategoryRatesDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -31,9 +44,6 @@ export class LaborCategoryChildDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   parent_id!: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
-  default_hourly_rate!: number | null;
-
   @ApiProperty()
   is_active!: boolean;
 
@@ -44,7 +54,7 @@ export class LaborCategoryChildDto {
   updatedAt!: Date;
 }
 
-export class LaborCategoryResponseDto {
+export class LaborCategoryResponseDto extends LaborCategoryRatesDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -59,9 +69,6 @@ export class LaborCategoryResponseDto {
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   parent_id!: string | null;
-
-  @ApiPropertyOptional({ nullable: true })
-  default_hourly_rate!: number | null;
 
   @ApiProperty()
   is_active!: boolean;
@@ -134,6 +141,18 @@ export class CreateLaborCategoryDto {
   @IsNumber()
   @Min(0)
   default_hourly_rate?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Internal cost rate per hour; needs vehicle_stock.cost.read to set',
+    type: Number,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99_999_999.99)
+  default_internal_cost_rate?: number | null;
 
   @ApiPropertyOptional({ description: 'Whether the category is active' })
   @IsOptional()
