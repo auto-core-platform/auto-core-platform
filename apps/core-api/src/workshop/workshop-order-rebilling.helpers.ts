@@ -6,6 +6,7 @@ import {
   type CostBearer,
 } from '@prisma/client';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { isSplitInvoicingEnabled } from '../invoices/invoice-split-creation.helpers.js';
 import { workshopOrderNotInvoiced } from '../common/errors/invoice-state-errors.js';
 import { hasLineOnNoValidInvoice } from './workshop-billed-lines.js';
 import { appendWorkshopOrderStatusChangedIfSited } from './workshop-domain-event.helpers.js';
@@ -158,7 +159,18 @@ export async function restoreReversedCreditInvoice(
   );
   if (waiting) return;
   // Work added since the credit note: the order stays in the raised round and only that gets billed.
-  if (await hasLineOnNoValidInvoice(tx, tenantId, orderId, invoices)) return;
+  const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
+  if (
+    await hasLineOnNoValidInvoice(
+      tx,
+      tenantId,
+      orderId,
+      invoices,
+      splitInvoicing,
+    )
+  ) {
+    return;
+  }
   // A supplementary invoice lives in a later round than the restored one.
   const billingRound = Math.max(
     0,

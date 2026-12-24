@@ -309,7 +309,10 @@ export async function assertNoLineMissingOnIssuedInvoices(
   });
 }
 
-/** AUT-2954: whether a line of the order is on none of these invoices that still count, drafts included. */
+/**
+ * AUT-2954: whether work of the order is on none of these invoices that still count, drafts included.
+ * With split invoicing, internal lines are settled internally and never reach an invoice.
+ */
 export async function hasLineOnNoValidInvoice(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -319,6 +322,7 @@ export async function hasLineOnNoValidInvoice(
     fully_credited_at: Date | null;
     items: Array<{ workshop_task_line_item_id: string | null }>;
   }>,
+  splitInvoicing: boolean,
 ): Promise<boolean> {
   const billed = new Set(
     invoices
@@ -354,7 +358,9 @@ export async function hasLineOnNoValidInvoice(
       (line) =>
         line.part_execution_status !==
           WorkshopPartLineExecutionStatus.CANCELLED &&
-        invoicedParts(task, line).length > 0 &&
+        invoicedParts(task, line).some(
+          (bearer) => !splitInvoicing || bearer !== CostBearer.INTERNAL,
+        ) &&
         !billed.has(line.id),
     ),
   );

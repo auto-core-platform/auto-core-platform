@@ -471,6 +471,40 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     expect((await orderRow(orderId)).status).toBe('INVOICED');
   });
 
+  it('AUT-2954 restores an order whose internal line is on no invoice (split invoicing)', async () => {
+    const setSplitInvoicing = (enabled: boolean) =>
+      prisma.financeSettings.updateMany({
+        where: { tenant_id: suite.tenantId },
+        data: { split_invoicing_enabled: enabled },
+      });
+    const { orderId, taskId } = await createPickedAndFinishedOrder();
+    await changeLines(orderId, taskId, (items) => [
+      ...items,
+      {
+        type: 'LABOR',
+        itemNo: 'LAB-INT',
+        description: 'Internal check',
+        qty: 1,
+        unitPrice: 30,
+        costBearer: 'INTERNAL',
+      },
+    ]);
+    await setSplitInvoicing(true);
+    try {
+      const first = await issueInvoiceFor(orderId);
+      const note = await credit(first.id);
+
+      await reverse(note.id, 201);
+
+      expect(await orderRow(orderId)).toMatchObject({
+        status: 'INVOICED',
+        billing_round: 0,
+      });
+    } finally {
+      await setSplitInvoicing(false);
+    }
+  });
+
   it('AUT-2954 refuses the reversal while a task is open again and allows it once done', async () => {
     const order = await createPickedAndFinishedOrder();
     const first = await issueInvoiceFor(order.orderId);

@@ -66,6 +66,7 @@ describe('restoreReversedCreditInvoice (AUT-2954)', () => {
   const run = async (
     invoices: ReturnType<typeof invoice>[],
     lineIds: string[] = [],
+    { splitInvoicing = false, internalLineIds = [] as string[] } = {},
   ) => {
     const line = (id: string) => ({
       id,
@@ -73,11 +74,16 @@ describe('restoreReversedCreditInvoice (AUT-2954)', () => {
       quantity: new Prisma.Decimal(1),
       unit_price: new Prisma.Decimal(10),
       gross_unit_price: null,
-      cost_bearer: null,
+      cost_bearer: internalLineIds.includes(id) ? CostBearer.INTERNAL : null,
       customer_share_pct: null,
       part_execution_status: null,
     });
     const tx = {
+      financeSettings: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ split_invoicing_enabled: splitInvoicing }),
+      },
       workshopTask: {
         findMany: jest
           .fn()
@@ -123,6 +129,22 @@ describe('restoreReversedCreditInvoice (AUT-2954)', () => {
 
     expect(update).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['restores', true, 1],
+    ['keeps open', false, 0],
+  ])(
+    '%s the order with an internal line on no invoice (split invoicing %s)',
+    async (_outcome, splitInvoicing, updates) => {
+      const update = await run(
+        [invoice({}, ['line-1'])],
+        ['line-1', 'line-internal'],
+        { splitInvoicing, internalLineIds: ['line-internal'] },
+      );
+
+      expect(update.mock.calls.length > 0).toBe(updates > 0);
+    },
+  );
 
   it('keeps the order open while another credited invoice is not billed again', async () => {
     const update = await run([
