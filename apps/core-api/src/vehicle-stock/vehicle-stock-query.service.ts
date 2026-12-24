@@ -376,7 +376,7 @@ export function mapDraftVehiclePurchase(
     plate: purchase.plate,
     color: purchase.color,
     stock_status: PURCHASE_DRAFT_FILTER,
-    inventory_role: VehicleInventoryRole.USED,
+    inventory_role: purchase.inventory_role,
     mileage: purchase.mileage,
     location: null,
     reserved_for_customer: null,

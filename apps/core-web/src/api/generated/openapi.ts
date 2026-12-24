@@ -2914,6 +2914,22 @@ export interface paths {
         patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
+    "/api/finance/period-unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FiscalPeriodUnlockController_preview"];
+        put?: never;
+        post: operations["FiscalPeriodUnlockController_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dunning/settings": {
         parameters: {
             query?: never;
@@ -2938,6 +2954,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["DunningProposalController_proposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/dunning/due-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningProposalController_dueSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3019,6 +3051,54 @@ export interface paths {
         };
         /** Net revenue month to date and same period of the previous month */
         get: operations["DashboardRevenueController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/payment-journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentJournalController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/payment-journal/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentJournalController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/payment-journal/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentJournalController_exportCsv"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3117,6 +3197,22 @@ export interface paths {
         get: operations["AccountingExportReadinessController_readiness"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_closurePreview"];
+        put?: never;
+        post: operations["LegacyOpenItemController_close"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5002,6 +5098,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopCheckInProtocolController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/check-in/protocol/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopCheckInProtocolController_sendByEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspection-catalogues/preview": {
         parameters: {
             query?: never;
@@ -5523,6 +5651,22 @@ export interface paths {
         patch: operations["VehiclePurchaseController_updateDraft"];
         trace?: never;
     };
+    "/api/vehicle-purchases/{id}/tax-basis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_confirmTaxBasis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchases/{id}/receive": {
         parameters: {
             query?: never;
@@ -5617,6 +5761,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["VehicleSaleController_updateDraft"];
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/margin-waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleSaleController_setMarginWaiver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/vehicle-sales/{id}/finalize": {
@@ -7910,6 +8070,92 @@ export interface paths {
         put?: never;
         /** Punch attendance clock (Come to work, Pause, Doctor, Go home) */
         post: operations["HrController_punch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my own attendance entries of one day */
+        get: operations["HrController_myAttendanceEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/attendance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my latest correction requests and their state */
+        get: operations["HrController_myAttendanceRequests"];
+        put?: never;
+        /** Ask for a correction of a wrong or forgotten punch */
+        post: operations["HrController_createAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open correction requests (OWNER/ADMIN only) */
+        get: operations["HrController_pendingAttendanceRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book an open correction request (OWNER/ADMIN only) */
+        post: operations["HrController_approveAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open correction request with a reason (OWNER/ADMIN only) */
+        post: operations["HrController_rejectAttendanceRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11880,6 +12126,7 @@ export interface components {
             /** @enum {string|null} */
             companyCountryIso?: "AT" | "DE" | null;
             bankReconciliationEnabled: boolean;
+            dunningEnabled?: boolean;
             tyreQrScanEnabled: boolean;
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
@@ -15660,6 +15907,33 @@ export interface components {
              */
             is_default?: true;
         };
+        ReopenedAccountingExportDto: {
+            id: string;
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FiscalPeriodUnlockPreviewDto: {
+            /** Format: date */
+            currentLockDate: string | null;
+            /** @description Accounting exports that cover days of the reopened period. */
+            exports: components["schemas"]["ReopenedAccountingExportDto"][];
+        };
+        UnlockFiscalPeriodDto: {
+            /**
+             * Format: date
+             * @description New, earlier lock date; null removes the lock.
+             */
+            new_lock_date: string | null;
+            reason: string;
+        };
+        FiscalPeriodUnlockResultDto: {
+            /** Format: date */
+            lockDate: string | null;
+        };
         DunningLevelResponseDto: {
             level: number;
             days_after_due: number;
@@ -15737,6 +16011,14 @@ export interface components {
             legalEntityId: string;
             notices: components["schemas"]["DunningProposalNoticeDto"][];
             paymentTermMissing: components["schemas"]["DunningPaymentTermMissingDto"][];
+        };
+        DunningDueSummaryDto: {
+            /** @description Notices (letters) due today. */
+            noticeCount: number;
+            /** @description Invoices on those notices. */
+            invoiceCount: number;
+            /** @description Decimal string, EUR. */
+            outstandingTotal: string;
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -15877,6 +16159,64 @@ export interface components {
             current: components["schemas"]["DashboardRevenuePeriodDto"];
             previous: components["schemas"]["DashboardRevenuePeriodDto"];
         };
+        /** @enum {string} */
+        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET";
+        PaymentJournalRowDto: {
+            /** @description Unique per row, also for reversal rows. */
+            id: string;
+            /** @enum {string} */
+            kind: "PAYMENT" | "REVERSAL";
+            /** @description Day of the chosen date basis. */
+            date: string;
+            /** Format: date-time */
+            recordedAt: string;
+            valueDate: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string | null;
+            customerName: string;
+            siteName: string | null;
+            method: components["schemas"]["PaymentMethod"];
+            /** @description Signed decimal, e.g. "-20.00". */
+            amount: string;
+            currency: string;
+            /** @description False for credit offsets, which are not money received. */
+            countsAsMoney: boolean;
+            /** @description The payment of this row was reversed later. */
+            reversed: boolean;
+            reference: string | null;
+            receiptNumber: string | null;
+            /** @description Who recorded the payment. */
+            userName: string | null;
+        };
+        ListPaymentJournalResponseDto: {
+            data: components["schemas"]["PaymentJournalRowDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        PaymentJournalTotalsDto: {
+            currency: string;
+            cash: string;
+            card: string;
+            bankTransfer: string;
+            payout: string;
+            /** @description Money received less payouts and reversals. */
+            total: string;
+            /** @description Credit offsets, not part of the total. */
+            offset: string;
+        };
+        PaymentJournalSiteDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PaymentJournalSummaryDto: {
+            from: string;
+            to: string;
+            entryCount: number;
+            totals: components["schemas"]["PaymentJournalTotalsDto"][];
+            /** @description Sites the caller may filter on. */
+            sites: components["schemas"]["PaymentJournalSiteDto"][];
+        };
         PreviewAccountingExportDto: {
             legalEntityId: string;
             /** @example 2026-01-01 */
@@ -15916,6 +16256,19 @@ export interface components {
             documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
         };
+        AccountingExportDocumentRefDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            /** @example 2026-01-15 */
+            date: string;
+        };
+        AccountingExportChangesDto: {
+            added: components["schemas"]["AccountingExportDocumentRefDto"][];
+            changed: components["schemas"]["AccountingExportDocumentRefDto"][];
+            cancelled: components["schemas"]["AccountingExportDocumentRefDto"][];
+        };
         AccountingExportOverlapSummaryDto: {
             id: string;
             dateFrom: string;
@@ -15923,6 +16276,8 @@ export interface components {
             createdAt: string;
             fileSha256: string;
             documentCount: number;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun?: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportPreviewResponseDto: {
             legalEntityId: string;
@@ -15993,6 +16348,8 @@ export interface components {
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportRunDocumentDto: {
             id: string;
@@ -16022,6 +16379,8 @@ export interface components {
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
             documents: components["schemas"]["AccountingExportRunDocumentDto"][];
@@ -16115,6 +16474,10 @@ export interface components {
              * @example /sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d
              */
             href: string;
+            /** @description Time of the latest export run that wrote this document; null if none did. */
+            exportedAt: string | null;
+            /** @description The document content differs from what that run wrote. */
+            changedSinceExport: boolean;
         };
         AccountingExportReadinessMetaDto: {
             total: number;
@@ -16139,6 +16502,25 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        LegacyOpenItemClosureCandidateDto: {
+            legal_entity_id: string;
+            legal_entity_name: string;
+            count: number;
+            remaining_amount: string;
+            as_of: string;
+        };
+        LegacyOpenItemClosurePreviewDto: {
+            legal_entities: components["schemas"]["LegacyOpenItemClosureCandidateDto"][];
+        };
+        CloseLegacyOpenItemsDto: {
+            legal_entity_id: string;
+            /** @description Open items shown in the confirmation */
+            expected_count: number;
+            /** @description Sum shown in the confirmation, two decimals */
+            expected_remaining_amount: string;
+            /** @description Snapshot day shown in the confirmation */
+            expected_as_of: string;
         };
         LegacyOpenItemInstalmentDto: {
             due_date: string;
@@ -16181,6 +16563,8 @@ export interface components {
         };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             page: number;
             page_size: number;
             /** @description Items in the filtered snapshot */
@@ -16198,6 +16582,8 @@ export interface components {
         };
         LegacyOpenItemCustomerTotalListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             items: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
             page: number;
             page_size: number;
@@ -16219,6 +16605,8 @@ export interface components {
             customer_id: string;
             as_of: string | null;
             count: number;
+            /** @description Items with a positive remaining amount */
+            debit_count: number;
             overdue_count: number;
             net_open_amount: string;
             currency: string;
@@ -16238,6 +16626,12 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
             invoiceNumber: string;
+            /** @description Customer of the invoice, or the vendor of an incoming bill. */
+            customerName: string;
+            /** @example 2026-12-05 */
+            invoiceDate: string;
+            /** @example 2026-12-19 */
+            dueDate: string;
             outstandingAmount: string;
             suggestedAmount: string;
             remainingInvoiceAmount: string;
@@ -16329,7 +16723,12 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
             invoiceNumber: string;
+            /** @description Customer of the invoice, or the vendor of an incoming bill. */
             customerName: string;
+            /** @example 2026-12-05 */
+            invoiceDate: string;
+            /** @example 2026-12-19 */
+            dueDate: string;
             outstandingAmount: string;
             suggestedAmount: string;
         };
@@ -16480,6 +16879,11 @@ export interface components {
             /** @description Entries booked later than today + 1 day, skipped on import. */
             rejectedFutureCount: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
+            /**
+             * @description Closing balance minus opening balance plus entries; null without both balances.
+             * @example 3900.00
+             */
+            balanceDifference: string | null;
             /** @description Pending entries (PDNG), not imported. */
             skippedPendingCount: number;
             deduplicated: boolean;
@@ -16630,6 +17034,17 @@ export interface components {
             booking_from: string | null;
             /** @example 2026-12-05 */
             booking_to: string | null;
+            /** @example 1000.00 */
+            opening_balance: string | null;
+            /** @example 5000.00 */
+            closing_balance: string | null;
+            /**
+             * @description Closing balance minus opening balance plus entries.
+             * @example 3900.00
+             */
+            balance_difference: string | null;
+            /** @description Opening balance minus the previous closing balance when they differ: a statement is missing. */
+            balance_break: string | null;
             createdAt: string;
         };
         ListBankStatementImportsResponseDto: {
@@ -16642,6 +17057,19 @@ export interface components {
             /** @example 2026-12-05 */
             to: string;
         };
+        BankImportBalanceIssueDto: {
+            /** Format: uuid */
+            import_id: string;
+            /**
+             * @description Balances and entries of one statement differ, or it does not continue the previous one.
+             * @enum {string}
+             */
+            kind: "DIFFERENCE" | "MISSING_STATEMENT";
+            booking_from: string | null;
+            booking_to: string | null;
+            /** @example 3900.00 */
+            amount: string;
+        };
         BankImportAccountDto: {
             /** Format: uuid */
             legal_entity_id: string;
@@ -16653,6 +17081,7 @@ export interface components {
              */
             booked_until: string | null;
             gaps: components["schemas"]["BookingPeriodDto"][];
+            balance_issues: components["schemas"]["BankImportBalanceIssueDto"][];
         };
         BankImportAccountsResponseDto: {
             data: components["schemas"]["BankImportAccountDto"][];
@@ -18440,6 +18869,8 @@ export interface components {
             returnLocationId: string;
             /** @description Quantity to return to stock. Omit to return all staged parts on this line. */
             quantity?: number;
+            /** @description true: the part is still needed, the line keeps its quantity and is open again. false: the line quantity is lowered by the returned amount. */
+            stillNeeded: boolean;
         };
         WorkshopPickShortagesResponseDto: {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
@@ -19510,6 +19941,9 @@ export interface components {
             acknowledgement_locale: "de" | "en";
             acknowledged: boolean;
         };
+        WorkshopCheckInProtocolEmailResponseDto: {
+            sentTo: string;
+        };
         PreviewInspectionCatalogueDto: {
             /**
              * @description Allowlisted manifest reference (synthetic statutory subset)
@@ -19685,6 +20119,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active: boolean;
@@ -19766,6 +20201,7 @@ export interface components {
             id: string;
             displayName: string;
             siteId: string;
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
@@ -19829,6 +20265,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number;
             insuranceNote?: string;
             active?: boolean;
@@ -19837,6 +20274,7 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
+            /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             active?: boolean;
@@ -19892,10 +20330,12 @@ export interface components {
             damageNotesOut?: string;
         };
         LoanerReturnCostPreviewDto: {
+            /** @description Incl. VAT. */
             dailyRateCents: number | null;
             plannedDays: number;
             actualDays: number;
             lateDays: number;
+            /** @description Incl. VAT. */
             suggestedCents: number;
             fuelOut: number | null;
             workshopOrderId: string | null;
@@ -19915,7 +20355,7 @@ export interface components {
              * @enum {string}
              */
             costBearer?: "CUSTOMER" | "GOODWILL" | "WARRANTY";
-            /** @description Loaner cost in cents; defaults to the proposal (actual days x daily rate). */
+            /** @description Loaner cost in cents incl. VAT; defaults to the proposal (actual days x daily rate). */
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;
@@ -19980,6 +20420,14 @@ export interface components {
             fuel_type?: string;
             power_kw?: number;
             purchase_price: number;
+            /**
+             * @description AUT-3579: how the car was bought; required to receive it from a business.
+             * @enum {string|null}
+             */
+            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
+            seller_invoice_number?: string | null;
+            /** @enum {string} */
+            inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: string;
         };
         PatchVehiclePurchaseDto: {
@@ -20002,6 +20450,14 @@ export interface components {
             fuel_type?: string | null;
             power_kw?: number | null;
             purchase_price?: number;
+            /**
+             * @description AUT-3579: how the car was bought; required to receive it from a business.
+             * @enum {string|null}
+             */
+            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
+            seller_invoice_number?: string | null;
+            /** @enum {string} */
+            inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: Record<string, never>;
             /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
             site_id?: string;
@@ -20009,6 +20465,11 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+        };
+        ConfirmVehiclePurchaseTaxDto: {
+            /** @enum {string} */
+            tax_basis: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE";
+            seller_invoice_number?: string;
         };
         ReceiveVehiclePurchaseDto: {
             /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
@@ -20071,6 +20532,9 @@ export interface components {
             /** @description Voluntary Garantie duration in months. Null removes the Garantie block (DRAFT only). */
             garantie_months?: number | null;
             garantie_terms?: string | null;
+        };
+        SetVehicleSaleMarginWaiverDto: {
+            waived: boolean;
         };
         ConfirmedTradeInDto: {
             /** @description VIN of the confirmed trade-in vehicle. */
@@ -20291,6 +20755,10 @@ export interface components {
             gross_margin_total: string;
             sale_price_total: string;
         };
+        VehicleStockMarginTaxSchemeTotalsDto: {
+            MARGIN: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+            STANDARD: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+        };
         VehicleStockMarginReportTotalsDto: {
             count: number;
             gross_margin_known_count: number;
@@ -20307,6 +20775,7 @@ export interface components {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
             by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
+            by_tax_scheme: components["schemas"]["VehicleStockMarginTaxSchemeTotalsDto"];
         };
         VehicleStockMarginReportResponseDto: {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
@@ -23018,6 +23487,52 @@ export interface components {
             event: components["schemas"]["AttendanceEventResponseDto"];
             /** @description Tasks paused because this punch closed the open labor entries. */
             pausedTasks?: components["schemas"]["PausedTaskDto"][];
+        };
+        /** @enum {string} */
+        AttendanceRequestStatus: "PENDING" | "APPROVED" | "REJECTED";
+        HrAttendanceRequestResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName: string;
+            /** Format: uuid */
+            eventId: string | null;
+            type: components["schemas"]["AttendanceEventType"];
+            /**
+             * Format: date-time
+             * @description Time of the wrong entry
+             */
+            previousOccurredAt: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            endsAt: string | null;
+            reason: string;
+            status: components["schemas"]["AttendanceRequestStatus"];
+            decisionNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateHrAttendanceRequestDto: {
+            /**
+             * Format: uuid
+             * @description The wrong entry; leave empty when a punch is missing
+             */
+            eventId?: string;
+            /** @description The missing punch (ignored when eventId is set) */
+            type?: components["schemas"]["AttendanceEventType"];
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description Return time of a missing break or doctor visit
+             */
+            endsAt?: string;
+            reason: string;
+        };
+        RejectHrAttendanceRequestDto: {
+            reason: string;
         };
         AttendanceShiftSliceDto: {
             /**
@@ -26212,6 +26727,11 @@ export interface components {
             data: components["schemas"]["DashboardWidgetDto"][];
             /** @description True once the role templates were offered to this user in this tenant (on any device). */
             defaultsOffered: boolean;
+            /**
+             * @description Function of the active employee record linked to this user in this tenant; picks the role templates.
+             * @enum {string}
+             */
+            employeeRole?: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -32958,6 +33478,56 @@ export interface operations {
             };
         };
     };
+    FiscalPeriodUnlockController_preview: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+                /** @description Planned new lock date; omitted: the lock is removed. */
+                new_lock_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalPeriodUnlockPreviewDto"];
+                };
+            };
+        };
+    };
+    FiscalPeriodUnlockController_unlock: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockFiscalPeriodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalPeriodUnlockResultDto"];
+                };
+            };
+        };
+    };
     DunningSettingsController_getSettings: {
         parameters: {
             query?: never;
@@ -33021,6 +33591,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningProposalDto"];
+                };
+            };
+        };
+    };
+    DunningProposalController_dueSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningDueSummaryDto"];
                 };
             };
         };
@@ -33187,6 +33776,92 @@ export interface operations {
             };
         };
     };
+    PaymentJournalController_list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description Which date the period filters: day of recording (default) or value date. */
+                dateBasis?: "recorded" | "value";
+                /** @description First day, default today (Vienna). */
+                from?: string;
+                limit?: number;
+                method?: components["schemas"]["PaymentMethod"];
+                siteId?: string;
+                /** @description Last day (inclusive), default today (Vienna). */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPaymentJournalResponseDto"];
+                };
+            };
+        };
+    };
+    PaymentJournalController_summary: {
+        parameters: {
+            query?: {
+                /** @description Which date the period filters: day of recording (default) or value date. */
+                dateBasis?: "recorded" | "value";
+                /** @description First day, default today (Vienna). */
+                from?: string;
+                method?: components["schemas"]["PaymentMethod"];
+                siteId?: string;
+                /** @description Last day (inclusive), default today (Vienna). */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentJournalSummaryDto"];
+                };
+            };
+        };
+    };
+    PaymentJournalController_exportCsv: {
+        parameters: {
+            query?: {
+                /** @description Which date the period filters: day of recording (default) or value date. */
+                dateBasis?: "recorded" | "value";
+                /** @description First day, default today (Vienna). */
+                from?: string;
+                method?: components["schemas"]["PaymentMethod"];
+                siteId?: string;
+                /** @description Last day (inclusive), default today (Vienna). */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
     AccountingExportController_preview: {
         parameters: {
             query?: never;
@@ -33328,6 +34003,7 @@ export interface operations {
                 dateFrom: string;
                 dateTo: string;
                 documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+                exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
@@ -33350,6 +34026,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
                 };
+            };
+        };
+    };
+    LegacyOpenItemController_closurePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemClosurePreviewDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseLegacyOpenItemsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37064,6 +37780,48 @@ export interface operations {
             };
         };
     };
+    WorkshopCheckInProtocolController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    WorkshopCheckInProtocolController_sendByEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInProtocolEmailResponseDto"];
+                };
+            };
+        };
+    };
     InspectionCatalogController_preview: {
         parameters: {
             query?: never;
@@ -37999,6 +38757,29 @@ export interface operations {
             };
         };
     };
+    VehiclePurchaseController_confirmTaxBasis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmVehiclePurchaseTaxDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehiclePurchaseController_receive: {
         parameters: {
             query?: never;
@@ -38139,6 +38920,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PatchVehicleSaleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_setMarginWaiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehicleSaleMarginWaiverDto"];
             };
         };
         responses: {
@@ -42667,6 +43471,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_myAttendanceEntries: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEventResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_myAttendanceRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_createAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_pendingAttendanceRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_approveAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_rejectAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectHrAttendanceRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
                 };
             };
         };

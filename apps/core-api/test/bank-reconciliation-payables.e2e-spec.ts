@@ -176,6 +176,9 @@ describe('Bank reconciliation: debits against incoming bills (e2e)', () => {
     expect(found.body.data[0]).toMatchObject({
       invoiceId: invoice.id,
       invoiceNumber: 'ER-PAY-1',
+      customerName: SUPPLIER,
+      invoiceDate: day.toISOString().slice(0, 10),
+      dueDate: day.toISOString().slice(0, 10),
       outstandingAmount: '763.20',
       suggestedAmount: '763.20',
       reasons: expect.arrayContaining([

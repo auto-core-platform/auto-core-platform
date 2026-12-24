@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
-import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName, sortMonthRows } from './month-attendance'
+import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName, sortDaysForReview, sortMonthRows } from './month-attendance'
 
 const ZONE = 'Europe/Vienna'
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -216,5 +216,13 @@ describe('former employees and sorting', () => {
     const rows = buildMonthRows([...fullDay(ANNA, '2026-11-03'), event(BERND, 'CLOCK_IN', '2026-11-03T07:00:00Z'), event(BERND, 'CLOCK_OUT', '2026-11-03T08:00:00Z')], names, ZONE, [...fullDayTotals(ANNA, '2026-11-03'), total(BERND, '2026-11-03', 60)])
     expect(sortMonthRows(rows, 'workMinutes', 'asc').map((r) => r.name)).toEqual(['Bernd Mechaniker', 'Anna Leiter'])
     expect(sortMonthRows(rows, 'workMinutes', 'desc').map((r) => r.name)).toEqual(['Anna Leiter', 'Bernd Mechaniker'])
+  })
+})
+
+describe('sortDaysForReview (AUT-3017)', () => {
+  it('WHEN a month has incomplete days THEN they come first, each group by date', () => {
+    const day = (date: string, incomplete: boolean) => ({ day: date, incomplete, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, shifts: [], running: false, breakMissing: false })
+    const sorted = sortDaysForReview([day('2026-08-01', false), day('2026-08-03', true), day('2026-08-02', true)])
+    expect(sorted.map((entry) => entry.day)).toEqual(['2026-08-02', '2026-08-03', '2026-08-01'])
   })
 })

@@ -66,12 +66,14 @@ function withSupplies(input: BillingInput, supplies: CheckoutShopSupplies | null
     ...input.lines.map((line) => ({ lineNet: line.lineNet, taxRatePercent: line.lineTaxRate })),
     { lineNet: supplies.net, taxRatePercent: supplies.taxRate },
   ])
+  // AUT-3986: gross-priced lines make gross differ from net + VAT by some cents; the surcharge keeps that.
+  const rounding = input.order.gross - input.order.net - input.order.tax
   return {
     subtotal: roundMoney(input.order.subtotal + supplies.net),
     discountTotal: input.order.discountTotal,
     net,
     tax,
-    gross: roundMoney(net + tax),
+    gross: roundMoney(net + tax + rounding),
   }
 }
 

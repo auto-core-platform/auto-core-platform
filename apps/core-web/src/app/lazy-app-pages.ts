@@ -37,6 +37,7 @@ export const CreditNoteDetailPage = lazyWithRetry(() => import('@/pages/finance/
 export const PayablesPage = lazyWithRetry(() => import('@/pages/finance/PayablesPage'))
 export const RevenuePage = lazyWithRetry(() => import('@/pages/finance/RevenuePage'))
 export const ReceivablesPage = lazyWithRetry(() => import('@/pages/finance/ReceivablesPage'))
+export const PaymentJournalPage = lazyWithRetry(() => import('@/pages/finance/PaymentJournalPage'))
 export const LegacyOpenItemsPage = lazyWithRetry(() => import('@/pages/finance/LegacyOpenItemsPage'))
 export const AccountingExportReadinessPage = lazyWithRetry(() => import('@/pages/finance/AccountingExportReadinessPage'))
 export const BankReconciliationPage = lazyWithRetry(() => import('@/pages/finance/BankReconciliationPage'))

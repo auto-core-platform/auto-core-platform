@@ -487,6 +487,24 @@ function buildExtendChildren(
   ]
 }
 
+/** Any date: the move dialog of the order page. */
+function buildMoveChildren(
+  row: WorkshopOrderListRow,
+  context: WorkshopOrderRowActionContext,
+  t: TFunction<'workshop'>,
+): EntityActionChild<WorkshopOrderListRow, WorkshopOrderRowActionContext>[] {
+  if (!context.reschedule || !canRescheduleWorkshopOrder(row)) return []
+  const id = `${ENTITY_ACTION_IDS.workOrderReschedule}.move`
+  return [
+    {
+      id,
+      label: t('moveAppointment.title'),
+      icon: Calendar,
+      run: (record, ctx) => ctx.navigate(`${workshopOrderDetailPath(record.id)}?action=${id}`),
+    },
+  ]
+}
+
 function buildRescheduleChildren(
   row: WorkshopOrderListRow,
   context: WorkshopOrderRowActionContext,
@@ -528,6 +546,7 @@ function workshopOrderRescheduleAction(
     isAllowed: () => true,
     isEnabled: canEditWorkshopOrderTimes,
     children: (row, context) => [
+      ...buildMoveChildren(row, context, t),
       ...buildExtendChildren(row, context, t),
       ...buildRescheduleChildren(row, context),
     ],

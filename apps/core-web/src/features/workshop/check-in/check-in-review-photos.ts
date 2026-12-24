@@ -5,10 +5,13 @@ import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 export type CheckInPendingPhotoState = 'waiting' | 'missing'
 export type CheckInPendingPhotos = Record<string, CheckInPendingPhotoState>
 
+/** What the summary says about a queued photo depends on this much of it. */
+export type QueuedPhotoState = Pick<CheckInQueuedPhotoRecord, 'clientUploadId' | 'status' | 'nextRetryAt'>
+
 /** Why the photo list cannot be signed yet. */
 export type CheckInPhotoBlock = { kind: 'photosWaiting'; count: number } | { kind: 'photosUnavailable' }
 
-export function pendingCheckInPhotos(queued: CheckInQueuedPhotoRecord[]): CheckInPendingPhotos {
+export function pendingCheckInPhotos(queued: QueuedPhotoState[]): CheckInPendingPhotos {
   return Object.fromEntries(
     queued.map((photo) => [
       photo.clientUploadId,

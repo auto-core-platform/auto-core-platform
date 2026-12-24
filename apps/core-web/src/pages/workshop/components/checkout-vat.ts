@@ -1,5 +1,5 @@
 import type { Invoice } from '@/api/types'
-import { centsToMoney, computeMoneyTotals } from '@/lib/money'
+import { centsToMoney, computeMoneyTotals, roundCents } from '@/lib/money'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
 
 export interface CheckoutVatBucket {
@@ -39,6 +39,12 @@ export function checkoutVatBuckets(
   if (buckets.length === 0) return null
   const sumCents = totals.buckets.reduce((sum, bucket) => sum + (bucket.rate > 0 ? bucket.taxCents : 0), 0)
   return Math.abs(centsToMoney(sumCents) - totalTax) < 0.005 ? buckets : null
+}
+
+/** What gross differs from net + VAT by (gross-priced lines); null when they add up. */
+export function checkoutRounding(net: number, tax: number, gross: number): number | null {
+  const cents = roundCents(gross - net - tax)
+  return cents === 0 ? null : centsToMoney(cents)
 }
 
 /** The invoice's own net, VAT and gross as the server computed them; null when it carries none. */

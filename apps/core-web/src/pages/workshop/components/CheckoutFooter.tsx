@@ -17,7 +17,7 @@ import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { CheckoutShopSuppliesError } from "./CheckoutShopSupplies";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
-import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
+import { checkoutRounding, checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
@@ -44,6 +44,13 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
 type FooterSummaryProps = CheckoutSummaryProps &
   CheckoutActionBindingProps &
   Pick<CheckoutFooterProps, 'onCommitDiscounts'>
+
+/** The rounding line below VAT, only when net + VAT do not add up to gross. */
+function roundingLines(t: TFunction<'workshop'>, net: number, tax: number, gross: number): DocumentTotalLine[] {
+  const rounding = checkoutRounding(net, tax, gross)
+  if (rounding === null) return []
+  return [{ id: 'rounding', label: t('checkout.totals.rounding'), text: formatCurrency(rounding), testId: 'checkout-rounding' }]
+}
 
 type TotalLines = { net: DocumentTotalLine; vat: DocumentTotalLine[]; gross: DocumentTotalLine }
 
@@ -89,7 +96,8 @@ function footerTotalLines(
     return totalLines(t, grossLabel, text, singleVatLine(t, text), text)
   }
   const totals = view?.customer ?? fixedTotals ?? liveTotals(summaryProps)
-  return totalLines(t, grossLabel, formatCurrency(totals.net), vatLines(t, totals.vat, totals.tax), formatCurrency(totals.gross))
+  const vat = [...vatLines(t, totals.vat, totals.tax), ...roundingLines(t, totals.net, totals.tax, totals.gross)]
+  return totalLines(t, grossLabel, formatCurrency(totals.net), vat, formatCurrency(totals.gross))
 }
 
 /** The expanded checkout: title with close, the customer block control, why a draft is blocked, and the summary. */

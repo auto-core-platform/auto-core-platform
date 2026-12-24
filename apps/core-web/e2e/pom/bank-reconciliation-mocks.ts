@@ -33,6 +33,9 @@ export function bankSuggestion(
   return {
     invoiceId,
     invoiceNumber,
+    customerName: 'Gerhard Moser',
+    invoiceDate: '2026-11-01',
+    dueDate: '2026-11-15',
     outstandingAmount: amount,
     suggestedAmount: amount,
     remainingInvoiceAmount: '0.00',
@@ -245,6 +248,7 @@ export async function mockFilterableBankList(
             last_import: lastImport,
             booked_until: '2026-11-30',
             gaps: [],
+            balance_issues: [],
           },
         ],
       }),

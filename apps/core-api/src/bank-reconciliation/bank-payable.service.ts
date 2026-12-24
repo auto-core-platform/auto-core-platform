@@ -30,6 +30,7 @@ import {
   type PayableInvoice,
   type PayableMatch,
 } from './bank-payable-match.js';
+import { invoiceDays } from './bank-matching.query.js';
 import {
   compareRankedSuggestions,
   type RankedSuggestion,
@@ -67,6 +68,7 @@ const PAYABLE_SELECT = {
   id: true,
   invoice_number: true,
   vendor_invoice_number: true,
+  invoice_date: true,
   due_date: true,
   total_amount: true,
   skonto_percent: true,
@@ -249,6 +251,8 @@ export class BankPayableService {
             suggestion: {
               invoiceId: invoice.id,
               invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
+              customerName: invoice.vendorName,
+              ...invoiceDays(row.invoice_date, row.due_date),
               outstandingAmount: open.toFixed(2),
               suggestedAmount: match.plan.amount.toFixed(2),
               remainingInvoiceAmount: Prisma.Decimal.max(
@@ -329,6 +333,7 @@ export class BankPayableService {
             invoiceId: invoice.id,
             invoiceNumber: invoice.number ?? invoice.vendorInvoiceNumber,
             customerName: invoice.vendorName,
+            ...invoiceDays(row.invoice_date, row.due_date),
             outstandingAmount: payableOpen(invoice).toFixed(2),
             suggestedAmount: plan.amount.toFixed(2),
           });

@@ -40,6 +40,11 @@ describe('resolveCheckoutBilling (AUT-4048)', () => {
     expect(resolve({})).toEqual(expected)
   })
 
+  it('keeps the rounding of a gross-priced line when it adds the surcharge', () => {
+    const rounded = { ...orderTotals, gross: 250.19 }
+    expect(resolve({ order: rounded })).toMatchObject({ net: 214.5, tax: 42.9, gross: 257.39 })
+  })
+
   it('shows the same amounts from the draft', () => {
     expect(resolve({ invoice: draft() })).toEqual(expected)
   })
