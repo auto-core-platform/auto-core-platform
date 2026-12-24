@@ -50452,7 +50452,8 @@
               "INVOICE",
               "CREDIT_NOTE",
               "STOCK_ADJUSTMENT",
-              "PURCHASE_INVOICE"
+              "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE"
             ]
           },
           "number": {
