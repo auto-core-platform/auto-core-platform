@@ -50116,6 +50116,11 @@
             "type": "string",
             "nullable": true
           },
+          "vendorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier of an incoming bill; null for other documents."
+          },
           "grossTotal": {
             "type": "string",
             "nullable": true,
@@ -50148,6 +50153,7 @@
           "date",
           "site",
           "partyName",
+          "vendorId",
           "grossTotal",
           "status",
           "blockers",

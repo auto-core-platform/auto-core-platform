@@ -1097,7 +1097,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
               vendor_invoice_number: vendorInvoiceNumber,
               invoice_date: new Date('2026-03-10T00:00:00.000Z'),
               total_amount: new Prisma.Decimal('120.00'),
-              vendor: { name: 'Teile GmbH', account_number: '70001' },
+              vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '70001' },
               lines: [
                 {
                   id: 'l-1',

@@ -15615,6 +15615,8 @@ export interface components {
             date: string;
             site: components["schemas"]["AccountingExportReadinessSiteDto"] | null;
             partyName: string | null;
+            /** @description Supplier of an incoming bill; null for other documents. */
+            vendorId: string | null;
             /**
              * @description Gross total from the frozen snapshot; credit notes negative.
              * @example 18900.00
