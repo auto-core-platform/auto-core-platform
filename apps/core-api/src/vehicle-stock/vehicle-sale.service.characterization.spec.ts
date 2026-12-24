@@ -185,7 +185,18 @@ describe('VehicleSaleService characterization', () => {
     prisma.vehicle.findFirst.mockResolvedValue(sale.vehicle);
     prisma.customer.findFirst.mockResolvedValue(sale.customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('8000'),
+        posting_date: new Date(),
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
+    prisma.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: 'AT' },
+    });
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
     // setOwnerInTx: a vehicle without an OWNER party yet.
     prisma.vehicleParty.findMany.mockResolvedValue([]);
@@ -231,6 +242,8 @@ describe('VehicleSaleService characterization', () => {
       lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
       prepareV2Snapshot: jest.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
+        ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        supplyTo: new Date(),
       }),
       persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
     };

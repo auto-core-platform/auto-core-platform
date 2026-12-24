@@ -37,6 +37,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.aggregate': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.findOne': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -197,6 +202,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoiceCreditNotesController.distribute': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'InvoiceCreditNotesController.createFromInvoice': op(
     'credit_note.create',
     ADMINS_ACCOUNTING,
@@ -281,6 +292,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['fiscal_lock'],
   ),
+  // AUT-2891: forward only; every other finance setting stays with `finance.settings.update`.
+  'FinanceController.advanceLockDate': op(
+    'finance.lock_date.advance',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.listCostBearerPayers': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -356,6 +374,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['site_membership'],
   ),
   'AccountingExportReadinessController.readiness': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'AccountingExportReadinessController.drafts': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,
     'tenant',

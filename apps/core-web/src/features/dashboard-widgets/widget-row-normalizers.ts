@@ -1,5 +1,5 @@
 import type { components } from '@/api/generated/openapi'
-import { formatCustomerName } from '@/lib/format-customer-name'
+import { formatCustomerName, type CustomerNameParts } from '@/lib/format-customer-name'
 
 type VehicleRow = components['schemas']['VehicleResponseDto']
 
@@ -22,9 +22,25 @@ function withVehicleLabel(row: unknown): unknown {
   return { ...(row as object), vehicle: { ...vehicle, label: [vehicle.make, vehicle.model].filter(Boolean).join(' ') } }
 }
 
+/** Adds `customer_name` (company, otherwise first and last name), as the lists show the customer. */
+function withCustomerName(customerOf: (row: object) => CustomerNameParts | null | undefined) {
+  return (row: unknown): unknown =>
+    row && typeof row === 'object' ? { ...row, customer_name: formatCustomerName(customerOf(row)) } : row
+}
+
+const withNestedCustomerName = withCustomerName((row) => (row as { customer?: CustomerNameParts | null }).customer)
+
+const ROW_MAPPERS: Record<string, (row: unknown) => unknown> = {
+  'pickerl-due': flattenPickerlDueRow,
+  customers: withCustomerName((row) => row as CustomerNameParts),
+  'workshop-orders': withNestedCustomerName,
+  invoices: withNestedCustomerName,
+  'sales-orders': withNestedCustomerName,
+  'gewaehrleistung-due': (row) => withNestedCustomerName(withVehicleLabel(row)),
+}
+
 /** Maps the rows of sources whose API shape differs from the fields the widget source reads. */
 export function normalizeWidgetRows(sourceKey: string, rows: unknown[]): unknown[] {
-  if (sourceKey === 'pickerl-due') return rows.map(flattenPickerlDueRow)
-  if (sourceKey === 'gewaehrleistung-due') return rows.map(withVehicleLabel)
-  return rows
+  const mapRow = ROW_MAPPERS[sourceKey]
+  return mapRow ? rows.map(mapRow) : rows
 }

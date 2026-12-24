@@ -19,6 +19,7 @@ import { assertBackOfficeRole } from '../workshop/workshop-estimate-scope.js';
 import {
   assertOrderInvoiceable,
   buildDraftInvoiceLinesFromOrder,
+  DEFAULT_VAT_RATE,
   buildInvoiceCustomerAddressSnapshot,
   findWorkshopOrderForDraftInvoice,
   type WorkshopOrderForDraftInvoice,
@@ -79,12 +80,14 @@ function mapLinePreview(line: {
   quantity: Prisma.Decimal | number | string;
   unit_price?: Prisma.Decimal | number | string;
   unitPrice?: Prisma.Decimal | number | string;
-  tax_rate?: Prisma.Decimal | number | string;
+  tax_rate?: Prisma.Decimal | number | string | null;
   taxRate?: Prisma.Decimal | number | string;
 }): InvoiceDraftProposeLinePreview {
   const quantity = new Prisma.Decimal(line.quantity);
   const unitNet = new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0);
-  const taxRate = new Prisma.Decimal(line.tax_rate ?? line.taxRate ?? 20);
+  const taxRate = new Prisma.Decimal(
+    line.tax_rate ?? line.taxRate ?? DEFAULT_VAT_RATE,
+  );
   const lineNet = quantity.mul(unitNet).toDecimalPlaces(2);
   const tax = halfUpTax(lineNet, taxRate);
   return {

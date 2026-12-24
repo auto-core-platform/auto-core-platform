@@ -4,6 +4,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   HttpException,
   Logger,
   Param,
@@ -36,11 +37,13 @@ import { CreditNoteListService } from './credit-note-list.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
 import {
   CreateCreditNoteDto,
+  CreditDiscountDistributionResponseDto,
   CreditNoteCappedCountQueryDto,
   CreditNoteCursorPageResponseDto,
   CreditNoteListQueryDto,
   CreditNoteResponseDto,
   CreditNoteStockReturnsResponseDto,
+  DistributeCreditDiscountDto,
   FinalizeCreditNoteDto,
   InvoiceCreditContextResponseDto,
   UpdateCreditNoteDto,
@@ -231,6 +234,16 @@ export class InvoiceCreditNotesController {
   @ApiOkResponse({ type: InvoiceCreditContextResponseDto })
   listForInvoice(@Param('id') invoiceId: string) {
     return this.creditNotesService.listForInvoice(invoiceId);
+  }
+
+  @Post(':id/credit-notes/distribution')
+  @HttpCode(200)
+  @ApiOkResponse({ type: CreditDiscountDistributionResponseDto })
+  distribute(
+    @Param('id') invoiceId: string,
+    @Body() dto: DistributeCreditDiscountDto,
+  ) {
+    return this.creditNotesService.distributeDiscount(invoiceId, dto);
   }
 
   @Post(':id/credit-notes')

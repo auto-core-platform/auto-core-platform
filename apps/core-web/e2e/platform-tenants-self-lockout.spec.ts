@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/test";
 import { mockOnboarding } from "./helpers/platform-onboarding";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockPlatformTenantHistory } from "./utils/platform-tenant-history-mock";

@@ -37,7 +37,7 @@ import {
 } from './vehicle-dialog-values'
 import { buildVehiclePayload, formValuesFromVehicle, regulatoryFromVehicle } from './vehicle-edit-payload'
 import { VehicleFieldConflictNotice } from './VehicleFieldConflictNotice'
-import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
+import { isVehicleYearRequired, maxVehicleYear, optionalVehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
 import { describeVinSaveError } from './vehicle-vin-duplicate'
 import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
@@ -45,6 +45,7 @@ import { VehiclePlateField } from './VehiclePlateField'
 import { PickerlAnnualField } from './PickerlAnnualField'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
 import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 
 interface VehicleDialogProps {
@@ -143,6 +144,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         required: t('vehicles:dialog.yearRequired'),
         range: t('vehicles:dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
     }
+    const yearRequired = isVehicleYearRequired(vehicle)
     /** Only an edit of the first registration suggests a year, so a reopened refused create keeps its typed year. */
     const suggestYear = (date: string | null | undefined) => {
         const suggestion = yearFromFirstRegistration(date)
@@ -229,7 +231,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     <form
                         id="vehicle-dialog-form"
                         noValidate
-                        onSubmit={form.handleSubmit(guardedSubmit, onInvalid)}
+                        onSubmit={guardDateTextSubmit(form.handleSubmit(guardedSubmit, onInvalid))}
                         className="space-y-4"
                     >
                         <VehicleCustomerField
@@ -297,12 +299,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="year"
-                                rules={{ validate: (value) => vehicleYearMessage(value, yearMessages) }}
+                                rules={{ validate: (value) => optionalVehicleYearMessage(value, yearRequired, yearMessages) }}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.year')}</FormLabel>
+                                        <FormLabel className={yearRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('vehicles:dialog.year')}</FormLabel>
                                         <FormControl>
-                                            <Input type="number" inputMode="numeric" {...field} aria-required />
+                                            <Input type="number" inputMode="numeric" {...field} aria-required={yearRequired} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
