@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
 import type { WorkshopCheckInMedia } from '@/api/workshop-check-in'
+import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
 
 const mocks = vi.hoisted(() => {
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => {
     record,
     update: vi.fn(),
     complete: vi.fn(),
+    upload: vi.fn(),
     order: { data: { id: 'order-1', status: 'INTAKE', order_number: 'WO-SYNTH-3918' } },
     query: { data: record, refetch: vi.fn(async () => ({ data: record })) },
     media: { data: [], refetch: vi.fn() },
@@ -35,7 +37,7 @@ vi.mock('@/api/workshop-check-in', () => ({
   useCreateWorkshopCheckIn: () => ({ mutateAsync: vi.fn() }),
   useUpdateWorkshopCheckInDraft: () => ({ mutateAsync: mocks.update }),
   useCompleteWorkshopCheckIn: () => ({ mutateAsync: mocks.complete, isPending: false }),
-  useUploadWorkshopCheckInMedia: () => ({ mutateAsync: vi.fn() }),
+  useUploadWorkshopCheckInMedia: () => ({ mutateAsync: mocks.upload }),
   useUpdateWorkshopCheckInInspection: () => ({ mutateAsync: vi.fn() }),
   workshopCheckInKeys: { record: (orderId: string) => ['workshop-check-in', orderId] },
   fetchWorkshopCheckInRecord: async () => mocks.record,
@@ -78,10 +80,19 @@ vi.mock('./CheckInConditionStep', () => ({
 }))
 vi.mock('@/features/tyre-report/TyreMeasurementSection', () => ({ TyreMeasurementSection: () => null }))
 vi.mock('./CheckInReviewStep', () => ({
-  CheckInReviewStep: ({ onAcknowledgedChange, media }: { onAcknowledgedChange: (value: boolean) => void; media: WorkshopCheckInMedia[] }) => (
+  CheckInReviewStep: ({ onAcknowledgedChange, onInkChange, signaturePadRef, media }: {
+    onAcknowledgedChange: (value: boolean) => void
+    onInkChange: (hasInk: boolean) => void
+    signaturePadRef: { current: CheckInSignaturePadHandle | null }
+    media: WorkshopCheckInMedia[]
+  }) => (
     <div data-testid="check-in-step-review">
       <output data-testid="mock-media">{media.map((item) => item.id).join(',')}</output>
       <button type="button" data-testid="mock-acknowledge" onClick={() => onAcknowledgedChange(true)}>ack</button>
+      <button type="button" data-testid="mock-sign" onClick={() => {
+        signaturePadRef.current = { hasInk: () => true, clear: vi.fn(), toPngBlob: async () => new Blob(['ink']) }
+        onInkChange(true)
+      }}>sign</button>
     </div>
   ),
 }))
@@ -100,6 +111,7 @@ beforeEach(() => {
     return { ...mocks.record, ...fields, condition_json: condition, damage_markers_json: damage_markers, revision: expected_revision + 1 }
   })
   mocks.complete.mockResolvedValue({})
+  mocks.upload.mockResolvedValue({ id: 'signature-2' })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -115,6 +127,9 @@ async function openReview() {
   fireEvent.click(screen.getByTestId('check-in-next'))
   await screen.findByTestId('check-in-step-review')
   fireEvent.click(screen.getByTestId('mock-acknowledge'))
+  // The signature the draft names was given for an unknown version of it.
+  expect(screen.getByTestId('check-in-complete')).toBeDisabled()
+  fireEvent.click(screen.getByTestId('mock-sign'))
 }
 
 describe('check-in completion with photos (AUT-3918)', () => {
@@ -124,6 +139,7 @@ describe('check-in completion with photos (AUT-3918)', () => {
     await openReview()
     fireEvent.click(screen.getByTestId('check-in-complete'))
     await waitFor(() => expect(mocks.complete).toHaveBeenCalledTimes(1))
+    expect(mocks.complete.mock.calls[0][0].signatureMediaId).toBe('signature-2')
     const lastSave = mocks.update.mock.calls.at(-1)?.[0]
     expect(lastSave.body.damage_markers).toEqual([{ id: 'm', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: [] }])
     expect(mocks.update.mock.invocationCallOrder.at(-1)).toBeLessThan(mocks.complete.mock.invocationCallOrder[0])

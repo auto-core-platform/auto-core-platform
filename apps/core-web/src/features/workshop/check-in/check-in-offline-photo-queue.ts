@@ -332,10 +332,10 @@ export async function processCheckInPhotoQueue(
     }
 
     const afterPass = await listQueuedPhotosForScope(context.scope)
+    // One that fell due during this pass counts too: its timer may have been replaced by an earlier one.
     const waiting = afterPass.filter(
       (item) =>
         item.nextRetryAt &&
-        item.nextRetryAt > Date.now() &&
         (item.status === 'failed' || item.status === 'queued'),
     )
     if (waiting.length > 0) {

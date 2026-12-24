@@ -41,6 +41,7 @@ import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterR
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 import { withChecklistAnswers } from './check-in-checklist'
+import { useCompleteOnce } from './useCompleteOnce'
 import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
 import { useCheckInConflict } from './useCheckInConflict'
 import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
@@ -132,13 +133,6 @@ function CheckInTyreStep({
   )
 }
 
-async function resolveSignatureMediaId({
-  existingMediaId,
-  ...upload
-}: Parameters<typeof uploadPadSignature>[0] & { existingMediaId: string | null }): Promise<string | null> {
-  return upload.signaturePad?.hasInk() ? uploadPadSignature(upload) : existingMediaId
-}
-
 async function uploadPadSignature({
   signaturePad,
   orderId,
@@ -171,10 +165,6 @@ async function uploadPadSignature({
 
 function getAcknowledgementLocale(language: string): 'en' | 'de' {
   return language.toLowerCase().startsWith('en') ? 'en' : 'de'
-}
-
-function hasSignatureInkOrMedia(hasInk: boolean, signatureMediaId: string | null): boolean {
-  return hasInk || Boolean(signatureMediaId)
 }
 
 function useCheckInTyrePhotos(enqueueOfflinePhoto: (file: File, id: string) => Promise<unknown>) {
@@ -272,10 +262,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const signaturePadRef = useRef<CheckInSignaturePadHandle | null>(null)
   const [signedByName, setSignedByName] = useState('')
   const [acknowledged, setAcknowledged] = useState(false)
-  const [signatureMediaId, setSignatureMediaId] = useState<string | null>(null)
   const signatureInkRef = useRef(createSignatureInk())
-  /** Signatures given before a colleague changed the check-in; the server may still name one as the stored one. */
-  const outdatedSignaturesRef = useRef(new Set<string>())
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -302,9 +289,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
     if (checkInQuery.data.signed_by_name) {
       setSignedByName(checkInQuery.data.signed_by_name)
-    }
-    if (checkInQuery.data.signature_media_id && !outdatedSignaturesRef.current.has(checkInQuery.data.signature_media_id)) {
-      setSignatureMediaId(checkInQuery.data.signature_media_id)
     }
     if (checkInQuery.data.status === 'COMPLETED') {
       setAcknowledged(true)
@@ -455,6 +439,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     [offline.queuedPhotos],
   )
   useDropRefusedPhotoLinks(draft, rejectedPhotoIds, patchDraft)
+  const completion = useCompleteOnce()
   const removeRejectedPhotos = async () => {
     setSessionMedia((previous) => previous.filter((item) => !rejectedPhotoIds.includes(item.id)))
     await offline.removePhotos(rejectedPhotoIds)
@@ -553,7 +538,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
-  const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, signatureMediaId)
+  const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, checkInQuery.data?.signature_media_id ?? null)
   const checkInMedia = useMemo(
     () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, liveSessionMedia(sessionMedia, offline.queuedPhotos)),
     [mediaQuery.isError, mediaQuery.data, sessionMedia, offline.queuedPhotos],
@@ -646,7 +631,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     requiredChecksOpen,
     acknowledged,
     signedByName,
-    hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
+    // Only the ink on the pad counts. A draft may name an uploaded signature, but not which version was signed.
+    hasSignature: padHasInk,
     step,
     readOnly,
     online,
@@ -657,15 +643,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const handleNext = () =>
     attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
-  const askToSignAgain = (signatureId: string | null) => {
-    if (signatureId) outdatedSignaturesRef.current.add(signatureId)
+  const askToSignAgain = () => {
     signaturePadRef.current?.clear()
-    setSignatureMediaId(null)
     toast.error(t('checkIn.complete.changed'))
   }
 
   /** Someone else saved while the customer signed: loads their version, or every further try fails the same way. */
-  const loadChangedCheckIn = async (error: unknown, signatureId: string | null) => {
+  const loadChangedCheckIn = async (error: unknown) => {
     const { data, isError } = await checkInQuery.refetch()
     if (isError || data?.status === 'COMPLETED') {
       toast.error(data?.status === 'COMPLETED' ? t('checkIn.errors.CHECK_IN_COMPLETED') : describeWorkshopCheckInError(error))
@@ -673,7 +657,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
     void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.inspection(orderId) })
     void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.media(orderId) })
-    askToSignAgain(signatureId)
+    askToSignAgain()
   }
 
   const handleComplete = async () => {
@@ -683,7 +667,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       draft,
       acknowledged,
       signedByName,
-      hasSignature: hasSignatureInkOrMedia(signaturePadRef.current?.hasInk() ?? false, signatureMediaId),
+      hasSignature: signaturePadRef.current?.hasInk() ?? false,
     })
     if (blocker) {
       toast.error(t(blocker.messageKey))
@@ -697,15 +681,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
     if (revision === 'merged') {
-      askToSignAgain(signatureMediaId)
+      askToSignAgain()
       return
     }
 
-    let mediaId = signatureMediaId
     try {
-      mediaId = await resolveSignatureMediaId({
+      const mediaId = await uploadPadSignature({
         signaturePad: signaturePadRef.current,
-        existingMediaId: signatureMediaId,
         orderId,
         revision,
         uploadMedia: uploadCheckInMedia.mutateAsync,
@@ -714,16 +696,16 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
         return
       }
-      setSignatureMediaId(mediaId)
 
-      const latestRevision =
-        (await checkInQuery.refetch()).data?.revision ?? revision
+      // The upload moved the revision one up. Not the newest one: a colleague may have saved since, unseen by the signer.
+      sendTurn.noteRevision(revision)
+      const signedRevision = revision + 1
 
       const acknowledgementLocale = getAcknowledgementLocale(i18n.language)
 
       await completeCheckIn.mutateAsync({
         orderId,
-        expectedRevision: latestRevision,
+        expectedRevision: signedRevision,
         signatureMediaId: mediaId,
         signedByName: trimmedName,
         acknowledgementLocale,
@@ -732,7 +714,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
     } catch (error: unknown) {
-      if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') await loadChangedCheckIn(error, mediaId)
+      if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') await loadChangedCheckIn(error)
       else toast.error(describeWorkshopCheckInError(error))
     }
   }
@@ -865,7 +847,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             onAcknowledgedChange={setAcknowledged}
             signaturePadRef={signaturePadRef}
             signaturePreviewUrl={signaturePreviewUrl}
-            onSignatureCanvasClear={() => setSignatureMediaId(null)}
             onInkChange={setPadHasInk}
             missing={missingFields}
             signatureInkRef={signatureInkRef}
@@ -915,9 +896,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
               {step === 'review' && !readOnly && (
                 <CheckInCompleteButton
                   orderId={orderId}
-                  onComplete={() => void handleComplete()}
-                  disabled={completeCheckIn.isPending || tyreMeasurementPending || reason !== null}
-                  pending={completeCheckIn.isPending}
+                  onComplete={() => void completion.start(handleComplete)}
+                  disabled={completion.running || tyreMeasurementPending || reason !== null}
+                  pending={completion.running}
                   describedBy={reason ? 'check-in-footer-reason' : undefined}
                 />
               )}
