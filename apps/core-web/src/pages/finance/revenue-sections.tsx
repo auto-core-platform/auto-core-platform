@@ -10,6 +10,7 @@ import { RevenueAmountList } from './revenue-amount-list'
 
 const DOCUMENT_PAGE = 100
 
+// A reversal (AUT-2954) has the id of its credit note and opens that page.
 function documentPath({ kind, id }: RevenueDocumentRow): string {
   const pattern = kind === 'invoice' ? APP_ROUTE_PATHS.salesInvoiceDetail : APP_ROUTE_PATHS.creditNoteDetail
   return pattern.replace(':id', id)
@@ -23,7 +24,7 @@ function DocumentLabel({ row }: { row: RevenueDocumentRow }) {
       <Link to={documentPath(row)} className='inline-flex min-h-11 items-center font-medium underline underline-offset-4'>
         {row.number}
       </Link>
-      {row.kind === 'credit_note' ? <span className='text-muted-foreground'>{t('revenue.kind.credit_note')}</span> : null}
+      {row.kind === 'invoice' ? null : <span className='text-muted-foreground'>{t(`revenue.kind.${row.kind}`)}</span>}
       <span className='min-w-0 break-words'>{row.customer_name}</span>
     </div>
   )
@@ -41,7 +42,7 @@ function RevenueDocuments({ statement }: { statement: RevenueStatement }) {
       <RevenueAmountList
         label={t('revenue.documents')}
         rows={[
-          ...documents.slice(0, visible).map((row) => ({ ...row, key: row.id, label: <DocumentLabel row={row} /> })),
+          ...documents.slice(0, visible).map((row) => ({ ...row, key: `${row.kind}:${row.id}`, label: <DocumentLabel row={row} /> })),
           { ...totals, key: 'sum', label: t('revenue.sum', { count: documents.length }), strong: true },
         ]}
       />

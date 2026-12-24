@@ -46,6 +46,8 @@
     "htmlLang": "en",
     "title": "Invoice",
     "creditTitle": "Credit note",
+    "creditReversalTitle": "Credit note reversal",
+    "reversedCreditNoteLabel": "Reversed credit note",
     "creditAgainst": "for invoice {{number}}",
     "legacyTitle": "Invoice",
     "recipientLabel": "Invoice recipient",

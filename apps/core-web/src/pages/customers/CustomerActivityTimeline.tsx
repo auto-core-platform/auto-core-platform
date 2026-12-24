@@ -40,6 +40,7 @@ import {
   toggleActivityChip,
 } from './customer-activity-model'
 import { AUDIT_FIELD_LABEL_KEYS, auditChangedFieldNames, hasVisibleChange } from './customer-activity-fields'
+import { creditNoteStatusLabel } from '@/pages/finance/credit-note-status-label'
 
 const ACTIVITY_TYPE_KEYS = {
   workshop_order: 'activity.types.workshop_order',
@@ -78,13 +79,15 @@ const TYPE_ICONS: Record<CustomerActivityType, typeof Wrench> = {
   audit: History,
 }
 
-function ActivityStatusBadge({ status }: { status: unknown }) {
+function ActivityStatusBadge({ type, status }: { type: CustomerActivityItem['type']; status: unknown }) {
+  const { t } = useTranslation('finance')
   useTranslation('enums')
   if (typeof status !== 'string' || status.length === 0) {
     return null
   }
-  if (Object.hasOwn(statusClassMap, status)) {
-    return <StatusBadge status={status} />
+  const creditLabel = type === 'credit_note' ? creditNoteStatusLabel(t, status) : undefined
+  if (creditLabel !== undefined || Object.hasOwn(statusClassMap, status)) {
+    return <StatusBadge status={status} label={creditLabel} />
   }
   return <Badge variant='outline'>{formatStatusLabel(status)}</Badge>
 }
@@ -171,7 +174,7 @@ function ActivityTimelineRow({ item }: { item: CustomerActivityItem }) {
             <time dateTime={item.occurred_at} className='text-xs text-muted-foreground tabular-nums'>
               {formatDateTime(item.occurred_at)}
             </time>
-            <ActivityStatusBadge status={item.summary.status} />
+            <ActivityStatusBadge type={item.type} status={item.summary.status} />
           </div>
           {item.ref_link ? (
             <Link

@@ -175,6 +175,44 @@ describe('RevenueStatementService (AUT-4415)', () => {
     }
   });
 
+  it('lists a reversal as its own document and adds it back (AUT-2954)', () => {
+    const credit = {
+      id: 'credit',
+      total_net: d('10.00'),
+      total_tax: d('2.00'),
+      total_gross: d('12.00'),
+      snapshot: null,
+      original_invoice: {
+        workshop_order_id: null,
+        vehicle_sale_id: null,
+        tax_mode: InvoiceTaxMode.STANDARD,
+        total_tax: d('2.00'),
+      },
+      items: [
+        {
+          snapshot: { net: '10.00', tax: '2.00', gross: '12.00' },
+          original_invoice_item: { revenue_group_id: null },
+        },
+      ],
+    };
+
+    const report = aggregateRevenueReport({
+      period: { from: '2026-03-10', to: '2026-03-10', timezone: TIME_ZONE },
+      site_id: 'site-1',
+      invoices: [],
+      creditNotes: [credit, { ...credit, reversal: true }],
+      includeDocuments: true,
+    });
+
+    expect(
+      report.documents?.map((row) => [row.kind, row.gross.toFixed(2)]),
+    ).toEqual([
+      ['credit_note', '-12.00'],
+      ['credit_note_reversal', '12.00'],
+    ]);
+    expect(report.totals.gross.toFixed(2)).toBe('0.00');
+  });
+
   it('asks for the same figures as the weekly report of the same period', async () => {
     const { service, getRevenueReport, prisma, tenantContext } = setup();
     const weekly = new WeeklyReportDataService(

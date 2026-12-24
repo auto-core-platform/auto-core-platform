@@ -1,0 +1,8 @@
+external_id,task_external_id,line_no,line_kind,labor_operation_external_id,part_external_id,description,quantity,unit,unit_price_net,discount_pct,net_amount,vat_code,cost_bearer,payer_customer_external_id,allocation_group_external_id,allocation_basis_points,customer_share_pct,stock_state,issued_quantity,external_service_reference,allocated_order_discount_net,payer_metadata_json
+line-001,task-001,10,LABOR,labor-001,,Service durchführen,1.000,h,100.00,0.00,90.00,VAT20,,cust-002,,10000,,NOT_RESERVED,,,10.00,{}
+line-002,task-001,20,PART,,part-001,"Ölfilter, Standard",4.000,pcs,12.90,0.00,51.60,VAT20,,cust-002,,10000,,ISSUED_BEFORE_CUTOVER,1.000,,0.00,{}
+line-003,task-001,30,TEXT,,,Kunde wartet,0.000,text,0.00,0.00,0.00,,,,,0,,NOT_RESERVED,,,0.00,{}
+line-004,task-002,10,FEE,,,Reifenwechsel pauschal,1.000,pcs,40.00,0.00,40.00,VAT20,,cust-001,,10000,,NOT_RESERVED,,,0.00,{}
+line-005,task-003,10,LABOR,labor-unknown,,Bremsen vorne,2.000,h,100.00,0.00,200.00,VAT20,,cust-002,,10000,,NOT_RESERVED,,,0.00,{}
+line-006,task-004,10,FEE,,,Karosserie extern,1.000,pcs,300.00,0.00,300.00,VAT20,,cust-002,,10000,,NOT_RESERVED,,EXT-9,0.00,{}
+line-007,task-005,10,LABOR,labor-001,,Diagnose,0.500,h,100.00,0.00,50.00,VAT20,,cust-001,,10000,,NOT_RESERVED,,,0.00,{}

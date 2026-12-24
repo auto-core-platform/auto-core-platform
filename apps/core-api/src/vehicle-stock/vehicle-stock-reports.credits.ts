@@ -12,6 +12,9 @@ export function marginCreditNoteSelect(tenantId: string) {
     credit_number: true,
     date: true,
     total_net: true,
+    finalized_at: true,
+    reversal_number: true,
+    reversal_date: true,
     snapshot: true,
     original_invoice: {
       select: {
@@ -21,12 +24,18 @@ export function marginCreditNoteSelect(tenantId: string) {
         total_gross: true,
         tax_mode: true,
         credit_notes: {
-          where: { tenant_id: tenantId, status: CreditNoteStatus.FINALIZED },
+          where: {
+            tenant_id: tenantId,
+            status: {
+              in: [CreditNoteStatus.FINALIZED, CreditNoteStatus.REVERSED],
+            },
+          },
           orderBy: [{ finalized_at: 'asc' }, { id: 'asc' }],
           select: {
             id: true,
             total_net: true,
             total_gross: true,
+            reversed_at: true,
             snapshot: true,
           },
         },
@@ -91,7 +100,15 @@ function creditEffect(note: MarginCreditNote) {
   const marginTaxed = invoice.tax_mode === 'MARGIN_SCHEME';
   let gross = new Prisma.Decimal(0);
   let net = new Prisma.Decimal(0);
-  for (const other of invoice.credit_notes) {
+  // A note reversed before this one was issued no longer counted then (AUT-2954).
+  const counted = invoice.credit_notes.filter(
+    (other) =>
+      other.id === note.id ||
+      !other.reversed_at ||
+      !note.finalized_at ||
+      other.reversed_at > note.finalized_at,
+  );
+  for (const other of counted) {
     if (other.id === note.id) {
       const reverses =
         gross.lt(invoice.total_gross) &&
@@ -117,6 +134,7 @@ export function toCreditEntry(note: MarginCreditNote) {
   const days = reverses ? sale.days_to_sell_snapshot : null;
   return {
     id: note.id,
+    reversal: false,
     note,
     sale,
     net: revenue.neg(),
@@ -124,6 +142,26 @@ export function toCreditEntry(note: MarginCreditNote) {
     count: reverses ? -1 : 0,
     days: days === null ? 0 : -days,
     daysCount: days === null ? 0 : -1,
+  };
+}
+
+/** AUT-2954: the "Storno der Gutschrift" as the plus entry that undoes the note's minus entry. */
+export function toReversalEntry(note: MarginCreditNote) {
+  const entry = toCreditEntry(note);
+  return {
+    ...entry,
+    id: `${note.id}:reversal`,
+    reversal: true,
+    note: {
+      ...note,
+      date: note.reversal_date!,
+      credit_number: note.reversal_number,
+    },
+    net: entry.net.neg(),
+    cost: entry.cost && entry.cost.neg(),
+    count: -entry.count,
+    days: -entry.days,
+    daysCount: -entry.daysCount,
   };
 }
 

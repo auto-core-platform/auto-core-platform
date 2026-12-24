@@ -586,7 +586,8 @@
       "yes": "Ja",
       "no": "Nein"
     },
-    "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}"
+    "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}",
+    "creditReversalRow": "Storno {{credit}} zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",

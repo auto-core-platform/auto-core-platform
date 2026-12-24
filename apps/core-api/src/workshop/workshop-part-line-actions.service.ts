@@ -8,6 +8,7 @@ import { WorkshopLineItemType, WorkshopOrderStatus } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AtpService } from '../inventory/atp.service.js';
+import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
 import {
@@ -62,6 +63,7 @@ export class WorkshopPartLineActionsService {
     private readonly siteContext: SiteContextService,
     private readonly ledger: LedgerService,
     private readonly atp: AtpService,
+    private readonly valuation: InventoryValuationService,
   ) {}
 
   async issue(orderId: string, taskId: string, lineItemId: string) {
@@ -112,7 +114,12 @@ export class WorkshopPartLineActionsService {
   }
 
   /** Takes back the latest issue (Rückgängig, AUT-2708). The audit row carries ids and numbers only. */
-  async undoIssue(orderId: string, taskId: string, lineItemId: string) {
+  async undoIssue(
+    orderId: string,
+    taskId: string,
+    lineItemId: string,
+    returnLocationId?: string,
+  ) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Undoing a part issue');
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -144,13 +151,16 @@ export class WorkshopPartLineActionsService {
         await assertLinesNotBilled(tx, tenantId, [line.id]);
       }
       assertOpenPartLine(line, lineItemId);
-      const { total, lineStatus } = await undoIssuedLineQuantity(tx, {
+      const undone = await undoIssuedLineQuantity(tx, {
         tenantId,
         siteId,
         lineItemId: line.id,
         taskId,
         ledger: this.ledger,
+        valuation: this.valuation,
+        returnLocationId,
       });
+      const quantity = undone.total.toNumber();
       await writePartLineAudit(tx, {
         tenantId,
         lineId: line.id,
@@ -158,8 +168,10 @@ export class WorkshopPartLineActionsService {
         source: 'workshop-part-issue-undo',
         before: { part_execution_status: line.part_execution_status },
         after: {
-          part_execution_status: lineStatus,
-          quantity_staged: total.toNumber(),
+          part_execution_status: undone.lineStatus,
+          ...(undone.returnedTo
+            ? { returned: quantity, return_location_id: undone.returnedTo }
+            : { quantity_staged: quantity }),
         },
       });
     });

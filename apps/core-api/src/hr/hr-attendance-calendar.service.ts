@@ -59,7 +59,7 @@ export class HrAttendanceCalendarService {
   async getCalendarDays(
     query: QueryHrAttendanceDto,
   ): Promise<AttendanceCalendarDayDto[]> {
-    this.identity.assertOwnerAdmin();
+    this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
     const days = enumerateIsoDates(query.from, query.to);
     if (days.length === 0) {

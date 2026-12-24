@@ -20,6 +20,7 @@ const CANONICAL_FILE_BY_ENTITY: Partial<
   [ImportEntityType.VEHICLE_NOTICE]: 'vehicle_notices.csv',
   [ImportEntityType.TYRE_SET]: 'tyre_sets.csv',
   [ImportEntityType.LEGACY_OPEN_ITEM]: 'open_items.csv',
+  [ImportEntityType.OPEN_WORKSHOP_ORDER]: 'open_orders.csv',
   [ImportEntityType.VENDOR]: 'vendors.csv',
   [ImportEntityType.PART]: 'parts.csv',
   [ImportEntityType.LEGACY_INVOICE]: 'legacy_documents.csv',

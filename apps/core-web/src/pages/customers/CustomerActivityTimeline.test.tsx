@@ -63,6 +63,15 @@ describe('CustomerActivityTimeline refresh notice (AUT-2476)', () => {
   })
 })
 
+describe('CustomerActivityTimeline credit note status (AUT-2954)', () => {
+  it('reads a reversed credit note as "Storniert", not as a returned payment', async () => {
+    renderTimeline([{ ...item, type: 'credit_note', title: 'GS-1', summary: { status: 'REVERSED' } }])
+
+    expect(await screen.findByText('Storniert')).toBeInTheDocument()
+    expect(screen.queryByText('Rückgebucht')).not.toBeInTheDocument()
+  })
+})
+
 describe('CustomerActivityTimeline auto-load (AUT-2837)', () => {
   const observe = vi.fn()
   beforeEach(() => {

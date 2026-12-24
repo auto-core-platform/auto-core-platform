@@ -46,6 +46,8 @@
     "htmlLang": "de",
     "title": "Rechnung",
     "creditTitle": "Rechnungskorrektur",
+    "creditReversalTitle": "Storno der Gutschrift",
+    "reversedCreditNoteLabel": "Stornierte Gutschrift",
     "creditAgainst": "zu Rechnung {{number}}",
     "legacyTitle": "Invoice",
     "recipientLabel": "Rechnungsempfänger",

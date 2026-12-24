@@ -38,7 +38,7 @@ export class HrAttendanceRulesController {
   @Get('attendance/hints')
   @ApiOperation({
     summary:
-      'Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN)',
+      'Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN; ACCOUNTING gets break hints only)',
   })
   @ApiResponse({ status: 200, type: [AttendanceEmployeeHintsDto] })
   async getHints(

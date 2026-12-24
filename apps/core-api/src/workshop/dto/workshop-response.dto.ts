@@ -1,6 +1,7 @@
 export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
+import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import {
   WorkshopOrderPriority,
   WorkshopOrderPurpose,
@@ -275,6 +276,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0.',
   })
   labor_summary?: WorkshopLaborSummaryDto;
+
+  @ApiProperty({
+    type: () => [LegacyIdDto],
+    required: false,
+    description:
+      'Order numbers of the system the order was imported from (AUT-631); empty for an order created in ACP. Order detail only.',
+  })
+  legacy_ids?: LegacyIdDto[];
 
   @ApiProperty()
   createdAt!: Date;

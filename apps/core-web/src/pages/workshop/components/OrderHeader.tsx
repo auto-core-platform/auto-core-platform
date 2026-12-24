@@ -167,14 +167,19 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
 /** Statuses from which the vehicle may be in the workshop, so the check-in time is worth asking for. */
 const IN_HOUSE_STATUSES = ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED']
 
-/** Facts bar under the header: in the workshop since, pickup promised, loaner car. Only the facts the order has. */
+/** Facts bar under the header: number of the old system, in the workshop since, pickup promised, loaner car. Only the facts the order has. */
 export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const mayReadCheckIn = can(useAccess(), 'workshop.check_in.read')
   const { data: checkIn } = useWorkshopCheckIn(order.id, mayReadCheckIn && IN_HOUSE_STATUSES.includes(order.status))
   const arrivedAt = checkIn?.status === 'COMPLETED' ? checkIn.completed_at : null
   const loaner = order.loanerBooking
-  const facts: DocumentFact[] = []
+  const facts: DocumentFact[] = (order.legacy_ids ?? []).map(({ source_system, external_id }) => ({
+    id: `legacy-${source_system}`,
+    label: t('orderHeader.facts.legacyNumber'),
+    value: external_id,
+    testId: 'order-legacy-number',
+  }))
   if (arrivedAt) {
     facts.push({ id: 'in-house', label: t('orderHeader.facts.inHouseSince'), value: formatDateTime(arrivedAt), testId: 'order-in-house-since' })
   }

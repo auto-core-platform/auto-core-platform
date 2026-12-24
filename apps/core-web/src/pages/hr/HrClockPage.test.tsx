@@ -27,6 +27,7 @@ const apiMocks = vi.hoisted(() => ({
   useHrAttendanceDayTotals: vi.fn(),
   useHrAttendanceCalendar: vi.fn(),
   useHrAttendanceSummary: vi.fn(),
+  useHrAttendanceReportContext: vi.fn(),
   useAttendanceHints: vi.fn(),
   useHrMyAttendance: vi.fn(),
   useHrMyAttendanceDayTotals: vi.fn(),
@@ -56,6 +57,7 @@ vi.mock('@/api/hr', () => ({
   useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
   useHrAttendanceCalendar: apiMocks.useHrAttendanceCalendar,
   useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
+  useHrAttendanceReportContext: apiMocks.useHrAttendanceReportContext,
   useHrMyAttendance: apiMocks.useHrMyAttendance,
   useHrMyAttendanceDayTotals: apiMocks.useHrMyAttendanceDayTotals,
   useTeamLeave: apiMocks.useTeamLeave,
@@ -1202,5 +1204,87 @@ describe('HrClockPage page states and side effects', () => {
     expect(search.get('day')).toBe('2026-08-20')
     expect(screen.getByLabelText(deHr.clock.employee)).toHaveValue(secondEmployee.id)
     expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('20.08.2026')
+  })
+})
+
+describe('HrClockPage for ACCOUNTING (AUT-3018)', () => {
+  const context = {
+    timezone: 'Europe/Vienna',
+    employees: [
+      { id: linkedEmployee.id, name: linkedEmployee.name, isActive: true },
+      { id: inactiveEmployee.id, name: inactiveEmployee.name, isActive: false },
+    ],
+  }
+  const month = '2026-08'
+  const events = [{ ...todayEvents[0], employeeId: inactiveEmployee.id }]
+
+  beforeEach(() => {
+    setupMocks()
+    apiMocks.useAccess.mockReturnValue(accessForRole('ACCOUNTING'))
+    apiMocks.useHrAttendance.mockReturnValue(createQueryResult(events))
+    apiMocks.useHrAttendanceDayTotals.mockReturnValue(
+      createQueryResult([{ employeeId: inactiveEmployee.id, day: '2026-08-23', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, breakMissing: false, shifts: [] }]),
+    )
+    apiMocks.useHrAttendanceReportContext.mockReturnValue(createQueryResult(context))
+  })
+
+  it('WHEN ACCOUNTING opens the page THEN the month and CSV show and nothing can be changed', () => {
+    renderPage(`/hr/clock?view=month&month=${month}`)
+
+    expect(screen.getByRole('heading', { name: deHr.clock.month.title })).toBeInTheDocument()
+    const table = screen.getByTestId('attendance-table')
+    expect(table).toHaveTextContent(linkedEmployee.name)
+    expect(table).toHaveTextContent(inactiveEmployee.name)
+    for (const name of Object.values(punch).filter((value) => typeof value === 'string')) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: deHr.clock.view.month })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('month-attendance-export'))
+    expect(apiMocks.downloadCsv).toHaveBeenCalledWith(expect.stringContaining(inactiveEmployee.name), `anwesenheit_monat_${month}.csv`)
+
+    fireEvent.click(screen.getByTestId('month-attendance-export-totals'))
+    expect(apiMocks.downloadCsv).toHaveBeenCalledWith(expect.stringContaining(inactiveEmployee.name), `anwesenheit_summen_${month}.csv`)
+  })
+
+  it('WHEN ACCOUNTING switches from the own clock to Monat THEN the team report shows', () => {
+    renderPage('/hr/clock')
+    expect(screen.getByRole('button', { name: punch.clockIn })).toBeDisabled()
+    expect(screen.queryByRole('heading', { name: deHr.clock.month.title })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.view.month }))
+
+    expect(screen.getByRole('heading', { name: deHr.clock.month.title })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: punch.clockIn })).not.toBeInTheDocument()
+  })
+
+  it('does not ask for the employee list or the own clock', () => {
+    renderPage('/hr/clock?view=month')
+
+    expect(screen.getByTestId('month-attendance-label')).toBeInTheDocument()
+    expect(apiMocks.useEmployees).not.toHaveBeenCalled()
+    expect(apiMocks.useHrMe).not.toHaveBeenCalled()
+    expect(apiMocks.useHrMeClock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['loading', createQueryResult(undefined, { isLoading: true }), 'hr-report-skeleton'],
+    ['failed', createQueryResult(undefined, { error: new Error('kaputt') }), null],
+  ])('WHEN the employee names are %s THEN no export is offered', (_state, result, skeleton) => {
+    apiMocks.useHrAttendanceReportContext.mockReturnValue(result)
+    renderPage('/hr/clock?view=month')
+
+    expect(screen.queryByTestId('month-attendance-export')).not.toBeInTheDocument()
+    if (skeleton) expect(screen.getByTestId(skeleton)).toBeInTheDocument()
+    else expect(screen.getByRole('alert')).toHaveTextContent(deHr.clock.attendanceUnavailable)
+  })
+
+  it.each(['SALES', 'TECH'] as const)('WHEN %s opens the month view THEN no team report shows', (role) => {
+    apiMocks.useAccess.mockReturnValue(accessForRole(role))
+    renderPage('/hr/clock?view=month')
+
+    expect(screen.queryByRole('heading', { name: deHr.clock.month.title })).not.toBeInTheDocument()
+    expect(apiMocks.useHrAttendanceReportContext).not.toHaveBeenCalled()
   })
 })

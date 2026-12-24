@@ -1,0 +1,6 @@
+external_id,order_external_id,task_no,title,complaint_text,work_instruction,cost_bearer,payer_customer_external_id
+task-001,order-001,1,Service,Ölverlust am Motor,Service nach Plan,CUSTOMER,
+task-002,order-002,1,Reifenwechsel,,Winterräder montieren,CUSTOMER,
+task-003,order-003,1,Bremsen vorne,,,CUSTOMER,
+task-004,order-004,1,Karosserie,,,CUSTOMER,
+task-005,order-005,1,Diagnose,,,CUSTOMER,

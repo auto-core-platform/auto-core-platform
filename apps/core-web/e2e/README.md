@@ -148,6 +148,12 @@ spec sets itself.
   Do not add sleeps, retries or longer timeouts.
 - The code of the test is right and only the app is slow: say so in the PR.
 
+**Would it block?** (report only, `scripts/burn-in-decision.mjs`) When a test fails in at least 5 of its 10 runs, the job
+`UI Burn-in Comparison (advisory)` runs that test 10 times on the base commit: main as it was when the check started, without the
+PR. "Would block" means the test is new, or it fails there in fewer than 5 runs. Everything else is a warning: it fails on the
+base commit too, it fails less often, it did not finish its 10 runs, or the comparison broke. A renamed test counts as new. The
+answer is in the job summary and in `burn-in-decision.json` (artifact `ui-burn-in-decision`, which only exists after a comparison).
+
 **API requests without a mock.** The summary also lists, per test, every `/api/` request that no mock answered. No backend runs in
 the UI tests, so the proxy answers 502, and a test that ends with `expect(errors).toEqual([])` passes or fails depending on when
 that arrives. This was the largest cause of flaky tests. The list is right even if all runs passed.
@@ -221,8 +227,17 @@ workflow run fails and the issue stays as it is. Start with the top rows, and ch
 "First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:
 `GITHUB_TOKEN=$(gh auth token) node tools/flaky-report.mjs --state /tmp/flaky-report.json --max-runs 50`.
 
-**Make the burn-in blocking too.** Remove `continue-on-error` in
-`ui-burn-in.yaml` and `(advisory)` from the job name (the orchestrator ignores failed checks with that suffix).
+**Make the burn-in blocking too.** First count the hits: each artifact `ui-burn-in-decision` (kept for 30 days) has one answer in
+`wouldBlock`, with the PR, the tests and both counts. List them with
+`gh api "repos/{owner}/{repo}/actions/artifacts?name=ui-burn-in-decision" --jq '.artifacts[].workflow_run.id'`. When they are right:
+
+1. In `scripts/burn-in-compare.mjs`, let `decide` set `process.exitCode = 1` when `wouldBlock` is true.
+2. In `ui-burn-in.yaml`, remove `(advisory)` from the name of the comparison job (the orchestrator ignores failed checks with that
+   suffix) and change `ui-burn-in-workflow.test.ts` with it.
+3. To let GitHub enforce it, a required check has to report on every PR, and this workflow does not start without a changed spec.
+   That needs a small job that always runs and passes on the answer.
+
+Leave `continue-on-error` of the burn-in itself: without it a single failed run would block.
 
 ---
 

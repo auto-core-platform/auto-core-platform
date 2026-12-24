@@ -422,3 +422,46 @@ export function buildTemplateCsv(template: ImportTemplateDefinition): string {
     : [];
   return serializeCsv(headers, rows, ';');
 }
+
+/** The order file. Tasks and lines use the same import type with their own columns. */
+export const OPEN_WORKSHOP_ORDER_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.OPEN_WORKSHOP_ORDER,
+  fields: [
+    { key: 'external_id', label_de: 'Auftrags-Nr', required: true },
+    { key: 'original_order_no', label_de: 'Alte Auftragsnr.', required: true },
+    { key: 'original_order_date', label_de: 'Auftragsdatum', required: true },
+    { key: 'kind', label_de: 'Art', required: true },
+    { key: 'source_status', label_de: 'Status im Vorsystem', required: true },
+    {
+      key: 'partially_invoiced',
+      label_de: 'Teilweise verrechnet',
+      required: true,
+    },
+    { key: 'site_code', label_de: 'Standort', required: true },
+    { key: 'customer_external_id', label_de: 'Kunden-Nr', required: true },
+    {
+      key: 'bill_to_external_id',
+      label_de: 'Rechnungsempfänger-Nr',
+      required: false,
+    },
+    { key: 'vehicle_external_id', label_de: 'Fahrzeug-Nr', required: true },
+    { key: 'vin_snapshot', label_de: 'FIN', required: false },
+    { key: 'odometer', label_de: 'Kilometerstand', required: false },
+    { key: 'fuel_level', label_de: 'Tankfüllung in %', required: false },
+    { key: 'reported_issue', label_de: 'Kundenangabe', required: false },
+    { key: 'planned_start_at', label_de: 'Geplanter Beginn', required: false },
+    { key: 'planned_end_at', label_de: 'Geplantes Ende', required: false },
+    { key: 'currency', label_de: 'Währung', required: true },
+    { key: 'expected_net_total', label_de: 'Netto gesamt', required: true },
+    {
+      key: 'order_discount_net',
+      label_de: 'Auftragsrabatt netto',
+      required: true,
+    },
+    { key: 'purchase_order_no', label_de: 'Bestellnummer', required: false },
+    { key: 'cost_centre', label_de: 'Kostenstelle', required: false },
+    { key: 'driver_reference', label_de: 'Fahrerreferenz', required: false },
+  ],
+  csv_header:
+    'external_id;original_order_no;original_order_date;kind;source_status;partially_invoiced;site_code;customer_external_id;bill_to_external_id;vehicle_external_id;vin_snapshot;odometer;fuel_level;reported_issue;planned_start_at;planned_end_at;currency;expected_net_total;order_discount_net;purchase_order_no;cost_centre;driver_reference',
+};

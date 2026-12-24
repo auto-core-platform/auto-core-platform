@@ -159,9 +159,12 @@ export function buildRzlFibuImportBookingFields(
   if (row.documentKind === 'STOCK_ADJUSTMENT') {
     return buildRzlStockAdjustmentFields(row);
   }
-  const isCredit = row.documentKind === 'CREDIT_NOTE';
+  // A reversal (AUT-2954) debits again, on the open item of the original invoice.
+  const isReversal = row.documentKind === 'CREDIT_NOTE_REVERSAL';
+  const isCredit = row.documentKind === 'CREDIT_NOTE' || isReversal;
   // Credit notes and incoming bills credit their account; sales invoices debit it.
-  const expectedPolarity = row.documentKind === 'INVOICE' ? 'S' : 'H';
+  const expectedPolarity =
+    row.documentKind === 'INVOICE' || isReversal ? 'S' : 'H';
   // Incoming bills with a negative sum per VAT rate (returns / counter-entries) are debit rows;
   // so are negative lines of sales documents (AUT-2942).
   if (

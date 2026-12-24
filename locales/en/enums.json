@@ -236,6 +236,7 @@
     "LABOR_PRICE_GROUP": "Labor price groups",
     "LEGACY_INVOICE": "Legacy invoices",
     "LEGACY_SERVICE_ORDER": "Legacy service orders",
+    "OPEN_WORKSHOP_ORDER": "Open workshop orders",
     "VEHICLE_NOTICE": "Vehicle notices",
     "STOCK_OPENING_BALANCE": "Opening stock"
   },
@@ -638,6 +639,8 @@
   "auditField": {
     "credit_number": "Credit note number",
     "reason": "Reason",
+    "reversal_date": "Reversal date",
+    "reversal_number": "Reversal number",
     "original_invoice_id": "Original invoice",
     "lines": "Lines",
     "lock_date": "Lock date",

@@ -84,6 +84,7 @@ export type PermissionId =
   | 'fiscal_receipt.cancel'
   | 'hr.attendance.punch'
   | 'hr.attendance.read'
+  | 'hr.attendance.report.read'
   | 'hr.availability.read'
   | 'hr.leave.cancel'
   | 'hr.leave.create'

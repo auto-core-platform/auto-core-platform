@@ -140,6 +140,10 @@ function renderPage(
     mutateAsync: vi.fn(),
     isPending: false,
   })
+  asMock(creditNotesApi.useCreditNoteReversalState).mockReturnValue({
+    data: { blockedCode: null, paidOutAmount: '0.00', earlierMonth: false },
+  })
+  asMock(creditNotesApi.useReverseCreditNote).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   asMock(creditNotesApi.useFinalizeCreditNote).mockReturnValue({
     mutateAsync: vi.fn(),
     isPending: false,

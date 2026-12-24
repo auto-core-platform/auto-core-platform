@@ -44,6 +44,8 @@ export type RevenueCreditNoteRow = {
   total_tax: Prisma.Decimal;
   total_gross: Prisma.Decimal;
   snapshot: unknown;
+  /** AUT-2954: the "Storno der Gutschrift" in its own month: the same amounts, added back. */
+  reversal?: boolean;
   original_invoice: {
     workshop_order_id: string | null;
     vehicle_sale_id: string | null;
@@ -375,11 +377,15 @@ export function aggregateRevenueReport(input: {
   const creditDocuments = input.creditNotes.map((creditNote) =>
     applyDocument(
       buckets,
-      { id: creditNote.id, kind: 'credit_note' },
+      {
+        id: creditNote.id,
+        kind: creditNote.reversal ? 'credit_note_reversal' : 'credit_note',
+      },
       creditNote.original_invoice,
       creditNoteGroupedAmounts(creditNote).map((line) => ({
         groupId: line.groupId,
-        amounts: negated(line.amounts),
+        // A reversal adds back what the credit note took.
+        amounts: creditNote.reversal ? line.amounts : negated(line.amounts),
       })),
     ),
   );

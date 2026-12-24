@@ -1,0 +1,240 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { CreditNoteStatus, Prisma } from '@prisma/client';
+import { isCreditNoteSnapshotV2 } from '../finance/accounting-export/accounting-export-booking-rows.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import {
+  bindStatusUpdateMany,
+  guardedStatusUpdate,
+} from '../common/utils/status-transition.js';
+import { creditNoteStale } from '../common/errors/invoice-state-errors.js';
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  calendarDateInTimeZone,
+  resolveSiteTimeZone,
+} from '../sales/helpers/invoice-number.helpers.js';
+import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { assertSiteReadAccess } from '../site/site.authorization.js';
+import { restoreReversedCreditInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
+import {
+  assertCreditNoteReadAccess,
+  assertCreditNoteWriteRole,
+} from './credit-note-read-access.js';
+import { recordCreditNoteAudit } from './credit-note-audit.js';
+import { reopenInvoiceWithOpenAmount } from './credit-note-reversal.reopen.js';
+import { generateCreditNoteReversalNumber } from './credit-note-reversal.number.js';
+import {
+  CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES,
+  findCreditNoteReversalBlock,
+  sumPaidOutCredit,
+} from './credit-note-reversal.rules.js';
+import { buildCreditNoteReversalSnapshot } from './credit-note-reversal.snapshot.js';
+import { CreditNotesService } from './credit-notes.service.js';
+import type {
+  CreditNoteReversalStateDto,
+  ReverseCreditNoteDto,
+} from './dto/credit-note-reversal.dto.js';
+
+@Injectable()
+export class CreditNoteReversalService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly domainEventStore: DomainEventStoreService,
+    private readonly creditNotesService: CreditNotesService,
+  ) {}
+
+  /** What the page needs to offer the reversal: why not, how much was paid out, which month. */
+  async getState(id: string): Promise<CreditNoteReversalStateDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const creditNote = await this.load(this.prisma, tenantId, id);
+    await assertCreditNoteReadAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+      creditNote.site_id,
+    );
+    const invoice = creditNote.original_invoice;
+    const [blockedCode, paidOut, today] = await Promise.all([
+      findCreditNoteReversalBlock(this.prisma, creditNote, invoice),
+      sumPaidOutCredit(
+        this.prisma,
+        tenantId,
+        invoice.id,
+        creditNote.total_gross,
+      ),
+      this.today(this.prisma, tenantId, creditNote.site_id),
+    ]);
+    return {
+      blockedCode,
+      paidOutAmount: paidOut.toFixed(2),
+      earlierMonth:
+        creditNote.date.toISOString().slice(0, 7) < today.slice(0, 7),
+    };
+  }
+
+  /** Creates the "Storno der Gutschrift": whole credit note, once, dated today. */
+  async reverse(id: string, dto: ReverseCreditNoteDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const found = await this.load(this.prisma, tenantId, id);
+    assertCreditNoteWriteRole(this.tenantContext);
+    await assertSiteReadAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+      found.site_id,
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.creditNotesService.lockOriginalInvoice(
+        tx,
+        tenantId,
+        found.original_invoice_id,
+      );
+      await lockSitesAndAssertActive(tx, tenantId, [found.site_id]);
+      await this.applyReversal(tx, tenantId, id, dto);
+    });
+
+    return this.creditNotesService.findOne(id);
+  }
+
+  private async applyReversal(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    id: string,
+    dto: ReverseCreditNoteDto,
+  ) {
+    const creditNote = await this.load(tx, tenantId, id);
+    const invoice = creditNote.original_invoice;
+    const blockedCode = await findCreditNoteReversalBlock(
+      tx,
+      creditNote,
+      invoice,
+    );
+    if (blockedCode) {
+      throw new ConflictException({
+        code: blockedCode,
+        message: CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES[blockedCode],
+      });
+    }
+    if (creditNote.version !== dto.expectedVersion) {
+      throw creditNoteStale();
+    }
+    const creditSnapshot = creditNote.snapshot;
+    if (!isCreditNoteSnapshotV2(creditSnapshot) || !creditNote.credit_number) {
+      throw new UnprocessableEntityException({
+        code: 'LEGACY_DOCUMENT_UNSUPPORTED',
+        message: 'Reversing requires a version-2 credit note.',
+      });
+    }
+    await this.assertPayoutConfirmed(tx, tenantId, creditNote, dto);
+
+    const timeZone = await resolveSiteTimeZone(
+      tx,
+      tenantId,
+      creditNote.site_id,
+    );
+    const reversalDate = calendarDateInTimeZone(new Date(), timeZone);
+    const bookingDate = new Date(`${reversalDate}T00:00:00.000Z`);
+    await lockFinanceSettingsAndAssertOpen(
+      tx,
+      tenantId,
+      bookingDate,
+      creditNote.legal_entity_id,
+    );
+    const committedAt = new Date();
+    const reversalNumber = await generateCreditNoteReversalNumber(
+      tx,
+      tenantId,
+      creditNote.legal_entity_id,
+      Number(reversalDate.slice(0, 4)),
+    );
+    await guardedStatusUpdate(bindStatusUpdateMany(tx.creditNote), {
+      id,
+      tenantId,
+      from: CreditNoteStatus.FINALIZED,
+      to: CreditNoteStatus.REVERSED,
+      extraWhere: { version: dto.expectedVersion },
+      extraData: {
+        reversal_number: reversalNumber,
+        reversal_date: bookingDate,
+        reversal_snapshot: buildCreditNoteReversalSnapshot({
+          creditSnapshot,
+          creditNumber: creditNote.credit_number,
+          reversalDate,
+          committedAt,
+        }) as unknown as Prisma.InputJsonValue,
+        reversed_at: committedAt,
+        version: { increment: 1 },
+      },
+      conflictMessage:
+        'Credit note was already transitioned by another request',
+    });
+    await recordCreditNoteAudit(tx, {
+      before: creditNote,
+      after: await this.load(tx, tenantId, id),
+      timeZone,
+    });
+    await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
+    if (invoice.workshop_order_id && invoice.fully_credited_at) {
+      await restoreReversedCreditInvoice(tx, this.domainEventStore, {
+        tenantId,
+        invoiceId: invoice.id,
+        orderId: invoice.workshop_order_id,
+        siteId: invoice.site_id!,
+      });
+    }
+  }
+
+  /** Money already paid out needs an explicit yes to exactly that amount. */
+  private async assertPayoutConfirmed(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    creditNote: { original_invoice_id: string; total_gross: Prisma.Decimal },
+    dto: ReverseCreditNoteDto,
+  ) {
+    const paidOut = await sumPaidOutCredit(
+      tx,
+      tenantId,
+      creditNote.original_invoice_id,
+      creditNote.total_gross,
+    );
+    if (paidOut.isZero() || paidOut.toFixed(2) === dto.confirmedPayoutAmount) {
+      return;
+    }
+    throw new ConflictException({
+      code: 'CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED',
+      message: 'Money of this credit note was already paid out. Confirm it.',
+    });
+  }
+
+  private async today(
+    db: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+  ): Promise<string> {
+    const timeZone = await resolveSiteTimeZone(db, tenantId, siteId);
+    return calendarDateInTimeZone(new Date(), timeZone);
+  }
+
+  private async load(
+    db: Prisma.TransactionClient,
+    tenantId: string,
+    id: string,
+  ) {
+    const creditNote = await db.creditNote.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: { original_invoice: true, items: true },
+    });
+    if (!creditNote) {
+      throw new NotFoundException('Credit note not found');
+    }
+    return creditNote;
+  }
+}

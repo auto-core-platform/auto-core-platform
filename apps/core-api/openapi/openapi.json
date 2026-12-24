@@ -10146,6 +10146,7 @@
               "enum": [
                 "INVOICE",
                 "CREDIT_NOTE",
+                "CREDIT_NOTE_REVERSAL",
                 "STOCK_ADJUSTMENT",
                 "PURCHASE_INVOICE",
                 "WRITE_OFF"
@@ -14710,9 +14711,19 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoIssuePartLineDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "The issued quantity is staged again."
+            "description": "The issued quantity is staged again, or back in the given bin when it was issued before the cutover."
           }
         },
         "summary": "Undo the latest issue of a part line (counter-booking)",
@@ -22405,7 +22416,8 @@
               "enum": [
                 "DRAFT",
                 "FINALIZED",
-                "VOID"
+                "VOID",
+                "REVERSED"
               ]
             }
           },
@@ -22531,7 +22543,8 @@
               "enum": [
                 "DRAFT",
                 "FINALIZED",
-                "VOID"
+                "VOID",
+                "REVERSED"
               ]
             }
           },
@@ -22926,6 +22939,105 @@
         },
         "tags": [
           "InvoiceCreditNotes"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/reversal": {
+      "get": {
+        "operationId": "CreditNoteReversalController_getState",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteReversalStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
+        ]
+      },
+      "post": {
+        "operationId": "CreditNoteReversalController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCreditNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/reversal/pdf": {
+      "get": {
+        "operationId": "CreditNoteReversalController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
         ]
       }
     },
@@ -27327,7 +27439,7 @@
             }
           }
         },
-        "summary": "Get team attendance event log for date range (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get team attendance event log for date range (OWNER/ADMIN/ACCOUNTING, max 31 days)",
         "tags": [
           "HR"
         ]
@@ -27412,7 +27524,29 @@
             }
           }
         },
-        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN/ACCOUNTING, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/report-context": {
+      "get": {
+        "operationId": "HrController_attendanceReportContext",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceReportContextDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the tenant time zone and employee names of the month report (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "HR"
         ]
@@ -27467,7 +27601,7 @@
             }
           }
         },
-        "summary": "Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days)",
+        "summary": "Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN/ACCOUNTING, max 31 days)",
         "tags": [
           "HR"
         ]
@@ -28612,7 +28746,7 @@
             }
           }
         },
-        "summary": "Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN)",
+        "summary": "Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN; ACCOUNTING gets break hints only)",
         "tags": [
           "HR"
         ]
@@ -31641,6 +31775,7 @@
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VEHICLE_NOTICE",
+                      "OPEN_WORKSHOP_ORDER",
                       "VENDOR",
                       "PART",
                       "STOCK_OPENING_BALANCE",
@@ -31703,6 +31838,7 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
+                "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
@@ -31868,6 +32004,7 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
+                "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
@@ -51422,8 +51559,10 @@
             "type": "string",
             "enum": [
               "invoice",
-              "credit_note"
-            ]
+              "credit_note",
+              "credit_note_reversal"
+            ],
+            "description": "A reversal has the id of the credit note it reverses."
           },
           "number": {
             "type": "string"
@@ -51482,7 +51621,7 @@
             ]
           },
           "credited": {
-            "description": "Credit notes only (negative).",
+            "description": "Credit notes (negative) and their reversals (positive).",
             "allOf": [
               {
                 "$ref": "#/components/schemas/RevenueAmountsDto"
@@ -53079,6 +53218,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53200,6 +53340,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53229,6 +53370,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53579,6 +53721,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53798,6 +53941,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53976,6 +54120,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -61333,6 +61478,13 @@
               }
             ]
           },
+          "legacy_ids": {
+            "description": "Order numbers of the system the order was imported from (AUT-631); empty for an order created in ACP. Order detail only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyIdDto"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -62115,6 +62267,16 @@
         "required": [
           "catalogItemId"
         ]
+      },
+      "UndoIssuePartLineDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bin the part goes back into. Only read, and then required, when the part was issued before the cutover (open order import): it has no booking to reverse. Any other issue goes back to the job tote."
+          }
+        }
       },
       "ReturnStagedPartLineDto": {
         "type": "object",
@@ -68567,6 +68729,9 @@
             "type": "string",
             "nullable": true
           },
+          "credit_note_reversal": {
+            "type": "boolean"
+          },
           "sale_price": {
             "type": "string"
           },
@@ -71782,7 +71947,8 @@
         "enum": [
           "DRAFT",
           "FINALIZED",
-          "VOID"
+          "VOID",
+          "REVERSED"
         ]
       },
       "CreditNoteItemResponseDto": {
@@ -71906,6 +72072,14 @@
             "nullable": true
           },
           "pdfGenerationError": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalDate": {
             "type": "string",
             "nullable": true
           },
@@ -72344,6 +72518,54 @@
           "date",
           "reason",
           "mode"
+        ]
+      },
+      "CreditNoteReversalStateDto": {
+        "type": "object",
+        "properties": {
+          "blockedCode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CREDIT_NOTE_NOT_REVERSIBLE",
+              "CREDIT_NOTE_ALREADY_REVERSED",
+              "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
+              "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
+              "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
+              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED"
+            ]
+          },
+          "paidOutAmount": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "earlierMonth": {
+            "type": "boolean",
+            "description": "The credit note is from an earlier month than today."
+          }
+        },
+        "required": [
+          "blockedCode",
+          "paidOutAmount",
+          "earlierMonth"
+        ]
+      },
+      "ReverseCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "confirmedPayoutAmount": {
+            "type": "string",
+            "description": "Required when money of the credit note was already paid out: that amount, as returned by GET.",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "expectedVersion"
         ]
       },
       "CreateCreditNoteRequestDto": {
@@ -78198,6 +78420,46 @@
           "incomplete"
         ]
       },
+      "AttendanceReportEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isActive"
+        ]
+      },
+      "AttendanceReportContextDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Vienna",
+            "description": "Tenant time zone of the report days"
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceReportEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "employees"
+        ]
+      },
       "LeaveType": {
         "type": "string",
         "enum": [
@@ -83211,6 +83473,87 @@
           "difference"
         ]
       },
+      "ImportOpenOrderReason": {
+        "type": "string",
+        "enum": [
+          "LINE_REFUSED",
+          "NO_LINES",
+          "ROUNDING"
+        ],
+        "description": "LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason."
+      },
+      "ImportOpenOrderDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "description": "External id of the order in the import file."
+          },
+          "order_number": {
+            "type": "string",
+            "description": "ACP order number."
+          },
+          "expected_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net total the order file announced (two decimals); null when its rows are no longer stored."
+          },
+          "planned_net": {
+            "type": "string",
+            "description": "Net total of the lines at the prices ACP will bill, internal work included."
+          },
+          "task_count": {
+            "type": "number"
+          },
+          "line_count": {
+            "type": "number",
+            "description": "Lines with a price, in ACP and in this file."
+          },
+          "reason": {
+            "nullable": true,
+            "description": "LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportOpenOrderReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "external_id",
+          "order_number",
+          "expected_net",
+          "planned_net",
+          "task_count",
+          "line_count",
+          "reason"
+        ]
+      },
+      "ImportOpenOrderCheckDto": {
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "number",
+            "description": "Imported orders that are still open, and those without lines that are not cancelled."
+          },
+          "differing": {
+            "type": "number",
+            "description": "Orders without a priced line or with another net total. An order without any amount counts only when a row of it was refused."
+          },
+          "orders": {
+            "description": "At most 200 of them, orders without lines first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportOpenOrderDifferenceDto"
+            }
+          }
+        },
+        "required": [
+          "checked",
+          "differing",
+          "orders"
+        ]
+      },
       "ImportOpenItemsComparisonDto": {
         "type": "object",
         "properties": {
@@ -83301,6 +83644,14 @@
             "items": {
               "$ref": "#/components/schemas/ImportDocumentTotalsBucketDto"
             }
+          },
+          "open_orders": {
+            "description": "Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportOpenOrderCheckDto"
+              }
+            ]
           },
           "custom_field_counts": {
             "type": "object",
@@ -83808,6 +84159,7 @@
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VEHICLE_NOTICE",
+          "OPEN_WORKSHOP_ORDER",
           "VENDOR",
           "PART",
           "STOCK_OPENING_BALANCE",
@@ -83959,6 +84311,24 @@
                   "type",
                   "title",
                   "status"
+                ]
+              },
+              {
+                "entity_type": "OPEN_WORKSHOP_ORDER",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "original_order_no",
+                  "original_order_date",
+                  "kind",
+                  "source_status",
+                  "partially_invoiced",
+                  "site_code",
+                  "customer_external_id",
+                  "vehicle_external_id",
+                  "currency",
+                  "expected_net_total",
+                  "order_discount_net"
                 ]
               },
               {

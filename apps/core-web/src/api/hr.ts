@@ -21,6 +21,7 @@ function refetchWhileRunning(query: { state: { data?: { summary?: { runningSince
 
 export type HrMeResponse = components['schemas']['HrMeResponseDto']
 export type HrClockResponse = components['schemas']['ClockResponseDto']
+type HrAttendanceReportContext = components['schemas']['AttendanceReportContextDto']
 export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
@@ -62,6 +63,7 @@ export const hrKeys = {
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
+  attendanceReportContext: () => [...hrKeys.all, 'attendance-report-context'] as const,
   attendanceCalendar: (from: string, to: string) => [...hrKeys.all, 'attendance-calendar', from, to] as const,
   myAttendance: (from: string, to: string) => [...hrKeys.all, 'me-attendance', from, to] as const,
   myAttendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'me-attendance-day-totals', from, to] as const,
@@ -201,6 +203,17 @@ export function useHrAttendanceDayTotals(from: string, to: string, options: { li
       return parseHrResponse<AttendanceDayTotals[]>(response)
     },
     refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
+  })
+}
+
+/** Tenant time zone and employee names for the month report; readable without the employee list (AUT-3018). */
+export function useHrAttendanceReportContext() {
+  return useQuery<HrAttendanceReportContext, HrApiError>({
+    queryKey: hrKeys.attendanceReportContext(),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${HR_API}/attendance/report-context`)
+      return parseHrResponse<HrAttendanceReportContext>(response)
+    },
   })
 }
 

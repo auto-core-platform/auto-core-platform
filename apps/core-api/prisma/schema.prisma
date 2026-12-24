@@ -4722,6 +4722,8 @@ enum CreditNoteStatus {
   DRAFT
   FINALIZED
   VOID
+  /// AUT-2954: taken back by its own counter document (reversal_* columns); no longer counts.
+  REVERSED
 }
 
 enum DiscountType {
@@ -4949,6 +4951,11 @@ model CreditNote {
   pdf_storage_key      String?
   pdf_generated_at     DateTime?
   pdf_generation_error String?
+  /// AUT-2954: "Storno der Gutschrift", set once together with status REVERSED; immutable.
+  reversal_number      String?
+  reversal_date        DateTime?        @db.Date
+  reversal_snapshot    Json?
+  reversed_at          DateTime?
   items                CreditNoteItem[]
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
@@ -4956,6 +4963,7 @@ model CreditNote {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_number])
+  @@unique([tenant_id, reversal_number])
   @@unique([tenant_id, idempotency_key])
   @@index([tenant_id])
   @@index([tenant_id, site_id, date])
@@ -5031,6 +5039,8 @@ model CreditNoteSequence {
   legal_entity_id String
   year            Int
   current         Int    @default(0)
+  /// AUT-2954: own counter of the reversal documents of this series.
+  reversal_current Int @default(0)
 
   @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])

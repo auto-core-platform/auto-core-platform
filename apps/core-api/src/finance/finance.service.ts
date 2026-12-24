@@ -1047,39 +1047,56 @@ export class FinanceService {
     siteId: string;
     creditDate: { gte: Date; lte: Date };
   }): Promise<RevenueCreditNoteRow[]> {
-    return this.prisma.creditNote.findMany({
-      where: {
-        tenant_id: input.tenantId,
-        site_id: input.siteId,
-        status: CreditNoteStatus.FINALIZED,
+    const scope = {
+      tenant_id: input.tenantId,
+      site_id: input.siteId,
+    };
+    const select = {
+      id: true,
+      total_net: true,
+      total_tax: true,
+      total_gross: true,
+      snapshot: true,
+      original_invoice: {
+        select: {
+          workshop_order_id: true,
+          vehicle_sale_id: true,
+          cost_bearer: true,
+          tax_mode: true,
+          total_tax: true,
+        },
+      },
+      items: {
+        where: { tenant_id: input.tenantId },
+        select: {
+          snapshot: true,
+          original_invoice_item: {
+            select: { revenue_group_id: true },
+          },
+        },
+      },
+    } satisfies Prisma.CreditNoteSelect;
+    const load = (where: Prisma.CreditNoteWhereInput) =>
+      this.prisma.creditNote.findMany({
+        where: { ...scope, ...where },
+        select,
+        orderBy: { id: 'asc' },
+      });
+    const [credits, reversals] = await Promise.all([
+      load({
+        status: {
+          in: [CreditNoteStatus.FINALIZED, CreditNoteStatus.REVERSED],
+        },
         date: input.creditDate,
-      },
-      select: {
-        id: true,
-        total_net: true,
-        total_tax: true,
-        total_gross: true,
-        snapshot: true,
-        original_invoice: {
-          select: {
-            workshop_order_id: true,
-            vehicle_sale_id: true,
-            cost_bearer: true,
-            tax_mode: true,
-            total_tax: true,
-          },
-        },
-        items: {
-          where: { tenant_id: input.tenantId },
-          select: {
-            snapshot: true,
-            original_invoice_item: {
-              select: { revenue_group_id: true },
-            },
-          },
-        },
-      },
-      orderBy: { id: 'asc' },
-    });
+      }),
+      load({
+        status: CreditNoteStatus.REVERSED,
+        reversal_date: input.creditDate,
+      }),
+    ]);
+    return [
+      ...credits,
+      ...reversals.map((row) => ({ ...row, reversal: true })),
+    ];
   }
 }

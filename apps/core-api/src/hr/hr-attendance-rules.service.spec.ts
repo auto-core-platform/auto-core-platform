@@ -51,6 +51,8 @@ function setup(options: { country?: string; youthUntil?: string } = {}) {
   prisma.$transaction = jest.fn((run: (tx: unknown) => unknown) => run(prisma));
   const identity: any = {
     assertOwnerAdmin: jest.fn(),
+    assertAttendanceReportReader: jest.fn(),
+    isOwnerAdmin: jest.fn().mockReturnValue(true),
     resolveMe: jest.fn().mockResolvedValue({ id: EMPLOYEE }),
   };
   const context: any = { getTenantId: jest.fn().mockResolvedValue(TENANT) };
@@ -149,7 +151,27 @@ describe('HrAttendanceRulesService (AUT-3010)', () => {
     });
     await expect(service.getRules()).rejects.toThrow(ForbiddenException);
     await expect(service.updateRules({})).rejects.toThrow(ForbiddenException);
+  });
+
+  it('refuses hints to callers who are not report readers', async () => {
+    const { identity, service } = setup();
+    identity.assertAttendanceReportReader.mockImplementation(() => {
+      throw new ForbiddenException();
+    });
     await expect(service.getHints(range)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('gives ACCOUNTING the break hints only (AUT-3018)', async () => {
+    const admin = setup({ youthUntil: '2027-01-01' });
+    const reader = setup({ youthUntil: '2027-01-01' });
+    reader.identity.isOwnerAdmin.mockReturnValue(false);
+    const [full] = await admin.service.getHints(range);
+    const [limited] = await reader.service.getHints(range);
+    expect(full.weeks.length).toBeGreaterThan(0);
+    expect(limited.weeks).toEqual([]);
+    expect(limited.hints).toEqual(
+      full.hints.filter((hint) => hint.kind === 'BREAK'),
+    );
   });
 
   it('validates limits: whole positive minutes or null', async () => {

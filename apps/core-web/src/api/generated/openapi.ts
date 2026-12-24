@@ -7142,6 +7142,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credit-notes/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteReversalController_getState"];
+        put?: never;
+        post: operations["CreditNoteReversalController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/reversal/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteReversalController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/credit-note-requests": {
         parameters: {
             query?: never;
@@ -8373,7 +8405,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get team attendance event log for date range (OWNER/ADMIN only, max 31 days) */
+        /** Get team attendance event log for date range (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_getAttendance"];
         put?: never;
         /** Punch attendance or create correction for employee (OWNER/ADMIN only) */
@@ -8391,8 +8423,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days) */
+        /** Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_attendanceDayTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/report-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the tenant time zone and employee names of the month report (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["HrController_attendanceReportContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8408,7 +8457,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days) */
+        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_attendanceCalendarDays"];
         put?: never;
         post?: never;
@@ -8856,7 +8905,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN) */
+        /** Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN; ACCOUNTING gets break hints only) */
         get: operations["HrAttendanceRulesController_getHints"];
         put?: never;
         post?: never;
@@ -16186,8 +16235,11 @@ export interface components {
             /** @example 120.00 */
             gross: string;
             id: string;
-            /** @enum {string} */
-            kind: "invoice" | "credit_note";
+            /**
+             * @description A reversal has the id of the credit note it reverses.
+             * @enum {string}
+             */
+            kind: "invoice" | "credit_note" | "credit_note_reversal";
             number: string;
             /** @description Document day (YYYY-MM-DD). */
             date: string;
@@ -16202,7 +16254,7 @@ export interface components {
             totals: components["schemas"]["RevenueAmountsDto"];
             /** @description Invoices only. */
             invoiced: components["schemas"]["RevenueAmountsDto"];
-            /** @description Credit notes only (negative). */
+            /** @description Credit notes (negative) and their reversals (positive). */
             credited: components["schemas"]["RevenueAmountsDto"];
             by_source: components["schemas"]["RevenueSourceRowDto"][];
             by_revenue_group: components["schemas"]["RevenueGroupRowDto"][];
@@ -16689,7 +16741,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -16721,14 +16773,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -16823,7 +16875,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -16880,7 +16932,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -16924,7 +16976,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -19197,6 +19249,8 @@ export interface components {
             loanerBooking?: components["schemas"]["WorkshopOrderLoanerBookingSummaryDto"] | null;
             /** @description Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0. */
             labor_summary?: components["schemas"]["WorkshopLaborSummaryDto"];
+            /** @description Order numbers of the system the order was imported from (AUT-631); empty for an order created in ACP. Order detail only. */
+            legacy_ids?: components["schemas"]["LegacyIdDto"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -19434,6 +19488,13 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        UndoIssuePartLineDto: {
+            /**
+             * Format: uuid
+             * @description Bin the part goes back into. Only read, and then required, when the part was issued before the cutover (open order import): it has no booking to reverse. Any other issue goes back to the job tote.
+             */
+            returnLocationId?: string;
         };
         ReturnStagedPartLineDto: {
             /** Format: uuid */
@@ -21308,6 +21369,7 @@ export interface components {
             /** @description Set on a credit note minus row (negative amounts). */
             credit_note_id: string | null;
             credit_note_number: string | null;
+            credit_note_reversal?: boolean;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -22303,7 +22365,7 @@ export interface components {
             auditEntriesTruncated: boolean;
         };
         /** @enum {string} */
-        CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID";
+        CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
         CreditNoteItemResponseDto: {
             id: string;
             originalInvoiceItemId: string;
@@ -22338,6 +22400,8 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
+            reversalNumber?: string | null;
+            reversalDate?: string | null;
             customerName?: string | null;
             originalInvoiceNumber?: string | null;
         };
@@ -22457,6 +22521,22 @@ export interface components {
             /** @enum {string} */
             mode: "FULL" | "PARTIAL";
             lines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        CreditNoteReversalStateDto: {
+            /** @enum {string|null} */
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            /** @example 0.00 */
+            paidOutAmount: string;
+            /** @description The credit note is from an earlier month than today. */
+            earlierMonth: boolean;
+        };
+        ReverseCreditNoteDto: {
+            expectedVersion: number;
+            /**
+             * @description Required when money of the credit note was already paid out: that amount, as returned by GET.
+             * @example 120.00
+             */
+            confirmedPayoutAmount?: string;
         };
         CreateCreditNoteRequestDto: {
             reason: string;
@@ -24200,6 +24280,20 @@ export interface components {
             /** @description Past day whose last interval is never closed and not running any more (a shift closed later is complete) */
             incomplete: boolean;
         };
+        AttendanceReportEmployeeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isActive: boolean;
+        };
+        AttendanceReportContextDto: {
+            /**
+             * @description Tenant time zone of the report days
+             * @example Europe/Vienna
+             */
+            timezone: string;
+            employees: components["schemas"]["AttendanceReportEmployeeDto"][];
+        };
         /** @enum {string} */
         LeaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
         AttendanceDayAbsenceDto: {
@@ -25841,6 +25935,34 @@ export interface components {
             control: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
             difference: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
         };
+        /**
+         * @description LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason.
+         * @enum {string}
+         */
+        ImportOpenOrderReason: "LINE_REFUSED" | "NO_LINES" | "ROUNDING";
+        ImportOpenOrderDifferenceDto: {
+            /** @description External id of the order in the import file. */
+            external_id: string;
+            /** @description ACP order number. */
+            order_number: string;
+            /** @description Net total the order file announced (two decimals); null when its rows are no longer stored. */
+            expected_net: string | null;
+            /** @description Net total of the lines at the prices ACP will bill, internal work included. */
+            planned_net: string;
+            task_count: number;
+            /** @description Lines with a price, in ACP and in this file. */
+            line_count: number;
+            /** @description LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason. */
+            reason: components["schemas"]["ImportOpenOrderReason"] | null;
+        };
+        ImportOpenOrderCheckDto: {
+            /** @description Imported orders that are still open, and those without lines that are not cancelled. */
+            checked: number;
+            /** @description Orders without a priced line or with another net total. An order without any amount counts only when a row of it was refused. */
+            differing: number;
+            /** @description At most 200 of them, orders without lines first. */
+            orders: components["schemas"]["ImportOpenOrderDifferenceDto"][];
+        };
         ImportOpenItemsComparisonDto: {
             current_count: number;
             current_sum: string;
@@ -25865,6 +25987,8 @@ export interface components {
             price_no_markup?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
+            /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
+            open_orders?: components["schemas"]["ImportOpenOrderCheckDto"];
             custom_field_counts?: {
                 [key: string]: number;
             };
@@ -26021,7 +26145,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -26143,6 +26267,24 @@ export interface components {
              *           "type",
              *           "title",
              *           "status"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "OPEN_WORKSHOP_ORDER",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "original_order_no",
+             *           "original_order_date",
+             *           "kind",
+             *           "source_status",
+             *           "partially_invoiced",
+             *           "site_code",
+             *           "customer_external_id",
+             *           "vehicle_external_id",
+             *           "currency",
+             *           "expected_net_total",
+             *           "order_discount_net"
              *         ]
              *       },
              *       {
@@ -34900,7 +35042,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
@@ -37352,9 +37494,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UndoIssuePartLineDto"];
+            };
+        };
         responses: {
-            /** @description The issued quantity is staged again. */
+            /** @description The issued quantity is staged again, or back in the given bin when it was issued before the cutover. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -41893,7 +42039,7 @@ export interface operations {
             query?: {
                 originalInvoiceId?: string;
                 search?: string;
-                status?: "DRAFT" | "FINALIZED" | "VOID";
+                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -41927,7 +42073,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `createdAt` (default) or `date`. */
                 sortField?: "createdAt" | "date";
-                status?: "DRAFT" | "FINALIZED" | "VOID";
+                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -42176,6 +42322,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditDiscountDistributionResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteReversalStateDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -44841,6 +45054,25 @@ export interface operations {
             };
         };
     };
+    HrController_attendanceReportContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceReportContextDto"];
+                };
+            };
+        };
+    };
     HrController_attendanceCalendarDays: {
         parameters: {
             query: {
@@ -47419,7 +47651,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -47454,7 +47686,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -47526,7 +47758,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;

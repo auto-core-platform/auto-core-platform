@@ -45,7 +45,8 @@ function navItemDirectLinks(item: { id: string; to: string; icon: QuickAction['i
 
 /**
  * The time clock has no sidebar entry of its own, so the palette links it directly (AUT-3020). The month
- * evaluation (payroll) and the working time limits only exist for members who may read the team's attendance.
+ * evaluation (payroll) only exists for members who may read the month report, the working time limits only for
+ * those who may read the team's attendance.
  */
 function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
   const canReadTeam = can(access, 'hr.attendance.read')
@@ -59,7 +60,7 @@ function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
       keywords: i18n.t('nav:navKeywords.timeClock'),
     })
   }
-  if (canReadTeam) {
+  if (can(access, 'hr.attendance.report.read')) {
     links.push({
       href: `${APP_ROUTE_PATHS.hrClock}?view=month`,
       icon: CalendarClock,
@@ -67,6 +68,8 @@ function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
       description: i18n.t('nav:routeTitles.hrClock'),
       keywords: i18n.t('nav:navKeywords.timeClockMonth'),
     })
+  }
+  if (canReadTeam) {
     links.push({
       href: `${APP_ROUTE_PATHS.hrClock}?view=rules`,
       icon: Settings,
