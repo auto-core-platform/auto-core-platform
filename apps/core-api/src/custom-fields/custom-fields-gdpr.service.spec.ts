@@ -19,6 +19,7 @@ describe('CustomFieldsGdprService', () => {
         'payment',
         'tyreSet',
         'tyreSetEvent',
+        'tyreSetDisposal',
         'vehiclePurchase',
         'vehicleSale',
         'workshopEstimate',

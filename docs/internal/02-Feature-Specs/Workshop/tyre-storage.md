@@ -41,7 +41,7 @@ The wheels belong to the customer: no disposal without consent, and silence is n
 
 - Written consent (letter, e-mail, SMS, signature on device): date and document required; disposed at once.
 - Verbal consent: person, date, time and staff member required. A confirmation e-mail goes to the customer in the same transaction; without a confirmed address the request is refused. The set stays in storage, marked for disposal.
-- The 14 days count from the day the confirmation is queued (site time zone). "Jetzt entsorgen" needs the period to be over and the mail accepted by the provider. An objection, a check-out or a change of the set's owner lifts the mark: the consent belongs to the customer who gave it (`consent_customer_id`, re-pointed by a customer merge).
+- The 14 days count from the day the confirmation is queued (site time zone). "Jetzt entsorgen" needs the period to be over and the mail accepted by the provider. An objection, a check-out or a change of the set's owner lifts the mark: the consent belongs to the customer who gave it (`consent_customer_id`, re-pointed by a customer merge). The Art. 15 export gives the record and its confirmation e-mail to that customer (`tyre_set_disposals`), not to a later owner of the set.
 - Undo: the member who disposed within 15 minutes; `OWNER`/`ADMIN` at any time ("Wieder aufnehmen"). The set returns to storage with a `DISPOSAL_REVERTED` event.
 
 ## autoscan daily picking
