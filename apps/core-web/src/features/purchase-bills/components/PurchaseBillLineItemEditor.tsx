@@ -20,7 +20,9 @@ import { formatCurrency } from '@/lib/utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getBillLineLimitError, getOverDelivery, lineNetAmount, parseNumber } from '../bill-utils'
+import { getBillLineLimitError, getOverDelivery, lineNetAmount } from '../bill-utils'
+import { isTotalNotPositive } from '../bill-line-signs'
+import { PurchaseBillQuantityInput } from './PurchaseBillQuantityInput'
 import { PurchaseBillUnitCostInput } from './PurchaseBillUnitCostInput'
 import type { PurchaseBillFormModel } from '../form-model'
 import { usePurchaseBillLineActions } from '../hooks/usePurchaseBillFormActions'
@@ -127,6 +129,12 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
         </p>
       )}
 
+      {isTotalNotPositive(form.lines) && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('purchaseBills.form.totalNotPositive')}
+        </p>
+      )}
+
       <div className="@container border rounded-md">
         <Table className="@max-3xl:block @max-3xl:[&_tbody]:block">
           <TableHeader className="@max-3xl:hidden">
@@ -170,15 +178,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     </div>
                   </TableCell>
                   <TableCell data-label={t('columns.qty')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
-                    <Input
-                      type="number"
-                      aria-label={t('columns.qty')}
-                      value={line.quantity}
-                      aria-invalid={overDelivery !== null}
-                      className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
-                      onChange={(event) =>
-                        form.updateLine(line.tempId, { quantity: parseNumber(event.target.value) })
-                      }
+                    <PurchaseBillQuantityInput
+                      line={line}
+                      overDelivered={overDelivery !== null}
+                      onChange={(updates) => form.updateLine(line.tempId, updates)}
                     />
                     {typeof line.maxQuantity === 'number' && (
                       <p className="mt-1 text-xs text-muted-foreground">
