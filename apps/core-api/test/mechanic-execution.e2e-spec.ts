@@ -873,6 +873,44 @@ describe('Mechanic Execution Engine (e2e)', () => {
     ).toMatchObject({ reserved: '1', shortage: '1' });
   });
 
+  it('a mechanic cancels an own open free-text part request and can then complete the task (AUT-4397)', async () => {
+    const { task } = await seedStagedPartLine(1);
+    // A second task of the same order without the staged line, so only the request blocks it.
+    const free = await runWithTenantContext(tenantId, () =>
+      basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: task.workshop_order_id,
+          title: 'Free-text request',
+          sequence: 2,
+          status: 'IN_PROGRESS',
+        },
+      }),
+    );
+    const requested = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${free.id}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: '', description: 'Wiper blade', qty: 1 })
+      .expect(201);
+    const complete = () =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${free.id}/complete`)
+        .set('Authorization', `Bearer ${authToken}`);
+    await complete().expect(409);
+
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${free.id}/parts/${requested.body.id}/cancel`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(res.body.blockedByParts).toBe(false);
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: requested.body.id, tenant_id: tenantId },
+    });
+    expect(line.part_execution_status).toBe('CANCELLED');
+    await complete().expect(200);
+  });
+
   it('POST /tasks/:taskId/parts rejects non-TECH token with 403 and writes nothing', async () => {
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
     const itemNo = `ADMIN-DENIED-${Date.now()}`;
