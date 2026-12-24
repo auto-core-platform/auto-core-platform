@@ -304,6 +304,13 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
+  // AUT-4415: revenue of the whole business; the site must be one of the user's sites.
+  'FinanceController.getRevenueStatement': op(
+    'finance.revenue_report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'FinanceController.updateSettings': op(
     'finance.settings.update',
     ADMINS,
@@ -367,6 +374,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
+  'DashboardRevenueController.summary': op(
+    'report.revenue.read',
+    BACK_OFFICE,
+    'tenant',
+    ['site_membership'],
+  ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
@@ -429,6 +442,16 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LegacyOpenItemController.list': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerTotals': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOptions': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
     'tenant',

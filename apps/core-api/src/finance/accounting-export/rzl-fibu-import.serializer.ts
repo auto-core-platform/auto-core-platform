@@ -165,7 +165,7 @@ export function buildRzlFibuImportBookingFields(
   // Credit notes and incoming bills credit their account; sales invoices debit it.
   const expectedPolarity =
     row.documentKind === 'INVOICE' || isReversal ? 'S' : 'H';
-  // Incoming bills with a negative sum per VAT rate (returns) are debit rows;
+  // Incoming bills with a negative sum per VAT rate (returns / counter-entries) are debit rows;
   // so are negative lines of sales documents (AUT-2942).
   if (
     row.documentKind !== 'PURCHASE_INVOICE' &&
