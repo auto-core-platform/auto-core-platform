@@ -931,6 +931,14 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REQUEST_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
       "public": true,
       "params": []

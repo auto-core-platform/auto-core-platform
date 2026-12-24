@@ -23029,6 +23029,141 @@
         ]
       }
     },
+    "/api/invoices/{id}/credit-note-requests": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCreditNoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request a credit note (OWNER/ADMIN/SALES)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests": {
+      "get": {
+        "operationId": "CreditNoteRequestsController_listOpen",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenCreditNoteRequestsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open credit note requests of the active site",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests/{id}/convert": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_convert",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn an open request into a credit note draft (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
+    "/api/credit-note-requests/{id}/reject": {
+      "post": {
+        "operationId": "CreditNoteRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectCreditNoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open request with a reason (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CreditNoteRequests"
+        ]
+      }
+    },
     "/api/labor/search": {
       "get": {
         "operationId": "LaborController_search",
@@ -28471,6 +28606,168 @@
           }
         },
         "summary": "Delete a work schedule version that has not started yet",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/rules": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRulesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Working time limits of the tenant (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      },
+      "put": {
+        "operationId": "HrAttendanceRulesController_updateRules",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAttendanceRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRulesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the working time limits and youth profiles (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/hints": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getHints",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEmployeeHintsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/attendance/hints": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getMyHints",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEmployeeHintsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Own working time hints and week totals",
         "tags": [
           "HR"
         ]
@@ -71925,6 +72222,130 @@
           "expectedVersion"
         ]
       },
+      "CreditNoteRequestStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "CONVERTED",
+          "REJECTED"
+        ]
+      },
+      "CreditNoteRequestLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "netAmount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "netAmount"
+        ]
+      },
+      "CreditNoteRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteRequestStatus"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "amountsAreGross": {
+            "type": "boolean",
+            "description": "Margin-scheme invoice: each line `netAmount` is a gross price reduction."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestLineDto"
+            }
+          },
+          "totalGross": {
+            "type": "string",
+            "description": "Gross value at the time of the request."
+          },
+          "requestedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "creditNoteId": {
+            "type": "string",
+            "nullable": true
+          },
+          "creditNoteStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteStatus"
+              }
+            ]
+          },
+          "creditNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "status",
+          "mode",
+          "reason",
+          "amountsAreGross",
+          "lines",
+          "totalGross",
+          "requestedByName",
+          "requestedAt",
+          "rejectionReason",
+          "creditNoteId",
+          "creditNoteStatus",
+          "creditNumber"
+        ]
+      },
       "InvoiceCreditContextResponseDto": {
         "type": "object",
         "properties": {
@@ -71947,12 +72368,19 @@
               "PARTIALLY_CREDITED",
               "FULLY_CREDITED"
             ]
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+            }
           }
         },
         "required": [
           "creditNotes",
           "remainingLines",
-          "coverageStatus"
+          "coverageStatus",
+          "requests"
         ]
       },
       "DistributeCreditDiscountDto": {
@@ -72112,6 +72540,65 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "CreateCreditNoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNotePartialLineDto"
+            }
+          }
+        },
+        "required": [
+          "reason",
+          "mode"
+        ]
+      },
+      "OpenCreditNoteRequestsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteRequestResponseDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "All open requests of the site, also past `data`."
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "RejectCreditNoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "LaborOperationSearchItemDto": {
@@ -78897,6 +79384,231 @@
         },
         "required": [
           "days"
+        ]
+      },
+      "AttendanceRuleProfileDto": {
+        "type": "object",
+        "properties": {
+          "dailyMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "weeklyMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageWeeks": {
+            "type": "number",
+            "nullable": true
+          },
+          "restMinMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakAfterMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakMinMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "longBreakAfterMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "longBreakMinMinutes": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "dailyMaxMinutes",
+          "weeklyMaxMinutes",
+          "averageMaxMinutes",
+          "averageWeeks",
+          "restMinMinutes",
+          "breakAfterMinutes",
+          "breakMinMinutes",
+          "longBreakAfterMinutes",
+          "longBreakMinMinutes"
+        ]
+      },
+      "AttendanceYouthEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "youthUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "18th birthday; null removes the youth profile"
+          }
+        },
+        "required": [
+          "employeeId",
+          "youthUntil"
+        ]
+      },
+      "AttendanceRulesResponseDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "example": "AT"
+          },
+          "adult": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youth": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "adultDefault": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youthDefault": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youthEmployees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceYouthEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "adult",
+          "youth",
+          "adultDefault",
+          "youthDefault",
+          "youthEmployees"
+        ]
+      },
+      "UpdateAttendanceRulesDto": {
+        "type": "object",
+        "properties": {
+          "adult": {
+            "nullable": true,
+            "description": "null = country default",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+              }
+            ]
+          },
+          "youth": {
+            "nullable": true,
+            "description": "null = country default",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+              }
+            ]
+          },
+          "youthEmployees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceYouthEmployeeDto"
+            }
+          }
+        }
+      },
+      "AttendanceHintDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DAILY_WORK",
+              "WEEKLY_WORK",
+              "AVERAGE_WORK",
+              "REST",
+              "BREAK"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "actualMinutes": {
+            "type": "number"
+          },
+          "limitMinutes": {
+            "type": "number"
+          },
+          "weeks": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "day",
+          "actualMinutes",
+          "limitMinutes",
+          "weeks"
+        ]
+      },
+      "AttendanceWeekDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "workMinutes": {
+            "type": "number"
+          },
+          "averageMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageWeeks": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "weekStart",
+          "workMinutes",
+          "averageMinutes",
+          "averageWeeks"
+        ]
+      },
+      "AttendanceEmployeeHintsDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceHintDto"
+            }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceWeekDto"
+            }
+          }
+        },
+        "required": [
+          "employeeId",
+          "hints",
+          "weeks"
         ]
       },
       "InspectorEvidenceRevisionResponseDto": {

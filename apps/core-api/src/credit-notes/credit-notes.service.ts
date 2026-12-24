@@ -165,27 +165,31 @@ export class CreditNotesService {
     const tenantId = await this.tenantContext.getTenantId();
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
     await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
-    this.assertInvoiceIssued(invoice);
-    const originalSnapshot = this.requireV2Snapshot(invoice);
-    this.assertEligibleOriginal(invoice);
+    const originalSnapshot = this.assertCreditableOriginal(invoice);
     return { tenantId, invoice, originalSnapshot };
   }
 
-  async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
+  /**
+   * `onCreated` runs in the transaction that creates the draft, so a caller can tie its own
+   * state change to it: when it throws, no draft is left behind (AUT-2952).
+   */
+  async createFromInvoice(
+    invoiceId: string,
+    dto: CreateCreditNoteDto,
+    onCreated?: (
+      tx: Prisma.TransactionClient,
+      creditNoteId: string,
+    ) => Promise<void>,
+  ) {
     const reason = requireCreditNoteReason(dto.reason);
     const { tenantId, invoice, originalSnapshot } =
       await this.loadCreditableInvoice(invoiceId);
-    const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
-    const originalLines = extractOriginalLineSnapshots(originalSnapshot);
-    const remaining = computeRemainingLineBalances(originalLines, priorCredits);
-    const draftLines = this.resolveDraftLines({
-      dto,
+    const { priorCredits, totals, itemPayloads } = await this.prepareDraft(
+      tenantId,
+      invoice,
       originalSnapshot,
-      remaining,
-      priorCredits,
-      originalLines,
-      invoiceItemIds: new Set(invoice.items.map((item) => item.id)),
-    });
+      dto,
+    );
 
     const timeZone = await resolveSiteTimeZone(
       this.prisma,
@@ -193,28 +197,6 @@ export class CreditNotesService {
       invoice.site_id,
     );
     const creditDate = this.parseCreditDate(dto.date, timeZone);
-
-    const priorCreditTaxBuckets = await this.loadPriorCreditTaxBuckets(
-      tenantId,
-      invoice.id,
-    );
-    const isFullCredit = this.isFullCreditDraft(draftLines, remaining);
-    const { totals, itemPayloads } = this.buildDraftItemPayloads({
-      draftLines,
-      originalSnapshot,
-      priorCredits,
-      originalLines,
-      isFullCredit,
-      priorCreditTaxBuckets,
-    });
-
-    await resolveMarginCredit(this.prisma, {
-      tenantId,
-      invoice,
-      originalSnapshot,
-      gross: totals.gross,
-      isFullCredit,
-    });
 
     const creditNote = await this.prisma.$transaction(async (tx) => {
       await this.assertCreditDatesAllowed(
@@ -254,6 +236,7 @@ export class CreditNotesService {
         after: created,
         timeZone,
       });
+      await onCreated?.(tx, created.id);
       return created;
     });
 
@@ -263,6 +246,75 @@ export class CreditNotesService {
       priorCredits,
       timeZone,
     );
+  }
+
+  /**
+   * What a draft with these lines would be worth, without writing anything. Same invoice and
+   * line rules as `createFromInvoice`; role and site checks are the caller's (AUT-2952).
+   */
+  async previewDraft(
+    tenantId: string,
+    invoiceId: string,
+    dto: Pick<CreateCreditNoteDto, 'mode' | 'lines'>,
+  ) {
+    const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
+    const originalSnapshot = this.assertCreditableOriginal(invoice);
+    const { totals } = await this.prepareDraft(
+      tenantId,
+      invoice,
+      originalSnapshot,
+      dto,
+    );
+    return { invoice, totals };
+  }
+
+  private assertCreditableOriginal(invoice: Invoice): InvoiceSnapshotV2 {
+    this.assertInvoiceIssued(invoice);
+    const originalSnapshot = this.requireV2Snapshot(invoice);
+    this.assertEligibleOriginal(invoice);
+    return originalSnapshot;
+  }
+
+  private async prepareDraft(
+    tenantId: string,
+    invoice: Invoice & { items: { id: string }[] },
+    originalSnapshot: InvoiceSnapshotV2,
+    dto: Pick<CreateCreditNoteDto, 'mode' | 'lines'>,
+  ) {
+    const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
+    const originalLines = extractOriginalLineSnapshots(originalSnapshot);
+    const remaining = computeRemainingLineBalances(originalLines, priorCredits);
+    const draftLines = this.resolveDraftLines({
+      dto,
+      originalSnapshot,
+      remaining,
+      priorCredits,
+      originalLines,
+      invoiceItemIds: new Set(invoice.items.map((item) => item.id)),
+    });
+
+    const priorCreditTaxBuckets = await this.loadPriorCreditTaxBuckets(
+      tenantId,
+      invoice.id,
+    );
+    const isFullCredit = this.isFullCreditDraft(draftLines, remaining);
+    const { totals, itemPayloads } = this.buildDraftItemPayloads({
+      draftLines,
+      originalSnapshot,
+      priorCredits,
+      originalLines,
+      isFullCredit,
+      priorCreditTaxBuckets,
+    });
+
+    await resolveMarginCredit(this.prisma, {
+      tenantId,
+      invoice,
+      originalSnapshot,
+      gross: totals.gross,
+      isFullCredit,
+    });
+    return { priorCredits, totals, itemPayloads };
   }
 
   /** Read-only proposal: one total discount spread over the open lines, with the gross the draft will have. */
@@ -1092,7 +1144,7 @@ export class CreditNotesService {
   }
 
   private resolveDraftLines(input: {
-    dto: CreateCreditNoteDto;
+    dto: Pick<CreateCreditNoteDto, 'mode' | 'lines'>;
     originalSnapshot: InvoiceSnapshotV2;
     remaining: Map<string, LineBalance>;
     priorCredits: PriorCreditLine[];

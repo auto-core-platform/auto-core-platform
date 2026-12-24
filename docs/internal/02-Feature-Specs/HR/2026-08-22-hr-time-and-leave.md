@@ -128,6 +128,8 @@ These are binding for implementation unless Product Owner overrides them in revi
 14. **Clock-in is allowed on a BOOKED leave day.** No 409 from leave onto attendance.
 17. **`created_by_user_id` is Postgres `User.id`**, not Firebase UID. Nullable; no FK.
 
+**Working time hints (AUT-3010, decision 2026-12-20).** Hints only, punching is never blocked. Limits are preset by country (AT, DE; own youth profile) and stored per tenant in `Tenant.attendance_rules`; `Employee.youth_until` selects the youth profile. Rules and evaluation: `apps/core-api/src/hr/hr-attendance-rules.ts` and `hr-attendance-hints.ts`. A gap under 60 minutes between `CLOCK_OUT` and `CLOCK_IN` is a break, otherwise a new shift; a shift counts on the day it starts.
+
 ### Phase 2 (minutes & schedules)
 
 6. **Remaining minutes = allowance + carryover − sum(`minutes_charged`) of BOOKED leave in that calendar year.** Chargeable minutes use the algorithm in § Workday / minute charging below. `minutes_charged` is snapshotted at book/patch time; later schedule or shop-hour edits do not rewrite old bookings. A booking may not span two calendar years (`400`). Zero chargeable minutes → `400`.

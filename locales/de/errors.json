@@ -228,6 +228,8 @@
     "CREDIT_NOTE_PREFIX_INVALID": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
     "CREDIT_NOTE_PREFIX_IN_USE": "Dieses Präfix nutzt bereits ein anderer Nummernkreis. Bitte ein anderes wählen.",
     "CREDIT_NOTE_REASON_REQUIRED": "Für die Gutschrift ist ein Grund erforderlich.",
+    "CREDIT_NOTE_REQUEST_NOT_FOUND": "Die Gutschriftsanforderung wurde nicht gefunden.",
+    "CREDIT_NOTE_REQUEST_NOT_OPEN": "Diese Anforderung wurde bereits bearbeitet. Bitte die Liste neu laden.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
     "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": "Gesperrt: Der Auftrag ist nicht abgeschlossen.",
     "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": "Gesperrt: Der Auftrag wurde inzwischen neu abgerechnet.",

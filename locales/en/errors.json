@@ -228,6 +228,8 @@
     "CREDIT_NOTE_PREFIX_INVALID": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",
     "CREDIT_NOTE_PREFIX_IN_USE": "Another number series already uses this prefix. Choose a different one.",
     "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",
+    "CREDIT_NOTE_REQUEST_NOT_FOUND": "Credit note request not found.",
+    "CREDIT_NOTE_REQUEST_NOT_OPEN": "This credit note request has already been decided.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Credit notes are only possible for issued invoices.",
     "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": "Blocked: the workshop order is not completed.",
     "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": "Blocked: the order has been billed again.",

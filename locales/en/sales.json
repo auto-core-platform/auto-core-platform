@@ -137,7 +137,8 @@
         "outstanding": "Outstanding"
       },
       "vehicle": "Vehicle",
-      "salesOrder": "Sales order"
+      "salesOrder": "Sales order",
+      "requestCreditNote": "Request credit note"
     },
     "draft": {
       "discard": "Discard draft",

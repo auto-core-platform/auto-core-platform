@@ -26,6 +26,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { creditNoteStatusLabel } from './credit-note-status-label'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { CreditNoteRequestsQueue } from './CreditNoteRequestsQueue'
 import { creditNoteDisplayTitle } from './credit-note-title'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
@@ -245,6 +246,7 @@ export default function CreditNotesPage() {
   return (
     <>
       <CreditNoteCreateEntry t={t} />
+      <CreditNoteRequestsQueue />
       <DataTable
         columns={columns}
         data={list.notes}

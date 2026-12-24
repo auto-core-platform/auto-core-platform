@@ -232,6 +232,31 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-2952: a request is no document. SALES asks; only the credit-note writers decide.
+  'CreditNoteRequestsController.create': op(
+    'credit_note.request',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'CreditNoteRequestsController.listOpen': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['site_membership'],
+  ),
+  'CreditNoteRequestsController.convert': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'CreditNoteRequestsController.reject': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'SettlementController.getSettlement': op(
     'invoice.settlement.read',
     ADMINS_ACCOUNTING,

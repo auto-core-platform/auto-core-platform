@@ -24,7 +24,7 @@ const labels: MonthExportLabels = {
   noBooking: deHr.clock.month.hint.noBooking,
   incomplete: deHr.clock.month.hint.incomplete,
   running: deHr.clock.month.csv.running,
-  shortBreak: (pause) => deHr.clock.summary.breakMissing.replace('{{pause}}', pause),
+  shortBreak: (pause, limit) => deHr.clock.summary.breakMissing.replace('{{pause}}', pause).replace('{{limit}}', limit),
   yes: 'ja',
   no: 'nein',
 }

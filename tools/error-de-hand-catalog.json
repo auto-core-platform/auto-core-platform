@@ -190,6 +190,8 @@
   "CREDIT_LINE_KIND_INVALID": "Pro Gutschriftsposition entweder eine Menge oder einen Betrag angeben.",
   "CREDIT_MARGIN_PURCHASE_PRICE_MISSING": "Ohne gespeicherten Einkaufspreis ist kein Preisnachlass möglich.",
   "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
+  "CREDIT_NOTE_REQUEST_NOT_FOUND": "Die Gutschriftsanforderung wurde nicht gefunden.",
+  "CREDIT_NOTE_REQUEST_NOT_OPEN": "Diese Anforderung wurde bereits bearbeitet. Bitte die Liste neu laden.",
   "CREDIT_NOTE_REASON_REQUIRED": "Für die Gutschrift ist ein Grund erforderlich.",
   "CREDIT_NOTE_NOT_REVERSIBLE": "Nur eine abgeschlossene Gutschrift kann storniert werden.",
   "CREDIT_NOTE_ALREADY_REVERSED": "Diese Gutschrift ist bereits storniert.",

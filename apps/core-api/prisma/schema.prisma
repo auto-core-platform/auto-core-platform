@@ -63,6 +63,8 @@ model Tenant {
   public_api_write_enabled  Boolean                      @default(false)
   /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
   leave_requires_approval   Boolean                      @default(false)
+  /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
+  attendance_rules          Json?
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -296,6 +298,7 @@ model Tenant {
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
+  creditNoteRequests               CreditNoteRequest[]
   invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSettings                 LegalEntityEInvoiceSetting[]
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
@@ -471,6 +474,7 @@ model User {
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
   salesOrderItemPicks               SalesOrderItemPick[]
+  creditNoteRequests                CreditNoteRequest[]
   created_write_offs                InvoiceWriteOff[]                   @relation("InvoiceWriteOffCreatedBy")
 
   @@index([active_tenant_id])
@@ -1403,6 +1407,7 @@ model Site {
   createdAt                      DateTime                              @default(now())
   updatedAt                      DateTime                              @updatedAt
   putawayLines                   PutawayLine[]
+  creditNoteRequests             CreditNoteRequest[]
   invoice_write_offs             InvoiceWriteOff[]
 
   @@unique([tenant_id, id])
@@ -4798,6 +4803,7 @@ model Invoice {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  creditNoteRequests CreditNoteRequest[]
   write_offs InvoiceWriteOff[]
 
   @@unique([tenant_id, id])
@@ -4953,6 +4959,7 @@ model CreditNote {
   items                CreditNoteItem[]
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
+  request              CreditNoteRequest?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_number])
@@ -4964,6 +4971,45 @@ model CreditNote {
   @@index([tenant_id, legal_entity_id, date])
   @@index([credit_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "credit_notes_credit_number_trgm_idx")
   @@map("credit_notes")
+}
+
+/// AUT-2952: a service advisor's wish for a credit note. Not a document: no number and no effect on open items.
+enum CreditNoteRequestStatus {
+  OPEN
+  CONVERTED
+  REJECTED
+}
+
+model CreditNoteRequest {
+  id                   String                  @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                  @relation(fields: [tenant_id], references: [id])
+  invoice_id           String
+  invoice              Invoice                 @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Cascade)
+  site_id              String
+  site                 Site                    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  status               CreditNoteRequestStatus @default(OPEN)
+  /// FULL or PARTIAL, as in the credit note draft it becomes.
+  mode                 String
+  reason               String
+  /// Requested positions (`originalItemId`, `quantity` or `netAmount`, `description`); null for FULL.
+  lines                Json?
+  total_gross          Decimal                 @db.Decimal(10, 2)
+  requested_by_user_id String?
+  requested_by         User?                   @relation(fields: [requested_by_user_id], references: [id], onDelete: SetNull)
+  decided_by_user_id   String?
+  decided_at           DateTime?
+  rejection_reason     String?
+  credit_note_id       String?
+  credit_note          CreditNote?             @relation(fields: [tenant_id, credit_note_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, credit_note_id])
+  @@index([tenant_id, site_id, status, createdAt])
+  @@index([tenant_id, invoice_id])
+  @@map("credit_note_requests")
 }
 
 model CreditNoteItem {
@@ -5260,6 +5306,8 @@ model Employee {
   annual_leave_minutes       Int                         @default(0)
   /// AUT-4241: service time that counts for leave (25 years, AT); null = hired_on.
   leave_service_from         DateTime?                   @db.Date
+  /// AUT-3010: working time hints use the youth profile before this day (18th birthday).
+  youth_until                DateTime?                   @db.Date
   workSchedules              EmployeeWorkSchedule[]
   productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]

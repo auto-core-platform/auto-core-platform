@@ -14,9 +14,18 @@ export type MonthExportLabels = {
   noBooking: string
   incomplete: string
   running: string
-  shortBreak: (pause: string) => string
+  shortBreak: (pause: string, limit: string) => string
   yes: string
   no: string
+}
+
+/** The server's fixed break rule behind `breakMissing` (AUT-3009). */
+const DEFAULT_BREAK_MINUTES = 30
+
+/** The break note with the tenant's working time limit (AUT-3010); without hints data the fixed rule applies. */
+function shortBreakText(day: MonthDay, labels: MonthExportLabels): string {
+  const { actualMinutes, limitMinutes } = day.shortBreak ?? { actualMinutes: day.pauseMinutes, limitMinutes: DEFAULT_BREAK_MINUTES }
+  return labels.shortBreak(formatHoursMinutes(actualMinutes), formatHoursMinutes(limitMinutes))
 }
 
 /** Minutes as decimal hours with a decimal comma (`9,17`), as payroll software calculates with them. */
@@ -54,7 +63,7 @@ export function dayHints(day: MonthDay, today: string, labels: MonthExportLabels
   const missing = day.expectedWork && day.absences.length === 0 && !worked(day) && day.doctorMinutes === 0
   if (missing && day.day < today) hints.push(labels.noBooking)
   if (day.incomplete) hints.push(labels.incomplete)
-  if (day.breakMissing) hints.push(labels.shortBreak(formatHoursMinutes(day.pauseMinutes)))
+  if (day.breakMissing) hints.push(shortBreakText(day, labels))
   return hints
 }
 
