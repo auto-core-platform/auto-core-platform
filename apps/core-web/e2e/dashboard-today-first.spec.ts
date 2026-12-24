@@ -219,7 +219,11 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
       await expect(page.getByRole('button', { name: workshopDe.dashboard.toggleCards })).toBeVisible()
       await expect(page.getByRole('link', { name: /Pickerl|Gewährleistung endet/ })).toHaveCount(0)
       await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveCount(0)
-      await testInfo.attach('dashboard-all-fixed-cards-hidden-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+      for (const card of ['dashboard-revenue', 'dashboard-receivables', 'dashboard-workshop-sites']) {
+        await expect(page.getByTestId(card)).toHaveCount(0)
+      }
+      // The whole page: the place of the fixed cards is below the first screen.
+      await testInfo.attach('dashboard-all-fixed-cards-hidden-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(server.problems).toEqual([])
     })
 

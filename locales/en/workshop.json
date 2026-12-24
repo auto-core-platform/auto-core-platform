@@ -3833,7 +3833,10 @@
       "leaveRequests": "Leave requests",
       "tyrePrepare": "Tyre preparation",
       "workshopKpi": "Workshop KPIs",
-      "agentSupervision": "Agent Supervision"
+      "agentSupervision": "Agent Supervision",
+      "revenue": "Revenue this month",
+      "receivables": "Receivables",
+      "workshopSites": "Workshop by site"
     }
   },
   "estimateQuote": {

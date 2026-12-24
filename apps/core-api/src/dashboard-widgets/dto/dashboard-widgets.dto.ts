@@ -236,6 +236,9 @@ export const DASHBOARD_FIXED_CARDS = [
   'leaveRequests',
   'tyrePrepare',
   'workshopKpi',
+  'revenue',
+  'receivables',
+  'workshopSites',
 ] as const;
 
 export class SetDashboardCardHiddenDto {

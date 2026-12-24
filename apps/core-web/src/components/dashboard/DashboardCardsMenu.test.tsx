@@ -11,7 +11,7 @@ import { DashboardCardsMenu } from './DashboardCardsMenu'
 
 registerGermanUiForTests()
 
-const mocks = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), access: null as Access | null }))
+const mocks = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), access: null as Access | null, sites: [] as { id: string }[] }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => mocks.access ?? accessForRole(null) }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
@@ -19,6 +19,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: { pickerl57a: true }, onlineBookingEnabled: false } }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: mocks.sites }) }))
 
 function renderMenu(tenantId: string | null = 'tenant-1') {
   render(
@@ -35,6 +36,7 @@ function renderMenu(tenantId: string | null = 'tenant-1') {
 afterEach(() => {
   cleanup()
   mocks.access = null
+  mocks.sites = []
   vi.clearAllMocks()
 })
 
@@ -48,6 +50,21 @@ describe('DashboardCardsMenu (AUT-2851)', () => {
     expect(await screen.findByRole('menuitemcheckbox', { name: 'Pickerl' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByRole('menuitemcheckbox', { name: 'Gewährleistung' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByRole('menuitemcheckbox', { name: 'Online-Anfragen' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['one site', 1, false],
+    ['two sites', 2, true],
+  ])('offers the management cards, the site comparison only from two sites on (%s)', async (_label, count, comparesSites) => {
+    mocks.access = accessForRole('ADMIN')
+    mocks.sites = Array.from({ length: count }, (_, index) => ({ id: `site-${index}` }))
+    mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ hidden: [] })))
+
+    renderMenu()
+
+    expect(await screen.findByRole('menuitemcheckbox', { name: 'Umsatz diesen Monat' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Forderungen' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('menuitemcheckbox', { name: 'Werkstatt je Standort' })).toHaveLength(comparesSites ? 1 : 0)
   })
 
   it('saves a hidden card with PUT', async () => {

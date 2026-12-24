@@ -15,9 +15,9 @@ export function DashboardKpiRow() {
   const { shown } = useFixedDashboardCards()
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
-      <RevenueDashboardCard />
-      <ReceivablesDashboardCard />
-      <WorkshopSitesDashboardCard />
+      {shown.has('revenue') && <RevenueDashboardCard />}
+      {shown.has('receivables') && <ReceivablesDashboardCard />}
+      {shown.has('workshopSites') && <WorkshopSitesDashboardCard />}
       {shown.has('pickerl') && <PickerlDueDashboardWidget />}
       {shown.has('gewaehrleistung') && <GewaehrleistungDueDashboardWidget />}
       {shown.has('agedStock') && <AgedStockDashboardWidget />}

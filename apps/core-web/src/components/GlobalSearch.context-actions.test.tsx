@@ -879,7 +879,7 @@ describe('GlobalSearch context actions', () => {
   })
 
   it('offers no card toggle to a role without a fixed card, like the page button (AUT-2851)', () => {
-    mockSession('ACCOUNTING')
+    mockSession('TECH')
     renderOnRoute('/dashboard')
     expect(screen.getByRole('option', { name: /Add widget/ })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Show or hide cards/ })).not.toBeInTheDocument()

@@ -3833,7 +3833,10 @@
       "leaveRequests": "Urlaubsanträge",
       "tyrePrepare": "Reifen vorbereiten",
       "workshopKpi": "Werkstatt-Kennzahlen",
-      "agentSupervision": "Agentenüberwachung"
+      "agentSupervision": "Agentenüberwachung",
+      "revenue": "Umsatz diesen Monat",
+      "receivables": "Forderungen",
+      "workshopSites": "Werkstatt je Standort"
     }
   },
   "estimateQuote": {

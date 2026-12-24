@@ -85743,7 +85743,10 @@
                 "bookingRequests",
                 "leaveRequests",
                 "tyrePrepare",
-                "workshopKpi"
+                "workshopKpi",
+                "revenue",
+                "receivables",
+                "workshopSites"
               ]
             }
           }
@@ -85765,7 +85768,10 @@
               "bookingRequests",
               "leaveRequests",
               "tyrePrepare",
-              "workshopKpi"
+              "workshopKpi",
+              "revenue",
+              "receivables",
+              "workshopSites"
             ]
           },
           "hidden": {
