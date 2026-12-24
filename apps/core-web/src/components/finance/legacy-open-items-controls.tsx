@@ -37,6 +37,7 @@ import {
 } from '@/lib/legacy-open-items-view'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
+import { LegacyOpenItemsNoImport } from './legacy-open-items-no-import'
 
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -318,7 +319,7 @@ function LegacyOpenItemsTotals({ totals }: { totals: LegacyOpenItemList['totals'
 }
 
 type ListStateProps = {
-  data: (PageInfo & { totals: LegacyOpenItemList['totals'] }) | undefined
+  data: (PageInfo & Pick<LegacyOpenItemList, 'as_of' | 'totals'>) | undefined
   isPending: boolean
   isError: boolean
   isRetrying: boolean
@@ -351,6 +352,7 @@ function LegacyOpenItemsState({
     )
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
+  if (data?.as_of === null && isEmpty) return <LegacyOpenItemsNoImport />
   if (!data || isEmpty) {
     return <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
   }

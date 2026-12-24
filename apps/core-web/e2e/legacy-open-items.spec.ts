@@ -242,6 +242,47 @@ test.describe('Legacy open items (AUT-630)', () => {
     expect(errors).toEqual([])
   })
 
+  for (const role of ['ADMIN', 'ACCOUNTING'] as const) {
+    test(`AUT-2967: without an import the empty page guides ${role} (375px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+        route.fulfill({
+          json: {
+            userId: 'user-1',
+            email: 'user@example.com',
+            tenantId: 'tenant-1',
+            activeRole: role,
+            activeSiteId: 'site-1',
+            defaultLocale: 'de',
+            preferredLocale: null,
+            customFieldsEnabled: false,
+            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role }],
+          },
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), (route) =>
+        route.fulfill({ json: { ...list([], new URLSearchParams()), as_of: null } }),
+      )
+      await page.goto('/finance/legacy-open-items')
+      const link = page.getByRole('link', { name: deFinance.legacyOpenItems.importAction })
+      if (role === 'ADMIN') {
+        await expect(page.getByText(deFinance.legacyOpenItems.noImport)).toBeVisible()
+        await expect(link).toHaveAttribute('href', '/settings/data-import?entity=LEGACY_OPEN_ITEM')
+        await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+        await attach(page, testInfo, 'legacy-open-items-empty-admin-de-375')
+        await link.click()
+        await expect(page).toHaveURL(/\/settings\/data-import\?entity=LEGACY_OPEN_ITEM$/)
+      } else {
+        await expect(page.getByText(deFinance.legacyOpenItems.askAdmin)).toBeVisible()
+        await expect(link).toHaveCount(0)
+        await attach(page, testInfo, 'legacy-open-items-empty-accounting-de-375')
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
   test('shows the overdue instalment, the next rate and the expandable rates', async ({ page }, testInfo) => {
     const split = {
       ...ITEMS[0],

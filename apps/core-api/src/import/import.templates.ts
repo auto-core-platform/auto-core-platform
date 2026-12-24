@@ -208,11 +208,13 @@ export const LEGACY_OPEN_ITEM_TEMPLATE: ImportTemplateDefinition = {
     { key: 'original_amount', label_de: 'Ursprungsbetrag', required: true },
     { key: 'remaining_amount', label_de: 'Restbetrag', required: true },
     { key: 'balance_as_of', label_de: 'Stichtag', required: true },
-    { key: 'instalments', label_de: 'Raten (JSON)', required: true },
-    { key: 'legal_hold', label_de: 'Aufbewahrungssperre', required: true },
+    { key: 'instalments', label_de: 'Raten (JSON)', required: false },
+    { key: 'legal_hold', label_de: 'Aufbewahrungssperre', required: false },
   ],
   csv_header:
-    'external_id;document_external_id;customer_external_id;legal_entity_code;site_code;doc_type;doc_no;doc_date;due_date;currency;original_amount;remaining_amount;balance_as_of;instalments;legal_hold',
+    'Posten-Nr;Beleg-Nr;Kunden-Nr;Gesellschaft;Standort-Code;Belegart;Belegnummer;Belegdatum;Fälligkeit;Währung;Ursprungsbetrag;Restbetrag;Stichtag;Raten (JSON);Aufbewahrungssperre',
+  example_row:
+    'OP-1;;K-1001;Muster GmbH;;Rechnung;RE-815;15.03.2026;14.04.2026;EUR;1.234,56;1.000,00;30.06.2026;;\nOP-2;;K-1001;Muster GmbH;;Mahngebühr;MG-42;20.05.2026;;EUR;12,50;12,50;30.06.2026;;',
 };
 
 export const STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
@@ -399,6 +401,8 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
 
 export function buildTemplateCsv(template: ImportTemplateDefinition): string {
   const headers = template.csv_header.split(';');
-  const rows = template.example_row ? [template.example_row.split(';')] : [];
+  const rows = template.example_row
+    ? template.example_row.split('\n').map((line) => line.split(';'))
+    : [];
   return serializeCsv(headers, rows, ';');
 }

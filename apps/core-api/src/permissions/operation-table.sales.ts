@@ -166,6 +166,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'CreditNotesController.getStockReturns': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'CreditNotesController.updateDraft': op(
     'credit_note.edit',
     ADMINS_ACCOUNTING,

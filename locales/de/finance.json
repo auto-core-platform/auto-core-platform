@@ -278,7 +278,12 @@
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
-        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
+        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen",
+        "doneTitle": "Ware wieder im Lager",
+        "booked": "{{quantity}} × {{item}} eingebucht am {{date}}",
+        "open": "Noch offen: {{line}}",
+        "loadError": "Stand nicht geladen",
+        "retry": "Erneut laden"
       },
       "vehicleReturn": {
         "title": "Fahrzeug zurück in den Bestand nehmen? ({{sale}})",
@@ -346,7 +351,9 @@
       "correctionType": "Korrekturart",
       "modeFull": "Volle Gutschrift (verbleibende Positionen)",
       "modePartial": "Teilgutschrift (Mengen wählen)",
-      "marginSchemeHint": "Bei Margenbesteuerung sind nur vollständige Beleg-Gutschriften möglich.",
+      "marginSchemeHint": "Differenzbesteuert: voll oder Preisnachlass brutto.",
+      "remainingGross": "Rest brutto",
+      "discountAmountGross": "Nachlass brutto",
       "creditedQuantities": "Gutgeschriebene Mengen",
       "loadingRemaining": "Verbleibende Positionen werden geladen…",
       "noPartialLines": "Für eine Teilgutschrift sind keine Rechnungspositionen mehr verfügbar.",
@@ -1626,6 +1633,9 @@
     }
   },
   "legacyOpenItems": {
+    "noImport": "Noch keine Altposten importiert.",
+    "askAdmin": "Noch keine Altposten. Bitte Admin fragen.",
+    "importAction": "Altposten importieren",
     "title": "Offene Posten Vorsystem",
     "readOnly": "Nur Ansicht",
     "asOf": "Stand {{date}}",

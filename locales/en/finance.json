@@ -278,7 +278,12 @@
       "stockReturn": {
         "title": "Book items back into stock?",
         "action": "Book into stock",
-        "readOnlyTitle": "Parts team must restock"
+        "readOnlyTitle": "Parts team must restock",
+        "doneTitle": "Items are back in stock",
+        "booked": "{{quantity}} × {{item}} booked on {{date}}",
+        "open": "Still open: {{line}}",
+        "loadError": "Status not loaded",
+        "retry": "Reload"
       },
       "vehicleReturn": {
         "title": "Take the vehicle back into stock? ({{sale}})",
@@ -346,7 +351,9 @@
       "correctionType": "Correction type",
       "modeFull": "Full credit (remaining lines)",
       "modePartial": "Partial credit (choose quantities)",
-      "marginSchemeHint": "Margin-scheme invoices only support full-document credits.",
+      "marginSchemeHint": "Margin scheme: full credit or gross reduction.",
+      "remainingGross": "Remaining gross",
+      "discountAmountGross": "Reduction gross",
       "creditedQuantities": "Credited quantities",
       "loadingRemaining": "Loading remaining lines…",
       "noPartialLines": "No remaining invoice lines are available for partial credit.",
@@ -1626,6 +1633,9 @@
     }
   },
   "legacyOpenItems": {
+    "noImport": "No legacy items imported yet.",
+    "askAdmin": "No legacy items yet. Ask an admin.",
+    "importAction": "Import legacy items",
     "title": "Legacy open items",
     "readOnly": "View only",
     "asOf": "As of {{date}}",

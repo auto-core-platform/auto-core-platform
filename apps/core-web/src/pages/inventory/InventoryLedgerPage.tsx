@@ -140,6 +140,7 @@ function InventoryLedgerDialogs({
   canManage,
   receiveOpen,
   receiveQuantity,
+  returnCreditNoteId,
   onReceiveOpenChange,
   adjustOpen,
   onAdjustOpenChange,
@@ -152,6 +153,7 @@ function InventoryLedgerDialogs({
   canManage: boolean
   receiveOpen: boolean
   receiveQuantity?: string
+  returnCreditNoteId?: string
   onReceiveOpenChange: (open: boolean) => void
   adjustOpen: boolean
   onAdjustOpenChange: (open: boolean) => void
@@ -162,7 +164,7 @@ function InventoryLedgerDialogs({
 
   return (
     <>
-      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} defaultQuantity={receiveQuantity} onOpenChange={onReceiveOpenChange} />
+      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} defaultQuantity={receiveQuantity} creditNoteId={returnCreditNoteId} onOpenChange={onReceiveOpenChange} />
       <AdjustInventoryStockDialog itemId={itemId} open={adjustOpen} onOpenChange={onAdjustOpenChange} />
       {detailItem ? (
         <EditInventoryItemDialog item={detailItem} open={editOpen} onOpenChange={onEditOpenChange} />
@@ -180,6 +182,7 @@ function useReceiveDeepLink() {
   const [manualOpen, setManualOpen] = React.useState(false)
   const linkOpen = searchParams.get('receive') === '1'
   const receiveQuantity = linkOpen ? (searchParams.get('quantity') ?? undefined) : undefined
+  const returnCreditNoteId = linkOpen ? (searchParams.get('creditNote') ?? undefined) : undefined
 
   const setReceiveOpen = React.useCallback(
     (open: boolean) => {
@@ -191,6 +194,7 @@ function useReceiveDeepLink() {
           const next = new URLSearchParams(prev)
           next.delete('receive')
           next.delete('quantity')
+          next.delete('creditNote')
           return next
         },
         { replace: true },
@@ -198,7 +202,7 @@ function useReceiveDeepLink() {
     },
     [setSearchParams],
   )
-  return { receiveOpen: linkOpen || manualOpen, setReceiveOpen, receiveQuantity }
+  return { receiveOpen: linkOpen || manualOpen, setReceiveOpen, receiveQuantity, returnCreditNoteId }
 }
 
 function useInventoryLedgerData(itemId: string) {
@@ -275,7 +279,7 @@ export default function InventoryLedgerPage() {
   const canManage = canManageInventoryItems(access)
   const canMove = canMoveStock(access)
   const [moveOpen, setMoveOpen] = React.useState(false)
-  const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink()
+  const { receiveOpen, setReceiveOpen, receiveQuantity, returnCreditNoteId } = useReceiveDeepLink()
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemReceive, () => setReceiveOpen(true))
   useActionParamOpen(ENTITY_ACTION_IDS.inventoryItemAdjust, () => setAdjustOpen(true))
@@ -357,6 +361,7 @@ export default function InventoryLedgerPage() {
         canManage={canManage}
         receiveOpen={receiveOpen}
         receiveQuantity={receiveQuantity}
+        returnCreditNoteId={returnCreditNoteId}
         onReceiveOpenChange={setReceiveOpen}
         adjustOpen={adjustOpen}
         onAdjustOpenChange={setAdjustOpen}
