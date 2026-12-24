@@ -349,6 +349,8 @@ export async function buildCurrentDraftLines(
     splitInvoicing: boolean;
     /** The draft whose lines are being rebuilt: its own lines do not count as billed. */
     draftId?: string;
+    /** AUT-4048: a read-only preview; a missing goodwill payer must not fail it. */
+    tolerateMissingPayer?: boolean;
   },
 ): Promise<DraftInvoiceLineItemInput[] | null> {
   const { order, tenantId, shopSupplies, costBearer, splitInvoicing, draftId } =
@@ -365,7 +367,10 @@ export async function buildCurrentDraftLines(
       draftId,
     ).lineItems;
   }
-  const goodwillPayer = await resolveGoodwillPayer(tx, params, new Set());
+  const resolvePayer = () => resolveGoodwillPayer(tx, params, new Set());
+  const goodwillPayer = params.tolerateMissingPayer
+    ? await unlessPayerUnresolved(resolvePayer)
+    : await resolvePayer();
   const { groups } = planSplit(
     order,
     goodwillPayer?.laborHourlyRate ?? null,

@@ -56,6 +56,7 @@ function database(options: {
   const tx = asFake<Prisma.TransactionClient>({
     workshopOrder: { findFirst: orderFindFirst },
     site: { findFirst: siteFindFirst },
+    costBearerPayer: { findMany: jest.fn(async () => []) },
     financeSettings: {
       findFirst: jest.fn(async () => ({
         split_invoicing_enabled: options.split ?? false,
@@ -111,6 +112,18 @@ describe('loadShopSuppliesPreview (AUT-4048)', () => {
     billing_round: round,
     fully_credited_at: null,
     items: lineIds.map((id) => ({ workshop_task_line_item_id: id })),
+  });
+
+  it('keeps the surcharge on the customer share when no goodwill payer is configured', async () => {
+    const goodwill = {
+      ...labor,
+      cost_bearer: 'GOODWILL',
+      customer_share_pct: new Prisma.Decimal(50),
+    };
+
+    await expect(
+      load(database({ lines: [goodwill], split: true }).tx),
+    ).resolves.toMatchObject({ net: '3.00' });
   });
 
   it('leaves out what an earlier billing round invoiced', async () => {

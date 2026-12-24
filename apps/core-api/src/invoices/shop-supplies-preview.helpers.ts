@@ -76,6 +76,7 @@ export async function loadShopSuppliesPreview(
     shopSupplies,
     costBearer: CostBearer.CUSTOMER,
     splitInvoicing: await isSplitInvoicingEnabled(tx, tenantId),
+    tolerateMissingPayer: true,
   });
   const line = lines?.find((candidate) => candidate.is_shop_supplies);
   if (!line) {
