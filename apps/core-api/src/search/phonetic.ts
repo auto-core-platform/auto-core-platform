@@ -53,15 +53,6 @@ const FIXED_CODES: Record<string, string> = {
   z: '8',
 };
 
-/** Codes that depend on the neighbouring letters: P, D/T, C and X. */
-const CONTEXT_CODES = new Map<string, (prev: string, next: string) => string>([
-  ['p', (_prev, next) => (next === 'h' ? '3' : '1')],
-  ['d', (_prev, next) => (isOneOf(next, 'csz') ? '8' : '2')],
-  ['t', (_prev, next) => (isOneOf(next, 'csz') ? '8' : '2')],
-  ['c', codeOfC],
-  ['x', (prev) => (isOneOf(prev, 'ckq') ? '8' : '48')],
-]);
-
 function isOneOf(letter: string, set: string): boolean {
   return letter !== '' && set.includes(letter);
 }
@@ -72,8 +63,21 @@ function codeOfC(prev: string, next: string): string {
   return isOneOf(next, 'ahkoqux') ? '4' : '8';
 }
 
+/** P, D/T, C and X depend on the neighbouring letters; every other letter has a fixed code. */
 function codeOfLetter(letter: string, prev: string, next: string): string {
-  return CONTEXT_CODES.get(letter)?.(prev, next) ?? FIXED_CODES[letter] ?? '';
+  switch (letter) {
+    case 'p':
+      return next === 'h' ? '3' : '1';
+    case 'd':
+    case 't':
+      return isOneOf(next, 'csz') ? '8' : '2';
+    case 'c':
+      return codeOfC(prev, next);
+    case 'x':
+      return isOneOf(prev, 'ckq') ? '8' : '48';
+    default:
+      return FIXED_CODES[letter] ?? '';
+  }
 }
 
 /** Kölner Phonetik code of one word (letters only after folding), `''` when it has no letters. */
