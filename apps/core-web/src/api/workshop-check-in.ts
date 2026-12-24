@@ -227,8 +227,11 @@ export function useCreateWorkshopCheckIn() {
   return useMutation({
     mutationFn: (payload: { orderId: string; checkInId: string }) =>
       createWorkshopCheckInRecord(payload.orderId, payload.checkInId),
-    onSuccess: (data, payload) => {
-      queryClient.setQueryData(workshopCheckInKeys.record(payload.orderId), data)
+    onSuccess: async (data, payload) => {
+      const queryKey = workshopCheckInKeys.record(payload.orderId)
+      // A read sent before the create still answers "no check-in" and would replace the new record.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
     },
   })
 }
