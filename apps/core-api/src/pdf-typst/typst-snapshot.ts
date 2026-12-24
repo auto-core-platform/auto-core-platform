@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { validateDocumentBrandTheme } from '../document-branding/theme-v1.js';
 import type { TypstBlock, TypstSnapshot } from './typst-document.types.js';
@@ -182,7 +183,13 @@ function normalizeText(value: string, ranges: [number, number][]): string {
       character === '\n' ||
       (!/[\p{Cc}\p{Cf}]/u.test(character) &&
         ranges.some(([from, to]) => codePoint >= from && codePoint <= to));
-    if (!covered) invalid('unsupported character');
+    if (!covered) {
+      throw new TypstRenderError(
+        'INVALID_SNAPSHOT',
+        'unsupported character',
+        character,
+      );
+    }
   }
   return normalized;
 }
@@ -201,6 +208,24 @@ function normalizeStrings(value: unknown, ranges: [number, number][]): unknown {
     );
   }
   return value;
+}
+
+let bundledRanges: [number, number][] | undefined;
+
+/**
+ * Throws the renderer's 422 when a string holds a character no bundled font covers. For the
+ * moments before text is frozen, so that it never reaches a PDF that can then not be created.
+ */
+export function assertPdfRenderableText(value: unknown): void {
+  bundledRanges ??= (
+    JSON.parse(
+      readFileSync(
+        new URL('./assets/asset-manifest.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { glyph_ranges: [number, number][] }
+  ).glyph_ranges;
+  normalizeStrings(value, bundledRanges);
 }
 
 /** Applies the same colour, contrast, band and decorative text rules as the branding settings. */

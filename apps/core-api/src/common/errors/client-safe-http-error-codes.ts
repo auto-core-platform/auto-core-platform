@@ -746,6 +746,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_NO_CUSTOMER',
   'ESTIMATE_PREVIEW_NOT_DRAFT',
   'PDF_RENDER_BUSY',
+  'PDF_TEXT_UNSUPPORTED_CHARACTER',
+  'PDF_CONTENT_NOT_RENDERABLE',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
   'ESTIMATE_CUSTOMER_INCOMPLETE',
@@ -1847,6 +1849,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the first line, and all lines (comma-joined), without an average or last purchase cost.
   INVENTORY_COUNT_POSTING_NO_VALUATION: ['sku', 'locationCode', 'blockedLines'],
+  PDF_TEXT_UNSUPPORTED_CHARACTER: ['character'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Inject,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -233,6 +234,10 @@ export class PurchaseOrderDispatchService {
       );
     } catch (error) {
       this.logger.error(`Purchase order PDF render failed: ${String(error)}`);
+      // "Busy" and "this text cannot be printed" reach the user as they are.
+      if (error instanceof HttpException && error.getStatus() !== 500) {
+        throw error;
+      }
       throw new ServiceUnavailableException({
         code: CODES.PURCHASE_ORDER_PDF_UNAVAILABLE,
         message: 'The purchase order PDF could not be generated.',

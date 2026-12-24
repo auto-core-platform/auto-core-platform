@@ -16,6 +16,7 @@ import {
   startGraceForReleasedProfileLogos,
   validateIdempotencyKey,
 } from './document-branding-profile.rules.js';
+import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { validateDocumentBrandTheme } from './theme-v1.js';
 
 type DraftTheme = ReturnType<typeof validateDocumentBrandTheme>;
@@ -111,9 +112,11 @@ export class DocumentBrandingConfirmationService {
 }
 
 function loadDraftTheme(profile: DocumentBrandProfile): DraftTheme | null {
-  return profile.draft_theme
-    ? validateDocumentBrandTheme(profile.draft_theme)
-    : null;
+  if (!profile.draft_theme) return null;
+  const theme = validateDocumentBrandTheme(profile.draft_theme);
+  // A confirmed letterhead is printed on every later document.
+  assertPdfRenderableText([theme.headerText, theme.footerText]);
+  return theme;
 }
 
 function confirmedLogoAssetId(reset: boolean, draftTheme: DraftTheme | null) {

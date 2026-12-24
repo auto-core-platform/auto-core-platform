@@ -485,11 +485,14 @@ describe('Workshop estimate PDF (e2e)', () => {
     }
   });
 
-  it('refuses a TECH session and another tenant on the PDF request and the download', async () => {
+  it('refuses a TECH session and another tenant on the preview, the PDF request and the download', async () => {
     const versionId = await createDraftEstimate();
-    await sendVersion(versionId);
     const tech = { Authorization: `Bearer ${await createTechToken()}` };
     const other = { Authorization: `Bearer ${otherAdminToken}` };
+    const preview = `/api/workshop/estimates/${versionId}/preview`;
+    await api().get(preview).set(tech).expect(403);
+    await api().get(preview).set(other).expect(404);
+    await sendVersion(versionId);
 
     await api()
       .post(`/api/workshop/estimates/${versionId}/pdf`)
