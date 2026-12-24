@@ -319,7 +319,7 @@ function LegacyOpenItemsTotals({ totals }: { totals: LegacyOpenItemList['totals'
 }
 
 type ListStateProps = {
-  data: (PageInfo & Pick<LegacyOpenItemList, 'as_of' | 'totals'>) | undefined
+  data: (PageInfo & Pick<LegacyOpenItemList, 'as_of' | 'closed' | 'totals'>) | undefined
   isPending: boolean
   isError: boolean
   isRetrying: boolean
@@ -352,7 +352,7 @@ function LegacyOpenItemsState({
     )
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
-  if (data?.as_of === null && isEmpty) return <LegacyOpenItemsNoImport />
+  if (data?.as_of === null && !data.closed && isEmpty) return <LegacyOpenItemsNoImport />
   if (!data || isEmpty) {
     return <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
   }

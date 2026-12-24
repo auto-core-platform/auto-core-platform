@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { formatCurrency, formatDateTime } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import type { AuditLog } from '@/api/audit'
 
 type AuditT = TFunction<'enums'>
@@ -99,9 +99,14 @@ function formatExtraWorkValue(t: AuditT, value: unknown, { entityType, field, ti
   return null
 }
 
+/** AUT-2921: the fiscal lock date is a calendar day stored at UTC midnight. */
+function formatLockDateValue({ entityType, field }: AuditValueContext, value: unknown): string | null {
+  return entityType === 'FinanceSettings' && field === 'lock_date' ? formatDate(String(value), { timeZone: 'UTC' }) : null
+}
+
 export function formatAuditValue(t: AuditT, value: unknown, context?: AuditValueContext): string {
   if (value === null || value === undefined || value === '') return '—'
-  const readable = context ? formatExtraWorkValue(t, value, context) : null
+  const readable = context ? (formatLockDateValue(context, value) ?? formatExtraWorkValue(t, value, context)) : null
   if (readable !== null) return readable
   if (value === true) return t('auditValue.yes')
   if (value === false) return t('auditValue.no')

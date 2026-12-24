@@ -50,6 +50,7 @@ import {
   BankTransactionActionDto,
   ConfirmBankReturnDto,
   ConfirmBankTransactionDto,
+  FileBankLegacyItemDto,
   IgnoreBankTransactionDto,
   LinkBankPaymentDto,
   UndoBankTransactionDto,
@@ -136,6 +137,13 @@ export class BankReconciliationController {
   @ApiOkResponse({ type: BankTransactionActionDto })
   ignore(@Param('id') id: string, @Body() dto: IgnoreBankTransactionDto) {
     return this.allocations.ignore(id, dto);
+  }
+
+  @Post('transactions/:id/file-legacy')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  fileLegacy(@Param('id') id: string, @Body() dto: FileBankLegacyItemDto) {
+    return this.allocations.fileLegacy(id, dto);
   }
 
   @Post('transactions/:id/accounting-handled')

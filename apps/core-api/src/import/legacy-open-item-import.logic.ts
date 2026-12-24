@@ -1,5 +1,6 @@
 import { ImportRowAction } from '@prisma/client';
 import {
+  amountOutOfRangeIssue,
   cell,
   errorRow,
   invalidIssue,
@@ -12,8 +13,12 @@ import {
   parseOpenItemCents,
   parseOpenItemDay,
   parseOpenItemHold,
+  toCanonicalAmount,
 } from './legacy-open-item-values.js';
-import { formatMoneyFromCents } from './migration-money.util.js';
+import {
+  exceedsMoneyColumn,
+  formatMoneyFromCents,
+} from './migration-money.util.js';
 
 export const OPEN_ITEM_DOC_TYPES = [
   'INVOICE',
@@ -84,6 +89,9 @@ function parseSigned(
   const cents = parseOpenItemCents(raw);
   if (cents === null) {
     issues.push(invalidIssue(field, `${field} must be a signed amount`));
+  }
+  if (exceedsMoneyColumn(toCanonicalAmount(raw))) {
+    issues.push(amountOutOfRangeIssue(field));
   }
   return cents;
 }

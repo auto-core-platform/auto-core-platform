@@ -12,7 +12,7 @@ const GERMAN_AMOUNT = /^(-?)(0|[1-9]\d*|[1-9]\d{0,2}(?:\.\d{3})+),(\d{1,2})$/;
 /** "1234": whole euros without any separator. */
 const WHOLE_AMOUNT = /^-?(0|[1-9]\d*)$/;
 
-function toCanonicalAmount(raw: string): string {
+export function toCanonicalAmount(raw: string): string {
   const german = GERMAN_AMOUNT.exec(raw);
   if (german) {
     const [, sign, whole, cents] = german;

@@ -1,5 +1,5 @@
-import { can } from '@/access/access'
-import { Bookmark, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { can, isMechanicProfile } from '@/access/access'
+import { Warehouse, Bookmark, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
@@ -294,6 +294,24 @@ function getPlannerSection(plannerSearch: string): QuickActionSection {
   }
 }
 
+/** Cmd+K of the mechanic shell: the tyre storage search is the one page a technician can open from it (AUT-4182). */
+function getMechanicTyreSections(context: NavAccessContext | null, query: string): QuickActionSection[] {
+  if (!context || !isMechanicProfile(context.access) || !can(context.access, 'tyre.set.move')) return []
+  if (parseSearchInput(query).types) return []
+  const section: QuickActionSection = {
+    heading: i18n.t('nav:globalSearch.quickActions.tyrePrepare.heading'),
+    items: [
+      {
+        href: APP_ROUTE_PATHS.tyreStorage,
+        icon: Warehouse,
+        label: i18n.t('nav:globalSearch.quickActions.tyreSearch.label'),
+        description: i18n.t('nav:globalSearch.quickActions.tyreSearch.description'),
+      },
+    ],
+  }
+  return filterQuickActionSections([section], query)
+}
+
 /** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
 function canOfferPaletteSections(context: NavAccessContext | null, query: string): context is NavAccessContext {
   return Boolean(context) && can(context?.access, 'workshop.order.read') && !parseSearchInput(query).types
@@ -313,7 +331,7 @@ export function getPaletteSections(
   tyrePrepareListEnabled = false,
   currentLocation?: { pathname: string; search: string },
 ): QuickActionSection[] {
-  if (!canOfferPaletteSections(context, query)) return []
+  if (!canOfferPaletteSections(context, query)) return getMechanicTyreSections(context, query)
 
   const navigation = getNavigationSection(context)
   const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled)] : []

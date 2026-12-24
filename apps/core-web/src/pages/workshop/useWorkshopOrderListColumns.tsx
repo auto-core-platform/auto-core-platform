@@ -8,7 +8,8 @@ import { DataTablePendingIcon, isDataTablePendingRow } from '@/components/data-t
 import { EstimateStateBadge, useEstimateStateText } from '@/components/workshop/EstimateStateBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatCurrency, formatDateTime } from '@/lib/format'
-import { isWorkshopOrderOverdue } from './workshop-order-list-fields'
+import { isWorkshopOrderOverdue, isWorkshopPickupOverdue } from './workshop-order-list-fields'
+import { WorkshopOrderBlockerCell } from './WorkshopOrderBlockerCell'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 
 export function useWorkshopOrderListColumns(
@@ -134,6 +135,43 @@ export function useWorkshopOrderListColumns(
               ))}
             </div>
           ),
+      },
+      {
+        // The column id is the server's sort field: ascending lists the longest wait first (AUT-4022).
+        id: 'blockerSince',
+        // Not the duration itself: a reason without one must still show on the phone card.
+        accessorFn: (row) => row.blocker?.kind ?? '',
+        meta: { mobile: 'additional', label: t('orders.list.columns.reason') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.reason')} />
+        ),
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) || !row.original.blocker ? (
+            '–'
+          ) : (
+            <WorkshopOrderBlockerCell blocker={row.original.blocker} t={t} />
+          ),
+      },
+      {
+        id: 'pickupPromisedAt',
+        accessorFn: (row) => row.pickupPromisedAt ?? '',
+        meta: { mobile: 'additional', label: t('orders.list.columns.pickup') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.pickup')} />
+        ),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const order = row.original
+          if (isDataTablePendingRow(order) || !order.pickupPromisedAt) return '–'
+          return (
+            <span className="flex flex-wrap items-center gap-2">
+              <span>{formatDateTime(order.pickupPromisedAt)}</span>
+              {isWorkshopPickupOverdue(order) ? (
+                <Badge variant="destructive">{t('orders.list.overdue')}</Badge>
+              ) : null}
+            </span>
+          )
+        },
       },
       {
         accessorKey: 'total',

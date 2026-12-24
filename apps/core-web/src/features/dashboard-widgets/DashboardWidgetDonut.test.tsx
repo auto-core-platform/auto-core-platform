@@ -60,6 +60,11 @@ describe('donut widget legend (AUT-2864)', () => {
     expect(screen.getByRole('link', { name: 'Golf 2' })).toHaveAttribute('href', '/vehicles?filter_model=Golf')
   })
 
+  it('WHEN the list has its own URL parameter THEN the legend entry links with it', () => {
+    renderDonut('estimates', 'status', ['SENT'])
+    expect(screen.getByRole('link', { name: /1$/ })).toHaveAttribute('href', '/estimates?status=SENT')
+  })
+
   it.each([0, 1, 2, 3, 4])('WHEN the slice of value %i is clicked THEN its filtered list opens', (index) => {
     renderDonut('vehicles', 'model', MODELS)
     fireEvent.click(screen.getByRole('button', { name: `Segment Modell ${index + 1}` }))
