@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 
 import type { AttendanceDaySummary as AttendanceDaySummaryData } from '@/api/hr'
-import { AddBreakButton } from './AddBreakButton'
 import { formatTimeInZone } from '@/lib/format'
 
 const TICK_MS = 30_000
@@ -37,11 +36,14 @@ type AttendanceDaySummaryProps = {
   summary: AttendanceDaySummaryData | undefined
   timezone: string
   t: TFunction<'hr'>
-  /** Set where the viewer may add entries: the missing-break hint then leads to the break dialog (AUT-3006). */
-  onAddBreak?: () => void
+  /**
+   * Shown next to the missing-break hint (AUT-3006). A slot, not an import: the phone punch sheet loads this
+   * module at startup, so the action registry behind the button must stay with the page that passes it.
+   */
+  breakAction?: ReactNode
 }
 
-export function AttendanceDaySummary({ summary, timezone, t, onAddBreak }: AttendanceDaySummaryProps) {
+export function AttendanceDaySummary({ summary, timezone, t, breakAction }: AttendanceDaySummaryProps) {
   const runningSince = summary?.runningSince ?? null
   const now = useNow(runningSince !== null)
 
@@ -76,7 +78,7 @@ export function AttendanceDaySummary({ summary, timezone, t, onAddBreak }: Atten
           <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
             {t('clock.summary.breakMissing', { pause: formatDayMinutes(summary.pauseMinutes).replace(' h', '') })}
           </p>
-          {onAddBreak ? <AddBreakButton onAddBreak={onAddBreak} /> : null}
+          {breakAction}
         </div>
       ) : null}
     </div>

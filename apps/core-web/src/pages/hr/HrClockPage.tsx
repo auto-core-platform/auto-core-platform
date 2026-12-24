@@ -31,6 +31,7 @@ import { canReadEmployees } from '@/features/actions/action-role-predicates'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { AddBreakButton } from '@/components/hr/AddBreakButton'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { AttendanceChangeNote, OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
@@ -198,7 +199,7 @@ function SelectedDaySummary({ day, employeeId, timezone, t, onAction }: { day: s
   const addBreak = useCallback(() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' }), [onAction, employeeId, day])
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} onAddBreak={addBreak} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} breakAction={<AddBreakButton onAddBreak={addBreak} />} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}

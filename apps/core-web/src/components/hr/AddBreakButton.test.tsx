@@ -6,6 +6,7 @@ import { accessForRole } from '@/access/test-access'
 import { i18n } from '@/lib/i18n'
 import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { AddBreakButton } from './AddBreakButton'
 import { AttendanceDaySummary } from './AttendanceDaySummary'
 
 registerGermanUiForTests()
@@ -21,7 +22,7 @@ describe('AUT-3006 "Pause nachtragen"', () => {
 
   const onAddBreak = vi.fn()
   const renderSummary = (breakMissing = true) => render(
-    <AttendanceDaySummary summary={{ ...summary, breakMissing }} timezone='Europe/Vienna' t={i18n.getFixedT('de', 'hr')} onAddBreak={onAddBreak} />,
+    <AttendanceDaySummary summary={{ ...summary, breakMissing }} timezone='Europe/Vienna' t={i18n.getFixedT('de', 'hr')} breakAction={<AddBreakButton onAddBreak={onAddBreak} />} />,
   )
   const paletteAction = () => renderHook(() => useMountedPageActions()).result.current.find((item) => item.id === 'hrAttendance.addBreak')
 
