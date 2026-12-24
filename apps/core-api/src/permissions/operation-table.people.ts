@@ -60,6 +60,16 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'employee_identity',
     'own_record',
   ]),
+  'HrController.myAttendance': op('hr.self.clock.read', EVERY_ROLE, 'self', [
+    'employee_identity',
+    'own_record',
+  ]),
+  'HrController.myAttendanceDayTotals': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.punch': op('hr.self.clock.punch', BACK_OFFICE_TECH, 'self', [
     'employee_identity',
     'own_record',

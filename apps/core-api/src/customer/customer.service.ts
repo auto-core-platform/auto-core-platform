@@ -709,7 +709,7 @@ export class CustomerService {
       throw new BadRequestException({
         code: CUSTOMER_HAS_ACTIVE_REFERENCES_CODE,
         message:
-          'Customer cannot be deleted because it has linked orders or invoices. Block the customer (block level ALL) or use GDPR erasure instead.',
+          'Customer cannot be deleted because it has linked orders, invoices or tyre sets. Block the customer (block level ALL) or use GDPR erasure instead.',
       });
     }
 

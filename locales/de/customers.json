@@ -97,7 +97,7 @@
       "privacyStale": "DSGVO veraltet",
       "advertisingBlocked": "Werbung gesperrt"
     },
-    "deleteBlockedAskAdmin": "Verknüpfte Aufträge oder Rechnungen. Bitte Administrator fragen."
+    "deleteBlockedAskAdmin": "Verknüpfte Aufträge, Rechnungen oder Reifensätze. Bitte Administrator fragen."
   },
   "peek": {
     "titleFallback": "Kunde",
@@ -308,8 +308,11 @@
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
+    "legacyOpenItemsOldest": "Ältester Stand: {{date}}",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
+    "legacyOpenItemsDetailMixed_one": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
+    "legacyOpenItemsDetailMixed_other": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
     "legacyCredit": "Vorsystem: Guthaben {{amount}}",
     "legacyCreditToOffset_one": "Vorsystem: Guthaben {{amount}}, {{count}} Posten zu verrechnen",
     "legacyCreditToOffset_other": "Vorsystem: Guthaben {{amount}}, {{count}} Posten zu verrechnen",

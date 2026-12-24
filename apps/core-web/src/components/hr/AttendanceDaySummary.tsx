@@ -24,7 +24,7 @@ function useNow(active: boolean): number {
   return now
 }
 
-function SummaryTile({ label, minutes, testId }: { label: string; minutes: number; testId: string }) {
+export function SummaryTile({ label, minutes, testId }: { label: string; minutes: number; testId: string }) {
   return (
     <div className='rounded-md border bg-background px-2 py-2 sm:px-3' data-testid={testId}>
       <dt className='text-xs text-muted-foreground'>{label}</dt>

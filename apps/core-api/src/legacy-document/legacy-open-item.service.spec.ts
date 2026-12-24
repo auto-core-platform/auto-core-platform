@@ -153,8 +153,11 @@ describe('LegacyOpenItemService.exportCsv', () => {
           ),
         ),
     );
+    const groupBy = jest.fn(() =>
+      Promise.resolve([{ legal_entity_id: 'le-1' }]),
+    );
     const service = new LegacyOpenItemService(
-      { legacyDocument: { findMany } } as never,
+      { legacyDocument: { findMany, groupBy } } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
     );
     return { service, findMany };
@@ -195,8 +198,11 @@ describe('LegacyOpenItemService.exportCsv sorted', () => {
     const findMany = jest.fn((args: { where: { tenant_id?: string } }) =>
       Promise.resolve(args.where.tenant_id === 't1' ? rows : []),
     );
+    const groupBy = jest.fn(() =>
+      Promise.resolve([{ legal_entity_id: 'le-1' }]),
+    );
     const service = new LegacyOpenItemService(
-      { legacyDocument: { findMany } } as never,
+      { legacyDocument: { findMany, groupBy } } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
     );
     const lines: string[] = [];
@@ -245,7 +251,14 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     );
     const service = new LegacyOpenItemService(
       {
-        legacyDocument: { count: countMock, aggregate, findFirst },
+        legacyDocument: {
+          count: countMock,
+          aggregate,
+          findFirst,
+          groupBy: jest.fn(() =>
+            Promise.resolve([{ legal_entity_id: 'le-1' }]),
+          ),
+        },
         invoice: { findMany },
       } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
@@ -325,7 +338,13 @@ describe('LegacyOpenItemService.customerTotals', () => {
   type Args = { where: unknown };
 
   function build(groups: unknown[], overdueRows: unknown[] = []) {
-    const groupBy = jest.fn((_args: Args) => Promise.resolve(groups));
+    const groupBy = jest.fn((args: Args & { by?: string[] }) =>
+      Promise.resolve<unknown[]>(
+        args.by?.[0] === 'legal_entity_id'
+          ? [{ legal_entity_id: 'le1', _sum: {}, _count: { _all: 0 } }]
+          : groups,
+      ),
+    );
     const aggregate = jest.fn((_args: Args) =>
       Promise.resolve({
         _sum: { remaining_amount: new Prisma.Decimal(groups.length * 10) },
@@ -347,6 +366,10 @@ describe('LegacyOpenItemService.customerTotals', () => {
             Promise.resolve({ payload_json: { balance_as_of: '2000-01-31' } }),
         },
         customer: { findMany: customers },
+        legalEntity: {
+          findMany: () =>
+            Promise.resolve([{ id: 'le1', name: 'Autohaus Eins' }]),
+        },
       } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
     );
@@ -379,6 +402,16 @@ describe('LegacyOpenItemService.customerTotals', () => {
     const result = await service.customerTotals({}, { page: 2, pageSize: 1 });
     expect(result).toEqual({
       as_of: '2000-01-31',
+      legal_entities: [
+        {
+          legal_entity_id: 'le1',
+          name: 'Autohaus Eins',
+          as_of: '2000-01-31',
+          count: 0,
+          remaining_amount: '0.00',
+          overdue_amount: '0.00',
+        },
+      ],
       closed: false,
       items: [
         {
@@ -458,6 +491,7 @@ describe('LegacyOpenItemService.list', () => {
           aggregate: () => Promise.resolve({ _sum: {} }),
           groupBy: () => Promise.resolve([]),
         },
+        legalEntity: { findMany: () => Promise.resolve([]) },
         migrationRun: { count: () => Promise.resolve(0) },
         customer: {
           findMany: () =>

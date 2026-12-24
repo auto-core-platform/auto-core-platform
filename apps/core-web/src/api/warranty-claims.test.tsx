@@ -45,6 +45,7 @@ function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyClaim {
     externalReference: null,
     decisionDate: null,
     decisionNote: null,
+    decisionOutcome: null,
     submittedAt: null,
     closedAt: null,
     pdfGenerationError: null,

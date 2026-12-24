@@ -17,6 +17,17 @@ import {
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { HR_FIELD_TOO_LONG_CONTEXT } from './hr-field-limits.js';
 
+/** Own attendance of the signed-in person: deliberately without `employeeId`. */
+export class QueryMyAttendanceDto {
+  @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
+  @IsCalendarDate('DATE_INVALID')
+  from!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-08-31' })
+  @IsCalendarDate('DATE_INVALID')
+  to!: string;
+}
+
 export class QueryHrAttendanceDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
   @IsCalendarDate('DATE_INVALID')
