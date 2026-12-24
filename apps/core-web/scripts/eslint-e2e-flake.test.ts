@@ -9,11 +9,14 @@ const eslint = new ESLint({ cwd: webRoot, overrideConfigFile: path.join(webRoot,
 const GEOMETRY = 'e2e-flake/no-one-off-geometry'
 const CAPTURE = 'e2e-flake/no-one-off-capture'
 
-async function rulesFor(code: string) {
-  const [result] = await eslint.lintText(code, { filePath: path.join(webRoot, 'e2e/example.spec.ts') })
+async function rulesFor(code: string, file = 'e2e/example.spec.ts') {
+  const [result] = await eslint.lintText(code, { filePath: path.join(webRoot, file) })
   expect(result.messages.filter((message) => message.fatal)).toEqual([])
   return result.messages.map((message) => message.ruleId)
 }
+
+const BRANCH = 'e2e-flake/no-one-off-branch'
+const STRICT_TEST = 'e2e-flake/strict-test-import'
 
 const inTest = (body: string) => `test('example', async ({ page }) => {\n${body}\n})`
 
@@ -146,4 +149,84 @@ it('turns on the four plugin rules', async () => {
     'playwright/no-wait-for-timeout',
     'playwright/prefer-web-first-assertions',
   ])
+})
+
+describe(BRANCH, () => {
+  // Shortened from hr-employee-account.spec.ts before #3627: the list is still loading, so a desktop takes the phone branch.
+  const rowMenu = (open: string, imports = '') => `${imports}
+    async function openRowMenu(page: Page, name: string) {
+      const row = page.getByRole('row').filter({ hasText: name })
+      if (await row.count()) {
+        await row.click({ button: 'right' })
+        return
+      }
+      await page.getByRole('listitem').filter({ hasText: name }).click()
+    }
+    test('deactivates', async ({ page }) => {
+      ${open}
+      await openRowMenu(page, 'Huber')
+    })`
+  const OPEN = `await page.goto('/hr/employees')`
+
+  it.each([
+    ['the helper fixed in #3627', rowMenu(OPEN)],
+    ['a load state before it, which says nothing about the list', rowMenu(`${OPEN}; await page.waitForLoadState('domcontentloaded')`)],
+    ['a mock helper before it', rowMenu(`${OPEN}; await mockSites(page)`, `import { mockSites } from './utils/sites'`)],
+    ['a helper of the file that opens the page last', rowMenu('await openList(page)') + `\nasync function openList(page: Page) { ${OPEN} }`],
+    ['a choice between two locators', inTest(`await open.click(); const field = (await a.count()) > 0 ? a : b; await field.fill('x')`)],
+    ['a second click when the first one did not open it', inTest(`await page.keyboard.press('Escape'); if (!(await dialog.isVisible())) await open.click()`)],
+  ])('reports %s', async (_name, code) => {
+    expect(await rulesFor(code)).toEqual([BRANCH])
+  })
+
+  it.each([
+    ['a caller that waited for the list', rowMenu(`${OPEN}; await expect(page.getByText('Huber').first()).toBeVisible()`)],
+    ['a helper of the file that waits last', rowMenu('await openList(page)') + `\nasync function openList(page: Page) { ${OPEN}; await expect(page.getByRole('list')).toBeVisible() }`],
+    ['an imported helper that may wait', rowMenu(`await openList(page)`, `import { openList } from './helpers/list'`)],
+    ['a wait for the response', inTest(`await open.click(); await page.waitForResponse('/x'); if (await row.count()) await row.click()`)],
+    ['a wait for either result', inTest(`${OPEN}; await expect(row.or(card).first()).toBeVisible(); if (await row.count()) await row.click(); else await card.click()`)],
+    ['a retry', inTest(`${OPEN}; await expect(async () => { if (await next.isVisible()) await next.click(); await expect(cell).toBeVisible() }).toPass()`)],
+    ['leaving a loop', inTest(`await next.click(); for (;;) { if (!(await next.isVisible())) break; await next.click() }`)],
+    ['measuring only visible buttons', inTest(`await open.click(); if (await button.isVisible()) checked += 1`)],
+    ['the viewport width', inTest(`${OPEN}; if (width < 768) await card.click(); else await row.click()`)],
+  ])('accepts %s', async (_name, code) => {
+    expect(await rulesFor(code)).toEqual([])
+  })
+})
+
+describe(STRICT_TEST, () => {
+  it.each([
+    ['the named import', `import { expect, test, type Page } from '@playwright/test'`],
+    ['a renamed import', `import { test as base } from '@playwright/test'`],
+    ['a namespace import', `import * as playwright from '@playwright/test'`],
+    ['a passed on test', `export { test, expect } from '@playwright/test'`],
+    ['a passed on module', `export * from '@playwright/test'`],
+    ['two imports, once', `import { test } from '@playwright/test'; import playwright from 'playwright/test'`],
+  ])('reports %s', async (_name, code) => {
+    expect(await rulesFor(code)).toEqual([STRICT_TEST])
+  })
+
+  it.each([
+    ['the strict test', `import { expect, test, type Page } from './fixtures/test'`],
+    ['types', `import type { Page } from '@playwright/test'; import { type test } from '@playwright/test'`],
+    ['passed on types', `export type { Page } from '@playwright/test'; export { expect } from '@playwright/test'`],
+    ['other values', `import { devices, expect } from '@playwright/test'`],
+  ])('accepts %s', async (_name, code) => {
+    expect(await rulesFor(code)).toEqual([])
+  })
+
+  it.each(['e2e/utils/helper.ts', 'e2e/a.test.ts'])('applies to %s', async (file) => {
+    expect(await rulesFor(`export { test } from '@playwright/test'`, file)).toEqual([STRICT_TEST])
+  })
+
+  it.each(['e2e/fixtures/test.ts', 'e2e/visual/a.visual.spec.ts', 'e2e/perf/a.perf.spec.ts'])('does not apply to %s', async (file) => {
+    expect(await rulesFor(`import { test } from '@playwright/test'`, file)).toEqual([])
+  })
+
+  it('reports only the module name, so that an older spec can change its import list', async () => {
+    const code = `import { expect, test } from '@playwright/test'`
+    const [result] = await eslint.lintText(code, { filePath: path.join(webRoot, 'e2e/example.spec.ts') })
+    const [{ column, endColumn }] = result.messages
+    expect(code.slice(column - 1, endColumn! - 1)).toBe(`'@playwright/test'`)
+  })
 })

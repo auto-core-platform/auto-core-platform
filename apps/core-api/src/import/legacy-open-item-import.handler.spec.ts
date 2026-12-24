@@ -1,4 +1,4 @@
-import { ImportRowAction, Prisma } from '@prisma/client';
+import { ImportJobStatus, ImportRowAction, Prisma } from '@prisma/client';
 import { ImportWorkerOrchestration } from './import-worker-orchestration.js';
 import { LegacyOpenItemImportHandler } from './legacy-open-item-import.handler.js';
 
@@ -44,6 +44,7 @@ function build(
     prisma as never,
     {} as never,
     {} as never,
+    { emitEntityUpdated: jest.fn() },
   );
   return { handler, rowFind, runFind, prisma };
 }
@@ -311,5 +312,66 @@ describe('LegacyOpenItemImportHandler snapshot replacement', () => {
       }),
     ).resolves.toEqual({ ...totals, error: 1 });
     expect(prisma.legacyDocument.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('LegacyOpenItemImportHandler.apply realtime signal (AUT-2985)', () => {
+  function run({
+    status = ImportJobStatus.APPLIED,
+    failedRows = 0,
+    publishedNow = true,
+  }: {
+    status?: ImportJobStatus;
+    failedRows?: number;
+    publishedNow?: boolean;
+  } = {}) {
+    const order: string[] = [];
+    const prisma = {
+      importJob: {
+        findFirst: jest.fn().mockResolvedValue({ migration_run_id: 'run-1' }),
+      },
+      importJobRow: { count: jest.fn().mockResolvedValue(failedRows) },
+      $transaction: jest.fn(async () => {
+        order.push('commit');
+        return publishedNow ? { asOf: '2026-12-18' } : null;
+      }),
+    };
+    const emit = jest.fn(() => order.push('emit'));
+    const handler = new LegacyOpenItemImportHandler(
+      prisma as never,
+      {} as never,
+      { run: jest.fn().mockResolvedValue({ status }) } as never,
+      { emitEntityUpdated: emit },
+    );
+    const apply = handler.apply({
+      tenantId: 't1',
+      job: { ...job },
+      rows: [],
+      actorUserId: 'user-1',
+    } as never);
+    return { apply, emit, order };
+  }
+
+  it('sends one event for the published snapshot, after the commit and however many rows it has', async () => {
+    const { apply, emit, order } = run();
+    await apply;
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith('t1', {
+      type: 'LEGACY_OPEN_ITEM_SNAPSHOT',
+      action: 'UPDATED',
+      entityId: 'run-1',
+      asOf: '2026-12-18',
+    });
+    expect(order).toEqual(['commit', 'emit']);
+  });
+
+  it.each([
+    ['a batch that is not the last', { status: ImportJobStatus.APPLYING }],
+    ['a snapshot with a blocked row', { failedRows: 1 }],
+    ['a run that was published before', { publishedNow: false }],
+  ])('sends nothing for %s', async (_name, options) => {
+    const { apply, emit } = run(options);
+    await apply;
+    expect(emit).not.toHaveBeenCalled();
   });
 });
