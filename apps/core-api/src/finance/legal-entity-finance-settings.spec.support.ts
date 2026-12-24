@@ -99,6 +99,7 @@ export function createFinanceFakeTx(options: {
     },
   ]);
   const sequences = table([]);
+  const creditNoteSequences = table([]);
   const invoices = table(
     (options.invoiceNumbers ?? []).map((invoice_number) => ({
       id: nextId('inv'),
@@ -173,6 +174,10 @@ export function createFinanceFakeTx(options: {
         Object.assign(tenantSettings.rows[0], data);
         return { count: 1 };
       }),
+    },
+    creditNoteSequence: { findFirst: creditNoteSequences.findFirst },
+    creditNote: {
+      findMany: jest.fn(async () => []),
     },
     invoice: {
       findMany: invoices.findMany,
@@ -257,14 +262,26 @@ export const OPEN_ENTITY_SETTINGS = {
   id: 'les-1',
   legal_entity_id: 'le-1',
   invoice_prefix: 'RE-{YYYY}-',
+  credit_note_prefix: 'GS-{YYYY}-',
   next_invoice_number: 1,
   lock_date: null,
+};
+
+/** Seller without any e-invoicing record: the issuance gate lets the document through. */
+export const UNRESTRICTED_SELLER = {
+  id: 'le-1',
+  country_iso: 'AT',
+  eInvoiceSetting: null,
+  eInvoiceApprovals: [],
+  eInvoiceRecipients: [],
 };
 
 /** Table mocks `generateInvoiceNumber` needs on a hand-written transaction client mock. */
 export function invoiceNumberTableMocks() {
   return {
-    legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue(UNRESTRICTED_SELLER),
+    },
     legalEntityFinanceSettings: {
       findFirst: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
       update: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),

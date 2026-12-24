@@ -50,6 +50,7 @@ import {
   loadFinalizableTradeIn,
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
   assertNoTradeInOnStandardSale,
@@ -296,6 +297,12 @@ export class VehicleSaleFinalizeService {
       commitmentContext,
       lockInvoiceRow: false,
       inKindCredit: tradeIn?.purchase_price,
+    });
+    await assertEInvoiceIssuanceAllowed(tx, {
+      tenantId,
+      legalEntityId: prepared.ownership.legalEntityId,
+      customer: posted.customer,
+      supplyDate: prepared.supplyTo,
     });
     const invoiceNumber = await assignInvoiceNumber(
       tx,
