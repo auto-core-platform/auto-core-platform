@@ -14,13 +14,12 @@ describe('workshop billed lines', () => {
 
   function fakeTx(invoices: unknown[], taskBearer: CostBearer = 'CUSTOMER') {
     const findMany = jest.fn().mockResolvedValue(invoices);
+    const findTask = jest.fn().mockResolvedValue({ cost_bearer: taskBearer });
     const tx = {
       invoice: { findMany },
-      workshopTask: {
-        findFirst: jest.fn().mockResolvedValue({ cost_bearer: taskBearer }),
-      },
+      workshopTask: { findFirst: findTask },
     } as unknown as Prisma.TransactionClient;
-    return { tx, findMany };
+    return { tx, findMany, findTask };
   }
 
   const code = (value: string) => ({ response: { code: value } });
@@ -57,9 +56,8 @@ describe('workshop billed lines', () => {
 
   /** A guarded change of a task whose stored lines go from `before` to `after`. */
   function change(invoices: unknown[], before: object[], after: object[]) {
-    const { tx } = fakeTx(invoices);
-    jest
-      .mocked(tx.workshopTask.findFirst)
+    const { tx, findTask } = fakeTx(invoices);
+    findTask
       .mockResolvedValueOnce({ line_items: before })
       .mockResolvedValueOnce({ line_items: after });
     return guardBilledLines(tx, 't-1', 'task-1', () => Promise.resolve());
