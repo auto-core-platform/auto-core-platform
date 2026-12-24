@@ -38,12 +38,16 @@ function coversInstant(
     : occurredAt.getTime() >= noon.getTime();
 }
 
-/** Confirmed (BOOKED) vacation of the employee that covers the local day of `occurredAt`; cancelled, rejected and pending never match. */
+/**
+ * Confirmed (BOOKED) absences of the employee on the local day, of every type unless `leaveType` narrows it;
+ * cancelled, rejected and pending never match.
+ */
 export async function findLeaveOnDay(
   client: LeaveClient,
   tenantId: string,
   employeeId: string,
   dayText: string,
+  leaveType?: LeaveType,
 ): Promise<LeaveOnDay[]> {
   const day = new Date(`${dayText}T00:00:00Z`);
   const rows = await client.leaveRequest.findMany({
@@ -51,7 +55,7 @@ export async function findLeaveOnDay(
       tenant_id: tenantId,
       employee_id: employeeId,
       status: LeaveRequestStatus.BOOKED,
-      leave_type: LeaveType.VACATION,
+      leave_type: leaveType,
       start_on: { lte: day },
       end_on: { gte: day },
     },
@@ -69,7 +73,13 @@ export async function findBlockingLeave(
   timezone: string,
 ): Promise<LeaveOnDay | null> {
   const dayText = formatLocalDate(occurredAt, timezone);
-  const leaves = await findLeaveOnDay(client, tenantId, employeeId, dayText);
+  const leaves = await findLeaveOnDay(
+    client,
+    tenantId,
+    employeeId,
+    dayText,
+    LeaveType.VACATION,
+  );
   return (
     leaves.find((leave) =>
       coversInstant(leave.dayPart, occurredAt, timezone, dayText),
@@ -92,7 +102,7 @@ export function attendanceOnLeaveReasonRequired(): BadRequestException {
   });
 }
 
-/** One effective day part of all booked vacations of the day (MORNING + AFTERNOON make a full day). */
+/** One effective day part of all booked absences of the day (MORNING + AFTERNOON make a full day). */
 export function combinedDayPart(
   leaves: readonly LeaveOnDay[],
 ): LeaveDayPart | null {
@@ -108,8 +118,8 @@ export function combinedDayPart(
 }
 
 /**
- * Vacation plus worked time inside the vacation part of the day. `workedMinutes(from, to)` is the work in that
- * range; the other half of a half-day vacation may be worked without a conflict.
+ * Absence plus worked time inside the absent part of the day. `workedMinutes(from, to)` is the work in that
+ * range; the other half of a half-day absence may be worked without a conflict.
  */
 export function hasLeaveWorkConflict(
   leaves: readonly LeaveOnDay[],
