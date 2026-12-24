@@ -22,10 +22,11 @@ export type ClaimedTask = {
   /** Net of the task's lines that are not on the claim; they move with the task. */
   otherCents: number
   /** Bearer of each claimed line, and whether the line carries its own one (the task select cannot change it). */
-  lines: { payer: CostBearer; hasOwnBearer: boolean }[]
+  lines: { payer: CostBearer; hasOwnBearer: boolean; billed: boolean }[]
 }
 
-type BillingInvoices = WorkshopOrder['invoices']
+/** What of the order says which lines and payers can still be billed. */
+export type OrderBilling = Pick<WorkshopOrder, 'invoices' | 'billing_round' | 'billedLineItemIds'>
 
 /** The bearer the claim type stands for when the manufacturer (or the shop) pays. */
 const CLAIM_BEARER: Record<WarrantyClaimType, CostBearer> = {
@@ -86,13 +87,26 @@ function billableLines(task: WorkshopTask) {
   return (task.lineItems ?? []).filter((line) => line.partExecutionStatus !== 'CANCELLED')
 }
 
-/** Bearers whose invoice has left the draft state. A fully credited one no longer counts: it is billed again (AUT-4049). */
-function invoicedBearers(invoices: BillingInvoices): ReadonlySet<CostBearer> {
+/**
+ * Bearers whose invoice of the current billing round has left the draft state: they take no more lines. Invoices
+ * of an earlier round or credited in full do not count (AUT-4049); what they billed is in billedLineItemIds.
+ */
+function invoicedBearers(order: OrderBilling): ReadonlySet<CostBearer> {
   return new Set(
-    (invoices ?? [])
-      .filter((invoice) => invoice.status !== 'DRAFT' && !invoice.fully_credited_at)
+    (order.invoices ?? [])
+      .filter(
+        (invoice) =>
+          invoice.status !== 'DRAFT' &&
+          !invoice.fully_credited_at &&
+          (invoice.billing_round ?? 0) === (order.billing_round ?? 0),
+      )
       .map((invoice) => invoice.cost_bearer ?? 'CUSTOMER'),
   )
+}
+
+/** The claimed lines that an earlier round has not billed yet: only they can still change their payer. */
+function openLines(tasks: readonly ClaimedTask[]) {
+  return tasks.flatMap((task) => task.lines.filter((line) => !line.billed))
 }
 
 /** The newest claim that still says something about a line decides about it. */
@@ -112,15 +126,16 @@ export function findClaimBillingIssues(input: {
   tasks: readonly WorkshopTask[]
   claims: readonly WarrantyClaim[]
   splitEnabled: boolean
-  invoices: BillingInvoices
+  order: OrderBilling
 }): ClaimBillingIssue[] {
   const byLine = claimsByLine(input.claims)
-  const invoiced = invoicedBearers(input.invoices)
+  const invoiced = invoicedBearers(input.order)
+  const billed = new Set(input.order.billedLineItemIds)
   const issues = new Map<string, ClaimBillingIssue>()
   for (const task of input.tasks) {
     for (const line of billableLines(task)) {
       const match = byLine.get(line.id)
-      if (!match) continue
+      if (!match || billed.has(line.id)) continue
       const payer = billedPayer(task, line, input.splitEnabled)
       if (invoiced.has(payer) || !contradicts(match.kind, match.claim.type, payer)) continue
       const key = `${task.id}:${match.claim.id}:${payer}`
@@ -144,8 +159,10 @@ export function claimedTasks(
   claim: Pick<WarrantyClaim, 'lines'>,
   tasks: readonly WorkshopTask[],
   splitEnabled: boolean,
+  billedLineItemIds?: readonly string[],
 ): ClaimedTask[] {
   const claimed = new Set(claim.lines.map((line) => line.workshopTaskLineItemId))
+  const billed = new Set(billedLineItemIds)
   return tasks.flatMap((task) => {
     const lines = billableLines(task)
     const onClaim = lines.filter((line) => claimed.has(line.id))
@@ -157,10 +174,11 @@ export function claimedTasks(
         taskId: task.id,
         title: task.title,
         claimedCents: sum(onClaim),
-        otherCents: sum(lines) - sum(onClaim),
+        otherCents: sum(lines.filter((line) => !claimed.has(line.id) && !billed.has(line.id))),
         lines: onClaim.map((line) => ({
           payer: billedPayer(task, line, splitEnabled),
           hasOwnBearer: line.costBearer != null,
+          billed: billed.has(line.id),
         })),
       },
     ]
@@ -169,12 +187,12 @@ export function claimedTasks(
 
 /** Tasks whose cost bearer has to be set so that their claimed lines go to `payer`. */
 export function tasksToSwitch(tasks: readonly ClaimedTask[], payer: CostBearer): ClaimedTask[] {
-  return tasks.filter((task) => task.lines.some((line) => !line.hasOwnBearer && line.payer !== payer))
+  return tasks.filter((task) => openLines([task]).some((line) => !line.hasOwnBearer && line.payer !== payer))
 }
 
-/** True when every claimed line is billed to `payer` as things stand. */
+/** True when every claimed line that is still open goes to `payer` as things stand. */
 export function isPaidBy(tasks: readonly ClaimedTask[], payer: CostBearer): boolean {
-  return tasks.every((task) => task.lines.every((line) => line.payer === payer))
+  return openLines(tasks).every((line) => line.payer === payer)
 }
 
 /**
@@ -182,17 +200,19 @@ export function isPaidBy(tasks: readonly ClaimedTask[], payer: CostBearer): bool
  * lines, so they would never be billed. A line with its own bearer does not follow its task.
  */
 export function payerBlock(
-  invoices: BillingInvoices,
+  order: OrderBilling,
   tasks: readonly ClaimedTask[],
   payer: CostBearer,
 ): 'invoiced' | 'ownBearer' | null {
   if (isPaidBy(tasks, payer)) return null
-  if (invoicedBearers(invoices).has(payer)) return 'invoiced'
-  const stuck = tasks.some((task) => task.lines.some((line) => line.hasOwnBearer && line.payer !== payer))
+  if (invoicedBearers(order).has(payer)) return 'invoiced'
+  const stuck = openLines(tasks).some((line) => line.hasOwnBearer && line.payer !== payer)
   return stuck ? 'ownBearer' : null
 }
 
-export function isAlreadyBilled(invoices: BillingInvoices, tasks: readonly ClaimedTask[]): boolean {
-  const invoiced = invoicedBearers(invoices)
-  return tasks.some((task) => task.lines.some((line) => invoiced.has(line.payer)))
+/** Nothing is left to change: an earlier round billed every claimed line, or an open one is on an issued invoice. */
+export function isAlreadyBilled(order: OrderBilling, tasks: readonly ClaimedTask[]): boolean {
+  const open = openLines(tasks)
+  const invoiced = invoicedBearers(order)
+  return (tasks.length > 0 && open.length === 0) || open.some((line) => invoiced.has(line.payer))
 }

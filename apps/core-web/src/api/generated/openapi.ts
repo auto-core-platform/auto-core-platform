@@ -17476,6 +17476,8 @@ export interface components {
             status?: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /** @description AUT-4204: billing round of this invoice; the order field of the same name is the current round. */
+            billing_round?: number;
             /**
              * Format: date-time
              * @description AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again.

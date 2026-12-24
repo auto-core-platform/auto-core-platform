@@ -8,6 +8,7 @@ import {
   payerBlock,
   payerOptions,
   tasksToSwitch,
+  type OrderBilling,
 } from './claim-billing'
 
 function task(id: string, costBearer: string, lines: Array<Record<string, unknown>>): WorkshopTask {
@@ -38,13 +39,13 @@ const otherTask = task('t2', 'CUSTOMER', [{ id: 'oil', unitPrice: 120 }])
 const issues = (
   tasks: WorkshopTask[],
   claims: WarrantyClaim[],
-  options: { splitEnabled?: boolean; invoices?: WorkshopOrder['invoices'] } = {},
+  options: { splitEnabled?: boolean; order?: OrderBilling; invoices?: WorkshopOrder['invoices'] } = {},
 ) =>
   findClaimBillingIssues({
     tasks,
     claims,
     splitEnabled: options.splitEnabled ?? true,
-    invoices: options.invoices,
+    order: options.order ?? { invoices: options.invoices },
   })
 
 describe('findClaimBillingIssues (AUT-4204)', () => {
@@ -114,8 +115,48 @@ describe('billing again after a full credit note (AUT-4049)', () => {
   it('offers the payer of the credited invoice and lets the lines move', () => {
     const onCustomer = claimedTasks(claim({}), [pumpTask('CUSTOMER')], true)
     const onGoodwill = claimedTasks(claim({}), [pumpTask('GOODWILL')], true)
-    expect(isAlreadyBilled(credited, onCustomer)).toBe(false)
-    expect(payerBlock(credited, onGoodwill, 'CUSTOMER')).toBeNull()
+    expect(isAlreadyBilled({ invoices: credited }, onCustomer)).toBe(false)
+    expect(payerBlock({ invoices: credited }, onGoodwill, 'CUSTOMER')).toBeNull()
+  })
+})
+
+describe('later billing rounds (AUT-4049)', () => {
+  const invoice = (cost_bearer: string, extra: Record<string, unknown> = {}) => ({
+    id: `inv-${cost_bearer}`,
+    status: 'ISSUED',
+    cost_bearer,
+    billing_round: 0,
+    ...extra,
+  })
+  const supplementary = {
+    billing_round: 1,
+    billedLineItemIds: ['oil'],
+    invoices: [invoice('CUSTOMER')],
+  } as OrderBilling
+
+  it('warns and offers the switch for a line added after a supplementary billing', () => {
+    expect(issues([pumpTask('CUSTOMER')], [claim({})], { order: supplementary })).toHaveLength(1)
+    const claimed = claimedTasks(claim({}), [pumpTask('CUSTOMER')], true, supplementary.billedLineItemIds)
+    expect(isAlreadyBilled(supplementary, claimed)).toBe(false)
+    expect(payerBlock(supplementary, claimed, 'WARRANTY')).toBeNull()
+  })
+
+  it('neither warns nor switches for a line that an earlier round billed', () => {
+    const order = { ...supplementary, billedLineItemIds: ['pump'] }
+    expect(issues([pumpTask('CUSTOMER')], [claim({})], { order })).toEqual([])
+    const claimed = claimedTasks(claim({}), [pumpTask('CUSTOMER')], true, order.billedLineItemIds)
+    expect(isAlreadyBilled(order, claimed)).toBe(true)
+  })
+
+  it('lets the customer take over after the goodwill invoice was credited', () => {
+    const order = {
+      billing_round: 1,
+      billedLineItemIds: ['oil'],
+      invoices: [invoice('CUSTOMER'), invoice('GOODWILL', { fully_credited_at: '2026-01-01T00:00:00.000Z' })],
+    } as OrderBilling
+    const claimed = claimedTasks(claim({}), [pumpTask('GOODWILL')], true, order.billedLineItemIds)
+    expect(isAlreadyBilled(order, claimed)).toBe(false)
+    expect(payerBlock(order, claimed, 'CUSTOMER')).toBeNull()
   })
 })
 
@@ -145,15 +186,15 @@ describe('payer prompt data (AUT-4204)', () => {
       { id: 'inv-c', status: 'ISSUED', cost_bearer: 'CUSTOMER' },
       { id: 'inv-g', status: 'DRAFT', cost_bearer: 'GOODWILL' },
     ] as WorkshopOrder['invoices']
-    expect(payerBlock(invoices, claimed, 'CUSTOMER')).toBe('invoiced')
-    expect(payerBlock(invoices, claimed, 'INTERNAL')).toBeNull()
-    expect(payerBlock(invoices, claimed, 'GOODWILL')).toBeNull()
+    expect(payerBlock({ invoices }, claimed, 'CUSTOMER')).toBe('invoiced')
+    expect(payerBlock({ invoices }, claimed, 'INTERNAL')).toBeNull()
+    expect(payerBlock({ invoices }, claimed, 'GOODWILL')).toBeNull()
   })
 
   it('refuses a payer that a line with its own bearer cannot reach', () => {
     const claimed = claimedTasks(claim({ lineIds: ['pump', 'own'] }), [mixed], true)
-    expect(payerBlock(undefined, claimed, 'WARRANTY')).toBe('ownBearer')
-    expect(payerBlock(undefined, claimedTasks(claim({ lineIds: ['own'] }), [mixed], true), 'INTERNAL')).toBeNull()
+    expect(payerBlock({}, claimed, 'WARRANTY')).toBe('ownBearer')
+    expect(payerBlock({}, claimedTasks(claim({ lineIds: ['own'] }), [mixed], true), 'INTERNAL')).toBeNull()
   })
 
   it('offers the claim bearer on approval and the alternatives on rejection', () => {

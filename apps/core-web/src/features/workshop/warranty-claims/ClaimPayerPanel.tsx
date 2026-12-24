@@ -16,7 +16,8 @@ type ClaimPayerPanelProps = {
 
 function ClaimedTaskRow({ task }: { task: ClaimedTask }) {
   const { t } = useTranslation(['workshop', 'enums'])
-  const payers = [...new Set(task.lines.map((line) => line.payer))]
+  const open = task.lines.filter((line) => !line.billed)
+  const payers = [...new Set((open.length > 0 ? open : task.lines).map((line) => line.payer))]
   return (
     <li className="space-y-0.5">
       <span>
@@ -42,7 +43,8 @@ export function ClaimPayerPanel({ claim, payer, buttonProps }: ClaimPayerPanelPr
 
   const isApproved = outcome === 'APPROVED'
   const options = payerOptions(claim.type, outcome)
-  const matches = isApproved && claimed.every((task) => task.lines.every((line) => options.includes(line.payer)))
+  const open = claimed.flatMap((task) => task.lines.filter((line) => !line.billed))
+  const matches = isApproved && open.length > 0 && open.every((line) => options.includes(line.payer))
   const offered = options.filter((option) => !payerBlockedReason(option))
   const reasons = [...new Set(options.flatMap((option) => payerBlockedReason(option) ?? []))]
 

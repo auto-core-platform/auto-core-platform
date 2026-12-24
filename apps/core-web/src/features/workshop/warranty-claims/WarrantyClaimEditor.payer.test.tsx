@@ -105,6 +105,29 @@ describe("WarrantyClaimEditor: who pays after the decision (AUT-4204)", () => {
     expect(screen.getByRole("button", { name: bearer.INTERNAL })).toBeInTheDocument();
   });
 
+  const firstRound = [
+    { id: "inv-c", status: "ISSUED", cost_bearer: "CUSTOMER", billing_round: 0 },
+  ] as WorkshopOrder["invoices"];
+
+  it("offers the switch for a new line after a supplementary billing", async () => {
+    mockApi();
+    renderEditor(approved(), { invoices: firstRound, billing: { billing_round: 1, billedLineItemIds: [] } });
+
+    expect(await screen.findByRole("button", { name: switchTo(bearer.WARRANTY) })).toBeInTheDocument();
+    expect(screen.queryByText(billing.billed)).not.toBeInTheDocument();
+  });
+
+  it("offers no switch for a line that an earlier round billed", async () => {
+    mockApi();
+    renderEditor(approved(), {
+      invoices: firstRound,
+      billing: { billing_round: 1, billedLineItemIds: ["item-labor"] },
+    });
+
+    expect(await screen.findByText(billing.billed)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: switchTo(bearer.WARRANTY) })).not.toBeInTheDocument();
+  });
+
   it("does not offer an already invoiced warranty payer on approval", async () => {
     mockApi();
     renderEditor(approved(), {

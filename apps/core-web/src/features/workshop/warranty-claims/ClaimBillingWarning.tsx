@@ -48,7 +48,7 @@ export function ClaimBillingWarning({ order }: { order: WorkshopOrder }) {
     tasks: order.tasks ?? [],
     claims: claims.data.data,
     splitEnabled: settings.data.split_invoicing_enabled === true,
-    invoices: order.invoices,
+    order,
   })
   if (issues.length === 0) return null
 

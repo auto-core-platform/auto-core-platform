@@ -11,7 +11,6 @@ import type {
   UpdateWarrantyClaimPayload,
   WarrantyClaim,
   WarrantyClaimStatus,
-  WorkshopOrder,
   WorkshopTask,
 } from "@/api/types";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
@@ -59,6 +58,7 @@ import {
 } from "./WarrantyClaimDecisionDialog";
 import { Textarea } from '@/components/ui/textarea'
 import { ClaimPayerPanel } from "./ClaimPayerPanel";
+import type { OrderBilling } from "./claim-billing";
 import { useClaimPayer } from "./use-claim-payer";
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
@@ -67,8 +67,8 @@ type WarrantyClaimEditorProps = {
   orderNumber: string;
   claim: WarrantyClaim;
   tasks: WorkshopTask[];
-  /** The order's invoices: billed lines cannot change their payer any more. */
-  invoices?: WorkshopOrder["invoices"];
+  /** The order's billing state: billed lines cannot change their payer any more. */
+  order?: OrderBilling;
   /** Line id to the label of the other open claim that already covers it. Those lines cannot be picked. */
   lineClaimedElsewhere: ReadonlyMap<string, string>;
   /** The member's access: the claim actions are gated like their Cmd+K entries. */
@@ -80,7 +80,7 @@ export function WarrantyClaimEditor({
   orderNumber,
   claim,
   tasks,
-  invoices,
+  order = {},
   lineClaimedElsewhere,
   access,
 }: WarrantyClaimEditorProps) {
@@ -263,7 +263,7 @@ export function WarrantyClaimEditor({
     }
   };
 
-  const payer = useClaimPayer({ orderId, claim, tasks, invoices });
+  const payer = useClaimPayer({ orderId, claim, tasks, order });
 
   const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
     orderId,

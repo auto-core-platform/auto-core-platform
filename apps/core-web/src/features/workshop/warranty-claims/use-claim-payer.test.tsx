@@ -32,7 +32,7 @@ describe("useClaimPayer: Cmd+K path (AUT-4204)", () => {
           orderId: "order-1",
           claim: claimFixture({ type: "KULANZ", status: "REJECTED", decisionOutcome: "REJECTED" }),
           tasks: goodwillTasks,
-          invoices: [{ id: "inv-c", status: "ISSUED", cost_bearer: "CUSTOMER" }] as WorkshopOrder["invoices"],
+          order: { invoices: [{ id: "inv-c", status: "ISSUED", cost_bearer: "CUSTOMER" }] as WorkshopOrder["invoices"] },
         }),
       { wrapper },
     );

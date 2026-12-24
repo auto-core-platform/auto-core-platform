@@ -56032,6 +56032,10 @@
               "INTERNAL"
             ]
           },
+          "billing_round": {
+            "type": "number",
+            "description": "AUT-4204: billing round of this invoice; the order field of the same name is the current round."
+          },
           "fully_credited_at": {
             "type": "string",
             "format": "date-time",

@@ -101,6 +101,7 @@ export function renderEditor(
     lineClaimedElsewhere?: Map<string, string>;
     orderTasks?: WorkshopTask[];
     invoices?: WorkshopOrder["invoices"];
+    billing?: Pick<WorkshopOrder, "billing_round" | "billedLineItemIds">;
   } = {},
 ) {
   const queryClient = new QueryClient({
@@ -112,7 +113,7 @@ export function renderEditor(
       orderNumber="WO-2026-0007"
       claim={claim}
       tasks={options.orderTasks ?? tasks}
-      invoices={options.invoices}
+      order={{ invoices: options.invoices, ...options.billing }}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
       access={accessForRole("SALES")}
     />,

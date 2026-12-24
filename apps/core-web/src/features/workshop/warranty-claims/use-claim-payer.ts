@@ -1,39 +1,39 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import type { CostBearer, WarrantyClaim, WorkshopOrder, WorkshopTask } from '@/api/types'
+import type { CostBearer, WarrantyClaim, WorkshopTask } from '@/api/types'
 import { useFinanceSettings } from '@/api/useFinance'
 import { useUpdateWorkshopTask } from '@/api/workshop'
 import type { WarrantyClaimPageHandlers } from '@/features/actions/warranty-claim-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { claimedTasks, isAlreadyBilled, payerBlock, tasksToSwitch } from './claim-billing'
+import { claimedTasks, isAlreadyBilled, payerBlock, tasksToSwitch, type OrderBilling } from './claim-billing'
 
 type UseClaimPayerOptions = {
   orderId: string
   claim: WarrantyClaim
   tasks: WorkshopTask[]
-  invoices: WorkshopOrder['invoices']
+  order: OrderBilling
 }
 
 /**
  * AUT-4204: who pays the claimed tasks once the claim is approved or rejected, and the one click that sets the
  * tasks' cost bearer. Only orders and drafts change: a line on an issued invoice stays as it is.
  */
-export function useClaimPayer({ orderId, claim, tasks, invoices }: UseClaimPayerOptions) {
+export function useClaimPayer({ orderId, claim, tasks, order }: UseClaimPayerOptions) {
   const { t } = useTranslation(['workshop', 'enums'])
   const outcome = claim.status === 'APPROVED' || claim.status === 'REJECTED' ? claim.status : null
   const settings = useFinanceSettings(undefined, { enabled: outcome !== null })
   const updateTask = useUpdateWorkshopTask()
   const splitEnabled = settings.data?.split_invoicing_enabled === true
-  const claimed = outcome ? claimedTasks(claim, tasks, splitEnabled) : []
+  const claimed = outcome ? claimedTasks(claim, tasks, splitEnabled, order.billedLineItemIds) : []
 
   const blockedReasonFor = (split: boolean, lines: typeof claimed) => {
-    if (isAlreadyBilled(invoices, lines)) return t('workshop:warranty.billing.billed')
+    if (isAlreadyBilled(order, lines)) return t('workshop:warranty.billing.billed')
     return split ? undefined : t('workshop:warranty.billing.splitOff')
   }
 
   const payerBlockedReason = (payer: CostBearer, lines: typeof claimed) => {
-    const block = payerBlock(invoices, lines, payer)
+    const block = payerBlock(order, lines, payer)
     if (block === 'invoiced') {
       return t('workshop:warranty.billing.payerInvoiced', { payer: t(`enums:costBearer.${payer}`) })
     }
@@ -48,7 +48,7 @@ export function useClaimPayer({ orderId, claim, tasks, invoices }: UseClaimPayer
       return
     }
     const split = data.split_invoicing_enabled === true
-    const current = claimedTasks(claim, tasks, split)
+    const current = claimedTasks(claim, tasks, split, order.billedLineItemIds)
     const blocked = blockedReasonFor(split, current) ?? payerBlockedReason(payer, current)
     if (blocked) {
       toast.error(blocked)
