@@ -18,6 +18,8 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
     createdAt: at(17),
     corrects_event_id: null,
     voids_original: false,
+    review_confirmed_at: null,
+    review_confirmed_by_user_id: null,
     corrections: [],
     ...overrides,
   };
