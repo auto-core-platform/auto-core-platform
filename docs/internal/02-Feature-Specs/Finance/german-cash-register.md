@@ -58,7 +58,7 @@ The rules sit in the service and also cover the public API and MCP tools. The ma
 ## Slice 2: Daily Comparison
 
 - One record per site and business day: number of the daily closing and totals per payment type, typed from the register's closing receipt. A split by register follows with slice 3, because `Payment` has no register number today.
-- ACP's side comes from the existing payment journal (`finance/payment-journal`), limited to external settlements and payouts with a register receipt, by receipt date (`value` basis). There is no second calculation.
+- ACP's side comes from the existing payment journal (`finance/payment-journal`), limited to external settlements and payouts with a register receipt, by receipt date (`value` basis). A **reversed** external settlement counts on no day: neither its booking row nor its reversal row is included, because a reversal corrects an assignment and moves no money. There is no second calculation.
 - The register also contains money ACP does not know: deposits, payments on invoices of the old system, small sales. The user enters such amounts as "not in ACP" with a reason. Only the rest is a difference.
 - A remaining difference needs a note before the day is marked as checked. ACP never changes payments to make the totals match.
 - The register is the original record. This view is a control, not a cash book, and is labelled as such.
@@ -70,7 +70,7 @@ Port operations: `requestPayment(invoice number, amount, currency, reference)`, 
 - The reference is created by ACP and is unique. A repeated request with the same reference never causes a second payment.
 - If the answer is missing, the payment stays "open at the register". ACP asks again and does not guess. The invoice is not marked as paid.
 - **The register's result is always stored**, because the money has already been taken. New table `external_register_results`: reference (unique per tenant), site, invoice, requested amount, state (`OPEN`, `DONE`, `CANCELLED`), receipt number and date, register number, payment type, received amount, assigned amount.
-- The payment is created from this row for the assigned amount, at most the open balance. Received minus assigned is "to clarify". It is listed and counts on ACP's side in the daily comparison. A person turns it into a customer credit or records that it was paid back on the register.
+- The payment is created from this row for the assigned amount, at most the open balance. Received minus assigned is "to clarify". It is listed and counts on ACP's side in the daily comparison. A person decides: **customer credit** – the assigned amount rises by it, so it is counted once; **paid back on the register** – number, date and payment type of the refund receipt are stored, and the amount counts as negative on that day.
 - A partial payment leaves the rest open.
 - A refund happens on the register first and is booked in ACP as in slice 1.
 - Credentials are stored like other integration secrets and never logged. Card numbers are never requested or stored.
@@ -94,8 +94,9 @@ In phase 1 the takings reach accounting through the register. The ACP export con
 | 9 | Customer pays 60.00 of 100.00 | 40.00 stay open |
 | 10 | 100.00 open, a transfer of 60.00 is matched, then the register reports 100.00 | 40.00 assigned, 60.00 "to clarify"; daily comparison: ACP 100.00, difference 0.00 |
 | 11 | 100.00 paid on day 1, 30.00 refunded on day 5 | Day 1 = 100.00, day 5 = −30.00 |
-| 12 | Closing 510.00, ACP 400.00, "not in ACP" 100.00 | Difference 10.00, note required |
-| 13 | User without access to the site | Not found |
+| 12 | Receipt of 100.00 from day 1 assigned to the wrong invoice, reversed on day 2 and assigned to the right one | Day 1 = 100.00, day 2 = 0.00 |
+| 13 | Closing 510.00, ACP 400.00, "not in ACP" 100.00 | Difference 10.00, note required |
+| 14 | User without access to the site | Not found |
 
 ## Out of Scope
 

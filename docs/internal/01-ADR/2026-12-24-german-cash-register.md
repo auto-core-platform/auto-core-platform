@@ -94,7 +94,7 @@ An own German register on a cloud TSE is decided after the pilot, in a new ADR. 
 ### Positive
 
 - Lower legal risk than an own register, provided that ACP cannot be the first record of a payment.
-- Existing settlement status and tables are reused.
+- Existing settlement status and tables are reused; only slice 3 adds one table for register results.
 - The port allows an own register later without changing the invoice screens.
 
 ### Negative
@@ -139,7 +139,7 @@ Read on 2026-12-24 from repositories, package registries and documentation. Noth
 
 ## Implementation Strategy
 
-0. Written answer of the tax adviser on the hand-over (gate for steps 1 to 3).
+0. Written answer of the tax adviser on the hand-over (gate for steps 1 to 3, except the two rules named in the spec).
 1. Rules for German legal entities, including margin-scheme invoices, credit payouts and wording.
 2. Daily comparison of register totals and ACP payments per site, with typed totals.
 3. `ExternalRegisterPort` and the first adapter, after the product is known.
