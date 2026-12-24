@@ -6,6 +6,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { pageOverflow } from './utils/phone-layout'
 import { heightOf } from './utils/height-of'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' }
 
@@ -55,6 +56,7 @@ const newState = (over: Partial<State> = {}): State => ({ mailStop: flag(), obje
 async function open(page: Page, state: State, options: { width?: number; role?: string; query?: string; lang?: string } = {}) {
   const { width = 375, role, query = '', lang = 'de' } = options
   await mockNoLegacyDocuments(page)
+  await mockScopeContextHandshake(page)
   await page.addInitScript(
     ([language, activeRole]) => {
       window.localStorage.setItem('acp:ui-language', language)
@@ -100,6 +102,12 @@ async function open(page: Page, state: State, options: { width?: number; role?: 
     if (state.mailStop.active) state.mailStop = { ...state.mailStop, consent_event_id: 'consent-new' }
     return r.fulfill(json({ revision: 2, recorded: 1 }, 201))
   })
+  await route(new RegExp(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (r) =>
+    r.fulfill(json({ count: 0, overdue_count: 0, net_open_amount: '0.00', currency: 'EUR' })),
+  )
+  await route(new RegExp(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`), (r) =>
+    r.fulfill(json({ customer_id: CUSTOMER_ID, has_overdue: false })),
+  )
   await page.goto(`/customers/${CUSTOMER_ID}${query}`)
 }
 
