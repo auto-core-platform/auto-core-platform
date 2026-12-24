@@ -59,8 +59,8 @@ const RIM_LABELS: Record<RimTypeValue, string> = {
   ALLOY: 'Alloy',
 };
 
-export const rimTypeLabel = (rimType: RimTypeValue): string =>
-  RIM_LABELS[rimType];
+export const rimTypeLabel = (rimType: RimTypeValue | null): string =>
+  rimType ? RIM_LABELS[rimType] : '';
 
 /** The set's rim type for a scanner value (case-insensitive), or null for an unknown one. */
 export function rimTypeFromLabel(label: string): RimTypeValue | null {

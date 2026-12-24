@@ -40,6 +40,13 @@ describe('DataTableEmptyRow (AUT-2453)', () => {
       </table>,
     )
 
+  it('shows a whenFiltered empty state during a search instead of the reset button (AUT-4021)', () => {
+    renderRow({ emptyState: { ...emptyState, whenFiltered: true }, globalFilter: 'zzzz', onReset: vi.fn() })
+    expect(screen.getByText('Noch keine Fahrzeuge.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anlegen' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deCommon.dataTable.resetFilters })).not.toBeInTheDocument()
+  })
+
   it('offers the page action and no reset while there is no search or filter', () => {
     renderRow({ emptyState, onReset: vi.fn() })
     expect(screen.getByText('Noch keine Fahrzeuge.')).toBeInTheDocument()

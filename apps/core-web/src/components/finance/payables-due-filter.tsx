@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 function useDueLabel() {
   const { t } = useTranslation('finance')
   return (due: PurchaseInvoiceDueFilter) => {
+    if (due === 'pay_week') return t('payables.filter.payWeek')
     if (due === 'overdue') return t('payables.filter.overdue')
     if (due === 'skonto') return t('payables.filter.skonto')
     return t('purchaseBills.list.summary.due_soon')

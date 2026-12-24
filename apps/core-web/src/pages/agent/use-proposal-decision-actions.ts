@@ -13,20 +13,21 @@ import { isBatchApprovable } from './proposal-groups'
 export function useProposalDecisionDefinitions() {
   const { t } = useTranslation('agent')
   return useMemo(() => {
-    const { approve, reject } = createAgentProposalDecisionActions(t)
-    return { approve, reject, approveList: [approve], rejectList: [reject] }
+    const { approve, reject, complete } = createAgentProposalDecisionActions(t)
+    return { approve, reject, complete, approveList: [approve], rejectList: [reject], completeList: [complete] }
   }, [t])
 }
 
-/** Cmd+K entries "Approve proposal" / "Reject proposal" with one child per proposal the member can decide on the open list. */
+/** Cmd+K entries to approve, reject or mark done, with one child per proposal the member can decide on the open list. */
 export function useProposalDecisionPalette(
   proposals: readonly AgentProposal[],
   onApprove: (proposal: AgentProposal) => void,
   onReject: (proposal: AgentProposal) => void,
+  onComplete: (proposal: AgentProposal) => void,
 ) {
   const { t } = useTranslation('agent')
   const access = useActionAccess()
-  const { approveList, rejectList } = useProposalDecisionDefinitions()
+  const { approveList, rejectList, completeList } = useProposalDecisionDefinitions()
   const approveRecord = useMemo(
     () => ({ id: 'approvals', proposals: proposalPaletteItems(t, proposals.filter(isBatchApprovable)) }),
     [proposals, t],
@@ -38,14 +39,27 @@ export function useProposalDecisionPalette(
     }),
     [proposals, t],
   )
+  const completeRecord = useMemo(
+    () => ({
+      id: 'approvals',
+      proposals: proposalPaletteItems(
+        t,
+        proposals.filter((proposal) => proposal.status === 'PENDING' && proposal.tier === 'HUMAN_ONLY'),
+      ),
+    }),
+    [proposals, t],
+  )
   const decide = (run: (proposal: AgentProposal) => void) => (key: string) => {
     const proposal = proposals.find((candidate) => candidate.id === key)
     if (proposal) run(proposal)
   }
   const approve = useStableRun(decide(onApprove))
   const reject = useStableRun(decide(onReject))
+  const complete = useStableRun(decide(onComplete))
   const approveContext = useMemo(() => ({ decide: approve }), [approve])
   const rejectContext = useMemo(() => ({ decide: reject }), [reject])
+  const completeContext = useMemo(() => ({ decide: complete }), [complete])
   usePublishPageActions(approveList, approveRecord, approveContext, access)
   usePublishPageActions(rejectList, rejectRecord, rejectContext, access)
+  usePublishPageActions(completeList, completeRecord, completeContext, access)
 }

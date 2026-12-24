@@ -37,6 +37,11 @@ const mockPrisma = {
   employeeWorkSchedule: {
     findMany: jest.fn(),
   },
+  employeeProductivity: {
+    findMany: jest.fn().mockResolvedValue([]),
+    create: jest.fn(),
+    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+  },
   attendanceEvent: {
     count: jest.fn(),
     findFirst: jest.fn(),
@@ -152,7 +157,7 @@ describe('EmployeeService', () => {
 
     expect(mockPrisma.employee.findMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', is_active: true },
-      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       skip: 0,
       take: 25,
     });
@@ -274,11 +279,51 @@ describe('EmployeeService', () => {
       },
       _sum: { minutes_charged: true },
     });
-    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith({
-      where: { tenant_id: 'tenant-1', code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
+    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', is_active: true },
+      }),
+    );
   });
+
+  it.each([
+    ['AT', 30 * 480],
+    ['DE', null],
+  ])(
+    'suggests the AUT-4241 raise after 25 years from the service date (%s)',
+    async (country, expected) => {
+      mockPrisma.site.findFirst.mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        legal_entity: { country_iso: country },
+      });
+      mockPrisma.employee.findMany.mockResolvedValue([
+        {
+          ...baseEmployee,
+          annual_leave_minutes: 25 * 480,
+          leave_service_from: new Date('1990-01-01T00:00:00.000Z'),
+        },
+      ]);
+      mockPrisma.employee.count.mockResolvedValue(1);
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        {
+          employee_id: 'emp-1',
+          effective_from: new Date('2020-01-01T00:00:00.000Z'),
+          days: Array.from({ length: 5 }, () => ({
+            is_working: true,
+            start_time: '08:00',
+            end_time: '16:00',
+            break_minutes: 0,
+          })),
+        },
+      ]);
+
+      const result = await service.findAll({});
+
+      expect(result.data[0].leaveServiceFrom).toBe('1990-01-01');
+      expect(result.data[0].leaveCountry).toBe(country);
+      expect(result.data[0].leaveRaiseMinutes).toBe(expected);
+    },
+  );
 
   it('returns annual allowance when no current-year balance exists', async () => {
     mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
@@ -475,6 +520,9 @@ describe('EmployeeService', () => {
     ).rejects.toThrow('Tenant admin access is required.');
     await expect(
       service.update('emp-1', { hiredOn: '2026-05-01' }),
+    ).rejects.toThrow('Tenant admin access is required.');
+    await expect(
+      service.update('emp-1', { leaveServiceFrom: '1999-05-01' }),
     ).rejects.toThrow('Tenant admin access is required.');
   });
 

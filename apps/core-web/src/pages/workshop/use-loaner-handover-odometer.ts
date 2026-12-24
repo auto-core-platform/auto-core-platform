@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLoanerLastOdometer, type LoanerLastOdometer } from '@/api/loaner-vehicles'
+import { formatLoanerKm, parseLoanerKm } from './loaner-km'
 import { isLoanerOdometerJump } from './loaner-protocol-validation'
 
 export type LoanerHandOverOdometer = {
@@ -22,13 +23,14 @@ export function useLoanerHandOverOdometer(
   const bookingId = booking?.id
 
   useEffect(() => {
-    setRawValue(lastKm === null ? '' : String(lastKm))
+    setRawValue(lastKm === null ? '' : formatLoanerKm(String(lastKm)))
     setJumpConfirmed(false)
   }, [bookingId, lastKm])
 
   function setValue(next: string) {
     setRawValue(next)
-    setJumpConfirmed(false)
+    // Regrouping the same reading on blur keeps the confirmation.
+    if (parseLoanerKm(next) !== parseLoanerKm(value)) setJumpConfirmed(false)
   }
 
   return { value, setValue, last, jump: isLoanerOdometerJump(value, lastKm), jumpConfirmed, setJumpConfirmed }

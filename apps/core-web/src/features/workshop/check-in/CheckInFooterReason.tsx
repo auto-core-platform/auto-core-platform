@@ -1,7 +1,6 @@
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { CheckInPhotoBlock } from './check-in-review-photos'
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { CheckInPhotoBlock } from './check-in-review-photos'
 import { checkInFooterReason, checkInMissingFields, type CheckInFooterReason } from './check-in-complete-blocker'
 
 type GateInput = {
@@ -12,52 +11,50 @@ type GateInput = {
   hasSignature: boolean
   step: 'vehicle' | 'condition' | 'review'
   readOnly: boolean
+  online: boolean
+  odometerPending: boolean
   photoBlock: CheckInPhotoBlock | null
 }
 
 /** What still blocks "Weiter" / "Annahme abschließen". */
 export function checkInCompletionGate(input: GateInput) {
   const missingFields = checkInMissingFields(input)
-  const nextBlockedByChecklist =
-    input.step === 'vehicle' && !input.readOnly && input.requiredChecksOpen > 0
+  const onEditableVehicleStep = input.step === 'vehicle' && !input.readOnly
+  const nextBlockedByChecklist = onEditableVehicleStep && input.requiredChecksOpen > 0
+  const odometerPending = onEditableVehicleStep && input.odometerPending
   const reason = checkInFooterReason({
     nextBlockedByChecklist,
+    odometerPending,
     requiredChecksOpen: input.requiredChecksOpen,
     reviewing: input.step === 'review' && !input.readOnly,
     missingFields,
+    online: input.online,
     photoBlock: input.photoBlock,
   })
-  const completeBlocked = missingFields.length > 0 || input.photoBlock !== null
-  return { missingFields, nextBlockedByChecklist, reason, completeBlocked }
-}
-
-function reasonText(t: TFunction<'workshop'>, reason: CheckInFooterReason): string {
-  switch (reason.kind) {
-    case 'next':
-      return t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
-    case 'photosWaiting':
-      return t('checkIn.complete.photosWaiting', { count: reason.count })
-    case 'photosUnavailable':
-      return t('checkIn.complete.photosUnavailable')
-    case 'complete':
-      return t('checkIn.complete.missing', {
-        fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
-      })
-  }
+  return { missingFields, nextBlocked: nextBlockedByChecklist || odometerPending, reason }
 }
 
 /** The visible reason line directly under the footer buttons. */
 export function CheckInFooterReasonLine({ reason }: { reason: CheckInFooterReason | null }) {
   const { t } = useTranslation('workshop')
   if (!reason) return null
-  const text = reasonText(t, reason)
+  const text = () => {
+    if (reason.kind === 'offline') return t('checkIn.complete.offline')
+    if (reason.kind === 'odometer') return t('checkIn.odometer.nextBlocked')
+    if (reason.kind === 'next') return t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
+    if (reason.kind === 'photosWaiting') return t('checkIn.complete.photosWaiting', { count: reason.count })
+    if (reason.kind === 'photosUnavailable') return t('checkIn.complete.photosUnavailable')
+    return t('checkIn.complete.missing', {
+      fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
+    })
+  }
   return (
     <p
       id="check-in-footer-reason"
       className="text-right text-sm text-destructive"
       data-testid="check-in-footer-reason"
     >
-      {text}
+      {text()}
     </p>
   )
 }

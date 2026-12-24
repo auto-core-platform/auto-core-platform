@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
+import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
 import { InvoiceStatus } from '@prisma/client';
 import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -21,7 +22,10 @@ import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
 import { resolveDueDateUpdate } from './helpers/invoice-due-date.helpers.js';
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
-import { reconcileDraftInvoiceItems } from './helpers/invoice-draft-reconciliation.helpers.js';
+import {
+  lockDraftInvoice,
+  reconcileDraftInvoiceItems,
+} from './helpers/invoice-draft-reconciliation.helpers.js';
 import {
   allowedInvoiceTaxRates,
   assertInvoiceItemsValid,
@@ -53,7 +57,7 @@ export class SalesService {
     });
   }
 
-  async updateDraft(id: string, updateInvoiceDto: CreateInvoiceDto) {
+  async updateDraft(id: string, updateInvoiceDto: UpdateInvoiceDraftDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const existing = await this.prisma.invoice.findFirst({
@@ -76,7 +80,7 @@ export class SalesService {
       });
     }
 
-    const { items = [], ...invoiceData } = updateInvoiceDto;
+    const { items = [], expectedUpdatedAt, ...invoiceData } = updateInvoiceDto;
 
     if (invoiceData.customerId) {
       await assertCustomerBelongsToTenant(
@@ -100,20 +104,20 @@ export class SalesService {
         await resolveInvoiceTaxCountry(this.prisma, tenantId, existing),
       ),
     );
-    const { formattedItems, totalNet, totalTax, totalGross } =
-      await buildFormattedInvoiceItems(this.prisma, tenantId, items, {
-        existingItems: existing.items,
-        globalDiscountType: existing.global_discount_type,
-        globalDiscountValue: existing.global_discount_value,
-        workshopOrderId: existing.workshop_order_id,
-        defaultRevenueGroup: (
-          await loadDefaultRevenueGroups(this.prisma, tenantId)
-        ).manual,
-      });
-    assertInvoiceTotalNotNegative(totalGross);
+    return this.prisma.$transaction(async (tx) => {
+      const draft = await lockDraftInvoice(tx, tenantId, id);
+      const { formattedItems, totalNet, totalTax, totalGross } =
+        await buildFormattedInvoiceItems(tx, tenantId, items, {
+          existingItems: draft.items,
+          globalDiscountType: draft.global_discount_type,
+          globalDiscountValue: draft.global_discount_value,
+          workshopOrderId: draft.workshop_order_id,
+          defaultRevenueGroup: (await loadDefaultRevenueGroups(tx, tenantId))
+            .manual,
+        });
+      assertInvoiceTotalNotNegative(totalGross);
 
-    return this.prisma.$transaction(async (tx) =>
-      reconcileDraftInvoiceItems(tx, {
+      return reconcileDraftInvoiceItems(tx, {
         invoiceId: id,
         tenantId,
         headerData: {
@@ -121,15 +125,16 @@ export class SalesService {
           vehicle_id: invoiceData.vehicleId,
           notes: invoiceData.notes,
           internal_notes: invoiceData.internalNotes,
-          ...resolveSupplyDatesUpdate(invoiceData, existing),
-          ...resolveDueDateUpdate(invoiceData.dueDate, existing.date),
+          ...resolveSupplyDatesUpdate(invoiceData, draft),
+          ...resolveDueDateUpdate(invoiceData.dueDate, draft.date),
           total_net: totalNet,
           total_tax: totalTax,
           total_gross: totalGross,
         },
         formattedItems,
-      }),
-    );
+        expectedUpdatedAt,
+      });
+    });
   }
 
   async finalize(

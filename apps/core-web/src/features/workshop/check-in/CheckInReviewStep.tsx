@@ -8,6 +8,7 @@ import { CheckInChecklistSummary } from './CheckInChecklistSummary'
 import { CheckInSignatureSlot } from './CheckInSignatureSlot'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { SignatureInk } from './signature-ink'
 import type { CheckInMissingField } from './check-in-complete-blocker'
 import type { CheckInTyreSeason, CheckInZoneId } from './check-in-zones'
 import { CheckInReviewMediaAlert, CheckInReviewThumbnails, type CheckInReviewPhotoSources } from './CheckInReviewPhotos'
@@ -35,6 +36,8 @@ type Props = {
   pendingPhotos?: CheckInPendingPhotos
   mediaUnavailable?: boolean
   onReloadMedia?: () => void
+  signatureInkRef: RefObject<SignatureInk>
+  signatureBasis: string
 }
 
 function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
@@ -150,6 +153,8 @@ export function CheckInReviewStep({
   pendingPhotos = {},
   mediaUnavailable = false,
   onReloadMedia = () => undefined,
+  signatureInkRef,
+  signatureBasis,
 }: Props) {
   const { t } = useTranslation('workshop')
   // A completed check-in shows the frozen record; whatever is still queued never became part of it.
@@ -191,6 +196,8 @@ export function CheckInReviewStep({
         signaturePreviewUrl={signaturePreviewUrl}
         onSignatureCanvasClear={onSignatureCanvasClear}
         onInkChange={onInkChange}
+        inkRef={signatureInkRef}
+        inkBasis={signatureBasis}
         missing={
           readOnly
             ? undefined

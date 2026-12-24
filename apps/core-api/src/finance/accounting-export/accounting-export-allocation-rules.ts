@@ -36,6 +36,8 @@ export type AccountingExportMarginSchemeRules = {
   /** True when the entity can switch the scheme on (DATEV); RZL and BMD never book it. */
   switchable: boolean;
   vatAccount: string | null;
+  /** Receives the trade-in line of a margin sale (AUT-4361). Absent until set. */
+  tradeInAccount?: string;
 };
 
 /**
@@ -89,6 +91,9 @@ export function buildDatevAllocationRules(
       enabled: marginScheme?.enabled === true,
       switchable: true,
       vatAccount: marginScheme?.vatAccount ?? null,
+      ...(marginScheme?.tradeInAccount
+        ? { tradeInAccount: marginScheme.tradeInAccount }
+        : {}),
     },
     datevPurchaseTaxKeys: { ...DEFAULT_DATEV_PURCHASE_TAX_KEYS },
     thirdCountryExpenseAccount: null,

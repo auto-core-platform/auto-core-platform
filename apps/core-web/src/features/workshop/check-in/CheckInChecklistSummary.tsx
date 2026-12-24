@@ -1,5 +1,8 @@
+import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopCheckIn, useWorkshopCheckInInspection } from '@/api/workshop-check-in'
+import { withChecklistAnswers } from './check-in-checklist'
+import { CheckInChecklistContext } from './useCheckInChecklistSync'
 
 /** Read-only recap of the Annahme-Check: a count plus only deviations and notes, never the full list again. */
 export function CheckInChecklistSummary({ orderId }: { orderId: string }) {
@@ -9,8 +12,9 @@ export function CheckInChecklistSummary({ orderId }: { orderId: string }) {
     orderId,
     Boolean(checkInQuery.data?.inspection_id),
   )
-  const items = inspectionQuery.data?.items
-  if (!items || items.length === 0) return null
+  const answers = useContext(CheckInChecklistContext)?.answers
+  const items = withChecklistAnswers(inspectionQuery.data?.items ?? [], answers ?? {})
+  if (items.length === 0) return null
 
   const ok = items.filter((item) => item.passed === true).length
   // Deviations plus every noted item: the notes are printed in the signed PDF.

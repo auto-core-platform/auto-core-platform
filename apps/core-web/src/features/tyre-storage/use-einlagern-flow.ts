@@ -36,6 +36,7 @@ export function initialDraft(existing: TyreSet | null | undefined, vehicleId: st
     plannedSwapEdited: Boolean(existing),
     locationId: existing?.locationId ?? '',
     binLabel: existing?.binLabel ?? '',
+    rimType: '',
     workshopOrderId: '',
     odometer: '',
     odometerEdited: false,

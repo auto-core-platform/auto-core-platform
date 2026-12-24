@@ -39,6 +39,21 @@ export class FinanceSettingsResponseDto {
   @ApiProperty()
   invoice_prefix!: string;
 
+  @ApiProperty({ required: false, description: 'Absent without legal entity.' })
+  credit_note_prefix?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Next credit note number of a prefix with {YYYY}.',
+  })
+  next_credit_note_number?: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Next credit note number of a prefix without {YYYY}.',
+  })
+  next_credit_note_number_without_year?: number;
+
   @ApiProperty()
   next_sales_order_number!: number;
 
@@ -68,6 +83,13 @@ export class FinanceSettingsResponseDto {
 
   @ApiProperty()
   split_invoicing_enabled!: boolean;
+
+  @ApiProperty({
+    type: String,
+    description:
+      'AUT-3871: overrun threshold in gross percent, as a decimal string.',
+  })
+  estimate_overrun_threshold_pct!: string;
 
   @ApiProperty()
   dunning_enabled!: boolean;

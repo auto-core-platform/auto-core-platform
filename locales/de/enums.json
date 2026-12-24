@@ -118,6 +118,7 @@
     "INSPECTED": "Geprüft",
     "IMPORT_BASELINE": "Übernahme",
     "PENDING": "Ausstehend",
+    "PROPOSED": "Vorgeschlagen",
     "EXECUTED": "Ausgeführt",
     "FAILED": "Fehlgeschlagen",
     "EXPIRED": "Abgelaufen",
@@ -259,6 +260,7 @@
       "description": "Artikelbezeichnung",
       "brand": "Markenname",
       "cost_price": "Einkaufspreis (netto)",
+      "retail_price": "Verkaufspreis",
       "rrp": "UVP / RRP (brutto/netto)",
       "unit": "Einheit"
     },
@@ -291,6 +293,14 @@
       "model": "Modell",
       "dimension": "Reifendimension",
       "positions_json": "Positionen (JSON)",
+      "tread_depth_fl": "Profiltiefe VL",
+      "tread_depth_fr": "Profiltiefe VR",
+      "tread_depth_rl": "Profiltiefe HL",
+      "tread_depth_rr": "Profiltiefe HR",
+      "dot_code_fl": "DOT VL",
+      "dot_code_fr": "DOT VR",
+      "dot_code_rl": "DOT HL",
+      "dot_code_rr": "DOT HR",
       "condition_notes": "Zustandshinweise",
       "status": "Lagerstatus",
       "stored_since": "Eingelagert seit",
@@ -588,6 +598,10 @@
     "generic": "Unbekannt"
   },
   "auditField": {
+    "credit_number": "Gutschriftsnummer",
+    "reason": "Grund",
+    "original_invoice_id": "Originalrechnung",
+    "lines": "Positionen",
     "lock_date": "Sperrdatum",
     "next_invoice_number": "Nächste Rechnungsnummer",
     "invoice_prefix": "Rechnungspräfix",
@@ -746,7 +760,13 @@
       "callback_phone": "Rückrufnummer",
       "approval_limit_cents": "Freigabelimit (Cent)",
       "vehicle_handed_over_at": "Fahrzeug übergeben am",
-      "vehicle_handed_over_by": "Fahrzeug übergeben von"
+      "vehicle_handed_over_by": "Fahrzeug übergeben von",
+      "extra_work_answer": "Antwort zur Mehrarbeit",
+      "agreed_by_name": "Zugestimmt von",
+      "agreed_at": "Zugestimmt am",
+      "channel": "Kanal",
+      "amount_gross": "Zugestimmter Betrag",
+      "removed_lines": "Entfernte Positionen"
     },
     "workshoptask": {
       "mechanic_id": "Mechaniker",
@@ -800,5 +820,16 @@
     "VALUE_DATE": "Wertstellungsdatum",
     "AMOUNT": "Betrag",
     "DIRECTION": "Soll/Haben"
+  },
+  "auditValueByField": {
+    "extra_work_answer": {
+      "LIMIT_TO_APPROVED": "Auf den freigegebenen Betrag begrenzt",
+      "CUSTOMER_AGREED": "Kunde hat zugestimmt"
+    },
+    "channel": {
+      "PHONE": "Telefon",
+      "IN_PERSON": "Persönlich",
+      "EMAIL": "E-Mail"
+    }
   }
 }

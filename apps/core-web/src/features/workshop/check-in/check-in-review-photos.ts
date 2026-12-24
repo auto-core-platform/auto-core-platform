@@ -1,5 +1,4 @@
 import type { CheckInDamageMarker, WorkshopCheckInMedia } from '@/api/workshop-check-in'
-import type { CheckInDraftSnapshot } from './check-in-draft'
 import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 
 /** `waiting` still gets uploaded on its own; `missing` gave up and will not be in the signed record. */
@@ -13,7 +12,7 @@ export function pendingCheckInPhotos(queued: CheckInQueuedPhotoRecord[]): CheckI
   return Object.fromEntries(
     queued.map((photo) => [
       photo.clientUploadId,
-      photo.status === 'failed' && photo.nextRetryAt === null ? 'missing' : 'waiting',
+      photo.status === 'rejected' || (photo.status === 'failed' && photo.nextRetryAt === null) ? 'missing' : 'waiting',
     ]),
   )
 }
@@ -29,23 +28,6 @@ export function checkInPhotoBlock(input: {
 
 export function markedMediaIds(markers: CheckInDamageMarker[]): Set<string> {
   return new Set(markers.flatMap((marker) => marker.media_ids))
-}
-
-/** The draft as the server can accept it: photos whose upload gave up leave their marker, the marker stays. */
-export function withoutMissingPhotos(
-  snapshot: CheckInDraftSnapshot,
-  queued: CheckInQueuedPhotoRecord[],
-): CheckInDraftSnapshot {
-  const pending = pendingCheckInPhotos(queued)
-  const isMissing = (id: string) => pending[id] === 'missing'
-  if (!snapshot.damage_markers.some((marker) => marker.media_ids.some(isMissing))) return snapshot
-  return {
-    ...snapshot,
-    damage_markers: snapshot.damage_markers.map((marker) => ({
-      ...marker,
-      media_ids: marker.media_ids.filter((id) => !isMissing(id)),
-    })),
-  }
 }
 
 /** A local entry counts only while its upload is queued or once the server confirmed it (not after a discard). */
@@ -76,6 +58,7 @@ export function checkInPhotoState(
   const pending = pendingCheckInPhotos(queued)
   return {
     block: checkInPhotoBlock({ pending, mediaUnavailable: mediaQuery.isError || mediaQuery.isLoading }),
+    givenUp: Object.keys(pending).filter((id) => pending[id] === 'missing'),
     summary: {
       pendingPhotos: pending,
       mediaUnavailable: mediaQuery.isError,

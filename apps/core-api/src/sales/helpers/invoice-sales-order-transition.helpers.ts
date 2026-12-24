@@ -4,6 +4,10 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../../common/utils/status-transition.js';
+import {
+  SALES_ORDER_CANCELLED_CODE,
+  SALES_ORDER_CANCELLED_MESSAGE,
+} from './sales-order-cancel.helpers.js';
 
 export const INVOICEABLE_SALES_ORDER_STATUSES = new Set<SalesOrderStatus>([
   SalesOrderStatus.CONFIRMED,
@@ -44,6 +48,13 @@ export async function ensureSalesOrderInvoiceable(
         'Sales order status changed concurrently. Please refresh and try again.',
     });
     return SalesOrderStatus.CONFIRMED;
+  }
+
+  if (salesOrder.status === SalesOrderStatus.CANCELLED) {
+    throw new BadRequestException({
+      code: SALES_ORDER_CANCELLED_CODE,
+      message: SALES_ORDER_CANCELLED_MESSAGE,
+    });
   }
 
   throw new BadRequestException(SALES_ORDER_INVOICE_ELIGIBILITY_MESSAGE);

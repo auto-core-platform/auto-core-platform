@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
     media: { data: [], refetch: vi.fn() },
     stored: { draft: null as null | Record<string, unknown> },
     queue: { photos: [] as Array<{ clientUploadId: string; status: string; nextRetryAt: null }> },
+    offline: { uploadConflict: undefined as undefined | (() => void) },
   }
 })
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -35,11 +36,18 @@ vi.mock('@/api/workshop-check-in', () => ({
   useUpdateWorkshopCheckInDraft: () => ({ mutateAsync: mocks.update }),
   useCompleteWorkshopCheckIn: () => ({ mutateAsync: mocks.complete, isPending: false }),
   useUploadWorkshopCheckInMedia: () => ({ mutateAsync: vi.fn() }),
+  useUpdateWorkshopCheckInInspection: () => ({ mutateAsync: vi.fn() }),
+  workshopCheckInKeys: { record: (orderId: string) => ['workshop-check-in', orderId] },
+  fetchWorkshopCheckInRecord: async () => mocks.record,
 }))
 vi.mock('./useCheckInOffline', async () => {
   const { useEffect } = await import('react')
   return {
-  useCheckInOffline: ({ onApplyLocalDraft }: { onApplyLocalDraft: (draft: unknown, revision: number) => void }) => {
+  useCheckInOffline: ({ onApplyLocalDraft, onUploadConflict }: {
+    onApplyLocalDraft: (draft: unknown, revision: number) => void
+    onUploadConflict: () => void
+  }) => {
+    mocks.offline.uploadConflict = onUploadConflict
     // As after a reload: the dirty draft from IndexedDB is applied once.
     useEffect(() => {
       const draft = mocks.stored.draft
@@ -51,6 +59,7 @@ vi.mock('./useCheckInOffline', async () => {
     persistDraftLocally: async () => undefined,
     markDraftSynced: async () => undefined,
     discardLocalDraft: async () => { mocks.queue.photos = [] },
+    pendingPhotoIds: async () => mocks.queue.photos.map((photo) => photo.clientUploadId),
     }
   },
   }
@@ -78,15 +87,18 @@ vi.mock('./CheckInReviewStep', () => ({
 }))
 vi.mock('./CheckInSaveIndicator', () => ({ CheckInSaveIndicator: () => null }))
 vi.mock('./CheckInConflictDialog', () => ({
-  CheckInConflictDialog: ({ onDiscardLocal }: { onDiscardLocal: () => void }) => (
-    <button type="button" data-testid="mock-discard" onClick={onDiscardLocal}>discard</button>
-  ),
+  CheckInConflictDialog: ({ open, onDiscardLocal }: { open: boolean; onDiscardLocal: () => void }) =>
+    open ? <button type="button" data-testid="mock-discard" onClick={onDiscardLocal}>discard</button> : null,
 }))
 
 beforeEach(() => {
   mocks.queue.photos = [{ clientUploadId: 'lost', status: 'failed', nextRetryAt: null }]
   mocks.stored.draft = null
-  mocks.update.mockResolvedValue({ revision: 2 })
+  // Like the API: the answer is the whole record on the next revision.
+  mocks.update.mockImplementation(async ({ body }) => {
+    const { expected_revision, condition, damage_markers, ...fields } = body
+    return { ...mocks.record, ...fields, condition_json: condition, damage_markers_json: damage_markers, revision: expected_revision + 1 }
+  })
   mocks.complete.mockResolvedValue({})
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -161,7 +173,8 @@ describe('check-in completion with photos (AUT-3918)', () => {
     fireEvent.click(screen.getByTestId('check-in-next'))
     await screen.findByTestId('check-in-step-review')
     expect(screen.getByTestId('mock-media')).toHaveTextContent('lost')
-    fireEvent.click(screen.getByTestId('mock-discard'))
+    act(() => mocks.offline.uploadConflict?.())
+    fireEvent.click(await screen.findByTestId('mock-discard'))
     await waitFor(() => expect(screen.getByTestId('mock-media')).toBeEmptyDOMElement())
   })
 })

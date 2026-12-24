@@ -265,6 +265,20 @@ describe('GlobalExceptionFilter', () => {
     expect(mockLoggerWarn).toHaveBeenCalledTimes(1);
   });
 
+  it('never echoes a Prisma validation message, which quotes the query and tenant', () => {
+    const exception = new Prisma.PrismaClientValidationError(
+      'Invalid `prisma.inventoryTransaction.findMany()` invocation: tenant-999',
+      { clientVersion: '7.0.0' },
+    );
+
+    filter.catch(exception, mockHost);
+
+    expect(mockStatus).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(JSON.stringify(mockJson.mock.calls[0][0])).not.toMatch(
+      /prisma|tenant-999/i,
+    );
+  });
+
   it('handles Domain ApplicationErrors properly', () => {
     const exception = new ConflictError('Order conflict');
     filter.catch(exception, mockHost);
@@ -310,6 +324,20 @@ describe('GlobalExceptionFilter', () => {
         }),
       );
       expect(mockJson.mock.calls[0][0]).toMatchObject({ code: 'HTTP_500' });
+    });
+
+    it('AUT-3465: never returns Prisma client text, even outside production', () => {
+      process.env.NODE_ENV = 'development';
+      filter.catch(
+        new Prisma.PrismaClientValidationError(
+          'Invalid `prisma.revenueGroup.findMany()` invocation',
+          { clientVersion: 'test' },
+        ),
+        mockHost,
+      );
+
+      expect(mockStatus).toHaveBeenCalledWith(500);
+      expect(JSON.stringify(mockJson.mock.calls[0][0])).not.toContain('prisma.');
     });
 
     it('masks production 5xx even when operational is true without an allowlisted code', () => {

@@ -5,6 +5,8 @@ import * as vehiclesApi from '@/api/vehicles'
 import { PickerlDueDashboardWidget } from './PickerlDueDashboardWidget'
 
 vi.mock('@/api/vehicles')
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null, ListSiteScopeNote: () => null }))
 
 function LocationProbe() {
   const location = useLocation()

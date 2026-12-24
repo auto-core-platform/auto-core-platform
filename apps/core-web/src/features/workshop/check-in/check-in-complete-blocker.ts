@@ -50,7 +50,9 @@ export function checkInMissingFields(input: {
 
 export type CheckInFooterReason =
   | { kind: 'next'; count: number }
+  | { kind: 'odometer' }
   | { kind: 'complete'; fields: CheckInMissingField[] }
+  | { kind: 'offline' }
   | CheckInPhotoBlock
 
 /** Why "Weiter" or "Annahme abschließen" is disabled; shown as one visible line under the buttons. */
@@ -59,10 +61,14 @@ export function checkInFooterReason(input: {
   requiredChecksOpen: number
   reviewing: boolean
   missingFields: CheckInMissingField[]
+  online: boolean
+  odometerPending?: boolean
   photoBlock?: CheckInPhotoBlock | null
 }): CheckInFooterReason | null {
+  if (input.odometerPending) return { kind: 'odometer' }
   if (input.nextBlockedByChecklist) return { kind: 'next', count: input.requiredChecksOpen }
   if (!input.reviewing) return null
-  if (input.missingFields.length > 0) return { kind: 'complete', fields: input.missingFields }
-  return input.photoBlock ?? null
+  if (!input.online) return { kind: 'offline' }
+  if (input.missingFields.length === 0) return input.photoBlock ?? null
+  return { kind: 'complete', fields: input.missingFields }
 }

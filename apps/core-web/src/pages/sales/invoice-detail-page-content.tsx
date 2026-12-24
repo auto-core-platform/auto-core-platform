@@ -31,6 +31,7 @@ import { InvoiceOtherSiteNotice } from './InvoiceOtherSiteNotice'
 import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
+import { InvoiceHandoverCard } from './InvoiceHandoverCard'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
 import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
@@ -226,6 +227,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
       <CustomerCreditNotice amount={invoice.customer_credit_amount} />
 
       <InvoiceSettlementSection invoice={invoice} settlement={settlement} site={site} showSettlement={showSettlement} />
+
+      <InvoiceHandoverCard invoice={invoice} />
 
       <RelatedCreditNotesCard creditContext={creditNotes.context} />
 

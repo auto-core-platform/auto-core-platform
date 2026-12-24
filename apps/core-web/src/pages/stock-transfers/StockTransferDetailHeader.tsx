@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
+import type { StorageLocation } from '@/api/locations'
 import type { StockTransfer } from '@/api/stock-transfers'
 import {
   AlertDialog,
@@ -29,6 +30,7 @@ import {
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
+import { StockTransferAcceptReturnDialog } from './StockTransferAcceptReturnDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import { StockTransferDocumentButtons } from './StockTransferDocumentButtons'
@@ -177,6 +179,154 @@ interface TransferActionButtonsProps {
   inputs: ReturnType<typeof useTransferLineInputs>
   requestActions: ReturnType<typeof useRequestActions>
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
+  /** Active bins of the active site, for accepting a return. */
+  bins: StorageLocation[]
+}
+
+type DetailAction = ReturnType<typeof createStockTransferDetailActions>[number]
+
+interface ReturnStepsProps
+  extends Pick<TransferActionButtonsProps, 'transfer' | 'access' | 'fulfilmentActions' | 'bins'> {
+  record: StockTransferDetailActionRecord
+  runContext: StockTransferDetailActionContext
+  actionAccess: ReturnType<typeof useAccess>
+  returnAction: DetailAction
+  acceptReturnAction: DetailAction
+  returnOpen: boolean
+  onReturnOpenChange: (open: boolean) => void
+  acceptOpen: boolean
+  onAcceptOpenChange: (open: boolean) => void
+}
+
+/** The way back: the destination announces the return, the source site accepts it (AUT-3543). */
+function ReturnSteps({
+  transfer,
+  access,
+  fulfilmentActions,
+  bins,
+  record,
+  runContext,
+  actionAccess,
+  returnAction,
+  acceptReturnAction,
+  returnOpen,
+  onReturnOpenChange,
+  acceptOpen,
+  onAcceptOpenChange,
+}: ReturnStepsProps) {
+  return (
+    <>
+      {/* Receive and return are separate steps: the return sits apart and is confirmed in a dialog (AUT-1677). */}
+      <div className="flex basis-full justify-end border-t pt-2 sm:basis-auto sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+        <RegistryActionButton
+          action={returnAction}
+          record={record}
+          runContext={runContext}
+          access={actionAccess}
+          variant="outline"
+          showIcon={false}
+          className="max-lg:min-h-11"
+          aria-busy={fulfilmentActions.returnPending}
+          loading={fulfilmentActions.returnPending}
+        />
+      </div>
+
+      {access.canReturn ? (
+        <StockTransferReturnDialog
+          open={returnOpen}
+          onOpenChange={onReturnOpenChange}
+          transfer={transfer}
+          lines={fulfilmentActions.returnLines(transfer)}
+          onConfirm={(reason, notes) => void fulfilmentActions.returnUnreceived(transfer, reason, notes)}
+        />
+      ) : null}
+
+      <RegistryActionButton
+        action={acceptReturnAction}
+        record={record}
+        runContext={runContext}
+        access={actionAccess}
+        variant="default"
+        showIcon={false}
+        className="max-lg:min-h-11"
+        aria-busy={fulfilmentActions.acceptReturnPending}
+        loading={fulfilmentActions.acceptReturnPending}
+      />
+
+      {access.canAcceptReturn ? (
+        <StockTransferAcceptReturnDialog
+          open={acceptOpen}
+          onOpenChange={onAcceptOpenChange}
+          transfer={transfer}
+          bins={bins}
+          onConfirm={(lines) => void fulfilmentActions.acceptReturn(transfer, lines)}
+        />
+      ) : null}
+    </>
+  )
+}
+
+interface RequestReasonDialogsProps
+  extends Pick<TransferActionButtonsProps, 'transfer' | 'access' | 'requestActions'> {
+  rejectOpen: boolean
+  onRejectOpenChange: (open: boolean) => void
+  cancelOpen: boolean
+  onCancelOpenChange: (open: boolean) => void
+}
+
+function RequestReasonDialogs({
+  transfer,
+  access,
+  requestActions,
+  rejectOpen,
+  onRejectOpenChange,
+  cancelOpen,
+  onCancelOpenChange,
+}: RequestReasonDialogsProps) {
+  const { t } = useTranslation(['inventory'])
+
+  return (
+    <>
+      {access.canApprove ? (
+        <ReasonDialog
+          open={rejectOpen}
+          onOpenChange={onRejectOpenChange}
+          title={t('inventory:stockTransfers.detail.rejectDialog.title')}
+          description={t('inventory:stockTransfers.detail.rejectDialog.description')}
+          reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reason')}
+          requiredReason={t('inventory:stockTransfers.detail.rejectDialog.reasonRequired')}
+          quickLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonQuickLabel')}
+          quickReasons={[
+            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.outOfStock'),
+            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.needed'),
+            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.wrongPart'),
+          ]}
+          inputId="reject-reason"
+          reason={requestActions.rejectReason}
+          onReasonChange={requestActions.setRejectReason}
+          dismissLabel={t('inventory:actions.keepRequest')}
+          confirmLabel={t('inventory:actions.reject')}
+          onConfirm={() => void requestActions.reject(transfer)}
+        />
+      ) : null}
+
+      {access.canCancel ? (
+        <ReasonDialog
+          open={cancelOpen}
+          onOpenChange={onCancelOpenChange}
+          title={t('inventory:stockTransfers.detail.cancelDialog.title')}
+          description={t('inventory:stockTransfers.detail.cancelDialog.description')}
+          reasonLabel={t('inventory:stockTransfers.detail.cancelDialog.reasonOptional')}
+          inputId="cancel-reason"
+          reason={requestActions.cancelReason}
+          onReasonChange={requestActions.setCancelReason}
+          dismissLabel={t('inventory:actions.keepTransfer')}
+          confirmLabel={t('inventory:actions.cancelTransfer')}
+          onConfirm={() => void requestActions.cancel(transfer)}
+        />
+      ) : null}
+    </>
+  )
 }
 
 /** Why the ship button is grey: nothing was approved, or a position still lacks its source bin. */
@@ -199,6 +349,7 @@ function TransferActionButtons({
   inputs,
   requestActions,
   fulfilmentActions,
+  bins,
 }: TransferActionButtonsProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const actionAccess = useAccess()
@@ -206,10 +357,12 @@ function TransferActionButtons({
   const [cancelOpen, setCancelOpen] = useState(false)
   const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine: inputs.approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
+  const [acceptOpen, setAcceptOpen] = useState(false)
   const shipBlocked = shipBlockedReason(transfer, access, shipReady, t)
 
-  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
-    useMemo(() => createStockTransferDetailActions(t), [t])
+  const actions = useMemo(() => createStockTransferDetailActions(t), [t])
+  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction, acceptReturnAction] =
+    actions
 
   const record: StockTransferDetailActionRecord = useMemo(
     () => ({
@@ -220,9 +373,11 @@ function TransferActionButtons({
       approvePending: requestActions.approvePending,
       receivePending: fulfilmentActions.receivePending,
       returnPending: fulfilmentActions.returnPending,
+      acceptReturnPending: fulfilmentActions.acceptReturnPending,
     }),
     [
       access,
+      fulfilmentActions.acceptReturnPending,
       fulfilmentActions.receivePending,
       fulfilmentActions.returnPending,
       fulfilmentActions.shipPending,
@@ -242,6 +397,7 @@ function TransferActionButtons({
       returnUnreceived: (target) => {
         if (fulfilmentActions.hasReturnLines(target)) setReturnOpen(true)
       },
+      openAcceptReturnDialog: () => setAcceptOpen(true),
     }),
     [approveGuard.approve, fulfilmentActions],
   )
@@ -249,7 +405,7 @@ function TransferActionButtons({
   usePublishCurrentRecordActions(
     'stock_transfer',
     record,
-    [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction],
+    actions,
     runContext,
     actionAccess,
     transfer.transferNumber,
@@ -281,29 +437,6 @@ function TransferActionButtons({
         className="max-lg:min-h-11"
       />
 
-      {access.canApprove ? (
-        <ReasonDialog
-          open={rejectOpen}
-          onOpenChange={setRejectOpen}
-          title={t('inventory:stockTransfers.detail.rejectDialog.title')}
-          description={t('inventory:stockTransfers.detail.rejectDialog.description')}
-          reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reason')}
-          requiredReason={t('inventory:stockTransfers.detail.rejectDialog.reasonRequired')}
-          quickLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonQuickLabel')}
-          quickReasons={[
-            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.outOfStock'),
-            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.needed'),
-            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.wrongPart'),
-          ]}
-          inputId="reject-reason"
-          reason={requestActions.rejectReason}
-          onReasonChange={requestActions.setRejectReason}
-          dismissLabel={t('inventory:actions.keepRequest')}
-          confirmLabel={t('inventory:actions.reject')}
-          onConfirm={() => void requestActions.reject(transfer)}
-        />
-      ) : null}
-
       <RegistryActionButton
         action={cancelAction}
         record={record}
@@ -314,21 +447,15 @@ function TransferActionButtons({
         className="max-lg:min-h-11"
       />
 
-      {access.canCancel ? (
-        <ReasonDialog
-          open={cancelOpen}
-          onOpenChange={setCancelOpen}
-          title={t('inventory:stockTransfers.detail.cancelDialog.title')}
-          description={t('inventory:stockTransfers.detail.cancelDialog.description')}
-          reasonLabel={t('inventory:stockTransfers.detail.cancelDialog.reasonOptional')}
-          inputId="cancel-reason"
-          reason={requestActions.cancelReason}
-          onReasonChange={requestActions.setCancelReason}
-          dismissLabel={t('inventory:actions.keepTransfer')}
-          confirmLabel={t('inventory:actions.cancelTransfer')}
-          onConfirm={() => void requestActions.cancel(transfer)}
-        />
-      ) : null}
+      <RequestReasonDialogs
+        transfer={transfer}
+        access={access}
+        requestActions={requestActions}
+        rejectOpen={rejectOpen}
+        onRejectOpenChange={setRejectOpen}
+        cancelOpen={cancelOpen}
+        onCancelOpenChange={setCancelOpen}
+      />
 
       <StockTransferDocumentButtons transfer={transfer} access={access} />
 
@@ -356,30 +483,21 @@ function TransferActionButtons({
         loading={fulfilmentActions.receivePending}
       />
 
-      {/* Receive and return are separate steps: the return sits apart and is confirmed in a dialog (AUT-1677). */}
-      <div className="flex basis-full justify-end border-t pt-2 sm:basis-auto sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
-        <RegistryActionButton
-          action={returnAction}
-          record={record}
-          runContext={runContext}
-          access={actionAccess}
-          variant="outline"
-          showIcon={false}
-          className="max-lg:min-h-11"
-          aria-busy={fulfilmentActions.returnPending}
-          loading={fulfilmentActions.returnPending}
-        />
-      </div>
-
-      {access.canReturn ? (
-        <StockTransferReturnDialog
-          open={returnOpen}
-          onOpenChange={setReturnOpen}
-          transfer={transfer}
-          lines={fulfilmentActions.returnLines(transfer)}
-          onConfirm={(reason) => void fulfilmentActions.returnUnreceived(transfer, reason)}
-        />
-      ) : null}
+      <ReturnSteps
+        transfer={transfer}
+        access={access}
+        fulfilmentActions={fulfilmentActions}
+        bins={bins}
+        record={record}
+        runContext={runContext}
+        actionAccess={actionAccess}
+        returnAction={returnAction}
+        acceptReturnAction={acceptReturnAction}
+        returnOpen={returnOpen}
+        onReturnOpenChange={setReturnOpen}
+        acceptOpen={acceptOpen}
+        onAcceptOpenChange={setAcceptOpen}
+      />
     </div>
   )
 }

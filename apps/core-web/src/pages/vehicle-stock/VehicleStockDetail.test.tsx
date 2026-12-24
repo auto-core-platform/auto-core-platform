@@ -13,6 +13,10 @@ import VehicleStockDetail from './VehicleStockDetail'
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
+vi.mock('@/api/vehicle-stock-photos', async (original) => ({
+  ...await original<typeof import('@/api/vehicle-stock-photos')>(),
+  useVehicleStockPhotos: () => ({ data: [] }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/workshop', () => ({
   useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -170,6 +174,8 @@ describe('VehicleStockDetail (AUT-659)', () => {
 
     expect(mutateAsync).toHaveBeenCalledWith({
       reserved_for_customer_id: 'cust-9',
+      expected_reserved_for_customer_id: null,
+      expected_reserved_at: null,
       reserved_until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       reservation_note: null,
       reservation_deposit: null,

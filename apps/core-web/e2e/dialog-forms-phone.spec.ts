@@ -6,6 +6,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop';
 import { createMockBay, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 import { DE_INVENTORY } from './helpers/de-inventory';
+import { heightOf } from './utils/height-of';
 
 /**
  * AUT-738: create/edit forms are full-screen on a phone (single column, sticky footer with the primary action,
@@ -211,7 +212,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     expect((await collapsedGross.boundingBox())!.height).toBeLessThanOrEqual(24);
 
     const open = page.getByRole('button', { name: DE_WORKSHOP.checkout.primaryAction, exact: true });
-    expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(heightOf(open)).toBeGreaterThanOrEqual(44);
     await open.click();
     await page.getByRole('button', { name: /aufklappen/ }).first().click();
     await expect(page.getByText('Oil Filter')).toBeVisible();
@@ -224,7 +225,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     expect(grossLabelBox!.height).toBeLessThanOrEqual(24);
     expect((await footer.boundingBox())!.height).toBeLessThanOrEqual(PHONE.height);
     for (const name of [/aufklappen|zuklappen/, DE_WORKSHOP.checkout.close]) {
-      expect((await page.getByRole('button', { name }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(page.getByRole('button', { name }).first())).toBeGreaterThanOrEqual(44);
     }
 
     await expectNoPageScroll(page);

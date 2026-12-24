@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { fetchAgentProposalsList, type AgentProposal } from '@/api/agent-proposals'
 import { formatDate } from '@/lib/format'
+import { isManuallyCompleted } from './proposal-manual'
 import type { ReasonLocalizer } from './proposal-reason'
 
 const MAX_REASON_LENGTH = 80
@@ -28,6 +29,11 @@ export function describeSettledProposal(
       )
     case 'APPROVED':
     case 'EXECUTED':
+      if (isManuallyCompleted(proposal)) {
+        return name
+          ? t('approvals.settled.completedBy', { name })
+          : t('approvals.settled.completed')
+      }
       return name
         ? t('approvals.settled.approvedBy', { name })
         : t('approvals.settled.approved')

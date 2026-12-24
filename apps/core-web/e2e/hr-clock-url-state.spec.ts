@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { watchForErrors } from './utils/hr-employee-mocks'
+import { trackRequests } from './utils/settled-requests'
 
 /**
  * AUT-1385: /hr/clock keeps the chosen employee and day in the URL (?employee=<id>&day=YYYY-MM-DD),
@@ -42,18 +43,24 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
 
   test('WHEN employee and day are chosen THEN they are in the URL and survive reload and Back', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
+    // A new selection, a reload and Back all cancel requests that still run.
+    const requestsSettled = trackRequests(page)
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/clock')
 
+    await requestsSettled()
     await page.getByLabel('Mitarbeiter').selectOption(SABINE_ID)
+    await requestsSettled()
     await page.getByLabel('Anwesenheitstag').fill('05.12.2025')
     await expect(page).toHaveURL(new RegExp(`employee=${SABINE_ID}.*day=2025-12-05|day=2025-12-05.*employee=${SABINE_ID}`))
 
+    await requestsSettled()
     await page.reload()
     await expect(page.getByLabel('Mitarbeiter')).toHaveValue(SABINE_ID)
     await expect(page.getByLabel('Anwesenheitstag')).toHaveValue('05.12.2025')
     await testInfo.attach('hr-clock-url-state-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
+    await requestsSettled()
     await page.goBack()
     await expect(page.getByLabel('Anwesenheitstag')).not.toHaveValue('05.12.2025')
     expect(problems).toEqual([])

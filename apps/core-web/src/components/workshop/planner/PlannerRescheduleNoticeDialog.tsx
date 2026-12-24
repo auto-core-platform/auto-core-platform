@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Mail, Phone, BellOff } from 'lucide-react'
+import { Mail, Phone, BellOff, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
-import type { RescheduleNoticeTarget } from './planner-reschedule-notice'
+import type { PlannerMove, RescheduleNoticeTarget } from './planner-reschedule-notice'
 
 // Both mean there is nothing left to tell the customer: a refresh drops the marker.
 const SETTLED_CODES = ['RESCHEDULE_NOTICE_NOT_PENDING', 'RESCHEDULE_NOTICE_NOT_SCHEDULED']
@@ -26,6 +26,16 @@ const OPTIONS = [
   { decision: 'PHONE', icon: Phone, labelKey: 'planner.rescheduleNotice.phone' },
   { decision: 'NOT_NEEDED', icon: BellOff, labelKey: 'planner.rescheduleNotice.notNeeded' },
 ] as const
+
+function MoveSummary({ move }: { move: PlannerMove }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="text-sm text-muted-foreground" data-testid="planner-reschedule-notice-move">
+      <p>{t('planner.rescheduleNotice.before', { slot: move.previousLabel })}</p>
+      <p>{t('planner.rescheduleNotice.after', { slot: move.nextLabel })}</p>
+    </div>
+  )
+}
 
 /** After a customer appointment moved: email the customer, call them, or note that no notice is needed (AUT-2078). */
 export function PlannerRescheduleNoticeDialog({
@@ -37,8 +47,13 @@ export function PlannerRescheduleNoticeDialog({
 }) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
-  const [error, setError] = useState<string | null>(null)
+  // Kept with the target it happened on: the dialog stays mounted, so the next move must not show it.
+  const [failed, setFailed] = useState<{ target: RescheduleNoticeTarget; message: string } | null>(null)
+  const error = failed && failed.target === target ? failed.message : null
   const record = useRecordRescheduleNotice()
+  const [undoing, setUndoing] = useState(false)
+  const busy = record.isPending || undoing
+  const move = target?.move
 
   const refresh = (orderId: string) =>
     Promise.all([
@@ -49,7 +64,7 @@ export function PlannerRescheduleNoticeDialog({
 
   const choose = async (decision: RescheduleNoticeDecision) => {
     if (!target) return
-    setError(null)
+    setFailed(null)
     try {
       await record.mutateAsync({ orderId: target.orderId, decision })
       toast.success(t(`planner.rescheduleNotice.saved.${decision}`))
@@ -61,16 +76,26 @@ export function PlannerRescheduleNoticeDialog({
         onClose()
         return
       }
-      setError(getErrorMessage(failure, t('planner.rescheduleNotice.error')))
+      setFailed({ target, message: getErrorMessage(failure, t('planner.rescheduleNotice.error')) })
     }
+  }
+
+  // Taking the move back informs nobody: the server clears the pending marker on the old start.
+  const undoMove = async (shown: RescheduleNoticeTarget, accepted: PlannerMove) => {
+    setFailed(null)
+    setUndoing(true)
+    const failure = await accepted.undo()
+    setUndoing(false)
+    if (failure === null) onClose()
+    else setFailed({ target: shown, message: failure })
   }
 
   return (
     <Dialog
       open={target !== null}
       onOpenChange={(open) => {
-        if (!open) {
-          setError(null)
+        if (!open && !undoing) {
+          setFailed(null)
           onClose()
         }
       }}
@@ -86,6 +111,7 @@ export function PlannerRescheduleNoticeDialog({
                 })
               : t('planner.rescheduleNotice.target', { orderNumber: target?.orderNumber ?? '' })}
           </p>
+          {move ? <MoveSummary move={move} /> : null}
         </DialogHeader>
         {error ? (
           <Alert variant="destructive" data-testid="planner-reschedule-notice-error">
@@ -98,7 +124,7 @@ export function PlannerRescheduleNoticeDialog({
               key={decision}
               variant={decision === 'EMAIL' ? 'default' : 'outline'}
               className="min-h-11 justify-start"
-              disabled={record.isPending}
+              disabled={busy}
               data-testid={`planner-reschedule-notice-${decision}`}
               onClick={() => void choose(decision)}
             >
@@ -108,9 +134,29 @@ export function PlannerRescheduleNoticeDialog({
           ))}
         </div>
         <DialogFooter>
-          <Button variant="ghost" className="min-h-11" disabled={record.isPending} onClick={onClose}>
+          <Button
+            variant="ghost"
+            className="min-h-11"
+            disabled={busy}
+            onClick={() => {
+              setFailed(null)
+              onClose()
+            }}
+          >
             {t('planner.rescheduleNotice.later')}
           </Button>
+          {target && move ? (
+            <Button
+              variant="outline"
+              className="min-h-11"
+              disabled={busy}
+              data-testid="planner-reschedule-notice-undo"
+              onClick={() => void undoMove(target, move)}
+            >
+              <Undo2 className="size-4" aria-hidden />
+              {t('planner.rescheduleNotice.undo')}
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

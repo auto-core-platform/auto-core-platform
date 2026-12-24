@@ -17,10 +17,17 @@ const HANDLERS = {
   receive: { method: 'POST', path: '/api/vehicle-purchases/p1/receive' },
   cancel: { method: 'POST', path: '/api/vehicle-purchases/p1/cancel' },
   remove: { method: 'DELETE', path: '/api/vehicle-purchases/p1' },
+  getReversalStatus: {
+    method: 'GET',
+    path: '/api/vehicle-purchases/p1/reversal',
+  },
+  reverse: { method: 'POST', path: '/api/vehicle-purchases/p1/reverse' },
 } as const;
 
 type HandlerName = keyof typeof HANDLERS;
 const HANDLER_NAMES = Object.keys(HANDLERS) as HandlerName[];
+/** AUT-3576: cancelling a received purchase is for owner and admin only. */
+const ADMIN_ONLY: HandlerName[] = ['getReversalStatus', 'reverse'];
 
 function canActivate(role: string, handler: HandlerName): Promise<boolean> {
   const resolver = new PermissionResolver({
@@ -65,12 +72,23 @@ describe('VehiclePurchaseController permissions (AUT-1689)', () => {
     },
   );
 
-  it.each(['OWNER', 'ADMIN', 'SALES'])(
-    'still allows %s on every vehicle purchase route',
+  it.each(['OWNER', 'ADMIN'])(
+    'allows %s on every vehicle purchase route',
     async (role) => {
       for (const name of HANDLER_NAMES) {
         await expect(canActivate(role, name)).resolves.toBe(true);
       }
     },
   );
+
+  it('allows SALES everything but the cancellation of a received purchase', async () => {
+    for (const name of HANDLER_NAMES) {
+      const result = canActivate('SALES', name);
+      if (ADMIN_ONLY.includes(name)) {
+        await expect(result).rejects.toThrow(ForbiddenException);
+      } else {
+        await expect(result).resolves.toBe(true);
+      }
+    }
+  });
 });
