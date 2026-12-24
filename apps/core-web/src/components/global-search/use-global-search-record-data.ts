@@ -1,5 +1,6 @@
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
 import { useCustomer, useCustomerNotes } from '@/api/customers'
+import { useCustomerErasureStatus } from '@/api/customer-gdpr'
 import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
@@ -7,7 +8,7 @@ import { useCreditNote } from '@/api/useCreditNotes'
 import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
 import { can, type Access } from '@/access/access'
-import { canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canEraseCustomerData, canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
 import { latestDownloadableEstimateVersion, latestEstimateVersion } from '@/features/actions/work-order-estimate-actions'
@@ -167,6 +168,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const customerId = idOfEntity(recordRef, 'customer', enabled)
   const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
   const customerNotes = useCustomerNotes(customerId, canManageCustomerNotes(access))
+  const customerErasure = useCustomerErasureStatus(customerId, canEraseCustomerData(access) && customerId !== '')
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
   const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, inspection } = useVehiclePaletteData(vehicleId, access, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
@@ -218,6 +220,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     loanerBooking: loanerBookingQuery.data,
     customer: customerQuery.data,
     customerNotes: customerNotes.data?.data,
+    customerErasure: customerErasure.data,
     vehicle: vehicleQuery.data,
     vehicleParties,
     vehicleNotices,

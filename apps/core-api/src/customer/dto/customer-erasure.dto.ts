@@ -48,6 +48,10 @@ export class ErasureBlockerItemDto {
   @ApiProperty({ type: String, nullable: true })
   currency!: string | null;
 
+  /** Set on an item from the previous system. */
+  @ApiPropertyOptional({ type: Boolean })
+  legacy?: boolean;
+
   /** Only for `STORED_TYRE_SET`. */
   @ApiPropertyOptional({ type: ErasureStoredTyreSetDto })
   tyreSet?: ErasureStoredTyreSetDto;
@@ -60,8 +64,13 @@ export class ErasureBlockerSummaryDto {
   @ApiProperty()
   totalCount!: number;
 
+  /** Owed by the customer, in `currency`; items in another currency are only listed. */
   @ApiProperty()
   totalAmount!: string;
+
+  /** Owed to the customer, in `currency`. */
+  @ApiProperty()
+  totalCredit!: string;
 
   @ApiProperty()
   currency!: string;

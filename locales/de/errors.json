@@ -258,7 +258,7 @@
     "CUSTOMER_ERASE_LOANER_OUT": "Ersatzwagen {{plates}} ist noch beim Kunden.",
     "CUSTOMER_ERASE_OPEN_RESERVATIONS": "Offene Ersatzwagen-Reservierungen: {{reservations}}. Zum Stornieren bestätigen.",
     "CUSTOMER_ERASE_TYRE_SETS_STORED": "Reifensätze im Lager ({{count}}): {{numbers}}. Bitte zuerst ausgeben oder entsorgen.",
-    "CUSTOMER_ERASURE_BLOCKED": "Löschung nicht möglich. Offene Vorgänge: {{count}} ({{totalAmount}} {{currency}}). Bitte zuerst abschließen oder die Löschung vormerken.",
+    "CUSTOMER_ERASURE_BLOCKED": "Löschung nicht möglich. Offene Vorgänge: {{count}} (Forderungen {{totalAmount}} {{currency}}, Guthaben {{totalCredit}} {{currency}}). Bitte zuerst abschließen oder die Löschung vormerken.",
     "CUSTOMER_ERASURE_RECEIVED_IN_FUTURE": "Das Eingangsdatum darf nicht in der Zukunft liegen.",
     "CUSTOMER_ERASURE_REPLY_PENDING": "Bitte zuerst dem Kunden antworten und die Antwort als beantwortet markieren.",
     "CUSTOMER_HAS_ACTIVE_REFERENCES": "Dieser Kunde hat verknüpfte Aufträge, Rechnungen oder Reifensätze und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung (Kundenakte, „Datenschutz“).",

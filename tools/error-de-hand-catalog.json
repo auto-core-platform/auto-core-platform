@@ -210,7 +210,7 @@
   "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": "Das Zahlungsziel ändern nur Buchhaltung, Admin oder Inhaber.",
   "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": "Nur Inhaber dürfen eine Kundensperre aufheben.",
   "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": "Bitte geben Sie einen Grund für die Aufhebung der Kundensperre an.",
-  "CUSTOMER_ERASURE_BLOCKED": "Löschung nicht möglich. Offene Vorgänge: {{count}} ({{totalAmount}} {{currency}}). Bitte zuerst abschließen oder die Löschung vormerken.",
+  "CUSTOMER_ERASURE_BLOCKED": "Löschung nicht möglich. Offene Vorgänge: {{count}} (Forderungen {{totalAmount}} {{currency}}, Guthaben {{totalCredit}} {{currency}}). Bitte zuerst abschließen oder die Löschung vormerken.",
   "CUSTOMER_ERASURE_RECEIVED_IN_FUTURE": "Das Eingangsdatum darf nicht in der Zukunft liegen.",
   "CUSTOMER_ERASURE_REPLY_PENDING": "Bitte zuerst dem Kunden antworten und die Antwort als beantwortet markieren.",
   "CUSTOMER_ERASE_TYRE_SETS_STORED": "Reifensätze im Lager ({{count}}): {{numbers}}. Bitte zuerst ausgeben oder entsorgen.",

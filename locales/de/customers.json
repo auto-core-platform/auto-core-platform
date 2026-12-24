@@ -634,6 +634,8 @@
     "requestButton": "Löschung vormerken",
     "disabledBlockedReason": "Offene Vorgänge verhindern die sofortige Löschung",
     "blockedSummary": "Löschung gesperrt. Offene Vorgänge: {{count}} ({{amount}})",
+    "totalReceivables": "Forderungen {{amount}}",
+    "totalCredits": "Guthaben {{amount}}",
     "blockedSummaryNoAmount": "Löschung gesperrt. Offene Vorgänge: {{count}}",
     "readyToEraseHint": "Keine offenen Vorgänge. Die personenbezogenen Daten können jetzt anonymisiert werden.",
     "readyBanner": "Löschung jetzt möglich – bitte durch Bestätigung auslösen.",
@@ -659,7 +661,7 @@
     "cancelRequest": "Abbrechen",
     "disabledReplyReason": "Zuerst die Antwort an den Kunden als beantwortet markieren",
     "replyFirstHint": "Zuerst dem Kunden antworten: den Text erhalten Sie nach dem Vormerken.",
-    "legacyHint": "Altposten aus dem Vorsystem werden durch den Import eines neuen Stands ausgeglichen.",
+    "legacyHint": "Altposten: neuen Stand importieren oder unter „Offene Posten Vorsystem“ den Altbestand abschließen.",
     "states": {
       "eligible": "Löschung möglich",
       "blocked": "Gesperrt",

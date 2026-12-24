@@ -1412,7 +1412,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   CUSTOMER_ERASE_LOANER_OUT: ["plates","reservations"],
   CUSTOMER_ERASE_OPEN_RESERVATIONS: ["reservations"],
   CUSTOMER_ERASE_TYRE_SETS_STORED: ["count","numbers"],
-  CUSTOMER_ERASURE_BLOCKED: ["count","totalAmount","currency"],
+  CUSTOMER_ERASURE_BLOCKED: ["count","totalAmount","totalCredit","currency"],
   EMPLOYEE_CLOCKED_IN: ["employeeName"],
   EMPLOYEE_HAS_HR_RECORDS: ["employeeName","count"],
   EMPLOYEE_HAS_LINKED_RECORDS: ["employeeName"],

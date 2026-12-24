@@ -32,6 +32,7 @@ const SHELL_MOCKS: [string, unknown][] = [
         blocked: true,
         totalCount: 1,
         totalAmount: '120.00',
+        totalCredit: '0.00',
         currency: 'EUR',
         items: [{ category: 'OPEN_INVOICE', id: 'inv-1', reference: 'RE-2026-0001', amount: '120.00', currency: 'EUR' }],
         countsByCategory: { OPEN_INVOICE: 1 },

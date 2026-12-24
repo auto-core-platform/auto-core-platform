@@ -1069,6 +1069,7 @@
       "params": [
         "count",
         "totalAmount",
+        "totalCredit",
         "currency"
       ]
     },

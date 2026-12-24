@@ -16073,12 +16073,14 @@ export interface components {
             reference: string;
             amount: string | null;
             currency: string | null;
+            legacy?: boolean;
             tyreSet?: components["schemas"]["ErasureStoredTyreSetDto"];
         };
         ErasureBlockerSummaryDto: {
             blocked: boolean;
             totalCount: number;
             totalAmount: string;
+            totalCredit: string;
             currency: string;
             items: components["schemas"]["ErasureBlockerItemDto"][];
             countsByCategory: {

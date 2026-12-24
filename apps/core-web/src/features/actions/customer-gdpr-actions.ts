@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { CalendarClock, Download, FileDown, MailCheck, UserX } from 'lucide-react'
 
+import type { CustomerErasureStatus } from '@/api/customer-gdpr'
 import { canEraseCustomerData, canExportCustomerData } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
@@ -16,7 +17,17 @@ export type CustomerGdprContext = {
   navigate: (href: string) => void
 }
 
-export type CustomerGdprAction = EntityActionDefinition<{ id: string }, CustomerGdprContext>
+export type CustomerGdprRecord = {
+  id: string
+  /** The recorded request as Strg+K read it; `null` while unknown. The page leaves it out, its dialog shows the state. */
+  erasure?: Pick<CustomerErasureStatus, 'erasureRequestedAt' | 'erasureResponseCompletedAt'> | null
+}
+
+export type CustomerGdprAction = EntityActionDefinition<CustomerGdprRecord, CustomerGdprContext>
+
+/** There is a reply to mark as sent only between the recorded request and its answer. */
+const isReplyOpen = ({ erasure }: CustomerGdprRecord) =>
+  erasure === undefined || Boolean(erasure?.erasureRequestedAt && !erasure.erasureResponseCompletedAt)
 
 /** The customer page's "Datenschutz" card answers `?action=<id>`. */
 function run(id: string, handler: keyof NonNullable<CustomerGdprContext['gdpr']>): CustomerGdprAction['run'] {
@@ -69,7 +80,7 @@ export function createCustomerGdprActions(t: TFunction<'customers'>): CustomerGd
       searchKeywords,
       icon: CalendarClock,
       isAllowed: canEraseCustomerData,
-      isEnabled: () => true,
+      isEnabled: ({ erasure }) => !erasure?.erasureRequestedAt,
       run: run(ids.customerGdprRequestErasure, 'openEraseRequest'),
     },
     {
@@ -79,7 +90,7 @@ export function createCustomerGdprActions(t: TFunction<'customers'>): CustomerGd
       searchKeywords,
       icon: MailCheck,
       isAllowed: canEraseCustomerData,
-      isEnabled: () => true,
+      isEnabled: isReplyOpen,
       run: run(ids.customerGdprCompleteResponse, 'openErase'),
     },
   ]

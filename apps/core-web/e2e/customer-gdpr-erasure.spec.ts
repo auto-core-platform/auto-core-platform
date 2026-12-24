@@ -46,6 +46,7 @@ function statusBody(state: State) {
       blocked: state.open,
       totalCount: items.length,
       totalAmount: state.open ? '15759.36' : '0.00',
+      totalCredit: '0.00',
       currency: 'EUR',
       items,
       countsByCategory: {},

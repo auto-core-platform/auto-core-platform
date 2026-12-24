@@ -1,26 +1,29 @@
 import { ConflictException } from '@nestjs/common';
 import {
-  CostBearer,
   InvoiceStatus,
-  LegacyDocumentType,
-  MigrationRunStatus,
   Prisma,
   SalesOrderStatus,
   VehicleSaleStatus,
   WarrantyClaimStatus,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
-  WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import {
   computeInvoiceBalance,
   computeInvoiceCredit,
+  invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
-import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
+import { isSplitInvoicingEnabled } from '../invoices/invoice-split-creation.helpers.js';
+import { currentSnapshotWhere } from '../legacy-document/legacy-open-item-search-where.js';
 import {
   assertNoLoanerOut,
   findLoanersOut,
 } from '../loaner-vehicles/loaner-erasure.helpers.js';
+import {
+  hasUnbilledLine,
+  UNBILLED_LINE_SELECT,
+} from '../workshop/workshop-billed-lines.js';
+import { billedInvoiceSelect } from '../workshop/workshop-order-rebilling.helpers.js';
 import {
   findStoredTyreSets,
   storedTyreSetsException,
@@ -45,6 +48,8 @@ export interface ErasureBlockerItem {
   reference: string;
   amount: string | null;
   currency: string | null;
+  /** Set on an item from the previous system: only its import or closing clears it. */
+  legacy?: true;
   /** Only for `STORED_TYRE_SET`: where the set is, so the user can open it. */
   tyreSet?: StoredTyreSetRef;
 }
@@ -52,7 +57,10 @@ export interface ErasureBlockerItem {
 export interface ErasureBlockerSummary {
   blocked: boolean;
   totalCount: number;
+  /** What the customer owes, in `currency`. Items in another currency are only in the list. */
   totalAmount: string;
+  /** What the business owes the customer, in `currency`. */
+  totalCredit: string;
   currency: string;
   items: ErasureBlockerItem[];
   countsByCategory: Partial<Record<ErasureBlockerCategory, number>>;
@@ -69,6 +77,7 @@ export type ErasureBlockerPrismaClient = Pick<
   | 'warrantyClaim'
   | 'tyreSet'
   | 'loanerBooking'
+  | 'financeSettings'
 >;
 
 export type ErasureBlockerCheck = (
@@ -77,11 +86,7 @@ export type ErasureBlockerCheck = (
   customerId: string,
 ) => Promise<ErasureBlockerItem[]>;
 
-const FINANCIAL_CATEGORIES = new Set<ErasureBlockerCategory>([
-  'OPEN_INVOICE',
-  'OPEN_LEGACY_ITEM',
-  'OPEN_CREDIT',
-]);
+const TOTAL_CURRENCY = 'EUR';
 
 async function checkInvoiceAndCreditBlockers(
   client: ErasureBlockerPrismaClient,
@@ -100,13 +105,7 @@ async function checkInvoiceAndCreditBlockers(
       draft_number: true,
       currency: true,
       status: true,
-      total_gross: true,
-      credit_notes: {
-        select: { status: true, total_gross: true },
-      },
-      payments: {
-        select: { id: true, status: true, amount: true },
-      },
+      ...invoiceBalanceSelect(tenantId),
     },
   });
 
@@ -123,11 +122,7 @@ async function checkInvoiceAndCreditBlockers(
       });
       continue;
     }
-    const balance = computeInvoiceBalance({
-      total_gross: inv.total_gross,
-      credit_notes: inv.credit_notes,
-      payments: inv.payments,
-    });
+    const balance = computeInvoiceBalance(inv);
     const reference = inv.invoice_number ?? inv.draft_number ?? inv.id;
     if (balance.outstanding.gt(0)) {
       items.push({
@@ -135,7 +130,7 @@ async function checkInvoiceAndCreditBlockers(
         id: inv.id,
         reference,
         amount: balance.outstanding.toFixed(2),
-        currency: inv.currency,
+        currency: inv.currency ?? TOTAL_CURRENCY,
       });
     } else {
       const credit = computeInvoiceCredit(balance);
@@ -145,7 +140,7 @@ async function checkInvoiceAndCreditBlockers(
           id: inv.id,
           reference,
           amount: credit.toFixed(2),
-          currency: inv.currency,
+          currency: inv.currency ?? TOTAL_CURRENCY,
         });
       }
     }
@@ -161,10 +156,7 @@ async function checkLegacyOpenItemBlockers(
   // Same snapshot as the legacy open item list: superseded or unapplied import runs never block.
   const docs = await client.legacyDocument.findMany({
     where: {
-      tenant_id: tenantId,
-      doc_type: LegacyDocumentType.OPEN_ITEM,
-      superseded_by_run_id: null,
-      migration_run: { status: MigrationRunStatus.APPLIED },
+      ...currentSnapshotWhere(tenantId),
       OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
       remaining_amount: { not: new Prisma.Decimal(0) },
     },
@@ -185,6 +177,7 @@ async function checkLegacyOpenItemBlockers(
       reference: doc.doc_no,
       amount: remaining.abs().toFixed(2),
       currency: doc.currency,
+      legacy: true,
     };
   });
 }
@@ -258,45 +251,36 @@ async function checkWorkshopOrderBlockers(
       id: true,
       order_number: true,
       status: true,
-      invoices: { select: { status: true, cost_bearer: true } },
+      billing_round: true,
+      invoices: { select: billedInvoiceSelect(tenantId) },
       tasks: {
         select: {
           cost_bearer: true,
-          line_items: {
-            select: {
-              cost_bearer: true,
-              unit_price: true,
-              part_execution_status: true,
-            },
-          },
+          line_items: { select: UNBILLED_LINE_SELECT },
         },
       },
     },
   });
 
-  const open = orders.filter((order) => {
-    if (order.status !== WorkshopOrderStatus.COMPLETED) return true;
-    // A bearer with a non-draft invoice is never invoiced again (createSplitDraftInvoices), and a
-    // discarded sibling draft can leave the order COMPLETED. Another bearer's draft covers nothing.
-    const invoiced = new Set(
-      order.invoices
-        .filter((invoice) => invoice.status !== InvoiceStatus.DRAFT)
-        .map((invoice) => invoice.cost_bearer),
-    );
-    return order.tasks.some((task) =>
-      task.line_items.some((line) => {
-        const bearer = effectiveLineCostBearer(task, line);
-        return (
-          line.unit_price.gt(0) &&
-          line.part_execution_status !==
-            WorkshopPartLineExecutionStatus.CANCELLED &&
-          // Internal lines are never invoiced, so they must not block for good.
-          bearer !== CostBearer.INTERNAL &&
-          !invoiced.has(bearer)
-        );
-      }),
-    );
-  });
+  // The setting only matters for judging completed work.
+  const splitInvoicing =
+    orders.some((order) => order.status === WorkshopOrderStatus.COMPLETED) &&
+    (await isSplitInvoicingEnabled(client, tenantId));
+  const open = orders.filter(
+    (order) =>
+      order.status !== WorkshopOrderStatus.COMPLETED ||
+      hasUnbilledLine(
+        {
+          ...order,
+          // A line without a price leaves nothing to bill, so it must not block.
+          tasks: order.tasks.map((task) => ({
+            ...task,
+            line_items: task.line_items.filter((line) => line.unit_price.gt(0)),
+          })),
+        },
+        splitInvoicing,
+      ),
+  );
 
   return open.map((order) => ({
     category: 'OPEN_WORKSHOP_ORDER',
@@ -468,20 +452,25 @@ export async function collectCustomerErasureBlockers(
 
   const countsByCategory: Partial<Record<ErasureBlockerCategory, number>> = {};
   let totalAmount = new Prisma.Decimal(0);
+  let totalCredit = new Prisma.Decimal(0);
 
   for (const item of items) {
     countsByCategory[item.category] =
       (countsByCategory[item.category] ?? 0) + 1;
-    if (FINANCIAL_CATEGORIES.has(item.category) && item.amount !== null) {
-      totalAmount = totalAmount.plus(new Prisma.Decimal(item.amount));
+    if (item.amount === null || item.currency !== TOTAL_CURRENCY) continue;
+    if (item.category === 'OPEN_CREDIT') {
+      totalCredit = totalCredit.plus(item.amount);
+    } else {
+      totalAmount = totalAmount.plus(item.amount);
     }
   }
 
   return {
     blocked: items.length > 0,
     totalCount: items.length,
-    totalAmount: totalAmount.toDecimalPlaces(2).toFixed(2),
-    currency: 'EUR',
+    totalAmount: totalAmount.toFixed(2),
+    totalCredit: totalCredit.toFixed(2),
+    currency: TOTAL_CURRENCY,
     items,
     countsByCategory,
   };
@@ -492,7 +481,8 @@ export function emptyErasureBlockerSummary(): ErasureBlockerSummary {
     blocked: false,
     totalCount: 0,
     totalAmount: '0.00',
-    currency: 'EUR',
+    totalCredit: '0.00',
+    currency: TOTAL_CURRENCY,
     items: [],
     countsByCategory: {},
   };
@@ -527,6 +517,7 @@ export async function assertNoCustomerErasureBlockers(
       'Customer cannot be erased while receivables, credits, orders, warranty claims, stored tyre sets or loaners are open.',
     count: summary.totalCount,
     totalAmount: summary.totalAmount,
+    totalCredit: summary.totalCredit,
     currency: summary.currency,
     blockers: summary.items,
     countsByCategory: summary.countsByCategory,

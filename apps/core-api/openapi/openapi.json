@@ -50926,6 +50926,9 @@
             "type": "string",
             "nullable": true
           },
+          "legacy": {
+            "type": "boolean"
+          },
           "tyreSet": {
             "$ref": "#/components/schemas/ErasureStoredTyreSetDto"
           }
@@ -50950,6 +50953,9 @@
           "totalAmount": {
             "type": "string"
           },
+          "totalCredit": {
+            "type": "string"
+          },
           "currency": {
             "type": "string"
           },
@@ -50970,6 +50976,7 @@
           "blocked",
           "totalCount",
           "totalAmount",
+          "totalCredit",
           "currency",
           "items",
           "countsByCategory"

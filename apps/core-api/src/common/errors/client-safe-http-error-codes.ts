@@ -2095,7 +2095,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the first line, and all lines (comma-joined), without an average or last purchase cost.
   INVENTORY_COUNT_POSTING_NO_VALUATION: ['sku', 'locationCode', 'blockedLines'],
-  CUSTOMER_ERASURE_BLOCKED: ['count', 'totalAmount', 'currency'],
+  CUSTOMER_ERASURE_BLOCKED: ['count', 'totalAmount', 'totalCredit', 'currency'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */

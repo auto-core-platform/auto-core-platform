@@ -60,7 +60,6 @@ const tyreBlocker = (tyreSet: NonNullable<Blocker['tyreSet']>): Blocker => ({
 })
 
 function erasureStatus(items: Blocker[] = [], overrides: Partial<CustomerErasureStatus> = {}): CustomerErasureStatus {
-  const totalAmount = items.reduce((sum, item) => sum + Number(item.amount ?? 0), 0).toFixed(2)
   return {
     customerId: 'c1',
     state: items.length > 0 ? 'BLOCKED' : 'ELIGIBLE',
@@ -68,7 +67,7 @@ function erasureStatus(items: Blocker[] = [], overrides: Partial<CustomerErasure
     erasureRequestedAt: null,
     erasureResponseDueAt: null,
     erasureResponseCompletedAt: null,
-    blockers: { blocked: items.length > 0, totalCount: items.length, totalAmount, currency: 'EUR', items, countsByCategory: {} },
+    blockers: { blocked: items.length > 0, totalCount: items.length, totalAmount: '0.00', totalCredit: '0.00', currency: 'EUR', items, countsByCategory: {} },
     tasks: [],
     ...overrides,
   }
@@ -197,6 +196,36 @@ describe('CustomerGdprCard', () => {
     expect(confirmButton().disabled).toBe(true)
     expect(screen.getByTestId('disabled-reason').textContent).toBe('Offene Vorgänge verhindern die sofortige Löschung')
     expect(screen.queryByLabelText(/Zur Bestätigung/)).toBeNull()
+  })
+
+  it('adds up receivables and credits apart and per currency (AUT-2819)', async () => {
+    const item = (category: Blocker['category'], id: string, amount: string, currency: string): Blocker => ({
+      category, id, reference: id, amount, currency,
+    })
+    mockApi([
+      erasureStatus([
+        item('OPEN_INVOICE', 'RE-1', '100.10', 'EUR'),
+        item('OPEN_INVOICE', 'RE-2', '20.20', 'EUR'),
+        item('OPEN_LEGACY_ITEM', 'ALT-1', '80.00', 'CHF'),
+        item('OPEN_CREDIT', 'RE-3', '50.00', 'EUR'),
+      ]),
+    ])
+    renderCard()
+    openDialog()
+    const heading = (await screen.findByTestId('gdpr-erasure-blocked-summary')).querySelector('p')!.textContent!.replace(/\s/g, ' ')
+    expect(heading).toMatch(/Forderungen [^,]*120,30[^,]* \+ [^,]*80,00.*, Guthaben .*50,00/)
+    expect(heading).not.toContain('250,30')
+  })
+
+  it.each([
+    ['a credit of an invoice', undefined, false],
+    ['a credit from the previous system', true, true],
+  ])('names import and closing only for legacy items: %s', async (_name, legacy, shown) => {
+    mockApi([erasureStatus([{ category: 'OPEN_CREDIT', id: 'c', reference: 'G-1', amount: '5.00', currency: 'EUR', legacy }])])
+    renderCard()
+    openDialog()
+    const summary = await screen.findByTestId('gdpr-erasure-blocked-summary')
+    expect(summary.textContent!.includes('Altbestand abschließen')).toBe(shown)
   })
 
   it('names the site of a set elsewhere and switches to it before opening the set', async () => {

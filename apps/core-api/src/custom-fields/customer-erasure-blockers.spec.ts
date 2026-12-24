@@ -16,6 +16,7 @@ function createMockClient(
     warrantyClaims: unknown[];
     tyreSets: unknown[];
     loanerBookings: unknown[];
+    splitInvoicing: boolean;
   }> = {},
 ): ErasureBlockerPrismaClient {
   return {
@@ -45,6 +46,11 @@ function createMockClient(
     },
     loanerBooking: {
       findMany: jest.fn().mockResolvedValue(overrides.loanerBookings ?? []),
+    },
+    financeSettings: {
+      findFirst: jest.fn().mockResolvedValue({
+        split_invoicing_enabled: overrides.splitInvoicing ?? false,
+      }),
     },
   } as unknown as ErasureBlockerPrismaClient;
 }
@@ -146,8 +152,10 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
 
     expect(summary.blocked).toBe(true);
     expect(summary.totalCount).toBe(8);
-    // 15759.36 (open invoice) + 50.00 (credit) + 475.00 (legacy) + 200.00 (deposit) = 16484.36
-    expect(summary.totalAmount).toBe('16484.36');
+    // Owed by the customer: 15759.36 (open invoice) + 475.00 (legacy).
+    expect(summary.totalAmount).toBe('16234.36');
+    // Owed to the customer: 50.00 (overpaid) + 200.00 (deposit).
+    expect(summary.totalCredit).toBe('250.00');
     expect(summary.countsByCategory).toEqual({
       OPEN_INVOICE: 1,
       OPEN_CREDIT: 2,
@@ -202,6 +210,84 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
         where: expect.objectContaining({ tenant_id: tenantId }),
       }),
     );
+  });
+
+  const paidInvoice = (rest: object) => ({
+    id: 'inv-skonto',
+    invoice_number: 'RE-2026-0020',
+    draft_number: null,
+    currency: 'EUR',
+    total_gross: new Prisma.Decimal('100.00'),
+    credit_notes: [],
+    payments: [
+      {
+        id: 'pay-1',
+        status: PaymentStatus.SETTLED,
+        amount: new Prisma.Decimal('98.00'),
+      },
+    ],
+    ...rest,
+  });
+  const writeOff = (reversed_on: Date | null) => ({
+    payment_id: 'pay-1',
+    amount: new Prisma.Decimal('2.00'),
+    reversed_on,
+  });
+
+  it.each([
+    ['settled by payment and write-off', [writeOff(null)], []],
+    [
+      'open again after the write-off was reversed',
+      [writeOff(new Date('2026-12-20'))],
+      [expect.objectContaining({ category: 'OPEN_INVOICE', amount: '2.00' })],
+    ],
+  ])('judges an invoice %s (AUT-2915)', async (_name, write_offs, items) => {
+    const client = createMockClient({
+      invoices: [paidInvoice({ write_offs })],
+    });
+
+    const summary = await collectCustomerErasureBlockers(
+      client,
+      tenantId,
+      customerId,
+    );
+
+    expect(summary.items).toEqual(items);
+    expect(client.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          write_offs: expect.objectContaining({
+            where: { tenant_id: tenantId, reversed_on: null },
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('keeps another currency out of the EUR sums but in the list', async () => {
+    const summary = await collectCustomerErasureBlockers(
+      createMockClient({
+        legacyDocuments: [
+          {
+            id: 'leg-chf',
+            doc_no: 'ALT-CH-1',
+            remaining_amount: new Prisma.Decimal('80.00'),
+            currency: 'CHF',
+          },
+        ],
+      }),
+      tenantId,
+      customerId,
+    );
+
+    expect(summary.totalAmount).toBe('0.00');
+    expect(summary.items).toEqual([
+      expect.objectContaining({
+        amount: '80.00',
+        currency: 'CHF',
+        legacy: true,
+      }),
+    ]);
   });
 
   it('blocks on a draft invoice without adding an amount', async () => {
@@ -270,72 +356,154 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     );
   });
 
-  const line = (cost_bearer: string | null, unit_price = '10.00') => ({
+  const line = (
+    id: string,
+    cost_bearer: string | null = null,
+    rest: object = {},
+  ) => ({
+    id,
+    description: id,
     cost_bearer,
-    unit_price: new Prisma.Decimal(unit_price),
+    quantity: new Prisma.Decimal(1),
+    unit_price: new Prisma.Decimal('10.00'),
+    gross_unit_price: null,
+    customer_share_pct: null,
     part_execution_status: null,
+    ...rest,
   });
-  const completed = (tasks: unknown[]) => ({
-    id: 'wo-done',
-    order_number: 'WO-2026-0100',
-    status: 'COMPLETED',
-    invoices: [] as unknown[],
-    tasks,
+  const issued = (lineIds: string[], rest: object = {}) => ({
+    id: `inv-${lineIds.join('-')}`,
+    status: 'ISSUED',
+    cost_bearer: 'CUSTOMER',
+    billing_round: 0,
+    fully_credited_at: null,
+    items: lineIds.map((id) => ({ workshop_task_line_item_id: id })),
+    ...rest,
   });
+  const credited = { fully_credited_at: new Date('2026-12-20') };
+  const free = { unit_price: new Prisma.Decimal('0.00') };
+  const goodwill = { customer_share_pct: new Prisma.Decimal(50) };
 
-  it.each([
-    ['internal on the line', 'CUSTOMER', [line('INTERNAL')], 0],
-    ['internal on the task', 'INTERNAL', [line(null)], 0],
-    ['a customer line on an internal task', 'INTERNAL', [line('CUSTOMER')], 1],
-    ['mixed lines', 'CUSTOMER', [line('INTERNAL'), line(null)], 1],
-    ['free lines only', 'CUSTOMER', [line(null, '0.00')], 0],
-  ])(
-    'judges completed uninvoiced work by its billable lines: %s',
-    async (_name, cost_bearer, line_items, expected) => {
-      const client = createMockClient({
-        workshopOrders: [completed([{ cost_bearer, line_items }])],
-      });
-
-      const summary = await collectCustomerErasureBlockers(
-        client,
-        tenantId,
-        customerId,
-      );
-
-      expect(summary.totalCount).toBe(expected);
+  type CompletedCase = {
+    name: string;
+    lines: unknown[];
+    invoices?: unknown[];
+    round?: number;
+    task?: string;
+    split?: boolean;
+    blocked: boolean;
+  };
+  const cases: CompletedCase[] = [
+    { name: 'nothing billed yet', lines: [line('a')], blocked: true },
+    { name: 'free lines only', lines: [line('a', null, free)], blocked: false },
+    {
+      name: 'a cancelled part only',
+      lines: [line('a', null, { part_execution_status: 'CANCELLED' })],
+      blocked: false,
     },
-  );
-
-  it.each([
-    [
-      'the draft of another bearer covers nothing',
-      [{ status: 'DRAFT', cost_bearer: 'WARRANTY' }],
-      [line('WARRANTY'), line('CUSTOMER')],
-      1,
-    ],
-    [
-      'an issued invoice of another bearer does not cover the customer',
-      [{ status: 'ISSUED', cost_bearer: 'WARRANTY' }],
-      [line('WARRANTY'), line('CUSTOMER')],
-      1,
-    ],
-    [
-      'every billable bearer is invoiced',
-      [
-        { status: 'PAID', cost_bearer: 'CUSTOMER' },
-        { status: 'ISSUED', cost_bearer: 'WARRANTY' },
+    {
+      name: 'every line on an issued invoice',
+      lines: [line('a'), line('b')],
+      invoices: [issued(['a', 'b'])],
+      blocked: false,
+    },
+    {
+      name: 'a fully credited invoice that has to be billed again (AUT-4049)',
+      lines: [line('a')],
+      invoices: [issued(['a'], credited)],
+      round: 1,
+      blocked: true,
+    },
+    {
+      name: 'a credited invoice that was billed again',
+      lines: [line('a')],
+      invoices: [issued(['a'], credited), issued(['a'], { billing_round: 1 })],
+      round: 1,
+      blocked: false,
+    },
+    {
+      name: 'an unbilled supplementary line for the invoiced bearer (AUT-4049)',
+      lines: [line('a'), line('b')],
+      invoices: [issued(['a'])],
+      round: 1,
+      blocked: true,
+    },
+    {
+      name: 'a draft or cancelled invoice bills nothing',
+      lines: [line('a')],
+      invoices: [
+        issued(['a'], { status: 'DRAFT' }),
+        issued(['a'], { status: 'CANCELLED' }),
       ],
-      [line('WARRANTY'), line('CUSTOMER')],
-      0,
-    ],
-  ])(
-    'judges completed work by the invoiced bearers: %s',
-    async (_name, invoices, lines, expected) => {
+      blocked: true,
+    },
+    {
+      name: 'without split invoicing one invoice carries every bearer',
+      lines: [line('a'), line('b', 'WARRANTY')],
+      invoices: [issued(['a', 'b'])],
+      blocked: false,
+    },
+    {
+      name: 'without split invoicing an internal line is billed as well',
+      lines: [line('a', 'INTERNAL')],
+      blocked: true,
+    },
+    {
+      name: 'split: internal on the line',
+      lines: [line('a', 'INTERNAL')],
+      split: true,
+      blocked: false,
+    },
+    {
+      name: 'split: internal on the task',
+      lines: [line('a')],
+      task: 'INTERNAL',
+      split: true,
+      blocked: false,
+    },
+    {
+      name: 'split: a customer line on an internal task',
+      lines: [line('a', 'CUSTOMER')],
+      task: 'INTERNAL',
+      split: true,
+      blocked: true,
+    },
+    {
+      name: 'split: an issued invoice of another bearer does not cover the customer',
+      lines: [line('w', 'WARRANTY'), line('a')],
+      invoices: [issued(['w'], { cost_bearer: 'WARRANTY' })],
+      split: true,
+      blocked: true,
+    },
+    {
+      name: 'split: every bearer is invoiced',
+      lines: [line('w', 'WARRANTY'), line('a')],
+      invoices: [issued(['w'], { cost_bearer: 'WARRANTY' }), issued(['a'])],
+      split: true,
+      blocked: false,
+    },
+    {
+      name: 'split: the goodwill part of a shared line is missing',
+      lines: [line('g', 'GOODWILL', goodwill)],
+      invoices: [issued(['g'])],
+      split: true,
+      blocked: true,
+    },
+  ];
+
+  it.each(cases)(
+    'judges completed work by the billing rounds: $name',
+    async ({ lines, invoices = [], round = 0, task, split, blocked }) => {
       const client = createMockClient({
+        splitInvoicing: split,
         workshopOrders: [
           {
-            ...completed([{ cost_bearer: 'CUSTOMER', line_items: lines }]),
+            id: 'wo-done',
+            order_number: 'WO-2026-0100',
+            status: 'COMPLETED',
+            billing_round: round,
             invoices,
+            tasks: [{ cost_bearer: task ?? 'CUSTOMER', line_items: lines }],
           },
         ],
       });
@@ -346,7 +514,9 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
         customerId,
       );
 
-      expect(summary.totalCount).toBe(expected);
+      expect(summary.countsByCategory).toEqual(
+        blocked ? { OPEN_WORKSHOP_ORDER: 1 } : {},
+      );
     },
   );
 

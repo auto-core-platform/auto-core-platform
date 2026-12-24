@@ -42,18 +42,36 @@ function blockerListText(t: TFunction<'customers'>, items: CustomerErasureBlocke
     .join(', ')
 }
 
+/** Receivables and credits apart, and one sum per currency: they are never added into one figure. */
+function blockerTotals(t: TFunction<'customers'>, items: CustomerErasureBlockerItem[]): string {
+  const sumsByCurrency = (selected: CustomerErasureBlockerItem[]) => {
+    const cents = new Map<string, number>()
+    for (const { amount, currency } of selected) {
+      if (amount === null) continue
+      const key = currency ?? 'EUR'
+      cents.set(key, (cents.get(key) ?? 0) + Math.round(Number(amount) * 100))
+    }
+    return [...cents].map(([currency, sum]) => formatCurrency(sum / 100, currency)).join(' + ')
+  }
+  const receivables = sumsByCurrency(items.filter((item) => item.category !== 'OPEN_CREDIT'))
+  const credits = sumsByCurrency(items.filter((item) => item.category === 'OPEN_CREDIT'))
+  return [
+    receivables && t('erasure.totalReceivables', { amount: receivables }),
+    credits && t('erasure.totalCredits', { amount: credits }),
+  ].filter(Boolean).join(', ')
+}
+
 /** Everything that blocks the erasure in one list: open items, orders, stored tyre sets and loaners out. */
 function BlockedSummary({ blockers }: { blockers: CustomerErasureStatus['blockers'] }) {
   const { t } = useTranslation('customers')
   const tyreSets = blockers.items.flatMap((item) => item.tyreSet ?? [])
   const others = blockers.items.filter((item) => !item.tyreSet)
-  // Items from the previous system are only settled by a newer import.
-  const hasImportedCandidates = others.some((item) => item.category === 'OPEN_LEGACY_ITEM' || item.category === 'OPEN_CREDIT')
+  const totals = blockerTotals(t, others)
   return (
     <div className='space-y-2' data-testid='gdpr-erasure-blocked-summary'>
       <p className='text-sm font-medium text-destructive'>
-        {Number(blockers.totalAmount) > 0
-          ? t('erasure.blockedSummary', { count: blockers.totalCount, amount: formatCurrency(blockers.totalAmount) })
+        {totals
+          ? t('erasure.blockedSummary', { count: blockers.totalCount, amount: totals })
           : t('erasure.blockedSummaryNoAmount', { count: blockers.totalCount })}
       </p>
       <div className='max-h-48 space-y-1.5 overflow-y-auto rounded-md border p-3 text-sm' data-testid='gdpr-erasure-blockers-list'>
@@ -78,7 +96,7 @@ function BlockedSummary({ blockers }: { blockers: CustomerErasureStatus['blocker
           </div>
         ) : null}
       </div>
-      {hasImportedCandidates ? <p className='text-xs text-muted-foreground'>{t('erasure.legacyHint')}</p> : null}
+      {others.some((item) => item.legacy) ? <p className='text-xs text-muted-foreground'>{t('erasure.legacyHint')}</p> : null}
     </div>
   )
 }

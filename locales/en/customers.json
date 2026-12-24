@@ -634,6 +634,8 @@
     "requestButton": "Schedule erasure",
     "disabledBlockedReason": "Open items block immediate erasure",
     "blockedSummary": "Erasure blocked. Open items: {{count}} ({{amount}})",
+    "totalReceivables": "receivables {{amount}}",
+    "totalCredits": "credits {{amount}}",
     "blockedSummaryNoAmount": "Erasure blocked. Open items: {{count}}",
     "readyToEraseHint": "No open items. Personal data can now be anonymized.",
     "readyBanner": "Erasure now possible – confirm to execute.",
@@ -659,7 +661,7 @@
     "cancelRequest": "Cancel",
     "disabledReplyReason": "Mark the reply to the customer as done first",
     "replyFirstHint": "Reply to the customer first: scheduling the erasure gives you the text.",
-    "legacyHint": "Items from the previous system are cleared by importing a new snapshot.",
+    "legacyHint": "Legacy items: import a new snapshot or close the stock under “Legacy open items”.",
     "states": {
       "eligible": "Erasure eligible",
       "blocked": "Blocked",

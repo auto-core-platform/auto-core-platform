@@ -258,7 +258,7 @@
     "CUSTOMER_ERASE_LOANER_OUT": "Loaner {{plates}} is still with the customer.",
     "CUSTOMER_ERASE_OPEN_RESERVATIONS": "Open loaner reservations: {{reservations}}. Confirm to cancel them.",
     "CUSTOMER_ERASE_TYRE_SETS_STORED": "Tyre sets in storage ({{count}}): {{numbers}}. Check out or dispose of them first.",
-    "CUSTOMER_ERASURE_BLOCKED": "Erasure not possible. Open items: {{count}} ({{totalAmount}} {{currency}}). Complete them first or schedule the erasure.",
+    "CUSTOMER_ERASURE_BLOCKED": "Erasure not possible. Open items: {{count}} (receivables {{totalAmount}} {{currency}}, credits {{totalCredit}} {{currency}}). Complete them first or schedule the erasure.",
     "CUSTOMER_ERASURE_RECEIVED_IN_FUTURE": "The receipt date must not be in the future.",
     "CUSTOMER_ERASURE_REPLY_PENDING": "Reply to the customer first and mark the reply as done.",
     "CUSTOMER_HAS_ACTIVE_REFERENCES": "This customer has linked orders, invoices or tyre sets and cannot be deleted. Block it (All blocked) or use GDPR erasure (customer record, “Data protection”).",

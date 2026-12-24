@@ -7,7 +7,7 @@ export function erasureStatus(customerId: string, overrides: Record<string, unkn
     erasureRequestedAt: null,
     erasureResponseDueAt: null,
     erasureResponseCompletedAt: null,
-    blockers: { blocked: false, totalCount: 0, totalAmount: '0.00', currency: 'EUR', items: [], countsByCategory: {} },
+    blockers: { blocked: false, totalCount: 0, totalAmount: '0.00', totalCredit: '0.00', currency: 'EUR', items: [], countsByCategory: {} },
     tasks: [],
     ...overrides,
   }
