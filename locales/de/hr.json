@@ -373,7 +373,7 @@
     "month": {
       "title": "Monatsauswertung",
       "hintLabel": "Hinweis zur Monatsauswertung",
-      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. Der CSV-Export enthält jeden Tag je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt.",
+      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. Der CSV-Export enthält jede Schicht je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
       "export": "CSV exportieren",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",
@@ -386,11 +386,27 @@
         "status": "Status",
         "breakHint": "Pausenhinweis",
         "total": "Summe",
-        "incomplete": "Unvollständig"
+        "incomplete": "Unvollständig",
+        "running": "läuft noch"
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
     },
-    "addShift": "Schicht nachtragen"
+    "addShift": "Schicht nachtragen",
+    "change": {
+      "ownTitle": "Geänderte Zeiten",
+      "previous": "vorher {{value}}",
+      "reason": "Grund: {{reason}}",
+      "by": {
+        "CHANGED": "Geändert von {{name}}, {{at}}",
+        "CANCELLED": "Storniert von {{name}}, {{at}}",
+        "ADDED": "Erfasst von {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Geändert, {{at}}",
+        "CANCELLED": "Storniert, {{at}}",
+        "ADDED": "Erfasst, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Kommen",

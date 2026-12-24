@@ -164,12 +164,47 @@ export class CorrectHrAttendanceDto {
   reason!: string;
 }
 
+export class AttendanceShiftSliceDto {
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'Clock-in, or the start of the day for a shift over midnight',
+  })
+  startAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Clock-out, or the end of the day for a shift over midnight; null while running or never closed',
+  })
+  endAt!: Date | null;
+
+  @ApiProperty()
+  workMinutes!: number;
+
+  @ApiProperty()
+  pauseMinutes!: number;
+
+  @ApiProperty()
+  doctorMinutes!: number;
+
+  @ApiProperty({
+    description: 'The shift is still open (also before midnight)',
+  })
+  running!: boolean;
+}
+
 export class AttendanceDayTotalsDto {
   @ApiProperty({ format: 'uuid' })
   employeeId!: string;
 
   @ApiProperty({ type: String, format: 'date', example: '2026-12-08' })
   day!: string;
+
+  @ApiProperty({ type: [AttendanceShiftSliceDto] })
+  shifts!: AttendanceShiftSliceDto[];
 
   @ApiProperty({ description: 'Minutes worked on this local day' })
   workMinutes!: number;
@@ -187,7 +222,7 @@ export class AttendanceDayTotalsDto {
 
   @ApiProperty({
     description:
-      'Past day whose last interval is never closed (a shift over midnight closed later is complete)',
+      'Past day whose last interval is never closed and not running any more (a shift closed later is complete)',
   })
   incomplete!: boolean;
 }
