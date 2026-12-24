@@ -67,4 +67,22 @@ describe('buildCreditNoteReversalSnapshot (AUT-2954)', () => {
     });
     expect(credit.total_gross).toBe('108.00');
   });
+
+  it('reverses the margin VAT of a margin-scheme note', () => {
+    const margin = {
+      cost_basis: '100.00',
+      margin_tax: '5.00',
+      tax_rate: '20.00',
+      calculation_profile: 'vehicle-margin-v2',
+    };
+
+    const result = buildCreditNoteReversalSnapshot({
+      creditSnapshot: { ...credit, margin },
+      creditNumber: 'CN-2026-0001',
+      reversalDate: '2026-02-01',
+      committedAt: new Date('2026-02-01T10:00:00.000Z'),
+    });
+
+    expect(result.margin).toEqual({ ...margin, margin_tax: '-5.00' });
+  });
 });

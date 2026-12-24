@@ -54,6 +54,15 @@ export function buildCreditNoteReversalSnapshot(input: {
           })),
         }
       : {}),
+    // AUT-2947: the margin VAT the note took back is charged again.
+    ...(source.margin
+      ? {
+          margin: {
+            ...source.margin,
+            margin_tax: negate(source.margin.margin_tax),
+          },
+        }
+      : {}),
     total_net: negate(source.total_net),
     total_tax: negate(source.total_tax),
     total_gross: negate(source.total_gross),

@@ -1438,7 +1438,7 @@
       "owningHook": "useResolveWorkshopExtraWork",
       "sourceFile": "api/workshop-extra-work.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations or records the customer's consent; completion and invoicing unlock only after the server confirms."
+      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations, moves issued lines to another cost bearer or records the customer's consent; completion and invoicing unlock only after the server confirms."
     },
     {
       "operationId": "workshop.warranty-claim.delete",

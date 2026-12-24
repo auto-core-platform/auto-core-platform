@@ -20,6 +20,7 @@ export type FinalizeCreditNoteDto = components['schemas']['FinalizeCreditNoteDto
 export type VoidCreditNoteDto = components['schemas']['VoidCreditNoteDto']
 export type CreditNoteReversalStateDto = components['schemas']['CreditNoteReversalStateDto']
 export type ReverseCreditNoteDto = components['schemas']['ReverseCreditNoteDto']
+export type CreditNoteStockReturnsResponseDto = components['schemas']['CreditNoteStockReturnsResponseDto']
 export type InvoiceCreditContextResponseDto =
   components['schemas']['InvoiceCreditContextResponseDto']
 
@@ -39,6 +40,8 @@ export const creditNoteKeys = {
   draftCount: (digest: string | undefined) => [...creditNoteKeys.all, 'draft-count', digest] as const,
   detail: (id: string) => [...creditNoteKeys.all, 'detail', id] as const,
   reversal: (id: string) => [...creditNoteKeys.detail(id), 'reversal'] as const,
+  stockReturnsAll: () => [...creditNoteKeys.all, 'stock-returns'] as const,
+  stockReturns: (id: string) => [...creditNoteKeys.stockReturnsAll(), id] as const,
   invoiceContext: (invoiceId: string) =>
     [...creditNoteKeys.all, 'invoice-context', invoiceId] as const,
 }
@@ -364,3 +367,18 @@ export async function generateAndDownloadCreditNotePdf(
   })
 }
 
+/** How much of each credited stock item is back in stock (AUT-2949). */
+export function useCreditNoteStockReturns(id: string) {
+  return useQuery<CreditNoteStockReturnsResponseDto>({
+    queryKey: creditNoteKeys.stockReturns(id),
+    enabled: Boolean(id),
+    staleTime: 0,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${CREDIT_NOTES_API}/${id}/stock-returns`)
+      if (!response.ok) {
+        await parseError(response, 'Failed to fetch stock return state')
+      }
+      return response.json()
+    },
+  })
+}
