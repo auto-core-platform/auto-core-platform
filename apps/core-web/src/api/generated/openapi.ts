@@ -7931,6 +7931,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/me/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my own attendance entries of one day */
+        get: operations["HrController_myAttendanceEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/attendance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my latest correction requests and their state */
+        get: operations["HrController_myAttendanceRequests"];
+        put?: never;
+        /** Ask for a correction of a wrong or forgotten punch */
+        post: operations["HrController_createAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open correction requests (OWNER/ADMIN only) */
+        get: operations["HrController_pendingAttendanceRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book an open correction request (OWNER/ADMIN only) */
+        post: operations["HrController_approveAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open correction request with a reason (OWNER/ADMIN only) */
+        post: operations["HrController_rejectAttendanceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance": {
         parameters: {
             query?: never;
@@ -23122,6 +23208,52 @@ export interface components {
             event: components["schemas"]["AttendanceEventResponseDto"];
             /** @description Tasks paused because this punch closed the open labor entries. */
             pausedTasks?: components["schemas"]["PausedTaskDto"][];
+        };
+        /** @enum {string} */
+        AttendanceRequestStatus: "PENDING" | "APPROVED" | "REJECTED";
+        HrAttendanceRequestResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName: string;
+            /** Format: uuid */
+            eventId: string | null;
+            type: components["schemas"]["AttendanceEventType"];
+            /**
+             * Format: date-time
+             * @description Time of the wrong entry
+             */
+            previousOccurredAt: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            endsAt: string | null;
+            reason: string;
+            status: components["schemas"]["AttendanceRequestStatus"];
+            decisionNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateHrAttendanceRequestDto: {
+            /**
+             * Format: uuid
+             * @description The wrong entry; leave empty when a punch is missing
+             */
+            eventId?: string;
+            /** @description The missing punch (ignored when eventId is set) */
+            type?: components["schemas"]["AttendanceEventType"];
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description Return time of a missing break or doctor visit
+             */
+            endsAt?: string;
+            reason: string;
+        };
+        RejectHrAttendanceRequestDto: {
+            reason: string;
         };
         AttendanceShiftSliceDto: {
             /**
@@ -42841,6 +42973,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_myAttendanceEntries: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEventResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_myAttendanceRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_createAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_pendingAttendanceRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_approveAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_rejectAttendanceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectHrAttendanceRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAttendanceRequestResponseDto"];
                 };
             };
         };

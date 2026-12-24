@@ -126,6 +126,7 @@ import {
   createHrLeaveEditAction,
   createHrLeavePageActions,
 } from './hr-actions'
+import { createAttendanceRequestAction, createAttendanceRequestDecisionActions } from './hr-attendance-request-actions'
 import { createHrLeaveApproveAction, createHrLeaveNoticeDismissAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
 import {
   createPurchaseOrderDetailActions,
@@ -340,6 +341,9 @@ describe('entity action registry helpers', () => {
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      createAttendanceRequestAction(passthroughT as TFunction<'hr'>),
+      // Decision actions carry the request id as a child segment; without one they have the registry ids.
+      ...Object.values(createAttendanceRequestDecisionActions(passthroughT as TFunction<'hr'>, { id: '', summary: '' })),
       createHrLeaveApproveAction(passthroughT as TFunction<'hr'>),
       createHrLeaveRejectAction(passthroughT as TFunction<'hr'>),
       createHrLeaveNoticeDismissAction(passthroughT as TFunction<'hr'>),

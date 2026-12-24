@@ -184,6 +184,7 @@ model Tenant {
   supervisionTriageAcks            SupervisionTriageAck[]
   leaveNotices                     LeaveNotice[]
   attendanceEvents                 AttendanceEvent[]
+  attendanceCorrectionRequests     AttendanceCorrectionRequest[]
   employeeWorkSchedules            EmployeeWorkSchedule[]
   employeeProductivity EmployeeProductivity[]
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
@@ -5176,6 +5177,7 @@ model Employee {
   leaveRequests              LeaveRequest[]
   leaveNotices               LeaveNotice[]
   attendanceEvents           AttendanceEvent[]
+  attendanceRequests         AttendanceCorrectionRequest[]
   loaner_licence_checks      LoanerBooking[]             @relation("LoanerLicenceCheckedBy")
   inspectorEvidenceRevisions InspectorEvidenceRevision[]
   vehicleSalesAsSeller       VehicleSale[]               @relation("VehicleSaleSeller")
@@ -5412,11 +5414,47 @@ model AttendanceEvent {
   review_confirmed_at         DateTime?
   review_confirmed_by_user_id String?
 
+  correction_requests AttendanceCorrectionRequest[]
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, occurred_at])
   @@index([tenant_id, corrects_event_id])
   @@map("attendance_events")
+}
+
+enum AttendanceCorrectionRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// AUT-3022: an employee asks for a wrong or forgotten punch to be booked; an admin approves or rejects it.
+/// `event_id` is the wrong entry; without it `type` (and `ends_at` for a forgotten break) is what is missing.
+model AttendanceCorrectionRequest {
+  id                 String                            @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant                            @relation(fields: [tenant_id], references: [id])
+  employee_id        String
+  employee           Employee                          @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Restrict)
+  event_id           String?
+  event              AttendanceEvent?                  @relation(fields: [tenant_id, event_id], references: [tenant_id, id], onDelete: Restrict)
+  type               AttendanceEventType
+  occurred_at        DateTime
+  ends_at            DateTime?
+  reason             String
+  status             AttendanceCorrectionRequestStatus @default(PENDING)
+  decided_at         DateTime?
+  /// Postgres User.id of the admin who decided; no FK (like other actor ids in HR).
+  decided_by_user_id String?
+  decision_note      String?
+  createdAt          DateTime                          @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status])
+  @@index([tenant_id, employee_id, createdAt])
+  @@index([tenant_id, event_id])
+  @@map("attendance_correction_requests")
 }
 
 enum WorkshopVoiceNoteDraftStatus {
