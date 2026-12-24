@@ -8,6 +8,7 @@ import { NO_ACCESS, type Access } from '@/access/access'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerRescheduleNoticeContext } from './planner-reschedule-notice'
+import { PlannerMoveAppointmentContext } from './planner-move-appointment'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import { toast } from 'sonner'
 import * as handoverPrompt from '@/features/actions/board-handover-prompt'
@@ -40,6 +41,7 @@ function renderBlock(
     status?: PlannerBooking['status']
     onInform?: (target: unknown) => void
     dayPart?: 'MORNING' | 'AFTERNOON'
+    onMove?: (target: unknown, timezone: string) => void
   } = {},
 ) {
   mockAccess = { ...NO_ACCESS, ready: true, permissions: new Set(permissions) } as unknown as Access
@@ -51,6 +53,7 @@ function renderBlock(
             path="/"
             element={
               <PlannerRescheduleNoticeContext.Provider value={options.onInform}>
+              <PlannerMoveAppointmentContext.Provider value={options.onMove}>
                 <PlannerMechanicContext.Provider
                   value={{ ...context, employeesAway: context.employeesAway.map((row) => ({ ...row, dayPart: options.dayPart })) }}
                 >
@@ -59,6 +62,7 @@ function renderBlock(
                     booking={{ ...booking, customerNotInformed: options.notInformed, status: options.status ?? booking.status }}
                   />
                 </PlannerMechanicContext.Provider>
+              </PlannerMoveAppointmentContext.Provider>
               </PlannerRescheduleNoticeContext.Provider>
             }
           />
@@ -194,5 +198,22 @@ describe('PlannerBookingMenu', () => {
     openMenu()
     await screen.findByText(/Auftrag öffnen|Open order/)
     expect(screen.queryByTestId('planner-inform-customer-0010')).toBeNull()
+  })
+
+  it('AUT-4118: offers "Termin verschieben" for a planned order to members who may update it', () => {
+    const onMove = vi.fn()
+    renderBlock(['workshop.order.update'], { onMove })
+    openMenu()
+    fireEvent.click(screen.getByTestId('planner-move-appointment-0010'))
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ orderId: '0010' }), 'Europe/Vienna')
+  })
+
+  it.each([
+    ['without the update permission', [], 'SCHEDULED'],
+    ['for a running order', ['workshop.order.update'], 'IN_PROGRESS'],
+  ] as const)('AUT-4118: hides "Termin verschieben" %s', (_name, permissions, status) => {
+    renderBlock([...permissions], { onMove: vi.fn(), status })
+    openMenu()
+    expect(screen.queryByTestId('planner-move-appointment-0010')).not.toBeInTheDocument()
   })
 })

@@ -1,3 +1,4 @@
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { maxVehicleYear, vehicleYearProblem, VEHICLE_YEAR_MIN } from '@/components/vehicles/vehicle-year'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
@@ -115,7 +116,7 @@ function IntakeVehicleList({
             </div>
             <div className="text-xs text-muted-foreground">
               {vehicle.customer
-                ? t('orderIntake.customerLabel', { name: `${vehicle.customer.first_name} ${vehicle.customer.last_name}` })
+                ? t('orderIntake.customerLabel', { name: formatCustomerName(vehicle.customer) })
                 : t('orderIntake.noCustomer')}
             </div>
           </button>
@@ -167,7 +168,7 @@ function IntakeSelectedVehicle({
       <div className="text-sm space-y-1">
         <div>
           {selectedVehicle.customer
-            ? t('orderIntake.customerLabel', { name: `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}` })
+            ? t('orderIntake.customerLabel', { name: formatCustomerName(selectedVehicle.customer) })
             : t('orderIntake.noCustomer')}
         </div>
         <AssignOwnerButton show={!selectedVehicle.customer} onClick={onAssignOwner} label={t('intakeDashboard.assignOwner')} />
@@ -284,7 +285,7 @@ function IntakeCustomerList({
             className={`w-full text-left px-3 py-2 border-b last:border-b-0 hover:bg-accent ${selectedCustomerId === customer.id ? 'bg-accent' : ''}`}
           >
             <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
-              <span>{customer.first_name} {customer.last_name}</span>
+              <span>{formatCustomerName(customer)}</span>
               <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
             </div>
             <div className="text-xs text-muted-foreground">{customer.email || t('orderIntake.noEmail')} · {customer.phone || t('orderIntake.noPhone')}</div>

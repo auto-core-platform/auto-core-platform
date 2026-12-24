@@ -49,7 +49,9 @@ async function importCsv(request: APIRequestContext, fixture: Fixture, source: S
   })
   expect(uploaded.ok(), await uploaded.text()).toBeTruthy()
   const job = (await uploaded.json()) as { id: string }
-  const applied = await request.post(`${apiBase()}/imports/${job.id}/apply`, { headers })
+  // Every viewport imports under its own source into the one legal entity, which replaces the other source's items.
+  const confirmed = entityType === 'LEGACY_OPEN_ITEM' ? { data: { accept_snapshot_replacement: true } } : {}
+  const applied = await request.post(`${apiBase()}/imports/${job.id}/apply`, { headers, ...confirmed })
   expect(applied.ok(), await applied.text()).toBeTruthy()
   await expect
     .poll(async () => ((await (await request.get(`${apiBase()}/imports/${job.id}`, { headers })).json()) as { status: string }).status)

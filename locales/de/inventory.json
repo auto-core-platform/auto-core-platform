@@ -1304,6 +1304,17 @@
       "checkPending": "Satz wird geprüft …",
       "checkFailed": "Satz konnte nicht geprüft werden",
       "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
+    },
+    "floorSearch": {
+      "title": "Reifensatz suchen",
+      "label": "Kennzeichen, Fach oder TS-Nummer",
+      "hint": "Kennzeichen, Fach oder TS-Nummer eingeben.",
+      "loading": "Sucht …",
+      "empty": "Kein Reifensatz gefunden.",
+      "failed": "Suche nicht möglich.",
+      "results": "Treffer",
+      "noPlate": "Ohne Kennzeichen",
+      "more": "Weitere Treffer, Suche eingrenzen."
     }
   },
   "unit": {

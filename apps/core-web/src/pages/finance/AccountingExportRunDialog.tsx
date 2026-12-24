@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Download, Loader2, Play } from 'lucide-react'
+import { OverlapDialogChanges } from '@/components/settings/accounting-export-changes'
 import { AccountingExportPreviewCard } from '@/components/settings/accounting-export-preview-card'
 import { exportTargetLabel, RZL_PROFILE_CODE } from '@/components/settings/accounting-export-target-label'
 import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
@@ -72,6 +73,7 @@ function RunPreview({ run, scope, onClose }: { run: ExportRun; scope: Accounting
         hideProfile={!canOpenProfile}
         profilePath={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(scope.legalEntityId)}`}
       />
+      {preview.overlaps.length > 0 ? <OverlapDialogChanges preview={preview} /> : null}
     </div>
   )
 }

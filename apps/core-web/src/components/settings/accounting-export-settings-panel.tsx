@@ -17,6 +17,7 @@ import { useAccountingExportDownload } from './use-accounting-export-download'
 import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { generatedToastDescription } from './accounting-export-left-out'
+import { OverlapDialogChanges, changesColumn } from './accounting-export-changes'
 import { ExportRunDetail } from './accounting-export-run-detail'
 import { exportTargetLabel, RZL_PROFILE_CODE } from './accounting-export-target-label'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
@@ -414,6 +415,7 @@ export function AccountingExportSettingsPanel({
         meta: { mobile: 'additional' },
         cell: ({ row }) => formatNumber(row.original.leftOutCount),
       },
+      changesColumn(t),
       {
         accessorKey: 'createdAt',
         enableSorting: false,
@@ -677,6 +679,7 @@ export function AccountingExportSettingsPanel({
               {t('accountingExport.overlap.dialogDescription', { system: exportSystem })}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <OverlapDialogChanges preview={preview} />
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void runGenerate(true)}>

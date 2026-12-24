@@ -25,8 +25,9 @@ export type PhotoQueueUploadContext = {
   onRefreshRevision: () => Promise<number | undefined>
   onUploaded: (media: WorkshopCheckInMedia) => void
   isPaused: () => boolean
-  onAuthError?: () => void
-  onUploadConflict?: () => void
+  onAuthError?: (refusal: UploadRefusal) => void
+  /** The check-in was completed elsewhere: the server takes none of the queued photos any more. */
+  onCompleted?: () => void
   onRejected?: () => void
   /** After each pass, also the timer-driven retries: rows may have changed state. */
   onPassSettled?: () => void
@@ -115,9 +116,12 @@ function readErrorCode(error: unknown): string | null {
   return String((error as { code?: string }).code ?? '')
 }
 
-function isAuthUploadError(error: unknown): boolean {
+/** Not signed in any more, or not allowed: the queue pauses until the user has solved it. */
+export type UploadRefusal = 401 | 403
+
+function readUploadRefusal(error: unknown): UploadRefusal | null {
   const status = readHttpStatus(error)
-  return status === 401 || status === 403
+  return status === 401 || status === 403 ? status : null
 }
 
 function isUploadConflict(error: unknown): boolean {
@@ -135,16 +139,7 @@ function isRetryableUploadError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return true
   }
-  if (
-    readErrorCode(error) === 'CHECK_IN_CONFLICT' ||
-    readErrorCode(error) === 'CHECK_IN_COMPLETED'
-  ) {
-    return false
-  }
-  if (isAuthUploadError(error)) {
-    return false
-  }
-  return true
+  return readUploadRefusal(error) === null
 }
 
 function pickNextRunnable(
@@ -187,11 +182,18 @@ async function recordAndUpload(context: PhotoQueueUploadContext, item: CheckInQu
     clientUploadId: item.clientUploadId,
     expectedRevision: revision,
     purpose: 'CHECK_IN',
+  }).catch((error: unknown) => {
+    // A refused upload moved nothing.
+    if (isUploadConflict(error)) item.sentRevision = undefined
+    throw error
   })
   return { ...uploaded, revision, replayedFrom: earlier === revision ? revision : null }
 }
 
-/** A photo overwrites no draft field, so a 409 is retried once from the refetched revision. */
+/**
+ * A photo overwrites no draft field, so a 409 is retried at once from the refetched revision, and after that like a
+ * network error. It never stops the queue or asks the user.
+ */
 async function uploadFromLatest(context: PhotoQueueUploadContext, item: CheckInQueuedPhotoRecord, known: number) {
   const revision = context.sendTurn?.revision(known) ?? known
   try {
@@ -200,15 +202,13 @@ async function uploadFromLatest(context: PhotoQueueUploadContext, item: CheckInQ
     if (!isUploadConflict(error)) throw error
     const fresh = await context.onRefreshRevision()
     if (typeof fresh !== 'number' || fresh === revision) throw error
-    // A refused upload moved nothing.
-    item.sentRevision = undefined
     return recordAndUpload(context, item, fresh)
   }
 }
 
 /**
- * Errors that no automatic retry can solve. `stop` ends the pass (sign-in or revision
- * conflict), `next` parks a refused photo until the advisor removes it, null: retry later.
+ * Errors that no automatic retry can solve. `stop` ends the pass (sign-in, completed check-in), `next` parks a
+ * refused photo until the advisor removes it, null: retry later.
  */
 async function settleFinalUploadError(
   item: CheckInQueuedPhotoRecord,
@@ -223,14 +223,15 @@ async function settleFinalUploadError(
       nextRetryAt: null,
       lastErrorCode,
     })
-  if (isAuthUploadError(error)) {
-    await park('failed', `HTTP_${readHttpStatus(error) ?? 401}`)
-    context.onAuthError?.()
+  const refusal = readUploadRefusal(error)
+  if (refusal) {
+    await park('failed', `HTTP_${refusal}`)
+    context.onAuthError?.(refusal)
     return 'stop'
   }
-  if (isUploadConflict(error)) {
-    await park('failed', 'CHECK_IN_CONFLICT')
-    context.onUploadConflict?.()
+  if (readErrorCode(error) === 'CHECK_IN_COMPLETED') {
+    await park('failed', 'CHECK_IN_COMPLETED')
+    context.onCompleted?.()
     return 'stop'
   }
   if (isRejectedUploadError(error)) {
@@ -332,10 +333,10 @@ export async function processCheckInPhotoQueue(
     }
 
     const afterPass = await listQueuedPhotosForScope(context.scope)
+    // One that fell due during this pass counts too: its timer may have been replaced by an earlier one.
     const waiting = afterPass.filter(
       (item) =>
         item.nextRetryAt &&
-        item.nextRetryAt > Date.now() &&
         (item.status === 'failed' || item.status === 'queued'),
     )
     if (waiting.length > 0) {

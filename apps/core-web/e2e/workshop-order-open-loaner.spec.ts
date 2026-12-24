@@ -208,6 +208,36 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
     await testInfo.attach('order-open-loaner-return-failed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  for (const flow of ['handover', 'return'] as const) {
+    test(`AUT-3980: ${flow} on the order asks before discarding and saves the begun damage (de, 390px)`, async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const handover = flow === 'handover'
+      await openOrder(page, handover ? { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } } : { status: 'INVOICED', loaner: loanerSummary })
+      const trigger = handover
+        ? page.getByTestId('order-loaner-actions').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })
+        : page.getByTestId('order-open-loaner-notice').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })
+      await trigger.click()
+      await fillReturn(page)
+      if (handover) await page.getByLabel('Führerschein geprüft').check()
+      await page.getByRole('button', { name: 'Dach' }).click()
+      await page.getByLabel('Beschreibung').fill('Delle')
+
+      await page.keyboard.press('Escape')
+      const prompt = page.getByRole('alertdialog')
+      await expect(prompt).toContainText('Eingaben verwerfen?')
+      await testInfo.attach(`order-loaner-${flow}-discard-prompt-de-390`, { body: await page.screenshot(), contentType: 'image/png' })
+      await prompt.getByRole('button', { name: 'Weiter bearbeiten' }).click()
+
+      const request = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith(handover ? '/hand-over' : '/return'))
+      await page.getByRole('button', { name: handover ? 'Übergabe speichern' : 'Rückgabe speichern' }).click()
+      expect((await request).postDataJSON().newDamages).toMatchObject([{ zone: 'ROOF', note: 'Delle' }])
+      await expect(page.getByRole('dialog')).toBeHidden()
+      expect(errors).toEqual([])
+      await testInfo.attach(`order-loaner-${flow}-begun-damage-saved-de-390`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   test('an invoiced order without loaner shows no notice', async ({ page }, testInfo) => {
     await openOrder(page, { status: 'INVOICED', loaner: null })
     await expect(page.getByText('WO-2026-0006').first()).toBeVisible()

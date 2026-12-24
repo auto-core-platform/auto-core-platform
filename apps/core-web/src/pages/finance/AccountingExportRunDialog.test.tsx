@@ -97,13 +97,14 @@ describe('AccountingExportRunDialog (AUT-2892)', () => {
   it('WHEN runs overlap THEN Erstellen waits for the confirmation', async () => {
     previewMutateAsync.mockResolvedValue({
       ...preview,
-      overlaps: [{ id: 'o1', dateFrom: '2026-11-01', dateTo: '2026-11-30', documentCount: 1, createdAt: '2026-12-01T10:00:00.000Z', fileSha256: 'abc' }],
+      overlaps: [{ id: 'o1', dateFrom: '2026-11-01', dateTo: '2026-11-30', documentCount: 1, createdAt: '2026-12-01T10:00:00.000Z', fileSha256: 'abc', changesSinceRun: { cancelled: [], changed: [], added: [] } }],
     })
     renderDialog()
 
     await screen.findByText(deSettings.accountingExport.overlap.title)
     expect(createButton()).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deSettings.accountingExport.generateReason.overlap)
+    expect(screen.getByTestId('accounting-export-changes')).toHaveTextContent(deSettings.accountingExport.changes.none)
 
     fireEvent.click(screen.getByRole('checkbox'))
     expect(createButton()).toBeEnabled()
