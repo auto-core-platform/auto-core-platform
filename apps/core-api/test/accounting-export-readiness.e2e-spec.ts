@@ -215,6 +215,8 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   afterAll(async () => {
+    await tenantPrisma.purchaseInvoice.deleteMany();
+    await tenantPrisma.vendor.deleteMany();
     await tenantPrisma.creditNoteItem.deleteMany();
     await tenantPrisma.creditNote.deleteMany();
     await tenantPrisma.creditNoteSequence.deleteMany();
@@ -989,5 +991,87 @@ describe('Accounting export readiness (e2e)', () => {
     ).toEqual(
       expect.arrayContaining([[ids.entityNoSite, 'CANCELLED_DOCUMENT']]),
     );
+  });
+
+  function draftCountsRequest(
+    query: { dateTo: string; dateFrom?: string },
+    token = authTokenA,
+  ) {
+    return request(app.getHttpServer())
+      .get(`${READINESS_PATH}/drafts`)
+      .query({ legalEntityId: deEntityId, ...query })
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+  /** A day `offset` days after the second DE invoice's, read from that record. */
+  async function dayAfterInvoice(offset: number) {
+    const invoice = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: ids.de2 },
+      select: { date: true },
+    });
+    const day = new Date(invoice.date);
+    day.setUTCDate(day.getUTCDate() + offset);
+    return day.toISOString().slice(0, 10);
+  }
+
+  it('RD-11 (AUT-2894): counts draft bills and draft credit notes dated in the range, not posted ones or other days', async () => {
+    const vendor = await tenantPrisma.vendor.create({
+      data: { tenant_id: tenantA.tenantId, name: 'AUT-2894 Vendor' },
+    });
+    const bill = (day: string, status: 'DRAFT' | 'POSTED') =>
+      tenantPrisma.purchaseInvoice.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          vendor_id: vendor.id,
+          legal_entity_id: deEntityId,
+          vendor_invoice_number: `AUT-2894-${day}-${status}`,
+          status,
+          invoice_date: new Date(`${day}T00:00:00.000Z`),
+          due_date: new Date(`${day}T00:00:00.000Z`),
+          total_amount: 316.8,
+        },
+      });
+
+    // The range is the month after the invoice's, so no seeded document is in it.
+    const [first, creditDay, afterCredit, middle, last, beyond] =
+      await Promise.all([12, 21, 22, 26, 41, 42].map(dayAfterInvoice));
+    const counts = async (dateFrom?: string) => {
+      const query = dateFrom ? { dateFrom, dateTo: last } : { dateTo: last };
+      return (await draftCountsRequest(query).expect(200)).body;
+    };
+
+    expect(await counts(first)).toEqual({
+      purchaseInvoices: 0,
+      creditNotes: 0,
+    });
+
+    await bill(first, 'DRAFT');
+    await bill(last, 'DRAFT');
+    await bill(middle, 'POSTED');
+    await bill(beyond, 'DRAFT');
+    await createDraftCredit(ids.de2, creditDay);
+
+    expect(await counts(first)).toEqual({
+      purchaseInvoices: 2,
+      creditNotes: 1,
+    });
+    expect(await counts(afterCredit)).toEqual({
+      purchaseInvoices: 1,
+      creditNotes: 0,
+    });
+    // Without a start (first lock date) every draft up to the date counts.
+    expect(await counts()).toEqual({ purchaseInvoices: 2, creditNotes: 1 });
+  });
+
+  it('RD-12 (AUT-2894): refuses draft counts for TECH and SALES and hides another tenant', async () => {
+    const query = { dateTo: await dayAfterInvoice(0) };
+    for (const role of ['TECH', 'SALES'] as const) {
+      const member = await seedMemberWithoutSiteAccess('aut2894', role);
+      await draftCountsRequest(
+        query,
+        createTestAuthToken(authService, member),
+      ).expect(403);
+    }
+    await draftCountsRequest(query, authTokenB).expect(404);
   });
 });

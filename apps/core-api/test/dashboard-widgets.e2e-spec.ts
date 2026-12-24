@@ -96,6 +96,13 @@ describe('Dashboard widgets (AUT-1256)', () => {
     return { user, token: tokenFor(tenantId), tokenFor };
   }
 
+  /** The API reads the active tenant of the user, so a test switches it between calls. */
+  const activeTenantSwitcher = (userId: string) => (tenantId: string) =>
+    prisma.user.update({
+      where: { id: userId },
+      data: { active_tenant_id: tenantId },
+    });
+
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   const listWidgets = (token: string) =>
@@ -162,11 +169,7 @@ describe('Dashboard widgets (AUT-1256)', () => {
     tenantIds.push(tenantA.tenantId, tenantB.tenantId);
     const member = await createMember(tenantA.tenantId, 'ADMIN', 'dw-multi');
     await addMembership(tenantB.tenantId, member.user.id, 'ADMIN');
-    const switchTo = (tenantId: string) =>
-      prisma.user.update({
-        where: { id: member.user.id },
-        data: { active_tenant_id: tenantId },
-      });
+    const switchTo = activeTenantSwitcher(member.user.id);
 
     await postWidget(member.token, widgetBody('Widget A'));
 
@@ -377,6 +380,59 @@ describe('Dashboard widgets (AUT-1256)', () => {
         metricField: 'total_amount',
       });
       expect(metric.groupByField).toBeUndefined();
+    });
+
+    /** Stores a widget with `outdated` under `stored`, renames it and returns the link it has afterwards. */
+    async function linkEditor(
+      label: string,
+      outdated: string,
+      display: Record<string, string>,
+    ) {
+      const tenant = await createTestTenant(prisma, label);
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', label);
+      return async (stored: string, renamedTo: string) => {
+        const widget = { ...widgetBody(stored), href: outdated };
+        await postWidget(member.token, widget);
+        const edited = await patchWidget(member.token, widget.id, {
+          name: renamedTo,
+          ...display,
+        });
+        return (edited.body as { href: string }).href;
+      };
+    }
+
+    it('repairs the outdated "ready for pickup" link when the widget is edited, and only that one (AUT-2849)', async () => {
+      const outdated = '/workshop/orders?filter_statuses=COMPLETED';
+      const repaired = '/workshop/orders?filter_status=pickup';
+      const save = await linkEditor('dw-ready', outdated, {
+        displayType: 'metric',
+        metricCalculation: 'count',
+      });
+
+      expect(await save('workshopReady', 'Fertig zur Abholung')).toBe(repaired);
+      expect(await save('Fertig zur Abholung', 'Abholer')).toBe(repaired);
+      expect(await save('Ready for pickup', 'Ready for pickup')).toBe(repaired);
+      expect(await save('Zu verrechnen', 'Fertig zur Abholung')).toBe(outdated);
+    });
+
+    it('repairs the outdated "orders by status" link when the widget is edited, and only that one (AUT-2863)', async () => {
+      const outdated = '/workshop/orders';
+      const repaired =
+        '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED';
+      const save = await linkEditor('dw-status', outdated, {
+        displayType: 'donut',
+        groupByField: 'status',
+      });
+
+      expect(await save('workshopByStatus', 'Aufträge nach Status')).toBe(
+        repaired,
+      );
+      expect(await save('Aufträge nach Status', 'Offen')).toBe(repaired);
+      expect(await save('Orders by status', 'Orders by status')).toBe(repaired);
+      expect(await save('Alle Aufträge', 'Aufträge nach Status')).toBe(
+        outdated,
+      );
     });
 
     it('swaps two widgets that look identical without losing either', async () => {
@@ -603,6 +659,109 @@ describe('Dashboard widgets (AUT-1256)', () => {
     });
   });
 
+  describe('reset to role templates (AUT-2854)', () => {
+    const replace = (token: string, widgets: object[], status = 204) =>
+      request(app.getHttpServer())
+        .post('/api/dashboard-widgets/replace')
+        .set(auth(token))
+        .send({ widgets })
+        .expect(status);
+    const names = async (token: string) =>
+      (await listWidgets(token)).body.data.map((w: { name: string }) => w.name);
+    const setUp = async (prefix: string) => {
+      const tenant = await createTestTenant(prisma, prefix);
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', prefix);
+      return { tenant, member };
+    };
+
+    it('replaces the list in the given order and restores the previous one with its ids', async () => {
+      const { member } = await setUp('dw-reset');
+      await postWidget(member.token, widgetBody('Eigenes 1'));
+      await postWidget(member.token, widgetBody('Eigenes 2'));
+      const before = (await listWidgets(member.token)).body.data;
+
+      await replace(member.token, [
+        widgetBody('Vorlage A'),
+        widgetBody('Vorlage B'),
+        widgetBody('Vorlage C'),
+      ]);
+      const reset = await listWidgets(member.token);
+      expect(reset.body.data.map((w: { name: string }) => w.name)).toEqual([
+        'Vorlage A',
+        'Vorlage B',
+        'Vorlage C',
+      ]);
+      expect(reset.body.defaultsOffered).toBe(true);
+
+      await replace(member.token, before);
+      expect((await listWidgets(member.token)).body.data).toEqual(before);
+    });
+
+    it('empties the list for an empty replacement and keeps it empty', async () => {
+      const { member } = await setUp('dw-reset-empty');
+      await postWidget(member.token, widgetBody('Weg'));
+
+      await replace(member.token, []);
+
+      const list = await listWidgets(member.token);
+      expect(list.body).toEqual({ data: [], defaultsOffered: true });
+    });
+
+    it('leaves other users and other tenants untouched', async () => {
+      const { tenant, member } = await setUp('dw-reset-scope');
+      const other = await createMember(
+        tenant.tenantId,
+        'SALES',
+        'dw-reset-other',
+      );
+      const tenantB = await createTestTenant(prisma, 'dw-reset-b');
+      tenantIds.push(tenantB.tenantId);
+      await addMembership(tenantB.tenantId, member.user.id, 'ADMIN');
+      const switchTo = activeTenantSwitcher(member.user.id);
+      await postWidget(other.token, widgetBody('Fremd'));
+      await switchTo(tenantB.tenantId);
+      await postWidget(member.token, widgetBody('Mandant B'));
+      await switchTo(tenant.tenantId);
+
+      await replace(member.token, [widgetBody('Vorlage')]);
+
+      expect(await names(other.token)).toEqual(['Fremd']);
+      await switchTo(tenantB.tenantId);
+      expect(await names(member.token)).toEqual(['Mandant B']);
+    });
+
+    it('changes nothing when an id belongs to another user or a widget is invalid', async () => {
+      const { tenant, member } = await setUp('dw-reset-invalid');
+      const other = await createMember(
+        tenant.tenantId,
+        'SALES',
+        'dw-reset-owner',
+      );
+      const foreign = await postWidget(other.token, widgetBody('Fremd'));
+      await postWidget(member.token, widgetBody('Behalten'));
+
+      await replace(
+        member.token,
+        [widgetBody('Übernahme', foreign.body.id)],
+        422,
+      );
+      await replace(
+        member.token,
+        [{ ...widgetBody('Extern'), href: 'https://example.test' }],
+        422,
+      );
+      await replace(
+        member.token,
+        Array.from({ length: 31 }, (_, i) => widgetBody(`W${i}`)),
+        400,
+      );
+
+      expect(await names(member.token)).toEqual(['Behalten']);
+      expect(await names(other.token)).toEqual(['Fremd']);
+    });
+  });
+
   it('lets the read-only DEMO role read its widgets', async () => {
     const tenant = await createTestTenant(prisma, 'dw-demo-read');
     tenantIds.push(tenant.tenantId);
@@ -638,6 +797,11 @@ describe('Dashboard widgets (AUT-1256)', () => {
       'post',
       '/api/dashboard-widgets/defaults',
     ],
+    [
+      'POST /api/dashboard-widgets/replace',
+      'post',
+      '/api/dashboard-widgets/replace',
+    ],
   ] as const)(
     'answers 403 to the read-only DEMO role on %s',
     async (_label, method, path) => {
@@ -663,6 +827,7 @@ describe('Dashboard widgets (AUT-1256)', () => {
           '/api/dashboard-widgets': widgetBody('Demo'),
           '/api/dashboard-widgets/import': { widgets: [importItem('Demo')] },
           '/api/dashboard-widgets/defaults': { widgets: [importItem('Demo')] },
+          '/api/dashboard-widgets/replace': { widgets: [] },
           '/api/dashboard-widgets/:id': { name: 'Demo', displayType: 'list' },
           '/api/dashboard-widgets/swap': {
             firstId: seeded.id,

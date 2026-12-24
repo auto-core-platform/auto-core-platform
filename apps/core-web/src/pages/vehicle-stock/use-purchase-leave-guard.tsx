@@ -1,5 +1,3 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -11,59 +9,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
-import { internalLinkTarget, registerNavigationInterceptor } from '@/lib/navigation-guard'
-
-/**
- * Asks before leaving the page while `active` (input that is not saved): reload and tab close via the browser prompt,
- * in-app links and `leave(action)` via a dialog. The app uses a non-data router, so `useBlocker` is not available.
- */
-export function usePurchaseLeaveGuard(active: boolean) {
-  const navigate = useNavigate()
-  const [pending, setPending] = useState<(() => void) | null>(null)
-  useBeforeUnloadGuard(active)
-
-  useEffect(() => {
-    if (!active) return
-    const onClick = (event: MouseEvent) => {
-      const target = internalLinkTarget(event)
-      if (!target) return
-      event.preventDefault()
-      event.stopPropagation()
-      setPending(() => () => navigate(target))
-    }
-    document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
-  }, [active, navigate])
-
-  useEffect(() => {
-    if (!active) return
-    return registerNavigationInterceptor((proceed) => setPending(() => proceed))
-  }, [active])
-
-  const leave = useCallback(
-    (action: () => void) => {
-      if (active) setPending(() => action)
-      else action()
-    },
-    [active],
-  )
-  const cancel = useCallback(() => setPending(null), [])
-  const discard = useCallback(() => {
-    const action = pending
-    setPending(null)
-    action?.()
-  }, [pending])
-  return { leave, dialogOpen: pending !== null, cancel, discard }
-}
 
 export function PurchaseLeaveDialog({
   open,
+  reason,
   onCancel,
   onDiscard,
   namespace = 'vehicleStock',
 }: {
   open: boolean
+  /** Why saving failed; shown below the standard text. */
+  reason?: string | null
   onCancel: () => void
   onDiscard: () => void
   /** Namespace holding the leave texts: `purchase.leave.*` in vehicleStock, `leaveGuard.*` in settings. */
@@ -77,7 +33,10 @@ export function PurchaseLeaveDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('body')}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {t('body')}
+            {reason ? <span className="mt-2 block text-destructive">{reason}</span> : null}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="max-sm:min-h-11">{t('stay')}</AlertDialogCancel>

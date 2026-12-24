@@ -15,7 +15,7 @@ const viewports = [
 
 // Suggestion time (search) equals the adopted time (resolved): Audi A4 B9 has a fitment time, Golf VII keeps the standard time.
 const timeScenarios = [
-  { key: 'fitment', vehicle: { make: 'Audi', model: 'A4 B9' }, aw: 15, hours: 1.5, source: 'FITMENT', option: '1,50 Std.', qty: '1.5', soll: /Soll 1,50 Std\./ },
+  { key: 'fitment', vehicle: { make: 'Audi', model: 'A4 B9' }, aw: 15, hours: 1.5, source: 'FITMENT', option: '1,50 Std.', qty: '1,5', soll: /Soll 1,50 Std\./ },
   { key: 'standard', vehicle: { make: 'Volkswagen', model: 'Golf VII' }, aw: 10, hours: 1, source: 'OPERATION', option: '1,00 Std.', qty: '1', soll: /Soll 1,00 Std\./ },
 ] as const;
 

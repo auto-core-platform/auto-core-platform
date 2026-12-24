@@ -659,6 +659,7 @@ describe('VehiclePickerlDueService', () => {
           vehicle_id: 'c',
           site_id: 'site-vienna',
           site: { name: 'Wien' },
+          scheduled_start_at: new Date('2027-01-08T08:00:00.000Z'),
         },
         {
           id: 'order-old',
@@ -688,6 +689,7 @@ describe('VehiclePickerlDueService', () => {
           site_id: 'site-vienna',
           site_name: 'Wien',
           is_active_site: false,
+          scheduled_start_at: '2027-01-08T08:00:00.000Z',
         },
       });
       expect(data[0].open_pickerl_order).toBeNull();

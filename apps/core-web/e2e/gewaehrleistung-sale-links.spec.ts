@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -6,6 +6,7 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
+import { heightOf } from './utils/height-of'
 
 /** AUT-1778: the warranty-due list and the vehicle's warranty section link to the sale and its invoice. */
 const LIST_API = '/api/vehicle-stock/gewaehrleistung-due'
@@ -73,7 +74,7 @@ test.describe('Gewährleistung sale links (AUT-1778)', () => {
       const link = page.getByRole('link', { name: SALE.sale_number })
       await expect(link).toBeVisible()
       await expect(link).toHaveAttribute('href', `/vehicle-stock/sales/${SALE.id}`)
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(link)).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
       expect(errors).toEqual([])
       await testInfo.attach(`gewaehrleistung-due-sale-link-de-${width}`, {

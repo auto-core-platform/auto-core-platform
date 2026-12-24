@@ -104,12 +104,43 @@ describe('useWorkshopTaskLineItems', () => {
       expect(buildApiLineItemsPayload(ui as TaskLineItemInput[])).toEqual([])
     })
 
+    it('buildApiLineItemsPayload sends the VAT rate and reason of a line (AUT-4368)', () => {
+      const line = { id: 'id-1', type: 'FEE' as const, itemNo: 'G', description: 'g', qty: 1, unitPrice: 1 }
+      const [zero, plain, unknown] = buildApiLineItemsPayload([
+        { ...line, taxRate: 0, taxReason: 'Fee' },
+        { ...line, id: 'id-2', taxRate: 20 },
+        { ...line, id: 'id-3' },
+      ])
+      expect(zero).toMatchObject({ taxRate: 0, taxReason: 'Fee' })
+      expect(plain).toMatchObject({ taxRate: 20, taxReason: null })
+      expect(unknown).not.toHaveProperty('taxRate')
+    })
+
     it('buildApiLineItemsPayload never sends cancelled lines', () => {
       const payload = buildApiLineItemsPayload([
         { id: '8c1f6c8e-0000-4000-8000-000000000001', type: 'PART', itemNo: 'A', description: 'a', qty: 2, unitPrice: 1 },
         { id: '8c1f6c8e-0000-4000-8000-000000000002', type: 'PART', itemNo: 'B', description: 'b', qty: 0, unitPrice: 1, partExecutionStatus: 'CANCELLED' },
       ])
       expect(payload.map((item) => item.itemNo)).toEqual(['A'])
+    })
+
+    it('buildApiLineItemsPayload sends the time source only for new lines (AUT-4329)', () => {
+      const line = {
+        type: 'LABOR' as const,
+        itemNo: 'BRK',
+        description: 'Brakes',
+        qty: 1,
+        unitPrice: 90,
+        standardTimeSource: 'CHOSEN' as const,
+        standardTimeFitmentId: 'fit-1',
+      }
+      const [created, saved] = buildApiLineItemsPayload([
+        { ...line, id: 'li-task-1' },
+        { ...line, id: '8c1f6c8e-0000-4000-8000-000000000001' },
+      ])
+      expect(created).toMatchObject({ standardTimeSource: 'CHOSEN', standardTimeFitmentId: 'fit-1' })
+      expect(saved).not.toHaveProperty('standardTimeSource')
+      expect(saved).not.toHaveProperty('standardTimeFitmentId')
     })
 
     it('buildApiLineItemsPayload sends the stock link only for new part lines', () => {

@@ -11,7 +11,7 @@ describe('HrWorkScheduleReader', () => {
     employee: { findFirst: jest.Mock };
     employeeWorkSchedule: { findMany: jest.Mock; findFirst: jest.Mock };
   };
-  let settingsService: { getOrCreateSettings: jest.Mock };
+  let settingsService: { readSettings: jest.Mock };
   let tenantContext: {
     getTenantId: jest.Mock;
     getAuthenticatedUser: jest.Mock;
@@ -30,9 +30,7 @@ describe('HrWorkScheduleReader', () => {
       },
     };
     settingsService = {
-      getOrCreateSettings: jest
-        .fn()
-        .mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      readSettings: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     };
     tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),

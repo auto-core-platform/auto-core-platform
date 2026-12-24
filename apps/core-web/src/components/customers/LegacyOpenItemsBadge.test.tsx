@@ -85,16 +85,10 @@ describe('LegacyOpenItemsBadge', () => {
     expect(screen.queryByTestId('legacy-open-items-badge')).not.toBeInTheDocument()
   })
 
-  it('shows an amount-free overdue hint for SALES without calling the summary', async () => {
+  it('renders nothing and requests nothing for SALES, who gets the shared overdue hint instead', () => {
     session.role = 'SALES'
-    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ customer_id: 'c1', has_overdue: true })))
     renderBadge()
-    const hint = await screen.findByTestId('legacy-overdue-flag')
-    expect(hint).toHaveTextContent(/Buchhaltung/)
-    expect(hint).not.toHaveTextContent(/\d/)
-    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
-    expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items/customers/c1/overdue-flag')
-    expect(screen.queryByTestId('legacy-open-items-badge')).not.toBeInTheDocument()
+    expect(fetchWithAuth).not.toHaveBeenCalled()
   })
 
   it('does not request anything for a role without customer access', () => {

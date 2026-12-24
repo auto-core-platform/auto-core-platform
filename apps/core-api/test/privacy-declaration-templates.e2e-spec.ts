@@ -10,14 +10,16 @@ import {
   type FixtureField,
 } from '../src/settings/privacy-declaration/privacy-declaration-pdf.spec.support.js';
 import {
-  cleanupTestTenantGraph,
   createMemberBearer,
   createTenantAwarePrisma,
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import {
+  firstLegalEntityId,
+  teardownTenants,
+} from './helpers/consent-e2e-setup.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
-import { teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(60000);
 
@@ -85,19 +87,11 @@ describe('privacy declaration templates (e2e, AUT-2732)', () => {
       ]);
     }
     prisma = createTenantAwarePrisma(basePrisma, tenantA.tenantId);
-    entityA = (
-      await prisma.legalEntity.findFirstOrThrow({
-        where: { tenant_id: tenantA.tenantId },
-        select: { id: true },
-      })
-    ).id;
+    entityA = await firstLegalEntityId(prisma, tenantA.tenantId);
   });
 
   afterAll(async () => {
-    for (const tenant of [tenantA, tenantB]) {
-      await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
-    }
-    await teardownTestApp(app, basePrisma);
+    await teardownTenants(app, basePrisma, [tenantA, tenantB]);
   });
 
   beforeEach(async () => {
@@ -323,16 +317,16 @@ describe('privacy declaration templates (e2e, AUT-2732)', () => {
     const id = await draft(goodFields());
     const delegate = basePrisma.privacyDeclarationTemplateVersion;
     const realFindFirst = delegate.findFirst.bind(delegate);
-    const spy = jest
-      .spyOn(delegate, 'findFirst')
-      .mockImplementationOnce(((args: Parameters<typeof realFindFirst>[0]) =>
-        realFindFirst(args).then(async (row) => {
-          await delegate.updateMany({
-            where: { id },
-            data: { notice_text_version: '2027-01' },
-          });
-          return row;
-        })) as unknown as typeof delegate.findFirst);
+    const spy = jest.spyOn(delegate, 'findFirst').mockImplementationOnce(((
+      args: Parameters<typeof realFindFirst>[0],
+    ) =>
+      realFindFirst(args).then(async (row) => {
+        await delegate.updateMany({
+          where: { id },
+          data: { notice_text_version: '2027-01' },
+        });
+        return row;
+      })) as unknown as typeof delegate.findFirst);
     let res: Awaited<ReturnType<typeof act>>;
     try {
       res = await act(id, 'publish');

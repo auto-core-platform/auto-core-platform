@@ -19,7 +19,7 @@ const booking = (id: string, start: string, end: string, mechanic?: { id: string
     scheduledEndAt: `2026-12-07T${end}:00.000Z`,
   })
 
-async function setup(page: Page, withBookings: boolean) {
+async function setup(page: Page, withBookings: boolean, bookings?: unknown[]) {
   const planner = {
     timezone: 'Europe/Vienna',
     slotMinutes: 60,
@@ -28,9 +28,9 @@ async function setup(page: Page, withBookings: boolean) {
     holidays: [],
     bays: [BAY],
     employeesAway: [{ employeeId: SICK.id, name: SICK.name, startOn: DATE, endOn: '2026-12-08', leaveId: 'leave-1' }],
-    bookings: withBookings
+    bookings: bookings ?? (withBookings
       ? [booking('0001', '08:00', '10:00', BUSY), booking('0002', '11:00', '12:30', BUSY), booking('0003', '08:00', '09:00')]
-      : [],
+      : []),
   }
   await mockPlannerApi(page, { planner, bays: [BAY], mechanics: [SICK, BUSY], viewMode: 'week' })
 }
@@ -100,4 +100,25 @@ test('WHEN the week has no orders THEN every mechanic still gets an empty row', 
   await expect(page.getByTestId(`planner-mechanic-hours-${BUSY.id}__${DATE}`)).toHaveCount(0)
   await settleRowToggle(page, 'Mechaniker')
   await testInfo.attach('planner-mechanic-rows-empty-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+test('AUT-3748 WHEN a task belongs to another mechanic THEN the planner gives them that part of the hours', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const problems = collectProblems(page)
+  const split = {
+    ...booking('0001', '08:00', '14:00', BUSY),
+    mechanicShares: [
+      { mechanicId: BUSY.id, mechanicName: BUSY.name, share: 1 / 3 },
+      { mechanicId: SICK.id, mechanicName: SICK.name, share: 2 / 3 },
+    ],
+  }
+  await setup(page, true, [split])
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+  await page.getByRole('radio', { name: 'Mechaniker' }).click()
+
+  await expect(page.getByTestId(`planner-mechanic-hours-${BUSY.id}__${DATE}`)).toHaveText('2 h')
+  await expect(page.getByTestId(`planner-mechanic-hours-${SICK.id}__${DATE}`)).toHaveText('4 h')
+  await settleRowToggle(page, 'Mechaniker')
+  await testInfo.attach('aut-3748-planner-split-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  expect(problems).toEqual([])
 })

@@ -663,6 +663,48 @@ describe('Workshop estimate via autosign (e2e, AUT-2733)', () => {
     expect(provider.pushToClient).not.toHaveBeenCalled();
   });
 
+  it('WHEN the order is cancelled with an open request THEN it is CANCELLED and a later signature is not applied (AUT-3873)', async () => {
+    const { orderId, versionId, requestId, folderId } =
+      await sentTabletVersion();
+
+    await api()
+      .post(`/api/workshop/orders/${orderId}/cancel`)
+      .set(as('OWNER'))
+      .expect(200);
+
+    expect(await openRequest(versionId)).toMatchObject({
+      id: requestId,
+      status: 'CANCELLED',
+      cancel_reason: 'ESTIMATE_EXPIRED',
+    });
+    provider.fetchStatus.mockResolvedValue(observation(folderId, 'PENDING'));
+    await sync([observation(folderId, 'SIGNED', new Date())]);
+    expect(
+      await prisma.workshopEstimateApproval.count({
+        where: { workshop_estimate_version_id: versionId },
+      }),
+    ).toBe(0);
+  });
+
+  it('WHEN the order is invoiced before the signature arrives THEN nothing is approved (AUT-3873)', async () => {
+    const { orderId, versionId, folderId } = await sentTabletVersion();
+    await prisma.workshopOrder.updateMany({
+      where: { id: orderId },
+      data: { status: 'INVOICED' },
+    });
+    provider.fetchStatus.mockResolvedValue(observation(folderId, 'PENDING'));
+
+    await sync([observation(folderId, 'SIGNED', new Date())]);
+
+    expect((await openRequest(versionId)).status).toBe('CANCELLED');
+    expect(
+      await prisma.workshopEstimateApproval.count({
+        where: { workshop_estimate_version_id: versionId },
+      }),
+    ).toBe(0);
+    expect(await decidedEvents(versionId)).toBe(0);
+  });
+
   it('WHEN an advisor decides another channel THEN the open request is CANCELLED ESTIMATE_DECIDED and a later signature is not applied', async () => {
     const { versionId, requestId, folderId } = await sentTabletVersion();
 

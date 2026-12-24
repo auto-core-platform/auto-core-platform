@@ -8,10 +8,17 @@ import { FinanceModule } from '../../finance/finance.module.js';
 import { InventoryModule } from '../../inventory/inventory.module.js';
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
 import { SalesPickService } from './sales-pick.service.js';
+import { AuditModule } from '../../audit/audit.module.js';
 import { SalesOrderPartsService } from './sales-order-parts.service.js';
 
 @Module({
-  imports: [PrismaModule, FinanceModule, InventoryModule, ScopeContextModule],
+  imports: [
+    PrismaModule,
+    FinanceModule,
+    InventoryModule,
+    ScopeContextModule,
+    AuditModule,
+  ],
   controllers: [SalesOrderController],
   providers: [
     SalesOrderService,

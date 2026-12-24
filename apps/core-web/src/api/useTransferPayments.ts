@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { fetchWithAuth } from '@/api/client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from '@/api/sales'
 import {
   invoiceSettlementKeys,
@@ -23,11 +24,13 @@ export async function postTransfer(path: string, payload: unknown): Promise<Sett
   return body
 }
 
-function useRefreshInvoice(invoiceId: string) {
+/** After money moved on one invoice: its detail, the invoice lists and the open items. */
+export function useRefreshInvoice(invoiceId: string) {
   const queryClient = useQueryClient()
   return () => {
     void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
     void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+    refreshReceivables(queryClient)
   }
 }
 
@@ -55,6 +58,19 @@ export function useReverseTransferPayment(invoiceId: string) {
     mutationKey: [...invoiceKeys.all, 'transfer', 'reverse'],
     mutationFn: (input: { paymentId: string; reason: string }) =>
       postTransfer(`/api/invoices/${invoiceId}/transfer-payments/${input.paymentId}/reverse`, {
+        reason: input.reason,
+      }),
+    onSuccess: refresh,
+  })
+}
+
+/** Storno of a cash or card payment settled in an external cash register (AUT-3319). */
+export function useReverseExternalSettlement(invoiceId: string) {
+  const refresh = useRefreshInvoice(invoiceId)
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'settlement', 'reverse'],
+    mutationFn: (input: { paymentId: string; reason: string }) =>
+      postTransfer(`/api/invoices/${invoiceId}/settlement/${input.paymentId}/reverse`, {
         reason: input.reason,
       }),
     onSuccess: refresh,

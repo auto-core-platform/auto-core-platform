@@ -28,7 +28,6 @@
     "useSaveMediaMetadata",
     "useSendWorkshopEstimateVersion",
     "useSubmitMechanicFinding",
-    "useUpdateWorkshopCheckInInspection",
     "useUploadVoiceNote",
     "useUploadWorkshopCheckInMedia",
     "WorkshopReadyEmailNotice"

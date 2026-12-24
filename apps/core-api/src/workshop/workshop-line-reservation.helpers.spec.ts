@@ -264,7 +264,12 @@ describe('workshop line reservations (AUT-2038)', () => {
 
     it('never shrinks below the quantity that is already staged', async () => {
       const tx = buildTx({
-        reservations: [openReservation({ quantity_received: dec(3) })],
+        reservations: [
+          openReservation({
+            quantity_received: dec(3),
+            quantity_staged: dec(3),
+          }),
+        ],
       });
 
       await syncLineReservationQuantity(tx as never, atp as never, lockRows, {

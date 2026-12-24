@@ -10,7 +10,7 @@ const OPENING_HOURS = Array.from({ length: 7 }, (_, weekday) => ({
   close_time: '17:00',
 }));
 const SCHEDULE = {
-  assertBayFreeForOrder: jest.fn().mockResolvedValue(undefined),
+  assertBayFreeForOrder: jest.fn().mockResolvedValue({ nextBookedAt: null }),
 };
 const SETTINGS = {
   getSettingsForSite: jest.fn().mockResolvedValue({
@@ -191,6 +191,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
     // AUT-3738: the invoice does not decide whether the car is still here.
     expect(where.invoices).toBeUndefined();
+    // AUT-4049: without the credit mark a credited invoice would still read as open.
+    expect(findMany.mock.calls[1][0].select.invoices.select).toEqual({
+      status: true,
+      fully_credited_at: true,
+    });
   });
 
   it('returns the promised pickup of an open order, null when none was promised (AUT-3739)', async () => {
@@ -1228,10 +1233,13 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
   });
 
   it('runs the shared bay check inside the transaction and then saves', async () => {
-    const assertBayFree = jest.fn().mockResolvedValue(undefined);
+    const nextBookedAt = new Date('2026-08-21T12:00:00.000Z');
+    const assertBayFree = jest.fn().mockResolvedValue({ nextBookedAt });
     const { service, updateMany, tx } = build(null, assertBayFree);
 
-    await service.assignBoard({ orderId: ORDER_ID, bayId: BAY_ID });
+    await expect(
+      service.assignBoard({ orderId: ORDER_ID, bayId: BAY_ID }),
+    ).resolves.toMatchObject({ bayNextBookedAt: nextBookedAt });
 
     expect(assertBayFree).toHaveBeenCalledWith({
       tx,

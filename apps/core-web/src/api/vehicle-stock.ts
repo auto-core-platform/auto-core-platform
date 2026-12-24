@@ -2,6 +2,7 @@ import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-tim
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
@@ -57,6 +58,7 @@ export const vehicleStockKeys = {
   detail: (id: string) => [...vehicleStockKeys.all, 'detail', id] as const,
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
+  purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
@@ -215,6 +217,26 @@ export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginR
   }, maxRows)
 }
 
+export type VehicleMarginVatCorrectionRow = {
+  sale_id: string
+  invoice_number: string | null
+  invoice_date: string
+  sale_price: string
+  purchase_price: string | null
+  tax_old: string
+  tax_new: string | null
+  difference: string | null
+  exported: boolean
+}
+
+/** Invoiced sales whose stored margin VAT differs from sale price minus purchase price (AUT-3568). */
+export async function fetchVehicleMarginVatCorrections(): Promise<VehicleMarginVatCorrectionRow[]> {
+  const response = await fetchWithAuth('/api/vehicle-stock/reports/margin-vat-corrections')
+  if (!response.ok) throw new Error('Failed to fetch margin VAT corrections')
+  const body: { data: VehicleMarginVatCorrectionRow[] } = await response.json()
+  return body.data
+}
+
 export type VehicleStockRow = {
   id: string
   make: string
@@ -236,6 +258,8 @@ export type VehicleStockRow = {
   created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
+  /** The cover photo, shown as a thumbnail in the list. */
+  cover_photo_id?: string | null
   location?: { id: string; name: string } | null
   reserved_for_customer?: {
     id: string
@@ -286,6 +310,10 @@ export type VehicleReservationEntry = {
   customer_name: string | null
   previous_customer_name: string | null
   reserved_until: string | null
+  /** Deposit after this step (null once released). */
+  deposit?: string | null
+  /** Deposit the reservation held before this step. */
+  previous_deposit?: string | null
   note: string | null
 }
 
@@ -405,8 +433,14 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Responsible salesperson (employee); null for sales without one. */
   seller_employee_id?: string | null
   cost_basis_preview?: string | number
-  margin_vat_preview?: string | number
+  margin_vat_preview?: string | number | null
+  /** Einkaufspreis the margin VAT deducts; absent without the cost right. */
+  purchase_price_preview?: string | number | null
+  /** Draft without a recorded purchase price: it cannot be invoiced. */
+  purchase_price_missing?: boolean
   amount_due_preview?: string | number
+  /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
+  reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
   vehicle?: VehicleSaleVehicle | null
@@ -460,6 +494,9 @@ export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput,
 export type PatchVehicleStockInput = {
   location_id?: string | null
   reserved_for_customer_id?: string | null
+  /** The reservation the screen showed; a write that no longer matches is refused (409). */
+  expected_reserved_for_customer_id?: string | null
+  expected_reserved_at?: string | null
   reserved_until?: string | null
   reservation_note?: string | null
   reservation_deposit?: number | null
@@ -670,11 +707,11 @@ export function useCreateVehiclePurchase() {
   })
 }
 
-export function useUpdateVehiclePurchase(id: string) {
+export function useUpdateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'update'],
-    mutationFn: async (data: PatchVehiclePurchaseInput) => {
+    mutationFn: async ({ id, data }: { id: string; data: PatchVehiclePurchaseInput }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -726,6 +763,41 @@ export function useDeleteVehiclePurchase() {
       return id
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
+export type VehiclePurchaseReversalStatus = components['schemas']['VehiclePurchaseReversalStatusDto']
+
+/** Whether a received purchase may be cancelled, and why not (AUT-3576). */
+export function useVehiclePurchaseReversal(purchaseId: string, enabled: boolean) {
+  return useQuery<VehiclePurchaseReversalStatus>({
+    // Below the vehicle-stock root: stock and sale mutations refresh it.
+    queryKey: vehicleStockKeys.purchaseReversal(purchaseId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${purchaseId}/reversal`)
+      if (!response.ok) await parseError(response, 'Failed to check the purchase cancellation')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    enabled,
+  })
+}
+
+export function useReverseVehiclePurchase() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'reverse'],
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle purchase')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })
@@ -814,17 +886,23 @@ export function useReverseVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+      refreshReceivables(queryClient)
     },
   })
 }
+
+/** What the invoice confirmation showed; the server refuses to invoice a draft that differs (AUT-4398). */
+export type ConfirmedVehicleSale = components['schemas']['ConfirmedVehicleSaleDto']
 
 export function useFinalizeVehicleSale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'finalize'],
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, confirmed }: { id: string; confirmed: ConfirmedVehicleSale }) => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${id}/finalize`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmed }),
       })
       if (!response.ok) await parseError(response, 'Failed to finalize vehicle sale')
       return response.json() as Promise<VehicleSale>

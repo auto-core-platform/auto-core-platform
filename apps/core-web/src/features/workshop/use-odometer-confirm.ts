@@ -5,7 +5,7 @@ import { odometerWarning } from './odometer-plausibility'
 
 /** Plausibility warning for the typed odometer; a warned value needs one explicit confirmation before it is saved. */
 export function useOdometerConfirm(rawOdometer: string, vehicleId: string) {
-  const { data: last } = useLastKnownOdometer(vehicleId)
+  const { data: last, isLoading } = useLastKnownOdometer(vehicleId)
   const value = parseOdometer(rawOdometer).value
   const warning = odometerWarning(value, last, new Date())
   const [confirmation, setConfirmation] = useState<{ vehicleId: string; value: number | undefined } | null>(null)
@@ -18,5 +18,5 @@ export function useOdometerConfirm(rawOdometer: string, vehicleId: string) {
     return true
   }
 
-  return { last, warning, confirmed, needsConfirm, confirmIfNeeded, reset: () => setConfirmation(null) }
+  return { last, isLoading, warning, confirmed, needsConfirm, confirmIfNeeded, reset: () => setConfirmation(null) }
 }

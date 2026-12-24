@@ -47,6 +47,7 @@ import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 function buildCatalogItemInclude(
   tenantId: string,
@@ -73,7 +74,13 @@ function buildCatalogItemInclude(
         location: {
           tenant_id: tenantId,
           site_id: siteId,
-          type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+          type: {
+            notIn: [
+              LocationType.staging_tote,
+              LocationType.in_transit,
+              LocationType.blocked,
+            ],
+          },
         },
       },
       include: {
@@ -226,7 +233,13 @@ function buildLegacyInventoryWhere(
         location: {
           tenant_id: tenantId,
           site_id: siteId,
-          type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+          type: {
+            notIn: [
+              LocationType.staging_tote,
+              LocationType.in_transit,
+              LocationType.blocked,
+            ],
+          },
           OR: buildLocationSubtreeFilter(params.location),
         },
       },
@@ -488,7 +501,7 @@ export class InventoryService {
             ...(params.where ?? {}),
             tenant_id: tenantId,
           },
-          orderBy: params.orderBy,
+          orderBy: withIdTieBreak(params.orderBy),
           skip: params.skip,
           take: params.take,
           include: buildCatalogItemInclude(tenantId, siteId),
@@ -513,7 +526,9 @@ export class InventoryService {
           siteId,
           Boolean(params.notVendorId),
         ),
-        orderBy: buildInventoryOrderBy(params.sortField, params.sortDirection),
+        orderBy: withIdTieBreak(
+          buildInventoryOrderBy(params.sortField, params.sortDirection),
+        ),
         skip,
         take: pageSize,
       }),
@@ -622,7 +637,11 @@ export class InventoryService {
           quantity_on_hand: { not: 0 },
           location: {
             type: {
-              notIn: [LocationType.staging_tote, LocationType.in_transit],
+              notIn: [
+                LocationType.staging_tote,
+                LocationType.in_transit,
+                LocationType.blocked,
+              ],
             },
           },
         },

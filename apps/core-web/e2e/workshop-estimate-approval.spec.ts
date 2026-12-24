@@ -101,7 +101,7 @@ async function mockApprovalFlow(
   state: MockState,
   order: ReturnType<typeof createMockWorkshopOrder>,
   customer: ReturnType<typeof createMockCustomer>,
-  options: { refuse?: boolean } = {},
+  options: { refuse?: boolean; orderClosed?: boolean } = {},
 ): Promise<RecordedBody[]> {
   const recorded: RecordedBody[] = []
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
@@ -125,6 +125,14 @@ async function mockApprovalFlow(
     const versionId = new URL(route.request().url()).pathname.split('/')[4] ?? ''
     const body = route.request().postDataJSON() as RecordedBody
     recorded.push(body)
+    if (options.orderClosed) {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'ESTIMATE_ORDER_CLOSED', message: 'refused' }),
+      })
+      return
+    }
     if (options.refuse) {
       await route.fulfill({
         status: 422,
@@ -190,7 +198,7 @@ async function mockApprovalFlow(
 }
 
 /** Opens the order page and the decision dialog with the in-person channel chosen (AUT-1931). */
-async function openCounterDialog(page: Page, options: { refuse?: boolean } = {}): Promise<RecordedBody[]> {
+async function openCounterDialog(page: Page, options: { refuse?: boolean; orderClosed?: boolean } = {}): Promise<RecordedBody[]> {
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0931', status: 'INTAKE', vehicle_id: 'veh-est-1' })
   const state: MockState = {
     versions: [{ id: 'v1', version: 1, status: 'SENT', approval: null }],
@@ -275,8 +283,11 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(planButton).toBeVisible()
     await planButton.scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-approved-plan-appointment-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    // The planner takes the parameters out of the URL as soon as it has opened the sheet: listen before the click.
+    const opened = page.waitForURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`), { waitUntil: 'commit' })
     await planButton.click()
-    await expect(page).toHaveURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`))
+    await opened
+    await expect(page).toHaveURL(/\/workshop\/planner/)
     expect(problems).toEqual([])
   })
 
@@ -520,5 +531,17 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     expect(recorded).toHaveLength(1)
     await dialog.getByRole('alert').scrollIntoViewIfNeeded()
     await testInfo.attach('counter-proof-server-refusal-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a decision on a cancelled or invoiced order: the dialog says why it is refused (AUT-3873)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await openCounterDialog(page, { orderClosed: true })
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name des Kunden').fill('Maria Muster')
+    await dialog.getByRole('checkbox').click()
+    await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('Der Auftrag ist storniert oder abgerechnet.')
+    await dialog.getByRole('alert').scrollIntoViewIfNeeded()
+    await testInfo.attach('advisor-decision-refused-order-closed-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

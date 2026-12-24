@@ -16,6 +16,7 @@ import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import { PriceGroupRateChange, PriceGroupRateHistory } from './PriceGroupRateSchedule'
 import { buildPriceGroupPayload, todayIso, EMPTY_PRICE_GROUP_FORM, priceGroupToForm, type PriceGroupFormState } from './price-group-form'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
 
 export const PRICE_GROUPS_SECTION_ID = 'price-groups'
 
@@ -71,7 +72,7 @@ function PriceGroupDialog({ group, open, onClose }: { group: LaborPriceGroup | n
         <DialogHeader>
           <DialogTitle>{group ? t('labor.priceGroups.editTitle') : t('labor.priceGroups.addTitle')}</DialogTitle>
         </DialogHeader>
-        <form id="price-group-form" onSubmit={(event) => void submit(event)} className="space-y-4" noValidate>
+        <form id="price-group-form" onSubmit={guardDateTextSubmit((event) => void submit(event))} className="space-y-4" noValidate>
           <div className="space-y-1">
             <Label htmlFor="price-group-code">{t('labor.priceGroups.code')}</Label>
             <Input

@@ -27,6 +27,7 @@ import {
   InvoiceListEntryResponseDto,
   InvoiceResponseDto,
 } from './dto/invoice-response.dto.js';
+import { InvoiceAggregateResponseDto } from './dto/invoice-aggregate-response.dto.js';
 import { parseSortDirection } from '../inventory/inventory-list-query.js';
 import { InvoiceListService } from './invoice-list.service.js';
 import { parseListPage } from '../common/list-cursor/index.js';
@@ -37,6 +38,7 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
+import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
 const INVOICE_STATUS_QUERY = {
@@ -68,9 +70,9 @@ export class SalesController {
   })
   updateDraft(
     @Param('id') id: string,
-    @Body() createInvoiceDto: CreateInvoiceDto,
+    @Body() updateInvoiceDto: UpdateInvoiceDraftDto,
   ) {
-    return this.salesService.updateDraft(id, createInvoiceDto);
+    return this.salesService.updateDraft(id, updateInvoiceDto);
   }
 
   @Put('invoices/:id/finalize')
@@ -106,6 +108,23 @@ export class SalesController {
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.invoiceList.cappedListCount({ search, status }, scopeContext);
+  }
+
+  @Get('invoices/aggregate')
+  @ApiOperation({
+    summary:
+      'Count, sums and status groups over every match of the invoice list filter (tenant and site scoped)',
+  })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery(INVOICE_STATUS_QUERY)
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: InvoiceAggregateResponseDto })
+  aggregate(
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.invoiceList.aggregate({ search, status }, scopeContext);
   }
 
   @Get('invoices')
