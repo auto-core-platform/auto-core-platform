@@ -5,11 +5,12 @@ Work in this repository. Implement only the requested change.
 ## Module map
 
 - `apps/core-api/src/<domain>/`: one Nest module per domain, `*.spec.ts` next to the code. E2E specs live in `apps/core-api/test` and need a database.
-- Easy to mix up: `inventory` is parts stock, `vehicle-stock` is dealer vehicles; `purchase` holds purchase orders and incoming invoices; outgoing invoices are edited and finalized in `sales`, created, snapshotted and printed in `invoices`, exported to accounting in `finance`; `public-api` is the API-key API for external systems.
+- Easy to mix up: `inventory` is parts stock, `vehicle-stock` is dealer vehicles; `purchase` holds purchase orders and incoming invoices; `public-api` is the API-key API for external systems.
+- Outgoing invoices are created and issued per source document: workshop orders in `invoices` (`invoice-issue.helpers.ts`), sales orders in `sales` (`invoice-finalization.service.ts`), vehicle sales in `vehicle-stock` (`vehicle-sale-finalize.service.ts`). All three share snapshot and PDF in `invoices`; accounting export is in `finance`.
 - Every HTTP route and MCP tool needs an entry in `apps/core-api/src/permissions/operation-table.*.ts`. MCP tool catalog: `apps/core-api/src/mcp/AGENTS.md`.
 - `apps/core-web/src/api/`: API calls and TanStack Query hooks, one flat file per resource. `features/`: logic shared by several pages (action registry in `features/actions`). `pages/<area>/`: route screens. `components/<area>/`: their parts, base controls in `components/ui`.
 - Also in `apps/core-web/src`: routes in `app/AppRouteTree.tsx`, the menu in `components/navigation/nav-config.ts`, permission checks in `access/`.
-- `locales/{de,en}/<namespace>.json` serve the web app and the API (`email.json`, `pdf.json`); always change both languages.
+- `locales/{de,en}/<namespace>.json` serve the web app, and the API reads several of them too (its readers call `resolveLocalesRoot`); always change both languages.
 - `tools/`: CI guards (`check-*.mjs`) with their baselines. `docs-site/`: public help, German at the root, English in `en/`.
 - Decisions: index in `docs/internal/01-ADR/README.md`; feature specs in `docs/internal/02-Feature-Specs/<Area>/`.
 
@@ -17,6 +18,7 @@ Work in this repository. Implement only the requested change.
 
 Lint, typecheck/build, related unit tests and only new or changed e2e specs; full e2e suites run in CI only. From the repo root, with paths relative to the workspace:
 
+- First, after `npm ci` or a change in `prisma/schema.prisma`: `npm exec --workspace=core-api -- prisma generate`
 - One unit test file: `npm test --workspace=core-api -- src/health.controller.spec.ts` or `npm test --workspace=core-web -- src/agents-md.test.ts`
 - Lint touched files: `npm exec --workspace=core-api -- eslint <files>` (same with `core-web`)
 - Types: `npm run typecheck:spec --workspace=core-api` (specs) and `npm run build --workspace=core-api`; `npm run build --workspace=core-web`
