@@ -1,9 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { CUSTOMER_VALIDATION_FAILED } from './dto/customer-validation-codes.js';
-import {
-  assertCustomerVatIdFormat,
-  DEFAULT_CUSTOMER_COUNTRY,
-} from './customer-vat-id.validation.js';
+import { assertCustomerVatIdFormat } from './customer-vat-id.validation.js';
 
 const REGION_NAMES = new Intl.DisplayNames(['en'], {
   type: 'region',
@@ -56,10 +53,7 @@ export function assertCustomerZipForCountry(
 ): void {
   const trimmed = zip?.trim();
   if (!trimmed) return;
-  const pattern =
-    ZIP_PATTERN_BY_COUNTRY[
-      (country?.trim() || DEFAULT_CUSTOMER_COUNTRY).toUpperCase()
-    ];
+  const pattern = ZIP_PATTERN_BY_COUNTRY[(country ?? '').trim().toUpperCase()];
   if (!pattern || pattern.test(trimmed)) return;
   throw new BadRequestException({
     code: CUSTOMER_VALIDATION_FAILED,
@@ -91,8 +85,11 @@ type AddressChange = {
 export function assertCustomerAddressOnUpdate(
   existing: StoredAddress,
   change: AddressChange,
+  companyCountry: string,
 ): void {
-  const country = change.address_country ?? existing.address_country;
+  const country =
+    (change.address_country ?? existing.address_country)?.trim() ||
+    companyCountry;
   const turnsPrivate = change.type === 'PRIVATE' && existing.type === 'COMPANY';
   if (
     !turnsPrivate &&

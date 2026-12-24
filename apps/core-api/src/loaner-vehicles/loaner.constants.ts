@@ -4,12 +4,23 @@ export const LOANER_ODOMETER_IN_INVALID = 'LOANER_ODOMETER_IN_INVALID';
 export const LOANER_ODOMETER_OUT_BELOW_LAST = 'LOANER_ODOMETER_OUT_BELOW_LAST';
 export const LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED =
   'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED';
+export const LOANER_ODOMETER_IN_CONFIRM_REQUIRED =
+  'LOANER_ODOMETER_IN_CONFIRM_REQUIRED';
+export const LOANER_RETURN_NOT_CORRECTABLE = 'LOANER_RETURN_NOT_CORRECTABLE';
+export const LOANER_CORRECTION_REASON_REQUIRED =
+  'LOANER_CORRECTION_REASON_REQUIRED';
+export const LOANER_CORRECTION_EMPTY = 'LOANER_CORRECTION_EMPTY';
+export const LOANER_CORRECTION_ABOVE_NEXT_HANDOVER =
+  'LOANER_CORRECTION_ABOVE_NEXT_HANDOVER';
 export const LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED =
   'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED';
 /** Hand-over earlier than this before the planned start needs a confirmation. */
 export const LOANER_EARLY_HANDOVER_THRESHOLD_MS = 2 * 60 * 60 * 1000;
 
-/** A hand-over reading more than this many km above the last known one needs confirmation. */
+/**
+ * A hand-over reading more than this many km above the last known one needs confirmation; a return
+ * needs it above this many km per started loan day.
+ */
 export const LOANER_ODOMETER_JUMP_THRESHOLD_KM = 1000;
 export const LOANER_ALREADY_RETURNED = 'LOANER_ALREADY_RETURNED';
 export const LOANER_INVALID_HANDOVER_STATE = 'LOANER_INVALID_HANDOVER_STATE';

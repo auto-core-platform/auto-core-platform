@@ -146,11 +146,7 @@ export function buildWorkshopCheckInSection(
         <div>${copy.warningLightsLabel}: ${escape(warningLights)}</div>
       </div>
 
-      ${
-        markersHtml
-          ? `<div class="check-in-subtitle">${copy.damageMarkersTitle}</div>${markersHtml}`
-          : ''
-      }
+      <div class="check-in-subtitle">${copy.damageMarkersTitle}</div>${markersHtml || `<div>${copy.noDamageLabel}</div>`}
 
       ${
         unattachedPhotos

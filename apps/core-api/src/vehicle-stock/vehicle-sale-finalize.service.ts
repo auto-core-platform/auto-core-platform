@@ -32,6 +32,7 @@ import {
   SELLABLE_STATUSES,
   assertBuyerNotBlockedForInvoicing,
 } from './vehicle-sale.guards.js';
+import { assertVehicleNotOnLoan } from './vehicle-sale.loaner.js';
 import {
   computeSaleWarrantySnapshot,
   finalizeWarrantyInput,
@@ -214,6 +215,7 @@ export class VehicleSaleFinalizeService {
       sale.customer_id,
       tx,
     );
+    await assertVehicleNotOnLoan(tx, tenantId, sale.vehicle_id);
 
     const warrantySnapshot = computeSaleWarrantySnapshot(
       finalizeWarrantyInput(sale),

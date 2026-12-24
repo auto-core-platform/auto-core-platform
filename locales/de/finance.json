@@ -261,6 +261,9 @@
       "create": "Gutschrift anlegen"
     },
     "detail": {
+      "remainingNetLimit": "Rest netto: {{amount}}",
+      "addLine": "Position hinzufügen",
+      "removeLine": "Position entfernen: {{description}}",
       "priceReduction": "Preisnachlass: {{description}}",
       "loading": "Gutschrift wird geladen…",
       "notFound": "Gutschrift nicht gefunden",
@@ -321,7 +324,7 @@
         "resolveAutosave": "Beheben Sie den Speicherfehler, bevor Sie diese Gutschrift abschließen.",
         "reasonRequired": "Bitte geben Sie einen Grund ein, bevor Sie abschließen.",
         "fixDate": "Das Gutschriftsdatum liegt vor dem Rechnungsdatum. Bitte korrigieren.",
-        "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie abschließen.",
+        "fixQuantities": "Korrigieren Sie ungültige Positionen, bevor Sie abschließen.",
         "finalized": "Gutschrift abgeschlossen",
         "finalizeFailed": "Gutschrift konnte nicht abgeschlossen werden",
         "voided": "Gutschrift-Entwurf ungültig gestellt",
@@ -803,6 +806,8 @@
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Offen",
+      "statusReversed": "Korrigiert",
+      "statusCounterEntry": "Gegenbuchung",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
       "vendorFilterAll": "Alle Lieferanten",
@@ -915,6 +920,7 @@
         "createFailedHint": "Bitte Eingaben prüfen und erneut versuchen.",
         "billPosted": "Eingangsrechnung erfolgreich gebucht",
         "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
+        "periodLockedHint": "Rechnungsdatum im offenen Monat wählen.",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "itemAdded": "Position zur Rechnung hinzugefügt",
@@ -1012,6 +1018,7 @@
       "confirm": "Stornieren",
       "done": "Rechnung storniert",
       "failed": "Rechnung konnte nicht storniert werden",
+      "periodLockedHint": "Stattdessen Gegenbuchung im offenen Monat erstellen.",
       "copyAsDraft": "Als Entwurf kopieren",
       "copied": "Entwurf angelegt",
       "copyFailed": "Entwurf konnte nicht angelegt werden",
@@ -1019,6 +1026,14 @@
       "cancelledBy": "Storniert am {{date}} von {{user}}",
       "paidHintLabel": "Hinweis zum Stornieren",
       "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
+    },
+    "counterEntry": {
+      "dateLabel": "Belegdatum im offenen Monat",
+      "confirm": "Gegenbuchung erstellen",
+      "done": "Gegenbuchung im offenen Monat gebucht",
+      "failed": "Gegenbuchung konnte nicht erstellt werden",
+      "reversesNotice": "Gegenbuchung zu Rechnung {{number}}",
+      "reversedByNotice": "Korrigiert durch Gegenbuchung {{number}}"
     },
     "document": {
       "title": "Originalbeleg",
@@ -1366,6 +1381,10 @@
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
     "combinedBadge": "Beste Kombination",
+    "namedDifference": {
+      "over": "Genannte Rechnungen: {{sum}} · {{difference}} mehr als Zahlung",
+      "under": "Genannte Rechnungen: {{sum}} · {{difference}} weniger als Zahlung"
+    },
     "selection": {
       "summary": "Ausgewählt {{selected}} von {{total}}",
       "remaining": "Rest {{amount}}",
@@ -1669,7 +1688,9 @@
       "docDate": "Belegdatum",
       "dueDate": "Fällig",
       "original": "Ursprung",
-      "remaining": "Rest"
+      "remaining": "Rest",
+      "count": "Anzahl",
+      "open": "Offen"
     },
     "docType": {
       "INVOICE": "Rechnung",
@@ -1695,6 +1716,13 @@
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
     },
+    "views": {
+      "items": "Posten",
+      "customers": "Kunden"
+    },
+    "noCustomer": "Ohne Kunde",
+    "moreCustomers": "Mehr Treffer: genauer suchen.",
+    "customersLoadFailed": "Kunden konnten nicht geladen werden.",
     "overdueSince_one": "Überfällig seit {{count}} Tag",
     "overdueSince_other": "Überfällig seit {{count}} Tagen",
     "firstPage": "Erste Seite",
@@ -1839,6 +1867,9 @@
     "noVendors": "Kein passender Lieferant.",
     "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
+    "vendorSearch": "Name oder Kontonummer",
+    "vendorNoMatch": "Kein Lieferant gefunden",
+    "vendorLoadFailed": "Lieferanten nicht geladen",
     "order": "Bestellen",
     "unitCostLabel": "Stückkosten {{item}}",
     "unitCostError": "0 bis 99.999,99, max. 2 Nachkommastellen",
@@ -1872,5 +1903,47 @@
     "transferAlreadyOpen": "Umlagerung schon offen:",
     "transferRequested": "Umlagerung {{number}} angefordert",
     "transferFailed": "Umlagerung konnte nicht angefordert werden."
+  },
+  "revenue": {
+    "title": "Umsatz",
+    "from": "Von",
+    "to": "Bis",
+    "site": "Standort",
+    "export": "CSV exportieren",
+    "fileName": "umsatz",
+    "totals": "Summen",
+    "invoiced": "Rechnungen",
+    "credited": "Gutschriften",
+    "revenue": "Umsatz",
+    "bySource": "Nach Bereich",
+    "byGroup": "Nach Erlösgruppe",
+    "documents": "Belege",
+    "sum": "Summe ({{count}})",
+    "showMore": "Mehr anzeigen",
+    "noGroup": "Ohne Erlösgruppe",
+    "empty": "Keine Belege im Zeitraum.",
+    "reversedPeriod": "Von liegt nach Bis.",
+    "loadFailed": "Umsatz konnte nicht geladen werden.",
+    "totalsHintLabel": "So wird gerechnet",
+    "totalsHint": "Ausgestellte Rechnungen nach Rechnungsdatum, finalisierte Gutschriften abgezogen. Bei Differenzbesteuerung ist die USt die Margen-USt.",
+    "columns": {
+      "date": "Datum",
+      "kind": "Belegart",
+      "number": "Nummer",
+      "customer": "Kunde",
+      "source": "Bereich",
+      "net": "Netto",
+      "vat": "USt",
+      "gross": "Brutto"
+    },
+    "source": {
+      "workshop": "Werkstatt",
+      "vehicle_sales": "Fahrzeugverkauf",
+      "other": "Theke & Sonstiges"
+    },
+    "kind": {
+      "invoice": "Rechnung",
+      "credit_note": "Gutschrift"
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createRetryCheckInUploadsAction } from '@/features/actions/page-control-actions'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +27,7 @@ import { CheckInVehicleSketch } from './CheckInVehicleSketch'
 import { CheckInRejectedPhotos } from './CheckInRejectedPhotos'
 import { CheckInAddMarkerButton } from './CheckInAddMarkerButton'
 import { withoutRejected } from './check-in-queued-photos'
+import { markedMediaIds } from './check-in-review-photos'
 import { useDamagePhotoSelection } from './useDamagePhotoSelection'
 import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 
@@ -73,17 +74,6 @@ export function CheckInConditionStep({
   const [damageType, setDamageType] = useState<CheckInDamageType>('SCRATCH')
   const [note, setNote] = useState('')
   const selection = useDamagePhotoSelection(rejected)
-  const previewUrlsRef = useRef<Set<string>>(new Set())
-
-  useEffect(() => {
-    return () => {
-      for (const url of previewUrlsRef.current) {
-        URL.revokeObjectURL(url)
-      }
-      previewUrlsRef.current.clear()
-    }
-  }, [])
-
   const handleCapture = async (file: File) => {
     if (readOnly) {
       return
@@ -91,9 +81,8 @@ export function CheckInConditionStep({
     const clientUploadId = generateId()
     setIsCapturing(true)
     try {
-      const preview = URL.createObjectURL(file)
-      previewUrlsRef.current.add(preview)
-      onRegisterPreview(clientUploadId, preview)
+      // The flow owns the URL: step 3 still shows it after this step is gone.
+      onRegisterPreview(clientUploadId, URL.createObjectURL(file))
       await onQueuePhoto(file, clientUploadId)
       // Selected only once it is queued, so a marker never points at a photo nobody holds.
       selection.select(clientUploadId)
@@ -130,7 +119,10 @@ export function CheckInConditionStep({
       zone_id: zoneId,
       type: damageType,
       note: note.trim(),
-      media_ids: selection.selectedIds,
+      // A selected photo can be gone meanwhile (discarded draft).
+      media_ids: selection.selectedIds.filter(
+        (id) => pendingUploadIds.includes(id) || media.some((item) => item.id === id),
+      ),
     }
     onPatch({ damage_markers: [...draft.damage_markers, marker] })
     setNote('')
@@ -138,6 +130,7 @@ export function CheckInConditionStep({
   }
 
   const allMedia = withoutRejected(media, (item) => item.id, rejected.photos)
+  const assignedMediaIds = markedMediaIds(draft.damage_markers)
   const markedZoneIds = new Set(draft.damage_markers.map((marker) => marker.zone_id))
 
   return (
@@ -198,7 +191,7 @@ export function CheckInConditionStep({
               const src = localPreviewUrls[item.id] ?? item.preview_url ?? undefined
               const selected = selection.selectedIds.includes(item.id)
               return (
-                <li key={item.id}>
+                <li key={item.id} className="w-24 space-y-1">
                   <button
                     type="button"
                     className={`relative h-24 w-24 overflow-hidden rounded-md border-2 ${
@@ -219,6 +212,11 @@ export function CheckInConditionStep({
                       </span>
                     )}
                   </button>
+                  {!assignedMediaIds.has(item.id) && (
+                    <span className="block text-xs text-muted-foreground" data-testid="check-in-photo-unassigned">
+                      {t('checkIn.media.unassigned')}
+                    </span>
+                  )}
                 </li>
               )
             })}

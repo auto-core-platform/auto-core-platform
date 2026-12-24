@@ -25,6 +25,7 @@ import {
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import { SalesOrderShortageAlert } from './SalesOrderShortageAlert'
 import {
   isSalesOrderEditable,
   SalesOrderLinesEditor,
@@ -239,6 +240,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           </div>
         }
       />
+
+      <SalesOrderShortageAlert order={order} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">

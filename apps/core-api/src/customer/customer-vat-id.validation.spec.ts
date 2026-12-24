@@ -18,19 +18,7 @@ describe('customer-vat-id.validation', () => {
   });
 
   describe('assertCustomerVatIdFormat', () => {
-    it.each([null, undefined, '', '  '])(
-      'validates as AT when the country is missing (%p)',
-      (country) => {
-        expect(() => assertCustomerVatIdFormat(country, 'invalid')).toThrow(
-          'vat_id is not a valid AT VAT identifier format',
-        );
-        expect(() =>
-          assertCustomerVatIdFormat(country, 'ATU12345675'),
-        ).not.toThrow();
-      },
-    );
-
-    it.each(['CH'])(
+    it.each(['CH', null, undefined, '', '  '])(
       'bypasses invalid VAT for country %p',
       (country) => {
         expect(() =>

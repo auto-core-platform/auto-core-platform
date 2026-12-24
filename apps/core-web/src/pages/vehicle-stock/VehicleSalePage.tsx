@@ -30,6 +30,7 @@ import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
+import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
 import { buildVehicleSaleConfirmSummary, confirmedVehicleSale } from './vehicle-sale-confirm'
 import { saleTax } from './sale-tax'
 import { VehicleSaleTaxControls } from './VehicleSaleTaxControls'
@@ -91,12 +92,14 @@ function useVehicleSaleRegistryActions({
   purchasePriceMissing,
   buyerBlocked,
   taxBlocked,
+  vehicleOnLoan,
   onDownload,
   onFinalize,
 }: {
   purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
   taxBlocked: boolean
+  vehicleOnLoan: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
@@ -130,8 +133,9 @@ function useVehicleSaleRegistryActions({
       purchasePriceMissing,
       buyerBlocked,
       taxBlocked,
+      vehicleOnLoan,
     }),
-    [buyerBlocked, taxBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -220,6 +224,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
+  const loan = selectSaleLoan(vehicle)
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
   const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
@@ -247,6 +252,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
         deposit,
         openNotices,
         taxScheme,
+        loanerReservations: selectSaleLoan(vehicle).reservations,
       }),
     [t, taxScheme, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
   )
@@ -266,6 +272,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     purchasePriceMissing: existing?.purchase_price_missing,
     buyerBlocked: form.buyerBlock.blocked,
     taxBlocked: taxBlock !== null,
+    vehicleOnLoan: loan.onLoan !== null,
     onDownload,
     onFinalize,
   })
@@ -290,6 +297,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
           purchasePriceMissing={existing?.purchase_price_missing}
           buyerBlocked={form.buyerBlock.blocked}
           taxBlock={taxBlock}
+          vehicleOnLoan={loan.onLoan !== null}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
@@ -298,6 +306,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
       <SaleChangedNotice show={saleChanged} />
       <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
+      <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">

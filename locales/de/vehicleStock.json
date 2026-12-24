@@ -294,6 +294,14 @@
     "buyerBlocked": "Kunde gesperrt",
     "buyerBlockedReason": "Kunde gesperrt: {{reason}}",
     "buyerBlockedFinalize": "Kunde gesperrt – keine Rechnung möglich",
+    "loan": {
+      "onLoanTitle": "Wagen ist verliehen",
+      "reservedTitle": "Offene Ersatzwagen-Reservierungen",
+      "onLoan": "Bei {{name}} · Rückgabe {{date}}",
+      "reservation": "Reserviert für {{name}}: {{from}} – {{to}}",
+      "reservationHint": "Nach dem Verkauf ist keine Übergabe mehr möglich.",
+      "finalizeBlocked": "Wagen ist verliehen – zuerst zurücknehmen"
+    },
     "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
@@ -393,7 +401,8 @@
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
-      "openNotice": "Warnung: {{label}} „{{title}}“ offen."
+      "openNotice": "Warnung: {{label}} „{{title}}“ offen.",
+      "loanerReservation": "Warnung: Ersatzwagen für {{name}} ab {{from}} reserviert."
     },
     "purchasePriceMissing": "Gesperrt: kein Einkaufspreis gespeichert",
     "priceUnclear": "Verkaufspreis prüfen.",

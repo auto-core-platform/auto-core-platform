@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next'
 import type { Customer } from '@/api/types'
-import type { ConfirmedVehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
+import type { ConfirmedVehicleSale, VehicleLoanerBooking, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
-import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
+import { formatCurrency, formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { loanerCustomerName } from './sale-loan'
 import type { SaleDeposit } from './sale-deposit'
 import type { SaleTaxScheme } from './sale-tax'
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
@@ -22,6 +23,17 @@ export type VehicleSaleConfirmInput = {
   /** An open recall or campaign: the confirmation warns, it does not block. */
   openNotices?: readonly Pick<VehicleNotice, 'type' | 'title' | 'external_ref'>[]
   taxScheme: SaleTaxScheme
+  /** Open loaner reservations of the car: the confirmation warns, it does not block. */
+  loanerReservations?: readonly VehicleLoanerBooking[]
+}
+
+function loanerReservationLines(t: TFunction<'vehicleStock'>, reservations: readonly VehicleLoanerBooking[] = []): string[] {
+  return reservations.map((booking) =>
+    t('sale.confirm.loanerReservation', {
+      name: loanerCustomerName(booking),
+      from: formatDateTime(booking.planned_from),
+    }),
+  )
 }
 
 function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
@@ -81,6 +93,7 @@ export function buildVehicleSaleConfirmSummary(
     const label = [formatVehicleNoticeType(notice.type), notice.external_ref].filter(Boolean).join(' ')
     lines.push(t('sale.confirm.openNotice', { label, title: notice.title }))
   }
+  lines.push(...loanerReservationLines(t, input.loanerReservations))
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')
 }

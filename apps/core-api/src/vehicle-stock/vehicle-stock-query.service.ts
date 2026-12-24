@@ -72,6 +72,7 @@ import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
+import { ACTIVE_LOANER_BOOKING_STATUSES } from '../loaner-vehicles/loaner.constants.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const STOCK_SORT_WHITELIST = [
@@ -709,6 +710,22 @@ export class VehicleStockQueryService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
+    // Open loans of the car (out now or reserved), so the sale can name them first (AUT-3982).
+    const loanerBookings = await this.prisma.loanerBooking.findMany({
+      where: {
+        tenant_id: tenantId,
+        loaner_vehicle: { vehicle_id: vehicleId },
+        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+      },
+      orderBy: { planned_from: 'asc' },
+      select: {
+        id: true,
+        status: true,
+        planned_from: true,
+        planned_to: true,
+        customer: { select: RESERVED_CUSTOMER_SELECT },
+      },
+    });
     const reservationHistory = await this.prisma.auditLog.findMany({
       where: {
         tenant_id: tenantId,
@@ -745,6 +762,7 @@ export class VehicleStockQueryService {
     }
     return {
       ...stripVehicleIdentityResolutionState(vehicle),
+      loaner_bookings: loanerBookings,
       reservation_history: mapReservationHistory(
         reservationHistory,
         customerNames,

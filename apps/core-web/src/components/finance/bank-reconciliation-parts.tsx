@@ -44,7 +44,7 @@ import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { centsToAmount } from './bank-suggestion-combination'
+import { centsToAmount, findNamedDifference } from './bank-suggestion-combination'
 import {
   assessBankSuggestion,
   findOtherInvoiceNumber,
@@ -426,9 +426,11 @@ function SuggestionCard({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-              {index + 1}
-            </kbd>
+            {index < 3 ? (
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                {index + 1}
+              </kbd>
+            ) : null}
             <span className="font-semibold text-foreground">{suggestion.invoiceNumber}</span>
             {isCombined ? (
               <Badge variant="default">{t('bankReconciliation.combinedBadge')}</Badge>
@@ -509,6 +511,25 @@ function SelectionSummary({ checks, available }: { checks: BankSuggestionChecks;
         <span className="text-destructive">{t('bankReconciliation.selection.overflow')}</span>
       ) : null}
     </div>
+  )
+}
+
+function NamedDifference(props: {
+  suggestions: readonly BankSuggestion[]
+  referenceText: string | null | undefined
+  available: string
+}) {
+  const { t } = useTranslation('finance')
+  const difference = findNamedDifference(props.suggestions, props.referenceText, props.available)
+  if (!difference) return null
+  const { sumCents, differenceCents } = difference
+  return (
+    <p role="status" data-named-difference className="text-sm font-medium tabular-nums text-destructive">
+      {t(`bankReconciliation.namedDifference.${differenceCents > 0 ? 'over' : 'under'}`, {
+        sum: formatCurrency(sumCents / 100),
+        difference: formatCurrency(Math.abs(differenceCents) / 100),
+      })}
+    </p>
   )
 }
 
@@ -662,6 +683,7 @@ function SuggestionsSection({
               onToggle={() => onToggle(suggestion.invoiceId)}
             />
           ))}
+          <NamedDifference suggestions={suggestions} referenceText={referenceText} available={availableAmount} />
           <SelectionSummary checks={checks} available={availableAmount} />
         </div>
       )}
