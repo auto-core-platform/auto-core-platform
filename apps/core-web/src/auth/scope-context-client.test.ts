@@ -20,6 +20,34 @@ import {
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
+describe('scope-context-client after a 429 (AUT-4434)', () => {
+  beforeEach(() => {
+    resetScopeContextClientForTests()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  it('repeats the handshake after Retry-After and loads the scope', async () => {
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '20' } }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ scopeContext: 'sc', scopeContextDigest: 'digest', continuityDigest: 'l' })),
+      )
+
+    const flight = handshakeScopeContext()
+    await vi.advanceTimersByTimeAsync(19_000)
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect((await flight).kind).toBe('session')
+    expect(getScopeContextDigest()).toBe('digest')
+  })
+})
+
 describe('scope-context-client handshake epoch', () => {
   beforeEach(() => {
     resetScopeContextClientForTests()

@@ -45,6 +45,7 @@ import {
 import { can, canAny, type Access, type PermissionId } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { canOpenHr, getHrLandingPath } from '@/lib/hr-tabs'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 import type nav from '../../../../../locales/de/nav.json'
 
@@ -63,6 +64,8 @@ export type NavItem = {
   id: string
   labelKey: NavModuleLabelKey
   to: string
+  /** Replaces `to` when the target depends on what the member may see. */
+  resolveTo?: (context: NavAccessContext) => string
   icon: LucideIcon
   isVisible: (context: NavAccessContext) => boolean
   isActive: (pathname: string, search: string) => boolean
@@ -467,8 +470,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         id: 'hr',
         labelKey: 'modules.hr',
         to: APP_ROUTE_PATHS.hrEmployees,
+        resolveTo: (context) => getHrLandingPath(context.access),
         icon: Users,
-        isVisible: (context) => hasPermission(context, 'employee.read'),
+        isVisible: (context) => canOpenHr(context.access),
         isActive: prefixMatch('/hr'),
       },
       {
@@ -498,6 +502,11 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 /** The groups with at least one entry the user may see, in display order. Empty groups are dropped. */
 export function getVisibleNavGroups(context: NavAccessContext, groups: readonly NavGroup[] = NAV_GROUPS): NavGroup[] {
   return groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.isVisible(context)) }))
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .filter((item) => item.isVisible(context))
+        .map((item) => (item.resolveTo ? { ...item, to: item.resolveTo(context) } : item)),
+    }))
     .filter((group) => group.items.length > 0)
 }

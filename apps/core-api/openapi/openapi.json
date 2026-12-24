@@ -9556,12 +9556,39 @@
         "operationId": "LegacyOpenItemController_list",
         "parameters": [
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9612,6 +9639,20 @@
               "maxLength": 100,
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
+            }
           }
         ],
         "responses": {
@@ -9645,12 +9686,39 @@
             }
           },
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9679,6 +9747,20 @@
             "schema": {
               "maxLength": 100,
               "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
             }
           }
         ],
@@ -16367,7 +16449,7 @@
             "name": "from",
             "required": false,
             "in": "query",
-            "description": "Only bookings that end at or after this time.",
+            "description": "Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -16416,7 +16498,7 @@
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "Only bookings that start at or before this time.",
+            "description": "Only bookings out at or before this time: real hand-over, planned start if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -50163,6 +50245,10 @@
           "overdue": {
             "type": "boolean"
           },
+          "days_overdue": {
+            "type": "number",
+            "description": "Days past due; 0 when not overdue"
+          },
           "next_due_date": {
             "type": "string",
             "nullable": true
@@ -50192,6 +50278,7 @@
           "original_amount",
           "remaining_amount",
           "overdue",
+          "days_overdue",
           "next_due_date",
           "instalments",
           "overdue_instalment_count",
@@ -50245,6 +50332,46 @@
           "by_customer"
         ]
       },
+      "LegacyOpenItemAgeGroupDto": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "DAYS_1_30",
+              "DAYS_31_60",
+              "DAYS_61_90",
+              "DAYS_91_PLUS"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Past due part; future instalments excluded"
+          }
+        },
+        "required": [
+          "bucket",
+          "count",
+          "overdue_amount"
+        ]
+      },
+      "LegacyOpenItemAgingDto": {
+        "type": "object",
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemAgeGroupDto"
+            }
+          }
+        },
+        "required": [
+          "buckets"
+        ]
+      },
       "LegacyOpenItemListResponseDto": {
         "type": "object",
         "properties": {
@@ -50276,6 +50403,9 @@
           },
           "totals": {
             "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
           }
         },
         "required": [
@@ -50285,7 +50415,8 @@
           "total",
           "customers",
           "items",
-          "totals"
+          "totals",
+          "aging"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {
@@ -57795,7 +57926,8 @@
             ]
           },
           "itemNo": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty only for an existing line stored without a number (open part request)."
           },
           "description": {
             "type": "string"
