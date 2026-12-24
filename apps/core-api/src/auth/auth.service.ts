@@ -93,6 +93,21 @@ export class AuthService {
     throw await this.authSessionService.noTenantSessionError(claims);
   }
 
+  /**
+   * AUT-4434: the subject of a correctly signed token, without any account lookup. Rate limits run
+   * before authentication and use it as their key; undefined counts the caller by address.
+   */
+  async verifiedTokenSubject(
+    authorizationHeader?: string,
+  ): Promise<string | undefined> {
+    try {
+      const token = extractBearerTokenFromHeader(authorizationHeader);
+      return (await this.verifyToken(token)).sub;
+    } catch {
+      return undefined;
+    }
+  }
+
   createTestToken(overrides: Partial<AuthClaims> = {}): string {
     if (!this.testJwtSecret) {
       throw new Error('Test tokens can only be created in test environment.');

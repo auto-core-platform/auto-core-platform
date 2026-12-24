@@ -1,4 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
+import { fetchWithRateLimitRetry } from "./rate-limit-wait";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
@@ -188,6 +189,7 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
           "/api/auth/me",
           "Failed to fetch auth session",
           { signal },
+          fetchWithRateLimitRetry,
         );
       }
       const next = await read()
