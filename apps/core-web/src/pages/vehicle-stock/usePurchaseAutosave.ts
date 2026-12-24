@@ -23,6 +23,8 @@ function toPurchasePatch(payload: CreateVehiclePurchaseInput): PatchVehiclePurch
     first_registration_date: payload.first_registration_date ?? null,
     fuel_type: payload.fuel_type ?? null,
     power_kw: payload.power_kw ?? null,
+    tax_basis: payload.tax_basis ?? null,
+    seller_invoice_number: payload.seller_invoice_number ?? null,
   }
 }
 

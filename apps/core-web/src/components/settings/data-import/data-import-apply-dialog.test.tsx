@@ -60,3 +60,26 @@ describe("DataImportApplyDialog older snapshot", () => {
     expect(screen.getByRole("checkbox")).toBeChecked();
   });
 });
+
+describe("DataImportApplyDialog snapshot replacement", () => {
+  it("blocks apply with a visible reason until the replacement is confirmed", () => {
+    const onChange = vi.fn();
+    renderDialog({
+      snapshotReplacementRequired: true,
+      onSnapshotReplacementAcceptedChange: onChange,
+    });
+    expect(screen.getByTestId("disabled-reason")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("asks for both confirmations when the file is also older", () => {
+    renderDialog({
+      olderSnapshotRequired: true,
+      olderSnapshotAccepted: true,
+      snapshotReplacementRequired: true,
+    });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.getByTestId("disabled-reason")).toBeInTheDocument();
+  });
+});

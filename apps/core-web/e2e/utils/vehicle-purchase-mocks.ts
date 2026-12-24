@@ -49,6 +49,7 @@ export function draftPurchase(
     mileage: null,
     purchase_price: 8000,
     vehicle_id: null,
+    tax_basis: 'DEALER_MARGIN',
     ...fields,
   };
 }

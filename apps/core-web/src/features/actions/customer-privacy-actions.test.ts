@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { PrivacyControllerState, PrivacyRequest } from '@/api/customer-privacy-declarations'
 import type { SignatureOptions } from '@/api/estimate-signature'
-import { createCustomerPrivacyActions, type CustomerPrivacyRecord } from './customer-privacy-actions'
+import { createCustomerPrivacyActions, lastUnsuccessfulPrivacyRequest, type CustomerPrivacyRecord } from './customer-privacy-actions'
 import { ENTITY_ACTION_IDS as ids } from './entity-action'
 
 const t = ((key: string) => key) as unknown as TFunction<'customers'>
@@ -32,6 +32,7 @@ const REQUEST: PrivacyRequest = {
   sentAt: '2026-12-01T10:01:00.000Z',
   signedAt: null,
   cancelReason: null,
+  errorType: null,
   integrityAlert: false,
 }
 
@@ -175,5 +176,76 @@ describe('customer privacy declaration actions (AUT-2736)', () => {
     expect(find(ids.customerPrivacyTablet).isAllowed(accessForRole('TECH'))).toBe(false)
     expect(find(ids.customerPrivacyTablet).isAllowed(accessForRole('SALES'))).toBe(true)
     expect(find(ids.customerPrivacySignedPdf).isAllowed(accessForRole('TECH'))).toBe(false)
+  })
+})
+
+describe('resend of an unsuccessful request (AUT-2829)', () => {
+  const resend = find(ids.customerPrivacyResend)
+  const attempt = (overrides: Partial<PrivacyRequest>, options: SignatureOptions | null = READY) =>
+    record({ requests: [{ ...REQUEST, status: 'FAILED', ...overrides }] }, options)
+
+  it('WHEN the last request failed, expired or was cancelled THEN "Neu senden" repeats its channel', () => {
+    const page = { openTablet: vi.fn(), sendLinkEmail: vi.fn(), handOutLink: vi.fn() }
+    const context = { page, navigate: vi.fn() }
+    for (const [status, channel] of [['FAILED', 'TABLET'], ['EXPIRED', 'LINK_EMAIL'], ['CANCELLED', 'LINK_HANDOUT']] as const) {
+      const target = attempt({ status, channel })
+      expect(resend.isEnabled(target)).toBe(true)
+      resend.run(target, context)
+    }
+
+    expect(page.openTablet).toHaveBeenCalledOnce()
+    expect(page.sendLinkEmail).toHaveBeenCalledOnce()
+    expect(page.handOutLink).toHaveBeenCalledOnce()
+  })
+
+  it('WHEN the channel is not available THEN it is disabled with that reason', () => {
+    const noEmail = attempt({ channel: 'LINK_EMAIL' }, { ...READY, customerHasEmail: false })
+
+    expect(resend.isEnabled(noEmail)).toBe(false)
+    expect(resend.unavailableReason?.(noEmail)).toBe('privacy.reasons.noEmail')
+  })
+
+  it('WHEN there is no unsuccessful request, or a later signature, THEN it is hidden', () => {
+    const later = {
+      id: 'rec-1', templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: 'v1', language: 'de',
+      suppliedAt: '2026-12-02T10:00:00.000Z', deliveryChannel: 'TABLET' as const, signatureRequestId: 'req-9', fields: [], source: 'SIGNATURE' as const, recordedByName: null,
+    }
+    for (const target of [record(), record({ requests: [REQUEST] }), record({ requests: [{ ...REQUEST, status: 'FAILED' }], receipts: [later] })]) {
+      expect(typeof resend.whenUnavailable === 'function' && resend.whenUnavailable(target)).toBe('hide')
+    }
+  })
+
+  it('WHEN the customer signed on paper on the day of the attempt or later THEN it is hidden, not for an earlier day', () => {
+    const paper = (suppliedAt: string) => ({
+      id: 'rec-2', templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: 'v1', language: 'de', suppliedAt,
+      source: 'PAPER' as const, deliveryChannel: null, signatureRequestId: null, recordedByName: 'Demo', fields: [],
+    })
+    const failed = { ...REQUEST, status: 'FAILED' as const, createdAt: '2026-12-02T15:00:00.000Z' }
+    const shown = (suppliedAt: string) => resend.isEnabled(record({ requests: [failed], receipts: [paper(suppliedAt)] }))
+
+    expect(shown('2026-12-02T12:00:00.000Z')).toBe(false)
+    expect(shown('2026-12-03T12:00:00.000Z')).toBe(false)
+    expect(shown('2026-12-01T12:00:00.000Z')).toBe(true)
+  })
+
+  it('WHEN a paper signature of an earlier day replaced the open request THEN there is no hint and no "Neu senden"', () => {
+    const paper = {
+      id: 'rec-3', templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: 'v1', language: 'de',
+      suppliedAt: '2026-12-01T12:00:00.000Z', source: 'PAPER' as const, deliveryChannel: null, signatureRequestId: null,
+      recordedByName: 'Demo', fields: [],
+    }
+    const replaced = record({
+      requests: [{ ...REQUEST, status: 'CANCELLED', cancelReason: 'REPLACED', createdAt: '2026-12-02T15:00:00.000Z' }],
+      receipts: [paper],
+    })
+
+    expect(lastUnsuccessfulPrivacyRequest(replaced.state)).toBeUndefined()
+    expect(resend.isEnabled(replaced)).toBe(false)
+    expect(typeof resend.whenUnavailable === 'function' && resend.whenUnavailable(replaced)).toBe('hide')
+  })
+
+  it('WHEN the role may only read THEN "Neu senden" is not allowed', () => {
+    expect(resend.isAllowed(accessForRole('TECH'))).toBe(false)
+    expect(resend.isAllowed(accessForRole('ADMIN'))).toBe(true)
   })
 })

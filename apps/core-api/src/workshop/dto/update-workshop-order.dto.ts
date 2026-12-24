@@ -15,6 +15,9 @@ import {
 } from 'class-validator';
 import { WorkshopOrderPriority } from '@prisma/client';
 
+/** The stored texts have no own limit; this is about what the JSON body limit lets through. */
+const EXPECTED_TEXT_MAX_LENGTH = 100_000;
+
 export class UpdateWorkshopOrderDto {
   @ApiPropertyOptional()
   @IsString()
@@ -134,4 +137,31 @@ export class UpdateWorkshopOrderDto {
 
   @AllowPastStartField()
   allowPastStart?: boolean;
+
+  // AUT-4018: last known value per field; a different stored value answers 409 WORKSHOP_ORDER_FIELD_STALE.
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
+  expectedReportedIssue?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
+  expectedNotes?: string | null;
+
+  @ApiPropertyOptional({
+    enum: WorkshopOrderPriority,
+    enumName: 'WorkshopOrderPriority',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(WorkshopOrderPriority)
+  expectedPriority?: WorkshopOrderPriority | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsISO8601()
+  expectedPickupPromisedAt?: string | null;
 }

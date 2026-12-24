@@ -107,13 +107,14 @@ const REQUIRED_CUSTOMER_FIELDS: CustomerRequiredFieldDescriptor[] = [
     isMissing: (c) =>
       c.type === CustomerType.COMPANY && !c.company_name?.trim(),
   },
+  // A company is identified by its company name; a contact person is optional (AUT-2994).
   {
     field: 'first_name',
-    isMissing: (c) => !c.first_name?.trim(),
+    isMissing: (c) => c.type !== CustomerType.COMPANY && !c.first_name?.trim(),
   },
   {
     field: 'last_name',
-    isMissing: (c) => !c.last_name?.trim(),
+    isMissing: (c) => c.type !== CustomerType.COMPANY && !c.last_name?.trim(),
   },
   {
     field: 'address_street',

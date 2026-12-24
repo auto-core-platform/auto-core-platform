@@ -63,6 +63,7 @@ import {
 } from './dto/record-workshop-overrun-notice.dto.js';
 import {
   ResolveWorkshopExtraWorkDto,
+  WorkshopExtraWorkIssuedDto,
   WorkshopExtraWorkResolutionDto,
 } from './dto/resolve-workshop-extra-work.dto.js';
 import { WorkshopExtraWorkResolutionService } from './workshop-extra-work-resolution.service.js';
@@ -321,6 +322,13 @@ export class WorkshopEstimateController {
     @Body() body: RecordWorkshopOverrunNoticeDto,
   ) {
     return this.overrunNotices.recordNotice(id, body);
+  }
+
+  /** AUT-4400: issued parts that limiting cannot remove, and whether they can move to another cost bearer. */
+  @Get('orders/:id/extra-work-resolution')
+  @ApiOkResponse({ type: WorkshopExtraWorkIssuedDto })
+  findIssuedExtraWork(@Param('id', ResourceIdPipe) id: string) {
+    return this.extraWork.findIssued(id);
   }
 
   /** AUT-3871: limit the order to the approved amount, or record that the customer agreed to the extra work. */

@@ -25,34 +25,26 @@ describe('RegistrationDocumentReview', () => {
     cleanup()
   })
 
-  it('starts check-in when no workshop order exists yet', () => {
-    const onStartCheckIn = vi.fn().mockResolvedValue(undefined)
+  it('has no own order button: the dialog footer creates the order once confirmed (AUT-3910)', () => {
     render(
       <RegistrationDocumentReview
         intake={baseIntake}
         onApply={vi.fn()}
-        onStartCheckIn={onStartCheckIn}
         onContinueCheckIn={vi.fn()}
         onAbort={vi.fn()}
         onDelete={vi.fn()}
       />,
     )
 
-    fireEvent.click(
-      screen.getByRole('button', { name: deWorkshop.registrationReview.startCheckIn }),
-    )
-
-    expect(onStartCheckIn).toHaveBeenCalledTimes(1)
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
   it('continues check-in without creating another order when one is linked', () => {
-    const onStartCheckIn = vi.fn()
     const onContinueCheckIn = vi.fn()
     render(
       <RegistrationDocumentReview
         intake={{ ...baseIntake, appliedWorkshopOrderId: 'order-existing' }}
         onApply={vi.fn()}
-        onStartCheckIn={onStartCheckIn}
         onContinueCheckIn={onContinueCheckIn}
         onAbort={vi.fn()}
         onDelete={vi.fn()}
@@ -64,6 +56,5 @@ describe('RegistrationDocumentReview', () => {
     )
 
     expect(onContinueCheckIn).toHaveBeenCalledWith('order-existing')
-    expect(onStartCheckIn).not.toHaveBeenCalled()
   })
 })

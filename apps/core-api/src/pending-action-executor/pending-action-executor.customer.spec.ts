@@ -32,26 +32,39 @@ function customerRow(overrides: Record<string, unknown> = {}) {
 }
 
 function createDeps(rows: Record<string, unknown>[] = []) {
-  const findFirst = jest.fn(async ({ where }: { where?: { tenant_id?: string; id?: string } }) => {
-    const found = rows.find(
-      (row) =>
-        (!where?.tenant_id || row.tenant_id === where.tenant_id) &&
-        (!where?.id || row.id === where.id),
-    );
-    return found ?? null;
-  });
+  const findFirst = jest.fn(
+    async ({ where }: { where?: { tenant_id?: string; id?: string } }) => {
+      const found = rows.find(
+        (row) =>
+          (!where?.tenant_id || row.tenant_id === where.tenant_id) &&
+          (!where?.id || row.id === where.id),
+      );
+      return found ?? null;
+    },
+  );
   const prisma = {
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
     customer: {
-      findMany: jest.fn().mockImplementation(async ({ where }) =>
-        rows.filter(
-          (row) => !where?.tenant_id || row.tenant_id === where.tenant_id,
+      findMany: jest
+        .fn()
+        .mockImplementation(async ({ where }) =>
+          rows.filter(
+            (row) => !where?.tenant_id || row.tenant_id === where.tenant_id,
+          ),
         ),
-      ),
       findFirst,
-      create: jest.fn().mockImplementation(async ({ data }) => customerRow(data)),
-      update: jest.fn().mockImplementation(async ({ data }) =>
-        customerRow({ ...(rows[0] ?? {}), ...data }),
-      ),
+      create: jest
+        .fn()
+        .mockImplementation(async ({ data }) => customerRow(data)),
+      update: jest
+        .fn()
+        .mockImplementation(async ({ data }) =>
+          customerRow({ ...(rows[0] ?? {}), ...data }),
+        ),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     agentProposal: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -115,7 +128,9 @@ describe('customer pending action executors (AUT-613)', () => {
       const deps = createDeps();
       const executor = customerCreateExecutor(deps, 'customer.create');
 
-      const metadata = executor.buildLogMetadata?.({ customer_id: CUSTOMER_ID });
+      const metadata = executor.buildLogMetadata?.({
+        customer_id: CUSTOMER_ID,
+      });
 
       expect(metadata).toEqual({
         entityType: 'Customer',

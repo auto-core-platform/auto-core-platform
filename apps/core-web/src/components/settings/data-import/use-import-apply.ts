@@ -12,6 +12,7 @@ import { laborKeys } from '@/api/labor'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
+import { needsSnapshotConfirmation } from './import-open-items-comparison'
 import { canApplyImport } from './import-wizard-logic'
 
 type LossConfirmation = { acceptAll: boolean; acceptedRowNumbers: number[] }
@@ -30,10 +31,14 @@ function buildApplyPayload(params: {
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   acceptOlderSnapshot: boolean
+  acceptSnapshotReplacement: boolean
   priceLosses?: LossConfirmation
   sameCustomerRowNumbers: number[]
 }): ApplyImportJobPayload {
-  const olderOptions = params.acceptOlderSnapshot ? { accept_older_snapshot: true } : {}
+  const snapshotOptions = {
+    ...(params.acceptOlderSnapshot ? { accept_older_snapshot: true } : {}),
+    ...(params.acceptSnapshotReplacement ? { accept_snapshot_replacement: true } : {}),
+  }
   const lossOptions = buildLossOptions(params.priceLosses)
   const offersSameChoice = params.entityType === 'CUSTOMER' || params.entityType === 'VENDOR'
   if (offersSameChoice && params.sameCustomerRowNumbers.length > 0) {
@@ -43,7 +48,7 @@ function buildApplyPayload(params: {
     }
   }
   if (params.entityType !== 'SUPPLIER_PRICE_LIST') {
-    const options = { ...olderOptions, ...lossOptions }
+    const options = { ...snapshotOptions, ...lossOptions }
     return Object.keys(options).length > 0 ? { jobId: params.jobId, options } : params.jobId
   }
   return {
@@ -55,7 +60,7 @@ function buildApplyPayload(params: {
         : params.acceptedRowNumbers.length > 0
           ? params.acceptedRowNumbers
           : undefined,
-      ...olderOptions,
+      ...snapshotOptions,
       ...lossOptions,
     },
   }
@@ -108,6 +113,23 @@ function useSameCustomerRows(jobId: string | undefined) {
   return { sameCustomerRowNumbers, setSameCustomerRow }
 }
 
+/** Confirmation for a large drop or another source system, asked by the dry run or the server. */
+function useSnapshotReplacement(job: ImportJob | null) {
+  const [asked, setAsked] = React.useState<{ jobId?: string; required: boolean; accepted: boolean }>({
+    required: false,
+    accepted: false,
+  })
+  const state = asked.jobId === job?.id ? asked : { required: false, accepted: false }
+  const required = needsSnapshotConfirmation(job) || state.required
+  return {
+    snapshotReplacementRequired: required,
+    snapshotReplacementAccepted: required && state.accepted,
+    setSnapshotReplacementAccepted: (accepted: boolean) =>
+      setAsked({ jobId: job?.id, required: state.required, accepted }),
+    requireSnapshotReplacement: () => setAsked({ jobId: job?.id, required: true, accepted: false }),
+  }
+}
+
 /** Applies a dry-run job and keeps the confirm dialog and the labor caches in sync. */
 export function useImportApply(params: {
   entityType: ImportEntityTypeUi
@@ -130,6 +152,9 @@ export function useImportApply(params: {
   olderSnapshotRequired: boolean
   olderSnapshotAccepted: boolean
   setOlderSnapshotAccepted: (accepted: boolean) => void
+  snapshotReplacementRequired: boolean
+  snapshotReplacementAccepted: boolean
+  setSnapshotReplacementAccepted: (accepted: boolean) => void
   /** Dry-run rows chosen as "same customer" as the holder of their e-mail. */
   sameCustomerRowNumbers: number[]
   setSameCustomerRow: (rowNo: number, sameCustomer: boolean) => void
@@ -144,6 +169,7 @@ export function useImportApply(params: {
   const applyInFlightRef = React.useRef(false)
   const jobId = params.dryRunJob?.id
   const sameCustomer = useSameCustomerRows(jobId)
+  const { requireSnapshotReplacement, ...replacement } = useSnapshotReplacement(params.dryRunJob)
 
   // The confirmation belongs to one job: a later job asks again.
   React.useEffect(() => {
@@ -178,6 +204,7 @@ export function useImportApply(params: {
           acceptAllPriceJumps: params.acceptAllPriceJumps,
           acceptedRowNumbers: params.acceptedRowNumbers,
           acceptOlderSnapshot: olderSnapshotRequired && olderSnapshotAccepted,
+          acceptSnapshotReplacement: replacement.snapshotReplacementAccepted,
           priceLosses: params.priceLosses,
           sameCustomerRowNumbers: sameCustomer.sameCustomerRowNumbers,
         }),
@@ -203,6 +230,10 @@ export function useImportApply(params: {
         setOlderSnapshotRequired(true)
         return
       }
+      if (getErrorCode(error) === 'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION') {
+        requireSnapshotReplacement()
+        return
+      }
       toast.error(getErrorMessage(error, t('dataImport.toast.applyFailed')))
     } finally {
       applyInFlightRef.current = false
@@ -220,6 +251,7 @@ export function useImportApply(params: {
     olderSnapshotRequired,
     olderSnapshotAccepted,
     setOlderSnapshotAccepted,
+    ...replacement,
     ...sameCustomer,
   }
 }

@@ -83,3 +83,11 @@ describe('voice translation tab permission (AUT-2189)', () => {
     }
   })
 })
+
+describe('assistant rules tab visibility (AUT-2804)', () => {
+  it.each<[FixtureRole, boolean]>([['OWNER', true], ['ADMIN', true], ['SALES', false], ['TECH', false]])('%s sees the tab: %s', (role, visible) => {
+    const tabs = getVisibleTabsForSession(undefined, accessForRole(role), role === 'OWNER' || role === 'ADMIN')
+
+    expect(tabs.includes('assistant')).toBe(visible)
+  })
+})

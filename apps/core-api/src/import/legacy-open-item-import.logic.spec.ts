@@ -60,6 +60,43 @@ const plan = (...records: Record<string, string>[]) =>
   );
 
 describe('planOpenItemRows', () => {
+  it('reads a German export row like its canonical form (AUT-2967)', () => {
+    const [german] = plan(
+      record({
+        doc_type: 'Rechnung',
+        doc_date: '30.09.2026',
+        due_date: '14.10.2026',
+        original_amount: '1.234,56',
+        remaining_amount: '1234,56',
+        balance_as_of: '01.11.2026',
+        instalments: '',
+        legal_hold: '',
+      }),
+    );
+    expect(german.errors).toEqual([]);
+    expect(german.normalized).toMatchObject({
+      item_type: 'INVOICE',
+      doc_date: '2026-09-30',
+      due_date: '2026-10-14',
+      balance_as_of: '2026-11-01',
+      original_amount: '1234.56',
+      remaining_amount: '1234.56',
+      instalments: [],
+      legal_hold: false,
+    });
+  });
+
+  it('rejects an ambiguous amount instead of guessing (AUT-2967)', () => {
+    const [row] = plan(
+      record({ original_amount: '1.234', remaining_amount: '1.234' }),
+    );
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors.map((issue) => issue.field)).toEqual([
+      'original_amount',
+      'remaining_amount',
+    ]);
+  });
+
   it('creates a snapshot entry with signed amounts and the sample control sum', () => {
     const rows = plan(
       record(),
@@ -322,6 +359,36 @@ describe('snapshot day checks', () => {
     });
     expect(row.warnings).toEqual([]);
   });
+});
+
+describe('open item amounts and the column limit', () => {
+  it.each(['99999999.99', '-99999999.99'])('accepts the limit %s', (amount) => {
+    const [row] = plan(
+      record({ original_amount: amount, remaining_amount: amount }),
+    );
+    expect(row.errors).toEqual([]);
+    expect(row.action).toBe(ImportRowAction.CREATE);
+  });
+
+  it.each([
+    '100000000.00',
+    '-100000000.00',
+    '999999999999.00',
+    '100000000',
+    '-100.000.000,00',
+  ])(
+    'reports %s with field and reason on both amounts',
+    (amount) => {
+      const [row] = plan(
+        record({ original_amount: amount, remaining_amount: amount }),
+      );
+      expect(row.action).toBe(ImportRowAction.ERROR);
+      expect(row.errors.map(({ code, field }) => [code, field])).toEqual([
+        ['IMPORT_AMOUNT_OUT_OF_RANGE', 'original_amount'],
+        ['IMPORT_AMOUNT_OUT_OF_RANGE', 'remaining_amount'],
+      ]);
+    },
+  );
 });
 
 describe('viennaIsoDay as the open items today', () => {

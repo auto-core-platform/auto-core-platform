@@ -12,9 +12,18 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
-import { createVehicleSaleActions, isVehicleSaleUnsupportedRole, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
+import { saleTaxScheme } from './sale-tax'
+import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+
+/** Everything that keeps a draft from being invoiced. */
+export type FinalizeBlockers = {
+  vehicleOnLoan: boolean
+  buyerBlocked: boolean
+  purchasePriceMissing?: boolean
+  taxBlock: 'unconfirmed' | 'tradeIn' | null
+}
 
 const SAVE_STATUS_CLASS: Record<Exclude<SaveStatus, 'idle'>, string> = {
   saving: 'text-muted-foreground',
@@ -69,14 +78,12 @@ export function VehicleSaleTitle({
         <h1 className="text-2xl font-semibold tracking-tight">{t('sale.title')}</h1>
         <p className="text-muted-foreground">
           {vehicle
-            ? isVehicleSaleUnsupportedRole(vehicle)
-              ? t('sale.vehicleSummaryPlain', { year: vehicle.year, make: vehicle.make, model: vehicle.model })
-              : t('sale.vehicleSummary', {
-                  year: vehicle.year,
-                  make: vehicle.make,
-                  model: vehicle.model,
-                  taxMode: t('sale.subtitleMargin'),
-                })
+            ? t('sale.vehicleSummary', {
+                year: vehicle.year,
+                make: vehicle.make,
+                model: vehicle.model,
+                taxMode: t(`tax.${saleTaxScheme(sale, vehicle)}`),
+              })
             : t('sale.subtitleFallback')}
         </p>
         {vehicle?.vin ? <p className="text-sm text-muted-foreground">{t('sale.vinLine', { vin: vehicle.vin })}</p> : null}
@@ -96,11 +103,63 @@ export function VehicleSaleTitle({
   )
 }
 
-/** The one line under the disabled invoice button: the buyer block comes before the missing purchase price. */
-function finalizeBlockReason(t: TFunction<'vehicleStock'>, buyerBlocked: boolean, purchasePriceMissing?: boolean) {
+/** The one line under the disabled invoice button: the running loan, buyer block, missing purchase price, tax type. */
+function finalizeBlockReason(
+  t: TFunction<'vehicleStock'>,
+  isDraft: boolean,
+  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock }: FinalizeBlockers,
+) {
+  if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
-  return null
+  if (taxBlock === 'unconfirmed') return t('sale.blockedTaxUnconfirmed')
+  return taxBlock === 'tradeIn' ? t('sale.blockedTradeIn') : null
+}
+
+function SaveStatusLabel({ status }: { status: SaveStatus }) {
+  const { t } = useTranslation('vehicleStock')
+  if (status === 'idle') return null
+  return <span className={`text-sm ${SAVE_STATUS_CLASS[status]}`}>{t(`sale.saveStatus.${status}`)}</span>
+}
+
+/** The state the two top-right actions are judged by. */
+function useSaleActionRecord({
+  saleId,
+  saveStatus,
+  isDraft,
+  isCancelled,
+  isFinalizing,
+  isDownloading,
+  confirmSummary,
+  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan },
+}: {
+  saleId: string
+  saveStatus: SaveStatus
+  isDraft: boolean
+  isCancelled: boolean
+  isFinalizing: boolean
+  isDownloading: boolean
+  confirmSummary: string
+  blockers: FinalizeBlockers
+}) {
+  const taxBlocked = taxBlock !== null
+  return useMemo(
+    () => ({
+      id: saleId,
+      vehicleId: '',
+      isDraft,
+      isCancelled,
+      isFinalizing,
+      isDownloading,
+      isSaving: saveStatus === 'saving',
+      confirmSummary,
+      purchasePriceMissing,
+      buyerBlocked,
+      taxBlocked,
+      vehicleOnLoan,
+    }),
+    [buyerBlocked, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+  )
 }
 
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
@@ -112,13 +171,11 @@ export function VehicleSaleActions({
   isFinalizing,
   isDownloading,
   confirmSummary,
-  purchasePriceMissing,
-  buyerBlocked,
+  blockers,
   onDownload,
   onFinalize,
 }: {
-  purchasePriceMissing?: boolean
-  buyerBlocked: boolean
+  blockers: FinalizeBlockers
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -133,37 +190,25 @@ export function VehicleSaleActions({
   const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
-  const record = useMemo(
-    () => ({
-      id: saleId,
-      vehicleId: '',
-      isDraft,
-      isCancelled,
-      isFinalizing,
-      isDownloading,
-      isSaving: saveStatus === 'saving',
-      confirmSummary,
-      purchasePriceMissing,
-      buyerBlocked,
-    }),
-    [buyerBlocked, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
-  )
+  const record = useSaleActionRecord({
+    saleId,
+    saveStatus,
+    isDraft,
+    isCancelled,
+    isFinalizing,
+    isDownloading,
+    confirmSummary,
+    blockers,
+  })
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
     [navigate, onDownload, onFinalize],
   )
-  const saveStatusLabel = {
-    saving: t('sale.saveStatus.saving'),
-    saved: t('sale.saveStatus.saved'),
-    error: t('sale.saveStatus.error'),
-  }
   const reasonId = useId()
-  const reason = finalizeBlockReason(t, buyerBlocked, purchasePriceMissing)
+  const reason = finalizeBlockReason(t, isDraft, blockers)
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {saveStatus === 'idle' ? null : (
-        <span className={`text-sm ${SAVE_STATUS_CLASS[saveStatus]}`}>{saveStatusLabel[saveStatus]}</span>
-      )}
+      <SaveStatusLabel status={saveStatus} />
       <CapabilityGate capability="kaufvertragAt">
         <RegistryActionButton
           action={saleActions.downloadKaufvertrag}

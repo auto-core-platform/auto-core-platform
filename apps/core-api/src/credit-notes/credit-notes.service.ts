@@ -58,6 +58,7 @@ import {
   assertCreditNoteReadAccess,
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
+import { loadStockReturnLines } from './credit-note-stock-return.js';
 import {
   parseCreditNetAmount,
   parseCreditQuantity,
@@ -82,6 +83,10 @@ import {
   assertCreditRefundsMoney,
   assertCreditWithinInvoiceTotals,
 } from './credit-note-limits.js';
+import {
+  assertMarginDraftLines,
+  resolveMarginCredit,
+} from './credit-note-margin.js';
 import type {
   CreateCreditNoteDto,
   DistributeCreditDiscountDto,
@@ -205,6 +210,14 @@ export class CreditNotesService {
       priorCreditTaxBuckets,
     });
 
+    await resolveMarginCredit(this.prisma, {
+      tenantId,
+      invoice,
+      originalSnapshot,
+      gross: totals.gross,
+      isFullCredit,
+    });
+
     const creditNote = await this.prisma.$transaction(async (tx) => {
       await this.assertCreditDatesAllowed(
         tx,
@@ -264,7 +277,7 @@ export class CreditNotesService {
     if (isMarginSchemeSnapshot(originalSnapshot)) {
       throw new UnprocessableEntityException({
         code: 'UNSUPPORTED_TAX_PROFILE',
-        message: 'Margin-scheme invoices only support full-document credits.',
+        message: 'Margin-scheme invoices do not support a total discount.',
       });
     }
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
@@ -416,7 +429,7 @@ export class CreditNotesService {
     });
   }
 
-  async findOne(id: string) {
+  private async loadReadableCreditNote(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const creditNote = await this.loadCreditNote(tenantId, id);
     await assertCreditNoteReadAccess(
@@ -425,6 +438,11 @@ export class CreditNotesService {
       tenantId,
       creditNote.site_id,
     );
+    return { tenantId, creditNote };
+  }
+
+  async findOne(id: string) {
+    const { tenantId, creditNote } = await this.loadReadableCreditNote(id);
 
     const [invoice, priorCredits, timeZone] = await Promise.all([
       this.loadOriginalInvoice(tenantId, creditNote.original_invoice_id),
@@ -439,6 +457,15 @@ export class CreditNotesService {
       priorCredits,
       timeZone,
     );
+  }
+
+  /** Stock return state per credited item; visible to every role that may read the note. */
+  async getStockReturns(id: string) {
+    const { tenantId, creditNote } = await this.loadReadableCreditNote(id);
+    return {
+      creditNumber: creditNote.credit_number,
+      lines: await loadStockReturnLines(this.prisma, tenantId, creditNote),
+    };
   }
 
   private async loadWritableDraftCreditNote(
@@ -678,6 +705,15 @@ export class CreditNotesService {
           priorCreditTaxBuckets,
         });
 
+        const margin = await resolveMarginCredit(tx, {
+          tenantId,
+          invoice,
+          originalSnapshot,
+          gross: totals.gross,
+          isFullCredit,
+          excludeCreditNoteId: id,
+        });
+
         const committedAt = new Date();
         const snapshot = buildCreditNoteSnapshot({
           originalSnapshot,
@@ -691,6 +727,7 @@ export class CreditNotesService {
           committedAt,
           timeZone: siteTimeZone,
           priorCreditTaxBuckets,
+          margin,
         });
 
         // A correction follows the supply of the original invoice.
@@ -932,8 +969,9 @@ export class CreditNotesService {
       originalLines,
       invoiceItemIds: new Set(input.invoice.items.map((item) => item.id)),
     });
+    const isFullCredit = this.isFullCreditDraft(draftLines, remaining);
     if (isMarginSchemeSnapshot(originalSnapshot)) {
-      this.assertFullCreditDraft(draftLines, remaining);
+      assertMarginDraftLines(draftLines, isFullCredit);
     }
     const priorCreditTaxBuckets = await this.loadPriorCreditTaxBuckets(
       input.tenantId,
@@ -941,14 +979,23 @@ export class CreditNotesService {
       this.prisma,
       input.creditNoteId,
     );
-    return this.buildDraftItemPayloads({
+    const payload = this.buildDraftItemPayloads({
       draftLines,
       originalSnapshot,
       priorCredits,
       originalLines,
-      isFullCredit: this.isFullCreditDraft(draftLines, remaining),
+      isFullCredit,
       priorCreditTaxBuckets,
     });
+    await resolveMarginCredit(this.prisma, {
+      tenantId: input.tenantId,
+      invoice: input.invoice,
+      originalSnapshot,
+      gross: payload.totals.gross,
+      isFullCredit,
+      excludeCreditNoteId: input.creditNoteId,
+    });
+    return payload;
   }
 
   private assertInvoiceIssued(invoice: Invoice) {
@@ -1059,20 +1106,13 @@ export class CreditNotesService {
         .filter((line) => this.lineHasRemainingCredit(input.remaining, line));
     }
 
-    if (isMarginSchemeSnapshot(input.originalSnapshot)) {
-      throw new UnprocessableEntityException({
-        code: 'UNSUPPORTED_TAX_PROFILE',
-        message: 'Margin-scheme invoices only support full-document credits.',
-      });
-    }
-
     if (!input.dto.lines?.length) {
       throw new BadRequestException(
         'Partial credits require at least one line.',
       );
     }
 
-    return this.resolveExplicitLines({
+    const draftLines = this.resolveExplicitLines({
       lines: input.dto.lines,
       originalSnapshot: input.originalSnapshot,
       remaining: input.remaining,
@@ -1080,6 +1120,13 @@ export class CreditNotesService {
       originalLines: input.originalLines,
       invoiceItemIds: input.invoiceItemIds,
     });
+    if (isMarginSchemeSnapshot(input.originalSnapshot)) {
+      assertMarginDraftLines(
+        draftLines,
+        this.isFullCreditDraft(draftLines, input.remaining),
+      );
+    }
+    return draftLines;
   }
 
   private resolveExplicitLines(input: {
@@ -1338,7 +1385,10 @@ export class CreditNotesService {
       }
     }
     if (isMarginSchemeSnapshot(input.originalSnapshot)) {
-      this.assertFullCreditDraft(input.draftLines, remaining);
+      assertMarginDraftLines(
+        input.draftLines,
+        this.isFullCreditDraft(input.draftLines, remaining),
+      );
     }
   }
 
@@ -1375,18 +1425,6 @@ export class CreditNotesService {
       }
     }
     return true;
-  }
-
-  private assertFullCreditDraft(
-    draftLines: DraftLineInput[],
-    remaining: Map<string, LineBalance>,
-  ): void {
-    if (!this.isFullCreditDraft(draftLines, remaining)) {
-      throw new UnprocessableEntityException({
-        code: 'UNSUPPORTED_TAX_PROFILE',
-        message: 'Margin-scheme invoices only support full-document credits.',
-      });
-    }
   }
 
   private async loadPriorCredits(

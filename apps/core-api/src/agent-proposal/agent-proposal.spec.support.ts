@@ -68,6 +68,9 @@ export function createAgentProposalSpecHarness() {
     },
     site: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     workshopOrder: {
       findMany: jest.fn().mockResolvedValue([]),

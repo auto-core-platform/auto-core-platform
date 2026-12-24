@@ -41,6 +41,7 @@ describe('VehicleStockQueryService', () => {
     storageLocation: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock; findMany: jest.Mock };
     auditLog: { findMany: jest.Mock };
+    loanerBooking: { findMany: jest.Mock };
     user: { findFirst: jest.Mock };
   };
   let audit: { recordTenantMutation: jest.Mock };
@@ -81,6 +82,7 @@ describe('VehicleStockQueryService', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
       auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
     };
     audit = { recordTenantMutation: jest.fn() };
@@ -659,6 +661,7 @@ describe('VehicleStockQueryService', () => {
         plate: 'ZG-5555',
         color: 'Grey',
         mileage: 30000,
+        inventory_role: VehicleInventoryRole.USED,
         updatedAt: new Date('2026-01-01'),
       };
 

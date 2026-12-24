@@ -76,6 +76,7 @@ async function mockApis(page: Page, state: { uploaded: boolean; fail?: boolean }
               last_import: lastImport("imp-2", "2026-12-01", "2026-12-05"),
               booked_until: "2026-12-05",
               gaps: [{ from: "2026-11-05", to: "2026-11-30" }],
+              balance_issues: [],
             },
           ]
         : [];

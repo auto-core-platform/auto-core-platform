@@ -9,7 +9,8 @@ import type {
 } from '@prisma/client';
 
 type LoanerVehicleWithVehicle = LoanerVehicle & {
-  vehicle?: Pick<Vehicle, 'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'>;
+  vehicle?: Pick<Vehicle, 'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'> &
+    Partial<Pick<Vehicle, 'customer_id'>>;
 };
 
 type LoanerBookingWithRelations = LoanerBooking & {
@@ -152,7 +153,9 @@ export function mapLoanerVehicle(
           insuranceNote: row.insurance_note,
         }
       : {}),
-    active: row.active,
+    // Sold or reassigned to a customer: retired from the fleet once it is no longer out (AUT-3982).
+    active:
+      row.active && (row.status === 'ON_LOAN' || !row.vehicle?.customer_id),
     prepareAfterReturn: row.prepare_after_return,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

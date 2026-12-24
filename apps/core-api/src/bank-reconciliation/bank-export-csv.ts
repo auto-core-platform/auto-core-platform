@@ -8,7 +8,8 @@ const EXPORT_TIME_ZONE = 'Europe/Vienna';
  * hand on the invoice (AUT-2640): no statement line, so bank reference and remainder are empty.
  */
 export type BankExportLine = {
-  entryType: 'ALLOCATION' | 'MANUAL' | 'REVERSAL';
+  /** LEGACY: a credit filed under an open item of the previous system (AUT-2978). */
+  entryType: 'ALLOCATION' | 'MANUAL' | 'REVERSAL' | 'LEGACY';
   allocationId: string;
   /** Reversals only: the originally exported allocation and the batch that carried it. */
   reversesAllocationId: string | null;
@@ -50,6 +51,7 @@ const ENTRY_TYPE_LABEL = {
   ALLOCATION: 'Zuordnung',
   MANUAL: 'Manuell',
   REVERSAL: 'Storno',
+  LEGACY: 'Altposten Vorsystem',
 } as const;
 
 /** `2026-12-14` to `14.12.2026`. */
@@ -116,9 +118,14 @@ export function buildBankExportCsv(
   return `${BOM}${[BANK_EXPORT_COLUMNS.join(';'), ...rows].join('\r\n')}\r\n`;
 }
 
+/** A line break inside a quoted cell is not a row boundary, so a new row must start with a known Art. */
+const ROW_BOUNDARY = new RegExp(
+  `\\r\\n(?=(?:${Object.values(ENTRY_TYPE_LABEL).join('|')});)`,
+);
+
 /** True when the stored file carries the payment as a `Manuell` line, i.e. it was exported without a statement line. */
 export function exportedAsManual(content: string, paymentId: string): boolean {
-  const rows = content.split(/\r\n(?=(?:Zuordnung|Manuell|Storno);)/);
+  const rows = content.split(ROW_BOUNDARY);
   return rows.some(
     (row) =>
       row.startsWith(`${ENTRY_TYPE_LABEL.MANUAL};`) &&

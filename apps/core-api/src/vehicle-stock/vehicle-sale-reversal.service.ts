@@ -12,6 +12,7 @@ import {
   VehicleRecordSource,
   VehicleSaleStatus,
   VehicleStockStatus,
+  InvoiceTaxMode,
 } from '@prisma/client';
 import type { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -141,7 +142,8 @@ export class VehicleSaleReversalService {
         customer_id: sale.customer_id,
       },
       data: {
-        inventory_role: VehicleInventoryRole.USED,
+        inventory_role:
+          sale.inventory_role_snapshot ?? VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
         // Deliberate: the take-back is a new stock receipt, so Standzeit restarts.
         stock_received_at: takenBackAt,
@@ -196,6 +198,7 @@ export class VehicleSaleReversalService {
         after: {
           status: VehicleSaleStatus.REVERSED,
           stock_cost_basis: sale.cost_basis_snapshot?.toFixed(2) ?? null,
+          input_vat: sale.input_vat_snapshot?.toFixed(2) ?? null,
         },
         diff: { status: VehicleSaleStatus.REVERSED },
       },
@@ -214,7 +217,10 @@ export class VehicleSaleReversalService {
     purchasePrice: Prisma.Decimal | null,
     takenBackAt: Date,
   ): Promise<void> {
-    const basis = sale.cost_basis_snapshot ?? new Prisma.Decimal(0);
+    // The ledger holds gross amounts: add back the input VAT the sale deducted from its cost basis.
+    const basis = (sale.cost_basis_snapshot ?? new Prisma.Decimal(0)).add(
+      sale.input_vat_snapshot ?? 0,
+    );
     const row = {
       vehicleId: sale.vehicle_id,
       vehicleSaleId: sale.id,
@@ -268,7 +274,7 @@ export class VehicleSaleReversalService {
                   tenant_id: tenantId,
                   status: CreditNoteStatus.FINALIZED,
                 },
-                select: { total_net: true },
+                select: { total_net: true, total_gross: true },
               },
             },
           },
@@ -298,15 +304,20 @@ export class VehicleSaleReversalService {
         id: { not: sale.id },
       },
     });
+    // A margin credit note stores the gross amount as its net (AUT-2947), so margin invoices compare gross.
+    const amount =
+      sale.invoice?.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+        ? 'total_gross'
+        : 'total_net';
     const blockedCode = findReversalBlock({
       status: sale.status,
       customer_id: sale.customer_id,
       trade_in_purchase_id: sale.trade_in_purchase_id,
       inventory_role_snapshot: sale.inventory_role_snapshot,
       cost_basis_snapshot: sale.cost_basis_snapshot,
-      invoiceTotalNet: sale.invoice?.total_net ?? null,
+      invoiceTotalNet: sale.invoice?.[amount] ?? null,
       finalizedCreditsNet:
-        sale.invoice?.credit_notes.map((c) => c.total_net) ?? [],
+        sale.invoice?.credit_notes.map((c) => c[amount]) ?? [],
       vehicle: sale.vehicle,
       otherInvoicedSales,
     });

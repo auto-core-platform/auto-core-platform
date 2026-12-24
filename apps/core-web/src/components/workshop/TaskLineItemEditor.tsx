@@ -80,6 +80,8 @@ export interface TaskLineItem {
   requestedText?: string | null
   qty: number
   unitPrice: number
+  /** Price incl. VAT of a gross-priced line; dropped when the net price is edited. */
+  grossUnitPrice?: number | null
   laborOperationId?: string | null
   standardAw?: number | null
   standardTimeSource?: LaborStandardTimeSource | null
@@ -491,6 +493,8 @@ function TaskLineItemRow({
   return (
     <TableRow
       key={item.id}
+      data-line-item-id={item.id}
+      tabIndex={-1}
       className={`transition-colors duration-500 ${LINE_ROW_STACKED} ${
         highlightedRowId === item.id
           ? 'bg-info/10'

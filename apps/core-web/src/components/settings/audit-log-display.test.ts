@@ -85,7 +85,17 @@ describe('audit log display helpers', () => {
     expect(value('amount_gross', '611.88')).toContain('611,88')
     expect(value('removed_lines', ['Bremsen', 'Ölwechsel'])).toBe('Bremsen, Ölwechsel')
     expect(value('removed_lines', [])).toBe('—')
+    expect(value('moved_lines', ['Bremsbelag'])).toBe('Bremsbelag')
+    expect(value('moved_to_cost_bearer', 'INTERNAL')).toBe('Intern')
     expect(formatAuditValue(t, 'PHONE', { entityType: 'Customer', field: 'channel', timezone: 'Europe/Vienna' })).toBe('PHONE')
+  })
+
+  it('shows the fiscal lock date as a calendar day (AUT-2921)', () => {
+    const value = (stored: unknown, timezone = 'America/New_York') =>
+      formatAuditValue(t, stored, { entityType: 'FinanceSettings', field: 'lock_date', timezone })
+
+    expect(value('2026-11-30T00:00:00.000Z')).toBe('30.11.2026')
+    expect(value(null)).toBe('—')
   })
 
   it('formats the time as dd.MM.yyyy, HH:mm in the workshop zone (de-AT)', () => {
@@ -103,7 +113,7 @@ describe('credit note audit fields (AUT-4412)', () => {
 })
 
 const AUDITED_COLUMNS: Record<string, string[]> = {
-  WorkshopOrder: ['order_number', 'status', 'purpose', 'customer_id', 'bill_to_customer_id', 'vehicle_id', 'site_id', 'staging_location_id', 'mechanic_id', 'bay_id', 'online_booking_request_id', 'odometer', 'fuel_level', 'reported_issue', 'priority', 'notes', 'scheduled_start_at', 'scheduled_end_at', 'reschedule_notice_from_start_at', 'pickup_promised_at', 'callback_phone', 'approval_limit_cents', 'vehicle_handed_over_at', 'vehicle_handed_over_by', 'total_gross', 'extra_work_answer', 'agreed_by_name', 'agreed_at', 'channel', 'amount_gross', 'removed_lines', 'pdf_storage_bucket', 'pdf_storage_key', 'pdf_generated_at', 'pdf_generation_error', 'pdf_render_input'],
+  WorkshopOrder: ['order_number', 'status', 'purpose', 'customer_id', 'bill_to_customer_id', 'vehicle_id', 'site_id', 'staging_location_id', 'mechanic_id', 'bay_id', 'online_booking_request_id', 'odometer', 'fuel_level', 'reported_issue', 'priority', 'notes', 'scheduled_start_at', 'scheduled_end_at', 'reschedule_notice_from_start_at', 'pickup_promised_at', 'callback_phone', 'approval_limit_cents', 'vehicle_handed_over_at', 'vehicle_handed_over_by', 'total_gross', 'extra_work_answer', 'agreed_by_name', 'agreed_at', 'channel', 'amount_gross', 'removed_lines', 'part_quantity', 'part_returned', 'part_still_needed', 'moved_lines', 'moved_to_cost_bearer', 'move_reason', 'pdf_storage_bucket', 'pdf_storage_key', 'pdf_generated_at', 'pdf_generation_error', 'pdf_render_input'],
   WorkshopTask: ['workshop_order_id', 'title', 'status', 'mechanic_notes', 'cost_bearer', 'warranty_claim_id', 'mechanic_id', 'bay_id', 'scheduled_date', 'sequence', 'line_items_version'],
   WorkshopTaskLineItem: ['workshop_task_id', 'type', 'part_execution_status', 'item_no', 'item_no_search', 'description', 'requested_text', 'quantity', 'unit_price', 'gross_unit_price', 'catalog_item_id', 'source_system', 'external_operation_code', 'fitment_notes', 'cost_price_est', 'oem_numbers', 'labor_category_id', 'hourly_rate_snapshot', 'catalog_hit_jti', 'labor_operation_id', 'standard_aw', 'actual_hours', 'internal_cost_rate', 'deferred_part_reservation', 'package_version_id', 'package_group_id', 'cost_bearer', 'customer_share_pct'],
   WorkshopCheckIn: ['workshop_order_id', 'status', 'revision', 'condition_json', 'damage_markers_json', 'items_left', 'key_count', 'odometer', 'fuel_level', 'snapshot_json', 'content_sha256', 'completed_at', 'completed_by_user_id', 'pdf_storage_bucket', 'pdf_storage_key', 'pdf_sha256', 'pdf_generated_at', 'inspection_id', 'signed_by_name', 'signed_at', 'acknowledgement_version', 'acknowledgement_text', 'device_hash', 'ip_hash'],

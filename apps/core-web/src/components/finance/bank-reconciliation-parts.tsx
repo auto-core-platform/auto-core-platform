@@ -4,8 +4,10 @@ import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
+  type BankMatchQuality,
   type BankRecordedTransfer,
   type BankReferencedInvoice,
+  type BankLegacyOpenItem,
   type BankSuggestion,
   type BankTransactionAllocation,
   type BankTransactionItem,
@@ -31,18 +33,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { LegacyOpenItemsNotice } from '@/components/finance/bank-legacy-open-items'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import { RecordedTransfersSuggestion } from './bank-recorded-transfers'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
 import { BankReturnDebitPanel, ReturnDebitBadge } from './bank-return-debit-panel'
 import type { BankReturnDebitState } from '@/pages/finance/useBankReturnDebit'
 import { BankAllocationList } from './bank-allocation-list'
+import { MatchQualityIcon } from './bank-match-quality'
 import { ManualMatchSection } from './bank-manual-match'
 import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { centsToAmount } from './bank-suggestion-combination'
+import { centsToAmount, findNamedDifference } from './bank-suggestion-combination'
 import {
   assessBankSuggestion,
   findOtherInvoiceNumber,
@@ -110,11 +114,13 @@ function TransactionRow({
   isSelected,
   onSelect,
   showAccount,
+  quality,
 }: {
   tx: BankTransactionItem
   isSelected: boolean
   onSelect: (id: string) => void
   showAccount: boolean
+  quality: BankMatchQuality | undefined
 }) {
   const { t } = useTranslation(['finance'])
   return (
@@ -132,11 +138,14 @@ function TransactionRow({
       )}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate font-medium text-foreground">
-          {tx.remitter_name ??
-            (tx.is_credit
-              ? t('finance:bankReconciliation.unknownRemitter')
-              : t('finance:bankReconciliation.unknownPayee'))}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <MatchQualityIcon quality={quality} />
+          <span className="truncate font-medium text-foreground">
+            {tx.remitter_name ??
+              (tx.is_credit
+                ? t('finance:bankReconciliation.unknownRemitter')
+                : t('finance:bankReconciliation.unknownPayee'))}
+          </span>
         </span>
         <span className="shrink-0 font-medium tabular-nums text-foreground">
           {formatSignedAmount(tx)}
@@ -230,8 +239,10 @@ function TransactionListRows({
   isFetchingNextPage,
   onLoadMore,
   showAccount,
+  qualities,
 }: {
   transactions: readonly BankTransactionItem[]
+  qualities: ReadonlyMap<string, BankMatchQuality>
   selectedTxId: string | null
   onSelect: (id: string) => void
   hasNextPage: boolean
@@ -254,6 +265,7 @@ function TransactionListRows({
             isSelected={tx.id === selectedTxId}
             onSelect={onSelect}
             showAccount={showAccount}
+            quality={qualities.get(tx.id)}
           />
         ))}
       </div>
@@ -283,6 +295,7 @@ export function TransactionListPane({
   ...rows
 }: {
   transactions: readonly BankTransactionItem[]
+  qualities: ReadonlyMap<string, BankMatchQuality>
   statusFilter: BankTransactionStatus
   hasFilters: boolean
   isLoading: boolean
@@ -415,9 +428,11 @@ function SuggestionCard({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-              {index + 1}
-            </kbd>
+            {index < 3 ? (
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                {index + 1}
+              </kbd>
+            ) : null}
             <span className="font-semibold text-foreground">{suggestion.invoiceNumber}</span>
             {isCombined ? (
               <Badge variant="default">{t('bankReconciliation.combinedBadge')}</Badge>
@@ -498,6 +513,25 @@ function SelectionSummary({ checks, available }: { checks: BankSuggestionChecks;
         <span className="text-destructive">{t('bankReconciliation.selection.overflow')}</span>
       ) : null}
     </div>
+  )
+}
+
+function NamedDifference(props: {
+  suggestions: readonly BankSuggestion[]
+  referenceText: string | null | undefined
+  available: string
+}) {
+  const { t } = useTranslation('finance')
+  const difference = findNamedDifference(props.suggestions, props.referenceText, props.available)
+  if (!difference) return null
+  const { sumCents, differenceCents } = difference
+  return (
+    <p role="status" data-named-difference className="text-sm font-medium tabular-nums text-destructive">
+      {t(`bankReconciliation.namedDifference.${differenceCents > 0 ? 'over' : 'under'}`, {
+        sum: formatCurrency(sumCents / 100),
+        difference: formatCurrency(Math.abs(differenceCents) / 100),
+      })}
+    </p>
   )
 }
 
@@ -651,6 +685,7 @@ function SuggestionsSection({
               onToggle={() => onToggle(suggestion.invoiceId)}
             />
           ))}
+          <NamedDifference suggestions={suggestions} referenceText={referenceText} available={availableAmount} />
           <SelectionSummary checks={checks} available={availableAmount} />
         </div>
       )}
@@ -946,6 +981,9 @@ type DetailPaneProps = {
   recordedTransfers: readonly BankRecordedTransfer[]
   onLinkRecordedTransfer: (transfer: BankRecordedTransfer) => void
   isLinking: boolean
+  legacyOpenItems: readonly BankLegacyOpenItem[]
+  onFileLegacy: (item: BankLegacyOpenItem) => void
+  isFilingLegacy: boolean
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -994,6 +1032,9 @@ function OpenTransactionPanel({
   | 'recordedTransfers'
   | 'onLinkRecordedTransfer'
   | 'isLinking'
+  | 'legacyOpenItems'
+  | 'onFileLegacy'
+  | 'isFilingLegacy'
   | 'onRequestUndo'
   | 'onRequestAllocationUndo'
   | 'canUndoTransaction'
@@ -1030,12 +1071,58 @@ function OpenTransactionPanel({
   )
 }
 
+/** What the reference of an open transaction points to besides the invoice suggestions. */
+function ReferenceMatchNotices({
+  isConfirming,
+  isIgnoring,
+  recordedTransfers,
+  isLinking,
+  onLinkRecordedTransfer,
+  referencedInvoices,
+  legacyOpenItems,
+  isFilingLegacy,
+  onFileLegacy,
+}: Pick<
+  DetailPaneProps,
+  | 'recordedTransfers'
+  | 'isLinking'
+  | 'onLinkRecordedTransfer'
+  | 'referencedInvoices'
+  | 'legacyOpenItems'
+  | 'isFilingLegacy'
+  | 'onFileLegacy'
+  | 'isConfirming'
+  | 'isIgnoring'
+>) {
+  const isBusy = isConfirming || isIgnoring
+  return (
+    <>
+      <RecordedTransfersSuggestion
+        transfers={recordedTransfers}
+        isBusy={isBusy}
+        isLinking={isLinking}
+        onLink={onLinkRecordedTransfer}
+      />
+      <ReferencedInvoicesNotice invoices={referencedInvoices} />
+      <LegacyOpenItemsNotice
+        items={legacyOpenItems}
+        disabled={isFilingLegacy || isBusy}
+        isFiling={isFilingLegacy}
+        onFile={onFileLegacy}
+      />
+    </>
+  )
+}
+
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
   recordedTransfers,
   onLinkRecordedTransfer,
   isLinking,
+  legacyOpenItems,
+  onFileLegacy,
+  isFilingLegacy,
   onRequestAllocationUndo,
   returnDebit,
   canManageReturn,
@@ -1071,20 +1158,24 @@ export function TransactionDetailPane({
           />
         ) : null}
         {isOpen ? (
-          <RecordedTransfersSuggestion
-            transfers={recordedTransfers}
-            isBusy={pane.isConfirming || pane.isIgnoring}
+          <>
+          <ReferenceMatchNotices
+            isConfirming={pane.isConfirming}
+            isIgnoring={pane.isIgnoring}
+            recordedTransfers={recordedTransfers}
             isLinking={isLinking}
-            onLink={onLinkRecordedTransfer}
+            onLinkRecordedTransfer={onLinkRecordedTransfer}
+            referencedInvoices={referencedInvoices}
+            legacyOpenItems={legacyOpenItems}
+            isFilingLegacy={isFilingLegacy}
+            onFileLegacy={onFileLegacy}
           />
-        ) : null}
-        {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
-        {isOpen ? (
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}
             canIgnore={transaction.status === 'UNMATCHED'}
           />
+          </>
         ) : null}
         {pane.canUndoTransaction ? (
           <PersistentUndoFooter pinned={!isOpen} isUndoing={pane.isUndoing} onRequestUndo={pane.onRequestUndo} />

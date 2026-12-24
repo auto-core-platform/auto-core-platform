@@ -1,7 +1,11 @@
 import { WorkshopOrderStatus } from '@prisma/client';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { buildPickListOrderBy, buildPickListWhere, executePickList } from './workshop-pick-list.helpers.js';
+import {
+  buildPickListOrderBy,
+  buildPickListWhere,
+  executePickList,
+} from './workshop-pick-list.helpers.js';
 
 function makePrisma(rows: unknown[] = [], count = rows.length) {
   const findMany = jest.fn().mockResolvedValue(rows);
@@ -10,40 +14,78 @@ function makePrisma(rows: unknown[] = [], count = rows.length) {
     findMany,
     count: countFn,
     prisma: asFake<PrismaService>({
-      workshopOrder: asFake<PrismaService["workshopOrder"]>({ findMany, count: countFn }),
+      workshopOrder: asFake<PrismaService['workshopOrder']>({
+        findMany,
+        count: countFn,
+      }),
+      site: asFake<PrismaService['site']>({
+        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      }),
+      workshopOpeningHour: asFake<PrismaService['workshopOpeningHour']>({
+        findMany: jest.fn().mockResolvedValue([]),
+      }),
+      workshopHoliday: asFake<PrismaService['workshopHoliday']>({
+        findMany: jest.fn().mockResolvedValue([]),
+      }),
     }),
   };
 }
 
 describe('workshop pick list (AUT-2051)', () => {
-  it('scopes to tenant and site, pick-eligible statuses and an open catalog PART line', () => {
-    const where = buildPickListWhere('tenant-1', 'site-1');
-    expect(where).toMatchObject({
-      tenant_id: 'tenant-1',
-      site_id: 'site-1',
-      status: {
-        in: [WorkshopOrderStatus.INTAKE, WorkshopOrderStatus.IN_PROGRESS],
-      },
-    });
-    expect(JSON.stringify(where.tasks)).toContain('"catalog_item_id":{"not":null}');
-    expect(JSON.stringify(where.tasks)).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
+  const window = {
+    todayStart: new Date('2026-03-09T23:00:00Z'),
+    tomorrowStart: new Date('2026-03-10T23:00:00Z'),
+    end: new Date('2026-03-11T23:00:00Z'),
+  };
+
+  it('scopes to tenant and site, pickable or return rows and an open catalog PART line', () => {
+    const where = buildPickListWhere('tenant-1', 'site-1', window);
+    expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    const json = JSON.stringify(where.AND);
+    expect(json).toContain(
+      `"in":["${WorkshopOrderStatus.INTAKE}","${WorkshopOrderStatus.IN_PROGRESS}"]`,
+    );
+    expect(json).toContain('"catalog_item_id":{"not":null}');
+    expect(json).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
+    expect(json).toContain(
+      '"status":"CANCELLED","staging_location_id":{"not":null}',
+    );
+  });
+
+  it('drops the return rows from the tomorrow filter and keeps only planned orders', () => {
+    const json = JSON.stringify(
+      buildPickListWhere('tenant-1', 'site-1', window, { when: 'tomorrow' })
+        .AND,
+    );
+    expect(json).not.toContain('"CANCELLED","staging_location_id"');
+    expect(json).not.toContain('"INTAKE"');
+    expect(json).toContain(window.tomorrowStart.toISOString());
   });
 
   it.each([
     ['partial', true],
     ['open', false],
   ])('narrows to the %s pick state (AUT-2043)', (pickState, hasStaged) => {
-    const where = buildPickListWhere('tenant-1', 'site-1', undefined, pickState);
-    const facet = JSON.stringify(where.AND);
+    const where = buildPickListWhere('tenant-1', 'site-1', window, {
+      pickState,
+    });
+    const [queueRows, facet] = (where.AND as unknown[]).map((part) =>
+      JSON.stringify(part),
+    );
     expect(facet).toContain('"in":["STAGED","CONSUMED"]');
     expect(facet.includes('"NOT"')).toBe(!hasStaged);
     // The open-line rule of the queue stays in place.
-    expect(JSON.stringify(where.tasks)).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
+    expect(queueRows).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
   });
 
-  it.each([undefined, '', 'open,partial'])('keeps every order for the pick state %p', (pickState) => {
-    expect(buildPickListWhere('tenant-1', 'site-1', undefined, pickState).AND).toBeUndefined();
-  });
+  it.each([undefined, '', 'open,partial'])(
+    'keeps every order for the pick state %p',
+    (pickState) => {
+      expect(
+        buildPickListWhere('tenant-1', 'site-1', window, { pickState }).AND,
+      ).toHaveLength(1);
+    },
+  );
 
   it('answers one page with a single list query and a count', async () => {
     const { prisma, findMany, count } = makePrisma(
@@ -59,7 +101,12 @@ describe('workshop pick list (AUT-2051)', () => {
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(count).toHaveBeenCalledTimes(1);
     expect(findMany.mock.calls[0][0]).toMatchObject({ skip: 10, take: 10 });
-    expect(result.meta).toEqual({ total: 205, page: 2, pageSize: 10, pageCount: 21 });
+    expect(result.meta).toEqual({
+      total: 205,
+      page: 2,
+      pageSize: 10,
+      pageCount: 21,
+    });
   });
 
   it.each(['orderNo', 'pickProgress'])(
@@ -84,8 +131,16 @@ describe('workshop pick list (AUT-2051)', () => {
   it('ranks by open line count before paging when sorting by pickProgress', async () => {
     const created = new Date('2026-01-01T00:00:00Z');
     const ranking = [
-      { id: 'small', createdAt: created, tasks: [{ line_items: [{ id: 'a' }] }] },
-      { id: 'big', createdAt: created, tasks: [{ line_items: [{ id: 'b' }, { id: 'c' }] }] },
+      {
+        id: 'small',
+        createdAt: created,
+        tasks: [{ line_items: [{ id: 'a' }] }],
+      },
+      {
+        id: 'big',
+        createdAt: created,
+        tasks: [{ line_items: [{ id: 'b' }, { id: 'c' }] }],
+      },
     ];
     const findMany = jest
       .fn()
@@ -94,7 +149,14 @@ describe('workshop pick list (AUT-2051)', () => {
         { id: 'small', tasks: [], customer: null, vehicle: null },
         { id: 'big', tasks: [], customer: null, vehicle: null },
       ]);
-    const prisma = asFake<PrismaService>({ workshopOrder: asFake<PrismaService["workshopOrder"]>({ findMany, count: jest.fn() }) });
+    const base = makePrisma();
+    const prisma = asFake<PrismaService>({
+      ...base.prisma,
+      workshopOrder: asFake<PrismaService['workshopOrder']>({
+        findMany,
+        count: jest.fn(),
+      }),
+    });
     const result = await executePickList(prisma, 'tenant-1', 'site-1', {
       sortField: 'pickProgress',
       sortDirection: 'desc',
@@ -116,7 +178,9 @@ describe('workshop pick list (AUT-2051)', () => {
       { createdAt: 'asc' },
       { id: 'asc' },
     ]);
-    expect(buildPickListOrderBy('unknown')).toEqual(buildPickListOrderBy(undefined));
+    expect(buildPickListOrderBy('unknown')).toEqual(
+      buildPickListOrderBy(undefined),
+    );
   });
 
   it.each([
@@ -129,10 +193,19 @@ describe('workshop pick list (AUT-2051)', () => {
 
   it('returns the mechanic name instead of the relation', async () => {
     const { prisma } = makePrisma([
-      { id: 'o-1', tasks: [], customer: null, vehicle: null, mechanic: { name: 'Lukas Hofer' } },
+      {
+        id: 'o-1',
+        tasks: [],
+        customer: null,
+        vehicle: null,
+        mechanic: { name: 'Lukas Hofer' },
+      },
     ]);
     const result = await executePickList(prisma, 'tenant-1', 'site-1', {});
-    expect(result.data[0]).toMatchObject({ id: 'o-1', mechanic_name: 'Lukas Hofer' });
+    expect(result.data[0]).toMatchObject({
+      id: 'o-1',
+      mechanic_name: 'Lukas Hofer',
+    });
     expect(result.data[0]).not.toHaveProperty('mechanic');
   });
 });

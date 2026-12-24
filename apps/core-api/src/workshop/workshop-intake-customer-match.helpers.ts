@@ -13,6 +13,7 @@ export interface IntakeCustomerMatch {
   id: string;
   first_name: string;
   last_name: string;
+  company_name: string | null;
   phone: string | null;
 }
 
@@ -20,6 +21,7 @@ const MATCH_SELECT = {
   id: true,
   first_name: true,
   last_name: true,
+  company_name: true,
   phone: true,
 } as const;
 

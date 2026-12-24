@@ -313,16 +313,20 @@
     "actions": "Actions",
     "voided": "Cancelled",
     "correctionOf": "Correction",
-    "autoClosedReview": "Closed automatically – please review",
     "correctionsHint": "Corrections are saved as new linked entries. Originals stay visible in the history.",
     "correctionsHintLabel": "About corrections",
     "review": {
-      "title": "Auto-closed shifts ({{count}})",
+      "title": "Shifts to review ({{count}})",
       "open": "Review",
       "confirm": "Looks right",
       "confirmed": "Shift confirmed",
       "confirmFailed": "Could not confirm",
-      "none": "No auto-closed shifts to review."
+      "reason": {
+        "auto": "Closed automatically",
+        "long": "Long shift ({{hours}} h)",
+        "longUnknown": "Long shift",
+        "open": "Review shift"
+      }
     },
     "team": {
       "overview": "Team overview",
@@ -365,7 +369,7 @@
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days, click a day to open it for correction. The CSV export has every shift per employee with a total row. Shifts across midnight are counted per calendar day. Running days count towards the total only after clocking out.",
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
@@ -378,11 +382,63 @@
         "status": "Status",
         "breakHint": "Break hint",
         "total": "Total",
-        "incomplete": "Incomplete"
+        "incomplete": "Incomplete",
+        "running": "still running"
+      },
+      "days": {
+        "label": "Days of {{name}}",
+        "empty": "No entries this month"
       },
       "unknownEmployee": "Former employee"
     },
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "request": {
+      "open": "Request correction",
+      "entry": "Entry",
+      "missing": "Missing (not punched)",
+      "time": "Correct time",
+      "from": "From",
+      "until": "Until",
+      "submit": "Send request",
+      "sent": "Request sent",
+      "failed": "Request not sent",
+      "mine": "My requests",
+      "status": {
+        "PENDING": "Open",
+        "APPROVED": "Applied",
+        "REJECTED": "Rejected"
+      },
+      "blocked": {
+        "time": "Enter a time",
+        "endTime": "Enter the end time",
+        "endOrder": "End must be after start",
+        "future": "Time is in the future",
+        "reason": "Enter a reason"
+      },
+      "reviewTitle": "Correction requests ({{count}})",
+      "approve": "Apply",
+      "reject": "Reject",
+      "rejectTitle": "Reject request?",
+      "rejectReason": "Reason",
+      "approved": "Correction applied",
+      "rejected": "Request rejected",
+      "decideFailed": "Decision not saved"
+    },
+    "change": {
+      "ownTitle": "Changed times",
+      "previous": "before {{value}}",
+      "reason": "Reason: {{reason}}",
+      "by": {
+        "CHANGED": "Changed by {{name}}, {{at}}",
+        "CANCELLED": "Cancelled by {{name}}, {{at}}",
+        "ADDED": "Entered by {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Changed, {{at}}",
+        "CANCELLED": "Cancelled, {{at}}",
+        "ADDED": "Entered, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Come to work",

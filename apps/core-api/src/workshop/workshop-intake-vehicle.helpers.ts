@@ -1,4 +1,5 @@
 import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
+import { customerCountry } from '../customer/customer-company-country.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
@@ -240,6 +241,7 @@ interface EmailMatchCandidate {
   id: string;
   first_name: string;
   last_name: string;
+  company_name: string | null;
   phone: string | null;
 }
 
@@ -266,7 +268,9 @@ function matchConflict(
     code: EMAIL_MATCH_CODE,
     message: 'A matching customer already exists.',
     candidateCustomerId: customer.id,
-    candidateName: `${customer.first_name} ${customer.last_name}`.trim(),
+    candidateName:
+      `${customer.first_name} ${customer.last_name}`.trim() ||
+      (customer.company_name ?? ''),
     // Only set when the typed email belongs to the candidate (AUT-2403): phone and name matches leave it out.
     ...(emailMatch ? { candidateEmailMatch: true } : {}),
     ...(customer.phone ? { candidatePhone: customer.phone } : {}),
@@ -347,7 +351,11 @@ export async function computeCustomerId(
       address_street: (dto.addressStreet ?? '').trim(),
       address_zip: (dto.addressZip ?? '').trim(),
       address_city: (dto.addressCity ?? '').trim(),
-      address_country: dto.addressCountry?.trim() || 'AT',
+      address_country: await customerCountry(
+        prisma,
+        tenantId,
+        dto.addressCountry,
+      ),
     }),
   });
   return customer.id;

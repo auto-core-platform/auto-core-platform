@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { PartsShortage } from '@/api/types'
-import { isCoveredByStock, isCoveredByTransfer } from './shortage-groups'
+import { isCoveredByStock, isCoveredByTransfer, suggestedCost, type VendorChoice } from './shortage-groups'
 
 export type ShortageSelection = ReturnType<typeof useShortageSelection>
 
@@ -10,18 +10,20 @@ export function useShortageSelection() {
   // The user's own choice is kept per line: a refetch may change the default, never what the user ticked or unticked.
   const [choices, setChoices] = useState<Record<string, boolean>>({})
   const [costs, setCosts] = useState<Record<string, string>>({})
-  const [lineVendors, setLineVendors] = useState<Record<string, string>>({})
+  const [lineVendors, setLineVendors] = useState<Record<string, VendorChoice>>({})
 
   const isSelected = (shortage: PartsShortage) => choices[shortage.workshopTaskLineItemId] ?? !(isCoveredByStock(shortage) || isCoveredByTransfer(shortage))
 
   return {
     isSelected,
-    costOf: (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? '',
+    // A typed price stays; only the suggestion follows the vendor (AUT-2782).
+    costOf: (shortage: PartsShortage, vendorId: string) => costs[shortage.workshopTaskLineItemId] ?? suggestedCost(shortage, vendorId),
     setCost: (shortage: PartsShortage, value: string) => setCosts((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: value })),
     toggle: (shortage: PartsShortage) => setChoices((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: !isSelected(shortage) })),
     /** The vendor the user moved this line to; undefined while the proposal applies. */
-    lineVendor: (shortage: PartsShortage): string | undefined => lineVendors[shortage.workshopTaskLineItemId],
-    moveToVendor: (shortages: PartsShortage[], vendorId: string) =>
-      setLineVendors((previous) => ({ ...previous, ...Object.fromEntries(shortages.map((shortage) => [shortage.workshopTaskLineItemId, vendorId])) })),
+    lineVendor: (shortage: PartsShortage): VendorChoice | undefined => lineVendors[shortage.workshopTaskLineItemId],
+    movedVendors: Object.values(lineVendors),
+    moveToVendor: (shortages: PartsShortage[], vendor: VendorChoice) =>
+      setLineVendors((previous) => ({ ...previous, ...Object.fromEntries(shortages.map((shortage) => [shortage.workshopTaskLineItemId, vendor])) })),
   }
 }

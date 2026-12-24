@@ -37,7 +37,10 @@ export function createDuplicateCheckPrisma(
         return picked;
       });
   });
-  return { customer: { findMany } } as unknown as PrismaService;
+  const site = {
+    findFirst: jest.fn(async () => ({ legal_entity: { country_iso: 'AT' } })),
+  };
+  return { customer: { findMany }, site } as unknown as PrismaService;
 }
 
 function asString(value: unknown): string {

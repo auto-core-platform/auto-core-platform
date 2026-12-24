@@ -4,6 +4,7 @@ import {
 } from './workshop-intake-query.helpers.js';
 import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { workshopOrderListFilterContext } from './workshop-order-list-cursor.js';
+import { workshopDayWhere } from './workshop-order-day-filter.js';
 
 describe('buildWorkshopOrderListWhere status and schedule filters', () => {
   const base = { tenantId: 'tenant-1', siteId: 'site-1' };
@@ -180,7 +181,7 @@ describe('KVA state filter (AUT-1927)', () => {
     ).not.toEqual(workshopOrderListFilterContext({}));
   });
 
-  it('keeps orders with a task waiting for parts or the customer inside the tenant scope (AUT-2034)', () => {
+  it('keeps waiting tasks and unanswered estimates inside the tenant scope (AUT-2034, AUT-4022)', () => {
     const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
       statuses: 'SCHEDULED,INTAKE,IN_PROGRESS',
       waitingTasks: 'true',
@@ -189,13 +190,55 @@ describe('KVA state filter (AUT-1927)', () => {
       tenant_id: 'tenant-1',
       site_id: 'site-1',
       status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
-      tasks: {
-        some: {
-          tenant_id: 'tenant-1',
-          status: { in: ['WAITING_PARTS', 'WAITING_CUSTOMER'] },
+      AND: [
+        {
+          OR: [
+            {
+              tasks: {
+                some: {
+                  tenant_id: 'tenant-1',
+                  status: { in: ['WAITING_PARTS', 'WAITING_CUSTOMER'] },
+                },
+              },
+            },
+            {
+              estimates: {
+                some: { tenant_id: 'tenant-1', site_id: 'site-1' },
+              },
+            },
+          ],
         },
-      },
+      ],
     });
+  });
+
+  it('adds earlier appointments and owed pickups to the day when asked, next to the search OR (AUT-4022)', () => {
+    const window = {
+      gte: new Date('2026-12-23T23:00:00.000Z'),
+      lt: new Date('2026-12-24T23:00:00.000Z'),
+    };
+    const where = buildWorkshopOrderListWhere(
+      't',
+      's',
+      { search: 'golf', includeDue: 'true' },
+      window,
+    );
+    expect(where.OR).toBeDefined();
+    expect(where.AND).toEqual([
+      {
+        OR: [
+          workshopDayWhere(window),
+          { scheduled_start_at: { lt: window.lt } },
+          { pickup_promised_at: { lt: window.lt } },
+        ],
+      },
+    ]);
+    expect(buildWorkshopOrderListWhere('t', 's', {}, window).AND).toEqual([
+      workshopDayWhere(window),
+    ]);
+    expect(workshopOrderListFilterContext({ includeDue: 'true' })).not.toEqual(
+      workshopOrderListFilterContext({}),
+    );
   });
 
   it('sets no task restriction without the waiting filter', () => {
@@ -339,5 +382,40 @@ describe('exact order number in any status (AUT-4021)', () => {
     expect(
       workshopOrderListFilterContext({ matchExactNumber: 'true' }),
     ).not.toEqual(workshopOrderListFilterContext({}));
+  });
+});
+
+describe('workshop day filter (AUT-2872)', () => {
+  const window = {
+    gte: new Date('2026-12-19T23:00:00.000Z'),
+    lt: new Date('2026-12-20T23:00:00.000Z'),
+  };
+
+  it('keeps tenant and site and adds appointments or walk-ins of the day beside the search', () => {
+    const where = buildWorkshopOrderListWhere(
+      'tenant-1',
+      'site-1',
+      { search: 'Muster', readyForPickup: 'true' },
+      window,
+    );
+    expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    expect(where.OR).toBeDefined();
+    expect(where.AND).toEqual([workshopDayWhere(window), boardPickupWhere()]);
+    expect(workshopDayWhere(window).OR).toEqual([
+      { scheduled_start_at: window },
+      {
+        scheduled_start_at: null,
+        status: { not: 'SCHEDULED' },
+        createdAt: window,
+      },
+    ]);
+  });
+
+  it('resets the cursor chain when the day changes', () => {
+    expect(
+      workshopOrderListFilterContext({ workshopDay: '2026-12-20' }),
+    ).not.toEqual(
+      workshopOrderListFilterContext({ workshopDay: '2026-12-21' }),
+    );
   });
 });

@@ -201,7 +201,7 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
           row.site = index === 0 ? { id: 'site-graz', name: 'Graz' } : { id: 'e2e-site-id', name: 'Wien' }
         })
         const errors = collectBrowserErrors(page)
-        const siteSelect = page.getByLabel(deVehicles.gewaehrleistungDue.siteAria)
+        const siteSelect = page.getByLabel(deVehicles.gewaehrleistungDue.siteAria, { exact: true })
         const showView = async () => {
           await siteSelect.selectOption(view.filter)
           await expect(page.getByText(`Standort: ${view.scope}`)).toBeVisible()
@@ -224,7 +224,7 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
         await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
         await attach(testInfo, `gewaehrleistung-follow-up-${view.name}-de-${width}`, page)
 
-        // A reload drops the success toast, so it cannot cover the history; the site filter starts over.
+        // A reload drops the success toast, so it cannot cover the history; the site filter stays in the URL (AUT-2865).
         await page.reload()
         await showView()
         await row.getByRole('button', { name: followUp.action }).click()
@@ -293,6 +293,9 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
 
     server.setAppointment('W-FU1', false)
     await page.reload()
+    // The chosen stand stays in the URL (AUT-2865): back to the default view, which holds the reopened case.
+    await expect(page.getByLabel(followUp.filterAria)).toHaveValue('DONE')
+    await page.getByLabel(followUp.filterAria).selectOption('ACTIVE')
     await expect(row.getByText(followUp.stand.OPEN, { exact: true })).toBeVisible()
     await attach(testInfo, 'gewaehrleistung-appointment-cancelled-de-1280', page)
     expect(errors).toEqual([])

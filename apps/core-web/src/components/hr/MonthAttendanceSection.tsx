@@ -2,13 +2,14 @@ import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
 import { useHrAttendance, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
+import { MonthDayList } from '@/components/hr/MonthDayList'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -25,7 +26,7 @@ import {
   sortMonthRows,
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
-import { useSearchParamValue } from '@/pages/hr/clock-url-state'
+import { useExpandedEmployee, useSearchParamValue } from '@/pages/hr/clock-url-state'
 import { ShortBreakDays } from '@/components/hr/ShortBreakDays'
 
 type MonthAttendanceSectionProps = {
@@ -68,7 +69,26 @@ function MonthSwitcher({ month, currentMonth, onChange }: { month: string; curre
   )
 }
 
-function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionProps['onOpenDay'], firstDayOf: (row: MonthEmployeeRow) => string) {
+/** Reads the expanded row itself, so toggling keeps the columns (and with them the focused button) mounted. */
+function EmployeeToggle({ employeeId, name }: { employeeId: string; name: string }) {
+  const [expandedId, toggle] = useExpandedEmployee()
+  const expanded = expandedId === employeeId
+  return (
+    <Button type='button' variant='link' className='h-auto min-h-11 gap-1 p-0' data-action-exempt='ui-state' aria-expanded={expanded} onClick={() => toggle(employeeId)}>
+      <ChevronDown aria-hidden='true' className={expanded ? 'rotate-180' : undefined} />
+      {name}
+    </Button>
+  )
+}
+
+function RunningBadge({ running }: { running: boolean }) {
+  const { t } = useTranslation('hr')
+  return running ? (
+    <Badge variant='secondary' data-testid='month-running'>{t('clock.month.csv.running')}</Badge>
+  ) : null
+}
+
+function useMonthColumns(t: TFunction<'hr'>) {
   return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
     const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
       id: key,
@@ -90,9 +110,10 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
         meta: { label: t('clock.columns.employee'), mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
         cell: ({ row }) => (
-          <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
-            {row.original.name}
-          </Button>
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            <EmployeeToggle employeeId={row.original.employeeId} name={row.original.name} />
+            <RunningBadge running={row.original.running} />
+          </span>
         ),
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
@@ -123,7 +144,7 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
       count('autoClosedCount', t('clock.month.autoClosed')),
       count('correctionCount', t('clock.month.corrections')),
     ]
-  }, [t, onOpenDay, firstDayOf])
+  }, [t])
 }
 
 /** Events (times, review flags) and server day totals (minutes) of the month, loaded together. */
@@ -138,7 +159,7 @@ function useMonthData(from: string, to: string) {
   }
 }
 
-/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
+/** Month overview for payroll: one row per employee with totals and incomplete days, expandable to its days; CSV has every shift. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)
@@ -160,8 +181,12 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
     ),
     [events, employeeNames, timezone, totals, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
   )
-  const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days[0]?.day ?? from, [from])
-  const columns = useMonthColumns(t, onOpenDay, firstDayOf)
+  const [expandedId] = useExpandedEmployee()
+  const columns = useMonthColumns(t)
+  const rowBehaviour = {
+    renderRowDetail: (row: MonthEmployeeRow) =>
+      row.employeeId === expandedId ? <MonthDayList row={row} onOpenDay={onOpenDay} /> : null,
+  }
   const pageCount = Math.max(1, Math.ceil(rows.length / queryParams.pageSize))
   const pagedRows = rows.slice((Math.min(queryParams.page, pageCount) - 1) * queryParams.pageSize, Math.min(queryParams.page, pageCount) * queryParams.pageSize)
 
@@ -170,6 +195,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
       header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status'), t('clock.month.csv.breakHint')],
       total: t('clock.month.csv.total'),
       incomplete: t('clock.month.csv.incomplete'),
+      running: t('clock.month.csv.running'),
       shortBreak: (pause) => t('clock.summary.breakMissing', { pause }),
     }))
     downloadCsv(csv, getMonthCsvFileName(month))
@@ -203,6 +229,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
       {error ? null : <DataTable
         columns={columns}
         data={pagedRows}
+        rowBehaviour={rowBehaviour}
         pageCount={pageCount}
         isLoading={isLoading}
         hideSearch
