@@ -37,7 +37,7 @@ export function useCheckInPhotoRemoval(options: Options) {
    * The delete takes a send turn, so no queued photo is sent between reading the revision and the delete.
    * The draft is saved before, because that save takes a turn too.
    */
-  const deleteOnServer = async (mediaId: string) => {
+  const deleteOnServer = async (mediaId: string, onDeleted: () => void) => {
     await optionsRef.current.flushDraft()
     const { orderId, sendTurn, refetchRevision } = optionsRef.current
     return sendTurn.run(async () => {
@@ -46,24 +46,36 @@ export function useCheckInPhotoRemoval(options: Options) {
       const from = sendTurn.revision(known)
       const deleted = await deleteWorkshopCheckInMedia(orderId, mediaId, from)
       if (deleted) sendTurn.noteRevision(from)
-      await refetchRevision()
+      onDeleted()
+      // Not awaited: without network a refetch stays open until the network is back.
+      void refetchRevision()
       return true
     })
   }
 
-  const removeOne = async (mediaId: string): Promise<boolean> => {
+  /**
+   * `onGone` runs as soon as the photo is off the queue or deleted on the server. Nothing that waits for the
+   * network may come before it for a queued photo, or the draft on the device keeps a dead photo id.
+   */
+  const removeOne = async (mediaId: string, onGone: () => void): Promise<boolean> => {
     const queued = optionsRef.current.queuedUploadIds.includes(mediaId)
+    const onServer = isOnServer(mediaId, queued)
+    const drop = () => {
+      onGone()
+      setRemovedIds((previous) => [...previous, mediaId])
+    }
+    // Only on the device: the draft is cleaned together with the queue entry.
+    if (!onServer) drop()
     if (queued) await optionsRef.current.removeQueuedPhoto(mediaId)
-    if (isOnServer(mediaId, queued) && !(await deleteOnServer(mediaId))) return false
+    if (onServer && !(await deleteOnServer(mediaId, drop))) return false
     await optionsRef.current.onRemoved(mediaId)
-    setRemovedIds((previous) => [...previous, mediaId])
     return true
   }
 
-  const remove = async (mediaId: string): Promise<boolean> => {
+  const remove = async (mediaId: string, onGone: () => void): Promise<boolean> => {
     setRemovingIds((previous) => [...previous, mediaId])
     try {
-      return await removeOne(mediaId)
+      return await removeOne(mediaId, onGone)
     } catch (error: unknown) {
       toast.error(describeWorkshopCheckInError(error))
       return false

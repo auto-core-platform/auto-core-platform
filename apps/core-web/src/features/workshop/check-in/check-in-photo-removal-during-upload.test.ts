@@ -127,7 +127,7 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
       }),
     )
     await act(async () => {
-      const removal = result.current.remove('a')
+      const removal = result.current.remove('a', () => undefined)
       releaseUpload()
       await Promise.all([removal, pass])
     })

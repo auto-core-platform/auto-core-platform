@@ -26,7 +26,8 @@ type Props = {
   localPreviewUrls: Record<string, string>
   onRegisterPreview: (mediaId: string, objectUrl: string) => void
   onPatch: (patch: CheckInDraftPatch) => void
-  onRemovePhoto: (mediaId: string) => Promise<boolean>
+  /** Calls `onGone` once the photo is gone, also while later refreshes still wait for the network. */
+  onRemovePhoto: (mediaId: string, onGone: () => void) => Promise<boolean>
   removingPhotoIds: string[]
   onRevisionBump: () => void
   onMediaUploaded: (media: WorkshopCheckInMedia) => void
@@ -107,11 +108,9 @@ export function CheckInConditionStep({
     }
   }
 
-  const removePhoto = async (mediaId: string) => {
+  const removePhoto = (mediaId: string) => {
     damage.deselectPhoto(mediaId)
-    if (await onRemovePhoto(mediaId)) {
-      damage.dropPhoto(mediaId)
-    }
+    void onRemovePhoto(mediaId, () => damage.dropPhoto(mediaId))
   }
 
   const allMedia = withoutRejected(media, (item) => item.id, rejected.photos)
@@ -177,7 +176,7 @@ export function CheckInConditionStep({
           removingMediaIds={removingPhotoIds}
           readOnly={readOnly}
           onToggle={damage.togglePhoto}
-          onRemove={(mediaId) => void removePhoto(mediaId)}
+          onRemove={removePhoto}
         />
       </section>
 

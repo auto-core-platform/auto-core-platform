@@ -24,7 +24,7 @@ function setup(queuedUploadIds: string[], serverMediaIds: string[]) {
     onRemoved: vi.fn().mockResolvedValue(undefined),
   }
   const { result } = renderHook(() => useCheckInPhotoRemoval(options))
-  return { options, remove: (id: string) => act(() => result.current.remove(id)), result }
+  return { options, remove: (id: string) => act(() => result.current.remove(id, vi.fn())), result }
 }
 
 describe('AUT-3908: useCheckInPhotoRemoval', () => {
