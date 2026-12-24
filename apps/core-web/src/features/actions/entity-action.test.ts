@@ -10,6 +10,7 @@ import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createPartsShortageOrderAction, createPartsShortageReserveAction, createPartsShortageTransferAction } from './parts-shortage-actions'
 import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineReturnStagedAction, createWorkshopPartLineTakeFromStockAction, createWorkshopPartLineUndoIssueAction } from './workshop-part-request-actions'
+import { createWorkshopPickBoxReturnedAction } from './workshop-pick-box-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
@@ -404,6 +405,7 @@ describe('entity action registry helpers', () => {
       createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),
       createWorkshopPartLineReturnStagedAction({ label: 'Return to stock', entries: [] }),
       createWorkshopPartLineUndoIssueAction({ label: 'Undo issue', entries: [] }),
+      createWorkshopPickBoxReturnedAction({ label: 'Put back', entries: [] }),
       createPartsShortageOrderAction({ label: 'Order', entries: [] }),
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),

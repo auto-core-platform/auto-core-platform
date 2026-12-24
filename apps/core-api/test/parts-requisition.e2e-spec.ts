@@ -298,8 +298,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         .expect(200);
       expect(response.body.meta.total).toBe(response.body.data.length);
       return response.body.data.map(
-        (row: { workshopTaskLineItemId: string }) =>
-          row.workshopTaskLineItemId,
+        (row: { workshopTaskLineItemId: string }) => row.workshopTaskLineItemId,
       );
     };
 
@@ -1269,6 +1268,25 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       );
       expect(ledger.type).toBe('PURCHASE_RECEIPT');
       expect(ledger.location_id).toBe(fixture.stagingLocationId);
+    });
+
+    it('does not ask to put back ordered parts that arrive before the appointment (AUT-4079)', async () => {
+      await fixture.prisma.workshopOrder.update({
+        where: { id: fixture.orderId },
+        data: {
+          status: 'SCHEDULED',
+          scheduled_start_at: new Date(Date.now() + 30 * 24 * 3_600_000),
+        },
+      });
+      await stageAllocatedReservation(fixture);
+
+      const queue = await request(app.getHttpServer())
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100 })
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+
+      expect(queue.body.data).toEqual([]);
     });
 
     it('consumes a staged slice and records WORKSHOP_CONSUMPTION', async () => {

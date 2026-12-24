@@ -497,7 +497,8 @@
       "signedPdf": "Proof PDF",
       "printTemplate": "Print form",
       "paper": "Record paper signature",
-      "paperProof": "Paper proof"
+      "paperProof": "Paper proof",
+      "resend": "Send again"
     },
     "template": {
       "setUp": "Set up template",
@@ -576,6 +577,34 @@
         "date": "Date is missing",
         "file": "File is missing",
         "fileTooLarge": "File larger than 10 MB"
+      }
+    },
+    "attempt": {
+      "failed": "Sending on {{date}} failed ({{channel}}): {{reason}}",
+      "rejected": "Request of {{date}} rejected ({{channel}}): {{reason}}",
+      "expired": "Request of {{date}} expired ({{channel}}): not signed in time",
+      "cancelled": "Request of {{date}} cancelled ({{channel}}): {{reason}}",
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link by email",
+        "LINK_HANDOUT": "Link handed over"
+      },
+      "failureReason": {
+        "PROVIDER_REJECTED": "not accepted by autosign",
+        "CLIENT_UNKNOWN": "tablet no longer registered",
+        "DOCUMENT_TOO_LARGE": "document too large",
+        "EXTERNAL_LINKS_DISABLED": "links are switched off in autosign",
+        "PROVIDER_EMAIL_FAILED": "email via autosign failed",
+        "PROVIDER_UNAVAILABLE": "autosign unreachable",
+        "CONNECTION_UNAVAILABLE": "autosign connection unavailable",
+        "TEMPLATE_MISSING": "template no longer available",
+        "OTHER": "technical error"
+      },
+      "cancelReason": {
+        "WITHDRAWN": "withdrawn",
+        "TEMPLATE_SUPERSEDED": "new template version",
+        "CUSTOMER_ERASED": "customer deleted",
+        "OTHER": "not completed"
       }
     }
   },
