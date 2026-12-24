@@ -132,7 +132,6 @@
   "labor/dto/labor-operation.dto.ts#CreateLaborOperationDto.code:string-max-length",
   "labor/dto/labor-operation.dto.ts#CreateLaborOperationDto.description:string-max-length",
   "labor/dto/labor-operation.dto.ts#CreateLaborOperationDto.hourlyRate:number-max",
-  "labor/dto/labor-operation.dto.ts#CreateLaborOperationDto.internalCost:number-max",
   "labor/dto/labor-operation.dto.ts#CreateLaborOperationDto.standardAw:number-max",
   "labor/dto/labor-operation.dto.ts#LaborOperationFitmentDto.engineCode:string-max-length",
   "labor/dto/labor-operation.dto.ts#LaborOperationFitmentDto.make:string-max-length",
