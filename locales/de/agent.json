@@ -188,7 +188,9 @@
       "noResults": "Keine Treffer",
       "noResultsDesc": "Suche oder Filter anpassen.",
       "rejectionReason": "Ablehnungsgrund",
-      "statusFailed": "Fehlgeschlagen"
+      "statusFailed": "Fehlgeschlagen",
+      "count": "{{loaded}} von {{total}}",
+      "countLoaded": "{{loaded}} geladen"
     },
     "finding": {
       "photoAlt": "Befund-Foto {{index}}",

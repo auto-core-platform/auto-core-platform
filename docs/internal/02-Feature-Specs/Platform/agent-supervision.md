@@ -67,7 +67,7 @@ Permission matrix (`agent.supervision.read`, `agent.proposal.read`, `.approve`, 
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/agent-proposals` | Lists proposals for tenant. Supports `status` and `limit` query parameters. |
+| `GET` | `/api/agent-proposals` | Lists proposals for tenant, newest first. Supports `status`, `q`, `created_from`, `created_to`, `limit` and `cursor` query parameters; returns `next_cursor` and, on the first page, `total`. |
 | `POST` | `/api/agent-proposals/:id/approve` | Re-evaluates policy rules, executes payload with atomic CAS idempotency lock, records approver and trace ID. |
 | `POST` | `/api/agent-proposals/:id/reject` | Marks proposal `REJECTED` with optional reason and audit logs the rejection. Executes no payload. |
 | `POST` | `/api/agent-proposals/:id/complete-manually` | Closes a pending `HUMAN_ONLY` proposal as done by the caller: status `EXECUTED`, `decided_by`, `decided_at`, agent action log entry. Executes no payload; repeating it changes nothing. Permission `agent.proposal.apply`, same `SALES` scope as approve. Other tiers answer `422`, rejected or failed proposals `409`. |

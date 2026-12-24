@@ -20176,6 +20176,15 @@
             }
           },
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "next_cursor of the previous page; returns older proposals",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "ids",
             "required": false,
             "in": "query",
@@ -66228,10 +66237,22 @@
             "items": {
               "$ref": "#/components/schemas/AgentProposalResponseDto"
             }
+          },
+          "total": {
+            "type": "number",
+            "nullable": true,
+            "description": "All proposals matching the filters. Set on the first page only; null on later pages or when a site-scoped count is too large."
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next (older) page; null on the last page"
           }
         },
         "required": [
-          "data"
+          "data",
+          "total",
+          "next_cursor"
         ]
       },
       "BatchApplyAgentProposalsDto": {

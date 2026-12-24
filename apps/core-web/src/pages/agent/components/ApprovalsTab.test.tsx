@@ -1728,6 +1728,69 @@ describe('ApprovalsTab failure reasons and locked orders (AUT-2323)', () => {
   })
 })
 
+describe('ApprovalsTab history paging (AUT-2800)', () => {
+  const fetchNextPage = vi.fn()
+  const page = (extra: Overrides) => {
+    setupHooks()
+    vi.mocked(useAgentProposals).mockReturnValue({
+      data: { data: [proposal({ id: 'p-1', status: 'REJECTED' })], total: 147 },
+      isLoading: false,
+      isError: false,
+      isFetchNextPageError: false,
+      isFetchingNextPage: false,
+      hasNextPage: true,
+      fetchNextPage,
+      refetch: refetchProposals,
+      ...extra,
+    } as unknown as ReturnType<typeof useAgentProposals>)
+    render(
+      <MemoryRouter initialEntries={['/agent/supervision?view=all']}>
+        <ApprovalsTab />
+      </MemoryRouter>,
+    )
+  }
+  const count = (loaded: string, total: string) =>
+    deAgent.approvals.history.count.replace('{{loaded}}', loaded).replace('{{total}}', total)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows loaded of total and loads the older page on click', () => {
+    page({})
+    expect(screen.getByTestId('history-count')).toHaveTextContent(count('1', '147'))
+    fireEvent.click(screen.getByTestId('history-load-more-btn'))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows only the loaded number when the total is unknown', () => {
+    page({ data: { data: [proposal({ id: 'p-1' })], total: null }, hasNextPage: false })
+    expect(screen.getByTestId('history-count')).toHaveTextContent(
+      deAgent.approvals.history.countLoaded.replace('{{loaded}}', '1'),
+    )
+    expect(screen.queryByTestId('history-load-more-btn')).not.toBeInTheDocument()
+  })
+
+  it('keeps the list and offers a retry when loading more fails', () => {
+    page({ isFetchNextPageError: true })
+    expect(screen.getByTestId('proposal-card-p-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('approvals-error-state')).not.toBeInTheDocument()
+    expect(screen.getByTestId('history-load-more-error')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('history-load-more-btn'))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows neither count nor button for an empty history', () => {
+    page({ data: { data: [], total: 0 }, hasNextPage: false })
+    expect(screen.queryByTestId('history-count')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('history-load-more-btn')).not.toBeInTheDocument()
+    expect(screen.getByTestId('approvals-empty-state')).toBeInTheDocument()
+  })
+})
+
 describe('ApprovalsTab proposals with a warning (AUT-2806)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
