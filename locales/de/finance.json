@@ -796,6 +796,8 @@
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Offen",
+      "statusReversed": "Korrigiert",
+      "statusCounterEntry": "Gegenbuchung",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
       "vendorFilterAll": "Alle Lieferanten",

@@ -592,6 +592,25 @@ describe('PurchaseInvoiceLifecycleService', () => {
       });
     });
 
+    it('createCounterEntry: rejects a bill with active payments with HAS_PAYMENTS', async () => {
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
+        id: 'inv-1',
+        reverses_invoice_id: null,
+        lines: [],
+      });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(1);
+      mockPrisma.purchaseInvoice.create = jest.fn();
+
+      await expect(
+        service.createCounterEntry('t-1', 'inv-1', '2026-12-01', 'reason'),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_INVOICE_HAS_PAYMENTS' },
+      });
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
     it('createCounterEntry: rejects reversing a counter-entry with NOT_REVERSIBLE', async () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({

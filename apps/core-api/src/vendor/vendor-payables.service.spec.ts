@@ -148,6 +148,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
       invoice_number: 'ER-1',
       vendor_invoice_number: 'X-1',
       invoice_date: PAST,
+      reverses_invoice_id: null,
+      reversals: [],
       ...bill(),
       ...over,
     });
@@ -157,6 +159,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
         row({ id: 'a' }),
         row({ id: 'b', status: 'PAID' }),
         row({ id: 'c', status: 'DRAFT' }),
+        row({ id: 'd', reversals: [{ id: 'rev-1' }] }),
+        row({ id: 'e', reverses_invoice_id: 'a' }),
       ]);
       prisma.purchaseInvoice.count.mockResolvedValue(23);
       const page = await service.listInvoices(
@@ -175,6 +179,9 @@ describe('VendorPayablesService (AUT-1841)', () => {
           ['a', '100.00', true],
           ['b', '0.00', false],
           ['c', '0.00', false],
+          // A reversed bill and its counter-entry are settled, even past their due date (AUT-2878).
+          ['d', '0.00', false],
+          ['e', '0.00', false],
         ],
       );
       const args = prisma.purchaseInvoice.findMany.mock.calls[0][0];

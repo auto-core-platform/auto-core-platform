@@ -980,15 +980,13 @@ describe('PurchaseInvoiceService', () => {
       expect(mockPrisma.purchaseInvoice.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            AND: [
-              { tenant_id: 'tenant-1', vendor_id: 'v-1', status: 'POSTED' },
-              {
-                reverses_invoice_id: null,
-                reversals: {
-                  none: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
-                },
-              },
-            ],
+            tenant_id: 'tenant-1',
+            vendor_id: 'v-1',
+            status: 'POSTED',
+            reverses_invoice_id: null,
+            reversals: {
+              none: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+            },
           },
         }),
       );

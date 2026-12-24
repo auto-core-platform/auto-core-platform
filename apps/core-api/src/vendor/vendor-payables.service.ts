@@ -4,6 +4,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import {
+  ACTIVE_REVERSALS_INCLUDE,
   NOT_REVERSED_WHERE,
   openAmount,
 } from '../purchase/purchase-invoice-payment.helpers.js';
@@ -174,6 +175,8 @@ export class VendorPayablesService {
           invoice_date: true,
           due_date: true,
           total_amount: true,
+          reverses_invoice_id: true,
+          reversals: ACTIVE_REVERSALS_INCLUDE,
           payments: {
             where: { tenant_id: tenantId, cancelled_at: null },
             select: { amount: true, discount_amount: true, cancelled_at: true },
@@ -183,17 +186,22 @@ export class VendorPayablesService {
       this.prisma.purchaseInvoice.count({ where }),
     ]);
     return {
-      data: rows.map((row) => ({
-        id: row.id,
-        invoice_number: row.invoice_number,
-        vendor_invoice_number: row.vendor_invoice_number,
-        status: row.status,
-        invoice_date: row.invoice_date,
-        due_date: row.due_date,
-        total_amount: new Decimal(row.total_amount).toFixed(2),
-        open_amount: payableOpenAmount(row).toFixed(2),
-        is_overdue: isOverdue(row, now),
-      })),
+      data: rows.map((row) => {
+        // A reversed bill and its counter-entry are settled: nothing open, never overdue (AUT-2878).
+        const settled =
+          Boolean(row.reverses_invoice_id) || row.reversals.length > 0;
+        return {
+          id: row.id,
+          invoice_number: row.invoice_number,
+          vendor_invoice_number: row.vendor_invoice_number,
+          status: row.status,
+          invoice_date: row.invoice_date,
+          due_date: row.due_date,
+          total_amount: new Decimal(row.total_amount).toFixed(2),
+          open_amount: settled ? '0.00' : payableOpenAmount(row).toFixed(2),
+          is_overdue: !settled && isOverdue(row, now),
+        };
+      }),
       meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
     };
   }

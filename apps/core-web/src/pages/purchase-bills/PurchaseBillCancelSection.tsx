@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InfoHint } from '@/components/ui/info-hint'
 import { DateField } from '@/components/ui/date-field'
+import { guardDateSave } from '@/components/ui/date-guard'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -49,6 +50,8 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
+        // Enter after the lock message creates the counter-entry, not another cancel.
+        if (lockedDay) return guardedCounterEntry()
         if (cancelMutation.isPending) return
         if (!reason.trim()) {
             setError(t('purchaseBills.cancel.reasonRequired'))
@@ -88,6 +91,9 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
             setError(getLockAwareErrorMessage(err, t('purchaseBills.counterEntry.failed'), t('purchaseBills.form.toast.periodLockedHint')))
         }
     }
+
+    // An unreadable date text must not post the counter-entry with the previous date.
+    const guardedCounterEntry = guardDateSave(handleCounterEntry)
 
     return (
         <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -132,7 +138,7 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
                                 type="button"
                                 className="max-sm:min-h-11"
                                 disabled={counterEntryMutation.isPending || !counterEntryDate}
-                                onClick={() => void handleCounterEntry()}
+                                onClick={guardedCounterEntry}
                             >
                                 {t('purchaseBills.counterEntry.confirm')}
                             </Button>
@@ -174,9 +180,10 @@ function needsPaymentCancelFirst(status: string, activePaymentCount: number): bo
 function useCancelRecord(invoice: PurchaseInvoice) {
     const activePaymentCount = (invoice.payments ?? []).filter((payment) => !payment.cancelled_at).length
     const hasReversal = (invoice.reversals?.length ?? 0) > 0
+    const isCounterEntry = Boolean(invoice.reverses_invoice_id)
     const record = useMemo(
-        () => ({ id: invoice.id, status: invoice.status, activePaymentCount, hasReversal }),
-        [invoice.id, invoice.status, activePaymentCount, hasReversal],
+        () => ({ id: invoice.id, status: invoice.status, activePaymentCount, hasReversal, isCounterEntry }),
+        [invoice.id, invoice.status, activePaymentCount, hasReversal, isCounterEntry],
     )
     return { activePaymentCount, record }
 }

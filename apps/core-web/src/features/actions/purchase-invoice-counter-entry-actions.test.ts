@@ -21,5 +21,7 @@ describe('purchase bill actions after a counter-entry (AUT-2878)', () => {
     expect(copyAsDraft.isEnabled?.({ ...base, hasReversal: true })).toBe(true)
     expect(cancel.isEnabled?.({ ...base })).toBe(true)
     expect(cancel.isEnabled?.({ ...base, hasReversal: true })).toBe(false)
+    expect(cancel.isEnabled?.({ ...base, isCounterEntry: true })).toBe(false)
+    expect(copyAsDraft.isEnabled?.({ ...base, isCounterEntry: true })).toBe(false)
   })
 })

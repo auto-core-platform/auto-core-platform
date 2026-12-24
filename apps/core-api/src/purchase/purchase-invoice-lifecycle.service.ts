@@ -363,6 +363,20 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
+      const activePayments = await tx.purchaseInvoicePayment.count({
+        where: {
+          purchase_invoice_id: id,
+          tenant_id: tenantId,
+          cancelled_at: null,
+        },
+      });
+      if (activePayments > 0) {
+        fail(
+          PURCHASE_INVOICE_CANCEL_ERROR_CODES.HAS_PAYMENTS,
+          'Cancel the payments first, then reverse the bill.',
+        );
+      }
+
       // Check that the target booking date is in an open fiscal period for the bill's legal entity/entities.
       await assertBillPeriodOpen(tx, tenantId, id, invoiceDate);
 

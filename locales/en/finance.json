@@ -796,6 +796,8 @@
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
       "statusUnpaid": "Open",
+      "statusReversed": "Corrected",
+      "statusCounterEntry": "Counter-entry",
       "statusPartiallyPaid": "Partially paid",
       "openAmount": "Open {{amount}}",
       "vendorFilterAll": "All vendors",

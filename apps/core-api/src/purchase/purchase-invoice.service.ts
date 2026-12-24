@@ -29,7 +29,6 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
-  NOT_REVERSED_WHERE,
   toListRowWithPaymentSummary,
   withPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
@@ -768,15 +767,10 @@ export class PurchaseInvoiceService {
   async summary(filters: { vendorId?: string; search?: string }) {
     const tenantId = await this.tenantContext.getTenantId();
     const rows = await this.prisma.purchaseInvoice.findMany({
-      where: {
-        AND: [
-          buildPurchaseInvoiceListWhere(tenantId, {
-            ...filters,
-            status: PurchaseInvoiceStatus.POSTED,
-          }),
-          NOT_REVERSED_WHERE,
-        ],
-      },
+      where: buildPurchaseInvoiceListWhere(tenantId, {
+        ...filters,
+        status: PurchaseInvoiceStatus.POSTED,
+      }),
       select: {
         total_amount: true,
         due_date: true,
