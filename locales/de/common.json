@@ -172,6 +172,8 @@
     "openAmount": "offen {{amount}}",
     "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
+    "donutOther": "Weitere ({{count}})",
+    "donutNoFilter": "{{name}}: kein Filter möglich",
     "editWidgetTitle": "Widget bearbeiten",
     "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
     "saveWidget": "Speichern",
@@ -373,6 +375,7 @@
       "partsReady": "Teile liegen bereit: {{title}}"
     },
     "loading": "Laden…",
+    "rateLimited": "Zu viele Anfragen. Neuer Versuch in {{seconds}} s.",
     "skipToMainContent": "Zum Hauptinhalt springen",
     "authInitTimedOut": {
       "description": "Die Anmeldung konnte nicht abgeschlossen werden. Bitte laden Sie die Seite neu oder melden Sie sich erneut an.",

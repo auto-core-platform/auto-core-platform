@@ -37,6 +37,8 @@ export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBook
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
 export type ReturnLoanerBookingPayload = components['schemas']['ReturnLoanerBookingDto']
 
+export type CorrectLoanerReturnPayload = components['schemas']['CorrectLoanerReturnDto']
+
 export type LoanerDamage = components['schemas']['LoanerDamageResponseDto']
 export type LoanerBookingDamages = components['schemas']['LoanerBookingDamagesResponseDto']
 export type LoanerDamageInput = components['schemas']['LoanerDamageInputDto']
@@ -59,10 +61,13 @@ export const loanerKeys = {
   bookingHistory: (loanerVehicleId: string) =>
     [...loanerKeys.all, 'booking-history', loanerVehicleId] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
+  bookingsAt: (loanerVehicleId: string, at: string) =>
+    [...loanerKeys.all, 'bookings-at', loanerVehicleId, at] as const,
   damages: (vehicleId: string) => [...loanerKeys.all, 'damages', vehicleId] as const,
   bookingDamages: (bookingId: string) => [...loanerKeys.all, 'booking-damages', bookingId] as const,
   damagePhoto: (vehicleId: string, damageId: string) =>
     [...loanerKeys.all, 'damage-photo', vehicleId, damageId] as const,
+  lastReturn: (id: string) => [...loanerKeys.all, 'last-return', id] as const,
   lastOdometer: (id: string) => [...loanerKeys.all, 'last-odometer', id] as const,
   returnCost: (id: string) => [...loanerKeys.all, 'return-cost', id] as const,
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
@@ -278,6 +283,24 @@ export function useLoanerBookingHistory(loanerVehicleId: string | null, { enable
   })
 }
 
+/** Loans of a vehicle by real hand-over and return (open loans until now): all of them, or those out at `at`. */
+export function fetchLoanerDrivenBookings(loanerVehicleId: string, at?: string) {
+  return fetchLoanerBookings({
+    loanerVehicleId,
+    status: 'HANDED_OVER,RETURNED',
+    ...(at ? { from: at, to: at } : {}),
+  })
+}
+
+/** Who had the vehicle at that instant (AUT-3984). */
+export function useLoanerBookingsAt(loanerVehicleId: string, at: string | null) {
+  return useQuery<LoanerBookingListResponse>({
+    queryKey: loanerKeys.bookingsAt(loanerVehicleId, at ?? ''),
+    enabled: Boolean(at),
+    queryFn: () => fetchLoanerDrivenBookings(loanerVehicleId, at ?? ''),
+  })
+}
+
 export function useLoanerBooking(id: string) {
   return useQuery<LoanerBooking>({
     queryKey: loanerKeys.booking(id),
@@ -399,6 +422,30 @@ export function useReturnLoanerBooking() {
     },
     onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
   });
+}
+
+/** The only return of a loaner vehicle that can still be corrected (null without one). */
+export function useLoanerLastReturn(loanerVehicleId: string) {
+  return useQuery<{ booking: LoanerBooking | null }>({
+    queryKey: loanerKeys.lastReturn(loanerVehicleId),
+    gcTime: 0,
+    queryFn: () =>
+      fetchJsonWithAuth(`${LOANER_VEHICLES_API}/${loanerVehicleId}/last-return`, 'Failed to fetch last return'),
+  })
+}
+
+export function useCorrectLoanerReturn() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['loaner', 'correct-return'],
+    mutationFn: ({ id, data }: { id: string; data: CorrectLoanerReturnPayload }) =>
+      fetchJsonWithAuth<LoanerBooking>(`${LOANER_BOOKINGS_API}/${id}/return-correction`, 'Failed to correct return', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
+  })
 }
 
 export function useOverdueLoanerBookings(asOf?: string) {

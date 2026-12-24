@@ -52,6 +52,7 @@ import {
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
 import {
+  assertEmptyItemNoUnchanged,
   assertLineQuantityDemand,
   createNewTaskLineItems,
   findLineReservationHistory,
@@ -538,6 +539,7 @@ export async function executeLineItemReplacement(
     submittedDto,
   );
   assertSubmittedQuantitiesPositive(dto);
+  assertEmptyItemNoUnchanged(existingItems, dto);
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_task_line_items',

@@ -84,15 +84,18 @@ export function buildAuditDiffRows(log: Pick<AuditLog, 'diff' | 'before' | 'afte
 /** Where a value comes from, for the fields that are stored as codes, timestamps or lists. */
 export type AuditValueContext = { entityType: string; field: string; timezone: string }
 
+const EXTRA_WORK_CODE_FIELDS = new Set(['extra_work_answer', 'channel', 'moved_to_cost_bearer'])
+const EXTRA_WORK_LINE_FIELDS = new Set(['removed_lines', 'moved_lines'])
+
 /** AUT-3871: the answer to extra work is the proof of consent, so it reads as text and not as stored data. */
 function formatExtraWorkValue(t: AuditT, value: unknown, { entityType, field, timezone }: AuditValueContext): string | null {
   if (entityType !== 'WorkshopOrder') return null
-  if (field === 'extra_work_answer' || field === 'channel') {
+  if (EXTRA_WORK_CODE_FIELDS.has(field)) {
     return t(`auditValueByField.${field}.${String(value)}`, { defaultValue: String(value) })
   }
   if (field === 'agreed_at') return formatAuditTimestamp(String(value), timezone)
   if (field === 'amount_gross' || field === 'total_gross') return formatCurrency(Number(value))
-  if (field === 'removed_lines' && Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—'
+  if (EXTRA_WORK_LINE_FIELDS.has(field) && Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—'
   return null
 }
 

@@ -248,53 +248,63 @@ export class AuditService {
     const select = { id: true };
     const take = SEARCH_RESOLVE_LIMIT;
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
-    const [invoices, orders, vehicles, customers] = await Promise.all([
-      this.prisma.invoice.findMany({
-        where: {
-          tenant_id: tenantId,
-          OR: [{ invoice_number: contains }, { draft_number: contains }],
-        },
-        select,
-        take,
-      }),
-      this.prisma.workshopOrder.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: { in: siteIds },
-          order_number: contains,
-        },
-        select,
-        take,
-      }),
-      this.prisma.vehicle.findMany({
-        where: { tenant_id: tenantId, plate: contains },
-        select,
-        take,
-      }),
-      this.prisma.customer.findMany({
-        where: {
-          tenant_id: tenantId,
-          AND: term.split(/\s+/).map((word) => {
-            const wordContains = {
-              contains: word,
-              mode: 'insensitive' as const,
-            };
-            return {
-              OR: [
-                { company_name: wordContains },
-                { first_name: wordContains },
-                { last_name: wordContains },
-              ],
-            };
-          }),
-        },
-        select,
-        take,
-      }),
-    ]);
-    return [...invoices, ...orders, ...vehicles, ...customers].map(
-      (row) => row.id,
-    );
+    const [invoices, creditNotes, orders, vehicles, customers] =
+      await Promise.all([
+        this.prisma.invoice.findMany({
+          where: {
+            tenant_id: tenantId,
+            OR: [{ invoice_number: contains }, { draft_number: contains }],
+          },
+          select,
+          take,
+        }),
+        this.prisma.creditNote.findMany({
+          where: { tenant_id: tenantId, credit_number: contains },
+          select,
+          take,
+        }),
+        this.prisma.workshopOrder.findMany({
+          where: {
+            tenant_id: tenantId,
+            site_id: { in: siteIds },
+            order_number: contains,
+          },
+          select,
+          take,
+        }),
+        this.prisma.vehicle.findMany({
+          where: { tenant_id: tenantId, plate: contains },
+          select,
+          take,
+        }),
+        this.prisma.customer.findMany({
+          where: {
+            tenant_id: tenantId,
+            AND: term.split(/\s+/).map((word) => {
+              const wordContains = {
+                contains: word,
+                mode: 'insensitive' as const,
+              };
+              return {
+                OR: [
+                  { company_name: wordContains },
+                  { first_name: wordContains },
+                  { last_name: wordContains },
+                ],
+              };
+            }),
+          },
+          select,
+          take,
+        }),
+      ]);
+    return [
+      ...invoices,
+      ...creditNotes,
+      ...orders,
+      ...vehicles,
+      ...customers,
+    ].map((row) => row.id);
   }
 
   /** Entities of this page that have a DELETE entry anywhere in the log (one batched query, no N+1). */
