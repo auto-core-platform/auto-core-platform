@@ -289,11 +289,13 @@ export const CANONICAL_EN_MESSAGES = {
   TRADE_IN_ACCOUNT_MISSING:
     'The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
-    "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
+    'The vehicle was not sold from dealer stock, or its cost basis is missing.',
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
-    'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+    'Only vehicles from dealer stock can be sold.',
+  VEHICLE_LISTING_MARGIN_NOT_APPLICABLE:
+    'This vehicle is sold with standard VAT, so the listing cannot show the margin scheme.',
   VEHICLE_RESERVATION_CHANGED:
     'The reservation was changed in the meantime. Check it and try again.',
   VEHICLE_SALE_DRAFT_CHANGED:
@@ -325,6 +327,10 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_REQUEST_DECIDED: 'The request has already been decided.',
+  ATTENDANCE_REQUEST_INVALID: 'Check the details of the request.',
+  ATTENDANCE_REQUEST_NOT_FOUND: 'The request was not found.',
+  ATTENDANCE_REQUEST_PENDING: 'A request for this entry is already open.',
   ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
   ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',

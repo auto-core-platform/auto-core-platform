@@ -43,6 +43,7 @@ import { PhotoThumbnail } from '@/features/vehicle-stock/photos/PhotoThumbnail'
 import { useListingPhotoSync } from '@/features/vehicle-stock/photos/use-listing-photo-sync'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { visibleListingChannels } from './listing-channel-visibility'
+import { saleTaxScheme } from './sale-tax'
 import {
   useCreateVehicleListing,
   usePatchVehicleListing,
@@ -705,7 +706,9 @@ export default function VehicleListingEditorPage() {
                 <SelectContent>
                   <SelectItem value="unset">{t('listing.fields.vatUnset')}</SelectItem>
                   <SelectItem value="STANDARD">{t('listing.fields.vatStandard')}</SelectItem>
-                  <SelectItem value="MARGIN">{t('listing.fields.vatMargin')}</SelectItem>
+                  <SelectItem value="MARGIN" disabled={saleTaxScheme(undefined, vehicle) === 'standard'}>
+                    {t('listing.fields.vatMargin')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <ListingFieldErrors issues={mobileIssues} field="vat_display" />

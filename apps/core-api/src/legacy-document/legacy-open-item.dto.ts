@@ -262,6 +262,8 @@ export class LegacyOpenItemCustomerSummaryDto {
   @ApiProperty({ description: 'The legal entities have different dates' })
   mixed_as_of!: boolean;
   @ApiProperty() count!: number;
+  @ApiProperty({ description: 'Items with a positive remaining amount' })
+  debit_count!: number;
   @ApiProperty() overdue_count!: number;
   @ApiProperty() net_open_amount!: string;
   @ApiProperty() currency!: string;

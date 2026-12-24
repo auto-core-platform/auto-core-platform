@@ -31,11 +31,14 @@ describe('VehicleLedgerService', () => {
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
     );
 
-    await service.append({
-      vehicleId: 'vehicle-1',
-      entryType: VehicleLedgerEntryType.WORKSHOP_COST,
-      amount: new Prisma.Decimal('250.00'),
-    }, tx);
+    await service.append(
+      {
+        vehicleId: 'vehicle-1',
+        entryType: VehicleLedgerEntryType.WORKSHOP_COST,
+        amount: new Prisma.Decimal('250.00'),
+      },
+      tx,
+    );
 
     expect(tx.vehicle.updateMany).toHaveBeenCalledWith({
       where: {
@@ -71,11 +74,14 @@ describe('VehicleLedgerService', () => {
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
     );
 
-    await service.append({
-      vehicleId: 'vehicle-1',
-      entryType: VehicleLedgerEntryType.WORKSHOP_COST,
-      amount: new Prisma.Decimal('250.00'),
-    }, tx);
+    await service.append(
+      {
+        vehicleId: 'vehicle-1',
+        entryType: VehicleLedgerEntryType.WORKSHOP_COST,
+        amount: new Prisma.Decimal('250.00'),
+      },
+      tx,
+    );
 
     expect(tx.vehicle.updateMany).toHaveBeenCalledWith({
       where: {
@@ -125,9 +131,7 @@ describe('VehicleLedgerService', () => {
       { getTenantId: jest.fn() } as never,
     );
     const appended = {} as VehicleLedgerEntry;
-    const append = jest
-      .spyOn(service, 'append')
-      .mockResolvedValue(appended);
+    const append = jest.spyOn(service, 'append').mockResolvedValue(appended);
 
     await expect(
       service.completeStockPrep(tx, 'tenant-1', 'order-1', 'site-1'),

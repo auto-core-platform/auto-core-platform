@@ -63,6 +63,9 @@ export type DashboardWidgetTemplateKey =
   | 'purchaseBillsOpen'
   | 'invoicesOverdue'
   | 'invoicesOpen'
+  | 'purchaseBillsDue'
+  | 'bankOpenLines'
+  | 'dunningDue'
   | 'gewaehrleistungDue'
 
 export type DashboardWidgetDisplayType = 'list' | 'donut' | 'metric'
