@@ -235,3 +235,24 @@ export async function listActiveLegalEntities(
     select: { id: true, name: true },
   });
 }
+
+/**
+ * AUT-2921: the mirror of an unlock, without an automatic history entry. The unlock writes the one
+ * entry that carries the reason; the audit extension records `updateMany` on FinanceSettings and would
+ * add a second one. It does not record `updateManyAndReturn`, which stays tenant-scoped.
+ */
+export async function mirrorPrimaryUnlockToTenantSettings(
+  db: Db,
+  tenantId: string,
+  legalEntityId: string,
+  lockDate: Date | null,
+): Promise<void> {
+  if ((await primaryLegalEntityId(db, tenantId)) !== legalEntityId) {
+    return;
+  }
+  await db.financeSettings.updateManyAndReturn({
+    where: { tenant_id: tenantId },
+    data: { lock_date: lockDate },
+    select: { id: true },
+  });
+}

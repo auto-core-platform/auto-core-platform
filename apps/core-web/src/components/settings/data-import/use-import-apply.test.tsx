@@ -284,3 +284,85 @@ describe('useImportApply older snapshot confirmation', () => {
     })
   })
 })
+
+describe('useImportApply snapshot replacement confirmation', () => {
+  const job = (large_drop: boolean) =>
+    ({
+      ...stalledJob,
+      id: 'job-replace',
+      status: 'DRY_RUN_DONE',
+      stalled: false,
+      entity_type: 'LEGACY_OPEN_ITEM',
+      totals: {
+        rows: 1,
+        create: 1,
+        update: 0,
+        skip: 0,
+        error: 0,
+        open_items_comparison: { current_count: 3, large_drop, source_changed: false },
+      },
+    }) as unknown as ImportJob
+
+  const response = (status: number, body: unknown) =>
+    ({ ok: status < 400, status, json: async () => body }) as Response
+
+  function apply(dryRunJob: ImportJob) {
+    return renderHook(
+      () =>
+        useImportApply({
+          entityType: 'CUSTOMER',
+          dryRunJob,
+          dryRunStale: false,
+          errorThreshold: 0,
+          sourceIsCurrent: true,
+          acceptAllPriceJumps: false,
+          acceptedRowNumbers: [],
+          onApplied: vi.fn(),
+        }),
+      { wrapper: wrapper(new QueryClient()) },
+    )
+  }
+
+  const sentBody = (call: number) => {
+    const init = vi.mocked(fetchWithAuth).mock.calls[call][1] as RequestInit | undefined
+    return init?.body ? JSON.parse(String(init.body)) : undefined
+  }
+
+  beforeEach(() => {
+    vi.mocked(fetchWithAuth).mockReset()
+    vi.mocked(toast.error).mockReset()
+  })
+
+  it('asks from the dry run and sends accept_snapshot_replacement once confirmed', async () => {
+    const dryRun = job(true)
+    vi.mocked(fetchWithAuth).mockResolvedValue(response(200, { ...dryRun, status: 'APPLIED' }))
+    const { result } = apply(dryRun)
+    expect(result.current.snapshotReplacementRequired).toBe(true)
+    act(() => result.current.setSnapshotReplacementAccepted(true))
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    expect(sentBody(0)).toEqual({ accept_snapshot_replacement: true })
+  })
+
+  it('asks when the server refuses a dry run that did not', async () => {
+    const dryRun = job(false)
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(
+        response(400, { code: 'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION' }),
+      )
+      .mockResolvedValueOnce(response(200, { ...dryRun, status: 'APPLIED' }))
+    const { result } = apply(dryRun)
+    expect(result.current.snapshotReplacementRequired).toBe(false)
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    expect(result.current.snapshotReplacementRequired).toBe(true)
+    expect(toast.error).not.toHaveBeenCalled()
+    act(() => result.current.setSnapshotReplacementAccepted(true))
+    await act(async () => {
+      await result.current.handleApply()
+    })
+    expect(sentBody(1)).toEqual({ accept_snapshot_replacement: true })
+  })
+})

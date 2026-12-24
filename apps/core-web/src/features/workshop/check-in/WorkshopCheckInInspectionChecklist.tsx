@@ -42,7 +42,8 @@ export function WorkshopCheckInInspectionChecklist({ orderId, showRequiredErrors
   )
   const checklist = useContext(CheckInChecklistContext)
 
-  if (checkInQuery.isError || inspectionQuery.isError) {
+  // A failed reload keeps the list: it may hold a note that is typed but not saved.
+  if (checkInQuery.isError || (inspectionQuery.isError && !inspectionQuery.data)) {
     return (
       <p className="text-sm text-destructive">
         {t('checkIn.inspection.loadError')}
@@ -70,15 +71,16 @@ export function WorkshopCheckInInspectionChecklist({ orderId, showRequiredErrors
       showRequiredErrors={showRequiredErrors}
       saving={checklist.saving}
       onPassAll={(itemIds) => saveItems(itemIds.map((id) => ({ id, passed: true })))}
-      onSave={(itemId, values) =>
-        saveItems([
+      onSave={async (itemId, values) => {
+        await saveItems([
           {
             id: itemId,
             ...(values.passed !== undefined && { passed: values.passed }),
             ...(values.notes !== undefined && { notes: values.notes }),
           },
         ])
-      }
+        return checklist.settled(itemId)
+      }}
     />
   )
 }

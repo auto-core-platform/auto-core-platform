@@ -191,6 +191,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.creditNoteDetail} element={<Lazy.CreditNoteDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.revenue} element={<RequirePermission anyOf={['finance.revenue_report.read']}><Lazy.RevenuePage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.receivables} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.ReceivablesPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.paymentJournal} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.PaymentJournalPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.payables} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PayablesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<RequirePermission anyOf={['legacy_open_item.read']}><Lazy.LegacyOpenItemsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<RequirePermission anyOf={['accounting_export.preview']}><Lazy.AccountingExportReadinessPage /></RequirePermission>} />
@@ -263,6 +264,7 @@ export function MechanicRoutes() {
   return (
     <AnimatedRouteTreeShell layoutGroupId="mechanic-routes">
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
+                <Route path={APP_ROUTE_PATHS.tyreStorage} element={<RequirePermission anyOf={['tyre.set.move']}><Lazy.MechanicTyreSearchPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><div className="p-3 sm:p-6"><Lazy.TyrePreparePage /></div></TyrePrepareGate>} />
                 <Route
                   path={APP_ROUTE_PATHS.tyreStoragePreparePrint}

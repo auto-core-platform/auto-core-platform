@@ -20,6 +20,7 @@ const WRITES: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'correctGewaehrleistungSnapshot'],
   [VehicleSaleController, 'generateKaufvertragPdf'],
   [VehicleSaleController, 'reverse'],
+  [VehicleSaleController, 'setMarginWaiver'],
   [VehicleListingController, 'create'],
   [VehicleListingController, 'patch'],
   [VehicleListingController, 'patchChannel'],

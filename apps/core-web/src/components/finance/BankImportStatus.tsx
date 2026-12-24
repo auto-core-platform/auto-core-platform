@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { BalanceWarning, ImportBalances } from './bank-import-balances'
 import { cn } from '@/lib/utils'
 
 export function shortIban(iban: string): string {
@@ -80,6 +81,7 @@ function AccountRow({ account, onOpenHistory }: { account: BankImportAccount; on
         </Button>
       </div>
       <GapWarning account={account} />
+      <BalanceWarning account={account} />
     </li>
   )
 }
@@ -122,6 +124,7 @@ function ImportHistorySheet({ iban, onClose }: { iban: string | null; onClose: (
                     duplicates: item.duplicate_count,
                   })}
                 </p>
+                <ImportBalances item={item} />
                 {item.skipped_zero_count + item.rejected_future_count > 0 ? (
                   <p className="text-muted-foreground">
                     {t('bankReconciliation.imports.skipped', {
@@ -175,6 +178,15 @@ function oldestBookedUntil(accounts: readonly BankImportAccount[]): string | nul
   return accounts.flatMap((account) => account.booked_until ?? []).sort()[0] ?? null
 }
 
+function SummaryMarker({ label }: { label: string }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1 font-medium text-destructive">
+      <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+      {label}
+    </span>
+  )
+}
+
 /** One line for all accounts; the account rows open below it. */
 function CollapsedAccounts({ accounts, children }: { accounts: readonly BankImportAccount[]; children: ReactNode }) {
   const { t } = useTranslation('finance')
@@ -199,10 +211,10 @@ function CollapsedAccounts({ accounts, children }: { accounts: readonly BankImpo
           {t('bankReconciliation.imports.accountCount', { count: accounts.length })}
         </span>
         {accounts.some((account) => account.gaps.length > 0) ? (
-          <span className="flex shrink-0 items-center gap-1 font-medium text-destructive">
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            {t('bankReconciliation.imports.gapShort')}
-          </span>
+          <SummaryMarker label={t('bankReconciliation.imports.gapShort')} />
+        ) : null}
+        {accounts.some((account) => account.balance_issues.length > 0) ? (
+          <SummaryMarker label={t('bankReconciliation.imports.balanceShort')} />
         ) : null}
         <ChevronDown className={cn('h-4 w-4 shrink-0', open && 'rotate-180')} aria-hidden="true" />
       </button>

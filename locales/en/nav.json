@@ -55,7 +55,8 @@
     "punchNotYou": "Not you?",
     "punchUnavailable": "Time clock is not available.",
     "punchLoading": "Loading time clock …",
-    "tyrePrepare": "Tyres"
+    "tyrePrepare": "Tyres",
+    "tyreStorage": "Storage"
   },
   "install": {
     "installApp": "Install app",
@@ -100,6 +101,7 @@
     "bankReconciliation": "Bank reconciliation",
     "revenue": "Revenue",
     "receivables": "Receivables",
+    "paymentJournal": "Payment journal",
     "payables": "Payables",
     "purchaseBills": "Purchase Bills",
     "finance": "Finance settings",
@@ -318,6 +320,10 @@
       "createEstimate": {
         "label": "New estimate",
         "description": "Pick customer and vehicle, then add items."
+      },
+      "tyreSearch": {
+        "label": "Find a tyre set",
+        "description": "Plate, bin or TS number"
       }
     }
   },

@@ -127,10 +127,12 @@ export function createImportTestClient(
   async function applyJob(
     jobId: string,
     bearer = suite.token,
+    options?: Record<string, unknown>,
   ): Promise<ImportJobResponseDto> {
     await request(suite.app.getHttpServer())
       .post(`/api/imports/${jobId}/apply`)
       .set('Authorization', `Bearer ${bearer}`)
+      .send(options)
       .expect(202);
     await settleInlineImportWorkers();
     const response = await request(suite.app.getHttpServer())

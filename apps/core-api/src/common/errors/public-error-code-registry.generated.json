@@ -206,6 +206,22 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_REQUEST_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_PENDING": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_SEQUENCE_INVALID": {
       "public": true,
       "params": [
@@ -760,6 +776,26 @@
       "params": []
     },
     "CHECK_IN_ORDER_STATUS": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_PDF_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -1549,6 +1585,14 @@
         "lockDay"
       ]
     },
+    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_RECEIPT_ENV_MISMATCH": {
       "public": true,
       "params": []
@@ -1736,6 +1780,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMOUNT_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_APPLY_FAILED": {
       "public": true,
       "params": []
@@ -1754,6 +1802,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COLUMN_NOT_IMPORTED": {
+      "public": true,
+      "params": [
+        "columns"
+      ]
+    },
     "IMPORT_CONSENT_COLUMN_IGNORED": {
       "public": true,
       "params": []
@@ -1763,6 +1817,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_ANONYMIZED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_BLOCK_KEPT": {
       "public": true,
       "params": []
     },
@@ -2092,6 +2150,10 @@
       "params": []
     },
     "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
     },
@@ -2589,6 +2651,10 @@
       "public": false,
       "params": []
     },
+    "LABOR_TIME_UNLIKELY": {
+      "public": false,
+      "params": []
+    },
     "LANDING_DEMO_ACCOUNT_CONFLICT": {
       "public": false,
       "params": []
@@ -2672,6 +2738,14 @@
       "params": []
     },
     "LEGACY_DOCUMENT_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "LEGACY_OPEN_ITEM_CLOSURE_OUTDATED": {
+      "public": true,
+      "params": []
+    },
+    "LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE": {
       "public": true,
       "params": []
     },
@@ -3428,6 +3502,10 @@
       ]
     },
     "PART_REQUEST_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
     },
@@ -5176,6 +5254,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_LISTING_MARGIN_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_LISTING_NOT_FOUND": {
       "public": true,
       "params": []
@@ -5340,6 +5422,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_SELLER_INVOICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -5358,6 +5444,18 @@
         "// JSON list of { id",
         "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
+    },
+    "VEHICLE_PURCHASE_TAX_ALREADY_SET": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_TAX_BASIS_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_TAX_BASIS_MISSING": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
       "public": true,
@@ -5389,6 +5487,10 @@
       "params": []
     },
     "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
       "public": true,
       "params": []
     },
@@ -5440,6 +5542,16 @@
     "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
+      "public": true,
+      "params": [
+        "purchaseId"
+      ]
     },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,
