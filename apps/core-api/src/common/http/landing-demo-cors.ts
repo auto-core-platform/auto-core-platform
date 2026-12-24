@@ -37,6 +37,8 @@ export function configureHttpCors(
     origin: options.dashboardOrigins,
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    // AUT-4434: the web app waits this long after a 429, also when it calls the API cross-origin.
+    exposedHeaders: ['Retry-After'],
   });
 
   app.use((req: Request, res: Response, next: NextFunction) => {

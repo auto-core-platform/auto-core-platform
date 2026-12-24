@@ -26,6 +26,7 @@ import {
   usePunchEmployeeClock,
 } from '@/api/hr'
 import { useEmployees } from '@/api/employees'
+import { canReadEmployees } from '@/features/actions/action-role-predicates'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
@@ -104,14 +105,17 @@ function compareEvents(left: AttendanceEvent, right: AttendanceEvent): number {
 }
 
 function MissingEmployeeState({ t }: { t: TFunction<'hr'> }) {
+  const access = useAccess()
   return (
     <Alert>
       <AlertTitle>{t('clock.missingEmployee.title')}</AlertTitle>
       <AlertDescription className='flex flex-col items-start gap-2'>
         <span>{t('clock.missingEmployee.description')}</span>
-        <Link className='font-medium underline underline-offset-4' to='/hr/employees'>
-          {t('clock.missingEmployee.link')}
-        </Link>
+        {canReadEmployees(access) ? (
+          <Link className='font-medium underline underline-offset-4' to='/hr/employees'>
+            {t('clock.missingEmployee.link')}
+          </Link>
+        ) : null}
       </AlertDescription>
     </Alert>
   )
@@ -525,6 +529,7 @@ function useClockEmployeeOptions(me: HrMeResponse | undefined) {
   const { data: employeeResponse, isLoading: isEmployeesLoading, isError, error: employeesError } = useEmployees({
     includeInactive: true,
     fetchAll: true,
+    enabled: canReadEmployees(useAccess()),
   })
   const employees = employeeResponse?.data
   const employeeOptions = useMemo(() => buildEmployeeOptions(employees ?? [], me), [employees, me])
@@ -744,16 +749,24 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
   if (view === 'missing') return null
   if (canManageAttendance) return <ManagerPunchControls t={t} selection={selection} punch={punch} />
 
-  return ownClock ? (
+  return ownClock ? <OwnPunchControls t={t} ownClock={ownClock} punch={punch} /> : null
+}
+
+/** Own punch bar; without the punch right (e.g. ACCOUNTING) the status shows and the buttons say why they are off. */
+function OwnPunchControls({ t, ownClock, punch }: { t: TFunction<'hr'>; ownClock: HrClockResponse; punch: ClockPunchHandlers }) {
+  const canPunch = can(useAccess(), 'hr.self.clock.punch')
+  return (
     <div className='max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11'>
       <AttendancePunchBar
         state={ownClock.state}
+        disabled={!canPunch}
         clockInBlockedByLeave={ownClock.leaveBlocksClockIn === true}
+        clockInBlockedReason={canPunch ? undefined : t('punchBar.noPunchPermission')}
         pending={punch.isSelfPunchPending}
         onPunch={punch.handleSelfPunch}
       />
     </div>
-  ) : null
+  )
 }
 
 function TodayTimelineSection({ events, summary, timezone, t }: { events: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
