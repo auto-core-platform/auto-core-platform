@@ -93,6 +93,8 @@ Dunning state, level and block live in a separate table (e.g. `InvoiceDunningSta
 
 `finance.receivables.read`, `finance.dunning.read`, `finance.dunning.run`, `finance.dunning.approve`, `finance.dunning.settings.update`, `finance.dunning.block.update`.
 
+`GET /finance/dunning/due-summary` (AUT-2857, dashboard card) is the one dunning read open to `finance.dunning.read`: counts and sum of the notices due today on the caller's sites, without customer or invoice data. The proposal itself stays behind `finance.dunning.run`.
+
 ## Fees and interest
 
 Fees and interest appear only on the dunning letter. **Never booked, never in the accounting export, never in the OP balance** (decision 9).

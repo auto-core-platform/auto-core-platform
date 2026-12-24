@@ -336,3 +336,48 @@ describe('audit field policy for Customer (AUT-2665)', () => {
     ).toEqual({ id: 'c', email: AUDIT_OMITTED_MARKER });
   });
 });
+
+describe('audit field policy: completed check-in (AUT-3907)', () => {
+  const personal = [
+    'Erika Mustermann',
+    'Teststraße 1',
+    '+43 660 1234567',
+    'erika@example.com',
+  ];
+  const [name, street, phone, email] = personal;
+  const completed = {
+    id: 'check-in-1',
+    workshop_order_id: 'order-1',
+    status: 'COMPLETED',
+    content_sha256: 'a'.repeat(64),
+    signed_by_name: name,
+    snapshot_json: {
+      protocol: {
+        customer: { name, address_street: street, phone, email },
+        callback_phone: phone,
+      },
+    },
+  };
+
+  it('WHEN a check-in is completed THEN its audit after and diff carry no customer name, address, phone or e-mail', () => {
+    const after = applyAuditFieldPolicy('WorkshopCheckIn', completed);
+    const diff = applyAuditFieldPolicyToDiff('WorkshopCheckIn', {
+      status: { before: 'DRAFT', after: 'COMPLETED' },
+      signed_by_name: { before: null, after: completed.signed_by_name },
+      snapshot_json: { before: null, after: completed.snapshot_json },
+    });
+
+    const serialized = JSON.stringify({ after, diff });
+    for (const value of personal) {
+      expect(serialized).not.toContain(value);
+    }
+    expect(after).toMatchObject({
+      status: 'COMPLETED',
+      content_sha256: completed.content_sha256,
+      snapshot_json: AUDIT_OMITTED_MARKER,
+    });
+    expect(diff).toMatchObject({
+      status: { before: 'DRAFT', after: 'COMPLETED' },
+    });
+  });
+});

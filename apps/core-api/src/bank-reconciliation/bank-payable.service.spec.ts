@@ -34,6 +34,7 @@ describe('BankPayableService.suggest (AUT-2917)', () => {
     id,
     invoice_number: `ER-${id}`,
     vendor_invoice_number: id,
+    invoice_date: new Date(Date.UTC(2020, 0, 1)),
     due_date: new Date(Date.UTC(2020, 0, dueDay)),
     total_amount: new Prisma.Decimal(100),
     skonto_percent: null,
@@ -42,7 +43,7 @@ describe('BankPayableService.suggest (AUT-2917)', () => {
     payments: [],
   });
 
-  it('orders equally good bills by due date, oldest first, and keeps the due date internal', async () => {
+  it('orders equally good bills by due date, oldest first, and names vendor and dates', async () => {
     const db = {
       purchaseInvoice: {
         findMany: () => Promise.resolve([bill('a', 9), bill('b', 1)]),
@@ -63,6 +64,10 @@ describe('BankPayableService.suggest (AUT-2917)', () => {
     const suggestions = await new BankPayableService().suggest(db, debit);
 
     expect(suggestions.map(({ invoiceId }) => invoiceId)).toEqual(['b', 'a']);
-    expect(suggestions[0]).not.toHaveProperty('dueDate');
+    expect(suggestions[0]).toMatchObject({
+      customerName: 'Teile GmbH',
+      invoiceDate: '2020-01-01',
+      dueDate: '2020-01-01',
+    });
   });
 });

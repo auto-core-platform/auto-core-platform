@@ -41,8 +41,15 @@ export function patchLineItem<T extends { id: string }>(
   patch: Partial<T>,
 ): T[] {
   return lineItems.map((item) =>
-    item.id === id ? { ...item, ...patch } : item,
+    item.id === id ? applyPatch(item, patch) : item,
   );
+}
+
+/** Like the server: another net price ends the agreed gross price of the line (AUT-3986). */
+function applyPatch<T extends object>(item: T, patch: Partial<T>): T {
+  const next = { ...item, ...patch };
+  const repriced = "unitPrice" in patch && "unitPrice" in item && patch.unitPrice !== item.unitPrice;
+  return repriced ? { ...next, grossUnitPrice: null } : next;
 }
 
 export function sumLineItems(

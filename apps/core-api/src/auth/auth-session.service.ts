@@ -104,6 +104,7 @@ export type AuthSession = {
   /** AUT-4404: country of the active site's company; new customers start with it. */
   companyCountryIso?: CountryIso | null;
   bankReconciliationEnabled: boolean;
+  dunningEnabled: boolean;
   tyreQrScanEnabled: boolean;
   tyrePrepareListEnabled: boolean;
   tyreStorageReceiptEnabled: boolean;
@@ -151,6 +152,19 @@ const USER_ACCESS_SELECT = {
     },
   },
 };
+
+/** Finance modules a tenant switched on; off without a settings row. */
+function financeModuleFlags(
+  settings: {
+    bank_reconciliation_enabled?: boolean;
+    dunning_enabled?: boolean;
+  } | null,
+) {
+  return {
+    bankReconciliationEnabled: settings?.bank_reconciliation_enabled ?? false,
+    dunningEnabled: settings?.dunning_enabled ?? false,
+  };
+}
 
 /** The session fields that follow from the country of the active site's company. */
 function companyFields(country: CountryIso | undefined) {
@@ -310,7 +324,7 @@ export class AuthSessionService {
         : Promise.resolve(null),
       this.systemPrisma.financeSettings.findFirst({
         where: { tenant_id: tenantId },
-        select: { bank_reconciliation_enabled: true },
+        select: { bank_reconciliation_enabled: true, dunning_enabled: true },
       }),
       this.systemPrisma.tenant?.findFirst?.({
         where: { id: tenantId },
@@ -331,8 +345,7 @@ export class AuthSessionService {
     return {
       ...session,
       ...companyFields(membership?.site.legal_entity.country_iso),
-      bankReconciliationEnabled:
-        financeSettings?.bank_reconciliation_enabled ?? false,
+      ...financeModuleFlags(financeSettings),
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
       onlineBookingEnabled: tenantFlags?.online_booking_enabled ?? false,
       tyreQrScanEnabled:
@@ -579,6 +592,7 @@ export class AuthSessionService {
       formatLocale,
       effectiveCapabilities: null,
       bankReconciliationEnabled: false,
+      dunningEnabled: false,
       tyreQrScanEnabled: false,
       tyrePrepareListEnabled: false,
       tyreStorageReceiptEnabled: false,

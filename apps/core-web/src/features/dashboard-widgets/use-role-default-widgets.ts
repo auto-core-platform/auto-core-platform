@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Access } from '@/access/access'
-import { defaultsMarkerKey, defaultsRejectedKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
+import { defaultsMarkerKey, defaultsRejectedKey, defaultWidgetsForAccess, type EmployeeRole } from '@/features/dashboard-widgets/default-widget-templates'
 import { hasLegacyWidgets } from '@/features/dashboard-widgets/use-dashboard-widgets'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
@@ -16,11 +16,13 @@ type RoleDefaultWidgetsInput = {
   /** Server mode: the server remembers per user and tenant that the templates were offered. */
   defaultsOffered?: boolean
   offerDefaults?: (templates: TemplateInput[]) => void
+  /** Function of the member's employee record, delivered with the server list. */
+  employeeRole?: EmployeeRole
 }
 
 /** Templates to create now; empty when the dashboard is configured or this browser already offered them. */
-function templatesToCreate(access: Access, configured: boolean, markedOnDevice: boolean): TemplateInput[] {
-  return configured || markedOnDevice ? [] : defaultWidgetsForAccess(access)
+function templatesToCreate(access: Access, employeeRole: EmployeeRole | undefined, skip: boolean): TemplateInput[] {
+  return skip ? [] : defaultWidgetsForAccess(access, employeeRole)
 }
 
 /**
@@ -40,6 +42,7 @@ export function useRoleDefaultWidgets({
   addWidget,
   defaultsOffered,
   offerDefaults,
+  employeeRole,
 }: RoleDefaultWidgetsInput) {
   const markerKey = defaultsMarkerKey(storageKey)
   const [markedOnDevice] = useState(() => window.localStorage.getItem(markerKey) !== null)
@@ -51,10 +54,10 @@ export function useRoleDefaultWidgets({
   useEffect(() => {
     if (!ready || handled.current) return
     handled.current = true
-    const templates = templatesToCreate(access, widgets.length > 0 || hasLegacyWidgets(storageKey), markedOnDevice)
+    const templates = templatesToCreate(access, employeeRole, markedOnDevice || widgets.length > 0 || hasLegacyWidgets(storageKey))
     if (offerDefaults) return offerDefaults(templates)
     window.localStorage.setItem(markerKey, '1')
     // `addWidget` appends, so the defaults go in in template order.
     templates.forEach(addWidget)
-  }, [ready, widgets.length, markerKey, markedOnDevice, storageKey, access, addWidget, offerDefaults])
+  }, [ready, widgets.length, markerKey, markedOnDevice, storageKey, access, addWidget, offerDefaults, employeeRole])
 }

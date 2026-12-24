@@ -1,3 +1,4 @@
+import { DEALER_INVENTORY_ROLES } from '../../site/site.constants.js';
 import {
   ForbiddenException,
   Inject,
@@ -112,7 +113,7 @@ export class VehicleListingExportService {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        inventory_role: 'USED',
+        inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
         location: { site_id: siteId },
       },
       select: vehicleExportSelect,
@@ -233,7 +234,7 @@ export class VehicleListingExportService {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        inventory_role: 'USED',
+        inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
         location: { site_id: siteId },
       },
       select: vehicleExportSelect,

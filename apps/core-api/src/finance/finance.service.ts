@@ -480,7 +480,7 @@ export class FinanceService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  private async ensureTenantSettings(tenantId: string) {
+  async ensureTenantSettings(tenantId: string) {
     return this.prisma.financeSettings.upsert({
       where: { tenant_id: tenantId },
       update: {},
