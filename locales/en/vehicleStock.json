@@ -120,7 +120,6 @@
       "noAppointment": "No appointment",
       "value": "Order value (net)"
     },
-    "sellUnsupportedRole": "Selling new and demo vehicles is not possible yet.",
     "unavailableReason": "Only for “In Stock” or “Reserved”.",
     "cost": {
       "add": "Add cost",
@@ -242,7 +241,34 @@
       "openOrders": "Open orders",
       "confirmTradeIn": "Take over anyway"
     },
-    "checkHint": "Please check: {{fields}}"
+    "checkHint": "Please check: {{fields}}",
+    "tax": {
+      "vehicleType": "Vehicle type",
+      "types": {
+        "USED": "Used car",
+        "NEW": "New car",
+        "DEMO": "Demo car"
+      },
+      "basis": "Tax case of the purchase",
+      "basisPlaceholder": "Select…",
+      "bases": {
+        "VAT_SHOWN": "Invoice with shown VAT",
+        "DEALER_MARGIN": "Dealer invoice with margin-scheme note",
+        "EXEMPT_NO_VAT": "No VAT: small business / exempt",
+        "EU_TAX_FREE": "Tax-free from an EU country"
+      },
+      "invoiceNumber": "Seller's invoice number",
+      "saleScheme": "On sale: {{scheme}}",
+      "hintLabel": "About the tax type",
+      "info": "“Invoice without VAT” is not enough: choose the reason and record the invoice number. Standard-taxed cars stay standard-taxed. A private purchase gives no input VAT.",
+      "novaHint": "Calculate NoVA outside ACP.",
+      "reasonBasis": "Select the seller's tax case",
+      "reasonInvoice": "Seller's invoice number is missing",
+      "confirm": "Save tax case",
+      "confirmed": "Tax case saved",
+      "confirmFailed": "Tax case not saved",
+      "unanswered": "Tax case open: save it before the sale."
+    }
   },
   "seller": {
     "label": "Salesperson",
@@ -261,10 +287,6 @@
     "backGenericAria": "Back",
     "vinLine": "VIN: {{vin}}",
     "viewStock": "View stock",
-    "unsupportedRole": {
-      "title": "Sale not possible",
-      "body": "New and demo vehicles (standard taxation) cannot be sold yet. Only used vehicles can be sold."
-    },
     "deposit": {
       "rest": "Remaining {{amount}}",
       "notOnInvoice": "Not on the invoice: collect only the remainder."
@@ -301,10 +323,8 @@
     "saveFailed": "Failed to save",
     "changedNotice": "The sale was changed. Check the values and confirm again.",
     "invoicedSuccess": "Sale invoiced",
-    "subtitleMargin": "Margin scheme",
-    "subtitleFallback": "Sell a used stock vehicle on the margin scheme.",
+    "subtitleFallback": "Sell a vehicle from stock.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",
-    "vehicleSummaryPlain": "{{year}} {{make}} {{model}}",
     "invoiceLink": "Invoice {{number}}",
     "openInvoice": "Open invoice",
     "saveStatus": {
@@ -334,8 +354,12 @@
       "costBasis": "Cost basis",
       "marginVat": "Margin VAT",
       "taxMode": "Tax mode",
-      "taxModeMarginScheme": "Margin scheme",
-      "purchasePrice": "Purchase price (tax)"
+      "purchasePrice": "Purchase price (tax)",
+      "net": "Net",
+      "vat": "VAT",
+      "vatRate": "VAT {{rate}}%",
+      "gross": "Gross",
+      "grossProfit": "Gross profit (net)"
     },
     "tradeIn": {
       "title": "Trade-in",
@@ -381,7 +405,19 @@
       "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}."
     },
     "purchasePriceMissing": "Blocked: no purchase price recorded",
-    "priceUnclear": "Check the sale price."
+    "priceUnclear": "Check the sale price.",
+    "waiver": {
+      "apply": "Use standard VAT",
+      "revert": "Back to margin scheme",
+      "title": "Waive the margin scheme?",
+      "warning": "VAT is then due on the whole sale price, not only on the margin. A private purchase gives no input VAT.",
+      "confirm": "Waive",
+      "failed": "Tax type not changed"
+    },
+    "taxUnconfirmed": "The purchase has no tax case yet.",
+    "taxUnconfirmedLink": "Open purchase",
+    "blockedTaxUnconfirmed": "Tax case of the purchase is open",
+    "blockedTradeIn": "No trade-in on a standard VAT sale"
   },
   "reports": {
     "title": "Vehicle reports",
@@ -458,7 +494,8 @@
       "grossAverage": "Avg. gross margin",
       "netRevenue": "Net revenue",
       "grossAveragePercent": "Avg. gross margin %",
-      "daysToSell": "Avg. days to sell"
+      "daysToSell": "Avg. days to sell",
+      "byTaxScheme": "By tax type"
     },
     "ageTable": {
       "vehicle": "Vehicle",
@@ -783,5 +820,9 @@
     "amount": "Unclear amount, e.g. 12,500.00",
     "integer": "Whole number, e.g. 125,000",
     "year": "Four-digit year, e.g. 2019"
+  },
+  "tax": {
+    "margin": "Margin scheme",
+    "standard": "Standard VAT"
   }
 }

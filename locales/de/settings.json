@@ -139,7 +139,7 @@
       "adminOnlyHint": "Nur Inhaber/Admin dürfen Sperrdatum und Rechnungsnummern ändern.",
       "lockDate": "Sperrdatum",
       "lockDateHint": "Buchungen an oder vor diesem Datum können nicht mehr geändert werden.",
-      "lockDateCannotRewind": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden.",
+      "lockDateCannotRewind": "Ein früheres Datum ist nur über „Periode entsperren“ möglich.",
       "lockDateNotPast": "Das Sperrdatum muss vor heute liegen.",
       "previousMonthEnd": "Ende Vormonat"
     },
@@ -167,8 +167,8 @@
     },
     "lockDialog": {
       "title": "Fiskalsperre bestätigen",
-      "description": "Wenn Sie das Sperrdatum setzen oder auf ein späteres Datum verschieben, können Buchungen bis einschließlich diesem Datum dauerhaft nicht mehr geändert werden. Das kann abgeschlossene Auswertungen betreffen. Möchten Sie fortfahren?",
-      "lockedUntil": "Alle Buchungen bis einschließlich {{date}} werden dauerhaft gesperrt.",
+      "description": "Buchungen bis einschließlich diesem Datum können dann nicht mehr geändert werden. Das kann abgeschlossene Auswertungen betreffen. Nur Inhaber oder Admin können die Periode wieder entsperren. Möchten Sie fortfahren?",
+      "lockedUntil": "Alle Buchungen bis einschließlich {{date}} werden gesperrt.",
       "confirm": "Sperre bestätigen"
     },
     "splitInvoicing": {
@@ -229,6 +229,29 @@
       "skipped": "{{skipped}} Nummern werden übersprungen.",
       "change": "Nächste Nummer: {{from}} → {{to}}",
       "confirm": "Überspringen"
+    },
+    "unlock": {
+      "action": "Periode entsperren",
+      "title": "Periode entsperren",
+      "lockedUntil": "Gesperrt bis {{date}}",
+      "newDate": "Neues Sperrdatum *",
+      "removeLock": "Sperre ganz aufheben",
+      "reason": "Begründung *",
+      "reopened": "Wieder offen: {{months}}",
+      "reopenedAll": "Wieder offen: alles bis {{month}}",
+      "exported": "Schon exportiert:",
+      "exportedHint": "Der Export kann danach veraltet sein.",
+      "nothingLocked": "Keine Periode gesperrt.",
+      "loading": "Export wird geprüft …",
+      "checkFailed": "Export konnte nicht geprüft werden.",
+      "needCheck": "Export nicht geprüft.",
+      "loadFailed": "Sperre konnte nicht geladen werden.",
+      "retry": "Erneut laden",
+      "confirm": "Entsperren",
+      "success": "Periode entsperrt.",
+      "failed": "Entsperren fehlgeschlagen",
+      "needReason": "Bitte Begründung eingeben.",
+      "needDate": "Neues Datum vor dem Sperrdatum wählen."
     }
   },
   "revenueGroups": {
@@ -2418,7 +2441,8 @@
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "leftOut": "Ausgelassen"
+        "leftOut": "Ausgelassen",
+        "changes": "Seit dem Lauf"
       }
     },
     "detail": {
@@ -2484,6 +2508,16 @@
         "CREDIT_NOTE": "Gutschrift",
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
         "PURCHASE_INVOICE": "Eingangsrechnung"
+      }
+    },
+    "changes": {
+      "none": "Unverändert",
+      "summary": "Seitdem geändert: {{cancelled}} storniert, {{changed}} geändert, {{added}} neu",
+      "run": "Lauf vom {{createdAt}}",
+      "groups": {
+        "cancelled": "Storniert",
+        "changed": "Geändert",
+        "added": "Neu"
       }
     }
   },
@@ -2721,6 +2755,16 @@
         "notCreated": "Nicht angelegt"
       }
     },
+    "openItems": {
+      "title": "Vergleich mit aktuellem Stand",
+      "before_one": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "before_other": "Bisher: {{value}} Posten, {{sum}} (Stand {{date}})",
+      "after_one": "Neu: {{value}} Posten, {{sum}}",
+      "after_other": "Neu: {{value}} Posten, {{sum}}",
+      "delta": "Wegfallend: {{removed}} · neu: {{added}} · geändert: {{changed}}",
+      "largeDrop": "Mehr als die Hälfte fällt weg",
+      "sourceChanged": "Anderes Quellsystem (bisher: {{sources}})"
+    },
     "errorReport": {
       "unknownError": "Die Zeile konnte nicht importiert werden. Bitte prüfen Sie die Werte und versuchen Sie es erneut.",
       "normalizedFallback": "Die Originaldatei ist nicht mehr verfügbar. Diese Zeile enthält nur die gespeicherten, aufbereiteten Werte."
@@ -2748,6 +2792,9 @@
       "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
       "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
       "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
+      "snapshotReplacementHint": "Viele Posten fallen weg oder das Quellsystem wechselt. Das Anwenden ersetzt den Bestand.",
+      "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
+      "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen",
       "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
     },

@@ -10,6 +10,9 @@ export const financeKeys = {
     settings: () => [...financeKeys.all, 'settings'] as const,
     /** Settings with the number series and lock date of one legal entity (AUT-1651). */
     entitySettings: (legalEntityId: string | undefined) => [...financeKeys.settings(), legalEntityId ?? 'default'] as const,
+    /** AUT-2921: lock date and exports of the period that would reopen. */
+    periodUnlock: (legalEntityId: string | undefined, newLockDate: string | null) =>
+        [...financeKeys.all, 'period-unlock', legalEntityId ?? 'default', newLockDate] as const,
     revenueGroups: () => [...financeKeys.all, 'revenue-groups'] as const,
     revenueGroupTaxRates: () => [...financeKeys.revenueGroups(), 'tax-rates'] as const,
 }

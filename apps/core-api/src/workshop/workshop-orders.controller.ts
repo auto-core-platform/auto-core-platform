@@ -124,6 +124,7 @@ export class WorkshopOrdersController {
       pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      includeDue: query.includeDue,
       readyForPickup: query.readyForPickup,
       matchExactNumber: query.matchExactNumber,
     });

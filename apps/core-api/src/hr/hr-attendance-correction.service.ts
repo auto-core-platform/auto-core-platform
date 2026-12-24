@@ -91,9 +91,11 @@ export class HrAttendanceCorrectionService {
     );
   }
 
+  /** `inTx` runs inside the correction transaction, so a caller's own change commits or rolls back with it. */
   async correct(
     eventId: string,
     dto: CorrectHrAttendanceDto,
+    inTx?: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const reason = requireNote(dto.reason);
@@ -109,7 +111,13 @@ export class HrAttendanceCorrectionService {
       }
       assertNotInFuture(occurredAt);
     }
-    return this.apply(eventId, reason, { type: dto.type, occurredAt }, null);
+    return this.apply(
+      eventId,
+      reason,
+      { type: dto.type, occurredAt },
+      null,
+      inTx,
+    );
   }
 
   /**
@@ -220,6 +228,7 @@ export class HrAttendanceCorrectionService {
       occurredAt?: Date;
     } | null,
     partnerRequest: { expectedId?: string } | null,
+    inTx?: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
@@ -228,6 +237,7 @@ export class HrAttendanceCorrectionService {
       this.prisma.$transaction(
         async (tx) => {
           await lockAttendanceOfEvent(tx, tenantId, eventId);
+          await inTx?.(tx);
           pausedTasks = [];
           const original = await this.loadOriginal(
             tx,

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
-import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
-import type { LoanerDamageDraft } from './loaner-damage'
+import { checkLoanerReturnCost, initialReturnCostForm, isReturnCostEdited, type LoanerReturnCostForm } from './loaner-return-cost'
+import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 import { findLoanerReturnJump } from './loaner-return-jump'
 import { useLoanerReturnJump } from './use-loaner-return-jump'
@@ -13,9 +13,10 @@ import { useLoanerReturnJump } from './use-loaner-return-jump'
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
   const { t } = useTranslation('workshop')
   const [odometer, setOdometerValue] = useState('')
-  const [fuel, setFuelValue] = useState(booking?.fuelOut != null ? String(booking.fuelOut) : '')
+  const initialFuel = String(booking?.fuelOut ?? '')
+  const [fuel, setFuelValue] = useState(initialFuel)
   const [damageNotes, setDamageNotes] = useState('')
-  const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
+  const damage = useLoanerDamageCapture()
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
   const [serverAmountError, setServerAmountError] = useState<string | null>(null)
@@ -52,7 +53,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     damageNotes,
   })
 
-  function validate() {
+  function checkFields() {
     setServerOdometerError(null)
     setServerAmountError(null)
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
@@ -68,5 +69,14 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump }
+  /** The damages to save when the whole form is complete, else null. */
+  function validate() {
+    const fieldsOk = checkFields()
+    const drafts = damage.collect({ focus: fieldsOk })
+    return fieldsOk ? drafts : null
+  }
+
+  const dirty = [odometer, damageNotes, damage.dirty, fuel !== initialFuel, isReturnCostEdited(costForm, preview)].some(Boolean)
+
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage, dirty, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump }
 }

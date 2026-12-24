@@ -31,6 +31,9 @@ RBAC: write — tenant `OWNER`/`ADMIN` or linked `SERVICE_ADVISOR` employee; rea
 ## UI
 
 - **Ersatzfahrzeuge** list page with fleet table, booking timeline, dialogs, overdue badge
+- „Frei von … bis …“ above the fleet (quick picks Heute, Morgen, 2 Tage): free vehicles come first with „Buchen“; the period prefills the booking dialog
+- Status filter Frei / Beim Kunden / Überfällig / In Werkstatt in `?state=`. „Frei“ means free in the searched period, without one free right now
+- Week view (vehicle × 7 days from today or the searched start): a bar per booking, a click on a free day opens the booking for 08:00–18:00. An overdue car stays blocked
 - Workshop order chip with link
 - Print protocol page (`/workshop/loaner-bookings/:id/print`) — no new PDF engine
 - “Wer hatte den Wagen?” (`/workshop/loaner-vehicles/who-had`): number plate, date and time (Europe/Vienna) → customer with address, real times, protocol; printable; loan history as CSV (AUT-3984)

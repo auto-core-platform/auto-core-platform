@@ -42,6 +42,7 @@ const mockPrisma = {
     create: jest.fn(),
     updateMany: jest.fn().mockResolvedValue({ count: 0 }),
   },
+  attendanceCorrectionRequest: { count: jest.fn().mockResolvedValue(0) },
   attendanceEvent: {
     count: jest.fn(),
     findFirst: jest.fn(),

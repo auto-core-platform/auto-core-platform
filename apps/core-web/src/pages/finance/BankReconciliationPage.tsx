@@ -7,6 +7,7 @@ import {
   type BankTransactionSummary,
 } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -176,6 +177,7 @@ export default function BankReconciliationPage() {
       <PageHeader
         className={layout.header}
         title={t('bankReconciliation.title')}
+        description={<ListSiteScopeNote />}
         actions={
           <>
             <input
@@ -281,6 +283,9 @@ export default function BankReconciliationPage() {
                     recordedTransfers={review.recordedTransfers}
                     onLinkRecordedTransfer={(transfer) => void review.handleLink(transfer)}
                     isLinking={review.isLinking}
+                    legacyOpenItems={review.legacyOpenItems}
+                    onFileLegacy={(item) => void review.fileLegacy(item)}
+                    isFilingLegacy={review.isFilingLegacy}
                     isLoadingSuggestions={suggestionsLoading}
                     isSuggestionsError={review.suggestionsQuery.isError}
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}

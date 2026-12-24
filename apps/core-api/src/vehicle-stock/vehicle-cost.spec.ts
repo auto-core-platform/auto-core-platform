@@ -91,11 +91,7 @@ describe('vehicle-cost', () => {
         row('PURCHASE', '10000', 5, 's1'),
         row('ADJUSTMENT', '2400', 5, 's1'),
       ];
-      const legacy = [
-        ...sold,
-        takenBack,
-        row('ADJUSTMENT', '12400', 5, 's1'),
-      ];
+      const legacy = [...sold, takenBack, row('ADJUSTMENT', '12400', 5, 's1')];
       for (const entries of [split, legacy]) {
         expect(taxPurchasePrice(entries)?.toFixed(2)).toBe('10000.00');
         expect(costBasis(entries.slice(5)).toFixed(2)).toBe('12400.00');

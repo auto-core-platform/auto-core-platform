@@ -17,6 +17,8 @@ import { usePublishPageActions } from '@/features/actions/use-current-record-act
 import { getErrorMessage } from '@/lib/error-utils'
 import { addLocalDays, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
+import { findShiftReviews, shiftReviewLabel } from './shift-review'
+
 const LOOKBACK_DAYS = 30
 
 type ReviewItem = { event: AttendanceEvent; day: string; summary: string }
@@ -49,21 +51,20 @@ function useConfirmReviewAction(items: readonly ReviewItem[]) {
   return { definitions, record, runContext, access, isPending }
 }
 
-/** Open task for the manager: shifts the auto-close job (open more than 14 hours) closed that nobody has checked or corrected yet. */
+/** Open task for the manager: shifts closed by the auto-close job or longer than the review threshold, one line per shift. */
 export function AutoClosedReviewPanel({ today, timezone, employeeNames, onReview }: AutoClosedReviewPanelProps) {
   const { t } = useTranslation('hr')
   const { data: events = [] } = useHrAttendance(addLocalDays(today, -LOOKBACK_DAYS), today)
 
   const items = useMemo<ReviewItem[]>(
-    () => events
-      .filter((event) => event.needsReview && !event.voided)
-      .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))
-      .map((event) => {
-        const day = formatLocalDateInZone(new Date(event.occurredAt), timezone)
-        const name = employeeNames.get(event.employeeId) ?? event.employeeId
-        return { event, day, summary: `${name} · ${day} · ${formatTimeInZone(event.occurredAt, timezone) ?? '—'}` }
-      }),
-    [events, timezone, employeeNames],
+    () => findShiftReviews(events).map((review) => {
+      const { employeeId, occurredAt } = review.anchor
+      const day = formatLocalDateInZone(new Date(occurredAt), timezone)
+      const name = employeeNames.get(employeeId) ?? employeeId
+      const time = formatTimeInZone(occurredAt, timezone) ?? '—'
+      return { event: review.anchor, day, summary: `${name} · ${day} · ${time} · ${shiftReviewLabel(t, review)}` }
+    }),
+    [events, timezone, employeeNames, t],
   )
   const { isPending, ...confirm } = useConfirmReviewAction(items)
 

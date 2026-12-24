@@ -145,6 +145,7 @@ export type PermissionId =
   | 'labor.read'
   | 'legacy_document.hold.manage'
   | 'legacy_document.read'
+  | 'legacy_open_item.close'
   | 'legacy_open_item.export'
   | 'legacy_open_item.flag.read'
   | 'legacy_open_item.read'
