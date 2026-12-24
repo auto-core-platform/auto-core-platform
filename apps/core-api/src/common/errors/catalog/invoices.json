@@ -124,7 +124,7 @@
     "params": [
       "highestIssued"
     ],
-    "note": "AUT-2640 manual bank transfer. Highest issued invoice number of the sequence, so the field can name it (AUT-1652)."
+    "note": "Highest issued invoice number of the sequence, so the field can name it (AUT-1652)."
   },
   "INVOICE_NOT_DRAFT": {
     "en": "Only draft invoices can be issued or changed.",
@@ -140,7 +140,7 @@
       "nextFreeNumber",
       "legalEntityId"
     ],
-    "note": "AUT-2640 manual bank transfer. Taken number, next free one and the legal entity whose series is meant (AUT-3468)."
+    "note": "Taken number, next free one and the legal entity whose series is meant (AUT-3468)."
   },
   "INVOICE_ORDER_HAS_UNBILLED_LINES": {
     "en": "Lines are missing on the issued invoice. Remove them or change their cost bearer.",
@@ -165,13 +165,13 @@
     "en": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",
     "de": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
     "public": true,
-    "note": "AUT-2640 manual bank transfer."
+    "note": "Invoice number series (AUT-1652)."
   },
   "INVOICE_PREFIX_IN_USE": {
     "en": "Another legal entity already uses this prefix. Choose a different one.",
     "de": "Dieses Präfix nutzt bereits ein anderer Rechtsträger. Bitte ein anderes wählen.",
     "public": true,
-    "note": "AUT-2640 manual bank transfer."
+    "note": "Invoice number series (AUT-1652)."
   },
   "INVOICE_PREFIX_USED_BY_CREDIT_NOTES": {
     "en": "Credit notes already use this prefix. Choose a different one.",

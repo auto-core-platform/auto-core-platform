@@ -15,6 +15,7 @@ const REGISTRY_PATH = path.join(
   CORE_API_SRC,
   'common/errors/public-error-code-registry.generated.json',
 )
+const UNLISTED_BASELINE_PATH = path.join(REPO_ROOT, 'tools/error-codes-unlisted-baseline.json')
 const WEB_CODES_PATH = path.join(
   REPO_ROOT,
   'apps/core-web/src/api/generated/public-error-codes.ts',
@@ -22,6 +23,11 @@ const WEB_CODES_PATH = path.join(
 
 function repoPath(filePath) {
   return path.relative(REPO_ROOT, filePath).split(path.sep).join('/')
+}
+
+/** @returns {string[]} thrown codes that are knowingly not client-safe yet; the list may only shrink */
+export function readUnlistedBaseline() {
+  return JSON.parse(fs.readFileSync(UNLISTED_BASELINE_PATH, 'utf8')).codes
 }
 
 /** Wire codes that are never user-facing API errors (features, prisma, fixtures). */
@@ -204,7 +210,7 @@ export function loadCatalog(catalogDir = CATALOG_DIR) {
 
 /**
  * @param {string} dir
- * @returns {string[]}
+ * @returns {string[]} TypeScript files without tests
  */
 function listSourceFiles(dir) {
   const out = []
@@ -217,7 +223,7 @@ function listSourceFiles(dir) {
         continue
       }
       if (!entry.name.endsWith('.ts')) continue
-      if (entry.name.endsWith('.spec.ts')) continue
+      if (/\.(spec|test|e2e-spec)\.ts$/.test(entry.name)) continue
       out.push(full)
     }
   }
@@ -316,21 +322,72 @@ function sourceCodes(src, pairs) {
   ].filter((code) => !CODE_BLOCKLIST.has(code))
 }
 
+function readSources(sourceDir) {
+  return listSourceFiles(sourceDir).map((filePath) => ({
+    file: repoPath(filePath),
+    src: fs.readFileSync(filePath, 'utf8'),
+  }))
+}
+
+const THROWN_EXCEPTION =
+  /new\s+(?:BadRequest|Unauthorized|Forbidden|NotFound|Conflict|UnprocessableEntity|Http|Gone|PayloadTooLarge|ServiceUnavailable|NotAcceptable)Exception\(\s*\{([^}]{0,600})/g
+const THROWN_CODE = /\bcode:\s*(?:'([A-Z][A-Z0-9_]+)'|([A-Z][A-Z0-9_]+)\b)/
+
+function readCodeConstants(src) {
+  return [...src.matchAll(/^(export )?const ([A-Z][A-Z0-9_]+)\s*=\s*'([A-Z][A-Z0-9_]+)'/gm)].map(
+    ([, exported, name, code]) => ({ exported: Boolean(exported), name, code }),
+  )
+}
+
+function scanThrownCodes(sources) {
+  const constantsOf = new Map(sources.map(({ file, src }) => [file, readCodeConstants(src)]))
+  const exportedCodes = new Map(
+    [...constantsOf.values()].flat().filter(({ exported }) => exported).map(({ name, code }) => [name, code]),
+  )
+  const thrown = new Map()
+  for (const { file, src } of sources) {
+    const localCodes = new Map(constantsOf.get(file).map(({ name, code }) => [name, code]))
+    for (const [, body] of src.matchAll(THROWN_EXCEPTION)) {
+      const [, literal, constant] = body.match(THROWN_CODE) ?? []
+      const code = literal ?? localCodes.get(constant) ?? exportedCodes.get(constant)
+      if (!code) continue
+      const known = thrown.get(code) ?? { file }
+      known.message ??= body.match(/\bmessage:\s*(['"])(.+?)\1/)?.[2]
+      thrown.set(code, known)
+    }
+  }
+  return thrown
+}
+
+/**
+ * Domain codes passed as `code:` (literal or constant) to a Nest HTTP exception, with the first file and message found.
+ * @param {string} [sourceDir]
+ * @returns {Map<string, { file: string, message?: string }>}
+ */
+export function collectThrownCodes(sourceDir = CORE_API_SRC) {
+  return scanThrownCodes(readSources(sourceDir))
+}
+
 /**
  * Error codes defined or thrown in the API source, with the first file and message found.
  * @param {string} [sourceDir]
  * @returns {Map<string, { file: string, message?: string }>}
  */
 export function scanSourceCodes(sourceDir = CORE_API_SRC) {
+  const sources = readSources(sourceDir)
   const found = new Map()
-  for (const filePath of listSourceFiles(sourceDir)) {
-    const src = fs.readFileSync(filePath, 'utf8')
+  for (const { file, src } of sources) {
     const pairs = extractCodeMessagePairs(src)
     for (const code of sourceCodes(src, pairs)) {
-      const known = found.get(code) ?? { file: repoPath(filePath) }
+      const known = found.get(code) ?? { file }
       known.message ??= pairs.get(code)
       found.set(code, known)
     }
+  }
+  // A few baselined codes have no catalog entry yet; they are skipped only when nothing but a throw reveals them.
+  const baseline = new Set(readUnlistedBaseline())
+  for (const [code, source] of scanThrownCodes(sources)) {
+    if (!found.has(code) && !baseline.has(code)) found.set(code, source)
   }
   return found
 }

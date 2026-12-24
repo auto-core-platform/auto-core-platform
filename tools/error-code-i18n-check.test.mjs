@@ -6,19 +6,18 @@ import path from 'node:path'
 import { execSync } from 'node:child_process'
 import {
   buildRegistryModel,
+  collectThrownCodes,
   extractCodeMessagePairs,
   findCodesMissingInCatalog,
   findStaleArtifacts,
   loadCatalog,
+  readUnlistedBaseline,
   renderGeneratedArtifacts,
   scanSourceCodes,
   validateCatalogEntry,
 } from './public-error-registry-lib.mjs'
 import { deTranslationFailsQualityCheck } from './error-de-quality.mjs'
-import {
-  checkThrownCodesPublic,
-  collectThrownCodes,
-} from './error-code-i18n-check.mjs'
+import { checkThrownCodesPublic } from './error-code-i18n-check.mjs'
 
 const VALID_ENTRY = { en: 'The bay is taken.', de: 'Der Stellplatz ist belegt.', public: true }
 
@@ -128,8 +127,8 @@ describe('error-code i18n check', () => {
 
   it('scans thrown codes, including exported constants', () => {
     const thrown = collectThrownCodes()
-    assert.ok(thrown.includes('LOANER_BOOKING_OVERLAP'))
-    assert.ok(thrown.includes('LOANER_NOT_PERMITTED') || thrown.length > 100)
+    assert.ok(thrown.has('LOANER_BOOKING_OVERLAP'))
+    assert.ok(thrown.has('LOANER_NOT_PERMITTED') || thrown.size > 100)
   })
 })
 
@@ -196,6 +195,44 @@ describe('error code catalog', () => {
         )
       })
     })
+  })
+
+  it('fails with the entry to add when the unknown code is thrown through a constant', () => {
+    const files = {
+      'bay.errors.ts': `export const BAY_GONE = 'BAY_GONE'`,
+      'bay.service.ts': `throw new ConflictException({ code: BAY_GONE, message: 'Bay is gone.' })`,
+      'lift.service.ts': `const LIFT_GONE =\n  'LIFT_GONE'\nthrow new GoneException({ message: "Lift isn't here.", code: LIFT_GONE })`,
+    }
+    withFiles(files, (sourceDir) => {
+      withFiles({ 'a.json': { BAY_TAKEN: VALID_ENTRY } }, (catalogDir) => {
+        assert.throws(
+          () => buildRegistryModel({ catalogDir, sourceDir }),
+          (error) =>
+            /BAY_GONE \(.*bay\.service\.ts\) is missing/.test(error.message) &&
+            /"BAY_GONE": \{\s+"en": "Bay is gone\.",\s+"de": "",\s+"public": true/.test(error.message) &&
+            /"LIFT_GONE": \{\s+"en": "Lift isn't here\."/.test(error.message),
+        )
+      })
+    })
+  })
+
+  it('resolves a constant in its own file before an exported one with the same name', () => {
+    const files = {
+      'a.ts': `export const GONE = 'BAY_GONE'`,
+      'b.ts': `const GONE = 'LIFT_GONE'\nthrow new GoneException({ code: GONE })`,
+    }
+    withFiles(files, (sourceDir) => {
+      assert.deepEqual([...collectThrownCodes(sourceDir).keys()], ['LIFT_GONE'])
+    })
+  })
+
+  it('skips a baselined code only when nothing but a throw reveals it', () => {
+    const [code] = readUnlistedBaseline()
+    const thrown = `export const GAP = '${code}'\nthrow new GoneException({ code: GAP })`
+    withFiles({ 'a.ts': thrown }, (dir) => assert.equal(scanSourceCodes(dir).has(code), false))
+    withFiles({ 'a.ts': `throw new GoneException({ code: '${code}' })` }, (dir) =>
+      assert.equal(scanSourceCodes(dir).has(code), true),
+    )
   })
 
   it('points to the real catalog folder by default', () => {

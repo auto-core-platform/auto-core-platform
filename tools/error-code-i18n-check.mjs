@@ -1,65 +1,11 @@
 #!/usr/bin/env node
-import fs from 'node:fs'
-import path from 'node:path'
 import {
   buildRegistryModel,
+  collectThrownCodes,
   findStaleArtifacts,
+  readUnlistedBaseline,
   renderGeneratedArtifacts,
 } from './public-error-registry-lib.mjs'
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '..')
-
-function loadJson(filePath) {
-  return JSON.parse(fs.readFileSync(filePath, 'utf8'))
-}
-
-const CORE_API_SRC = path.join(REPO_ROOT, 'apps/core-api/src')
-const BASELINE_PATH = path.join(
-  REPO_ROOT,
-  'tools/error-codes-unlisted-baseline.json',
-)
-const THROWN_EXCEPTION =
-  /new\s+(?:BadRequest|Unauthorized|Forbidden|NotFound|Conflict|UnprocessableEntity|Http|Gone|PayloadTooLarge|ServiceUnavailable|NotAcceptable)Exception\(\s*\{([^}]{0,600})/g
-
-function listSourceFiles(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) {
-      listSourceFiles(full, out)
-    } else if (
-      entry.name.endsWith('.ts') &&
-      !/\.(spec|test|e2e-spec)\.ts$/.test(entry.name)
-    ) {
-      out.push(full)
-    }
-  }
-  return out
-}
-
-/** Domain codes passed as `code:` (literal or exported constant) to a Nest HTTP exception in apps/core-api/src. */
-export function collectThrownCodes() {
-  const files = listSourceFiles(CORE_API_SRC)
-  const sources = files.map((file) => fs.readFileSync(file, 'utf8'))
-  const constants = new Map()
-  for (const src of sources) {
-    for (const m of src.matchAll(
-      /export const ([A-Z][A-Z0-9_]+)\s*=\s*'([A-Z][A-Z0-9_]+)'/g,
-    )) {
-      constants.set(m[1], m[2])
-    }
-  }
-  const thrown = new Set()
-  for (const src of sources) {
-    for (const m of src.matchAll(THROWN_EXCEPTION)) {
-      const c = m[1].match(
-        /\bcode:\s*(?:'([A-Z][A-Z0-9_]+)'|([A-Z][A-Z0-9_]+)\b)/,
-      )
-      const code = c ? (c[1] ?? constants.get(c[2])) : undefined
-      if (code) thrown.add(code)
-    }
-  }
-  return [...thrown].sort()
-}
 
 /**
  * A thrown domain code that is not a public wire code reaches clients as HTTP_<status> (AUT-1101, AUT-1995).
@@ -92,11 +38,9 @@ export function checkThrownCodesPublic(registry, baseline, thrown) {
  * buildRegistryModel throws when the catalog itself is not valid (texts, duplicates, codes missing in the catalog).
  */
 function collectErrors(model) {
-  const baseline = fs.existsSync(BASELINE_PATH)
-    ? loadJson(BASELINE_PATH).codes
-    : []
+  const thrown = [...collectThrownCodes().keys()].sort()
   return [
-    ...checkThrownCodesPublic(model, baseline, collectThrownCodes()),
+    ...checkThrownCodesPublic(model, readUnlistedBaseline(), thrown),
     ...findStaleArtifacts(renderGeneratedArtifacts(model)),
   ]
 }
