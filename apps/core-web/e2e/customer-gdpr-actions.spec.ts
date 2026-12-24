@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { watchErrors } from './helpers/agent-proposals'
-import { erasureStatus } from './utils/mock-erasure-status'
+import { erasureStatus } from './utils/erasure-status-data'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer } from './utils/mock-factories'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'

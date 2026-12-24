@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { erasureStatus } from './mock-erasure-status'
+import { erasureStatus } from './erasure-status-data'
 
 type Defaults = { page: RegExp; answers: Array<[RegExp, unknown]> }
 

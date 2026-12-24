@@ -72,6 +72,53 @@ function EraseConfirmation({ form, name }: { form: ReturnType<typeof useCustomer
   )
 }
 
+type EraseFormFooterProps = {
+  status: CustomerErasureStatus | undefined
+  reason: string | null
+  pending: boolean
+  onRequest: () => void
+}
+
+/** Cancel, plus what is still possible: recording a request, and the erasure with the reason it is locked. */
+function EraseFormFooter({ status, reason, pending, onRequest }: EraseFormFooterProps) {
+  const { t } = useTranslation('customers')
+  const erased = status?.erased === true
+  const canRequest = status !== undefined && !erased && !status.erasureRequestedAt
+  return (
+    <DialogFooter className='gap-2 sm:flex-wrap sm:space-x-0'>
+      <DialogClose asChild>
+        <Button type='button' variant='outline' className='min-h-11'>{t('gdpr.dialog.cancel')}</Button>
+      </DialogClose>
+      {canRequest ? (
+        <Button
+          type='button'
+          variant='secondary'
+          className='min-h-11'
+          data-testid='gdpr-erasure-request-btn'
+          data-action-id={ENTITY_ACTION_IDS.customerGdprRequestErasure}
+          onClick={onRequest}
+        >
+          {t('erasure.requestButton')}
+        </Button>
+      ) : null}
+      {erased ? null : (
+        <div className='flex flex-col items-stretch gap-1'>
+          <Button
+            type='submit'
+            variant='destructive'
+            className='min-h-11'
+            disabled={reason !== null || pending}
+            aria-describedby={disabledReasonDescribedBy(REASON_ID, reason)}
+          >
+            {t('gdpr.erase')}
+          </Button>
+          <DisabledReason id={REASON_ID} reason={reason} />
+        </div>
+      )}
+    </DialogFooter>
+  )
+}
+
 function EraseForm({ customer, status, onRequest, onClose }: EraseFormProps) {
   const { t } = useTranslation('customers')
   const name = getCustomerDisplayName(customer)
@@ -93,37 +140,7 @@ function EraseForm({ customer, status, onRequest, onClose }: EraseFormProps) {
       {blockedKey || erased ? null : <EraseConfirmation form={form} name={name} />}
       {form.error ? <p role='alert' className='text-sm text-destructive'>{form.error}</p> : null}
       {tyreSets.length > 0 ? <StoredTyreSetLinks sets={tyreSets} /> : null}
-      <DialogFooter className='gap-2 sm:flex-wrap sm:space-x-0'>
-        <DialogClose asChild>
-          <Button type='button' variant='outline' className='min-h-11'>{t('gdpr.dialog.cancel')}</Button>
-        </DialogClose>
-        {status && !erased && !status.erasureRequestedAt ? (
-          <Button
-            type='button'
-            variant='secondary'
-            className='min-h-11'
-            data-testid='gdpr-erasure-request-btn'
-            data-action-id={ENTITY_ACTION_IDS.customerGdprRequestErasure}
-            onClick={onRequest}
-          >
-            {t('erasure.requestButton')}
-          </Button>
-        ) : null}
-        {erased ? null : (
-          <div className='flex flex-col items-stretch gap-1'>
-            <Button
-              type='submit'
-              variant='destructive'
-              className='min-h-11'
-              disabled={reason !== null || form.pending}
-              aria-describedby={disabledReasonDescribedBy(REASON_ID, reason)}
-            >
-              {t('gdpr.erase')}
-            </Button>
-            <DisabledReason id={REASON_ID} reason={reason} />
-          </div>
-        )}
-      </DialogFooter>
+      <EraseFormFooter status={status} reason={reason} pending={form.pending} onRequest={onRequest} />
     </form>
   )
 }

@@ -140,13 +140,14 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
       const before = (await auditRows()).length;
       const server = app.getHttpServer();
       const path = `/api/customers/${customerId}`;
+      // Each request is built right before it is sent: supertest closes the server after every answer.
       for (const call of [
-        request(server).get(`${path}/erasure-status`),
-        request(server).post(`${path}/erase-request`).send({}),
-        request(server).post(`${path}/erasure-response-complete`),
-        request(server).post(`${path}/erase`),
+        () => request(server).get(`${path}/erasure-status`),
+        () => request(server).post(`${path}/erase-request`).send({}),
+        () => request(server).post(`${path}/erasure-response-complete`),
+        () => request(server).post(`${path}/erase`),
       ]) {
-        await call
+        await call()
           .set('Authorization', `Bearer ${memberTokens[role]}`)
           .expect(403);
       }

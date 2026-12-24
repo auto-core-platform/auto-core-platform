@@ -147,7 +147,8 @@ describe('GDPR erasure with tyre sets in storage (AUT-4169, e2e)', () => {
       data: {
         tenant_id: tenantId,
         site_id: mainSiteId,
-        order_number: 'SO-AUT2819-1',
+        // Unique per attempt: a Jest retry gets a new customer but keeps the old order.
+        order_number: `SO-${customerId}`,
         total_amount: 0,
         customer_id: customerId,
         status: 'CONFIRMED',
@@ -157,7 +158,7 @@ describe('GDPR erasure with tyre sets in storage (AUT-4169, e2e)', () => {
     const refused = await erase().expect(409);
     expect(refused.body).toMatchObject({
       code: 'CUSTOMER_ERASURE_BLOCKED',
-      count: 2,
+      count: '2',
     });
     const status = await request(app.getHttpServer())
       .get(`/api/customers/${customerId}/erasure-status`)

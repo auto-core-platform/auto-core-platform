@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { json, mockConsentPage } from './utils/consent-page-mock'
-import { erasureStatus } from './utils/mock-erasure-status'
+import { erasureStatus } from './utils/erasure-status-data'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
