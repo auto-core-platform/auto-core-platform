@@ -883,7 +883,9 @@
       "quickCost": {
         "freight": "Fracht",
         "packaging": "Verpackung",
-        "deposit": "Pfand"
+        "deposit": "Pfand",
+        "depositReturn": "Pfand retour",
+        "discount": "Rabatt"
       },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
@@ -924,7 +926,33 @@
       "changeVendorAction": "Wechseln",
       "addLineAction": "Position hinzufügen",
       "removeLineAction": "Position entfernen",
-      "lineOption": "Position {{index}}: {{label}}"
+      "lineOption": "Position {{index}}: {{label}}",
+      "quantityIssue": {
+        "required": "Menge fehlt",
+        "unreadable": "Menge nicht lesbar",
+        "zero": "Menge darf nicht 0 sein",
+        "minusWithOrder": "Minus nur ohne Bestellbezug"
+      },
+      "quantityBlocked": "Bitte die Menge der Positionen prüfen.",
+      "totalNotPositive": "Summe muss größer als 0 sein.",
+      "minusInPrice": "Minus bitte bei der Menge eingeben",
+      "discount": {
+        "mode": "Art",
+        "percent": "Prozent",
+        "amount": "Betrag",
+        "percentValue": "Prozent",
+        "amountValue": "Betrag (netto, €)",
+        "base": "von {{amount}} netto",
+        "preview": "Zeile: {{amount}} netto",
+        "submit": "Rabatt hinzufügen",
+        "issue": {
+          "noPositions": "Zuerst eine Position mit Preis erfassen",
+          "required": "Wert eingeben",
+          "unreadable": "Bitte eine Zahl größer 0 eingeben",
+          "percentTooHigh": "Höchstens 100 %",
+          "totalNotPositive": "Summe muss größer als 0 sein"
+        }
+      }
     },
     "payment": {
       "title": "Zahlung erfassen",
