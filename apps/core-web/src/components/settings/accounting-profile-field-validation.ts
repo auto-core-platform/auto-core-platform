@@ -91,8 +91,21 @@ function isChartAllowed(profileCode: string, chart: string): boolean {
 }
 
 /** `chart`, or the default of `profileCode` when the API would refuse `chart` for it. */
-export function chartForProfile(profileCode: string, chart: string): string {
+function chartForProfile(profileCode: string, chart: string): string {
   return isChartAllowed(profileCode, chart) ? chart : (CHARTS_BY_PROFILE[profileCode]?.[0] ?? chart)
+}
+
+type StoredChart = Pick<ProfileValues, 'profileCode' | 'chart'>
+
+/** The chart after selecting `profileCode`. Back on the stored system, the stored chart returns. */
+export function chartAfterSystemChange(profileCode: string, chart: string, saved: StoredChart | null): string {
+  return saved?.profileCode === profileCode ? saved.chart : chartForProfile(profileCode, chart)
+}
+
+/** Like the API: a stored chart outside the list stays valid while chart and system are unchanged. */
+function isChartValid(form: StoredChart, saved: StoredChart | null): boolean {
+  const unchanged = saved?.profileCode === form.profileCode && saved.chart === form.chart
+  return unchanged || isChartAllowed(form.profileCode, form.chart)
 }
 
 const showsRzl: FieldSpec['shown'] = (form, countryIso) => form.profileCode === RZL_PROFILE && countryIso === 'AT'
@@ -113,8 +126,7 @@ const FIELDS: readonly FieldSpec[] = [
     labelKey: 'legalEntities.profile.fields.chart',
     rule: 'chart',
     read: (form) => form.chart,
-    // The saved chart may belong to the system that was selected before.
-    restore: (form, saved) => ({ ...form, chart: chartForProfile(form.profileCode, saved.chart) }),
+    restore: (form, saved) => ({ ...form, chart: chartAfterSystemChange(form.profileCode, saved.chart, saved) }),
   },
   textField('rzlFirmNumber', { id: 'profile-rzl-firm-number', path: 'serializerParams.rzl.firmNumber', labelKey: 'legalEntities.profile.rzl.firmNumber', shown: showsRzl }),
   textField('rzlSteuercodeVat20', { id: 'profile-rzl-steuercode-20', path: 'serializerParams.rzl.steuercodes.vat20', labelKey: 'legalEntities.profile.rzl.steuercode20', rule: 'digits4', shown: showsRzl }),
@@ -145,8 +157,8 @@ const RULE_PATTERNS: Readonly<Record<PatternRule, RegExp>> = {
   month: /^([1-9]|1[0-2])$/,
 }
 
-function isValid(spec: FieldSpec, form: ProfileValues): boolean {
-  if (spec.rule === 'chart') return isChartAllowed(form.profileCode, form.chart)
+function isValid(spec: FieldSpec, form: ProfileValues, saved: StoredChart | null): boolean {
+  if (spec.rule === 'chart') return isChartValid(form, saved)
   const value = spec.read(form).trim()
   return !spec.rule || value === '' || RULE_PATTERNS[spec.rule].test(value)
 }
@@ -187,7 +199,7 @@ function keepSavedMappingRules(rules: AccountingMappingRule[], saved: Accounting
 
 /** What may be sent: every invalid field keeps its saved value, the other fields still save. */
 export function keepSavedInvalidFields<T extends ProfileValues>(form: T, saved: T): T {
-  const next = FIELDS.filter((spec) => !isValid(spec, form)).reduce((result, spec) => spec.restore(result, saved), form)
+  const next = FIELDS.filter((spec) => !isValid(spec, form, saved)).reduce((result, spec) => spec.restore(result, saved), form)
   return { ...next, mappingRules: keepSavedMappingRules(form.mappingRules, saved.mappingRules) }
 }
 
@@ -207,11 +219,16 @@ function ruleMessage(rule: Rule, profileCode: string, t: TFunction<'settings'>):
 }
 
 /** Errors of the shown inputs that keep their value from being sent. */
-function ruleErrorsOf(form: ProfileValues, countryIso: string, t: TFunction<'settings'>): ProfileFieldErrors {
+function ruleErrorsOf(
+  form: ProfileValues,
+  saved: StoredChart | null,
+  countryIso: string,
+  t: TFunction<'settings'>,
+): ProfileFieldErrors {
   const errors: ProfileFieldErrors = {}
   for (const spec of FIELDS) {
     const shown = spec.shown?.(form, countryIso) ?? true
-    if (shown && spec.rule && !isValid(spec, form)) errors[spec.id] = ruleMessage(spec.rule, form.profileCode, t)
+    if (shown && spec.rule && !isValid(spec, form, saved)) errors[spec.id] = ruleMessage(spec.rule, form.profileCode, t)
   }
   return { ...errors, ...mappingErrorsOf(form, t) }
 }
@@ -253,7 +270,11 @@ function withVisibleFieldNames(error: unknown, paths: string[], t: TFunction<'se
   })
 }
 
-export function useProfileFieldValidation(form: ProfileValues | null, countryIso: string) {
+export function useProfileFieldValidation(
+  form: ProfileValues | null,
+  countryIso: string,
+  saved: StoredChart | null = null,
+) {
   const { t } = useTranslation('settings')
   const [rejected, setRejected] = React.useState<Rejected>({})
 
@@ -274,7 +295,7 @@ export function useProfileFieldValidation(form: ProfileValues | null, countryIso
 
   const clearRejected = React.useCallback(() => setRejected({}), [])
 
-  const ruleErrors = form ? ruleErrorsOf(form, countryIso, t) : {}
+  const ruleErrors = form ? ruleErrorsOf(form, saved, countryIso, t) : {}
   const fieldErrors = { ...(form ? rejectedErrorsOf(form, rejected, t) : {}), ...ruleErrors }
   const hasInvalidInput = Object.keys(ruleErrors).length > 0
   return { fieldErrors, hasInvalidInput, toFieldError, clearRejected }

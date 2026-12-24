@@ -86,7 +86,7 @@ import { LegalEntitySectionNav } from './LegalEntitySectionNav'
 import type { LegalEntitySection } from './legal-entity-sections'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
 import {
-  chartForProfile,
+  chartAfterSystemChange,
   keepSavedInvalidFields,
   mappingInputIds,
   profileSaveIndicatorStatus,
@@ -765,12 +765,15 @@ export function LegalEntityAccountingProfileForm({
   const [form, setForm] = React.useState<ProfileFormState | null>(null)
   const [version, setVersion] = React.useState(1)
   const lastSavedRef = React.useRef('')
+  // The stored form for rendering; `lastSavedRef` serves the save callback.
+  const [savedForm, setSavedForm] = React.useState<ProfileFormState | null>(null)
   const updateMutationRef = React.useRef(updateMutation)
   const versionRef = React.useRef(1)
   const previousEntityIdRef = React.useRef(entity.id)
   const { fieldErrors, hasInvalidInput, toFieldError, clearRejected } = useProfileFieldValidation(
     form,
     entity.country_iso,
+    savedForm,
   )
 
   React.useEffect(() => {
@@ -788,6 +791,7 @@ export function LegalEntityAccountingProfileForm({
       setVersion(profile.version)
       versionRef.current = profile.version
       lastSavedRef.current = JSON.stringify(nextForm)
+      setSavedForm(nextForm)
       previousEntityIdRef.current = entity.id
       return
     }
@@ -798,6 +802,7 @@ export function LegalEntityAccountingProfileForm({
       setVersion(profile.version)
       versionRef.current = profile.version
       lastSavedRef.current = JSON.stringify(nextForm)
+      setSavedForm(nextForm)
     }
   }, [entity.id, form, profile])
 
@@ -820,6 +825,7 @@ export function LegalEntityAccountingProfileForm({
 
       clearRejected()
       lastSavedRef.current = serialized
+      setSavedForm(sendable)
       versionRef.current = updated.version
       setVersion(updated.version)
     },
@@ -983,7 +989,7 @@ export function LegalEntityAccountingProfileForm({
             updateForm((current) => ({
               ...current,
               profileCode,
-              chart: chartForProfile(profileCode, current.chart),
+              chart: chartAfterSystemChange(profileCode, current.chart, savedForm),
               formatVersion: findAccountingSystem(profileCode)?.formatVersion ?? current.formatVersion,
               isEnabled: current.profileCode === profileCode ? current.isEnabled : false,
             }))

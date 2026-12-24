@@ -7,7 +7,7 @@ import { getSaveErrorMessage } from '@/lib/save-error-message'
 
 import { LegalEntityAccountingProfileForm } from './LegalEntitiesSettingsTab'
 import {
-  chartForProfile,
+  chartAfterSystemChange,
   keepSavedInvalidFields,
   profileSaveIndicatorStatus,
   useProfileFieldValidation,
@@ -277,15 +277,53 @@ describe('AUT-2896: accounting profile field validation', () => {
     ['ACP-RZL-AT-EUR-1', 'EKR', 'UGB'],
     ['ACP-BMD-AT-EUR-1', 'SKR04', 'UGB'],
   ])('never sends a chart %s refuses (%s)', (profileCode, chart, fallback) => {
-    const sent = keepSavedInvalidFields(values({ profileCode, chart }), values({ chart }))
+    // The chart is stored under another system, so the API would check it.
+    const sent = keepSavedInvalidFields(values({ profileCode, chart }), values({ profileCode: 'OTHER', chart }))
 
     expect(sent.chart).toBe(fallback)
   })
 
   it('switching the system replaces a chart the new system refuses', () => {
-    expect(chartForProfile('ACP-DATEV-DE-EUR-1', 'UGB')).toBe('SKR03')
-    expect(chartForProfile('ACP-RZL-AT-EUR-1', 'EA')).toBe('EA')
-    expect(chartForProfile('ACP-RZL-AT-EUR-1', '')).toBe('')
+    expect(chartAfterSystemChange('ACP-DATEV-DE-EUR-1', 'UGB', null)).toBe('SKR03')
+    expect(chartAfterSystemChange('ACP-RZL-AT-EUR-1', 'EA', null)).toBe('EA')
+    expect(chartAfterSystemChange('ACP-RZL-AT-EUR-1', '', null)).toBe('')
+  })
+
+  it('brings the stored chart back when the stored system is selected again', () => {
+    const saved = { profileCode: 'ACP-DATEV-DE-EUR-1', chart: 'skr04' }
+
+    expect(chartAfterSystemChange('ACP-DATEV-DE-EUR-1', 'UGB', saved)).toBe('skr04')
+  })
+
+  describe('a stored chart outside the list (DATEV, skr04)', () => {
+    const datevEntity = { ...entity, country_iso: 'DE' } as LegalEntityRecord
+
+    beforeEach(() => {
+      profileFixture = { ...profileFixture, profile_code: 'ACP-DATEV-DE-EUR-1', chart: 'skr04' }
+    })
+
+    it('is not reported as invalid on load', async () => {
+      const onSaveStatusChange = vi.fn()
+      render(<LegalEntityAccountingProfileForm entity={datevEntity} onSaveStatusChange={onSaveStatusChange} />)
+      await passDebounce()
+
+      expect(screen.getByLabelText(profileTexts.fields.chart)).not.toHaveAttribute('aria-invalid', 'true')
+      expect(onSaveStatusChange).not.toHaveBeenCalledWith('invalid')
+    })
+
+    it.each([
+      ['left alone', null],
+      ['replaced by a newly typed invalid one', 'abc'],
+    ])('is sent unchanged with another field when %s', async (_name, typed) => {
+      render(<LegalEntityAccountingProfileForm entity={datevEntity} />)
+
+      if (typed) type(profileTexts.fields.chart, typed)
+      type(profileTexts.fields.advisorNumber, '1001')
+      await passDebounce()
+
+      expect(updateMutateAsync).toHaveBeenCalledTimes(1)
+      expect(updateMutateAsync.mock.calls[0][0]).toMatchObject({ advisorNumber: '1001', chart: 'skr04' })
+    })
   })
 
   it('shows no error for a field the selected system hides', () => {
