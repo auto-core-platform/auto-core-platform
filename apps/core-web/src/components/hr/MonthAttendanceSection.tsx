@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
 import { useHrAttendance, useHrAttendanceCalendar, useHrAttendanceDayTotals } from '@/api/hr'
@@ -15,13 +15,14 @@ import { MonthDayList } from '@/components/hr/MonthDayList'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
+import { MonthSwitcher } from '@/components/hr/MonthSwitcher'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatMonthYear } from '@/lib/format'
-import { parseMonthParam, shiftMonth } from '@/pages/hr/leave-month-url-state'
+import { parseMonthParam } from '@/pages/hr/leave-month-url-state'
 import {
   buildMonthRows,
   formatHoursMinutes,
+  monthRange,
   sortMonthRows,
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
@@ -39,39 +40,6 @@ type MonthAttendanceSectionProps = {
   timezone: string
   employeeNames: ReadonlyMap<string, string>
   onOpenDay: (employeeId: string, day: string) => void
-}
-
-function monthRange(month: string) {
-  const [year, monthNumber] = month.split('-').map(Number)
-  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
-  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
-}
-
-function monthLabel(month: string): string {
-  const [year, monthNumber] = month.split('-').map(Number)
-  return formatMonthYear(new Date(Date.UTC(year, monthNumber - 1, 1)), 'UTC')
-}
-
-function MonthSwitcher({ month, currentMonth, onChange }: { month: string; currentMonth: string; onChange: (month: string) => void }) {
-  const { t } = useTranslation('common')
-  const previousMonth = shiftMonth(currentMonth, -1)
-  return (
-    <div role='group' aria-label={t('period.quickSelect')} className='flex flex-wrap items-center gap-2'>
-      <Button type='button' variant='outline' size='icon' className='min-h-11 min-w-11' aria-label={t('period.previousMonthShift')} onClick={() => onChange(shiftMonth(month, -1))}>
-        <ChevronLeft />
-      </Button>
-      <span className='min-w-32 text-center text-sm font-medium' data-testid='month-attendance-label'>{monthLabel(month)}</span>
-      <Button type='button' variant='outline' size='icon' className='min-h-11 min-w-11' aria-label={t('period.nextMonthShift')} onClick={() => onChange(shiftMonth(month, 1))}>
-        <ChevronRight />
-      </Button>
-      <Button type='button' size='sm' className='min-h-11' variant={month === previousMonth ? 'default' : 'outline'} aria-pressed={month === previousMonth} onClick={() => onChange(previousMonth)}>
-        {t('period.presets.previousMonth')}
-      </Button>
-      <Button type='button' size='sm' className='min-h-11' variant={month === currentMonth ? 'default' : 'outline'} aria-pressed={month === currentMonth} onClick={() => onChange(currentMonth)}>
-        {t('period.presets.currentMonth')}
-      </Button>
-    </div>
-  )
 }
 
 /** Reads the expanded row itself, so toggling keeps the columns (and with them the focused button) mounted. */

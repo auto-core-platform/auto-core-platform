@@ -546,6 +546,8 @@
   "IMPORT_SNAPSHOT_DATE_IN_FUTURE": "Das Stichtagsdatum liegt in der Zukunft. Bitte geben Sie ein Datum bis heute an.",
   "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": "Die aktuellen offenen Posten sind neuer als diese Datei. Beim Anwenden werden sie nur nach Bestätigung ersetzt.",
   "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "Die Datei ist älter als die aktuellen offenen Posten. Bitte bestätigen Sie das Ersetzen.",
+  "IMPORT_SNAPSHOT_NO_PREVIOUS": "Es gibt keinen früheren Stand, der wiederhergestellt werden kann.",
+  "IMPORT_SNAPSHOT_NOT_CURRENT": "Der Stand hat sich geändert. Bitte laden Sie den Verlauf neu.",
   "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": "Viele Posten fallen weg oder das Quellsystem wechselt. Bitte bestätigen Sie das Ersetzen.",
   "IMPORT_UNKNOWN_OWNER": "Der Fahrzeughalter wurde nicht gefunden. Bitte prüfen Sie die externe Kundennummer oder importieren Sie den Kunden zuerst.",
   "IMPORT_UNKNOWN_REVENUE_GROUP": "Die Erlösgruppe wurde nicht gefunden. Bitte prüfen Sie den Code oder legen Sie die Erlösgruppe zuerst an.",

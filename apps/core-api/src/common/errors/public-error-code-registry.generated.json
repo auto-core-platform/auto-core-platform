@@ -2128,6 +2128,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_SNAPSHOT_NOT_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_NO_PREVIOUS": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": {
       "public": true,
       "params": []

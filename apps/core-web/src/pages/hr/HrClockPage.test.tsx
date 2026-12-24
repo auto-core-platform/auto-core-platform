@@ -27,6 +27,8 @@ const apiMocks = vi.hoisted(() => ({
   useHrAttendanceDayTotals: vi.fn(),
   useHrAttendanceCalendar: vi.fn(),
   useHrAttendanceSummary: vi.fn(),
+  useHrMyAttendance: vi.fn(),
+  useHrMyAttendanceDayTotals: vi.fn(),
   useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
@@ -52,6 +54,8 @@ vi.mock('@/api/hr', () => ({
   useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
   useHrAttendanceCalendar: apiMocks.useHrAttendanceCalendar,
   useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
+  useHrMyAttendance: apiMocks.useHrMyAttendance,
+  useHrMyAttendanceDayTotals: apiMocks.useHrMyAttendanceDayTotals,
   useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
   useConfirmAttendanceReview: () => ({ mutate: vi.fn(), isPending: false }),
@@ -174,6 +178,8 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'SALES') 
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
   apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(undefined))
   apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
+  apiMocks.useHrMyAttendance.mockReturnValue(createQueryResult([]))
+  apiMocks.useHrMyAttendanceDayTotals.mockReturnValue(createQueryResult([]))
   apiMocks.useHrAttendanceDayTotals.mockReturnValue(createQueryResult([]))
   apiMocks.useHrAttendanceCalendar.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
@@ -210,12 +216,28 @@ describe('HrClockPage', () => {
     setupMocks()
   })
 
+  it('shows a member without attendance rights their own past days (AUT-3021)', () => {
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: deHr.clock.myTimes.days })).toBeTruthy()
+    expect(screen.getByTestId('my-month-work').textContent).toBe(`${deHr.clock.summary.work}0:00 h`)
+    expect(screen.getByText(deHr.clock.myTimes.empty)).toBeTruthy()
+  })
+
+  it.each(['OWNER', 'ADMIN'] as const)('adds no own-days section for %s, who has the team month view', (role) => {
+    setupMocks(role)
+    renderPage()
+
+    expect(screen.queryByRole('heading', { name: deHr.clock.myTimes.days })).toBeNull()
+    expect(apiMocks.useHrMyAttendance).not.toHaveBeenCalled()
+  })
+
   it('renders the linked employee state, four punch buttons, the correction request, and tenant-local timeline', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: deHr.clock.pageTitle })).toBeInTheDocument()
     expect(screen.getByText('Eingestempelt')).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(5)
+    expect(within(screen.getByTestId('hr-clock-header')).getAllByRole('button')).toHaveLength(4)
     expect(screen.getByRole('button', { name: deHr.clock.request.open })).toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: punch.clockIn })).toBeInTheDocument()

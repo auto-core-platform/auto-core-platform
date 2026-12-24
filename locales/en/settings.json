@@ -2523,6 +2523,22 @@
     }
   },
   "dataImport": {
+    "restore": {
+      "title": "Restore previous snapshot",
+      "hintLabel": "About restoring",
+      "keepsRows": "No rows are deleted.",
+      "current": "Current (will be replaced)",
+      "previous": "Previous (becomes current)",
+      "asOf": "As of",
+      "count": "Count",
+      "sum": "Open total",
+      "cancel": "Cancel",
+      "submit": "Restore",
+      "noPrevious": "There is no earlier snapshot",
+      "done": "Previous snapshot restored",
+      "loadFailed": "Snapshots not loaded",
+      "failed": "Restore failed"
+    },
     "stepsNavAria": "Import wizard steps",
     "steps": {
       "source": "Source",
@@ -2842,6 +2858,7 @@
         "createdAt": "Date"
       },
       "actions": {
+        "restorePrevious": "Restore previous snapshot",
         "open": "Open",
         "resume": "Resume",
         "cancel": "Cancel",

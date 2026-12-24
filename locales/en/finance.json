@@ -1708,6 +1708,10 @@
     "overdueOnly": "Overdue only",
     "customerFilter": "Filter customer",
     "allCustomers": "All customers",
+    "legalEntityFilter": "Legal entity",
+    "allLegalEntities": "All legal entities",
+    "entityTotal": "{{name}}: {{amount}} open · overdue: {{overdue}}",
+    "asOfNoteEntities": "Payments after each balance date are not included.",
     "search": "Search",
     "searchPlaceholder": "Search document or customer",
     "customerSearchPlaceholder": "Search customer…",
@@ -1722,6 +1726,7 @@
     "forbidden": "No access to open items.",
     "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
+      "legalEntity": "Legal entity",
       "customer": "Customer",
       "docType": "Type",
       "docNo": "Document",
