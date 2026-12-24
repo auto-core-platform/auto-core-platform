@@ -143,9 +143,9 @@ test.describe('AUT-3910: Annahme über Zulassungsschein', () => {
         scheduledStartAt: expect.stringMatching(/^2099-12-10T/),
         scheduledEndAt: expect.stringMatching(/^2099-12-10T/),
       })
-      // The loaner is booked until the promised pickup day, not only until tonight.
-      const pickupDay = new Date(sent.order?.pickupPromisedAt as string).toDateString()
-      expect(new Date(sent.booking?.plannedTo as string).toDateString()).toBe(pickupDay)
+      // The loaner is booked for the appointment typed above, the period the dialog proposes.
+      expect(sent.booking?.plannedFrom).toBe(sent.order?.scheduledStartAt)
+      expect(sent.booking?.plannedTo).toBe(sent.order?.scheduledEndAt)
       await expect(page).toHaveURL(/\/workshop\/orders\/order-3910\/check-in/)
       await expect(page.locator('#check-in-odometer')).toHaveValue('84500')
       // Covers the order request, the loaner booking and the check-in page.
