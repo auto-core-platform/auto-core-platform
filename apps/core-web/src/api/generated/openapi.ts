@@ -3123,6 +3123,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_closurePreview"];
+        put?: never;
+        post: operations["LegacyOpenItemController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items": {
         parameters: {
             query?: never;
@@ -15897,6 +15913,19 @@ export interface components {
             documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
         };
+        AccountingExportDocumentRefDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            /** @example 2026-01-15 */
+            date: string;
+        };
+        AccountingExportChangesDto: {
+            added: components["schemas"]["AccountingExportDocumentRefDto"][];
+            changed: components["schemas"]["AccountingExportDocumentRefDto"][];
+            cancelled: components["schemas"]["AccountingExportDocumentRefDto"][];
+        };
         AccountingExportOverlapSummaryDto: {
             id: string;
             dateFrom: string;
@@ -15904,6 +15933,8 @@ export interface components {
             createdAt: string;
             fileSha256: string;
             documentCount: number;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun?: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportPreviewResponseDto: {
             legalEntityId: string;
@@ -15974,6 +16005,8 @@ export interface components {
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportRunDocumentDto: {
             id: string;
@@ -16003,6 +16036,8 @@ export interface components {
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
             documents: components["schemas"]["AccountingExportRunDocumentDto"][];
@@ -16096,6 +16131,10 @@ export interface components {
              * @example /sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d
              */
             href: string;
+            /** @description Time of the latest export run that wrote this document; null if none did. */
+            exportedAt: string | null;
+            /** @description The document content differs from what that run wrote. */
+            changedSinceExport: boolean;
         };
         AccountingExportReadinessMetaDto: {
             total: number;
@@ -16120,6 +16159,25 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        LegacyOpenItemClosureCandidateDto: {
+            legal_entity_id: string;
+            legal_entity_name: string;
+            count: number;
+            remaining_amount: string;
+            as_of: string;
+        };
+        LegacyOpenItemClosurePreviewDto: {
+            legal_entities: components["schemas"]["LegacyOpenItemClosureCandidateDto"][];
+        };
+        CloseLegacyOpenItemsDto: {
+            legal_entity_id: string;
+            /** @description Open items shown in the confirmation */
+            expected_count: number;
+            /** @description Sum shown in the confirmation, two decimals */
+            expected_remaining_amount: string;
+            /** @description Snapshot day shown in the confirmation */
+            expected_as_of: string;
         };
         LegacyOpenItemInstalmentDto: {
             due_date: string;
@@ -16162,6 +16220,8 @@ export interface components {
         };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             page: number;
             page_size: number;
             /** @description Items in the filtered snapshot */
@@ -16179,6 +16239,8 @@ export interface components {
         };
         LegacyOpenItemCustomerTotalListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             items: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
             page: number;
             page_size: number;
@@ -16461,6 +16523,11 @@ export interface components {
             /** @description Entries booked later than today + 1 day, skipped on import. */
             rejectedFutureCount: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
+            /**
+             * @description Closing balance minus opening balance plus entries; null without both balances.
+             * @example 3900.00
+             */
+            balanceDifference: string | null;
             /** @description Pending entries (PDNG), not imported. */
             skippedPendingCount: number;
             deduplicated: boolean;
@@ -16611,6 +16678,17 @@ export interface components {
             booking_from: string | null;
             /** @example 2026-12-05 */
             booking_to: string | null;
+            /** @example 1000.00 */
+            opening_balance: string | null;
+            /** @example 5000.00 */
+            closing_balance: string | null;
+            /**
+             * @description Closing balance minus opening balance plus entries.
+             * @example 3900.00
+             */
+            balance_difference: string | null;
+            /** @description Opening balance minus the previous closing balance when they differ: a statement is missing. */
+            balance_break: string | null;
             createdAt: string;
         };
         ListBankStatementImportsResponseDto: {
@@ -16623,6 +16701,19 @@ export interface components {
             /** @example 2026-12-05 */
             to: string;
         };
+        BankImportBalanceIssueDto: {
+            /** Format: uuid */
+            import_id: string;
+            /**
+             * @description Balances and entries of one statement differ, or it does not continue the previous one.
+             * @enum {string}
+             */
+            kind: "DIFFERENCE" | "MISSING_STATEMENT";
+            booking_from: string | null;
+            booking_to: string | null;
+            /** @example 3900.00 */
+            amount: string;
+        };
         BankImportAccountDto: {
             /** Format: uuid */
             legal_entity_id: string;
@@ -16634,6 +16725,7 @@ export interface components {
              */
             booked_until: string | null;
             gaps: components["schemas"]["BookingPeriodDto"][];
+            balance_issues: components["schemas"]["BankImportBalanceIssueDto"][];
         };
         BankImportAccountsResponseDto: {
             data: components["schemas"]["BankImportAccountDto"][];
@@ -33306,6 +33398,7 @@ export interface operations {
                 dateFrom: string;
                 dateTo: string;
                 documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+                exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
@@ -33328,6 +33421,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
                 };
+            };
+        };
+    };
+    LegacyOpenItemController_closurePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemClosurePreviewDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseLegacyOpenItemsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

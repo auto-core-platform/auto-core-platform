@@ -9583,6 +9583,7 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maximum": 100,
               "default": 25,
               "type": "number"
             }
@@ -9774,6 +9775,18 @@
             }
           },
           {
+            "name": "exportStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EXPORTED",
+                "NOT_EXPORTED"
+              ]
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": true,
             "in": "query",
@@ -9895,6 +9908,49 @@
         },
         "tags": [
           "AccountingExportReadiness"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/closure": {
+      "get": {
+        "operationId": "LegacyOpenItemController_closurePreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemClosurePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      },
+      "post": {
+        "operationId": "LegacyOpenItemController_close",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseLegacyOpenItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
         ]
       }
     },
@@ -50959,6 +51015,65 @@
           "message"
         ]
       },
+      "AccountingExportDocumentRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-01-15"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "date"
+        ]
+      },
+      "AccountingExportChangesDto": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportDocumentRefDto"
+            }
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportDocumentRefDto"
+            }
+          },
+          "cancelled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportDocumentRefDto"
+            }
+          }
+        },
+        "required": [
+          "added",
+          "changed",
+          "cancelled"
+        ]
+      },
       "AccountingExportOverlapSummaryDto": {
         "type": "object",
         "properties": {
@@ -50979,6 +51094,16 @@
           },
           "documentCount": {
             "type": "number"
+          },
+          "changesSinceRun": {
+            "nullable": true,
+            "description": "Differences since this run; null without access to all its sites.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountingExportChangesDto"
+              }
+            ]
           }
         },
         "required": [
@@ -51208,6 +51333,16 @@
             "type": "string",
             "nullable": true,
             "example": "ACP-RZL-AT-EUR-1"
+          },
+          "changesSinceRun": {
+            "nullable": true,
+            "description": "Differences since this run; null without access to all its sites.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountingExportChangesDto"
+              }
+            ]
           }
         },
         "required": [
@@ -51225,7 +51360,8 @@
           "createdAt",
           "createdByUserId",
           "createdByName",
-          "profileCode"
+          "profileCode",
+          "changesSinceRun"
         ]
       },
       "AccountingExportRunDocumentDto": {
@@ -51318,6 +51454,16 @@
             "nullable": true,
             "example": "ACP-RZL-AT-EUR-1"
           },
+          "changesSinceRun": {
+            "nullable": true,
+            "description": "Differences since this run; null without access to all its sites.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountingExportChangesDto"
+              }
+            ]
+          },
           "profileSnapshot": {
             "type": "object"
           },
@@ -51364,6 +51510,7 @@
           "createdByUserId",
           "createdByName",
           "profileCode",
+          "changesSinceRun",
           "profileSnapshot",
           "documentManifest",
           "documents",
@@ -51669,6 +51816,15 @@
             "type": "string",
             "description": "In-app path of the document, where its blockers can be reviewed and fixed.",
             "example": "/sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d"
+          },
+          "exportedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Time of the latest export run that wrote this document; null if none did."
+          },
+          "changedSinceExport": {
+            "type": "boolean",
+            "description": "The document content differs from what that run wrote."
           }
         },
         "required": [
@@ -51682,7 +51838,9 @@
           "grossTotal",
           "status",
           "blockers",
-          "href"
+          "href",
+          "exportedAt",
+          "changedSinceExport"
         ]
       },
       "AccountingExportReadinessMetaDto": {
@@ -51771,6 +51929,78 @@
           "tenantWideBlockers",
           "data",
           "meta"
+        ]
+      },
+      "LegacyOpenItemClosureCandidateDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "legal_entity_name",
+          "count",
+          "remaining_amount",
+          "as_of"
+        ]
+      },
+      "LegacyOpenItemClosurePreviewDto": {
+        "type": "object",
+        "properties": {
+          "legal_entities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemClosureCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "legal_entities"
+        ]
+      },
+      "CloseLegacyOpenItemsDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "expected_count": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Open items shown in the confirmation"
+          },
+          "expected_remaining_amount": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "Sum shown in the confirmation, two decimals"
+          },
+          "expected_as_of": {
+            "type": "string",
+            "maxLength": 10,
+            "description": "Snapshot day shown in the confirmation"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "expected_count",
+          "expected_remaining_amount",
+          "expected_as_of"
         ]
       },
       "LegacyOpenItemInstalmentDto": {
@@ -51933,6 +52163,10 @@
             "type": "string",
             "nullable": true
           },
+          "closed": {
+            "type": "boolean",
+            "description": "No current snapshot because the legacy stock was closed"
+          },
           "page": {
             "type": "number"
           },
@@ -51958,6 +52192,7 @@
         },
         "required": [
           "as_of",
+          "closed",
           "page",
           "page_size",
           "total",
@@ -52001,6 +52236,10 @@
             "type": "string",
             "nullable": true
           },
+          "closed": {
+            "type": "boolean",
+            "description": "No current snapshot because the legacy stock was closed"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -52026,6 +52265,7 @@
         },
         "required": [
           "as_of",
+          "closed",
           "items",
           "page",
           "page_size",
@@ -52879,6 +53119,12 @@
               "$ref": "#/components/schemas/BankImportWarningDto"
             }
           },
+          "balanceDifference": {
+            "type": "string",
+            "nullable": true,
+            "example": "3900.00",
+            "description": "Closing balance minus opening balance plus entries; null without both balances."
+          },
           "skippedPendingCount": {
             "type": "number",
             "description": "Pending entries (PDNG), not imported."
@@ -52904,6 +53150,7 @@
           "skippedZeroCount",
           "rejectedFutureCount",
           "warnings",
+          "balanceDifference",
           "skippedPendingCount",
           "deduplicated"
         ]
@@ -53340,6 +53587,27 @@
             "nullable": true,
             "example": "2026-12-05"
           },
+          "opening_balance": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000.00"
+          },
+          "closing_balance": {
+            "type": "string",
+            "nullable": true,
+            "example": "5000.00"
+          },
+          "balance_difference": {
+            "type": "string",
+            "nullable": true,
+            "example": "3900.00",
+            "description": "Closing balance minus opening balance plus entries."
+          },
+          "balance_break": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opening balance minus the previous closing balance when they differ: a statement is missing."
+          },
           "createdAt": {
             "type": "string"
           }
@@ -53360,6 +53628,10 @@
           "total_entries",
           "booking_from",
           "booking_to",
+          "opening_balance",
+          "closing_balance",
+          "balance_difference",
+          "balance_break",
           "createdAt"
         ]
       },
@@ -53398,6 +53670,42 @@
           "to"
         ]
       },
+      "BankImportBalanceIssueDto": {
+        "type": "object",
+        "properties": {
+          "import_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DIFFERENCE",
+              "MISSING_STATEMENT"
+            ],
+            "description": "Balances and entries of one statement differ, or it does not continue the previous one."
+          },
+          "booking_from": {
+            "type": "string",
+            "nullable": true
+          },
+          "booking_to": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "example": "3900.00"
+          }
+        },
+        "required": [
+          "import_id",
+          "kind",
+          "booking_from",
+          "booking_to",
+          "amount"
+        ]
+      },
       "BankImportAccountDto": {
         "type": "object",
         "properties": {
@@ -53422,6 +53730,12 @@
             "items": {
               "$ref": "#/components/schemas/BookingPeriodDto"
             }
+          },
+          "balance_issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportBalanceIssueDto"
+            }
           }
         },
         "required": [
@@ -53429,7 +53743,8 @@
           "receiving_iban",
           "last_import",
           "booked_until",
-          "gaps"
+          "gaps",
+          "balance_issues"
         ]
       },
       "BankImportAccountsResponseDto": {

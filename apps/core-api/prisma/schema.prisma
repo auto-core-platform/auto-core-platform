@@ -942,6 +942,10 @@ model BankStatementImport {
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date
+  /// AUT-2926 booked balances of the file (debit negative); difference = closing - (opening + entries).
+  opening_balance     Decimal?          @db.Decimal(14, 2)
+  closing_balance     Decimal?          @db.Decimal(14, 2)
+  balance_difference  Decimal?          @db.Decimal(14, 2)
   transactions        BankTransaction[]
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt

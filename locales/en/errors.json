@@ -632,6 +632,8 @@
     "LEAVE_SPANS_TWO_YEARS": "Spans two years – please split it.",
     "LEAVE_START_IN_PAST": "Start today or later.",
     "LEGACY_DOCUMENT_UNSUPPORTED": "Legacy document is not supported.",
+    "LEGACY_OPEN_ITEM_CLOSURE_OUTDATED": "The open items changed in the meantime. Please check again.",
+    "LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE": "There are no open items to close.",
     "LEGACY_SNAPSHOT_UNAVAILABLE": "Committed invoice has no renderable snapshot. Historical remediation is required.",
     "LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID": "The IBAN is not valid. Please check it.",
     "LEGAL_ENTITY_BIC_INVALID": "Invalid BIC, e.g. BKAUATWW.",

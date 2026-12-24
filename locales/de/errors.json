@@ -632,6 +632,8 @@
     "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",
     "LEAVE_START_IN_PAST": "Beginn frühestens heute.",
     "LEGACY_DOCUMENT_UNSUPPORTED": "Dieser Altbeleg wird nicht unterstützt.",
+    "LEGACY_OPEN_ITEM_CLOSURE_OUTDATED": "Der Bestand hat sich inzwischen geändert. Bitte erneut prüfen.",
+    "LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE": "Es gibt keine offenen Posten zum Abschließen.",
     "LEGACY_SNAPSHOT_UNAVAILABLE": "Für diese gebuchte Rechnung ist keine Druckansicht vorhanden. Bitte wenden Sie sich an den Support.",
     "LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID": "Die IBAN ist ungültig. Bitte prüfen.",
     "LEGAL_ENTITY_BIC_INVALID": "BIC ungültig, z. B. BKAUATWW.",

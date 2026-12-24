@@ -88,6 +88,15 @@ export class BankStatementImportResponseDto {
   @ApiProperty({ type: () => [BankImportWarningDto] })
   warnings!: BankImportWarningDto[];
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '3900.00',
+    description:
+      'Closing balance minus opening balance plus entries; null without both balances.',
+  })
+  balanceDifference!: string | null;
+
   @ApiProperty({ description: 'Pending entries (PDNG), not imported.' })
   skippedPendingCount!: number;
 
@@ -464,6 +473,28 @@ export class BankStatementImportItemDto {
   @ApiProperty({ type: String, nullable: true, example: '2026-12-05' })
   booking_to!: string | null;
 
+  @ApiProperty({ type: String, nullable: true, example: '1000.00' })
+  opening_balance!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '5000.00' })
+  closing_balance!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '3900.00',
+    description: 'Closing balance minus opening balance plus entries.',
+  })
+  balance_difference!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Opening balance minus the previous closing balance when they differ: a statement is missing.',
+  })
+  balance_break!: string | null;
+
   @ApiProperty()
   createdAt!: string;
 }
@@ -498,6 +529,27 @@ export class ListBankStatementImportsResponseDto {
   meta!: ListCursorPageMetaDto;
 }
 
+export class BankImportBalanceIssueDto {
+  @ApiProperty({ format: 'uuid' })
+  import_id!: string;
+
+  @ApiProperty({
+    enum: ['DIFFERENCE', 'MISSING_STATEMENT'],
+    description:
+      'Balances and entries of one statement differ, or it does not continue the previous one.',
+  })
+  kind!: 'DIFFERENCE' | 'MISSING_STATEMENT';
+
+  @ApiProperty({ type: String, nullable: true })
+  booking_from!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  booking_to!: string | null;
+
+  @ApiProperty({ example: '3900.00' })
+  amount!: string;
+}
+
 export class BankImportAccountDto {
   @ApiProperty({ format: 'uuid' })
   legal_entity_id!: string;
@@ -518,6 +570,9 @@ export class BankImportAccountDto {
 
   @ApiProperty({ type: [BookingPeriodDto] })
   gaps!: BookingPeriodDto[];
+
+  @ApiProperty({ type: [BankImportBalanceIssueDto] })
+  balance_issues!: BankImportBalanceIssueDto[];
 }
 
 export class BankImportAccountsResponseDto {

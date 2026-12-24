@@ -866,7 +866,8 @@
       "free_one": "{{hours}} h free · {{count}} order",
       "free_other": "{{hours}} h free · {{count}} orders",
       "unassign": "Remove assignment",
-      "informCustomer": "Inform customer"
+      "informCustomer": "Inform customer",
+      "move": "Move appointment"
     },
     "extend": {
       "trigger": "Change end of {{order}}",
@@ -4049,6 +4050,32 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "moveAppointment": {
+    "title": "Move appointment",
+    "date": "Date",
+    "durationMixed": "{{hours}} h {{minutes}} min",
+    "currentMechanic": "Current mechanic",
+    "save": "Move",
+    "saveAnyway": "Move anyway",
+    "retry": "Check again",
+    "warning": {
+      "outsideHours": "Outside opening hours ({{hours}})",
+      "mechanicAway": "Mechanic is absent",
+      "mechanicBusy": "Mechanic is booked on {{orderNumber}}"
+    },
+    "reason": {
+      "input": "Enter date and time",
+      "unchanged": "Nothing changed yet",
+      "past": "Start is in the past",
+      "loadFailed": "Could not check the target day",
+      "checking": "Checking target day …",
+      "closed": "Workshop closed on this day",
+      "bayOccupied": "Bay taken by {{orderNumber}}",
+      "selectBay": "Select a bay",
+      "bayHeld": "Bay held by an online request"
+    },
+    "inactiveBay": "{{name}} (deactivated)"
   },
   "costBearers": {
     "customerPays": "Customer pays",

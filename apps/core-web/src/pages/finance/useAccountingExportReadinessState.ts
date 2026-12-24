@@ -20,9 +20,18 @@ const toSortDirection = (value: string | undefined) => (value === 'desc' || valu
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
-  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, clearListFilters, showStatus, legalEntitiesQuery, ...urlFilters } =
-    useReadinessUrlFilters()
-  const { legalEntities, legalEntityId, period, status, reason, documentKind } = urlFilters
+  const {
+    setSelectedEntityId,
+    setPeriod,
+    setReason,
+    setDocumentKind,
+    setExportStatus,
+    clearListFilters,
+    showStatus,
+    legalEntitiesQuery,
+    ...urlFilters
+  } = useReadinessUrlFilters()
+  const { legalEntities, legalEntityId, period, status, reason, documentKind, exportStatus } = urlFilters
   const periodReversed = isReversedPeriod(period)
   // A reversed period is never sent: the query keeps the last valid one, so the list stays visible.
   // A reversed period from the URL (reload, back, shared link) starts from Von up to its month end.
@@ -58,6 +67,7 @@ export function useAccountingExportReadinessState() {
           status: status || undefined,
           reason: reason || undefined,
           documentKind: documentKind || undefined,
+          exportStatus: exportStatus || undefined,
           search: (queryParams.search ?? '').slice(0, MAX_SEARCH_LENGTH) || undefined,
           sortField: toSortField(queryParams.sortField),
           sortDirection: toSortDirection(queryParams.sortDirection),
@@ -88,6 +98,8 @@ export function useAccountingExportReadinessState() {
     clearListFilters,
     documentKind,
     setDocumentKind,
+    exportStatus,
+    setExportStatus,
     resetToFirstPage,
     changeSearch,
     setPagination,

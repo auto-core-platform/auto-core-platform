@@ -866,7 +866,8 @@
       "free_one": "{{hours}} h frei · {{count}} Auftrag",
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
       "unassign": "Zuweisung entfernen",
-      "informCustomer": "Kunde informieren"
+      "informCustomer": "Kunde informieren",
+      "move": "Termin verschieben"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
@@ -4049,6 +4050,32 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "moveAppointment": {
+    "title": "Termin verschieben",
+    "date": "Datum",
+    "durationMixed": "{{hours}} h {{minutes}} min",
+    "currentMechanic": "Aktueller Mechaniker",
+    "save": "Verschieben",
+    "saveAnyway": "Trotzdem verschieben",
+    "retry": "Erneut prüfen",
+    "warning": {
+      "outsideHours": "Außerhalb der Öffnungszeiten ({{hours}})",
+      "mechanicAway": "Mechaniker ist abwesend",
+      "mechanicBusy": "Mechaniker ist bei {{orderNumber}} eingeteilt"
+    },
+    "reason": {
+      "input": "Datum und Uhrzeit eingeben",
+      "unchanged": "Noch nichts geändert",
+      "past": "Beginn liegt in der Vergangenheit",
+      "loadFailed": "Zieltag konnte nicht geprüft werden",
+      "checking": "Zieltag wird geprüft …",
+      "closed": "Werkstatt an diesem Tag geschlossen",
+      "bayOccupied": "Arbeitsplatz belegt durch {{orderNumber}}",
+      "selectBay": "Arbeitsplatz wählen",
+      "bayHeld": "Arbeitsplatz durch Online-Anfrage reserviert"
+    },
+    "inactiveBay": "{{name}} (deaktiviert)"
   },
   "costBearers": {
     "customerPays": "Kunde zahlt",

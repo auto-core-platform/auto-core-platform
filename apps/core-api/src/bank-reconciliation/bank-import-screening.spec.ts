@@ -86,6 +86,9 @@ describe('statementBookingPeriod (AUT-2927)', () => {
     receivingIban: 'AT611904300234573201',
     periodFrom: null,
     periodTo,
+    openingBalance: null,
+    closingBalance: null,
+    page: null,
     entries: dates.map((bookingDate) => entry({ bookingDate })),
     pendingCount: 0,
   });
