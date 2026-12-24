@@ -1142,6 +1142,7 @@
     "TASK_LINE_NOT_FOUND": "This part line was not found on the task.",
     "TENANT_CONTEXT_MISMATCH": "You now work in another dealership. Nothing was saved.",
     "TENANT_INACTIVE": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
+    "TENANT_MEMBER_ALREADY_EXISTS": "This person is already a member. Role and status are unchanged.",
     "TENANT_MEMBER_IDP_UNAVAILABLE": "The sign-in service is unreachable. Send the invitation again later.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "This member has already signed in. No new invitation is needed.",
     "TENANT_MEMBER_LAST_ADMIN": "The last active admin cannot be changed or removed.",

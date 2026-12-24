@@ -151,6 +151,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_INVITE_NOT_PENDING',
   // AUT-2604: re-invite of an invitation that is still open in the caller's own tenant.
   'INVITATION_PENDING',
+  // AUT-3222: an invite never changes an existing member.
+  'TENANT_MEMBER_ALREADY_EXISTS',
   // AUT-2384: identity provider unreachable while inviting.
   'TENANT_MEMBER_IDP_UNAVAILABLE',
   'CONTEXT_REQUIRED',
@@ -1684,6 +1686,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ATTENDANCE_EVENT_ALREADY_CORRECTED: ['replacementEventId'],
   // AUT-2604: the member whose open invitation "Resend" acts on.
   INVITATION_PENDING: ['memberId'],
+  // AUT-3222: names the existing member so the client can offer resend or reactivation.
+  TENANT_MEMBER_ALREADY_EXISTS: ['memberId', 'role', 'isActive'],
   // AUT-2589: the request field that makes the shift too long.
   ATTENDANCE_SHIFT_TOO_LONG: ['field'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],

@@ -30221,6 +30221,44 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/members/{memberId}/reactivate": {
+      "post": {
+        "operationId": "PlatformAdminController_reactivateMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/platform/tenants/{id}": {
       "patch": {
         "operationId": "PlatformAdminController_update",

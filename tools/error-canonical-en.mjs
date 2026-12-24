@@ -122,6 +122,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
+  TENANT_MEMBER_ALREADY_EXISTS: "This person is already a member. Role and status are unchanged.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
   LOANER_FEE_REASON_REQUIRED: "A reason is required for changed or not customer-billed loaner cost.",

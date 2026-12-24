@@ -348,6 +348,7 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionReviewMatches: 'bankTransaction.reviewMatches',
   bankTransactionBookMatches: 'bankTransaction.bookMatches',
   bankTransactionUndoBatch: 'bankTransaction.undoBatch',
+  platformTenantMemberReactivate: 'platformTenantMember.reactivate',
   hrEmployeeCreate: 'hrEmployee.create',
   hrEmployeeDeactivate: 'hrEmployee.deactivate',
   hrEmployeeRaiseLeave: 'hrEmployee.raiseLeave',

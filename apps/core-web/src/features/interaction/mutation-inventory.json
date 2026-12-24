@@ -1276,6 +1276,13 @@
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
     },
     {
+      "operationId": "platform-tenant.reactivateMember",
+      "owningHook": "useReactivatePlatformTenantMember",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",
