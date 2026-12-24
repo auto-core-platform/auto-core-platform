@@ -10,6 +10,8 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  * with WARRANTY_CLAIM_ERROR_CODES in warranty-claim.rules.ts.
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
+  'LEGACY_OPEN_ITEM_CLOSURE_OUTDATED',
+  'LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE',
   // AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code.
   'VALIDATION_FAILED',
   'BANK_ALLOCATION_INVALID',

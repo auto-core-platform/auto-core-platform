@@ -3123,6 +3123,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_closurePreview"];
+        put?: never;
+        post: operations["LegacyOpenItemController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items": {
         parameters: {
             query?: never;
@@ -16144,6 +16160,25 @@ export interface components {
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
         };
+        LegacyOpenItemClosureCandidateDto: {
+            legal_entity_id: string;
+            legal_entity_name: string;
+            count: number;
+            remaining_amount: string;
+            as_of: string;
+        };
+        LegacyOpenItemClosurePreviewDto: {
+            legal_entities: components["schemas"]["LegacyOpenItemClosureCandidateDto"][];
+        };
+        CloseLegacyOpenItemsDto: {
+            legal_entity_id: string;
+            /** @description Open items shown in the confirmation */
+            expected_count: number;
+            /** @description Sum shown in the confirmation, two decimals */
+            expected_remaining_amount: string;
+            /** @description Snapshot day shown in the confirmation */
+            expected_as_of: string;
+        };
         LegacyOpenItemInstalmentDto: {
             due_date: string;
             remaining_amount: string;
@@ -16185,6 +16220,8 @@ export interface components {
         };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             page: number;
             page_size: number;
             /** @description Items in the filtered snapshot */
@@ -16202,6 +16239,8 @@ export interface components {
         };
         LegacyOpenItemCustomerTotalListResponseDto: {
             as_of: string | null;
+            /** @description No current snapshot because the legacy stock was closed */
+            closed: boolean;
             items: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
             page: number;
             page_size: number;
@@ -33343,6 +33382,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
                 };
+            };
+        };
+    };
+    LegacyOpenItemController_closurePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemClosurePreviewDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseLegacyOpenItemsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

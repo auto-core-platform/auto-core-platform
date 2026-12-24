@@ -1731,6 +1731,21 @@
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
+    "close": {
+      "action": "Close old items",
+      "title": "Close old items?",
+      "hint": "List and customers then show no old items. They stay stored.",
+      "legalEntity": "Legal entity",
+      "count": "Open items",
+      "sum": "Total",
+      "asOf": "As of",
+      "confirm": "Close",
+      "done": "Old items closed.",
+      "nothing": "No old items to close.",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the old items.",
+      "failed": "Closing failed."
+    },
     "nextPage": "Next page",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",

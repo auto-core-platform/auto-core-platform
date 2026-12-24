@@ -1731,6 +1731,21 @@
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
+    "close": {
+      "action": "Altbestand abschließen",
+      "title": "Altbestand abschließen?",
+      "hint": "Liste und Kunden zeigen danach keine Altposten. Gespeichert bleiben sie.",
+      "legalEntity": "Rechtsträger",
+      "count": "Offene Posten",
+      "sum": "Summe",
+      "asOf": "Stichtag",
+      "confirm": "Abschließen",
+      "done": "Altbestand abgeschlossen.",
+      "nothing": "Kein offener Altbestand.",
+      "loading": "Wird geladen…",
+      "loadFailed": "Bestand konnte nicht geladen werden.",
+      "failed": "Abschließen fehlgeschlagen."
+    },
     "nextPage": "Nächste Seite",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",

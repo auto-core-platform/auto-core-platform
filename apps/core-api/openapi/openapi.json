@@ -9911,6 +9911,49 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items/closure": {
+      "get": {
+        "operationId": "LegacyOpenItemController_closurePreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemClosurePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      },
+      "post": {
+        "operationId": "LegacyOpenItemController_close",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseLegacyOpenItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/finance/legacy-open-items": {
       "get": {
         "operationId": "LegacyOpenItemController_list",
@@ -51888,6 +51931,78 @@
           "meta"
         ]
       },
+      "LegacyOpenItemClosureCandidateDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "legal_entity_name",
+          "count",
+          "remaining_amount",
+          "as_of"
+        ]
+      },
+      "LegacyOpenItemClosurePreviewDto": {
+        "type": "object",
+        "properties": {
+          "legal_entities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemClosureCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "legal_entities"
+        ]
+      },
+      "CloseLegacyOpenItemsDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "expected_count": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Open items shown in the confirmation"
+          },
+          "expected_remaining_amount": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "Sum shown in the confirmation, two decimals"
+          },
+          "expected_as_of": {
+            "type": "string",
+            "maxLength": 10,
+            "description": "Snapshot day shown in the confirmation"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "expected_count",
+          "expected_remaining_amount",
+          "expected_as_of"
+        ]
+      },
       "LegacyOpenItemInstalmentDto": {
         "type": "object",
         "properties": {
@@ -52048,6 +52163,10 @@
             "type": "string",
             "nullable": true
           },
+          "closed": {
+            "type": "boolean",
+            "description": "No current snapshot because the legacy stock was closed"
+          },
           "page": {
             "type": "number"
           },
@@ -52073,6 +52192,7 @@
         },
         "required": [
           "as_of",
+          "closed",
           "page",
           "page_size",
           "total",
@@ -52116,6 +52236,10 @@
             "type": "string",
             "nullable": true
           },
+          "closed": {
+            "type": "boolean",
+            "description": "No current snapshot because the legacy stock was closed"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -52141,6 +52265,7 @@
         },
         "required": [
           "as_of",
+          "closed",
           "items",
           "page",
           "page_size",
