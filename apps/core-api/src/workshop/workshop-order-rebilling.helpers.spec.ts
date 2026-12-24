@@ -7,44 +7,58 @@ import {
 
 const day = (value: number) => new Date(`2026-01-${10 + value}T00:00:00.000Z`);
 
+let nextId = 0;
+type Billed = Parameters<typeof isCreditedInvoiceRebilled>[1][number] & {
+  billing_round: number;
+};
+
 const invoice = (
-  overrides: Partial<
-    Parameters<typeof isCreditedInvoiceRebilled>[1][number]
-  > & {
-    billing_round?: number;
-  },
-) => ({
-  cost_bearer: CostBearer.CUSTOMER as CostBearer,
-  status: InvoiceStatus.ISSUED as InvoiceStatus,
+  overrides: Partial<Billed>,
+  lineIds: string[] = [],
+): Billed => ({
+  id: `invoice-${(nextId += 1)}`,
+  cost_bearer: CostBearer.CUSTOMER,
+  status: InvoiceStatus.ISSUED,
   createdAt: day(1),
-  fully_credited_at: null as Date | null,
+  fully_credited_at: null,
   billing_round: 0,
+  items: lineIds.map((id) => ({ workshop_task_line_item_id: id })),
   ...overrides,
 });
 
-const credited = invoice({ fully_credited_at: day(3) });
+const credited = invoice({ fully_credited_at: day(3) }, ['line-1']);
+const rebilled = (other: Billed) =>
+  isCreditedInvoiceRebilled(credited, [credited, other]);
 
 describe('isCreditedInvoiceRebilled (AUT-2954)', () => {
   it('counts a later invoice of the same cost bearer, also a draft', () => {
     const later = invoice({ createdAt: day(4), status: InvoiceStatus.DRAFT });
 
-    expect(isCreditedInvoiceRebilled(credited, [credited, later])).toBe(true);
+    expect(rebilled(later)).toBe(true);
+  });
+
+  it('counts an older draft that was regenerated with the same line', () => {
+    const regenerated = invoice({ createdAt: day(2) }, ['line-1', 'line-2']);
+
+    expect(rebilled(regenerated)).toBe(true);
   });
 
   it.each([
-    ['a supplementary invoice from before the credit', { createdAt: day(2) }],
+    ['a supplementary invoice with other lines', invoice({}, ['line-2'])],
     [
       'an invoice of another cost bearer',
-      { createdAt: day(4), cost_bearer: CostBearer.WARRANTY },
+      invoice({ createdAt: day(4), cost_bearer: CostBearer.WARRANTY }),
     ],
     [
       'a cancelled invoice',
-      { createdAt: day(4), status: InvoiceStatus.CANCELLED },
+      invoice({ createdAt: day(4), status: InvoiceStatus.CANCELLED }),
+    ],
+    [
+      'a replacement that was credited in full again',
+      invoice({ createdAt: day(4), fully_credited_at: day(5) }, ['line-1']),
     ],
   ])('ignores %s', (_name, other) => {
-    expect(
-      isCreditedInvoiceRebilled(credited, [credited, invoice(other)]),
-    ).toBe(false);
+    expect(rebilled(other)).toBe(false);
   });
 });
 

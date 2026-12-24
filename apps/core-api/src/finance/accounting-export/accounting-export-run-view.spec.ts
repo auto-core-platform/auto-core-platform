@@ -113,6 +113,24 @@ describe('loadRunDocuments (AUT-2893)', () => {
     }
   });
 
+  it('shows the counter document of a reversal with a positive amount (AUT-2954)', async () => {
+    const prisma = prismaWith([]);
+
+    const result = await loadRunDocuments(prisma as never, 'tenant-1', [
+      manifestEntry('c', 'CREDIT_NOTE'),
+      manifestEntry('c:reversal', 'CREDIT_NOTE_REVERSAL'),
+    ]);
+
+    expect(result.documents.map((document) => document.grossTotal)).toEqual([
+      '-20.10',
+      '20.10',
+    ]);
+    expect(result.grossTotal).toBe('0.00');
+    expect(prisma.creditNote.findMany.mock.calls[1]?.[0].where.id).toEqual({
+      in: ['c'],
+    });
+  });
+
   it('reports no sum when an amount cannot be read, instead of a wrong one', async () => {
     const result = await loadRunDocuments(
       prismaWith([]) as never,

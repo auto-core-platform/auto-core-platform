@@ -147,6 +147,28 @@ describe('Credit note reversal (e2e)', () => {
       .expect(200);
     expect(order.body.invoice).toMatchObject({ id: invoice.id });
 
+    const audit = await suite.tenantPrisma.auditLog.findMany({
+      where: { entity_type: 'CreditNote', entity_id: credit.id },
+      orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+    });
+    expect(
+      audit.filter((entry) =>
+        JSON.stringify(entry.diff).includes('"REVERSED"'),
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        action: 'UPDATE',
+        actor_user_id: expect.any(String),
+        diff: expect.objectContaining({
+          status: { before: 'FINALIZED', after: 'REVERSED' },
+        }),
+        after: expect.objectContaining({
+          reversal_number: reversed.body.reversalNumber,
+          reversal_date: viennaToday(),
+        }),
+      }),
+    ]);
+
     const again = await reverse({
       id: credit.id,
       version: credit.version + 1,

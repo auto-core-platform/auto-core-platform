@@ -60,9 +60,10 @@ async function isOrderRebilled(
       tenant_id: invoice.tenant_id,
       workshop_order_id: invoice.workshop_order_id,
     },
-    select: billedInvoiceSelect,
+    select: billedInvoiceSelect(invoice.tenant_id),
   });
-  return isCreditedInvoiceRebilled(invoice, orderInvoices);
+  const credited = orderInvoices.find((other) => other.id === invoice.id);
+  return !!credited && isCreditedInvoiceRebilled(credited, orderInvoices);
 }
 
 export async function findCreditNoteReversalBlock(

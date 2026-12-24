@@ -26,6 +26,7 @@ import {
   assertCreditNoteReadAccess,
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
+import { recordCreditNoteAudit } from './credit-note-audit.js';
 import { reopenInvoiceWithOpenAmount } from './credit-note-reversal.reopen.js';
 import { generateCreditNoteReversalNumber } from './credit-note-reversal.number.js';
 import {
@@ -134,7 +135,12 @@ export class CreditNoteReversalService {
     }
     await this.assertPayoutConfirmed(tx, tenantId, creditNote, dto);
 
-    const reversalDate = await this.today(tx, tenantId, creditNote.site_id);
+    const timeZone = await resolveSiteTimeZone(
+      tx,
+      tenantId,
+      creditNote.site_id,
+    );
+    const reversalDate = calendarDateInTimeZone(new Date(), timeZone);
     const bookingDate = new Date(`${reversalDate}T00:00:00.000Z`);
     await lockFinanceSettingsAndAssertOpen(
       tx,
@@ -169,6 +175,11 @@ export class CreditNoteReversalService {
       },
       conflictMessage:
         'Credit note was already transitioned by another request',
+    });
+    await recordCreditNoteAudit(tx, {
+      before: creditNote,
+      after: await this.load(tx, tenantId, id),
+      timeZone,
     });
     await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
@@ -219,7 +230,7 @@ export class CreditNoteReversalService {
   ) {
     const creditNote = await db.creditNote.findFirst({
       where: { id, tenant_id: tenantId },
-      include: { original_invoice: true },
+      include: { original_invoice: true, items: true },
     });
     if (!creditNote) {
       throw new NotFoundException('Credit note not found');

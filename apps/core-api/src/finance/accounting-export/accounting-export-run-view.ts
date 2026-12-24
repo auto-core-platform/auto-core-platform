@@ -27,6 +27,8 @@ export async function loadCreatorNames(
 
 type Amounts = Map<string, string | null>;
 
+const REVERSAL_ID_SUFFIX = ':reversal';
+
 async function loadGrossByDocumentId(
   prisma: PrismaService,
   tenantId: string,
@@ -37,13 +39,21 @@ async function loadGrossByDocumentId(
       document.kind === kind ? document.id : [],
     );
   const where = (ids: string[]) => ({ tenant_id: tenantId, id: { in: ids } });
-  const [invoices, creditNotes, bills] = await Promise.all([
+  // AUT-2954: a reversal is listed as `<creditNoteId>:reversal`.
+  const reversedIds = idsOf('CREDIT_NOTE_REVERSAL').map((id) =>
+    id.replace(REVERSAL_ID_SUFFIX, ''),
+  );
+  const [invoices, creditNotes, reversed, bills] = await Promise.all([
     prisma.invoice.findMany({
       where: where(idsOf('INVOICE')),
       select: { id: true, snapshot: true },
     }),
     prisma.creditNote.findMany({
       where: where(idsOf('CREDIT_NOTE')),
+      select: { id: true, snapshot: true },
+    }),
+    prisma.creditNote.findMany({
+      where: where(reversedIds),
       select: { id: true, snapshot: true },
     }),
     prisma.purchaseInvoice.findMany({
@@ -64,6 +74,14 @@ async function loadGrossByDocumentId(
         [
           row.id,
           readSnapshotDocumentFacts(row.snapshot, -1).grossTotal,
+        ] as const,
+    ),
+    // The counter document takes the credit note back, so it counts positive.
+    ...reversed.map(
+      (row) =>
+        [
+          `${row.id}${REVERSAL_ID_SUFFIX}`,
+          readSnapshotDocumentFacts(row.snapshot, 1).grossTotal,
         ] as const,
     ),
     // Incoming bills count negative, as in the readiness list.

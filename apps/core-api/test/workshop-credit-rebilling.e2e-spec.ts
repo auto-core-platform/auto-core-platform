@@ -395,6 +395,42 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     expect(order).toMatchObject({ status: 'INVOICED', billing_round: 1 });
   });
 
+  it('AUT-2954 blocks the reversal once a regenerated supplementary draft bills the credited lines', async () => {
+    const { orderId, taskId } = await createPickedAndFinishedOrder();
+    const first = await issueInvoiceFor(orderId);
+    await auth(
+      api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
+    ).expect(200);
+    await changeLines(orderId, taskId, (items) => [
+      ...items,
+      {
+        type: 'LABOR',
+        itemNo: 'LAB-2',
+        description: 'Forgotten hour',
+        qty: 1,
+        unitPrice: 90,
+      },
+    ]);
+    const draft = await auth(
+      api().post(`/api/workshop/orders/${orderId}/create-invoice`),
+    ).expect(201);
+    const note = await credit(first.id);
+    await auth(api().patch(`/api/invoices/${draft.body.id}/regenerate`)).expect(
+      200,
+    );
+    await auth(api().patch(`/api/invoices/${draft.body.id}/issue`)).expect(200);
+    const stored = await prisma.creditNote.findFirstOrThrow({
+      where: { id: note.id },
+    });
+
+    const refused = await auth(
+      api().post(`/api/credit-notes/${note.id}/reversal`),
+    )
+      .send({ expectedVersion: stored.version })
+      .expect(409);
+    expect(refused.body.code).toBe('CREDIT_NOTE_REVERSAL_ORDER_REBILLED');
+  });
+
   it('refuses a supplementary billing for an order that is not invoiced or not found', async () => {
     const { orderId } = await createPickedAndFinishedOrder();
     const refused = await auth(

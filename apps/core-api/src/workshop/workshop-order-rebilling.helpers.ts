@@ -74,37 +74,56 @@ export async function releaseFullyCreditedInvoice(
 }
 
 type BilledInvoice = {
+  id: string;
   cost_bearer: CostBearer;
   status: InvoiceStatus;
   createdAt: Date;
   fully_credited_at: Date | null;
+  items: { workshop_task_line_item_id: string | null }[];
 };
 
 /**
- * AUT-2954: whether a fully credited invoice was billed again: a later invoice for the same cost
- * bearer. A supplementary invoice from before the credit note bills other lines and does not count.
+ * AUT-2954: whether a fully credited invoice was billed again: a valid invoice for the same cost
+ * bearer that bills one of its lines (a regenerated draft keeps its old creation time) or was created
+ * after the credit note (lines may have been replaced since). A supplementary invoice from before the
+ * credit note that bills other lines does not count.
  */
 export function isCreditedInvoiceRebilled(
-  credited: Pick<BilledInvoice, 'cost_bearer' | 'fully_credited_at'>,
+  credited: BilledInvoice,
   orderInvoices: BilledInvoice[],
 ): boolean {
   const creditedAt = credited.fully_credited_at;
   if (!creditedAt) return false;
+  const lineIds = new Set(
+    credited.items.flatMap((item) => item.workshop_task_line_item_id ?? []),
+  );
   return orderInvoices.some(
     (invoice) =>
+      invoice.id !== credited.id &&
       invoice.status !== InvoiceStatus.CANCELLED &&
+      !invoice.fully_credited_at &&
       invoice.cost_bearer === credited.cost_bearer &&
-      invoice.createdAt > creditedAt,
+      (invoice.createdAt > creditedAt ||
+        invoice.items.some((item) =>
+          lineIds.has(item.workshop_task_line_item_id ?? ''),
+        )),
   );
 }
 
-export const billedInvoiceSelect = {
-  cost_bearer: true,
-  status: true,
-  createdAt: true,
-  fully_credited_at: true,
-  billing_round: true,
-} satisfies Prisma.InvoiceSelect;
+export function billedInvoiceSelect(tenantId: string) {
+  return {
+    id: true,
+    cost_bearer: true,
+    status: true,
+    createdAt: true,
+    fully_credited_at: true,
+    billing_round: true,
+    items: {
+      where: { tenant_id: tenantId },
+      select: { workshop_task_line_item_id: true },
+    },
+  } satisfies Prisma.InvoiceSelect;
+}
 
 /**
  * AUT-2954: undoes the release above when the credit note is reversed: the invoice counts again and
@@ -127,7 +146,7 @@ export async function restoreReversedCreditInvoice(
   });
   const invoices = await tx.invoice.findMany({
     where: { tenant_id: tenantId, workshop_order_id: orderId },
-    select: billedInvoiceSelect,
+    select: billedInvoiceSelect(tenantId),
   });
   // Another credited invoice still waits to be billed again: the order stays open for it.
   const waiting = invoices.some(
