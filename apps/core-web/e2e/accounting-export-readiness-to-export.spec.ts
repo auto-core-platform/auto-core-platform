@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { heightOf } from './utils/height-of';
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
@@ -108,7 +109,7 @@ test.describe('Export from the readiness page (AUT-2892)', () => {
       await mockCreateAndDownload(page);
       await page.setViewportSize({ width, height: 800 });
       await page.goto(READINESS_URL);
-      expect((await createButton(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(createButton(page))).toBeGreaterThanOrEqual(44);
 
       // Click 1
       await createButton(page).click();
@@ -121,7 +122,7 @@ test.describe('Export from the readiness page (AUT-2892)', () => {
 
       // Click 2
       const generate = dialog.getByRole('button', { name: deSettings.accountingExport.actions.generate });
-      expect((await generate.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(generate)).toBeGreaterThanOrEqual(44);
       await generate.click();
       const download = dialog.getByRole('button', { name: deSettings.accountingExport.actions.download, exact: true });
       await expect(download).toBeVisible();
