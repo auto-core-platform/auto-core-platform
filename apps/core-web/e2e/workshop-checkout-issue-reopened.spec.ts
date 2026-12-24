@@ -57,6 +57,7 @@ async function openCheckoutWithDraft(page: Page, language: 'de' | 'en', options:
   await route(`/api/workshop/orders/${orderId}`, (r) => r.fulfill(json(order())))
   await route(`/api/workshop/orders/${orderId}/estimates`, (r) => r.fulfill(json({ data: [] })))
   await route(`/api/workshop/orders/${orderId}/check-in`, (r) => r.fulfill(json(null)))
+  await route(`/api/workshop/orders/${orderId}/warranty-claims`, (r) => r.fulfill(json({ data: [] })))
   await route(`/api/vehicles/${order().vehicle.id}`, (r) => r.fulfill(json(order().vehicle)))
   await route(`/api/workshop/orders/${orderId}/tasks/T2`, (r) => {
     state.tasks = state.tasks.filter((t) => t.id !== 'T2')
