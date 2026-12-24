@@ -4,6 +4,7 @@ import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockAccountingProfile, createMockLegalEntity, createMockWorkshopOrder } from './utils/mock-factories';
 import { mockCommonSettingsApi } from './utils/settings-api-mocks';
+import { trackRequests } from './utils/settled-requests';
 
 const DOCUMENT_BRANDING = {
   revision: 1,
@@ -191,6 +192,7 @@ test.describe('Labor packages and shop supplies settings', () => {
       page.on('requestfailed', (request) => {
         if (request.url().includes('/api/legal-entities')) problems.push(request.url());
       });
+      const requestsSettled = trackRequests(page);
       const patches = await mockShopSuppliesEntity(page);
       await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language);
       const copy = language === 'en' ? EN_SETTINGS : DE_SETTINGS;
@@ -202,6 +204,8 @@ test.describe('Labor packages and shop supplies settings', () => {
       await expect(page.getByText(copy.legalEntities.shopSupplies.saved)).toBeVisible();
       expect(patches).toEqual([expect.objectContaining({ shopSuppliesPercent: 3.5, shopSuppliesCapNet: saved })]);
 
+      // The save loads the list of legal entities again; a reload would cancel it.
+      await requestsSettled();
       await page.reload();
       await expect(page.locator('#shop-supplies-cap')).toHaveValue(shown);
       await expect(page.locator('#shop-supplies-percent')).toHaveValue(percent);
