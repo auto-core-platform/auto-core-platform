@@ -197,7 +197,13 @@ function InvoiceSettlementSection({
             rksvMode={settlement?.rksvMode}
             siteTimezone={settlement?.siteTimezone}
           />
-          <InvoicePaymentsCard settlement={settlement} invoiceId={invoice.id} invoiceStatus={invoice.status} />
+          <InvoicePaymentsCard
+            settlement={settlement}
+            invoiceId={invoice.id}
+            invoiceStatus={invoice.status}
+            invoiceNumber={invoice.invoice_number}
+            customerName={customerDisplayName(invoice.customer)}
+          />
         </>
       ) : null}
     </>

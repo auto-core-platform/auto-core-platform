@@ -184,6 +184,13 @@
       "serverConfirmedReason": "Accepting a return books the stock movement into a bin or the blocked location under a version check."
     },
     {
+      "operationId": "stock-transfer.clarify",
+      "owningHook": "useClarificationMutation",
+      "sourceFile": "api/stock-transfers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resolving a not-arrived quantity books it back to stock or writes it off with its value under a version check."
+    },
+    {
       "operationId": "purchase-order.create",
       "owningHook": "useCreatePO",
       "sourceFile": "api/purchase-orders.ts",
@@ -1098,6 +1105,27 @@
       "sourceFile": "api/tyre-storage.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The preview is a read-only POST: the server decides per set whether e-mail address and consent allow the reminder."
+    },
+    {
+      "operationId": "tyreStorage.disposeSet",
+      "owningHook": "useDisposeTyreSet",
+      "sourceFile": "api/tyre-disposal.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Disposal needs consent and a reason: the server checks the set state, the consent document or the reachable customer before anything changes."
+    },
+    {
+      "operationId": "tyreStorage.disposalStep",
+      "owningHook": "useTyreDisposalStep",
+      "sourceFile": "api/tyre-disposal.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Completing, objecting and undoing are decided on the server: waiting period, sent confirmation and who may undo."
+    },
+    {
+      "operationId": "tyreStorage.uploadDocument",
+      "owningHook": "useUploadTyreSetDocument",
+      "sourceFile": "api/tyre-disposal.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file type and size and stores the document; its id is only known afterwards."
     },
     {
       "operationId": "tyreStorage.sendSwapReminders",

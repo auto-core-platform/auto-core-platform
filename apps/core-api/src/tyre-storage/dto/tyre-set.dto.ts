@@ -513,6 +513,12 @@ export class TyreSetResponseDto {
   events?: TyreSetEventResponseDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Set detail only: a disposal consent record exists (GET :id/disposal).',
+  })
+  hasDisposalRecord?: boolean;
+
+  @ApiPropertyOptional({
     type: TyreMeasurementResponseDto,
     nullable: true,
     description: 'Most recent tyre measurement linked to this set.',

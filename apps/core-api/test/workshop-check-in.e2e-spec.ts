@@ -8,6 +8,8 @@ import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { MechanicMediaStorage } from '../src/mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { buildFrozenSnapshot } from '../src/workshop/workshop-check-in-complete-write.js';
+import { buildWorkshopCheckInSection } from '../src/workshop/workshop-pdf-check-in.layout.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -1050,6 +1052,218 @@ describe('Workshop check-in (e2e)', () => {
     expect(result.protocol.odometer).toBe(125000);
     expect(result.vehicle.mileage).toBe(130000);
     expect(await auditDiffs('Vehicle', result.vehicleId)).toEqual([]);
+  });
+
+  it('AUT-3908: WHEN a damage and a photo are removed before signing THEN they are gone from the draft and the PDF, and nothing can be removed after completion', async () => {
+    const first = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { customer_id: true, site_id: true },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Seat',
+        model: 'Leon',
+        year: 2021,
+        vin: `VIN-AUT3908-${Date.now()}`,
+        customer_id: first.customer_id,
+      },
+    });
+    const removalOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3908-${Date.now()}`,
+        site_id: first.site_id,
+        customer_id: first.customer_id,
+        vehicle_id: vehicle.id,
+        odometer: 12000,
+        fuel_level: 50,
+        status: 'INTAKE',
+      },
+    });
+    const base = `/api/workshop/orders/${removalOrder.id}/check-in`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const created = await request(app.getHttpServer())
+      .post(base)
+      .set(auth)
+      .send({ id: '51500000-0000-4000-8000-a00000003908' })
+      .expect(201);
+
+    const keptPhotoId = '51500000-0000-4000-8000-a00000003909';
+    const removedPhotoId = '51500000-0000-4000-8000-a00000003910';
+    const bytes = await readFile(gpsFixture);
+    let revision: number = created.body.revision;
+    for (const photoId of [keptPhotoId, removedPhotoId]) {
+      await request(app.getHttpServer())
+        .post(`${base}/media`)
+        .set(auth)
+        .field('client_upload_id', photoId)
+        .field('purpose', 'CHECK_IN')
+        .field('expected_revision', String(revision))
+        .attach('file', bytes, 'check-in.jpg')
+        .expect(201);
+      revision += 1;
+    }
+
+    const bumper = {
+      id: '51500000-0000-4000-8000-a00000003912',
+      zone_id: 'FRONT_BUMPER',
+      type: 'SCRATCH',
+      note: 'real damage',
+      media_ids: [keptPhotoId, removedPhotoId],
+    };
+    const invented = {
+      id: '51500000-0000-4000-8000-a00000003913',
+      zone_id: 'REAR_BUMPER',
+      type: 'DENT',
+      note: 'tapped by mistake',
+      media_ids: [],
+    };
+    const both = await request(app.getHttpServer())
+      .patch(base)
+      .set(auth)
+      .send({ expected_revision: revision, damage_markers: [bumper, invented] })
+      .expect(200);
+    const one = await request(app.getHttpServer())
+      .patch(base)
+      .set(auth)
+      .send({
+        expected_revision: both.body.revision,
+        damage_markers: [bumper],
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision}`,
+      )
+      .set('Authorization', techToken)
+      .expect(403);
+    await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision}`,
+      )
+      .set('Authorization', `Bearer ${otherAuthToken}`)
+      .expect(404);
+    const stale = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision - 1}`,
+      )
+      .set(auth)
+      .expect(409);
+    expect(stale.body.code).toBe('CHECK_IN_CONFLICT');
+
+    const deleteSpy = mockMediaStorage.deleteObjectIfExists as jest.Mock;
+    deleteSpy.mockClear();
+    const removed = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision}`,
+      )
+      .set(auth)
+      .expect(200);
+    expect(removed.body).toEqual({ revision: one.body.revision + 1 });
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+
+    const gone = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${removed.body.revision}`,
+      )
+      .set(auth)
+      .expect(404);
+    expect(gone.body.code).toBe('CHECK_IN_MEDIA_NOT_FOUND');
+
+    const list = await request(app.getHttpServer())
+      .get(`${base}/media`)
+      .set(auth)
+      .expect(200);
+    expect(list.body.data.map((item: { id: string }) => item.id)).toEqual([
+      keptPhotoId,
+    ]);
+    const draft = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    expect(draft.body.damage_markers_json).toEqual([
+      { ...bumper, media_ids: [keptPhotoId] },
+    ]);
+
+    const signatureId = '51500000-0000-4000-8000-a00000003911';
+    const signature = await sharp({
+      create: {
+        width: 120,
+        height: 60,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+    await request(app.getHttpServer())
+      .post(`${base}/media`)
+      .set(auth)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', String(draft.body.revision))
+      .attach('file', signature, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const completed = await request(app.getHttpServer())
+      .post(`${base}/complete`)
+      .set(auth)
+      .send({
+        expected_revision: draft.body.revision + 1,
+        signature_media_id: signatureId,
+        signed_by_name: 'Signer Example',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'de',
+        acknowledged: true,
+      })
+      .expect(200);
+
+    const existing = await prisma.workshopCheckIn.findFirstOrThrow({
+      where: { tenant_id: tenantId, id: completed.body.id },
+    });
+    const { snapshot } = await buildFrozenSnapshot(prisma, {
+      tenantId,
+      siteId: first.site_id!,
+      existing,
+      completedAt: new Date(),
+      completedByUserId: null,
+      signature: {
+        media_id: signatureId,
+        content_sha256: 'a'.repeat(64),
+        signed_by_name: 'Signer Example',
+        signed_at: new Date(),
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_text: 'Freigabe',
+      },
+    });
+    const html = buildWorkshopCheckInSection(
+      snapshot,
+      {
+        photoDataUrls: {
+          [keptPhotoId]: 'data:kept',
+          [removedPhotoId]: 'data:removed',
+        },
+        signatureDataUrl: '',
+      },
+      (value) => String(value),
+      'de',
+    );
+    expect(html).toContain('real damage');
+    expect(html).toContain('data:kept');
+    expect(html).not.toContain('tapped by mistake');
+    expect(html).not.toContain('data:removed');
+
+    const locked = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${keptPhotoId}?expected_revision=${completed.body.revision}`,
+      )
+      .set(auth)
+      .expect(409);
+    expect(locked.body.code).toBe('CHECK_IN_COMPLETED');
   });
 
   it('returns 200 with JSON null and application/json when an in-tenant order has no check-in', async () => {

@@ -9,22 +9,26 @@ import type {
   ApproveStockTransferDto,
   CancelStockTransferDto,
   CreateStockTransferDto,
+  FoundStockTransferDto,
   ReceiveStockTransferDto,
   RejectStockTransferDto,
   ReturnStockTransferDto,
   ShipStockTransferDto,
+  WriteOffStockTransferDto,
 } from './dto/stock-transfer.dto.js';
 import type { StockTransferAcceptReturnService } from './stock-transfer-accept-return.service.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 import { wireStockTransferServiceForUnitTest } from './stock-transfer-service.test-wiring.js';
 import { StockTransferMutationService } from './stock-transfer-mutation.service.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
+import type { StockTransferClarificationService } from './stock-transfer-clarification.service.js';
 
 @Injectable()
 export class StockTransferService {
   private readonly queryService: StockTransferQueryService;
   private readonly mutationService: StockTransferMutationService;
   private readonly acceptReturnService: StockTransferAcceptReturnService;
+  private readonly clarificationService: StockTransferClarificationService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -43,6 +47,7 @@ export class StockTransferService {
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;
     this.acceptReturnService = wired.acceptReturnService;
+    this.clarificationService = wired.clarificationService;
   }
 
   list(): Promise<SerializedStockTransfer[]> {
@@ -101,6 +106,20 @@ export class StockTransferService {
     dto: ReturnStockTransferDto,
   ): Promise<SerializedStockTransfer> {
     return this.mutationService.returnTransfer(id, dto);
+  }
+
+  found(
+    id: string,
+    dto: FoundStockTransferDto,
+  ): Promise<SerializedStockTransfer> {
+    return this.clarificationService.found(id, dto);
+  }
+
+  writeOff(
+    id: string,
+    dto: WriteOffStockTransferDto,
+  ): Promise<SerializedStockTransfer> {
+    return this.clarificationService.writeOff(id, dto);
   }
 
   acceptReturn(

@@ -5,7 +5,6 @@ import { parseEuroInput } from '@/lib/euro-input'
 import { grossCents, netCents } from './bill-line-signs'
 import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
-export const DEFAULT_TAX_RATE = 20
 export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
 
 /** VAT policy of the active site's legal entity country (AUT-2883); the API rejects any other rate. */
@@ -238,7 +237,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     unitCost: parseFloat(line.unit_price),
     orderUnitCost: parseOrderUnitCost(line.purchase_order_item?.unit_cost),
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
-    taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
+    taxRate: Number(line.tax_rate),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
     ...exportTaxRateOf(line.export_tax_rate),
   }))
@@ -272,7 +271,7 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
 export function appendFreeTextLine(
   currentLines: BillLine[],
   description: string,
-  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+  taxDefaults: LineTaxDefaults,
   overrides: Partial<BillLine> = {},
 ): BillLine[] {
   const trimmed = description.trim()

@@ -69,6 +69,15 @@ export class StockTransferLineResponseDto {
   returnedQty!: string;
 
   @ApiProperty({
+    example: '0.000',
+    description: 'Reported as not arrived, not resolved yet (AUT-3542).',
+  })
+  missingQty!: string;
+
+  @ApiProperty({ example: '0.000', description: 'Written off as lost.' })
+  lostQty!: string;
+
+  @ApiProperty({
     description: 'Announced return not yet accepted by the source site',
   })
   returningQty!: string;
@@ -243,6 +252,7 @@ export class StockTransferHistoryEventDto {
       'RETURN_ANNOUNCED',
       'RETURN_BLOCKED',
       'RETURNED',
+      'LOST',
     ],
   })
   kind!: string;

@@ -70,6 +70,7 @@ const defaultInput = {
   taskLineItemOverrides: {} as Record<string, WorkshopTask["lineItems"]>,
   lineDiscountOverrides: {} as Record<string, DiscountState>,
   fetchedInvoice: null,
+  vatRates: { PART: "20.00", LABOR: "20.00", FEE: "20.00" },
   isCheckoutView: false,
 };
 
@@ -288,7 +289,7 @@ describe("useWorkshopCalculations — checkoutLineSummaries (no discounts)", () 
     expect(summaries[0].baseAmount).toBe(15);
     expect(summaries[0].discountAmount).toBe(0);
     expect(summaries[0].lineNet).toBe(15);
-    expect(summaries[0].taxAmount).toBeCloseTo(3); // 15 net @ 20% default VAT
+    expect(summaries[0].taxAmount).toBeCloseTo(3); // 15 net @ 20% server rate
 
     // Labor: 0.5 * 80 = 40
     expect(summaries[1].baseAmount).toBe(40);
@@ -845,7 +846,7 @@ describe("calculateTaskRawTotals actual hours (AUT-2468)", () => {
 describe("AUT-3986: gross-priced lines add up to the agreed amount", () => {
   const loanerTask = (qty: number, unitPrice: number, grossUnitPrice: number): WorkshopTask => ({
     ...singleTask,
-    lineItems: [{ ...partLine, type: "FEE", qty, unitPrice, grossUnitPrice }],
+    lineItems: [{ ...partLine, type: "FEE", qty, unitPrice, grossUnitPrice, taxRate: 20 }],
   });
 
   it.each([
@@ -871,7 +872,7 @@ describe("AUT-3986: gross-priced lines add up to the agreed amount", () => {
     const task = loanerTask(7, 29.17, 35);
     const { result } = renderHook(() =>
       useWorkshopCalculations({
-        orderTasks: [{ ...task, lineItems: [...(task.lineItems ?? []), brakePads] }],
+        orderTasks: [{ ...task, lineItems: [...(task.lineItems ?? []), { ...brakePads, taxRate: 20 }] }],
         taskLineItemOverrides: {},
         lineDiscountOverrides: { "task-1:line-1": { type: "PERCENTAGE", value: "10" } },
         fetchedInvoice: null,

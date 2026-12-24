@@ -27,6 +27,8 @@ type Props = {
   onPhoto?: (file: File) => Promise<string>
   pendingMediaIds?: string[]
   mediaUrls?: Record<string, string>
+  /** Photos deleted elsewhere on the page; the open check-in form lets go of them. */
+  removedMediaIds?: string[]
 }
 
 function useOrderTyreMedia(orderId: string, editable: boolean) {
@@ -180,7 +182,9 @@ function CheckInTyreSection({
   mediaUrls,
   onFormStateChange,
   onPhoto,
+  removedMediaIds,
 }: {
+  removedMediaIds?: string[]
   parent: TyreMeasurementParent
   readOnly: boolean
   siteId?: string | null
@@ -209,6 +213,7 @@ function CheckInTyreSection({
             pendingMediaIds={pendingMediaIds}
             mediaUrls={mediaUrls}
             onPhoto={onPhoto}
+            removedMediaIds={removedMediaIds}
             onSave={async (body) => {
               await create.mutateAsync(body)
             }}
@@ -227,6 +232,7 @@ export function TyreMeasurementSection({
   onPhoto,
   pendingMediaIds,
   mediaUrls = {},
+  removedMediaIds,
 }: Props) {
   const session = useAuthSession().data
   const access = useAccess()
@@ -255,6 +261,7 @@ export function TyreMeasurementSection({
       mediaUrls={mediaUrls}
       onFormStateChange={onFormStateChange}
       onPhoto={onPhoto}
+      removedMediaIds={removedMediaIds}
     />
   )
 }

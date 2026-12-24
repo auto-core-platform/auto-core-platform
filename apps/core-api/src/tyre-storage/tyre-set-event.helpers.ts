@@ -14,6 +14,13 @@ export function assertEventAllowed(
   currentStatus: TyreSetStatus,
   eventType: TyreSetEventType,
 ): void {
+  if (eventType === 'DISPOSAL_REVERTED') {
+    if (currentStatus === 'DISPOSED') return;
+    throw new ConflictException({
+      code: 'TYRE_SET_STATE_CHANGED',
+      message: 'Only a disposed tyre set can be taken back.',
+    });
+  }
   if (
     currentStatus === 'DISPOSED' &&
     eventType !== 'INSPECTED' &&
@@ -115,6 +122,12 @@ export function applyTyreSetEvent(
       return {
         status: 'DISPOSED',
         location_id: null,
+        stored_since: set.stored_since,
+      };
+    case 'DISPOSAL_REVERTED':
+      return {
+        status: 'IN_STORAGE',
+        location_id: toLocationId,
         stored_since: set.stored_since,
       };
     case 'INSPECTED':

@@ -30,6 +30,7 @@ import { normalizeWorkshopBookingPackage } from './workshop-booking-package.sche
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
 import {
   buildLoanerFeeLineItemData,
+  loadLoanerFeeVatRate,
   resolveLoanerFeeQuantityDays,
 } from './workshop-loaner-fee.helpers.js';
 
@@ -280,6 +281,7 @@ export class WorkshopBookingPackageService {
         workshopTaskId: task.id,
         unitPriceCents: params.unitPriceCents,
         quantityDays,
+        vatRate: await loadLoanerFeeVatRate(tx, params.tenantId, params.siteId),
       }),
     });
   }

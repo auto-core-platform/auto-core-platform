@@ -351,6 +351,16 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
+  'StockTransferController.found': op(
+    'stock.transfer.return',
+    BACK_OFFICE,
+    'site',
+    ['site_membership'],
+  ),
+  'StockTransferController.writeOff': op('stock.adjust', ADMINS, 'site', [
+    'site_membership',
+    'fiscal_lock',
+  ]),
   'InventoryCountController.list': op(
     'stock.count.read',
     BACK_OFFICE_ACCOUNTING,

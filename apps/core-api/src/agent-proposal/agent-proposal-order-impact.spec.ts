@@ -16,6 +16,7 @@ import { createMockProposal, tenantId } from './agent-proposal.spec.support.js';
 const prisma = {
   site: { findFirst: jest.fn(async () => null) },
   financeSettings: { findFirst: jest.fn(async () => null) },
+  revenueGroup: { findMany: jest.fn(async () => []) },
 } as unknown as PrismaService;
 
 const orderLine = (id: string, description: string, price: string) => ({
@@ -200,6 +201,7 @@ describe('loadOrderImpacts (AUT-2802)', () => {
     const counting = {
       site: { findFirst: findSite },
       financeSettings: { findFirst: findSettings },
+      revenueGroup: { findMany: jest.fn(async () => []) },
     } as unknown as PrismaService;
     const orderIds = ['wo-1', 'wo-2', 'wo-3'];
 
@@ -227,8 +229,9 @@ describe('loadOrderImpacts (AUT-2802)', () => {
     );
 
     expect([...estimates.keys()]).toEqual(orderIds);
-    expect(findSite).toHaveBeenCalledTimes(1);
-    expect(findSettings).toHaveBeenCalledTimes(1);
+    // Per site, not per order: the shop supplies and the VAT rate (AUT-4343) read each of them once.
+    expect(findSite).toHaveBeenCalledTimes(2);
+    expect(findSettings).toHaveBeenCalledTimes(2);
   });
 
   it('WHEN no proposal is pending THEN nothing is reported', async () => {

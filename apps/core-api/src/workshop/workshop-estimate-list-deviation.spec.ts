@@ -1,3 +1,4 @@
+import { atEstimatePricing } from '../invoices/line-tax-rate.spec.support.js';
 import {
   Prisma,
   WorkshopEstimateStatus,
@@ -160,6 +161,7 @@ describe('loadEstimateDeviations', () => {
         row('b', WorkshopEstimateStatus.SENT),
       ],
       '15',
+      atEstimatePricing(),
     );
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -200,6 +202,7 @@ describe('loadEstimateDeviations', () => {
         row('e', WorkshopEstimateStatus.DRAFT),
       ],
       '15',
+      atEstimatePricing(),
     );
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -228,6 +231,7 @@ describe('loadEstimateDeviations', () => {
       SCOPE,
       [row('b', WorkshopEstimateStatus.SENT)],
       '15',
+      atEstimatePricing(),
     );
     expect(findMany).not.toHaveBeenCalled();
     expect(result.size).toBe(0);

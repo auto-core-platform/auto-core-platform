@@ -1,3 +1,4 @@
+import { createTyreDisposalActions } from './tyre-disposal-actions'
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
 import { createAttendanceAddBreakAction } from './hr-attendance-break-actions'
@@ -101,6 +102,7 @@ import {
 } from './tyre-set-row-actions'
 import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountDiscardUnsavedAction, createInventoryCountFinishAction, createInventoryCountLineRecountAction, createInventoryCountRecountSelectionActions } from './inventory-count-actions'
 import {
+  createStockTransferClarificationActions,
   createStockTransferCreateAction,
   createStockTransferDetailActions,
   createStockTransferDocumentActions,
@@ -162,6 +164,7 @@ import { createEmailCheckInProtocolAction, createPrintCheckInProtocolAction,
   createConfirmCheckInOdometerAction,
   createRetryCheckInUploadsAction,
   createRemoveRejectedCheckInPhotosAction,
+  createCheckInPhotoRemoveAction,
   createDashboardWidgetRemoveAction,
   createPurchaseBillFormActions,
   createPurchaseBillRemoveLineAction,
@@ -292,6 +295,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createEstimateListActions(passthroughT as TFunction<'workshop'>)),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
+      ...Object.values(createTyreDisposalActions(passthroughT as TFunction<'inventory'>, false)),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSendReminderAction(passthroughT as TFunction<'inventory'>),
       createTyreSetBillFeeAction(passthroughT as TFunction<'inventory'>, '2026-W'),
@@ -309,6 +313,7 @@ describe('entity action registry helpers', () => {
       createStockTransferSwitchSiteAction(passthroughT as TFunction<'inventory'>, null),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createStockTransferDocumentActions(passthroughT as TFunction<['inventory', 'common']>),
+      ...createStockTransferClarificationActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopHolidayRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
@@ -328,6 +333,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createAgentProposalDecisionActions(passthroughT as TFunction<'agent'>)),
       createAddCurrentListToDashboardAction(passthroughT as TFunction<'common'>),
       createDashboardWidgetRemoveAction(passthroughT as TFunction<'common'>),
+      createCheckInPhotoRemoveAction(passthroughT as TFunction<'workshop'>),
       createSaveCurrentViewAction(passthroughT as TFunction<'common'>),
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),

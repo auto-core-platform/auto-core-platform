@@ -5,7 +5,6 @@ import {
   computeCheckoutInvoiceTaxTotal,
   findInvoiceItemForWorkshopLine,
   resolveCheckoutLineTaxRate,
-  WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE,
 } from './workshop-checkout-billing'
 
 const laborLine = (
@@ -49,11 +48,23 @@ describe('workshop-checkout-billing', () => {
     })
   })
 
-  describe('resolveCheckoutLineTaxRate (AUT-4368)', () => {
-    it('prefers the invoice line, then the order line, then the default', () => {
-      expect(resolveCheckoutLineTaxRate({ tax_rate: 10 } as InvoiceItem, 20)).toBe(10)
-      expect(resolveCheckoutLineTaxRate(undefined, 0)).toBe(0)
-      expect(resolveCheckoutLineTaxRate(undefined)).toBe(WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE)
+  describe('resolveCheckoutLineTaxRate', () => {
+    const germanRates = { PART: '19.00', LABOR: '7.00', FEE: '19.00' }
+
+    it('prefers the invoice line, then the order line, then the server rate of the line type', () => {
+      const invoiceLine = { tax_rate: 7 } as InvoiceItem
+      expect(resolveCheckoutLineTaxRate(invoiceLine, 19, 'PART', germanRates)).toBe(7)
+      expect(resolveCheckoutLineTaxRate(undefined, 0, 'PART', germanRates)).toBe(0)
+      expect(resolveCheckoutLineTaxRate(undefined, undefined, 'LABOR', germanRates)).toBe(7)
+    })
+
+    it('shows the German rate of an order line without any invoice', () => {
+      expect(resolveCheckoutLineTaxRate(undefined, 19, 'PART', undefined)).toBe(19)
+    })
+
+    it('has no rate while nothing states one, and no VAT total then', () => {
+      expect(resolveCheckoutLineTaxRate(undefined, undefined, 'PART', undefined)).toBeNaN()
+      expect(computeCheckoutInvoiceTaxTotal([{ lineNet: 100, taxRatePercent: Number.NaN }])).toBeNaN()
     })
   })
 
@@ -129,24 +140,6 @@ describe('workshop-checkout-billing', () => {
         { id: 'line-1', description: 'x', quantity: '1', unit_price: '1', tax_rate: 20 },
       ] as InvoiceItem[]
       expect(findInvoiceItemForWorkshopLine(legacyItems, 'line-1')?.id).toBe('line-1')
-    })
-  })
-
-  describe('resolveCheckoutLineTaxRate', () => {
-    it('defaults to workshop VAT when no invoice line', () => {
-      expect(resolveCheckoutLineTaxRate(undefined)).toBe(WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE)
-    })
-
-    it('honours explicit 0% on the invoice line', () => {
-      expect(
-        resolveCheckoutLineTaxRate({
-          id: 'i',
-          description: 'x',
-          quantity: '1',
-          unit_price: '1',
-          tax_rate: 0,
-        }),
-      ).toBe(0)
     })
   })
 })

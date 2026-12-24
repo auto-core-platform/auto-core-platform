@@ -582,6 +582,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.creditNote.deleteMany({});
   await tenantPrisma.creditNoteSequence.deleteMany({});
   await tenantPrisma.invoiceItem.deleteMany({});
+  await tenantPrisma.invoiceWriteOff.deleteMany({});
   await tenantPrisma.invoice.deleteMany({});
   await tenantPrisma.invoiceSequence.deleteMany({});
   await tenantPrisma.salesOrderItem.deleteMany({});
@@ -642,6 +643,8 @@ export async function cleanupTestTenantGraph(
   // ON DELETE SET NULL cannot null tenant_id, so they must go first.
   await tenantPrisma.tyreSetOutboundAssignment.deleteMany({});
   await tenantPrisma.tyreSetPreparation.deleteMany({});
+  await tenantPrisma.tyreSetDisposal.deleteMany({});
+  await tenantPrisma.tyreSetDocument.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});

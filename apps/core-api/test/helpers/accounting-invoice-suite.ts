@@ -17,7 +17,11 @@ import { createRoleBearer } from './role-session.js';
 import { createWorkshopInvoiceViaApi } from './workshop-invoice-factory.js';
 
 /** App, tenant, owner and ACCOUNTING tokens, site, customer and vehicle for invoice/payment e2e suites. */
-export async function setupAccountingInvoiceSuite(label: string) {
+export async function setupAccountingInvoiceSuite(
+  label: string,
+  // DE for suites that run the DATEV export, which only takes German entities.
+  countryIso: 'AT' | 'DE' = 'AT',
+) {
   const app: INestApplication = await createE2eApp(undefined, {
     productionErrorFilter: true,
   });
@@ -27,7 +31,17 @@ export async function setupAccountingInvoiceSuite(label: string) {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
   const authToken = createTestAuthToken(authService, tenant);
   const siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
-  await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId);
+  if (countryIso === 'DE') {
+    await tenantPrisma.legalEntity.updateMany({
+      where: { tenant_id: tenant.tenantId },
+      data: { country_iso: 'DE' },
+    });
+  }
+  await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId, {
+    countryIso,
+    // AUT-4368: new workshop lines of a German company are billed at 19 %.
+    taxRate: countryIso === 'DE' ? '19.00' : undefined,
+  });
   const accountingToken = await createRoleBearer(
     app,
     prisma,
@@ -46,11 +60,12 @@ export async function setupAccountingInvoiceSuite(label: string) {
       vin: `WVWZZZ1KZ6W${Date.now().toString().slice(-6)}`,
     },
   });
-  const createInvoice = (issue = true) =>
+  const createInvoice = (issue = true, unitPrice?: number) =>
     createWorkshopInvoiceViaApi(app, authToken, {
       customerId: customer.id,
       vehicleId: vehicle.id,
       issue,
+      unitPrice,
     });
   return {
     createInvoice,

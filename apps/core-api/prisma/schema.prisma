@@ -235,6 +235,8 @@ model Tenant {
   tyreSets                         TyreSet[]
   tyreSetEvents                    TyreSetEvent[]
   tyreSetPreparations              TyreSetPreparation[]
+  tyreSetDisposals                 TyreSetDisposal[]
+  tyreSetDocuments                 TyreSetDocument[]
   tyreSetOutboundAssignments       TyreSetOutboundAssignment[]
   tyreMeasurements                 TyreMeasurement[]
   tyreStorageMedia                 TyreStorageMedia[]
@@ -294,6 +296,7 @@ model Tenant {
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
+  invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSettings                 LegalEntityEInvoiceSetting[]
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
@@ -468,6 +471,7 @@ model User {
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
   salesOrderItemPicks               SalesOrderItemPick[]
+  created_write_offs                InvoiceWriteOff[]                   @relation("InvoiceWriteOffCreatedBy")
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -751,6 +755,7 @@ model LegalEntity {
   inventoryValuations              InventoryValuation[]
   createdAt                        DateTime                              @default(now())
   updatedAt                        DateTime                              @updatedAt
+  invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSetting                  LegalEntityEInvoiceSetting?
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
@@ -847,6 +852,8 @@ model Payment {
   bank_reversal_batch_id  String?
   bank_reversal_batch     BankExportBatch? @relation("BankExportReversal", fields: [tenant_id, bank_reversal_batch_id], references: [tenant_id, id], onDelete: Restrict)
   fiscal_receipts         FiscalReceipt[]
+  /// AUT-2915: rest of the invoice written off together with this bank allocation.
+  write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt
 
@@ -857,6 +864,47 @@ model Payment {
   @@index([tenant_id, bank_transaction_id, status])
   @@index([tenant_id, legal_entity_id, bank_export_batch_id])
   @@map("payments")
+}
+
+enum InvoiceWriteOffReason {
+  SKONTO
+  SMALL_AMOUNT
+}
+
+/// AUT-2915: a small rest written off as price reduction (Skonto or Kleinbetrag) in the same step as a bank
+/// allocation. It settles the invoice like a payment and lowers VAT on the day of the payment; `tax_lines` freezes
+/// the split per VAT rate and account. Undoing the allocation reverses it (`reversed_on`); once an accounting export
+/// contains it (`exported_at`), the reversal is exported as counter booking.
+model InvoiceWriteOff {
+  id                 String                @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant                @relation(fields: [tenant_id], references: [id])
+  invoice_id         String
+  invoice            Invoice               @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  payment_id         String
+  payment            Payment               @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
+  site_id            String
+  site               Site                  @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity_id    String
+  legal_entity       LegalEntity           @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  reason             InvoiceWriteOffReason
+  amount             Decimal               @db.Decimal(10, 2)
+  net                Decimal               @db.Decimal(10, 2)
+  tax                Decimal               @db.Decimal(10, 2)
+  tax_lines          Json
+  booked_on          DateTime              @db.Date
+  created_by_user_id String?
+  created_by_user    User?                 @relation("InvoiceWriteOffCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  reversed_on        DateTime?             @db.Date
+  exported_at        DateTime?
+  createdAt          DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, payment_id])
+  @@index([tenant_id, invoice_id])
+  @@index([tenant_id, legal_entity_id, booked_on])
+  @@index([tenant_id, legal_entity_id, reversed_on])
+  @@map("invoice_write_offs")
 }
 
 /// AUT-1331 (ADR-0040): immutable incremental reconciliation CSV per legal entity; `content` is the exact file served on every re-download.
@@ -1355,6 +1403,7 @@ model Site {
   createdAt                      DateTime                              @default(now())
   updatedAt                      DateTime                              @updatedAt
   putawayLines                   PutawayLine[]
+  invoice_write_offs             InvoiceWriteOff[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -1439,6 +1488,9 @@ model FinanceSettings {
   dunning_enabled                Boolean   @default(false)
   /// AUT-2122: a stocktake may not be posted by the user who completed it.
   inventory_count_four_eyes      Boolean   @default(false)
+  /// AUT-2915: highest rest a bank allocation may write off as Kleinbetrag (EUR) or as Skonto (% of the invoice).
+  write_off_small_amount_limit            Decimal   @default(5) @db.Decimal(6, 2)
+  write_off_skonto_percent_limit          Decimal   @default(3) @db.Decimal(5, 2)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
   /// AUT-2595: default revenue group per fixed source (RevenueGroup.id of the tenant; checked on save).
@@ -1975,6 +2027,8 @@ enum StockTransferCommandAction {
   RECEIVE
   RETURN
   ACCEPT_RETURN
+  FOUND
+  WRITE_OFF
 }
 
 model StockTransfer {
@@ -2048,6 +2102,10 @@ model StockTransferLine {
   blocked_qty        Decimal          @default(0) @db.Decimal(10, 3)
   /// Part found in the parcel instead (WRONG_DELIVERY): part number or free text.
   wrong_item_note    String?          @db.VarChar(200)
+  /// AUT-3542: reported as not arrived and not resolved yet; the goods stay in transit and are available nowhere.
+  missing_qty        Decimal          @default(0) @db.Decimal(10, 3)
+  /// AUT-3542: written off as lost by the source site.
+  lost_qty           Decimal          @default(0) @db.Decimal(10, 3)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4738,6 +4796,7 @@ model Invoice {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  write_offs InvoiceWriteOff[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -5959,6 +6018,8 @@ enum NotificationEventType {
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.
   TYRE_SWAP_REMINDER
+  /// AUT-4168: written confirmation of a verbally given consent to dispose of a stored tyre set.
+  TYRE_DISPOSAL_CONFIRMATION
   /// AUT-2731: an autosign connection was paused (3 sync failures or 401/403); in-app notice to OWNER and ADMIN.
   AUTOSIGN_CONNECTION_PAUSED
   /// AUT-2731: the health probe resumed a paused autosign connection.
@@ -6304,7 +6365,28 @@ enum TyreSetEventType {
   INSPECTED
   DISPOSED
   IMPORT_BASELINE
+  /// AUT-4168: a disposal was taken back; the set is in storage again.
+  DISPOSAL_REVERTED
   OWNER_CHANGED
+}
+
+/// AUT-4168: how the customer agreed to the disposal (AUT-4190 may add a third value).
+enum TyreDisposalConsentType {
+  WRITTEN
+  VERBAL
+}
+
+enum TyreDisposalState {
+  PENDING
+  DISPOSED
+  OBJECTED
+  CANCELLED
+  REVERTED
+}
+
+enum TyreSetDocumentKind {
+  CONSENT
+  DISPOSER_PROOF
 }
 
 enum TyreWheelPosition {
@@ -6504,6 +6586,8 @@ model TyreSet {
   preparations         TyreSetPreparation[]
   outbound_assignments TyreSetOutboundAssignment[]
   tyre_measurements    TyreMeasurement[]
+  disposals            TyreSetDisposal[]
+  documents            TyreSetDocument[]
   createdAt            DateTime                    @default(now())
   updatedAt            DateTime                    @updatedAt
 
@@ -6518,6 +6602,62 @@ model TyreSet {
   @@index([tenant_id, site_id, updatedAt, id])
   @@index([tenant_id, storage_fee_line_item_id])
   @@map("tyre_sets")
+}
+
+/// AUT-4168: reason and customer consent of one disposal. At most one PENDING or DISPOSED row per set (partial unique index).
+model TyreSetDisposal {
+  id                     String                  @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant                  @relation(fields: [tenant_id], references: [id])
+  tyre_set_id            String
+  tyre_set               TyreSet                 @relation(fields: [tenant_id, tyre_set_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  state                  TyreDisposalState
+  reason                 String
+  consent_type           TyreDisposalConsentType
+  consent_date           DateTime                @db.Date
+  consent_time           String?                 @db.VarChar(5)
+  consent_person_name    String?
+  consent_staff_name     String?
+  consent_document_id    String?
+  consent_document       TyreSetDocument?        @relation(fields: [tenant_id, consent_document_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  /// VERBAL only: first site-local day on which the set may be disposed of.
+  earliest_disposal_on   DateTime?               @db.Date
+  confirmation_outbox_id String?
+  /// The customer who agreed; a set that changes hands needs a new consent. A customer merge re-points it.
+  consent_customer_id    String?
+  requested_by_user_id   String?
+  disposed_at            DateTime?
+  disposed_by_user_id    String?
+  closed_at              DateTime?
+  closed_by_user_id      String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  @@index([tenant_id, tyre_set_id])
+  @@index([tenant_id, consent_document_id])
+  @@map("tyre_set_disposals")
+}
+
+/// AUT-4168: consent document or disposal proof filed on a tyre set.
+model TyreSetDocument {
+  id                  String              @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant              @relation(fields: [tenant_id], references: [id])
+  tyre_set_id         String
+  tyre_set            TyreSet             @relation(fields: [tenant_id, tyre_set_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  kind                TyreSetDocumentKind
+  storage_bucket      String
+  storage_key         String
+  mime_type           String
+  size_bytes          Int
+  filename            String
+  uploaded_by_user_id String?
+  createdAt           DateTime            @default(now())
+  disposals           TyreSetDisposal[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, tyre_set_id])
+  @@map("tyre_set_documents")
 }
 
 /// TS-NNNNNN counter per tenant (PurchaseOrderSequence pattern); `current` only grows, so deleted sets leave gaps.

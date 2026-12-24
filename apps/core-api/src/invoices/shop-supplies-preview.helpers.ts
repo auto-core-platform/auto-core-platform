@@ -7,7 +7,6 @@ import {
 } from '@prisma/client';
 import { effectiveLineCostBearer } from './invoice-split.helpers.js';
 import {
-  DEFAULT_VAT_RATE,
   draftLineInputsFromOrder,
   findWorkshopOrderForDraftInvoice,
   sortedBillableLinesOfTask,
@@ -20,6 +19,7 @@ import {
 } from './invoice-split-creation.helpers.js';
 import { billedLineFilter } from './invoice-billing-rounds.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
+import { loadLineTaxContext, resolveLineTaxRate } from './line-tax-rate.js';
 
 export type ShopSuppliesPreview = {
   percent: string;
@@ -70,6 +70,7 @@ export async function loadShopSuppliesPreview(
   if (!shopSupplies || !hasInvoiceableLine(open)) {
     return null;
   }
+  const tax = await loadLineTaxContext(tx, tenantId, siteId);
   // Line inputs only, no invoice items: what is still missing on a line blocks the draft, not the preview.
   const lines = (await isSplitInvoicingEnabled(tx, tenantId))
     ? await buildCurrentDraftLines(tx, {
@@ -80,6 +81,7 @@ export async function loadShopSuppliesPreview(
         costBearer: CostBearer.CUSTOMER,
         splitInvoicing: true,
         tolerateMissingPayer: true,
+        tax,
       })
     : draftLineInputsFromOrder(open, shopSupplies);
   const line = lines?.find((candidate) => candidate.is_shop_supplies);
@@ -89,6 +91,6 @@ export async function loadShopSuppliesPreview(
   return {
     percent: shopSupplies.percent.toString(),
     net: new Prisma.Decimal(line.unit_price ?? 0).toFixed(2),
-    tax_rate: new Prisma.Decimal(line.tax_rate ?? DEFAULT_VAT_RATE).toFixed(2),
+    tax_rate: resolveLineTaxRate(line, tax).toFixed(2),
   };
 }
