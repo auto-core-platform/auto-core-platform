@@ -816,7 +816,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -1202,7 +1202,7 @@ jobs:
 
       - name: Fallow audit
         if: steps.override.outputs.skip != 'true'
-        uses: fallow-rs/fallow@0300a5aee919a1627338fdffd55adc25b9c3e6b7 # v3.57.0
+        uses: fallow-rs/fallow@24e8f4ba29795d510fa75364f3ed530817eb8e83 # v3.59.1
         with:
           command: audit
           version: 3.57.0

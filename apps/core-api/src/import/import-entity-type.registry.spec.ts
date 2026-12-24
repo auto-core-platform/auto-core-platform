@@ -19,9 +19,13 @@ type OpenApiDocument = {
 };
 
 const REGISTRY_TYPES = Object.keys(IMPORT_ENTITY_TYPE_REGISTRY).sort();
-const NOT_IMPLEMENTED_TYPES = Object.values(ImportEntityType).filter(
-  (type) => !REGISTRY_TYPES.includes(type),
-);
+/** Database enum values without a handler, plus a made-up one so the rejection stays covered. */
+const NOT_IMPLEMENTED_TYPES: string[] = [
+  ...Object.values(ImportEntityType).filter(
+    (type) => !REGISTRY_TYPES.includes(type),
+  ),
+  'SCHEMA_ONLY_TYPE',
+];
 
 function readOpenApi(): OpenApiDocument {
   return JSON.parse(

@@ -37,6 +37,14 @@ export type ImportJobOptions = {
   stock_value_control?: string;
   /** Legacy invoices: manifest control sums per year-month the dry-run totals are compared with. */
   document_totals_control?: ImportDocumentTotalsControl[];
+  /** Open orders: quotes are left out (default) or taken over as an order with a draft estimate. */
+  open_order_quotes?: 'skip' | 'draft_estimate';
+  /** Open orders: only quotes from this day on (`YYYY-MM-DD`) are taken over. */
+  open_order_quotes_from?: string;
+  /** Open orders: an imported order that was cancelled in ACP is imported again as a new order. */
+  open_order_reimport_cancelled?: boolean;
+  /** Open orders: VAT rate in percent per tax code of the file, for codes ACP does not read itself. */
+  open_order_tax_codes?: Record<string, number>;
   /** GDPR activity filter (on by default for incadea sources). */
   gdpr_activity_filter?: boolean;
   apply_failure_reason?:
@@ -69,6 +77,39 @@ export type ImportDocumentTotalsBucket = ImportDocumentTotalsControl & {
   > | null;
 };
 
+/**
+ * Why an order differs, where the file shows it: one of its rows was refused, it has no lines in the file, or a
+ * discount was rounded into the unit price.
+ */
+export const IMPORT_OPEN_ORDER_REASONS = [
+  'LINE_REFUSED',
+  'NO_LINES',
+  'ROUNDING',
+] as const;
+export type ImportOpenOrderReason = (typeof IMPORT_OPEN_ORDER_REASONS)[number];
+
+export type ImportOpenOrderDifference = {
+  external_id: string;
+  order_number: string;
+  /** Net total the order file announced; null when its rows are no longer stored. */
+  expected_net: string | null;
+  /** Net total ACP will bill, internal work included. */
+  planned_net: string;
+  task_count: number;
+  /** Lines with a price, in ACP and in this file. */
+  line_count: number;
+  /** Null when the file does not show the reason. */
+  reason: ImportOpenOrderReason | null;
+};
+
+/** Imported orders still open, and orders without lines whatever became of them, compared with the order file. */
+export type ImportOpenOrderCheck = {
+  checked: number;
+  differing: number;
+  /** At most 200 of them, orders without lines first. */
+  orders: ImportOpenOrderDifference[];
+};
+
 export type ImportJobTotals = {
   rows: number;
   create: number;
@@ -86,6 +127,8 @@ export type ImportJobTotals = {
   };
   /** Legacy invoice dry-run totals per year-month against the manifest control sums. */
   document_totals?: ImportDocumentTotalsBucket[];
+  /** Open order lines: imported open orders that would not bill what the file announced. */
+  open_orders?: ImportOpenOrderCheck;
   custom_field_counts?: Record<string, number>;
   /** Legacy open items: the file compared with the current snapshot of its legal entity. */
   open_items_comparison?: OpenItemSnapshotComparison;

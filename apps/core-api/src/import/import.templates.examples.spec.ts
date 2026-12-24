@@ -13,7 +13,7 @@ import { normalizeVendorRow } from './vendor-import.logic.js';
 
 /** The example line of each wizard template, read back under the field keys. */
 function example(entityType: ImportEntityType) {
-  const template = getImportTemplate(entityType as never);
+  const template = getImportTemplate(entityType);
   const { headers, rows } = parseCsvFile(
     Buffer.from(buildTemplateCsv(template), 'utf8'),
   );

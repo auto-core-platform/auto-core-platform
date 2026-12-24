@@ -1362,6 +1362,7 @@
     "facts": {
       "label": "Order key facts",
       "inHouseSince": "In the workshop since",
+      "legacyNumber": "Previous order no.",
       "loaner": "Loaner car",
       "loanerUntil": "until {{date}}"
     }
@@ -3979,6 +3980,7 @@
     "returnFailed": "Return to stock failed.",
     "returnDialog": {
       "returnTitle": "Return to stock",
+      "undoDescription": "{{part}}: {{quantity}} were issued before the migration. Which bin do they go back into?",
       "removeTitle": "Remove line?",
       "removeDescriptionWithLocation": "Return {{qty}} pcs to {{location}} and remove line?",
       "removeOnOrder": "{{qty}} pcs are still on order and will be detached from the purchase order.",

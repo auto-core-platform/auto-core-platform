@@ -137,6 +137,23 @@ function trackLaborStandardTimeGroup(
   }
 }
 
+/** Orders of one vehicle, tasks of one order and lines of one task are checked against each other. */
+function trackOpenOrderGroup(
+  groups: Map<string, number[]>,
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  rowNo: number,
+) {
+  // The planner limits the lines of an order itself, over all its tasks.
+  if (mapping.task_external_id) return;
+  const parent =
+    cell(record, mapping, 'order_external_id') ||
+    cell(record, mapping, 'vehicle_external_id');
+  if (parent) {
+    trackKey(groups, `parent:${parent}`, rowNo);
+  }
+}
+
 const PARSED_ROW_TRACKERS: Partial<Record<ImportEntityType, ParsedRowTracker>> =
   {
     [ImportEntityType.CUSTOMER]: trackCustomerEmailGroup,
@@ -149,6 +166,7 @@ const PARSED_ROW_TRACKERS: Partial<Record<ImportEntityType, ParsedRowTracker>> =
     [ImportEntityType.VEHICLE_DUE_DATE]: trackVehicleExternalGroup,
     [ImportEntityType.VEHICLE_NOTICE]: trackVehicleExternalGroup,
     [ImportEntityType.TYRE_SET]: trackVehicleExternalGroup,
+    [ImportEntityType.OPEN_WORKSHOP_ORDER]: trackOpenOrderGroup,
   };
 
 function trackParsedCsvRowEntity(

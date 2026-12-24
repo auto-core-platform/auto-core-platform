@@ -24,6 +24,7 @@ import {
   LABOR_PACKAGE_TEMPLATE,
   LABOR_PRICE_GROUP_TEMPLATE,
   LABOR_STANDARD_TIME_TEMPLATE,
+  OPEN_WORKSHOP_ORDER_TEMPLATE,
   PART_TEMPLATE,
   STOCK_OPENING_TEMPLATE,
   SUPPLIER_PRICE_LIST_TEMPLATE,
@@ -44,6 +45,7 @@ import {
 } from './legacy-document-import.handler.js';
 import { LaborPriceGroupImportHandler } from './labor-price-group-import.handler.js';
 import { LaborStandardTimeImportHandler } from './labor-standard-time-import.handler.js';
+import { OpenWorkshopOrderImportHandler } from './open-workshop-order-import.handler.js';
 import { StockOpeningImportHandler } from './stock-opening-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
@@ -180,6 +182,17 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: false,
     createHandler: (deps) =>
       new VehicleNoticeImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.OPEN_WORKSHOP_ORDER]: {
+    template: OPEN_WORKSHOP_ORDER_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new OpenWorkshopOrderImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+      ),
   },
   [ImportEntityType.VENDOR]: {
     template: VENDOR_TEMPLATE,

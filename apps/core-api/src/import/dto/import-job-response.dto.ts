@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ImportEntityType, ImportJobStatus } from '@prisma/client';
+import {
+  IMPORT_OPEN_ORDER_REASONS,
+  type ImportOpenOrderReason,
+} from '../import.types.js';
 
 export class ImportJobProgressDto {
   @ApiProperty({ enum: ['dry_run', 'apply', 'undo'], nullable: true })
@@ -54,6 +58,63 @@ export class ImportDocumentTotalsBucketDto extends ImportDocumentTotalsAmountsDt
 
   @ApiProperty({ nullable: true, type: () => ImportDocumentTotalsAmountsDto })
   difference!: ImportDocumentTotalsAmountsDto | null;
+}
+
+export class ImportOpenOrderDifferenceDto {
+  @ApiProperty({ description: 'External id of the order in the import file.' })
+  external_id!: string;
+
+  @ApiProperty({ description: 'ACP order number.' })
+  order_number!: string;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Net total the order file announced (two decimals); null when its rows are no longer stored.',
+  })
+  expected_net!: string | null;
+
+  @ApiProperty({
+    description:
+      'Net total of the lines at the prices ACP will bill, internal work included.',
+  })
+  planned_net!: string;
+
+  @ApiProperty()
+  task_count!: number;
+
+  @ApiProperty({ description: 'Lines with a price, in ACP and in this file.' })
+  line_count!: number;
+
+  @ApiProperty({
+    nullable: true,
+    enum: IMPORT_OPEN_ORDER_REASONS,
+    enumName: 'ImportOpenOrderReason',
+    description:
+      'LINE_REFUSED: a row of the order was refused. NO_LINES: the file has no lines for it. ROUNDING: a discount was rounded into the unit price. Null when the file does not show the reason.',
+  })
+  reason!: ImportOpenOrderReason | null;
+}
+
+export class ImportOpenOrderCheckDto {
+  @ApiProperty({
+    description:
+      'Imported orders that are still open, and those without lines that are not cancelled.',
+  })
+  checked!: number;
+
+  @ApiProperty({
+    description:
+      'Orders without a priced line or with another net total. An order without any amount counts only when a row of it was refused.',
+  })
+  differing!: number;
+
+  @ApiProperty({
+    type: () => [ImportOpenOrderDifferenceDto],
+    description: 'At most 200 of them, orders without lines first.',
+  })
+  orders!: ImportOpenOrderDifferenceDto[];
 }
 
 export class ImportOpenItemsComparisonDto {
@@ -121,6 +182,13 @@ export class ImportJobTotalsDto {
 
   @ApiPropertyOptional({ type: () => [ImportDocumentTotalsBucketDto] })
   document_totals?: ImportDocumentTotalsBucketDto[];
+
+  @ApiPropertyOptional({
+    type: () => ImportOpenOrderCheckDto,
+    description:
+      'Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply.',
+  })
+  open_orders?: ImportOpenOrderCheckDto;
 
   @ApiPropertyOptional({
     type: 'object',

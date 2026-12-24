@@ -1,0 +1,6 @@
+external_id,original_order_no,original_order_date,kind,source_status,partially_invoiced,site_code,customer_external_id,bill_to_external_id,vehicle_external_id,vin_snapshot,odometer,fuel_level,reported_issue,planned_start_at,planned_end_at,currency,expected_net_total,order_discount_net,purchase_order_no,cost_centre,driver_reference
+order-001,OLD-W01,2026-10-20,ORDER,IN_PROGRESS,false,MAIN,cust-001,cust-002,veh-001,1M8GDM9AXKP042788,10000,50,Service und Ölverlust,,,EUR,141.60,10.00,PO-7,KST-1,
+order-002,OLD-W02,2026-10-25,SCHEDULED,PLANNED,false,MAIN,cust-001,,veh-002,,,,Reifenwechsel,2026-11-03T08:00:00Z,2026-11-03T09:00:00Z,EUR,40.00,0.00,,,
+order-003,OLD-Q01,2026-10-26,QUOTE,OPEN,false,MAIN,cust-002,,veh-002,,,,Angebot Bremsen,,,EUR,200.00,0.00,,,
+order-004,OLD-W03,2026-09-15,ORDER,COMPLETED_NOT_INVOICED,true,MAIN,cust-002,,veh-002,,20000,,Karosserie,,,EUR,300.00,0.00,,,
+order-005,OLD-W04,2026-10-28,ORDER,OPEN,false,MAIN,cust-001,,veh-001,,10010,,Zweiter Auftrag,,,EUR,50.00,0.00,,,

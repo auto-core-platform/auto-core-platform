@@ -2,6 +2,7 @@ import {
   ImportEntityType,
   ImportRowAction,
   type ExternalIdMapping,
+  type Prisma,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
@@ -168,7 +169,7 @@ export function prepareCanonicalRow<TRow extends { external_id: string }>(
 const MAPPING_KEY_CHUNK_SIZE = 1_000;
 
 export async function loadImportMappingRows(
-  prisma: PrismaService,
+  prisma: Pick<Prisma.TransactionClient, 'externalIdMapping'>,
   {
     tenantId,
     sourceSystem,

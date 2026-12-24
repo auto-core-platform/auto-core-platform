@@ -39,7 +39,7 @@ const VERIFY_SCRIPT_PATH = path.join(
   'verify-pdf-worker-node.sh',
 );
 const NODE_SLIM_DIGEST =
-  'sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818';
+  'sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e';
 
 interface PackageManifest {
   engines?: {
@@ -187,7 +187,7 @@ describe('Production image version pins (AUT-167)', () => {
     expect(tags[0]).toBe(readPlaywrightVersionFromLockfile());
   });
 
-  it('pins the UI burn-in container to the lockfile version', () => {
+  it('pins both UI burn-in containers to the lockfile version', () => {
     const workflow = fs.readFileSync(UI_BURN_IN_WORKFLOW_PATH, 'utf8');
     const tags = [
       ...workflow.matchAll(
@@ -195,7 +195,8 @@ describe('Production image version pins (AUT-167)', () => {
       ),
     ].map((match) => match[1]);
 
-    expect(tags).toEqual([readPlaywrightVersionFromLockfile()]);
+    const version = readPlaywrightVersionFromLockfile();
+    expect(tags).toEqual([version, version]);
   });
 
   it('pins the nightly full-stack Playwright harness container to the lockfile version', () => {

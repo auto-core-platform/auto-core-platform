@@ -1362,6 +1362,7 @@
     "facts": {
       "label": "Eckdaten des Auftrags",
       "inHouseSince": "Im Haus seit",
+      "legacyNumber": "Alte Auftragsnr.",
       "loaner": "Ersatzwagen",
       "loanerUntil": "bis {{date}}"
     }
@@ -3979,6 +3980,7 @@
     "returnFailed": "Zurückbuchen fehlgeschlagen.",
     "returnDialog": {
       "returnTitle": "Zurück ins Lager",
+      "undoDescription": "{{part}}: {{quantity}} wurden vor der Übernahme entnommen. Wohin kommen sie zurück?",
       "removeTitle": "Position entfernen?",
       "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
       "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",
