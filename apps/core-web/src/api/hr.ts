@@ -14,7 +14,7 @@ import { isNetworkError } from './network-error'
 const HR_API = '/api/hr'
 
 /** While an employee is clocked in the server totals keep growing, so the day summary is refetched. */
-const RUNNING_REFETCH_MS = 30_000
+export const RUNNING_REFETCH_MS = 30_000
 function refetchWhileRunning(query: { state: { data?: { summary?: { runningSince?: string | null } } } }) {
   return query.state.data?.summary?.runningSince ? RUNNING_REFETCH_MS : false
 }

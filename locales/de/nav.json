@@ -112,7 +112,8 @@
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
     "margin": "Rohertrag-Bericht öffnen",
-    "timeClockMonth": "Monatsauswertung"
+    "timeClockMonth": "Monatsauswertung",
+    "timeClockRules": "Arbeitszeit: Grenzwerte"
   },
   "navKeywords": {
     "partsDemand": "Fehlteile Fehlmenge",
@@ -123,7 +124,8 @@
     "vehicleStockReportAge": "Standzeit Standtage Langsteher Bestandswert Bericht",
     "vehicleStockReportMargin": "Rohertrag Marge Gewinn Bericht",
     "timeClock": "Stempeluhr stempeln Anwesenheit Kommen Gehen Pause time clock attendance punch",
-    "timeClockMonth": "Lohn Lohnverrechnung Monatsauswertung payroll monthly attendance"
+    "timeClockMonth": "Lohn Lohnverrechnung Monatsauswertung payroll monthly attendance",
+    "timeClockRules": "Höchstarbeitszeit Ruhezeit Jugendliche"
   },
   "search": {
     "label": "Suche",

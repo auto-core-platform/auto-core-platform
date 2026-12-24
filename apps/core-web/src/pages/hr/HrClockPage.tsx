@@ -189,7 +189,7 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
 
 function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
-  const hints = useAttendanceHints({ from: day, to: day, employeeId })
+  const hints = useAttendanceHints({ from: day, to: day, employeeId }, { enabled: Boolean(employeeId), running: Boolean(data?.runningSince) })
   return (
     <>
       <AttendanceDaySummary summary={data} timezone={timezone} t={t} breakHintElsewhere={Boolean(hints.data?.length)} />
@@ -771,7 +771,7 @@ function OwnPunchControls({ t, ownClock, punch }: { t: TFunction<'hr'>; ownClock
 
 function TodayTimelineSection({ events, summary, timezone, t }: { events: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
   const today = getTenantLocalToday(events, timezone)
-  const hints = useAttendanceHints({ from: today, to: today, own: true })
+  const hints = useAttendanceHints({ from: today, to: today, own: true }, { running: Boolean(summary?.runningSince) })
   return (
     <section className='space-y-3 rounded-lg border bg-card p-4' aria-labelledby='today-timeline-heading'>
       <div>

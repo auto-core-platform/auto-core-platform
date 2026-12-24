@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
-import { hrKeys, parseHrResponse, type HrApiError } from './hr'
+import { hrKeys, parseHrResponse, RUNNING_REFETCH_MS, type HrApiError } from './hr'
 
 export type AttendanceRuleProfile = components['schemas']['AttendanceRuleProfileDto']
 export type AttendanceRules = components['schemas']['AttendanceRulesResponseDto']
@@ -19,11 +19,17 @@ function hintsUrl({ from, to, employeeId, own }: AttendanceHintsParams): string 
   return `/api/hr/${own ? 'me/' : ''}attendance/hints?${query.toString()}`
 }
 
-/** Working time hints and week totals (AUT-3010); refetched with every punch or correction (`hrKeys.all`). */
-export function useAttendanceHints(params: AttendanceHintsParams) {
+/**
+ * Working time hints and week totals (AUT-3010); refetched with every punch or correction (`hrKeys.all`).
+ * `running`: the shown person's shift is running, so the hints follow it like the work total does.
+ * `enabled: false` without a chosen person, else the request would cover the whole tenant.
+ */
+export function useAttendanceHints(params: AttendanceHintsParams, { enabled = true, running = false } = {}) {
   return useQuery<AttendanceEmployeeHints[], HrApiError>({
     queryKey: hrKeys.attendanceHints(params),
     queryFn: async () => parseHrResponse<AttendanceEmployeeHints[]>(await fetchWithAuth(hintsUrl(params))),
+    enabled,
+    refetchInterval: running ? RUNNING_REFETCH_MS : false,
   })
 }
 
