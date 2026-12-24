@@ -156,13 +156,13 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
     expect(errors).toEqual([])
   })
 
-  test('"due today" sends the schedule range with the open statuses', async ({ page }) => {
+  test('"today" sends the site day with the open statuses (AUT-2872)', async ({ page }) => {
     const requests: URL[] = []
     await mockOrderList(page, requests)
     await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_status=today')
 
-    await expect.poll(() => requests.at(-1)?.searchParams.get('scheduledFrom')).not.toBeNull()
-    expect(requests.at(-1)?.searchParams.get('scheduledBefore')).not.toBeNull()
+    await expect.poll(() => requests.at(-1)?.searchParams.get('workshopDay')).toBe('today')
+    expect(requests.at(-1)?.searchParams.get('scheduledFrom')).toBeNull()
     expect(lastStatuses(requests)).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
   })
 

@@ -2139,6 +2139,14 @@
         "stockLabel": "Bestandskonto",
         "counterLabel": "Gegenkonto Bestandsveränderung"
       },
+      "fieldErrors": {
+        "digits": "Nur Ziffern, höchstens {{max}}.",
+        "range": "Ganze Zahl von {{min}} bis {{max}}.",
+        "rejected": "Nicht gespeichert: Wert prüfen.",
+        "chart": "Erlaubt: {{options}}.",
+        "buKey": "BU-Schlüssel fehlt.",
+        "otherField": "weitere Einstellung"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
         "label": "Aufwandskonto Eingangsrechnungen",
@@ -2441,6 +2449,7 @@
     "generateReason": {
       "period": "Zeitraum korrigieren.",
       "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
       "blocked": "Vorschau enthält Blocker."
     },
@@ -2501,6 +2510,7 @@
       "templateRequired": "Pflichtfelder: {{fields}}",
       "templateAllowedValues": "Erlaubte Werte:",
       "allowedValues": {
+        "LEGACY_OPEN_ITEM": "Beträge: 1.234,56, 1234,56 oder 1234.56 (nicht 1.234). Belegart: Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr. Währung: EUR. Sperre: Ja/Nein, leer = Nein.",
         "CUSTOMER": "Typ: Privat oder Firma. Land: Name oder Code, z. B. Österreich oder AT.",
         "VEHICLE": "Kilometerstand: z. B. 45.000. Erstzulassung: TT.MM.JJJJ oder MM/JJJJ.",
         "SUPPLIER_PRICE_LIST": "Beträge: 12,50 oder 1.234,56. Einheit: Stk, l, m, kg, Set.",

@@ -278,7 +278,12 @@
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
-        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
+        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen",
+        "doneTitle": "Ware wieder im Lager",
+        "booked": "{{quantity}} × {{item}} eingebucht am {{date}}",
+        "open": "Noch offen: {{line}}",
+        "loadError": "Stand nicht geladen",
+        "retry": "Erneut laden"
       },
       "vehicleReturn": {
         "title": "Fahrzeug zurück in den Bestand nehmen? ({{sale}})",
@@ -346,7 +351,9 @@
       "correctionType": "Korrekturart",
       "modeFull": "Volle Gutschrift (verbleibende Positionen)",
       "modePartial": "Teilgutschrift (Mengen wählen)",
-      "marginSchemeHint": "Bei Margenbesteuerung sind nur vollständige Beleg-Gutschriften möglich.",
+      "marginSchemeHint": "Differenzbesteuert: voll oder Preisnachlass brutto.",
+      "remainingGross": "Rest brutto",
+      "discountAmountGross": "Nachlass brutto",
       "creditedQuantities": "Gutgeschriebene Mengen",
       "loadingRemaining": "Verbleibende Positionen werden geladen…",
       "noPartialLines": "Für eine Teilgutschrift sind keine Rechnungspositionen mehr verfügbar.",
@@ -1359,6 +1366,10 @@
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
     "combinedBadge": "Beste Kombination",
+    "namedDifference": {
+      "over": "Genannte Rechnungen: {{sum}} · {{difference}} mehr als Zahlung",
+      "under": "Genannte Rechnungen: {{sum}} · {{difference}} weniger als Zahlung"
+    },
     "selection": {
       "summary": "Ausgewählt {{selected}} von {{total}}",
       "remaining": "Rest {{amount}}",
@@ -1591,9 +1602,44 @@
       },
       "takenBack": "Rücklastschrift: Zahlung zurückgenommen",
       "noPayment": "Keine Zahlung – ignorieren möglich."
+    },
+    "bulk": {
+      "summary": "{{count}} von {{total}} eindeutig",
+      "review": "Alle prüfen und bestätigen",
+      "title": "Eindeutige Treffer buchen",
+      "resultTitle": "Ergebnis der Sammelbuchung",
+      "payment": "Zahlung",
+      "invoice": "Rechnung",
+      "select": "{{number}} auswählen",
+      "book_one": "{{count}} buchen",
+      "book_other": "{{count}} buchen",
+      "booking": "Wird gebucht…",
+      "noneSelected": "Keine Zahlung ausgewählt.",
+      "booked": "Gebucht",
+      "undone": "Rückgängig gemacht",
+      "resultSummary": "{{booked}} gebucht, {{failed}} fehlgeschlagen",
+      "undoAll": "Alle rückgängig",
+      "undoing": "Wird rückgängig gemacht…",
+      "batch_one": "{{count}} Zahlung gesammelt gebucht",
+      "batch_other": "{{count}} Zahlungen gesammelt gebucht",
+      "result": "Details",
+      "close": "Schließen",
+      "criteria": "Nummer und Betrag stimmen."
+    },
+    "match": {
+      "label": "Treffergüte",
+      "all": "Alle",
+      "UNAMBIGUOUS": "Eindeutig",
+      "REVIEW": "Prüfen",
+      "NONE": "Ohne Treffer",
+      "hintLabel": "Hinweis zur Treffergüte",
+      "rule": "Eindeutig: Rechnungsnummer und Betrag stimmen, kein zweiter gleich guter Treffer."
     }
   },
   "legacyOpenItems": {
+    "noImport": "Noch keine Altposten importiert.",
+    "askAdmin": "Noch keine Altposten. Bitte Admin fragen.",
+    "importAction": "Altposten importieren",
     "title": "Offene Posten Vorsystem",
     "readOnly": "Nur Ansicht",
     "asOf": "Stand {{date}}",

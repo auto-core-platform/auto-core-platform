@@ -166,6 +166,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'CreditNotesController.getStockReturns': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'CreditNotesController.updateDraft': op(
     'credit_note.edit',
     ADMINS_ACCOUNTING,
@@ -644,6 +650,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.listSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.matchOverview': op(
     'bank_reconciliation.read',
     ADMINS_ACCOUNTING,
     'tenant',
