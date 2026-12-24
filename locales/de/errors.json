@@ -1233,6 +1233,7 @@
     "VEHICLE_PURCHASE_YEAR_INVALID": "Das Baujahr darf nicht nach {{maxYear}} liegen.",
     "VEHICLE_RESERVATION_CHANGED": "Die Reservierung wurde inzwischen geändert. Bitte prüfen und erneut versuchen.",
     "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
+    "VEHICLE_SALE_DRAFT_CHANGED": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Neu- und Vorführwagen können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge (Differenzbesteuerung).",
     "VEHICLE_SALE_PRICE_INVALID": "Verkaufspreis muss eine Zahl sein.",
     "VEHICLE_SALE_PRICE_REQUIRED": "Verkaufspreis fehlt.",

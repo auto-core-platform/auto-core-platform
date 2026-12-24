@@ -1043,6 +1043,7 @@
   "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Das Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer oder wurde weiterverkauft.",
   "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Neu- und Vorführwagen können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge (Differenzbesteuerung).",
   "VEHICLE_RESERVATION_CHANGED": "Die Reservierung wurde inzwischen geändert. Bitte prüfen und erneut versuchen.",
+  "VEHICLE_SALE_DRAFT_CHANGED": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
   "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
   "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",

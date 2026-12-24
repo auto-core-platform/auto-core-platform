@@ -19421,6 +19421,22 @@ export interface components {
             garantie_months?: number | null;
             garantie_terms?: string | null;
         };
+        ConfirmedTradeInDto: {
+            /** @description VIN of the confirmed trade-in vehicle. */
+            vin: string;
+            /** @description Confirmed trade-in value. */
+            allowance: number;
+        };
+        ConfirmedVehicleSaleDto: {
+            sale_price: number;
+            customer_id: string;
+            /** @description Null when the user confirmed a sale without a trade-in. */
+            trade_in: components["schemas"]["ConfirmedTradeInDto"] | null;
+        };
+        FinalizeVehicleSaleDto: {
+            /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
+            confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
+        };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
         VehicleSaleReversalStatusDto: {
@@ -36930,7 +36946,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeVehicleSaleDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

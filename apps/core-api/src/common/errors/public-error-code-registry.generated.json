@@ -5265,6 +5265,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
       "params": []
