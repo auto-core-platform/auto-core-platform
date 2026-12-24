@@ -373,6 +373,34 @@ describe('Manual transfer payment (e2e)', () => {
     },
   );
 
+  it.each([
+    ['a part payment', () => Promise.resolve('1.00')],
+    [
+      'the full open amount',
+      async (invoiceId: string) => (await settlement(invoiceId)).outstanding,
+    ],
+  ])(
+    'WHEN the same key arrives twice at once for %s THEN both get the booked result and one payment exists (AUT-4218)',
+    async (_name, amountFor) => {
+      const invoice = await createWorkshopInvoice(true);
+      const body = {
+        idempotencyKey: randomUUID(),
+        amount: await amountFor(invoice.id),
+      };
+
+      const [first, second] = await Promise.all([
+        recordTransfer(invoice.id, body),
+        recordTransfer(invoice.id, body),
+      ]);
+
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(second.body.outstanding).toBe(first.body.outstanding);
+      await expect(
+        tenantPrisma.payment.count({ where: { invoice_id: invoice.id } }),
+      ).resolves.toBe(1);
+    },
+  );
+
   it('WHEN OWNER (admin token) records a transfer THEN it is accepted', async () => {
     const invoice = await createWorkshopInvoice(true);
 

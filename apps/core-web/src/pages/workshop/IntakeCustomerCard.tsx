@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,7 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="font-bold">{customer.first_name} {customer.last_name}</div>
+            <div className="font-bold">{formatCustomerName(customer)}</div>
             <div className="flex flex-wrap items-center gap-x-3 text-sm">
               <IntakePhoneLink phone={customer.phone} />
               {customer.email && (
@@ -45,7 +46,7 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
               variant="outline"
               data-action-id={ENTITY_ACTION_IDS.customerAddVehicle}
               className="max-md:min-h-11"
-              onClick={() => onAddVehicle({ id: customer.id, name: `${customer.first_name} ${customer.last_name}` })}
+              onClick={() => onAddVehicle({ id: customer.id, name: formatCustomerName(customer) })}
             >
               {t('intakeDashboard.addVehicle')}
             </Button>

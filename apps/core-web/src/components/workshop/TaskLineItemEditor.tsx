@@ -493,6 +493,8 @@ function TaskLineItemRow({
   return (
     <TableRow
       key={item.id}
+      data-line-item-id={item.id}
+      tabIndex={-1}
       className={`transition-colors duration-500 ${LINE_ROW_STACKED} ${
         highlightedRowId === item.id
           ? 'bg-info/10'

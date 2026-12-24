@@ -8,7 +8,10 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { PartsShortageResponseDto } from './dto/parts-shortage-response.dto.js';
 import type { PartsShortagesQueryDto } from './dto/parts-shortages-query.dto.js';
 import { loadItemCoverage } from './parts-requisition-lifecycle.coverage.js';
-import { toShortageResponse } from './parts-requisition-lifecycle.mappers.js';
+import {
+  hasShortage,
+  toShortageResponse,
+} from './parts-requisition-lifecycle.mappers.js';
 import {
   loadTransferCoverage,
   transferKey,
@@ -17,6 +20,7 @@ import {
   OPEN_WORKSHOP_ORDER_STATUSES,
   type ShortageLine,
 } from './parts-requisition-lifecycle.types.js';
+import { loadVendorHints } from './parts-requisition-lifecycle.vendor-hints.js';
 
 export async function fetchShortages(
   prisma: PrismaService | Prisma.TransactionClient,
@@ -121,16 +125,28 @@ export async function fetchShortages(
     ],
   });
 
+  const vendorHints = await loadVendorHints(
+    prisma,
+    tenantId,
+    siteId,
+    lines.filter((line) => hasShortage(line as ShortageLine)),
+  );
+
   const data = lines
     .map((line) => {
       const itemId = line.catalog_item_id ?? '';
-      return toShortageResponse(line as ShortageLine, coverage.get(itemId), {
-        otherSites: transferCoverage.otherSites.get(itemId) ?? [],
-        openTransfers:
-          transferCoverage.transfers.get(
-            transferKey(line.workshop_task.workshop_order.id, itemId),
-          ) ?? [],
-      });
+      return toShortageResponse(
+        line as ShortageLine,
+        coverage.get(itemId),
+        {
+          otherSites: transferCoverage.otherSites.get(itemId) ?? [],
+          openTransfers:
+            transferCoverage.transfers.get(
+              transferKey(line.workshop_task.workshop_order.id, itemId),
+            ) ?? [],
+        },
+        vendorHints(itemId, line.catalog_item?.brand_id ?? null),
+      );
     })
     .filter(
       (shortage): shortage is PartsShortageResponseDto => shortage !== null,
