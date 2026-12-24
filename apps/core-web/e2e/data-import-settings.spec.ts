@@ -2235,6 +2235,21 @@ test.describe('AUT-3483: columns the import leaves out', () => {
 /** AUT-2969: an open items file replaces the whole snapshot, so the dry run says what drops out. */
 test.describe('AUT-2969 open items replacement', () => {
   const de = DE_SETTINGS.dataImport
+  // Headings equal to the field keys, so the wizard maps every required column by itself. The job's mapping has to
+  // match that one, or the dry run counts as outdated and cannot be applied.
+  const cells = {
+    external_id: 'OI001',
+    customer_external_id: 'C001',
+    legal_entity_code: 'Betrieb',
+    doc_type: 'INVOICE',
+    doc_no: 'OLD-1',
+    doc_date: '2026-01-02',
+    currency: 'EUR',
+    original_amount: '100',
+    remaining_amount: '100',
+    balance_as_of: '2026-01-16',
+  }
+  const columns = Object.keys(cells)
   const job = {
     id: 'job-2969',
     entity_type: 'LEGACY_OPEN_ITEM',
@@ -2242,7 +2257,7 @@ test.describe('AUT-2969 open items replacement', () => {
     file_name: 'open_items.csv',
     file_sha256: 'sha-2969',
     status: 'DRY_RUN_DONE',
-    mapping: { external_id: 'external_id' },
+    mapping: Object.fromEntries(columns.map((column) => [column, column])),
     options: {},
     totals: {
       rows: 1,
@@ -2304,12 +2319,7 @@ test.describe('AUT-2969 open items replacement', () => {
     await page.setInputFiles('#import-file', {
       name: 'open_items.csv',
       mimeType: 'text/csv',
-      // The wizard maps headings that equal the field keys and needs every required one.
-      buffer: Buffer.from(
-        'external_id;customer_external_id;legal_entity_code;doc_type;doc_no;doc_date;currency;original_amount;remaining_amount;balance_as_of\n' +
-          'OI001;C001;Betrieb;INVOICE;OLD-1;2026-01-02;EUR;100;100;2026-01-16\n',
-        'utf8',
-      ),
+      buffer: Buffer.from(`${columns.join(';')}\n${Object.values(cells).join(';')}\n`, 'utf8'),
     })
     await page.getByRole('button', { name: de.upload.continue }).click()
     await page.getByRole('button', { name: de.mapping.runDryRun }).click()
