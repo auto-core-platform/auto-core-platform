@@ -783,7 +783,7 @@ test.describe('Credit notes UI', () => {
     await expect(page.getByText(deErrorCode('CREDIT_LIMIT_EXCEEDED'))).toBeVisible();
   });
 
-  test('blocked: margin invoice only allows full credit in dialog', { tag: ['@golden-vehicle'] }, async ({ page }) => {
+  test('margin invoice offers full credit and price reduction, no quantity split', { tag: ['@golden-vehicle'] }, async ({ page }) => {
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
       async (route) => {
@@ -814,6 +814,9 @@ test.describe('Credit notes UI', () => {
     await expect(
       page.getByText(DE_FINANCE.creditNotes.createDialog.marginSchemeHint),
     ).toBeVisible();
+    await page.getByRole('dialog').getByRole('combobox').click();
+    await expect(page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modeAmount })).toBeVisible();
+    await expect(page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })).toHaveCount(0);
   });
 
   for (const [typed, sent] of [

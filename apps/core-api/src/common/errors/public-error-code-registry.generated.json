@@ -795,6 +795,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_MARGIN_PURCHASE_PRICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_MOVEMENT_NOT_REVERSIBLE": {
       "public": true,
       "params": []
