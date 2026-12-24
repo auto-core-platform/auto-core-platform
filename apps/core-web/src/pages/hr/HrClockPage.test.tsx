@@ -27,6 +27,7 @@ const apiMocks = vi.hoisted(() => ({
   useHrAttendanceDayTotals: vi.fn(),
   useHrAttendanceCalendar: vi.fn(),
   useHrAttendanceSummary: vi.fn(),
+  useAttendanceHints: vi.fn(),
   useHrMyAttendance: vi.fn(),
   useHrMyAttendanceDayTotals: vi.fn(),
   useTeamLeave: vi.fn(),
@@ -60,6 +61,13 @@ vi.mock('@/api/hr', () => ({
   useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
   useConfirmAttendanceReview: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+
+// Working time hints and limits have their own tests (components/hr/AttendanceHints.test.tsx).
+vi.mock('@/api/hr-attendance-rules', () => ({
+  useAttendanceHints: apiMocks.useAttendanceHints,
+  useAttendanceRules: () => ({ data: undefined, error: null }),
+  useUpdateAttendanceRules: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 vi.mock('@/api/employees', () => ({
@@ -178,6 +186,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'SALES') 
   apiMocks.usePunchEmployeeClock.mockReturnValue({ mutate: punchEmployeeClock, isPending: false })
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
   apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(undefined))
+  apiMocks.useAttendanceHints.mockReturnValue(createQueryResult([]))
   apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
   apiMocks.useHrMyAttendance.mockReturnValue(createQueryResult([]))
   apiMocks.useHrMyAttendanceDayTotals.mockReturnValue(createQueryResult([]))
@@ -1042,6 +1051,18 @@ describe('HrClockPage page states and side effects', () => {
     expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ includeInactive: true, fetchAll: true }))
   })
 
+  it('AUT-3010: the manager switches to the limits view and back to the day', () => {
+    setupMocks('OWNER')
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.view.rules }))
+    expect(screen.getByRole('heading', { name: deHr.clock.rules.title })).toBeInTheDocument()
+    expect(screen.queryByTestId('team-attendance-overview')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.view.day }))
+    expect(screen.getByTestId('team-attendance-overview')).toBeInTheDocument()
+  })
+
   it.each([
     ['without an entry', false],
     ['with an entry', true],
@@ -1101,6 +1122,10 @@ describe('HrClockPage page states and side effects', () => {
     const { punchEmployeeClock, punchClock } = setupMocks('ADMIN')
     apiMocks.useHrMe.mockReturnValue(createQueryResult(undefined, overrides))
     apiMocks.useEmployees.mockReturnValue(createQueryResult({ data: [secondEmployee], meta: { total: 1 } }))
+    // Like the real query: a disabled one has no data.
+    apiMocks.useAttendanceHints.mockImplementation((_params: unknown, options?: { enabled?: boolean }) =>
+      createQueryResult(options?.enabled === false ? undefined : [{ employeeId: secondEmployee.id, weeks: [], hints: [] }]),
+    )
 
     renderPage()
 
@@ -1110,6 +1135,22 @@ describe('HrClockPage page states and side effects', () => {
     fireEvent.click(clockIn)
     expect(punchEmployeeClock).not.toHaveBeenCalled()
     expect(punchClock).not.toHaveBeenCalled()
+    const dayHintCalls = apiMocks.useAttendanceHints.mock.calls.filter(([params]) => params.employeeId === '')
+    expect(dayHintCalls.length).toBeGreaterThan(0)
+    expect(dayHintCalls.every(([, options]) => options?.enabled === false)).toBe(true)
+    expect(screen.queryByTestId('attendance-day-hints')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the shown shift is running THEN the day hints are refreshed with it', () => {
+    setupMocks('ADMIN')
+    apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult({ runningSince: '2026-12-05T06:00:00.000Z' }))
+
+    renderPage()
+
+    expect(apiMocks.useAttendanceHints).toHaveBeenLastCalledWith(
+      expect.objectContaining({ employeeId: linkedEmployee.id }),
+      { enabled: true, running: true },
+    )
   })
 
   it.each([

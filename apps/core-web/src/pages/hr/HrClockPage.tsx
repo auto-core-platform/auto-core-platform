@@ -33,6 +33,10 @@ import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AddBreakButton } from '@/components/hr/AddBreakButton'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
+import { DayHints } from '@/components/hr/AttendanceHints'
+import { AttendanceRulesSettings } from '@/components/hr/AttendanceRulesSettings'
+import { useAttendanceHints } from '@/api/hr-attendance-rules'
+import { configuredBreakHint } from '@/components/hr/configured-break-hint'
 import { AttendanceChangeNote, OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { useHistoryReveal } from '@/components/hr/useHistoryReveal'
@@ -196,10 +200,12 @@ function EventNote({ row, reviewLabel, timezone, t }: { row: AttendanceTableRow;
 
 function SelectedDaySummary({ day, employeeId, timezone, t, onAction }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'>; onAction: (target: AttendanceEntryTarget) => void }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
+  const hints = useAttendanceHints({ from: day, to: day, employeeId }, { enabled: Boolean(employeeId), running: Boolean(data?.runningSince) })
   const addBreak = useCallback(() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' }), [onAction, employeeId, day])
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} breakAction={<AddBreakButton onAddBreak={addBreak} />} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} configuredBreakHint={configuredBreakHint(hints, day)} breakAction={<AddBreakButton onAddBreak={addBreak} />} />
+      <DayHints data={hints.data} error={hints.error} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}
@@ -515,7 +521,7 @@ function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewPro
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
         <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
-      ) : dayView}
+      ) : view === 'rules' ? <AttendanceRulesSettings names={activeStaff} /> : dayView}
     </div>
   )
 }
@@ -803,6 +809,8 @@ function OwnPunchControls({ t, ownClock, punch }: { t: TFunction<'hr'>; ownClock
 }
 
 function TodayTimelineSection({ events, changes, summary, timezone, t }: { events: readonly AttendanceEvent[]; changes?: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
+  const today = getTenantLocalToday(events, timezone)
+  const hints = useAttendanceHints({ from: today, to: today, own: true }, { running: Boolean(summary?.runningSince) })
   return (
     <>
       <section className='space-y-3 rounded-lg border bg-card p-4' aria-labelledby='today-timeline-heading'>
@@ -810,7 +818,8 @@ function TodayTimelineSection({ events, changes, summary, timezone, t }: { event
           <h2 id='today-timeline-heading' className='text-lg font-semibold'>{t('clock.todayTimeline')}</h2>
           <p className='text-sm text-muted-foreground'>{t('clock.todayTimelineHint')}</p>
         </div>
-        <AttendanceDaySummary summary={summary} timezone={timezone} t={t} />
+        <AttendanceDaySummary summary={summary} timezone={timezone} t={t} configuredBreakHint={configuredBreakHint(hints, today)} />
+        <DayHints data={hints.data} error={hints.error} />
         <TodayTimeline events={events} timezone={timezone} t={t} />
       </section>
       <OwnAttendanceChanges changes={changes} todayEvents={events} timezone={timezone} />

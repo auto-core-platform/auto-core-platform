@@ -363,7 +363,7 @@
       "pause": "Pause",
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
-      "breakMissing": "Pause zu kurz: {{pause}} von 0:30 h",
+      "breakMissing": "Pause zu kurz: {{pause}} von {{limit}} h",
       "leaveConflict": "Abwesenheit + Arbeit an diesem Tag.",
       "unavailable": "Tagessummen nicht verfügbar.",
       "addBreak": "Pause nachtragen"
@@ -371,7 +371,8 @@
     "view": {
       "label": "Ansicht",
       "day": "Tag",
-      "month": "Monat"
+      "month": "Monat",
+      "rules": "Grenzwerte"
     },
     "month": {
       "title": "Monatsauswertung",
@@ -427,6 +428,48 @@
       }
     },
     "addShift": "Schicht nachtragen",
+    "hints": {
+      "title": "Hinweise",
+      "none": "Keine Hinweise in diesem Monat.",
+      "unavailable": "Hinweise nicht verfügbar.",
+      "line": "Hinweis: {{label}} {{actual}}, Grenzwert {{limit}}",
+      "kind": {
+        "DAILY_WORK": "Arbeit am Tag",
+        "WEEKLY_WORK": "Arbeit in der Woche",
+        "AVERAGE_WORK": "Schnitt ({{weeks}} Wochen)",
+        "REST": "Ruhezeit",
+        "BREAK": "Pause"
+      },
+      "week": "Woche ab {{date}}: {{duration}}",
+      "average": "Schnitt {{weeks}} Wochen: {{duration}}"
+    },
+    "rules": {
+      "title": "Grenzwerte Arbeitszeit",
+      "hintLabel": "Hinweis zu den Grenzwerten",
+      "info": "ACP zeigt nur Hinweise und sperrt nie. Die Werte sind nach Land vorbelegt und nicht rechtlich geprüft; Abweichungen laut Kollektiv- oder Tarifvertrag stellen Sie hier ein. Leeres Feld = wird nicht geprüft.",
+      "profile": {
+        "adult": "Erwachsene",
+        "youth": "Jugendliche (unter 18)"
+      },
+      "field": {
+        "dailyMaxMinutes": "Arbeit am Tag (h)",
+        "weeklyMaxMinutes": "Arbeit in der Woche (h)",
+        "averageMaxMinutes": "Wochenschnitt (h)",
+        "averageWeeks": "Schnitt über (Wochen)",
+        "restMinMinutes": "Ruhezeit (h)",
+        "breakAfterMinutes": "Pause ab über (h)",
+        "breakMinMinutes": "Pause (min)",
+        "longBreakAfterMinutes": "Lange Pause ab über (h)",
+        "longBreakMinMinutes": "Lange Pause (min)"
+      },
+      "useDefaults": "Vorgaben einsetzen",
+      "youthUntil": "Jugendlich bis (18. Geburtstag)",
+      "save": "Speichern",
+      "saved": "Grenzwerte gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "loadFailed": "Grenzwerte nicht verfügbar",
+      "invalid": "Ungültigen Wert korrigieren."
+    },
     "myTimes": {
       "title": "Meine Zeiten",
       "days": "Meine Tage",

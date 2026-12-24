@@ -1,4 +1,5 @@
 import type { AttendanceCalendarDay, AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
+import type { AttendanceEmployeeHints } from '@/api/hr-attendance-rules'
 import { findShiftReviews } from '@/components/hr/shift-review'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
@@ -27,6 +28,8 @@ export type MonthDay = {
   holidayName: string | null
   expectedWork: boolean
   breakMissing: boolean
+  /** Break and limit from the tenant's working time limits (AUT-3010); unset = the server's 30 min rule. */
+  shortBreak?: { actualMinutes: number; limitMinutes: number }
 }
 
 export type MonthEmployeeRow = {
@@ -181,6 +184,27 @@ export function hasRecord(day: MonthDay): boolean {
 export function formatHoursMinutes(minutes: number): string {
   const safe = Math.max(0, Math.floor(minutes))
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`
+}
+
+/**
+ * The tenant's working time limits replace the fixed break rule for everyone the hints cover (AUT-3010), so the
+ * month table, CSV and hint list agree. Rows without hints data keep the server's flags.
+ */
+export function withConfiguredShortBreaks(
+  rows: readonly MonthEmployeeRow[],
+  hints: readonly AttendanceEmployeeHints[] | undefined,
+): MonthEmployeeRow[] {
+  const byEmployee = new Map((hints ?? []).map((entry) => [entry.employeeId, entry.hints]))
+  return rows.map((row) => {
+    const own = byEmployee.get(row.employeeId)
+    if (!own) return row
+    const short = new Map(own.filter((hint) => hint.kind === 'BREAK').map((hint) => [hint.day, hint]))
+    return {
+      ...row,
+      days: row.days.map((day) => ({ ...day, breakMissing: short.has(day.day), shortBreak: short.get(day.day) })),
+      shortBreakDays: [...short.keys()].sort((a, b) => a.localeCompare(b)),
+    }
+  })
 }
 
 const SORT_VALUE: Record<string, (row: MonthEmployeeRow) => number | string> = {

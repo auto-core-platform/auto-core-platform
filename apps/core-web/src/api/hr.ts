@@ -14,7 +14,7 @@ import { isNetworkError } from './network-error'
 const HR_API = '/api/hr'
 
 /** While an employee is clocked in the server totals keep growing, so the day summary is refetched. */
-const RUNNING_REFETCH_MS = 30_000
+export const RUNNING_REFETCH_MS = 30_000
 function refetchWhileRunning(query: { state: { data?: { summary?: { runningSince?: string | null } } } }) {
   return query.state.data?.summary?.runningSince ? RUNNING_REFETCH_MS : false
 }
@@ -76,6 +76,8 @@ export const hrKeys = {
   pendingLeave: () => [...hrKeys.all, 'leave-pending'] as const,
   managerLeaveNotices: () => [...hrKeys.all, 'leave-notices'] as const,
   leaveSettings: () => [...hrKeys.all, 'leave-settings'] as const,
+  attendanceHints: (params: object) => [...hrKeys.all, 'attendance-hints', params] as const,
+  attendanceRules: () => [...hrKeys.all, 'attendance-rules'] as const,
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
@@ -96,7 +98,7 @@ export class HrApiError extends Error {
   }
 }
 
-async function parseHrResponse<T>(response: Response): Promise<T> {
+export async function parseHrResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const { message, status, data } = await parseHttpError(response)
     throw new HrApiError(message, status, data)

@@ -63,6 +63,8 @@ model Tenant {
   public_api_write_enabled  Boolean                      @default(false)
   /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
   leave_requires_approval   Boolean                      @default(false)
+  /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
+  attendance_rules          Json?
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -5250,6 +5252,8 @@ model Employee {
   annual_leave_minutes       Int                         @default(0)
   /// AUT-4241: service time that counts for leave (25 years, AT); null = hired_on.
   leave_service_from         DateTime?                   @db.Date
+  /// AUT-3010: working time hints use the youth profile before this day (18th birthday).
+  youth_until                DateTime?                   @db.Date
   workSchedules              EmployeeWorkSchedule[]
   productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]

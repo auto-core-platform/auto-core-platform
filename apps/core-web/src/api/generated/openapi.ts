@@ -8763,6 +8763,58 @@ export interface paths {
         patch: operations["HrController_updateWorkSchedule"];
         trace?: never;
     };
+    "/api/hr/attendance/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Working time limits of the tenant (OWNER/ADMIN) */
+        get: operations["HrAttendanceRulesController_getRules"];
+        /** Change the working time limits and youth profiles (OWNER/ADMIN) */
+        put: operations["HrAttendanceRulesController_updateRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN) */
+        get: operations["HrAttendanceRulesController_getHints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/attendance/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own working time hints and week totals */
+        get: operations["HrAttendanceRulesController_getMyHints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/employees/{employeeId}/inspection-evidence": {
         parameters: {
             query?: never;
@@ -24455,6 +24507,64 @@ export interface components {
              * @description New start date. Only a version that has not started yet may change it.
              */
             effectiveFrom?: string | null;
+        };
+        AttendanceRuleProfileDto: {
+            dailyMaxMinutes: number | null;
+            weeklyMaxMinutes: number | null;
+            averageMaxMinutes: number | null;
+            averageWeeks: number | null;
+            restMinMinutes: number | null;
+            breakAfterMinutes: number | null;
+            breakMinMinutes: number | null;
+            longBreakAfterMinutes: number | null;
+            longBreakMinMinutes: number | null;
+        };
+        AttendanceYouthEmployeeDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @description 18th birthday; null removes the youth profile
+             */
+            youthUntil: string | null;
+        };
+        AttendanceRulesResponseDto: {
+            /** @example AT */
+            country: string;
+            adult: components["schemas"]["AttendanceRuleProfileDto"];
+            youth: components["schemas"]["AttendanceRuleProfileDto"];
+            adultDefault: components["schemas"]["AttendanceRuleProfileDto"];
+            youthDefault: components["schemas"]["AttendanceRuleProfileDto"];
+            youthEmployees: components["schemas"]["AttendanceYouthEmployeeDto"][];
+        };
+        UpdateAttendanceRulesDto: {
+            /** @description null = country default */
+            adult?: components["schemas"]["AttendanceRuleProfileDto"] | null;
+            /** @description null = country default */
+            youth?: components["schemas"]["AttendanceRuleProfileDto"] | null;
+            youthEmployees?: components["schemas"]["AttendanceYouthEmployeeDto"][];
+        };
+        AttendanceHintDto: {
+            /** @enum {string} */
+            kind: "DAILY_WORK" | "WEEKLY_WORK" | "AVERAGE_WORK" | "REST" | "BREAK";
+            /** Format: date */
+            day: string;
+            actualMinutes: number;
+            limitMinutes: number;
+            weeks: number | null;
+        };
+        AttendanceWeekDto: {
+            /** Format: date */
+            weekStart: string;
+            workMinutes: number;
+            averageMinutes: number | null;
+            averageWeeks: number | null;
+        };
+        AttendanceEmployeeHintsDto: {
+            /** Format: uuid */
+            employeeId: string;
+            hints: components["schemas"]["AttendanceHintDto"][];
+            weeks: components["schemas"]["AttendanceWeekDto"][];
         };
         InspectorEvidenceRevisionResponseDto: {
             id: string;
@@ -45215,6 +45325,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
+                };
+            };
+        };
+    };
+    HrAttendanceRulesController_getRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRulesResponseDto"];
+                };
+            };
+        };
+    };
+    HrAttendanceRulesController_updateRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttendanceRulesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRulesResponseDto"];
+                };
+            };
+        };
+    };
+    HrAttendanceRulesController_getHints: {
+        parameters: {
+            query: {
+                employeeId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEmployeeHintsDto"][];
+                };
+            };
+        };
+    };
+    HrAttendanceRulesController_getMyHints: {
+        parameters: {
+            query: {
+                employeeId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEmployeeHintsDto"][];
                 };
             };
         };

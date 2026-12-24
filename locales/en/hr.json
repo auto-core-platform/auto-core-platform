@@ -363,7 +363,7 @@
       "pause": "Break",
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
-      "breakMissing": "Break too short: {{pause}} of 0:30 h",
+      "breakMissing": "Break too short: {{pause}} of {{limit}} h",
       "leaveConflict": "Absence + work on this day.",
       "unavailable": "Daily totals unavailable.",
       "addBreak": "Add break"
@@ -371,7 +371,8 @@
     "view": {
       "label": "View",
       "day": "Day",
-      "month": "Month"
+      "month": "Month",
+      "rules": "Limits"
     },
     "month": {
       "title": "Monthly report",
@@ -427,6 +428,48 @@
       }
     },
     "addShift": "Add shift",
+    "hints": {
+      "title": "Hints",
+      "none": "No hints this month.",
+      "unavailable": "Hints unavailable.",
+      "line": "Hint: {{label}} {{actual}}, limit {{limit}}",
+      "kind": {
+        "DAILY_WORK": "Work per day",
+        "WEEKLY_WORK": "Work per week",
+        "AVERAGE_WORK": "Average ({{weeks}} weeks)",
+        "REST": "Rest period",
+        "BREAK": "Break"
+      },
+      "week": "Week from {{date}}: {{duration}}",
+      "average": "{{weeks}}-week average: {{duration}}"
+    },
+    "rules": {
+      "title": "Working time limits",
+      "hintLabel": "About the limits",
+      "info": "ACP only shows hints and never blocks. Values are preset by country and not legally reviewed; set deviations from your collective agreement here. Empty field = not checked.",
+      "profile": {
+        "adult": "Adults",
+        "youth": "Youths (under 18)"
+      },
+      "field": {
+        "dailyMaxMinutes": "Work per day (h)",
+        "weeklyMaxMinutes": "Work per week (h)",
+        "averageMaxMinutes": "Weekly average (h)",
+        "averageWeeks": "Average over (weeks)",
+        "restMinMinutes": "Rest period (h)",
+        "breakAfterMinutes": "Break above (h)",
+        "breakMinMinutes": "Break (min)",
+        "longBreakAfterMinutes": "Long break above (h)",
+        "longBreakMinMinutes": "Long break (min)"
+      },
+      "useDefaults": "Use presets",
+      "youthUntil": "Youth until (18th birthday)",
+      "save": "Save",
+      "saved": "Limits saved",
+      "saveFailed": "Saving failed",
+      "loadFailed": "Limits unavailable",
+      "invalid": "Fix the invalid value."
+    },
     "myTimes": {
       "title": "My times",
       "days": "My days",
