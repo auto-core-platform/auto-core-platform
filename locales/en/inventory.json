@@ -1371,6 +1371,21 @@
         "waiting": "Objection period is still running",
         "notSent": "Confirmation has not been sent yet"
       }
+    },
+    "owner": {
+      "belongsTo": "Belongs to {{name}}",
+      "belongsToPrevious": "Belongs to {{name}} (previous owner)",
+      "otherUnnamed": "Belongs to another customer",
+      "previousUnnamed": "Belongs to the previous owner",
+      "confirm": "Release anyway",
+      "confirmReason": "Confirm the release first",
+      "label": "Owner",
+      "transferTitle": "Transfer stored wheels too?",
+      "transferHint": "They still belong to {{name}}.",
+      "transfer": "Transfer",
+      "keep": "Do not transfer",
+      "transferred": "Wheels transferred",
+      "transferFailed": "Transfer failed"
     }
   },
   "unit": {

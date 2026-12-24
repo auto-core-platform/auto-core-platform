@@ -5,7 +5,7 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 ## Data model
 
 - `TyreSet` — customer (required), optional vehicle, site, optional `StorageLocation`, season, status, bin label, planned swap date.
-- `TyreSetEvent` — append-only ledger (`CHECK_IN`, `CHECK_OUT`, `MOVED`, `INSPECTED`, `DISPOSED`, `DISPOSAL_REVERTED`). Current status/location must match the last state-changing event.
+- `TyreSetEvent` — append-only ledger (`CHECK_IN`, `CHECK_OUT`, `MOVED`, `INSPECTED`, `DISPOSED`, `DISPOSAL_REVERTED`, `OWNER_CHANGED`). Current status/location must match the last state-changing event.
 - `TyreSetDisposal` — consent record of a disposal (reason, consent type `WRITTEN`/`VERBAL`, date, and for verbal consent person, time, staff member) with state `PENDING`, `DISPOSED`, `OBJECTED`, `CANCELLED` or `REVERTED`. At most one `PENDING`/`DISPOSED` record per set.
 - `TyreSetDocument` — consent document or disposer's proof (PDF, JPEG, PNG, 10 MB) in private storage.
 - `TyreStorageSettings` — tenant singleton for season swap defaults (1 Mar summer / 1 Oct winter by default) and due-list window (days).
@@ -24,6 +24,8 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 - Set detail and list rows include `latestMeasurement` (wheels, frozen evaluation, `worstStatus`) when tread evidence exists.
 - RBAC: `OWNER` / `ADMIN` / `SALES` write (Linear's SERVICE_ADVISOR maps to tenant `SALES`; no separate tenant role exists); `TECH` read on the own site (including `search` and `racks`), and may call `check-in`, `check-out`, `move` and `inspect` with `wheels`, but not bill the storage fee or dispose (AUT-4182).
 - `check-in`, `check-out` and `inspect` accept optional `wheels` and write one event-linked measurement in the same transaction; events without readings behave as before. Validation reuses the measurement capture rules.
+- Owner mismatch (AUT-4161): `check-out` for another customer than the set's owner (customer of the named order, else holder of the set's vehicle) needs `confirmOtherOwner: true`, else 422 `TYRE_SET_OTHER_OWNER`. Picking and depot removal cannot confirm and are refused.
+- `PATCH /api/tyre-sets/:id` with `customerId` reassigns a set (a vehicle-linked set only to the vehicle's holder) and writes `OWNER_CHANGED` with both customer ids.
 - Legacy backfill: `npm run db:backfill:tyre-measurements --workspace=core-api` (dry-run) then `-- --execute`; idempotent, middle-point only, legacy JSON untouched.
 
 ## UX

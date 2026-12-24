@@ -37,6 +37,10 @@ import { formatDate } from '@/lib/format'
 import { RimTypeChoice } from './RimTypeChoice'
 import { TyreOutboundWarningNotice, outboundWarningNote } from './TyreOutboundWarningNotice'
 import type { TyreOutboundWarning } from './tyre-outbound-warning'
+import { TyreOwnerConfirm } from './TyreOwnerConfirm'
+import { tyreOwnerNotice } from './tyre-owner'
+import { useOwnerConfirm } from './use-owner-confirm'
+import type { TyreSet } from '@/api/tyre-storage'
 import { useOtherSetConfirm } from './use-other-set-confirm'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'inspect'
@@ -58,6 +62,8 @@ type Props = {
   lastMeasuredAt?: string | null
   /** Auslagern: known safety findings; confirming stays possible and is noted on the event. */
   outboundWarning?: TyreOutboundWarning | null
+  /** Auslagern warns and needs a confirmation when the set belongs to another customer. */
+  owner?: Pick<TyreSet, 'customerId' | 'customerName' | 'otherHolder'>
   /** Technician: racks come from the tyre storage, and there is no workshop order to pick (AUT-4182). */
   floor?: boolean
 }
@@ -83,12 +89,15 @@ type HotelEventFields = {
   odometerEdited: boolean
   note: string
   workshopOrderId: string
+  /** Customer of the picked order: the reference of the owner warning. */
+  orderCustomerId?: string | null
   /** Picked in this dialog; `''` keeps what the set already has. */
   rimType: components['schemas']['TyreRimType'] | ''
 }
 
-function withPickedOrder(fields: HotelEventFields, workshopOrderId: string, order?: { odometer?: number | null }): HotelEventFields {
-  return fields.odometerEdited ? { ...fields, workshopOrderId } : { ...fields, workshopOrderId, odometer: orderOdometerText(order) }
+function withPickedOrder(current: HotelEventFields, workshopOrderId: string, order?: { odometer?: number | null; customer_id?: string | null }): HotelEventFields {
+  const fields = { ...current, workshopOrderId, orderCustomerId: order?.customer_id }
+  return fields.odometerEdited ? fields : { ...fields, odometer: orderOdometerText(order) }
 }
 
 type HotelEventFieldsProps = {
@@ -280,7 +289,10 @@ function buildActionBody(action: ActionKind, fields: HotelEventFields, measureme
   }
 }
 
-function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning }: {
+type OwnerConfirm = ReturnType<typeof useOwnerConfirm>
+
+function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning, ownerConfirm }: {
+  ownerConfirm: OwnerConfirm
   tyreSetId: string
   action: ActionKind
   eventFields: HotelEventFields
@@ -294,8 +306,13 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
   const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
     if (disabled) return
     const fields = { ...eventFields, note: outboundWarningNote(outboundWarning, eventFields.note, t) }
-    const body = buildActionBody(action, fields, measurement)
-    const booked = await otherSet.runConfirmed((confirmation) => runAction.mutateAsync({ id: tyreSetId, action, body: { ...body, ...confirmation } }))
+    const body = { ...buildActionBody(action, fields, measurement), ...(ownerConfirm.confirmed ? { confirmOtherOwner: true } : {}) }
+    const booked = await otherSet
+      .runConfirmed((confirmation) => runAction.mutateAsync({ id: tyreSetId, action, body: { ...body, ...confirmation } }))
+      .catch((error: unknown) => {
+        ownerConfirm.noteRefusal(error)
+        throw error
+      })
     if (!booked) return
     toast.success(t('inventory:tyreStorage.actionDialog.success'))
     onOpenChange(false)
@@ -310,10 +327,11 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
   return { save, submit, confirmDialog: otherSet.dialog }
 }
 
-function useInventoryNamespace() {
+function useDialogSetup(open: boolean) {
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
+  useKeyboardInset(open)
 }
 
 function isSameBin(action: ActionKind, fields: HotelEventFields, currentLocationId?: string | null, currentBinLabel?: string | null): boolean {
@@ -323,7 +341,16 @@ function isSameBin(action: ActionKind, fields: HotelEventFields, currentLocation
   return typed.toUpperCase() === (currentBinLabel ?? '').trim().toUpperCase()
 }
 
-function useActionDialogState(tyreSetId: string, action: ActionKind, floor: boolean | undefined, currentLocationId?: string | null, vehicleId?: string | null, currentBinLabel?: string | null) {
+function useActionDialogState({ tyreSetId, action, floor, currentLocationId, vehicleId, currentBinLabel, owner, t }: {
+  tyreSetId: string
+  action: ActionKind
+  floor: boolean | undefined
+  currentLocationId?: string | null
+  vehicleId?: string | null
+  currentBinLabel?: string | null
+  owner: Props['owner']
+  t: TFunction<['inventory', 'common', 'workshop']>
+}) {
   const { requiresLocation, storageLocations, hasAnyRack } = useStorageLocations(action, floor, currentLocationId)
   const runAction = useTyreSetAction()
   const [eventFields, setEventFields] = useState<HotelEventFields>({
@@ -332,10 +359,14 @@ function useActionDialogState(tyreSetId: string, action: ActionKind, floor: bool
   const bin = useBinOccupancyGate({ locationId: requiresLocation ? eventFields.locationId : '', binLabel: eventFields.binLabel, excludeSetId: tyreSetId })
   const [includeMeasurement, setIncludeMeasurement] = useState(false)
   const sameBin = isSameBin(action, eventFields, currentLocationId, currentBinLabel)
-  const disabled = runAction.isPending || sameBin || (requiresLocation && !eventFields.locationId) || !parseOdometer(eventFields.odometer).valid || bin.blocked
+  // Auslagern hands the set out, so there another owner must be confirmed first.
+  const ownerNotice = action === 'check-out' ? tyreOwnerNotice(owner, eventFields.orderCustomerId) : null
+  const ownerConfirm = useOwnerConfirm(ownerNotice, `${tyreSetId}:${eventFields.workshopOrderId}`)
+  const disabled = runAction.isPending || sameBin || (requiresLocation && !eventFields.locationId) || !parseOdometer(eventFields.odometer).valid || bin.blocked || ownerConfirm.required
+  const reason = binBlockedReason(bin, t) ?? ownerConfirm.reason
   const supportsMeasurement = supportsMeasurementFor(action, vehicleId)
   const showMeasurement = supportsMeasurement && includeMeasurement
-  return { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement, showMeasurement }
+  return { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement, showMeasurement, ownerConfirm, reason }
 }
 
 function supportsMeasurementFor(action: ActionKind, vehicleId?: string | null): boolean {
@@ -396,19 +427,18 @@ export function TyreSetActionDialog({
   season,
   lastMeasuredAt,
   outboundWarning,
+  owner,
   floor,
 }: Props) {
   const { t } = useTranslation(['inventory', 'common', 'workshop'])
-  useInventoryNamespace()
-  useKeyboardInset(open)
+  useDialogSetup(open)
 
-  const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement, showMeasurement } =
-    useActionDialogState(tyreSetId, action, floor, currentLocationId, vehicleId, currentSet?.binLabel)
-  const { save, submit, confirmDialog } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
-  const binReason = binBlockedReason(bin, t)
-  const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled, submitBlockedReason: binReason })
+  const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement, showMeasurement, ownerConfirm, reason } =
+    useActionDialogState({ tyreSetId, action, floor, currentLocationId, vehicleId, currentBinLabel: currentSet?.binLabel, owner, t })
+  const { save, submit, confirmDialog } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning, ownerConfirm })
+  const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled, submitBlockedReason: reason })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
-  const { onSubmit, tail } = dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, reason: binReason, t })
+  const { onSubmit, tail } = dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, reason, t })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -419,6 +449,7 @@ export function TyreSetActionDialog({
           <DialogHeader>
             <DialogTitle>{t(titleKeyByAction[action])}</DialogTitle>
           </DialogHeader>
+          <TyreOwnerConfirm notice={ownerConfirm.notice} confirmed={ownerConfirm.confirmed} onConfirmedChange={ownerConfirm.setConfirmed} disabled={runAction.isPending} />
           <TyreOutboundWarningNotice warning={outboundWarning} />
           <ActionEventSection fields={eventFields} onChange={setEventFields} bin={bin} sameBin={sameBin} requiresLocation={requiresLocation}
             storageLocations={storageLocations} hasAnyRack={hasAnyRack} vehicleId={vehicleId} customerId={customerId} action={action}

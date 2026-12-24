@@ -160,6 +160,7 @@ afterEach(() => {
 describe('lazy namespace first paint (AUT-945)', () => {
   beforeEach(() => {
     stripLazyNamespacesForTest()
+    vi.mocked(customersApi.useUpdateCustomerPaymentTerms).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
     vi.mocked(customersApi.useCustomers).mockReturnValue({
       data: { data: [] },
       isLoading: false,

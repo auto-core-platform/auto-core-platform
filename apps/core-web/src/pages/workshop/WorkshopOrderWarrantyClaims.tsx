@@ -172,6 +172,7 @@ export function WorkshopOrderWarrantyClaims() {
               orderNumber={order.order_number}
               claim={activeClaimQuery.data}
               tasks={order.tasks ?? []}
+              order={order}
               lineClaimedElsewhere={lineClaimedElsewhere}
               access={access}
             />

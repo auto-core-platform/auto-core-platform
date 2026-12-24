@@ -2523,6 +2523,22 @@
     }
   },
   "dataImport": {
+    "restore": {
+      "title": "Vorherigen Stand wiederherstellen",
+      "hintLabel": "Hinweis zum Wiederherstellen",
+      "keepsRows": "Es werden keine Zeilen gelöscht.",
+      "current": "Aktuell (wird ersetzt)",
+      "previous": "Vorher (wird aktuell)",
+      "asOf": "Stichtag",
+      "count": "Anzahl",
+      "sum": "Summe offen",
+      "cancel": "Abbrechen",
+      "submit": "Wiederherstellen",
+      "noPrevious": "Kein früherer Stand vorhanden",
+      "done": "Vorheriger Stand wiederhergestellt",
+      "loadFailed": "Stände nicht geladen",
+      "failed": "Wiederherstellen fehlgeschlagen"
+    },
     "stepsNavAria": "Schritte des Import-Assistenten",
     "steps": {
       "source": "Quelle",
@@ -2842,6 +2858,7 @@
         "createdAt": "Datum"
       },
       "actions": {
+        "restorePrevious": "Vorherigen Stand wiederherstellen",
         "open": "Öffnen",
         "resume": "Fortsetzen",
         "cancel": "Abbrechen",

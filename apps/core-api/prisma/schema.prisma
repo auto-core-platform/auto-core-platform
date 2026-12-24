@@ -6308,6 +6308,7 @@ enum TyreSetEventType {
   IMPORT_BASELINE
   /// AUT-4168: a disposal was taken back; the set is in storage again.
   DISPOSAL_REVERTED
+  OWNER_CHANGED
 }
 
 /// AUT-4168: how the customer agreed to the disposal (AUT-4190 may add a third value).
@@ -6630,6 +6631,9 @@ model TyreSetEvent {
   created_by_user_id  String?
   createdAt           DateTime         @default(now())
 
+  /// AUT-4161 OWNER_CHANGED only: customer ids before and after; names are resolved for customer.read.
+  from_customer_id    String?
+  to_customer_id      String?
   /// Fach at event time (never the set's current value).
   bin_label                  String?
   /// Frozen Einlagerungsschein PDF (CHECK_IN only), set once on first generate.
@@ -7933,6 +7937,8 @@ model WarrantyClaim {
   external_reference String?
   decision_date      DateTime?           @db.Date
   decision_note      String?
+  /// APPROVED or REJECTED once the OEM decided. Stays set after the claim is closed.
+  decision_outcome   WarrantyClaimStatus?
   submitted_at       DateTime?
   closed_at          DateTime?
   lines              WarrantyClaimLine[]

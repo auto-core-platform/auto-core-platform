@@ -1371,6 +1371,21 @@
         "waiting": "Widerspruchsfrist läuft noch",
         "notSent": "Bestätigung wurde noch nicht versendet"
       }
+    },
+    "owner": {
+      "belongsTo": "Gehört {{name}}",
+      "belongsToPrevious": "Gehört {{name}} (Vorbesitzer)",
+      "otherUnnamed": "Gehört anderem Kunden",
+      "previousUnnamed": "Gehört dem Vorbesitzer",
+      "confirm": "Trotzdem ausgeben",
+      "confirmReason": "Ausgabe zuerst bestätigen",
+      "label": "Eigentümer",
+      "transferTitle": "Eingelagerte Räder mitübertragen?",
+      "transferHint": "Sie gehören noch {{name}}.",
+      "transfer": "Übertragen",
+      "keep": "Nicht übertragen",
+      "transferred": "Räder übertragen",
+      "transferFailed": "Übertragen fehlgeschlagen"
     }
   },
   "unit": {

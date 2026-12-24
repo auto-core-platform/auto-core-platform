@@ -24,6 +24,8 @@ function row(overrides: Partial<LegacyOpenItemRow> = {}): LegacyOpenItemRow {
     gross_total: new Prisma.Decimal('120.00'),
     remaining_amount: new Prisma.Decimal('70.00'),
     customer_id: 'c1',
+    legal_entity_id: 'le-1',
+    legal_entity: { name: 'Seller One' },
     customer: {
       id: 'c1',
       company_name: 'Muster GmbH',

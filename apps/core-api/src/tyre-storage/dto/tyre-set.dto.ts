@@ -21,6 +21,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
@@ -187,6 +188,14 @@ export class CreateTyreSetDto {
 }
 
 export class UpdateTyreSetDto {
+  @ApiPropertyOptional({
+    description:
+      'Reassigns the set to another customer; the history names both. A linked vehicle must not have another holder.',
+  })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsUUID()
+  customerId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -347,6 +356,14 @@ export class TyreSetLocationActionDto {
   @IsOptional()
   @IsBoolean()
   billStorageFee?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherOwner?: boolean;
 }
 
 export class BillTyreStorageFeeDto {
@@ -379,6 +396,18 @@ export class TyreSetEventResponseDto {
 
   @ApiPropertyOptional({ nullable: true, type: String })
   note!: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'OWNER_CHANGED only; omitted without customer.read.',
+  })
+  previousOwnerName?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'OWNER_CHANGED only; omitted without customer.read.',
+  })
+  newOwnerName?: string;
 }
 
 export class TyreSetNextWorkshopOrderDto {
@@ -515,6 +544,11 @@ export class TyreSetResponseDto {
 
   @ApiPropertyOptional({ type: String })
   customerName?: string;
+
+  @ApiPropertyOptional({
+    description: "The set's vehicle now has another holder than the set.",
+  })
+  otherHolder?: boolean;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   vehiclePlate?: string | null;

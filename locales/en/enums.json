@@ -117,6 +117,7 @@
     "CHECK_OUT": "Check-out",
     "INSPECTED": "Inspected",
     "IMPORT_BASELINE": "Imported",
+    "OWNER_CHANGED": "Owner change",
     "PENDING": "Pending",
     "PROPOSED": "Proposed",
     "EXECUTED": "Executed",

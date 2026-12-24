@@ -1036,6 +1036,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_PRICE_GROUP_INACTIVE": {
       "public": false,
       "params": []
@@ -2125,6 +2129,14 @@
       "params": []
     },
     "IMPORT_SNAPSHOT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_NOT_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_NO_PREVIOUS": {
       "public": true,
       "params": []
     },
@@ -5080,6 +5092,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_OTHER_OWNER": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_STATE_CHANGED": {
       "public": true,
       "params": []
@@ -6137,6 +6153,15 @@
     "WORKSHOP_ROLE_FORBIDDEN": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_SCHEDULE_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "bayId",
+        "startAt",
+        "endAt"
+      ]
     },
     "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,

@@ -74,6 +74,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
     "This bay is held by an online request.",
   WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
+  WORKSHOP_SCHEDULE_CHANGED: '{{orderNumber}} has since been changed.',
   INVENTORY_MUTATION_FORBIDDEN: "You do not have permission for this.",
   CREDIT_NOTE_STOCK_RETURN_EXCEEDED:
     "Only {{remaining}} left open on this credit note.",
@@ -1081,6 +1082,7 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_SALE_PRICE_INVALID: "Sale price must be a number.",
   TYRE_SET_LOCATION_REQUIRED: "Please choose a storage location.",
   TYRE_SET_VEHICLE_CUSTOMER_MISMATCH: "The vehicle does not belong to the selected customer.",
+  TYRE_SET_OTHER_OWNER: "The set belongs to another customer. Please confirm the hand-out explicitly.",
   TYRE_FEE_CHECK_IN_ONLY: "The storage fee can only be billed with a check-in.",
   TYRE_EVENT_IN_FUTURE: "The time cannot be in the future.",
   TYRE_EVENT_BEFORE_LATEST: "The time cannot be earlier than the latest entry.",

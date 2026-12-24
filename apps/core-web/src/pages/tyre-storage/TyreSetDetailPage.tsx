@@ -239,6 +239,11 @@ function latestEventDate(
   return latest
 }
 
+function OwnerChangeLine({ event }: { event: NonNullable<TyreSet['events']>[number] }) {
+  if (!event.previousOwnerName && !event.newOwnerName) return null
+  return <p className="mt-2">{event.previousOwnerName} → {event.newOwnerName}</p>
+}
+
 function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt: TyreReceiptPage }) {
   const { t } = useTranslation('inventory')
   const emDash = t('shared.emDash')
@@ -311,6 +316,7 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
                 </span>
               </div>
               {event.note ? <p className="mt-2">{event.note}</p> : null}
+              <OwnerChangeLine event={event} />
               {event.workshopOrderId ? (
                 <Link
                   to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', event.workshopOrderId)}
@@ -395,6 +401,7 @@ function TyreSetActionDialogHost({
       season={tyreSet.season}
       lastMeasuredAt={tyreSet.latestMeasurement?.measuredAt}
       outboundWarning={tyreOutboundWarning(action, tyreSet)}
+      owner={tyreSet}
       floor={floor}
     />
   )

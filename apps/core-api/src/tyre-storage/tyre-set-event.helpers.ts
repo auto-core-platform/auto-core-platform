@@ -21,7 +21,11 @@ export function assertEventAllowed(
       message: 'Only a disposed tyre set can be taken back.',
     });
   }
-  if (currentStatus === 'DISPOSED' && eventType !== 'INSPECTED') {
+  if (
+    currentStatus === 'DISPOSED' &&
+    eventType !== 'INSPECTED' &&
+    eventType !== 'OWNER_CHANGED'
+  ) {
     throw new ConflictException({
       code: 'TYRE_SET_STATE_CHANGED',
       message: 'Tyre set is disposed; no further storage events are allowed.',
@@ -127,6 +131,12 @@ export function applyTyreSetEvent(
         stored_since: set.stored_since,
       };
     case 'INSPECTED':
+      return {
+        status: set.status,
+        location_id: set.location_id,
+        stored_since: set.stored_since,
+      };
+    case 'OWNER_CHANGED':
       return {
         status: set.status,
         location_id: set.location_id,

@@ -67,10 +67,19 @@ describe('LegacyOpenItemsBadge', () => {
     expect(visible.length).toBeLessThanOrEqual(60)
   })
 
+  it('says that the date is the oldest one when the legal entities have different dates', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ mixed_as_of: true }))))
+    renderBadge()
+    const badge = await screen.findByTestId('legacy-open-items-badge')
+    expect(badge).toHaveAttribute('title', expect.stringMatching(/ältester Stand .*01/))
+    expect(screen.getByTestId('legacy-open-items-badge-oldest')).toHaveTextContent(/^Ältester Stand: 01\. Nov\. 2026$/)
+  })
+
   it('omits the overdue hint and uses the neutral style when nothing is overdue', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ overdue_count: 0 }))))
     renderBadge()
     const badge = await screen.findByTestId('legacy-open-items-badge')
+    expect(screen.queryByTestId('legacy-open-items-badge-oldest')).not.toBeInTheDocument()
     expect(badge).toHaveClass('bg-secondary')
     expect(badge.querySelector('span:not(.sr-only)')?.textContent).not.toMatch(/überfällig/)
   })
