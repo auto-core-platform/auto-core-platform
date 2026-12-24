@@ -291,6 +291,9 @@ model Tenant {
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
+  eInvoiceSettings                 LegalEntityEInvoiceSetting[]
+  eInvoiceApprovals                LegalEntityEInvoiceApproval[]
+  eInvoiceRecipients               EInvoiceRecipientRequirement[]
 
   @@map("tenants")
 }
@@ -743,6 +746,9 @@ model LegalEntity {
   inventoryValuations              InventoryValuation[]
   createdAt                        DateTime                              @default(now())
   updatedAt                        DateTime                              @updatedAt
+  eInvoiceSetting                  LegalEntityEInvoiceSetting?
+  eInvoiceApprovals                LegalEntityEInvoiceApproval[]
+  eInvoiceRecipients               EInvoiceRecipientRequirement[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -901,6 +907,8 @@ model BankStatementImport {
   skipped_zero_count    Int             @default(0)
   rejected_future_count Int             @default(0)
   warnings              Json            @default("[]")
+  /// AUT-2927 pending entries (PDNG) of the file, never imported.
+  skipped_pending_count Int             @default(0)
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date
@@ -2846,6 +2854,7 @@ model Customer {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  eInvoiceRequirements EInvoiceRecipientRequirement[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -4735,11 +4744,14 @@ model LegalEntityFinanceSettings {
   legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
   invoice_prefix      String      @default("RE-{YYYY}-")
   next_invoice_number Int         @default(1)
+  /// AUT-2948: credit note number series of the legal entity.
+  credit_note_prefix  String      @default("GS-{YYYY}-")
   lock_date           DateTime?
   updatedAt           DateTime    @updatedAt
 
   @@unique([tenant_id, legal_entity_id]) // tenant-scoped
   @@unique([tenant_id, invoice_prefix]) // invoice numbers are unique per tenant, so prefixes must differ between entities
+  @@unique([tenant_id, credit_note_prefix]) // credit numbers are unique per tenant, too
   @@index([tenant_id])
   @@map("legal_entity_finance_settings")
 }
@@ -4762,6 +4774,8 @@ model InvoiceItem {
   unit_price          Decimal       @db.Decimal(10, 2)
   gross_unit_price    Decimal?      @db.Decimal(10, 2)
   tax_rate            Decimal       @db.Decimal(5, 2)
+  /// AUT-4368: reason for 0 % VAT, taken from the workshop line.
+  tax_reason          String?
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
   line_total          Decimal?      @db.Decimal(10, 2)
@@ -4851,10 +4865,12 @@ model CreditNoteSequence {
   id        String @id @default(uuid())
   tenant_id String
   tenant    Tenant @relation(fields: [tenant_id], references: [id])
-  year      Int
-  current   Int    @default(0)
+  /// AUT-2948: one gap-free number series per legal entity.
+  legal_entity_id String
+  year            Int
+  current         Int    @default(0)
 
-  @@unique([tenant_id, year])
+  @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
   @@map("credit_note_sequences")
 }
@@ -5349,6 +5365,10 @@ model AttendanceEvent {
   corrects_event    AttendanceEvent?  @relation("AttendanceCorrection", fields: [tenant_id, corrects_event_id], references: [tenant_id, id], onDelete: Restrict)
   corrections       AttendanceEvent[] @relation("AttendanceCorrection")
   voids_original    Boolean           @default(false)
+
+  // AUT-3012: the office confirmed a flagged shift as right; the punch itself (type, time, source, note) stays unchanged.
+  review_confirmed_at         DateTime?
+  review_confirmed_by_user_id String?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -6630,6 +6650,10 @@ model WorkshopTaskLineItem {
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4368: VAT rate of the line, prefilled by a DB trigger; null only on lines of already invoiced orders.
+  tax_rate                  Decimal?                         @db.Decimal(5, 2)
+  /// AUT-4368: why the line has 0 % VAT; printed on the invoice.
+  tax_reason                String?
   catalog_item_id           String?
   catalog_item              CatalogItem?                     @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   source_system             String?
@@ -8684,4 +8708,78 @@ model CustomerPrivacyNoticeReceipt {
   @@unique([tenant_id, signature_request_id], map: "privacy_notice_receipts_request_uq")
   @@index([tenant_id, customer_id, controller_legal_entity_id, supplied_at], map: "privacy_notice_receipts_customer_idx")
   @@map("customer_privacy_notice_receipts")
+}
+
+/// ADR-0054: approved classification of the seller's transactions.
+enum EInvoiceClassification {
+  MANDATORY_EN16931
+  EXEMPT_TRANSITIONAL
+  OUT_OF_SCOPE
+}
+
+/// ADR-0054: billing classification of a recipient, separate from the CRM customer type.
+enum EInvoiceCustomerType {
+  B2C
+  B2B
+  B2G
+}
+
+/// ADR-0054: entitlement and activation of structured e-invoicing; a missing row means both are off.
+model LegalEntityEInvoiceSetting {
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id String      @id
+  legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  entitled        Boolean     @default(false)
+  enabled         Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id])
+  @@map("legal_entity_e_invoice_settings")
+}
+
+/// ADR-0054: one version of the compliance decision of a seller. A change is a new version.
+model LegalEntityEInvoiceApproval {
+  id                  String                 @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                 @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity            @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  version             Int
+  classification      EInvoiceClassification
+  valid_from          DateTime               @db.Date
+  valid_until         DateTime               @db.Date
+  /// Total turnover (§ 19 (2) UStG) of the business in `turnover_year`; never derived from ACP sales.
+  prior_year_turnover Decimal?               @db.Decimal(14, 2)
+  turnover_year       Int?
+  evidence_reference  String
+  approved_by         String
+  createdAt           DateTime               @default(now())
+
+  @@unique([tenant_id, legal_entity_id, version])
+  @@map("legal_entity_e_invoice_approvals")
+}
+
+/// ADR-0054: what one recipient requires from one seller.
+model EInvoiceRecipientRequirement {
+  id                     String               @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant               @relation(fields: [tenant_id], references: [id])
+  legal_entity_id        String
+  legal_entity           LegalEntity          @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  customer_id            String
+  customer               Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Cascade)
+  customer_type          EInvoiceCustomerType
+  /// null: unknown, the buyer's address country decides only when it is DE.
+  established_in_germany Boolean?
+  /// Profile key the recipient mandates; null without a mandate.
+  required_profile       String?
+  pdf_consent_at         DateTime?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  @@unique([tenant_id, legal_entity_id, customer_id])
+  @@index([tenant_id, customer_id])
+  @@map("e_invoice_recipient_requirements")
 }

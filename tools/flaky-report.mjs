@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ranks the flaky UI tests of the merge queue runs and full UI runs, see flaky-report-lib.mjs.
+ * Ranks the flaky UI and frontend unit tests of the merge queue runs and full UI runs, see flaky-report-lib.mjs.
  *
  *   GITHUB_TOKEN=... node tools/flaky-report.mjs --state <file> [--restore] [--max-runs 400] [--days 7] [--publish]
  *
@@ -27,7 +27,7 @@ const STATE_BRANCH = 'main'
 const STATE_ARTIFACT = 'flaky-report-state'
 const STATE_FILE = /^state\.json$/
 // Only the whole log of a job, at the top level of the archive: "4_Frontend UI Smoke (shard 3_6).txt".
-const SHARD_LOG = /^\d+_(?:Frontend UI Smoke|UI Full Regression) \(shard (\d+)_\d+\)\.txt$/
+const SHARD_LOG = /^\d+_(?:Frontend UI Smoke|UI Full Regression|(Frontend Lint, Build and Unit Tests)) \(shard (\d+)_\d+\)\.txt$/
 
 export function createClient({ repo, token, apiUrl = 'https://api.github.com', fetchImpl = fetch }) {
   return async (route, { method = 'GET', body } = {}) => {
@@ -98,13 +98,15 @@ async function downloadArchive(request, route, pattern, triesLeft = 2) {
 /** All attempts of a run: "Re-run failed jobs" keeps the commit, so a test that passes there was flaky too. */
 export async function evaluateRun(request, { id, attempt }) {
   const shards = {}
+  const unitShards = {}
   for (let number = 1; number <= attempt; number += 1) {
     for (const { name, text } of await downloadArchive(request, `actions/runs/${id}/attempts/${number}/logs`, SHARD_LOG)) {
-      const shard = SHARD_LOG.exec(name)[1]
-      ;(shards[shard] ??= []).push(text)
+      const [, unit, shard] = SHARD_LOG.exec(name)
+      const jobs = unit ? unitShards : shards
+      ;(jobs[shard] ??= []).push(text)
     }
   }
-  return judgeRun(shards)
+  return judgeRun(shards, unitShards)
 }
 
 async function readStateArtifact(request, runId) {
@@ -178,7 +180,7 @@ async function publishIssue(request, report, body) {
   if (plan.action === 'update') {
     await request(`issues/${plan.number}`, { method: 'PATCH', body: { title: ISSUE_TITLE, body, state: plan.state } })
   } else if (plan.action === 'create') {
-    const label = { name: ISSUE_LABEL, color: 'fbca04', description: 'Report of flaky UI tests, written by flaky-report.yaml' }
+    const label = { name: ISSUE_LABEL, color: 'fbca04', description: 'Report of flaky UI and unit tests, written by flaky-report.yaml' }
     // 422: the label exists already.
     await request('labels', { method: 'POST', body: label }).catch((error) => {
       if (error.status !== 422) throw error

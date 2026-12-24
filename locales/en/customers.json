@@ -310,6 +310,7 @@
     "legacyBalancedToOffset_one": "Legacy: balanced, {{count}} item to offset",
     "legacyBalancedToOffset_other": "Legacy: balanced, {{count}} items to offset",
     "overdueInvoicesHint": "Overdue invoices – check with accounting",
+    "overdueInvoicesHintAsOf": "Legacy data as of {{date}}",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",
     "receivablesBadgeLink": "{{amounts}} – show open items",

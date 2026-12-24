@@ -1,9 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import {
@@ -45,12 +47,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
       tenant,
       'SALES',
     );
-    tech = await createMemberBearer(
-      base,
-      app.get(AuthService),
-      tenant,
-      'TECH',
-    );
+    tech = await createMemberBearer(base, app.get(AuthService), tenant, 'TECH');
     accounting = await createMemberBearer(
       base,
       app.get(AuthService),
@@ -168,6 +165,39 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
       .slice(1)
       .map((line) => line.split(';'));
 
+  /** A transfer recorded by hand on the invoice (AUT-2640), no statement line. */
+  const recordTransfer = async (invoiceId: string, amount: string) => {
+    await request(app.getHttpServer())
+      .post(`/api/invoices/${invoiceId}/transfer-payments`)
+      .set('Authorization', admin)
+      .send({
+        idempotencyKey: randomUUID(),
+        bookingDate: viennaToday(),
+        amount,
+        reference: 'Kunde überwiesen',
+      })
+      .expect((res) => expect(res.status).toBeLessThan(300));
+    return prisma.payment.findFirstOrThrow({
+      where: { ...fixture.ownership, invoice_id: invoiceId },
+    });
+  };
+  const reverseTransfer = (invoiceId: string, paymentId: string) =>
+    request(app.getHttpServer())
+      .post(`/api/invoices/${invoiceId}/transfer-payments/${paymentId}/reverse`)
+      .set('Authorization', admin)
+      .send({ reason: 'Falsche Rechnung' })
+      .expect((res) => expect(res.status).toBeLessThan(300));
+  const linkPayment = (id: string, paymentId: string) =>
+    post(`/transactions/${id}/link-payment`, {
+      expectedVersion: 1,
+      paymentId,
+    });
+  const exportRows = async () => {
+    const batch = await exportOk();
+    const file = await download(batch.body.id).expect(200);
+    return { batch: batch.body, lines: rows(file.body as Buffer) };
+  };
+
   it('exports a new allocation once and serves the identical file again', async () => {
     const invoice = await fixture.invoice('RE-EXP-1', 80);
     const transfer = await fixture.transfer('RE-EXP-1', 120);
@@ -228,6 +258,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const lines = rows(file.body as Buffer);
     expect(lines).toHaveLength(1);
     expect(lines[0][0]).toBe('Storno');
+    expect(lines[0][3]).toBe('-120,00');
     expect(lines[0].slice(11, 14)).toEqual([
       `${allocationId}:R`,
       allocationId,
@@ -250,6 +281,80 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const lines = rows(file.body as Buffer);
     expect(lines).toHaveLength(1);
     expect(lines[0][1]).toBe('RE-EXP-4');
+  });
+
+  it('exports a manual transfer once as "Manuell" and its reversal with a minus, so the files add up (AUT-2930)', async () => {
+    const invoice = await fixture.invoice('RE-MAN-1', 400);
+    const payment = await recordTransfer(invoice.id, '400.00');
+
+    const first = await exportRows();
+    expect(first.batch).toMatchObject({
+      allocation_count: 1,
+      reversal_count: 0,
+    });
+    const [line] = first.lines;
+    expect(line.slice(0, 8)).toEqual([
+      'Manuell',
+      'RE-MAN-1',
+      'Max Muster',
+      '400,00',
+      'EUR',
+      'Kunde überwiesen',
+      '',
+      '',
+    ]);
+    expect(line[9]).toBe(viennaToday().split('-').reverse().join('.'));
+    expect(line[11]).toBe(payment.id);
+    await exportBatch().expect(409);
+
+    await reverseTransfer(invoice.id, payment.id);
+    const second = await exportRows();
+    expect(second.batch).toMatchObject({
+      allocation_count: 0,
+      reversal_count: 1,
+    });
+    expect(second.lines.map((row) => [row[0], row[3], row[12]])).toEqual([
+      ['Storno', '-400,00', payment.id],
+    ]);
+    expect(second.lines[0][13]).toBe(first.batch.id);
+    const sum = [...first.lines, ...second.lines].reduce(
+      (total, row) => total + Number(row[3].replace(',', '.')),
+      0,
+    );
+    expect(sum).toBe(0);
+    await exportBatch().expect(409);
+  });
+
+  it('omits a manual transfer that was reversed before its first export (AUT-2930)', async () => {
+    const invoice = await fixture.invoice('RE-MAN-2', 50);
+    const payment = await recordTransfer(invoice.id, '50.00');
+    await reverseTransfer(invoice.id, payment.id);
+    await exportBatch().expect(409);
+  });
+
+  it('keeps a transfer exported as "Manuell" once through link and unlink (AUT-2930)', async () => {
+    const invoice = await fixture.invoice('RE-MAN-3');
+    const payment = await recordTransfer(invoice.id, '120.00');
+    await exportRows();
+    const transfer = await fixture.transfer('RE-MAN-3');
+
+    const linked = await linkPayment(transfer.id, payment.id).expect(200);
+    await exportBatch().expect(409);
+    await undo(transfer.id, linked.body.version).expect(200);
+    await exportBatch().expect(409);
+  });
+
+  it('keeps an exported statement link: a linked manual transfer exported as "Zuordnung" stays (AUT-2930)', async () => {
+    const invoice = await fixture.invoice('RE-MAN-4');
+    const payment = await recordTransfer(invoice.id, '120.00');
+    const transfer = await fixture.transfer('RE-MAN-4');
+    const linked = await linkPayment(transfer.id, payment.id).expect(200);
+    const exported = await exportRows();
+    expect(exported.lines.map((row) => [row[0], row[6]])).toEqual([
+      ['Zuordnung', transfer.bank_ref],
+    ]);
+    const refused = await undo(transfer.id, linked.body.version).expect(409);
+    expect(refused.body.code).toBe('BANK_UNLINK_EXPORTED');
   });
 
   it('includes allocations of every site of the legal entity, whoever exports', async () => {
@@ -279,6 +384,25 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
       },
     });
     await seedAllocation(entityB.id, siteB.id, 'RE-EXP-ENTITY-B');
+    await prisma.payment.create({
+      data: {
+        tenant_id,
+        legal_entity_id: entityB.id,
+        site_id: siteB.id,
+        invoice_id: (
+          await prisma.invoice.findFirstOrThrow({
+            where: { tenant_id, invoice_number: 'RE-EXP-ENTITY-B' },
+          })
+        ).id,
+        status: 'SETTLED',
+        method: 'BANK_TRANSFER',
+        currency: 'EUR',
+        amount: 10,
+        transfer_date: new Date(),
+        idempotency_key: 'seed:manual-entity-b',
+        request_hash: 'manual-entity-b',
+      },
+    });
     const invoice = await fixture.invoice('RE-EXP-ENTITY-A');
     const transfer = await fixture.transfer('RE-EXP-ENTITY-A');
     await confirm(transfer.id, invoice.id).expect(200);
@@ -292,10 +416,11 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const b = await post('/exports', { legal_entity_id: entityB.id }).expect(
       200,
     );
-    expect(b.body).toMatchObject({ sequence: 1, allocation_count: 1 });
+    expect(b.body).toMatchObject({ sequence: 1, allocation_count: 2 });
     const fileB = await download(b.body.id).expect(200);
-    expect(rows(fileB.body as Buffer).map((line) => line[1])).toEqual([
-      'RE-EXP-ENTITY-B',
+    expect(rows(fileB.body as Buffer).map((line) => line[0])).toEqual([
+      'Zuordnung',
+      'Manuell',
     ]);
 
     const listB = await history(entityB.id).expect(200);

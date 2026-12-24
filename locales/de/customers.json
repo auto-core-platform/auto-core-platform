@@ -310,6 +310,7 @@
     "legacyBalancedToOffset_one": "Vorsystem: ausgeglichen, {{count}} Posten zu verrechnen",
     "legacyBalancedToOffset_other": "Vorsystem: ausgeglichen, {{count}} Posten zu verrechnen",
     "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
+    "overdueInvoicesHintAsOf": "Vorsystem-Stand {{date}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
     "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",

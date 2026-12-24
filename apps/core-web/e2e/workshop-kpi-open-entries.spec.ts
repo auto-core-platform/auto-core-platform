@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /** AUT-1970: "Offene Zeiten" counts forgotten entries started before the range and lists them. */
