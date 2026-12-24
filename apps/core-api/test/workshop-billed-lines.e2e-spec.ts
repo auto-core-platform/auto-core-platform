@@ -128,7 +128,7 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
         (await replaceLines(orderId, taskId, [labor(title, price)])).status,
       ).toBe(200);
       if (withPart && !costBearer) {
-        // An already handed-out part, without the stock steps that lead there.
+        // A free-text part: it has no execution status and needs no stock steps.
         await prisma.workshopTaskLineItem.create({
           data: {
             tenant_id: tenantId,
@@ -138,7 +138,6 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
             description: 'Brake pads',
             quantity: 2,
             unit_price: 40,
-            part_execution_status: 'CONSUMED',
           },
         });
       }
