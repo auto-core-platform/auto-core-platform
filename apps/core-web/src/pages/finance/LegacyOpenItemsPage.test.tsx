@@ -133,6 +133,34 @@ describe('LegacyOpenItemsPage', () => {
   })
   afterEach(cleanup)
 
+  const noSnapshot = () => ({ ...listPage(1, 0), as_of: null, items: [], customers: [] })
+
+  it.each(['OWNER', 'ADMIN'] as const)('without a snapshot leads %s to the import wizard (AUT-2967)', async (role) => {
+    session.role = role
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(noSnapshot())))
+    renderPage()
+    expect(await screen.findByRole('link', { name: deFinance.legacyOpenItems.importAction })).toHaveAttribute(
+      'href',
+      '/settings/data-import?entity=LEGACY_OPEN_ITEM',
+    )
+    expect(screen.getByText(deFinance.legacyOpenItems.noImport)).toBeInTheDocument()
+  })
+
+  it('without a snapshot tells accounting to ask an admin (AUT-2967)', async () => {
+    session.role = 'ACCOUNTING'
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(noSnapshot())))
+    renderPage()
+    expect(await screen.findByText(deFinance.legacyOpenItems.askAdmin)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deFinance.legacyOpenItems.importAction })).not.toBeInTheDocument()
+  })
+
+  it('keeps the plain empty message when a snapshot exists but the filter matches nothing (AUT-2967)', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ ...listPage(1, 0), items: [] })))
+    renderPage()
+    expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deFinance.legacyOpenItems.importAction })).not.toBeInTheDocument()
+  })
+
   it('pages through the snapshot and returns to page 1 when a filter changes', async () => {
     vi.mocked(fetchWithAuth).mockImplementation((url) =>
       Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
@@ -491,7 +519,7 @@ describe('LegacyOpenItemsPage', () => {
         new Response(JSON.stringify({ ...listPage(1, 0), as_of: null, items: [] })),
       )
       renderPage()
-      expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+      expect(await screen.findByText(deFinance.legacyOpenItems.noImport)).toBeInTheDocument()
       expect(screen.getByText(deFinance.legacyOpenItems.readOnly)).toBeInTheDocument()
       expect(screen.queryByTestId('legacy-open-items-stand')).not.toBeInTheDocument()
     })

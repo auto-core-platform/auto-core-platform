@@ -27,6 +27,7 @@ import {
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseService } from './purchase.service.js';
+import { IDEMPOTENCY_KEY_HEADER } from '../customer/customer-create-idempotency.service.js';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto.js';
 import { ReceivePurchaseOrderDto } from './dto/receive-items.dto.js';
 import { AddPurchaseOrderItemsDto } from './dto/add-purchase-order-items.dto.js';
@@ -81,9 +82,16 @@ export class PurchaseController {
   @Post(':id/receive')
   @HttpCode(201)
   @ApiCreatedResponse({ type: PurchaseOrderResponseDto })
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key (per tenant) with the same body books once; a repeat returns the order.',
+  })
   receiveItems(
     @Param('id') orderId: string,
     @Body() receivePurchaseOrderDto: ReceivePurchaseOrderDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.purchaseService.receiveItems(
       orderId,
@@ -94,6 +102,7 @@ export class PurchaseController {
         receivedOn: receivePurchaseOrderDto.receivedOn,
         note: receivePurchaseOrderDto.note,
       },
+      idempotencyKey,
     );
   }
 

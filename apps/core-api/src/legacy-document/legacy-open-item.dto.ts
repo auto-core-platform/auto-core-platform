@@ -50,7 +50,7 @@ export class LegacyOpenItemQueryDto {
   @ApiPropertyOptional({
     maxLength: 100,
     description:
-      'Document number (prefix) or customer name (first name, last name or company)',
+      'Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount',
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>

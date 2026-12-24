@@ -34,6 +34,7 @@ import {
 } from '@/lib/legacy-open-items-view'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
+import { LegacyOpenItemsNoImport } from './legacy-open-items-no-import'
 
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -368,6 +369,7 @@ export function LegacyOpenItemsBody({
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
   const items = data?.items ?? []
+  if (items.length === 0 && data?.as_of === null) return <LegacyOpenItemsNoImport />
   const withLegalEntity = (data?.legal_entities?.length ?? 0) > 1
   const sums = data ? <LegacyOpenItemsSums data={data} selected={selectedLegalEntity} /> : null
   if (items.length === 0) {

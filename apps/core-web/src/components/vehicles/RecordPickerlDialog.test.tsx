@@ -112,6 +112,26 @@ describe('RecordPickerlDialog', () => {
     expect(await screen.findByText('Nächste Begutachtung nach 2 Jahren')).toBeInTheDocument()
   })
 
+  it('AUT-4238: WHEN the new plaque is capped at the tenth year THEN 09/2029 and the reason are shown', async () => {
+    vehicleDetail = {
+      pickerl_due: {
+        next_suggestion: suggestion({
+          inspected_on: '2028-09-15',
+          year: 2029,
+          month: 9,
+          reason: 'CAPPED_AT_TENTH_YEAR',
+          interval_years: 2,
+          annual_from_age_years: 10,
+        }),
+      },
+    }
+    renderDialog('2028-09-15')
+
+    expect(await screen.findByTestId('pickerl-suggestion-reason')).toHaveTextContent('Höchstens 10 Jahre, danach jährlich')
+    expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveTextContent('2029')
+    expect(screen.getByLabelText('Monat')).toHaveTextContent('September')
+  })
+
   it('does not overwrite a manual entry and still allows a deviating value', async () => {
     vehicleDetail = { pickerl_due: { next_suggestion: suggestion() } }
     renderDialog()
