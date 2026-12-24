@@ -26,9 +26,8 @@ vi.mock('@/pages/workshop/IntakeAssignOwner', () => ({
   useCanAssignIntakeOwner: () => true,
   useIntakeAssignOwner: () => ({ openAssign: vi.fn(), assignDialog: null }),
 }))
-const loanerState = vi.hoisted(() => ({ checking: false }))
 vi.mock('@/features/workshop/intake-loaner', () => ({
-  useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), checking: loanerState.checking, pending: false, book: vi.fn().mockResolvedValue(true) }),
+  useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
 }))
 // Stable result objects: the dialog has effects on the query data.
 const customer = vi.hoisted(() => ({
@@ -88,7 +87,6 @@ const createButton = () => screen.getByRole('button', { name: oi.createOrder })
 describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    loanerState.checking = false
     createRegistrationOrder.mockResolvedValue({ workshopOrderId: 'order-9' })
     vi.mocked(vehiclesApi.useVehicle).mockImplementation(((id: string) => (id === 'veh-doc' ? vehicleResult : noVehicle)) as never)
     const idle = { mutateAsync: vi.fn(), isPending: false }
@@ -128,6 +126,8 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
       fuelLevel: 25,
       reportedIssue: 'Bremsen quietschen',
       notes: 'Stammkunde',
+      expectedReportedIssue: '',
+      expectedNotes: '',
       pickupPromisedAt: expect.any(String),
       callbackPhone: '+43 660 2222222',
       approvalLimitCents: 25_000,
@@ -158,16 +158,6 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
     fireEvent.click(createButton())
 
     await waitFor(() => expect(createRegistrationOrder).toHaveBeenCalledWith(expect.objectContaining({ fuelLevel: 0 })))
-  })
-
-  it('waits for the loaner availability before creating and says so', () => {
-    loanerState.checking = true
-    openRegistrationTab()
-    type('order-intake-odometer', '84500')
-    type('order-intake-fuel', '25')
-
-    expect(createButton()).toBeDisabled()
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.loaner)
   })
 
   it('shows a refused create in the dialog and keeps the typed values', async () => {

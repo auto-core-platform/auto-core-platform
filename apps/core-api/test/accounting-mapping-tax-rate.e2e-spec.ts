@@ -377,6 +377,75 @@ describe('Accounting mapping tax-rate normalization (e2e)', () => {
     });
   });
 
+  // AUT-3466: the revenue group dialog saves the group and then the profile rule.
+  it('books the next invoice on the new account once the profile rule follows, and keeps issued ones', async () => {
+    const group = await tenantPrisma.revenueGroup.findFirstOrThrow({
+      where: { tenant_id: tenantA.tenantId, name: 'de-standard' },
+    });
+    await tenantPrisma.catalogItem.updateMany({
+      where: { id: catalogItemId },
+      data: { revenue_group_id: group.id },
+    });
+    const profilePath = `/api/legal-entities/${deEntityId}/accounting-profile`;
+    const key = `revenue_group:${group.id}`;
+
+    async function bookedAccounts(invoiceId: string) {
+      const items = await tenantPrisma.invoiceItem.findMany({
+        where: { invoice_id: invoiceId, tenant_id: tenantA.tenantId },
+      });
+      return items.map(
+        (item) =>
+          (item.accounting_snapshot as { revenueAccount: string })
+            .revenueAccount,
+      );
+    }
+    const issue = () =>
+      createAccountingExportInvoice(
+        { app, tenantPrisma, authToken: authTokenA, customerId, catalogItemId },
+        {
+          quantity: 1,
+          unitPrice: 100,
+          invoiceDate: new Date().toISOString().slice(0, 10),
+          siteId: deSiteId,
+          legalEntityId: deEntityId,
+        },
+      );
+    async function moveRuleTo(revenueAccount: string) {
+      const loaded = await request(app.getHttpServer())
+        .get(profilePath)
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .expect(200);
+      await request(app.getHttpServer())
+        .patch(profilePath)
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .send({
+          expectedVersion: loaded.body.version,
+          mappingRules: (
+            loaded.body.mapping_rules as { sourceCategoryKey: string }[]
+          ).map((rule) =>
+            rule.sourceCategoryKey === key
+              ? { ...rule, revenueAccount }
+              : rule,
+          ),
+        })
+        .expect(200);
+    }
+
+    await moveRuleTo('4005');
+    const before = await issue();
+
+    await request(app.getHttpServer())
+      .patch(`/api/finance/revenue-groups/${group.id}`)
+      .set('Authorization', `Bearer ${authTokenA}`)
+      .send({ account_number: '4006' })
+      .expect(200);
+    await moveRuleTo('4006');
+    const after = await issue();
+
+    expect(await bookedAccounts(after.id)).toEqual(['4006']);
+    expect(await bookedAccounts(before.id)).toEqual(['4005']);
+  });
+
   it('does not expose the profile to another tenant', async () => {
     await request(app.getHttpServer())
       .get(`/api/legal-entities/${deEntityId}/accounting-profile`)

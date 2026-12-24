@@ -15,6 +15,7 @@ import {
   type GewaehrleistungDueCursorQuery,
 } from './gewaehrleistung-due-cursor.js';
 import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
+import { resolveGewaehrleistungStandWhere } from './gewaehrleistung-due-stand.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
 import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung-due-sites.js';
 import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
@@ -59,6 +60,13 @@ export class GewaehrleistungDueCursorListService {
             query.sortField,
             query.sortDirection,
           );
+        const now = new Date();
+        const standWhere = await resolveGewaehrleistungStandWhere(
+          tx,
+          { tenantId, siteIds },
+          query.followUpStand,
+          now,
+        );
         const page = await fetchKeysetListPage(
           {
             endpoint: GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT,
@@ -75,8 +83,8 @@ export class GewaehrleistungDueCursorListService {
               tenantId,
               siteIds,
               query,
-              new Date(),
-              query.followUpStand,
+              now,
+              standWhere,
             ),
           },
           {
@@ -128,6 +136,13 @@ export class GewaehrleistungDueCursorListService {
       async ({ tx, tenantId, siteId }) => {
         assertNoGewaehrleistungDueOffsetParams(query);
         const siteIds = await this.resolveSiteIds(query.siteId, siteId);
+        const now = new Date();
+        const standWhere = await resolveGewaehrleistungStandWhere(
+          tx,
+          { tenantId, siteIds },
+          query.followUpStand,
+          now,
+        );
         return cappedGewaehrleistungDueListCount(
           tx,
           { tenantId, siteIds },
@@ -135,8 +150,8 @@ export class GewaehrleistungDueCursorListService {
             tenantId,
             siteIds,
             query,
-            new Date(),
-            query.followUpStand,
+            now,
+            standWhere,
           ),
         );
       },

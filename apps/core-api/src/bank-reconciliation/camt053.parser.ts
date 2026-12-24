@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { BankStatementField } from './bank-matching.errors.js';
+import { decodeCamt053 } from './camt053.encoding.js';
 
 /** The XML is well-formed camt.053 but the file contains no statement text at all. */
 export class Camt053EmptyError extends BadRequestException {}
@@ -47,6 +48,8 @@ export type ParsedCamt053Statement = {
   periodFrom: string | null;
   periodTo: string | null;
   entries: ParsedCamt053Entry[];
+  /** Pending entries (`PDNG`): not booked yet, so never imported (AUT-2927). */
+  pendingCount: number;
 };
 
 export type ParsedCamt053File = {
@@ -297,11 +300,11 @@ function parseIsoDateOnly(
   return match[1];
 }
 
-function isBookedStatus(entry: XmlNode): boolean {
+/** `Sts` as text or `<Cd>`; a missing status means booked. */
+function entryStatus(entry: XmlNode): string {
   const stsNode = child(entry, 'Sts');
-  if (!stsNode) return true;
   const code = textOf(stsNode) ?? pathText(stsNode, 'Cd');
-  return !code || code.toUpperCase() === 'BOOK';
+  return code?.toUpperCase() ?? 'BOOK';
 }
 
 function extractBankRef(
@@ -402,7 +405,7 @@ function entryFlags(
 }
 
 function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
-  if (!isBookedStatus(entry)) {
+  if (entryStatus(entry) !== 'BOOK') {
     return [];
   }
 
@@ -562,8 +565,7 @@ function isoDatePart(value: string | null): string | null {
 }
 
 export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
-  const xml =
-    typeof xmlInput === 'string' ? xmlInput : xmlInput.toString('utf8');
+  const xml = typeof xmlInput === 'string' ? xmlInput : decodeCamt053(xmlInput);
   const doc = parseXmlDocument(xml);
   if (doc.name !== 'Document') {
     throw new BadRequestException(
@@ -597,7 +599,8 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
         null,
       );
     }
-    const entries = children(stmt, 'Ntry').flatMap((entry, entryIdx) =>
+    const ntries = children(stmt, 'Ntry');
+    const entries = ntries.flatMap((entry, entryIdx) =>
       parseEntry(entry, entryIdx),
     );
 
@@ -607,6 +610,8 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
       periodFrom: isoDatePart(pathText(stmt, 'FrToDt', 'FrDtTm')),
       periodTo: isoDatePart(pathText(stmt, 'FrToDt', 'ToDtTm')),
       entries,
+      pendingCount: ntries.filter((entry) => entryStatus(entry) === 'PDNG')
+        .length,
     };
   });
 

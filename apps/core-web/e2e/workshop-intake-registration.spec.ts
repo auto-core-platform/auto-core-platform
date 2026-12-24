@@ -121,7 +121,6 @@ test.describe('AUT-3910: Annahme über Zulassungsschein', () => {
       await dialog.locator('#callbackPhone').fill('+43 660 2222222')
       await dialog.locator('#approvalLimit').fill('250')
       await dialog.getByText('Ersatzwagen benötigt').click()
-      await expect(dialog.getByText('Bis Abholung', { exact: true })).toBeVisible()
       await dialog.getByLabel('W-ERS1UA').check()
       const create = dialog.getByRole('button', { name: 'Auftrag anlegen', exact: true })
       await expect(create).toBeEnabled()
@@ -136,6 +135,8 @@ test.describe('AUT-3910: Annahme über Zulassungsschein', () => {
         fuelLevel: 25,
         reportedIssue: 'Bremsen quietschen',
         notes: 'Stammkunde',
+        expectedReportedIssue: '',
+        expectedNotes: '',
         pickupPromisedAt: expect.any(String),
         callbackPhone: '+43 660 2222222',
         approvalLimitCents: 25000,

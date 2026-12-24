@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockVehicleListItem } from './utils/mock-factories';
 import { mockCursorList } from './utils/cursor-list-mock';

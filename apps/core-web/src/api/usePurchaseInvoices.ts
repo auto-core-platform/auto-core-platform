@@ -72,6 +72,37 @@ export interface PurchaseInvoicesResponse {
     }
 }
 
+/** One offset page of the incoming bill list. */
+export async function fetchPurchaseInvoicesPage(params: PurchaseInvoicesParams): Promise<PurchaseInvoicesResponse> {
+    const searchParams = new URLSearchParams()
+    for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
+        const value = params[key]
+        if (value) searchParams.append(key, value)
+    }
+    if (params.page) searchParams.append('page', params.page.toString())
+    if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
+    if (params.sortBy) searchParams.append('sortBy', params.sortBy)
+    if (params.order) searchParams.append('order', params.order)
+
+    const response = await fetchWithAuth(`/api/purchase-invoices?${searchParams.toString()}`)
+    if (!response.ok) throw new Error('Failed to fetch purchase invoices')
+    const data = await response.json()
+
+    // Handle both paginated {data, meta} and legacy bare array responses for backward compatibility
+    if (Array.isArray(data)) {
+        return {
+            data,
+            meta: {
+                total: data.length,
+                page: 1,
+                pageSize: data.length,
+                pageCount: 1,
+            },
+        };
+    }
+    return data;
+}
+
 export function usePurchaseInvoices(
     params: PurchaseInvoicesParams = {},
     /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
@@ -83,35 +114,7 @@ export function usePurchaseInvoices(
         enabled: options?.enabled ?? true,
         ...(options?.fresh ? { staleTime: 0 } : {}),
         placeholderData: keepPreviousData,
-        queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, async () => {
-            const searchParams = new URLSearchParams()
-            for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
-                const value = params[key]
-                if (value) searchParams.append(key, value)
-            }
-            if (params.page) searchParams.append('page', params.page.toString())
-            if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
-            if (params.sortBy) searchParams.append('sortBy', params.sortBy)
-            if (params.order) searchParams.append('order', params.order)
-
-            const response = await fetchWithAuth(`/api/purchase-invoices?${searchParams.toString()}`)
-            if (!response.ok) throw new Error('Failed to fetch purchase invoices')
-            const data = await response.json()
-
-            // Handle both paginated {data, meta} and legacy bare array responses for backward compatibility
-            if (Array.isArray(data)) {
-                return {
-                    data,
-                    meta: {
-                        total: data.length,
-                        page: 1,
-                        pageSize: data.length,
-                        pageCount: 1,
-                    },
-                };
-            }
-            return data;
-        })),
+        queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, () => fetchPurchaseInvoicesPage(params))),
     })
 }
 

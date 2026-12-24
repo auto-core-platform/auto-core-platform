@@ -86,6 +86,17 @@ export class LoanerDamageListResponseDto {
   data!: LoanerDamageResponseDto[];
 }
 
+export class LoanerBookingDamagesResponseDto {
+  @ApiProperty({
+    type: [LoanerDamageResponseDto],
+    description: 'Damages known when the loan started.',
+  })
+  atHandover!: LoanerDamageResponseDto[];
+
+  @ApiProperty({ type: [LoanerDamageResponseDto] })
+  newAtReturn!: LoanerDamageResponseDto[];
+}
+
 export class LoanerDamagePhotoResponseDto {
   @ApiProperty()
   photoDataUrl!: string;

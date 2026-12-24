@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import {
+  type HolidayLeaveRecalc,
   type UpdateWorkshopSettingsPayload,
   type WorkshopHoliday,
   type WorkshopSettingsResponse,
@@ -136,14 +137,21 @@ export function WorkshopHoursSettingsPanel() {
     })
   }
 
-  const persistSettings = (payload: UpdateWorkshopSettingsPayload) => () =>
-    commitSettingsTabMutation({
+  const persistSettings = (payload: UpdateWorkshopSettingsPayload) => async () => {
+    let leaveRecalc: HolidayLeaveRecalc | undefined
+    await commitSettingsTabMutation({
       mutateAsync: updateSettingsMutation.mutateAsync,
       payload,
-      onSaved: (saved) => setFormState(settingsToFormState(saved)),
+      onSaved: (saved) => {
+        setFormState(settingsToFormState(saved))
+        leaveRecalc = saved.leaveRecalc
+      },
       successMessage: t('workshopHours.toast.saved'),
       failureMessage: t('workshopHours.toast.saveFailed'),
     })
+    // After the "saved" toast, so the count is the toast in front.
+    toastLeaveRecalc(t, leaveRecalc)
+  }
 
   const handleSaveSettings = async (event: React.FormEvent) => {
     event.preventDefault()

@@ -25,8 +25,13 @@ export type CreateOrderPayload = {
   vehicleId: string
   odometer?: number
   fuelLevel?: number
+  /** Only set for a planned order (future appointment, AUT-2836). */
+  status?: 'SCHEDULED'
   reportedIssue?: string
   notes?: string
+  /** The appointment texts the sent ones were based on (AUT-3906). */
+  expectedReportedIssue?: string
+  expectedNotes?: string
   createPickerlTask?: boolean
   confirmPickerlOtherSite?: boolean
   /** The advisor's decision on the vehicle's appointment (AUT-1955). */

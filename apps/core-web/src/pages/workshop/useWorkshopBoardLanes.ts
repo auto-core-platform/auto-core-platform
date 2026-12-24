@@ -6,6 +6,7 @@ import {
   buildWorkshopBoardColumns,
   buildWorkshopBoardStatusColumns,
   pickBoardResources,
+  sortColumnsByPartsWait,
   type WorkshopBoardColumnModel,
 } from './workshop-board-model'
 
@@ -15,6 +16,7 @@ export function useWorkshopBoardLanes(
   resourcesData: WorkshopResourcesResponse | undefined,
   orders: BoardOrder[],
   canAssign: boolean,
+  partsWaiting: boolean,
 ) {
   const { t } = useTranslation('workshop')
   return React.useMemo(() => {
@@ -25,10 +27,10 @@ export function useWorkshopBoardLanes(
       : buildWorkshopBoardColumns(viewMode, resources, orders, t('board.unassigned'), t('board.reassign.title'))
     return {
       resources,
-      columns,
+      columns: sortColumnsByPartsWait(columns, partsWaiting),
       // The status view only shows orders; the resource views also need resources and the assign permission.
       showEmptyResources: !isStatusView && resources.length === 0,
       lanesAssignable: canAssign && !isStatusView,
     }
-  }, [viewMode, resourcesData, orders, canAssign, t])
+  }, [viewMode, resourcesData, orders, canAssign, partsWaiting, t])
 }

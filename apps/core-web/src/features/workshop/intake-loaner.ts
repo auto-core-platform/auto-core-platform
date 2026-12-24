@@ -1,50 +1,104 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useCreateLoanerBooking, useLoanerAvailability } from '@/api/loaner-vehicles'
-import { fromLocalDateTimeValue } from '@/features/workshop/intake-commitments'
+import { appointmentWindow, fromLocalDateTimeValue, toLocalDateTimeValue } from '@/features/workshop/intake-commitments'
 import { getErrorMessage } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { loanerPeriodForOrder, type LoanerOrderSchedule } from '@/pages/workshop/loaner-order-range'
 
-const MIN_WINDOW_MS = 60 * 60 * 1000
+interface IntakeLoanerSchedule {
+  /** Appointment and promised pickup as typed in the dialog (`YYYY-MM-DDTHH:mm` in the shop's zone, or empty). */
+  appointment: string
+  pickup: string
+  /** The appointment the intake takes over; its times apply where the dialog fields are empty. */
+  takenOver: LoanerOrderSchedule | null
+}
 
-/** Loan window offered at intake: now until the end of the pickup day (else today), at least one hour long. */
-export function intakeLoanerWindow(now: Date, pickup?: string | null): { from: string; to: string } {
-  const promised = pickup ? new Date(pickup) : now
-  const end = new Date(promised > now ? promised : now)
-  end.setHours(23, 59, 0, 0)
-  if (end.getTime() - now.getTime() < MIN_WINDOW_MS) end.setTime(now.getTime() + MIN_WINDOW_MS)
-  return { from: now.toISOString(), to: end.toISOString() }
+type LoanerRange = { from: string; to: string }
+
+const toIso = (value: string) => fromLocalDateTimeValue(value, DEFAULT_TIME_ZONE)
+
+/** Proposed loan period (dialog values): the one "Ersatzwagen buchen" offers for the order this intake creates. */
+export function intakeLoanerProposal({ appointment, pickup, takenOver }: IntakeLoanerSchedule, now: Date): LoanerRange {
+  const appointmentIso = toIso(appointment)
+  const pickupIso = toIso(pickup)
+  const window = appointmentIso ? appointmentWindow(appointmentIso, pickupIso) : {}
+  const { from, to } = loanerPeriodForOrder(
+    { ...takenOver, ...window, ...(pickupIso ? { pickup_promised_at: pickupIso } : {}) },
+    now,
+  )
+  const value = (date: Date) => toLocalDateTimeValue(date.toISOString(), DEFAULT_TIME_ZONE)
+  return { from: value(from), to: value(to) }
+}
+
+/** The period as instants, or null while it cannot be booked (incomplete, reversed or already over). */
+export function intakeLoanerPeriod(range: LoanerRange, now: Date): LoanerRange | null {
+  const from = toIso(range.from)
+  const to = toIso(range.to)
+  if (!from || !to || new Date(to) <= new Date(from) || new Date(to) <= now) return null
+  return { from, to }
+}
+
+/** Proposed period with the advisor's changes on top; a half typed date or time blocks it. */
+function useIntakeLoanerRange(schedule: IntakeLoanerSchedule) {
+  const [now, setNow] = useState(() => new Date())
+  const [edited, setEdited] = useState<Partial<LoanerRange>>({})
+  const [fromTextInvalid, setFromTextInvalid] = useState(false)
+  const [toTextInvalid, setToTextInvalid] = useState(false)
+  const range = { ...intakeLoanerProposal(schedule, now), ...edited }
+  const period = fromTextInvalid || toTextInvalid ? null : intakeLoanerPeriod(range, now)
+
+  return {
+    range,
+    period,
+    change: (next: Partial<LoanerRange>) => setEdited((current) => ({ ...current, ...next })),
+    setFromTextInvalid,
+    setToTextInvalid,
+    restart: () => {
+      setNow(new Date())
+      setEdited({})
+      setFromTextInvalid(false)
+      setToTextInvalid(false)
+    },
+  }
 }
 
 /** State and booking call of the "loaner needed" block in the intake dialog. */
-export function useIntakeLoaner(pickup = '') {
-  const pickupIso = pickup ? fromLocalDateTimeValue(pickup, DEFAULT_TIME_ZONE) : null
+export function useIntakeLoaner(
+  { appointment, pickup }: Pick<IntakeLoanerSchedule, 'appointment' | 'pickup'>,
+  decision: { takesOver: boolean; order: LoanerOrderSchedule | null },
+) {
   const access = useAccess()
   const allowed =
     can(access, 'loaner.booking.create') && can(access, 'loaner.vehicle.availability.read')
   const [requested, setRequested] = useState(false)
-  const [pickedId, setVehicleId] = useState<string | null>(null)
-  const availabilityWindow = useMemo(() => intakeLoanerWindow(new Date(), pickupIso), [pickupIso])
-  const untilPickup = new Date(availabilityWindow.to).toDateString() !== new Date(availabilityWindow.from).toDateString()
-  const availability = useLoanerAvailability(availabilityWindow.from, availabilityWindow.to, { enabled: allowed && requested })
-  // A moved pickup changes the window: a pick only counts while that window lists the car as free (AUT-3910).
-  const vehicleId = availability.data?.data.some((item) => item.available && item.vehicle.id === pickedId) ? pickedId : null
-  const checking = allowed && requested && pickedId !== null && availability.isLoading
+  const [vehicleId, setVehicleId] = useState<string | null>(null)
+  const takenOver = decision.takesOver ? decision.order : null
+  const { restart, period, ...range } = useIntakeLoanerRange({ appointment, pickup, takenOver })
+  const availability = useLoanerAvailability(period?.from ?? '', period?.to ?? '', {
+    enabled: allowed && requested && period !== null,
+  })
+  // A car that turns out to be occupied in the changed period is no longer chosen.
+  const occupied = availability.data?.data.some((item) => item.vehicle.id === vehicleId && !item.available)
+  const selectedId = occupied ? null : vehicleId
   const createBooking = useCreateLoanerBooking()
 
   /** Books the chosen vehicle for the new order; true when none was requested or the booking succeeded. */
   const book = async (workshopOrderId: string, customerId: string, failedMessage: string): Promise<boolean> => {
-    if (!allowed || !requested || !vehicleId) return true
-    const bookingWindow = intakeLoanerWindow(new Date(), pickupIso)
+    if (!allowed || !requested || !selectedId) return true
+    if (!period) {
+      toast.error(failedMessage)
+      return false
+    }
     try {
       await createBooking.mutateAsync({
-        loanerVehicleId: vehicleId,
+        loanerVehicleId: selectedId,
         customerId,
         workshopOrderId,
-        plannedFrom: bookingWindow.from,
-        plannedTo: bookingWindow.to,
+        plannedFrom: period.from,
+        plannedTo: period.to,
       })
       return true
     } catch (error) {
@@ -58,13 +112,14 @@ export function useIntakeLoaner(pickup = '') {
     requested,
     setRequested: (value: boolean) => {
       setRequested(value)
+      restart()
       if (!value) setVehicleId(null)
     },
-    vehicleId,
+    ...range,
+    periodValid: period !== null,
+    vehicleId: selectedId,
     setVehicleId,
     availability,
-    untilPickup,
-    checking,
     pending: createBooking.isPending,
     book,
   }

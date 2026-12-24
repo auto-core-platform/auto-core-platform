@@ -70,6 +70,8 @@ const CAMPAIGNS = '/vehicles/open-campaigns'
 const KPI = '/workshop/reports/kpis'
 const ESTIMATES = '/workshop/estimates'
 const HR = '/hr/employees'
+/** Without `employee.read` "Personal" leads to the own time clock (AUT-3019). */
+const HR_CLOCK = '/hr/clock'
 const CREDIT_NOTES = '/finance/credit-notes'
 /** Follows the accounting_export.* permissions of the export tab; same roles as the readiness page. */
 const EXPORT_SETTINGS = '/settings/finance?subtab=accounting-export'
@@ -86,6 +88,9 @@ const STOCK_READ_ROUTES = ['/inventory', '/stock-transfers']
 const PURCHASE_ORDERS = '/purchase-orders'
 /** Follows `purchase.invoice.read`: back office, DEMO and ACCOUNTING hold it, TECH does not (AUT-1521). */
 const PURCHASE_BILLS = '/purchase-bills'
+/** Follows `parts.requisition.purchase`: ACCOUNTING, DEMO and TECH do not hold it (AUT-2783). */
+const PARTS_DEMAND = '/purchase-orders/shortages'
+const PARTS_DEMAND_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES']
 
 type RoleCase = {
   name: string
@@ -142,8 +147,8 @@ const ROLE_CASES: RoleCase[] = [
   { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [TYRE_STORAGE, PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, PAYABLES] },
   { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },
   { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, PURCHASE_ORDERS, CAMPAIGNS, HR, PAYABLES] },
-  { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
-  { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
+  { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [HR_CLOCK, PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
+  { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [HR_CLOCK, PURCHASE_BILLS, INVENTORY_COUNTS, CREDIT_NOTES, EXPORT_READINESS, EXPORT_SETTINGS, RECEIVABLES, PAYABLES, LEGACY_OPEN_ITEMS] },
   { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
   { name: 'TECH, agent flag off', role: 'TECH', platformRole: null, agentFlag: false, gated: [] },
   {
@@ -193,7 +198,7 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 12)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 13)
   })
 })
 
@@ -275,9 +280,10 @@ describe('nav config: visibility per role (ticket table)', () => {
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
+    const partsDemand = PARTS_DEMAND_ROLES.includes(roleCase.role) ? [PARTS_DEMAND] : []
     const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...stockRead, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...partsDemand, ...stockRead, ...roleCase.gated].sort(),
     )
   })
 
@@ -360,6 +366,8 @@ describe('nav config: active state carried over from the former list', () => {
     ['/workshop/pick-list', ['workshop-pick']],
     ['/workshop/orders/wo-1', ['workshop-orders']],
     ['/purchase-invoices/new', ['purchase-bills']],
+    ['/purchase-orders/shortages', ['parts-demand']],
+    ['/purchase-orders/po-1', ['purchase-orders']],
     ['/sales/invoices/inv-1', ['sales-invoices']],
     ['/sales-orders/so-1', ['sales-orders']],
     ['/hr/clock', ['hr']],

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { WorkshopPOM } from './pom/WorkshopPOM'
+import { settledBoxes } from './utils/settled-boxes'
 
 /** AUT-2707: the expanded task's action row wraps inside the card; the order detail never scrolls sideways at 375/390px. */
 for (const width of [375, 390, 1280] as const) {
@@ -21,26 +22,24 @@ for (const width of [375, 390, 1280] as const) {
       await expect(fitment).toBeVisible()
       await expect(del).toBeVisible()
 
+      // Read together: apart, a section above that loads in between moves only the second button.
+      const settled = await settledBoxes(page, { row, fitment, del })
       const widths = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
         inner: window.innerWidth,
       }))
       expect(widths.scroll).toBeLessThanOrEqual(widths.inner)
 
-      const rowBox = await row.boundingBox()
-      expect(rowBox).not.toBeNull()
-      const boxes = []
-      for (const button of [fitment, del]) {
-        const box = await button.boundingBox()
-        expect(box).not.toBeNull()
-        boxes.push(box!)
-        expect(box!.x + box!.width).toBeLessThanOrEqual(width)
-        expect(box!.x + box!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width)
-        if (width < 768) expect(box!.height).toBeGreaterThanOrEqual(44)
-        else expect(Math.round(box!.height)).toBe(32)
+      for (const box of [settled.fitment, settled.del]) {
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x).toBeGreaterThanOrEqual(settled.row.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        expect(box.x + box.width).toBeLessThanOrEqual(settled.row.x + settled.row.width)
+        if (width < 768) expect(Math.round(box.height)).toBeGreaterThanOrEqual(44)
+        else expect(Math.round(box.height)).toBe(32)
       }
       // Desktop keeps one row.
-      if (width >= 768) expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThan(2)
+      if (width >= 768) expect(Math.abs(settled.fitment.y - settled.del.y)).toBeLessThan(2)
 
       await fitment.focus()
       await expect(fitment).toBeFocused()

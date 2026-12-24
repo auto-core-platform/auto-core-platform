@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ImportJobRow } from '@/api/imports'
+import { i18n } from '@/lib/i18n'
+import enErrors from '../../../../../../locales/en/errors.json'
 import deSettings from '../../../../../../locales/de/settings.json'
 
 import type { SameCustomerChoice } from './data-import-email-match'
@@ -56,6 +58,41 @@ describe('DataImportDryRunRows labor codes', () => {
   })
 })
 
+describe('DataImportDryRunRows after an aborted import (AUT-3479)', () => {
+  const rows = [
+    { ...row(1, null), entity_id: 'vehicle-1' },
+    row(2, null),
+    { ...row(3, null), action: 'UPDATE', entity_id: 'vehicle-3' },
+  ] as unknown as ImportJobRow[]
+
+  function renderVehicleRows(markCreated: boolean) {
+    render(
+      <DataImportDryRunRows
+        rows={rows}
+        isLoading={false}
+        entityType="VEHICLE"
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+        markCreated={markCreated}
+      />,
+    )
+  }
+
+  it('marks which planned new records were written', () => {
+    renderVehicleRows(true)
+    expect(screen.getByTestId('import-row-state-1').textContent).toBe('Angelegt')
+    expect(screen.getByTestId('import-row-state-2').textContent).toBe('Nicht angelegt')
+    expect(screen.queryByTestId('import-row-state-3')).toBeNull()
+  })
+
+  it('marks nothing outside an aborted import', () => {
+    renderVehicleRows(false)
+    expect(screen.queryByTestId('import-row-state-1')).toBeNull()
+  })
+})
+
 describe('DataImportDryRunRows shared email (AUT-3476)', () => {
   it('shows old and new name of a renamed customer and no choice', () => {
     renderRows('CUSTOMER', [row(1, { name_change: { from: 'Anna Mayr', to: 'Anne Mayr' } })])
@@ -88,5 +125,32 @@ describe('DataImportDryRunRows supplier e-mail (AUT-3705)', () => {
     )
     fireEvent.click(screen.getByRole('radio', { name: de.same_vendor }))
     expect(onChange).toHaveBeenCalledWith(1, true)
+  })
+})
+
+describe('DataImportDryRunRows fraction on a piece item (AUT-4305)', () => {
+  const fractionRow = {
+    ...row(3, null),
+    action: 'ERROR',
+    errors: [
+      {
+        code: 'IMPORT_QUANTITY_NOT_WHOLE',
+        field: 'quantity',
+        message: 'x',
+        params: { row: '3', sku: 'OIL-5W30', unit: 'Stk', quantity: '4.5' },
+      },
+    ],
+  } as unknown as ImportJobRow
+
+  it.each([
+    ['de', 'Zeile 3, SKU OIL-5W30: Menge 4,5 ist keine ganze Zahl, Einheit Stk wird in Stück geführt.'],
+    ['en', 'Row 3, SKU OIL-5W30: quantity 4.5 is not a whole number, unit Stk is counted in pieces.'],
+  ])('names row, SKU, unit and quantity in %s', async (language, text) => {
+    i18n.addResourceBundle('en', 'errors', enErrors, true, true)
+    await i18n.changeLanguage(language)
+    // API-only jobs are opened with the wizard's default entity type.
+    renderRows('CUSTOMER', [fractionRow])
+    expect(screen.getByText(text, { exact: false }).textContent).not.toContain('importField')
+    await i18n.changeLanguage('de')
   })
 })

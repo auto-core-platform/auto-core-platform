@@ -12,6 +12,8 @@ export class CreateRegistrationIntakeOrderDto extends PickType(
     'fuelLevel',
     'reportedIssue',
     'notes',
+    'expectedReportedIssue',
+    'expectedNotes',
     'pickupPromisedAt',
     'callbackPhone',
     'approvalLimitCents',

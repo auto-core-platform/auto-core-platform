@@ -320,6 +320,43 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
   })
 
+  it('creates a planned order for a future appointment without km and fuel (AUT-2836)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} offerCheckIn />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    const odometer = document.getElementById('order-intake-odometer') as HTMLInputElement
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.appointment.timeLabel), { target: { value: '09:00' } })
+    expect(odometer).toHaveAttribute('aria-required', 'false')
+    expect(fuel).toHaveAttribute('aria-required', 'false')
+    // The car is not in the shop, so there is no check-in to defer.
+    expect(screen.queryByRole('button', { name: oi.checkInLater })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    const payload = createOrder.mock.calls[0][0]
+    expect(payload).toMatchObject({ status: 'SCHEDULED', scheduledStartAt: '2099-12-10T08:00:00.000Z' })
+    expect(payload).not.toHaveProperty('odometer')
+    expect(payload).not.toHaveProperty('fuelLevel')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/o-1'))
+  })
+
+  it('still requires km and fuel when an appointment is accepted, even with a new "Termin ab" (AUT-2836)', async () => {
+    mockScheduledOrders([scheduledOrder(2 * 24 * 3_600_000)])
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} initialVehicleId="vehicle-1" scheduledOrderId="wo-1" />)
+
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.appointment.timeLabel), { target: { value: '09:00' } })
+    expect(document.getElementById('order-intake-odometer')).toHaveAttribute('aria-required', 'true')
+    expect(document.getElementById('order-intake-fuel')).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: oi.takeOrder })).toBeDisabled()
+    expect(screen.getByText(oi.reason.odometer)).toBeInTheDocument()
+  })
+
   it('shows the pickup in German date format, empty, whatever the browser locale (AUT-2639)', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
     const date = await screen.findByLabelText(ss.pickup.label)
@@ -363,11 +400,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: ss.pickup.tomorrow }))
     const dateInput = screen.getByLabelText(ss.pickup.label)
-    fireEvent.change(dateInput, { target: { value: '19.12.20' } })
+    fireEvent.change(dateInput, { target: { value: '19.12.2' } })
     fireEvent.blur(dateInput)
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByText(ss.pickup.invalid)).toBeInTheDocument()
-    expect(dateInput).toHaveValue('19.12.20')
+    expect(dateInput).toHaveValue('19.12.2')
     expect(createOrder).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '10.12.2099' } })
@@ -1132,6 +1169,98 @@ describe('WorkshopOrderIntakeDialog', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled())
       fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
       await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    })
+  })
+
+  describe('appointment texts (AUT-3906)', () => {
+    const ISSUE = 'Klappern vorne rechts, Heckscheibenheizung'
+    const NOTE = 'Kulanz vom Chef zugesagt'
+    const appointment = (texts: { reported_issue?: string; notes?: string } = { reported_issue: ISSUE, notes: NOTE }) => ({
+      ...scheduledOrder(0),
+      ...texts,
+    })
+    const issueField = () => screen.getByLabelText<HTMLTextAreaElement>(oi.notesLabel)
+    const noteField = () => screen.getByLabelText<HTMLTextAreaElement>(oi.internalNote)
+    const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
+
+    function open(orders: unknown[] = [appointment()], mutateAsync = vi.fn().mockResolvedValue({ id: 'wo-1', order_number: 'WO-2026-0001' })) {
+      mockScheduledOrders(orders)
+      vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+      const view = render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fillIntakeValues()
+      return { mutateAsync, rerender: () => view.rerender(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />) }
+    }
+
+    async function submit(mutateAsync: ReturnType<typeof vi.fn>, label: string = oi.takeOrder) {
+      fireEvent.click(screen.getByRole('button', { name: label }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      return mutateAsync.mock.calls[0][0] as Record<string, unknown>
+    }
+
+    it('WHEN an appointment is taken over THEN both texts stand in the fields and untouched ones are not sent', async () => {
+      const { mutateAsync } = open()
+      expect(issueField()).toHaveValue(ISSUE)
+      expect(noteField()).toHaveValue(NOTE)
+      const payload = await submit(mutateAsync)
+      expect(payload.reportedIssue).toBeUndefined()
+      expect(payload.notes).toBeUndefined()
+    })
+
+    it('WHEN text is added THEN old and new are sent together, based on the old text', async () => {
+      const { mutateAsync } = open()
+      type(issueField(), `${ISSUE}, es klopft`)
+      type(noteField(), `${NOTE}\nKunde wartet`)
+      expect(await submit(mutateAsync)).toMatchObject({
+        reportedIssue: `${ISSUE}, es klopft`,
+        expectedReportedIssue: ISSUE,
+        notes: `${NOTE}\nKunde wartet`,
+        expectedNotes: NOTE,
+      })
+    })
+
+    it('WHEN switched to a new order THEN the prefill is gone, and back it returns with the addition', () => {
+      open()
+      type(noteField(), `${NOTE}\nKunde wartet`)
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      expect(issueField()).toHaveValue('')
+      expect(noteField()).toHaveValue('Kunde wartet')
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      expect(issueField()).toHaveValue(ISSUE)
+      expect(noteField()).toHaveValue(`${NOTE}\nKunde wartet`)
+    })
+
+    it('WHEN a new order is created instead THEN no appointment text is sent', async () => {
+      const { mutateAsync } = open()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      const payload = await submit(mutateAsync, oi.createOrder)
+      expect(payload.reportedIssue).toBeUndefined()
+      expect(payload.notes).toBeUndefined()
+    })
+
+    it('WHEN a prefilled field is emptied THEN the empty text is sent', async () => {
+      const { mutateAsync } = open()
+      type(noteField(), '')
+      expect(await submit(mutateAsync)).toMatchObject({ notes: '', expectedNotes: NOTE })
+    })
+
+    it('WHEN the appointment has no texts THEN the fields stay empty and typed text is sent', async () => {
+      const { mutateAsync } = open([appointment({})])
+      expect(issueField()).toHaveValue('')
+      type(issueField(), 'es klopft')
+      expect(await submit(mutateAsync)).toMatchObject({ reportedIssue: 'es klopft', expectedReportedIssue: '' })
+    })
+
+    it('WHEN a colleague changed the appointment THEN the refusal reloads it and both texts are kept', async () => {
+      const refused = createHttpError('changed', 409, { code: 'SCHEDULED_ORDER_TEXT_CHANGED' })
+      const { mutateAsync, rerender } = open([appointment()], vi.fn().mockRejectedValue(refused))
+      type(issueField(), `${ISSUE}\nes klopft`)
+      await submit(mutateAsync)
+      expect(await screen.findByTestId('intake-create-error')).toBeInTheDocument()
+      mockScheduledOrders([appointment({ reported_issue: 'Heckscheibe und Wischer', notes: 'Neu: Leihwagen' })])
+      rerender()
+      expect(issueField()).toHaveValue('Heckscheibe und Wischer\nes klopft')
+      expect(noteField()).toHaveValue('Neu: Leihwagen')
     })
   })
 })

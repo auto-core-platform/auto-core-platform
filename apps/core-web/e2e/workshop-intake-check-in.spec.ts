@@ -66,7 +66,7 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await startService(page, DE_WORKSHOP.orderIntake.createOrder)
 
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
-    await expect(page.locator('#check-in-odometer')).toHaveValue('88000')
+    await expect(page.locator('#check-in-odometer')).toHaveValue('88.000')
     await expect(page.locator('#check-in-fuel')).toHaveValue('60')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1952-check-in-prefilled-de-768', { body: await page.screenshot(), contentType: 'image/png' })
