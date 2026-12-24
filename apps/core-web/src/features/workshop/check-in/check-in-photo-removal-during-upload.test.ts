@@ -72,7 +72,6 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
   })
 
   it('saves the draft between uploads without a conflict', async () => {
-    const onUploadConflict = vi.fn()
     const screenRevision = server.revision
     const sendTurn = createCheckInSendTurn()
     const pass = processCheckInPhotoQueue({
@@ -83,7 +82,6 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
       onRefreshRevision: async () => server.revision,
       onUploaded: vi.fn(),
       isPaused: () => false,
-      onUploadConflict,
     })
     await uploadStarted
     const save = sendTurn.run(async () => {
@@ -95,11 +93,9 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
     await Promise.all([save, pass])
 
     expect(server.conflicts).toBe(0)
-    expect(onUploadConflict).not.toHaveBeenCalled()
   })
 
   it('removes A and uploads B and C without a conflict', async () => {
-    const onUploadConflict = vi.fn()
     // The screen's revision stays at the value of the last render, as it does between refetches.
     const screenRevision = server.revision
     const sendTurn = createCheckInSendTurn()
@@ -111,7 +107,6 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
       onRefreshRevision: async () => server.revision,
       onUploaded: vi.fn(),
       isPaused: () => false,
-      onUploadConflict,
     })
     await uploadStarted
     const { result } = renderHook(() =>
@@ -135,7 +130,6 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
 
     expect([...server.photos].sort()).toEqual(['b', 'c'])
     expect(server.conflicts).toBe(0)
-    expect(onUploadConflict).not.toHaveBeenCalled()
     expect(queue.size).toBe(0)
   })
 })

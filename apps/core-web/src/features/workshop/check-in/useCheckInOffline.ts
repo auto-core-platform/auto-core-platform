@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthSession } from '@/api/auth-session'
 import { useOnBackOnline } from '@/hooks/useOnlineStatus'
+import type { DraftBasis } from './check-in-draft-sync'
 import type { CheckInSendTurn } from './check-in-send'
 import type { WorkshopCheckIn, WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import type { CheckInDraftSnapshot } from './check-in-draft'
@@ -45,6 +46,7 @@ export type CheckInOfflineSaveStatus =
 
 export type CheckInHydrateConflict = {
   draft: CheckInDraftSnapshot
+  basis?: DraftBasis
   serverBaseRevision: number
   serverRevision: number
 }
@@ -55,14 +57,23 @@ type Options = {
   draft: CheckInDraftSnapshot | null
   serverRevision: number
   readOnly: boolean
-  onApplyLocalDraft: (draft: CheckInDraftSnapshot, serverRevision: number) => void
+  onApplyLocalDraft: (draft: CheckInDraftSnapshot, serverRevision: number, basis?: DraftBasis) => void
   onHydrateConflict?: (conflict: CheckInHydrateConflict) => void
   onRevisionSynced: (revision: number) => void
   onRefreshRevision: () => Promise<number | undefined>
   onPhotoUploaded: (media: WorkshopCheckInMedia) => void
-  onUploadConflict?: () => void
   sendTurn?: CheckInSendTurn
   onPhotoRejected?: () => void
+  /** The check-in was completed elsewhere while photos or a draft still wait on this device. */
+  onCompletedRemotely?: () => void
+}
+
+/** The device still has photos or draft values that the server lacks. */
+async function hasUnsentWork(scope: CheckInOfflineScope, checkIn: WorkshopCheckIn): Promise<boolean> {
+  if ((await listQueuedPhotosForScope(scope)).length > 0) return true
+  const stored = await loadCheckInOfflineDraft(scope)
+  if (!stored?.dirty) return false
+  return !(await serverHoldsDraft(scope, checkIn, stored.draft))
 }
 
 /** An unsent draft keeps the revision it was typed on, not the latest one seen. */
@@ -90,9 +101,9 @@ export function useCheckInOffline({
   onRevisionSynced,
   onRefreshRevision,
   onPhotoUploaded,
-  onUploadConflict,
   sendTurn,
   onPhotoRejected,
+  onCompletedRemotely,
 }: Options) {
   const sessionQuery = useAuthSession()
   const [localSaveStatus, setLocalSaveStatus] =
@@ -112,7 +123,7 @@ export function useCheckInOffline({
   const onRevisionSyncedRef = useRef(onRevisionSynced)
   const onRefreshRevisionRef = useRef(onRefreshRevision)
   const onPhotoUploadedRef = useRef(onPhotoUploaded)
-  const onUploadConflictRef = useRef(onUploadConflict)
+  const onCompletedRemotelyRef = useRef(onCompletedRemotely)
   const queuePausedRef = useRef(queuePaused)
   const prevActiveSiteIdRef = useRef<string | null>(null)
   const pausedForSiteSwitchRef = useRef(false)
@@ -129,14 +140,14 @@ export function useCheckInOffline({
     onRevisionSyncedRef.current = onRevisionSynced
     onRefreshRevisionRef.current = onRefreshRevision
     onPhotoUploadedRef.current = onPhotoUploaded
-    onUploadConflictRef.current = onUploadConflict
+    onCompletedRemotelyRef.current = onCompletedRemotely
   }, [
     onApplyLocalDraft,
+    onCompletedRemotely,
     onHydrateConflict,
     onPhotoUploaded,
     onRefreshRevision,
     onRevisionSynced,
-    onUploadConflict,
   ])
 
   useEffect(() => {
@@ -234,16 +245,13 @@ export function useCheckInOffline({
       onAuthError: () => {
         setQueuePaused(true)
       },
-      onUploadConflict: () => {
-        setQueuePaused(true)
-        onUploadConflictRef.current?.()
-      },
+      onCompleted: () => onCompletedRemotely?.(),
       onRejected: () => {
         void refreshQueuedPhotos()
         onPhotoRejected?.()
       },
     }
-  }, [onPhotoRejected, refreshQueuedPhotos, scope, sendTurn])
+  }, [onCompletedRemotely, onPhotoRejected, refreshQueuedPhotos, scope, sendTurn])
 
   useEffect(() => {
     if (!scope) {
@@ -267,7 +275,7 @@ export function useCheckInOffline({
   }, [refreshQueuedPhotos])
 
   useEffect(() => {
-    if (!scope || !checkIn || readOnly) {
+    if (!scope || !checkIn) {
       return
     }
     const scopeKey = buildCheckInOfflineScopeKey(scope)
@@ -275,6 +283,12 @@ export function useCheckInOffline({
       return
     }
     hydratedScopeKeyRef.current = scopeKey
+    if (readOnly) {
+      void hasUnsentWork(scope, checkIn).then((unsent) => {
+        if (unsent) onCompletedRemotelyRef.current?.()
+      })
+      return
+    }
 
     void (async () => {
       const stored = await loadCheckInOfflineDraft(scope)
@@ -294,12 +308,13 @@ export function useCheckInOffline({
       if (checkIn.revision > stored.serverBaseRevision) {
         onHydrateConflictRef.current?.({
           draft: stored.draft,
+          basis: stored.basis,
           serverBaseRevision: stored.serverBaseRevision,
           serverRevision: checkIn.revision,
         })
         return
       }
-      onApplyLocalDraftRef.current(stored.draft, stored.serverBaseRevision)
+      onApplyLocalDraftRef.current(stored.draft, stored.serverBaseRevision, stored.basis)
       setLocalSaveStatus('savedLocally')
     })()
   }, [checkIn, readOnly, scope])
@@ -308,7 +323,7 @@ export function useCheckInOffline({
     async (
       snapshot: CheckInDraftSnapshot,
       dirty: boolean,
-      options?: { announce?: boolean; baseRevision?: number },
+      options?: { announce?: boolean; baseRevision?: number; basis?: DraftBasis },
     ) => {
       if (!scope || readOnly) {
         return
@@ -318,6 +333,7 @@ export function useCheckInOffline({
           scope,
           serverBaseRevision: draftBaseRevision(options, revisionRef.current),
           draft: snapshot,
+          basis: options?.basis,
           dirty,
           pendingServerSync: dirty,
           pendingCreate: false,
@@ -351,6 +367,7 @@ export function useCheckInOffline({
         scope,
         serverBaseRevision: baseRevision ?? revisionRef.current,
         draft: stillDirty && current ? current : syncedSnapshot,
+        basis: { base: [syncedSnapshot], own: [] },
         dirty: stillDirty,
         pendingServerSync: stillDirty,
         pendingCreate: false,
@@ -452,13 +469,17 @@ export function useCheckInOffline({
     if (!scope) {
       return
     }
+    if (readOnly) {
+      onCompletedRemotelyRef.current?.()
+      return
+    }
     setQueuePaused(false)
     const queueContext = buildQueueContext()
     if (!queueContext) {
       return
     }
     void flushPhotoQueueRetries(scope, queueContext)
-  }, [buildQueueContext, scope])
+  }, [buildQueueContext, readOnly, scope])
 
   useOnBackOnline(() => {
     const queueContext = buildQueueContext()
@@ -467,13 +488,16 @@ export function useCheckInOffline({
     }
   })
 
-  const discardLocalDraft = useCallback(async () => {
+  /** Queued photos are no part of the draft: they stay in the queue unless the server can no longer take them. */
+  const discardLocalDraft = useCallback(async (options?: { withPhotos: boolean }) => {
     if (!scope) {
       return
     }
     await deleteCheckInOfflineDraft(scope)
-    await clearQueuedPhotosForScope(scope)
-    await refreshQueuedPhotos()
+    if (options?.withPhotos) {
+      await clearQueuedPhotosForScope(scope)
+      await refreshQueuedPhotos()
+    }
     setDraftExpiryWarning(false)
     setLocalSaveStatus('idle')
   }, [refreshQueuedPhotos, scope])

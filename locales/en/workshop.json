@@ -3052,7 +3052,7 @@
         "title": "Local draft differs from server",
         "description": "The check-in changed on the server while you worked offline or with a local draft. Choose which version to keep.",
         "completedTitle": "Check-in already completed",
-        "completedDescription": "This check-in was already completed on the server. The local draft can no longer be uploaded.",
+        "completedDescription": "This check-in was already completed on the server. The local draft and queued photos can no longer be uploaded and will be discarded.",
         "keepServer": "Keep server version",
         "reapplyLocal": "Reapply local draft",
         "discardLocal": "Discard local draft"
@@ -3159,6 +3159,7 @@
     },
     "complete": {
       "offline": "Offline: cannot complete check-in",
+      "changed": "Someone else changed this check-in in the meantime. The changes were taken over. Please check the entries and have it signed again.",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {

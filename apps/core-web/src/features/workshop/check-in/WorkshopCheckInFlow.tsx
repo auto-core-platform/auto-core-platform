@@ -23,11 +23,12 @@ import {
   useWorkshopCheckIn,
   useWorkshopCheckInInspection,
   useWorkshopCheckInMedia,
+  workshopCheckInKeys,
   type WorkshopCheckInInspection,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
 import { waitForInspectionSave } from '@/api/workshop-check-in-inspection-save'
-import { describeWorkshopCheckInError } from './check-in-errors'
+import { describeWorkshopCheckInError, resolveWorkshopCheckInErrorCode } from './check-in-errors'
 import { CheckInSaveIndicator } from './CheckInSaveIndicator'
 import { CheckInVehicleStep } from './CheckInVehicleStep'
 import { CheckInConditionStep } from './CheckInConditionStep'
@@ -52,7 +53,8 @@ import {
   savePendingCheckInCreate,
 } from './check-in-offline-store'
 import type { CheckInChecklistAnswers } from './check-in-offline-store'
-import { useCheckInOffline } from './useCheckInOffline'
+import type { DraftBasis, LocalCheckInDraft } from './check-in-draft-sync'
+import { useCheckInOffline, type CheckInHydrateConflict } from './useCheckInOffline'
 import { useCheckInPhotoRemoval } from './useCheckInPhotoRemoval'
 import { useCheckInQueuedMedia } from './useCheckInQueuedMedia'
 import { splitQueuedPhotos } from './check-in-queued-photos'
@@ -249,7 +251,7 @@ function completionWaitMessageKey() {
 }
 
 /** Completion needs the checklist answers and the draft on the server; undefined while either is not. */
-async function flushForCompletion(flushChecklist: () => Promise<boolean>, flushDraft: () => Promise<number | undefined>) {
+async function flushForCompletion<T>(flushChecklist: () => Promise<boolean>, flushDraft: () => Promise<T | undefined>) {
   return (await flushChecklist()) ? flushDraft() : undefined
 }
 
@@ -266,7 +268,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const online = useOnlineStatus()
   const [nextAttempted, setNextAttempted] = useState(false)
   const [odometerPending, setOdometerPending] = useState(false)
-  const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
+  const localDraftRef = useRef<LocalCheckInDraft | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
   const createCheckIn = useCreateWorkshopCheckIn()
@@ -277,6 +279,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const [acknowledged, setAcknowledged] = useState(false)
   const [signatureMediaId, setSignatureMediaId] = useState<string | null>(null)
   const signatureInkRef = useRef(createSignatureInk())
+  /** Signatures given before a colleague changed the check-in; the server may still name one as the stored one. */
+  const outdatedSignaturesRef = useRef(new Set<string>())
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -304,7 +308,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     if (checkInQuery.data.signed_by_name) {
       setSignedByName(checkInQuery.data.signed_by_name)
     }
-    if (checkInQuery.data.signature_media_id) {
+    if (checkInQuery.data.signature_media_id && !outdatedSignaturesRef.current.has(checkInQuery.data.signature_media_id)) {
       setSignatureMediaId(checkInQuery.data.signature_media_id)
     }
     if (checkInQuery.data.status === 'COMPLETED') {
@@ -323,11 +327,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       dirty: boolean,
       announce = false,
       baseRevision?: number,
+      basis?: DraftBasis,
     ) => {
-      if (!isConflictOpen()) localDraftRef.current = snapshot
+      if (!isConflictOpen()) localDraftRef.current = { draft: snapshot, basis }
       await offlineRef.current?.persistDraftLocally(snapshot, dirty, {
         announce,
         baseRevision,
+        basis,
       })
     },
     [isConflictOpen],
@@ -343,29 +349,18 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const refetchCheckInRef = useRef(checkInQuery.refetch)
 
   /** The page may show the server version while a conflict is open; the typed values are only in this ref then. */
-  const keepLocalDraft = useCallback(() => {
-    if (!isConflictOpen()) localDraftRef.current = latestDraftRef.current
+  const keepLocalDraft = useCallback((basis: DraftBasis) => {
+    if (isConflictOpen() || !latestDraftRef.current) return
+    localDraftRef.current = { draft: latestDraftRef.current, basis }
   }, [isConflictOpen])
 
-  const onRevisionConflict = useCallback(async () => {
+  const onRevisionConflict = useCallback(async (basis: DraftBasis) => {
     const result = await refetchCheckInRef.current()
     const fresh = result.data ?? null
-    keepLocalDraft()
+    keepLocalDraft(basis)
     openConflict(fresh?.status === 'COMPLETED')
     return fresh
   }, [keepLocalDraft, openConflict])
-
-  const onHydrateConflict = useCallback(
-    (conflict: {
-      draft: CheckInDraftSnapshot
-      serverBaseRevision: number
-      serverRevision: number
-    }) => {
-      localDraftRef.current = conflict.draft
-      openConflict(checkInQuery.data?.status === 'COMPLETED')
-    },
-    [checkInQuery.data?.status, openConflict],
-  )
 
   const pendingMediaIds = useCallback(async () => (await offlineRef.current?.pendingPhotoIds()) ?? [], [])
 
@@ -374,6 +369,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sendUnsent,
     replaceDraft,
     restoreLocalDraft,
+    reapplyLocalDraft,
     settleWithoutServer,
     patchDraft,
     patchCondition,
@@ -394,11 +390,24 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   })
 
   const onApplyLocalDraft = useCallback(
-    (snapshot: CheckInDraftSnapshot, baseRevision: number) => {
-      localDraftRef.current = snapshot
-      if (!restoreLocalDraft(snapshot, baseRevision)) openConflict(false)
+    (snapshot: CheckInDraftSnapshot, baseRevision: number, basis?: DraftBasis) => {
+      localDraftRef.current = { draft: snapshot, basis }
+      if (!restoreLocalDraft(localDraftRef.current, baseRevision)) openConflict(false)
     },
     [openConflict, restoreLocalDraft],
+  )
+
+  /** The server has a newer record than the draft stored on the device: asks only when both changed a field. */
+  const onHydrateConflict = useCallback(
+    ({ draft: snapshot, basis, serverBaseRevision }: CheckInHydrateConflict) => {
+      if (!readOnly) {
+        onApplyLocalDraft(snapshot, serverBaseRevision, basis)
+        return
+      }
+      localDraftRef.current = { draft: snapshot, basis }
+      openConflict(true)
+    },
+    [onApplyLocalDraft, openConflict, readOnly],
   )
 
   const onRevisionSynced = useCallback(() => {
@@ -423,14 +432,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     [mediaQuery.refetch, sendUnsent],
   )
 
-  const onUploadConflict = useCallback(() => {
-    keepLocalDraft()
-    openConflict(false)
-  }, [keepLocalDraft, openConflict])
-
   const onPhotoRejected = useCallback(() => {
     toast.error(t('checkIn.media.rejected', { count: 1 }))
   }, [t])
+
+  /** The dialog offers to discard what the server no longer takes. */
+  const onCompletedRemotely = useCallback(() => {
+    void refetchCheckInRef.current().finally(() => openConflict(true))
+  }, [openConflict])
 
   const offline = useCheckInOffline({
     orderId,
@@ -443,9 +452,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onRevisionSynced,
     onRefreshRevision,
     onPhotoUploaded,
-    onUploadConflict,
     sendTurn,
     onPhotoRejected,
+    onCompletedRemotely,
   })
   const { waitingPhotoIds, rejectedPhotos, rejectedPhotoIds } = useMemo(
     () => splitQueuedPhotos(offline.queuedPhotos),
@@ -674,6 +683,25 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const handleNext = () =>
     attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
+  const askToSignAgain = (signatureId: string | null) => {
+    if (signatureId) outdatedSignaturesRef.current.add(signatureId)
+    signaturePadRef.current?.clear()
+    setSignatureMediaId(null)
+    toast.error(t('checkIn.complete.changed'))
+  }
+
+  /** Someone else saved while the customer signed: loads their version, or every further try fails the same way. */
+  const loadChangedCheckIn = async (error: unknown, signatureId: string | null) => {
+    const { data, isError } = await checkInQuery.refetch()
+    if (isError || data?.status === 'COMPLETED') {
+      toast.error(data?.status === 'COMPLETED' ? t('checkIn.errors.CHECK_IN_COMPLETED') : describeWorkshopCheckInError(error))
+      return
+    }
+    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.inspection(orderId) })
+    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.media(orderId) })
+    askToSignAgain(signatureId)
+  }
+
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
     const blocker = checkInCompleteBlocker({
@@ -694,9 +722,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       toast.error(t(completionWaitMessageKey()))
       return
     }
+    if (revision === 'merged') {
+      askToSignAgain(signatureMediaId)
+      return
+    }
 
+    let mediaId = signatureMediaId
     try {
-      const mediaId = await resolveSignatureMediaId({
+      mediaId = await resolveSignatureMediaId({
         signaturePad: signaturePadRef.current,
         existingMediaId: signatureMediaId,
         orderId,
@@ -725,7 +758,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
     } catch (error: unknown) {
-      toast.error(describeWorkshopCheckInError(error))
+      if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') await loadChangedCheckIn(error, mediaId)
+      else toast.error(describeWorkshopCheckInError(error))
     }
   }
 
@@ -926,7 +960,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           orderId={orderId}
           localDraftRef={localDraftRef}
           replaceDraft={replaceDraft}
-          restoreLocalDraft={restoreLocalDraft}
+          reapplyLocalDraft={reapplyLocalDraft}
           settleWithoutServer={settleWithoutServer}
           offline={offline}
           onClose={closeConflict}
