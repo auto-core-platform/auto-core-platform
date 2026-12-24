@@ -85656,6 +85656,21 @@
           "defaultsOffered": {
             "type": "boolean",
             "description": "True once the role templates were offered to this user in this tenant (on any device)."
+          },
+          "employeeRole": {
+            "type": "string",
+            "enum": [
+              "MECHANIC",
+              "SERVICE_ADVISOR",
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
+            ],
+            "description": "Function of the active employee record linked to this user in this tenant; picks the role templates."
           }
         },
         "required": [

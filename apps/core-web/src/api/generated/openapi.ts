@@ -26685,6 +26685,11 @@ export interface components {
             data: components["schemas"]["DashboardWidgetDto"][];
             /** @description True once the role templates were offered to this user in this tenant (on any device). */
             defaultsOffered: boolean;
+            /**
+             * @description Function of the active employee record linked to this user in this tenant; picks the role templates.
+             * @enum {string}
+             */
+            employeeRole?: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
