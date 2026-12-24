@@ -3297,6 +3297,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/match-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_matchOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions": {
         parameters: {
             query?: never;
@@ -4605,7 +4621,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["WorkshopEstimateController_findIssuedExtraWork"];
         put?: never;
         post: operations["WorkshopEstimateController_resolveExtraWork"];
         delete?: never;
@@ -6582,6 +6598,22 @@ export interface paths {
         get: operations["CreditNotesController_getPdf"];
         put?: never;
         post: operations["CreditNotesController_generatePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/stock-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNotesController_getStockReturns"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11856,7 +11888,7 @@ export interface components {
         /** @enum {string} */
         TransactionType: "PURCHASE_RECEIPT" | "SALE_ISSUE" | "ADJUSTMENT" | "TRANSFER_IN" | "TRANSFER_OUT" | "INITIAL_BALANCE" | "WORKSHOP_CONSUMPTION";
         /** @enum {string} */
-        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
+        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
         InventoryTransactionReferenceDto: {
             kind: components["schemas"]["LedgerReferenceKind"];
             number: string | null;
@@ -13755,7 +13787,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "INTERVAL_FROM_INSPECTION";
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "CAPPED_AT_TENTH_YEAR" | "INTERVAL_FROM_INSPECTION";
         PickerlNextSuggestionDto: {
             /**
              * @description Inspection date (UTC)
@@ -15591,6 +15623,19 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
+            /** @description Display name of the creator in this tenant, never the e-mail. */
+            createdByName: string | null;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string | null;
+        };
+        AccountingExportRunDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            date: string;
+            /** @description Signed gross amount; null for stock adjustments. */
+            grossTotal: string | null;
         };
         AccountingExportDetailDto: {
             id: string;
@@ -15607,8 +15652,15 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
+            /** @description Display name of the creator in this tenant, never the e-mail. */
+            createdByName: string | null;
+            /** @example ACP-RZL-AT-EUR-1 */
+            profileCode: string | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
+            documents: components["schemas"]["AccountingExportRunDocumentDto"][];
+            /** @description Signed gross sum of the documents in the file. */
+            grossTotal: string | null;
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };
@@ -16040,6 +16092,37 @@ export interface components {
             ignoredCount: number;
             /** @description Matched credits with an open remainder not yet handled in accounting (follow-up). */
             followUpCount: number;
+        };
+        BankMatchOverviewInvoiceDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            /** @description Customer, or vendor for a debit. */
+            customerName: string;
+            outstandingAmount: string;
+        };
+        BankMatchOverviewItemDto: {
+            /** Format: uuid */
+            transactionId: string;
+            /** @description Version to pass to confirm. */
+            version: number;
+            /**
+             * @description UNAMBIGUOUS: invoice number and amount match and no other hit is equally good.
+             * @enum {string}
+             */
+            quality: "UNAMBIGUOUS" | "REVIEW" | "NONE";
+            /** @example 2026-11-10 */
+            bookingDate: string;
+            remitterName: string | null;
+            referenceText: string | null;
+            isCredit: boolean;
+            /** @description Amount still to allocate. */
+            amount: string;
+            /** @description Set only when the match is unambiguous. */
+            match: components["schemas"]["BankMatchOverviewInvoiceDto"] | null;
+        };
+        BankMatchOverviewDto: {
+            data: components["schemas"]["BankMatchOverviewItemDto"][];
         };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
@@ -18823,9 +18906,30 @@ export interface components {
             customer_reaction: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             note: string;
         };
+        WorkshopExtraWorkIssuedLineDto: {
+            line_id: string;
+            task_id: string;
+            description: string;
+            /** @description True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone. */
+            movable: boolean;
+        };
+        WorkshopExtraWorkIssuedDto: {
+            /** @description Goodwill and internal can only be chosen with split invoicing. */
+            split_invoicing_enabled: boolean;
+            /** @description Goodwill is invoiced to a payer: false when none is set for the vehicle brand. */
+            goodwill_payer_configured: boolean;
+            issued_lines: components["schemas"]["WorkshopExtraWorkIssuedLineDto"][];
+        };
         ResolveWorkshopExtraWorkDto: {
             /** @enum {string} */
             mode: "LIMIT_TO_APPROVED" | "CUSTOMER_AGREED";
+            /**
+             * @description LIMIT_TO_APPROVED only: moves issued extra parts to this cost bearer instead of removing them.
+             * @enum {string}
+             */
+            issued_lines_bearer?: "GOODWILL" | "INTERNAL";
+            /** @description Required with issued_lines_bearer. */
+            reason?: string;
             /** @description Who agreed. Required for CUSTOMER_AGREED, like the fields below. */
             agreed_by_name?: string;
             /** Format: date-time */
@@ -20743,6 +20847,22 @@ export interface components {
         CreditNoteCursorPageResponseDto: {
             data: components["schemas"]["CreditNoteResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        CreditNoteStockReturnLineDto: {
+            /**
+             * Format: uuid
+             * @description Catalog (stock) item
+             */
+            itemId: string;
+            creditedQuantity: string;
+            bookedQuantity: string;
+            remainingQuantity: string;
+            /** Format: date-time */
+            lastBookedAt: string | null;
+        };
+        CreditNoteStockReturnsResponseDto: {
+            creditNumber: string | null;
+            lines: components["schemas"]["CreditNoteStockReturnLineDto"][];
         };
         CreditNotePartialLineDto: {
             originalItemId: string;
@@ -24144,7 +24264,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -24269,24 +24389,6 @@ export interface components {
              *         ]
              *       },
              *       {
-             *         "entity_type": "LEGACY_OPEN_ITEM",
-             *         "wizard": false,
-             *         "required_fields": [
-             *           "external_id",
-             *           "customer_external_id",
-             *           "legal_entity_code",
-             *           "doc_type",
-             *           "doc_no",
-             *           "doc_date",
-             *           "currency",
-             *           "original_amount",
-             *           "remaining_amount",
-             *           "balance_as_of",
-             *           "instalments",
-             *           "legal_hold"
-             *         ]
-             *       },
-             *       {
              *         "entity_type": "VENDOR",
              *         "wizard": true,
              *         "required_fields": [
@@ -24330,6 +24432,22 @@ export interface components {
              *           "tyre_count",
              *           "rim_type",
              *           "status"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_OPEN_ITEM",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "customer_external_id",
+             *           "legal_entity_code",
+             *           "doc_type",
+             *           "doc_no",
+             *           "doc_date",
+             *           "currency",
+             *           "original_amount",
+             *           "remaining_amount",
+             *           "balance_as_of"
              *         ]
              *       }
              *     ]
@@ -32549,7 +32667,7 @@ export interface operations {
                 overdue?: boolean;
                 page?: number;
                 pageSize?: number;
-                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
                 search?: string;
                 /** @description Sort column over all pages; also orders the CSV export */
                 sort?: "customer" | "dueDate" | "remaining";
@@ -32581,7 +32699,7 @@ export interface operations {
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
-                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
                 search?: string;
                 /** @description Sort column over all pages; also orders the CSV export */
                 sort?: "customer" | "dueDate" | "remaining";
@@ -33005,6 +33123,35 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_matchOverview: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                legal_entity_id?: string;
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
+                q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankMatchOverviewDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listTransactions: {
         parameters: {
             query?: {
@@ -33019,6 +33166,8 @@ export interface operations {
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
+                /** @description AUT-2924: with status UNMATCHED, only open payments of this match quality. */
+                match?: "UNAMBIGUOUS" | "REVIEW" | "NONE";
                 /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
@@ -34150,6 +34299,8 @@ export interface operations {
                 vehicleId?: string;
                 /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
                 waitingTasks?: "true";
+                /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
+                workshopDay?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -34228,6 +34379,8 @@ export interface operations {
                 vehicleId?: string;
                 /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
                 waitingTasks?: "true";
+                /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
+                workshopDay?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -35619,6 +35772,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOverrunNoticeDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_findIssuedExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopExtraWorkIssuedDto"];
                 };
             };
         };
@@ -39146,6 +39320,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    CreditNotesController_getStockReturns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteStockReturnsResponseDto"];
                 };
             };
         };
@@ -44088,7 +44283,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -44123,7 +44318,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -44195,7 +44390,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;

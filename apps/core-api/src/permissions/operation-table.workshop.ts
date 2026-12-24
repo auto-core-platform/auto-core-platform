@@ -441,6 +441,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.findIssuedExtraWork': op(
+    'workshop.overrun.notify',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.resolveExtraWork': op(
     'workshop.overrun.notify',
     BACK_OFFICE,

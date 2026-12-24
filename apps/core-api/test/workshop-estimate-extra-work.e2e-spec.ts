@@ -230,6 +230,16 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       .set(admin())
       .send({ workshopOrderId: orderId, ...body });
 
+  /** Finishes the order and returns the gross total of the invoice draft. */
+  async function finishAndInvoice(orderId: string, taskId: string) {
+    await finish(orderId, taskId).expect(200);
+    await draftInvoice(orderId).expect(201);
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { workshop_order_id: orderId },
+    });
+    return invoice.total_gross.toFixed(2);
+  }
+
   const resolve = (orderId: string, body: Record<string, unknown>) =>
     api()
       .post(`/api/workshop/orders/${orderId}/extra-work-resolution`)
@@ -495,8 +505,8 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     return Number(stock.quantity_reserved);
   }
 
-  it('gives back the surplus reservation of a part line that grew', async () => {
-    const catalogItemId = await stockedPart(5);
+  /** A part line approved with 1 piece that grew to `qty` afterwards. */
+  async function grownPartOrder(catalogItemId: string, qty: number) {
     const { orderId, taskId } = await createOrderWithTask({
       app,
       prisma,
@@ -514,8 +524,14 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       where: { workshop_task_id: taskId },
     });
     await replaceLines(orderId, taskId, [
-      { ...partLine(catalogItemId, 3), id: line.id },
+      { ...partLine(catalogItemId, qty), id: line.id },
     ]);
+    return { orderId, taskId, line };
+  }
+
+  it('gives back the surplus reservation of a part line that grew', async () => {
+    const catalogItemId = await stockedPart(5);
+    const { orderId, taskId, line } = await grownPartOrder(catalogItemId, 3);
     expect(await reservedOf(catalogItemId)).toBe(3);
 
     await resolve(orderId, { mode: 'LIMIT_TO_APPROVED' }).expect(201);
@@ -549,6 +565,262 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     expect(active).toBe(0);
   });
 
+  /** AUT-4400: an approved order with an extra part of 2 pieces that is picked and issued. */
+  async function issuedExtraPart() {
+    const catalogItemId = await stockedPart(5);
+    const { orderId, taskId } = await approvedOrder();
+    await replaceLines(orderId, taskId, [
+      ...(await currentLines(taskId)),
+      partLine(catalogItemId, 2),
+    ]);
+    const line = await issueLine(orderId, taskId);
+    return { orderId, taskId, lineId: line.id, catalogItemId };
+  }
+
+  /** Picks the part line of the task into a new job tote and issues it. */
+  async function issueLine(orderId: string, taskId: string) {
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId, type: 'PART' },
+    });
+    const tote = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: await resolveTestMainSiteId(base, tenantId),
+        code: `EW-TOTE-${randomUUID().slice(0, 8)}`,
+        name: 'Job tote',
+        type: 'staging_tote',
+      },
+    });
+    await api()
+      .post(`/api/workshop/orders/${orderId}/pick-parts`)
+      .set(admin())
+      .send({
+        destinationLocationId: tote.id,
+        items: [
+          {
+            workshopTaskLineItemId: line.id,
+            quantity: line.quantity.toNumber(),
+          },
+        ],
+      })
+      .expect(201);
+    await api()
+      .post(
+        `/api/workshop/orders/${orderId}/tasks/${taskId}/line-items/${line.id}/issue`,
+      )
+      .set(admin())
+      .expect(200);
+    return line;
+  }
+
+  const issuedOf = (orderId: string) =>
+    api()
+      .get(`/api/workshop/orders/${orderId}/extra-work-resolution`)
+      .set(admin());
+
+  /** Everything that says what left the shelf and at which cost. */
+  async function stockStateOf(catalogItemId: string, lineId: string) {
+    return {
+      stock: await prisma.inventoryStock.findMany({
+        where: { catalog_item_id: catalogItemId },
+        orderBy: { id: 'asc' },
+        select: { quantity_on_hand: true, quantity_reserved: true },
+      }),
+      bookings: await prisma.inventoryTransaction.findMany({
+        where: { item_id: catalogItemId },
+        orderBy: { id: 'asc' },
+        select: { quantity: true, type: true, cost_basis: true },
+      }),
+      reservations: await prisma.partsReservation.findMany({
+        where: { workshop_task_line_item_id: lineId },
+        orderBy: { id: 'asc' },
+        select: { status: true, quantity: true, quantity_consumed: true },
+      }),
+    };
+  }
+
+  async function withSplitInvoicing(run: () => Promise<void>) {
+    const set = (split_invoicing_enabled: boolean) =>
+      prisma.financeSettings.updateMany({
+        where: { tenant_id: tenantId },
+        data: { split_invoicing_enabled },
+      });
+    await set(true);
+    try {
+      await run();
+    } finally {
+      await set(false);
+    }
+  }
+
+  const moveBody = (bearer: 'GOODWILL' | 'INTERNAL') => ({
+    mode: 'LIMIT_TO_APPROVED',
+    issued_lines_bearer: bearer,
+    reason: 'Teil auf Werkstattkosten',
+  });
+
+  it('moves an issued extra part to internal cost, keeps stock and invoices the approved amount (AUT-4400)', async () => {
+    await withSplitInvoicing(async () => {
+      const { orderId, taskId, lineId, catalogItemId } =
+        await issuedExtraPart();
+      const issued = await issuedOf(orderId).expect(200);
+      expect(issued.body).toEqual({
+        split_invoicing_enabled: true,
+        goodwill_payer_configured: false,
+        issued_lines: [
+          {
+            line_id: lineId,
+            task_id: taskId,
+            description: 'Brake pad',
+            movable: true,
+          },
+        ],
+      });
+      // Without a bearer the issued line still cannot be removed.
+      const blocked = await resolve(orderId, {
+        mode: 'LIMIT_TO_APPROVED',
+      }).expect(409);
+      expect(blocked.body.code).toBe(
+        'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
+      );
+      await resolve(orderId, {
+        mode: 'LIMIT_TO_APPROVED',
+        issued_lines_bearer: 'INTERNAL',
+      }).expect(400);
+      const before = await stockStateOf(catalogItemId, lineId);
+
+      const resolved = await resolve(orderId, moveBody('INTERNAL')).expect(201);
+
+      expect(resolved.body.total_gross).toBe('323.88');
+      expect(await stockStateOf(catalogItemId, lineId)).toEqual(before);
+      const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: lineId },
+      });
+      expect(line.cost_bearer).toBe('INTERNAL');
+      expect(line.quantity.toNumber()).toBe(2);
+      const entry = await protocolOf(orderId);
+      expect(entry.actor_user_id).toEqual(expect.any(String));
+      expect(entry.diff).toMatchObject({
+        moved_lines: { before: null, after: ['Brake pad'] },
+        moved_to_cost_bearer: { before: null, after: 'INTERNAL' },
+        move_reason: { before: null, after: 'Teil auf Werkstattkosten' },
+      });
+      expect((await issuedOf(orderId).expect(200)).body.issued_lines).toEqual(
+        [],
+      );
+      expect(await finishAndInvoice(orderId, taskId)).toBe('323.88');
+    });
+  });
+
+  /** A company as the goodwill payer of every brand, for the length of `run`. */
+  async function withGoodwillPayer(run: (payerId: string) => Promise<void>) {
+    const payer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        company_name: 'Importeur Muster GmbH',
+        first_name: 'Muster',
+        last_name: 'Importeur',
+        email: `payer-${randomUUID()}@example.com`,
+        type: 'COMPANY',
+        address_street: 'Werkstraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+      },
+    });
+    await api()
+      .put('/api/finance/cost-bearer-payers')
+      .set(admin())
+      .send({ cost_bearer: 'GOODWILL', payer_customer_id: payer.id })
+      .expect(200);
+    try {
+      await run(payer.id);
+    } finally {
+      await prisma.costBearerPayer.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    }
+  }
+
+  it('moves an issued extra part to goodwill and invoices the customer the approved amount (AUT-4400)', async () => {
+    await withSplitInvoicing(async () => {
+      await withGoodwillPayer(async (payerId) => {
+        const { orderId, taskId, lineId } = await issuedExtraPart();
+        expect((await issuedOf(orderId).expect(200)).body).toMatchObject({
+          goodwill_payer_configured: true,
+        });
+
+        const resolved = await resolve(orderId, moveBody('GOODWILL')).expect(
+          201,
+        );
+
+        expect(resolved.body.total_gross).toBe('323.88');
+        const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+          where: { id: lineId },
+        });
+        expect(line.cost_bearer).toBe('GOODWILL');
+        await finish(orderId, taskId).expect(200);
+        await draftInvoice(orderId).expect(201);
+        const invoices = await prisma.invoice.findMany({
+          where: { workshop_order_id: orderId },
+          select: { cost_bearer: true, customer_id: true, total_gross: true },
+        });
+        const totalOf = (bearer: string) =>
+          invoices
+            .find((invoice) => invoice.cost_bearer === bearer)
+            ?.total_gross.toFixed(2);
+        expect(totalOf('CUSTOMER')).toBe('323.88');
+        expect(totalOf('GOODWILL')).toBe('240.00');
+        expect(invoices).toContainEqual(
+          expect.objectContaining({ customer_id: payerId }),
+        );
+      });
+    });
+  });
+
+  it('refuses goodwill without a payer and changes nothing (AUT-4400)', async () => {
+    await withSplitInvoicing(async () => {
+      const { orderId, lineId } = await issuedExtraPart();
+      expect((await issuedOf(orderId).expect(200)).body).toMatchObject({
+        goodwill_payer_configured: false,
+      });
+
+      const refused = await resolve(orderId, moveBody('GOODWILL')).expect(409);
+
+      expect(refused.body.code).toBe('COST_BEARER_PAYER_MISSING');
+      const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: lineId },
+      });
+      expect(line.cost_bearer).toBeNull();
+    });
+  });
+
+  it('refuses to move an issued part while split invoicing is off and changes nothing (AUT-4400)', async () => {
+    const { orderId, lineId } = await issuedExtraPart();
+    expect((await issuedOf(orderId).expect(200)).body).toMatchObject({
+      split_invoicing_enabled: false,
+      issued_lines: [{ line_id: lineId, movable: true }],
+    });
+
+    const refused = await resolve(orderId, moveBody('INTERNAL')).expect(409);
+
+    expect(refused.body.code).toBe('SPLIT_INVOICING_DISABLED');
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: lineId },
+    });
+    expect(line.cost_bearer).toBeNull();
+  });
+
+  it('names an issued approved line that grew as not movable (AUT-4400)', async () => {
+    const catalogItemId = await stockedPart(5);
+    const { orderId, taskId, line } = await grownPartOrder(catalogItemId, 2);
+    await issueLine(orderId, taskId);
+
+    expect((await issuedOf(orderId).expect(200)).body.issued_lines).toEqual([
+      expect.objectContaining({ line_id: line.id, movable: false }),
+    ]);
+  });
+
   it('limits to the approved amount: the declined line is removed, logged and never invoiced', async () => {
     const { orderId, taskId } = await declinedOrder();
 
@@ -568,12 +840,7 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       removed_lines: ['LAB-EXTRA'],
     });
 
-    await finish(orderId, taskId).expect(200);
-    await draftInvoice(orderId).expect(201);
-    const invoice = await prisma.invoice.findFirstOrThrow({
-      where: { workshop_order_id: orderId },
-    });
-    expect(invoice.total_gross.toFixed(2)).toBe('323.88');
+    expect(await finishAndInvoice(orderId, taskId)).toBe('323.88');
     expect(entry.changed_fields).toEqual([
       'extra_work_answer',
       'total_gross',
@@ -699,6 +966,10 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       .set('Authorization', techToken)
       .send({ mode: 'LIMIT_TO_APPROVED' })
       .expect(403);
+    await api()
+      .get(`/api/workshop/orders/${orderId}/extra-work-resolution`)
+      .set('Authorization', techToken)
+      .expect(403);
 
     const other = await createTestTenant(base, 'aut-3871-other');
     try {
@@ -709,6 +980,13 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
           `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
         )
         .send({ mode: 'LIMIT_TO_APPROVED' })
+        .expect(404);
+      await api()
+        .get(`/api/workshop/orders/${orderId}/extra-work-resolution`)
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
+        )
         .expect(404);
     } finally {
       await cleanupTestTenantGraph(base, other.tenantId);

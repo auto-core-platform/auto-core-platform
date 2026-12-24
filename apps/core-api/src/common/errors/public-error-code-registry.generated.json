@@ -795,6 +795,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_MARGIN_PURCHASE_PRICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_MOVEMENT_NOT_REVERSIBLE": {
       "public": true,
       "params": []
@@ -826,6 +830,12 @@
     "CREDIT_NOTE_STALE": {
       "public": true,
       "params": []
+    },
+    "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": {
+      "public": true,
+      "params": [
+        "remaining"
+      ]
     },
     "CREDIT_NOT_AVAILABLE": {
       "public": true,

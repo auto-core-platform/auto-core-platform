@@ -12,6 +12,7 @@ import {
   VehicleRecordSource,
   VehicleSaleStatus,
   VehicleStockStatus,
+  InvoiceTaxMode,
 } from '@prisma/client';
 import type { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -273,7 +274,7 @@ export class VehicleSaleReversalService {
                   tenant_id: tenantId,
                   status: CreditNoteStatus.FINALIZED,
                 },
-                select: { total_net: true },
+                select: { total_net: true, total_gross: true },
               },
             },
           },
@@ -303,15 +304,20 @@ export class VehicleSaleReversalService {
         id: { not: sale.id },
       },
     });
+    // A margin credit note stores the gross amount as its net (AUT-2947), so margin invoices compare gross.
+    const amount =
+      sale.invoice?.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+        ? 'total_gross'
+        : 'total_net';
     const blockedCode = findReversalBlock({
       status: sale.status,
       customer_id: sale.customer_id,
       trade_in_purchase_id: sale.trade_in_purchase_id,
       inventory_role_snapshot: sale.inventory_role_snapshot,
       cost_basis_snapshot: sale.cost_basis_snapshot,
-      invoiceTotalNet: sale.invoice?.total_net ?? null,
+      invoiceTotalNet: sale.invoice?.[amount] ?? null,
       finalizedCreditsNet:
-        sale.invoice?.credit_notes.map((c) => c.total_net) ?? [],
+        sale.invoice?.credit_notes.map((c) => c[amount]) ?? [],
       vehicle: sale.vehicle,
       otherInvoicedSales,
     });
