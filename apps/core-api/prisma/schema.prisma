@@ -2654,6 +2654,7 @@ model PurchaseOrderItem {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([purchase_order_id, line_no])
+  @@index([tenant_id, catalog_item_id])
   @@map("purchase_order_items")
 }
 
