@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
@@ -12,11 +11,11 @@ import {
 } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
-import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
+import { useLoanerReturnBilling } from './use-loaner-return-billing'
 import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
 
@@ -35,8 +34,8 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
-  const [billing, setBilling] = useState<LoanerReturnBilling>({ orderId: '', ownInvoice: false })
-  const discard = useLoanerDiscardGuard(form.dirty || billing.orderId !== '' || billing.ownInvoice, onClose)
+  const { billing, setBilling, chosen } = useLoanerReturnBilling()
+  const discard = useLoanerDiscardGuard(form.dirty || chosen, onClose)
   const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,

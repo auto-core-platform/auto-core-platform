@@ -91,4 +91,14 @@ describe('LoanerReturnDialog billing choice (AUT-3985)', () => {
     fireEvent.click(ownInvoice)
     expect(screen.getByText(hint)).toBeInTheDocument()
   })
+
+  it('asks before discarding once an own invoice is ticked (AUT-3980)', async () => {
+    mockApi({ workshopOrderId: null, orderInvoiced: false })
+    renderDialog()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Eigene Rechnung anlegen' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+
+    expect(screen.getByRole('alertdialog', { name: 'Eingaben verwerfen?' })).toBeInTheDocument()
+  })
 })
