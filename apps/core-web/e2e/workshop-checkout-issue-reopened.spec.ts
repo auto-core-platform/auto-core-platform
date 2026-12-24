@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { checkoutTask, type CheckoutTaskStatus } from './utils/checkout-abrechnung'
 import { createMockInvoiceDraft, createMockWorkshopOrder } from './utils/mock-factories'
@@ -55,7 +55,9 @@ async function openCheckoutWithDraft(page: Page, language: 'de' | 'en', options:
     page.route(AutoCorePage.apiRouteMatcher(path), handler)
 
   await route(`/api/workshop/orders/${orderId}`, (r) => r.fulfill(json(order())))
-  await route(`/api/workshop/orders/${orderId}/estimates`, (r) => r.fulfill(json([])))
+  await route(`/api/workshop/orders/${orderId}/estimates`, (r) => r.fulfill(json({ data: [] })))
+  await route(`/api/workshop/orders/${orderId}/check-in`, (r) => r.fulfill(json(null)))
+  await route(`/api/vehicles/${order().vehicle.id}`, (r) => r.fulfill(json(order().vehicle)))
   await route(`/api/workshop/orders/${orderId}/tasks/T2`, (r) => {
     state.tasks = state.tasks.filter((t) => t.id !== 'T2')
     return r.fulfill(json(order()))
