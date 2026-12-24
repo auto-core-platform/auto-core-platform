@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { PurchaseInvoiceStatus, Prisma } from '@prisma/client';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
-import { openAmount } from './purchase-invoice-payment.helpers.js';
+import {
+  NOT_REVERSED_WHERE,
+  openAmount,
+} from './purchase-invoice-payment.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -55,6 +58,7 @@ export function purchaseInvoiceDueWhere(
   if (due === 'pay_week') {
     return {
       status: PurchaseInvoiceStatus.POSTED,
+      ...NOT_REVERSED_WHERE,
       // Under AND, so the search's own OR in the list where does not replace this one.
       AND: [
         {
@@ -69,11 +73,13 @@ export function purchaseInvoiceDueWhere(
   if (due === 'skonto') {
     return {
       status: PurchaseInvoiceStatus.POSTED,
+      ...NOT_REVERSED_WHERE,
       skonto_deadline: { gte: today, lt: soonEnd },
     };
   }
   return {
     status: PurchaseInvoiceStatus.POSTED,
+    ...NOT_REVERSED_WHERE,
     due_date: due === 'overdue' ? { lt: today } : { gte: today, lt: soonEnd },
   };
 }

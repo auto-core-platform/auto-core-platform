@@ -1,7 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { PurchaseInvoiceDueFilter } from './purchase-invoice-due.js';
-import { PURCHASE_INVOICE_LIST_LINES } from './purchase-invoice-payment.helpers.js';
+import {
+  ACTIVE_REVERSALS_INCLUDE,
+  PURCHASE_INVOICE_LIST_LINES,
+} from './purchase-invoice-payment.helpers.js';
 import {
   findAcrossBuckets,
   skontoDeadlineSortBuckets,
@@ -13,6 +16,7 @@ const include = {
   vendor: true,
   payments: { where: { cancelled_at: null } },
   lines: PURCHASE_INVOICE_LIST_LINES,
+  reversals: ACTIVE_REVERSALS_INCLUDE,
 } satisfies Prisma.PurchaseInvoiceInclude;
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);

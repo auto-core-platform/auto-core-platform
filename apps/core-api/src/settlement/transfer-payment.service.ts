@@ -185,19 +185,47 @@ export class TransferPaymentService {
     }
     const amount = new Prisma.Decimal(dto.amount).toDecimalPlaces(2);
     const hash = requestHash(invoiceId, dto);
-    const replay = await this.prisma.payment.findFirst({
-      where: { tenant_id: tenantId, idempotency_key: dto.idempotencyKey },
+    const isReplay = () =>
+      this.isReplay(tenantId, invoiceId, dto.idempotencyKey, hash);
+    if (await isReplay()) return this.settlement.getSettlement(invoiceId);
+    try {
+      await this.book(tenantId, siteId, invoiceId, dto, amount, hash);
+    } catch (error) {
+      // AUT-4218: a concurrent request with the same key may have booked first; answer with its result.
+      if (!(await isReplay())) throw error;
+    }
+    return this.settlement.getSettlement(invoiceId);
+  }
+
+  /** True when this request is already booked; the same key for another request is refused. */
+  private async isReplay(
+    tenantId: string,
+    invoiceId: string,
+    idempotencyKey: string,
+    hash: string,
+  ): Promise<boolean> {
+    const booked = await this.prisma.payment.findFirst({
+      where: { tenant_id: tenantId, idempotency_key: idempotencyKey },
       select: { invoice_id: true, request_hash: true },
     });
-    if (replay) {
-      if (replay.invoice_id !== invoiceId || replay.request_hash !== hash) {
-        throw new ConflictException({
-          code: SETTLEMENT_ERROR_CODES.IDEMPOTENCY_MISMATCH,
-          message: 'This idempotency key was already used for another request.',
-        });
-      }
-      return this.settlement.getSettlement(invoiceId);
+    if (!booked) return false;
+    if (booked.invoice_id !== invoiceId || booked.request_hash !== hash) {
+      throw new ConflictException({
+        code: SETTLEMENT_ERROR_CODES.IDEMPOTENCY_MISMATCH,
+        message: 'This idempotency key was already used for another request.',
+      });
     }
+    return true;
+  }
+
+  private async book(
+    tenantId: string,
+    siteId: string,
+    invoiceId: string,
+    dto: RecordTransferPaymentDto,
+    amount: Prisma.Decimal,
+    hash: string,
+  ) {
     const pre = await this.loadInvoice(
       this.prisma,
       tenantId,
@@ -277,7 +305,6 @@ export class TransferPaymentService {
         },
       );
     });
-    return this.settlement.getSettlement(invoiceId);
   }
 
   async reverse(
