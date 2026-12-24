@@ -57,6 +57,8 @@ async function capturePhoto(page: Page) {
   await page.getByTestId('check-in-camera-input').setInputFiles({ name: 'check-in.jpg', mimeType: 'image/jpeg', buffer: fixture })
   await expect(page.getByTestId('check-in-photo-unassigned')).toHaveText(deWorkshop.checkIn.media.unassigned)
   // On a phone the upload toast covers the footer and the signature canvas until it closes.
+  // It stays as long as the mouse is over it, and the click on "Weiter" left the mouse where the toast opens.
+  await page.mouse.move(0, 0)
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
 }
 
