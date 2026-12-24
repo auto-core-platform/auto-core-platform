@@ -13723,7 +13723,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "INTERVAL_FROM_INSPECTION";
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "ANNUAL_VEHICLE" | "CAPPED_AT_TENTH_YEAR" | "INTERVAL_FROM_INSPECTION";
         PickerlNextSuggestionDto: {
             /**
              * @description Inspection date (UTC)
