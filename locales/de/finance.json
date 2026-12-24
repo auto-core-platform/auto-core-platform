@@ -802,6 +802,7 @@
         "open": "Offen",
         "overdue": "Überfällig",
         "due_soon": "Fällig in 7 Tagen",
+        "skonto": "Skonto möglich in 7 Tagen",
         "count_one": "{{count}} Rechnung",
         "count_other": "{{count}} Rechnungen",
         "loadFailed": "Summen konnten nicht geladen werden"
@@ -1689,6 +1690,8 @@
       "skontoAmount": "Skontobetrag",
       "reason": "Grund"
     },
+    "matches_one": "Treffer: {{amount}} ({{count}} Rechnung)",
+    "matches_other": "Treffer: {{amount}} ({{count}} Rechnungen)",
     "filter": {
       "label": "Fälligkeit",
       "overdue": "Überfällig",

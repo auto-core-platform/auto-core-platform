@@ -3005,7 +3005,7 @@
             }
           }
         },
-        "summary": "Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)",
+        "summary": "Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -40096,12 +40096,20 @@
           },
           "due_soon": {
             "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "skonto": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "pay_week": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
           }
         },
         "required": [
           "open",
           "overdue",
-          "due_soon"
+          "due_soon",
+          "skonto",
+          "pay_week"
         ]
       },
       "PurchaseInvoicePaginatedResponseDto": {
