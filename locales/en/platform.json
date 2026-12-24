@@ -58,12 +58,12 @@
       "updated": "Tenant updated",
       "createFailed": "Failed to create tenant.",
       "updateFailed": "Failed to update tenant.",
-      "invited": "Admin invited",
       "inviteFailed": "Could not invite admin.",
       "createdInviteFailed": "Tenant created. Invitation to {{email}} failed – invite again in the detail view.",
       "activated": "Tenant activated",
       "deactivated": "Tenant deactivated",
-      "featuresUpdated": "Features updated"
+      "featuresUpdated": "Features updated",
+      "resendFailed": "The invitation could not be resent."
     },
     "invite": {
       "title": "Invite admin",
@@ -152,9 +152,6 @@
       "active": "This person is already a member: {{role}}.",
       "inactive": "This person is already a member: {{role}}, deactivated.",
       "resend": "Resend invitation",
-      "resent": "Invitation sent again",
-      "resentNoEmail": "Invitation created, but no e-mail sent",
-      "resendFailed": "Invitation could not be sent.",
       "reactivate": "Reactivate",
       "confirmTitle": "Reactivate member?",
       "confirmDescription": "{{email}} gets access again as {{role}}.",
@@ -166,7 +163,21 @@
       "empty": "No members yet.",
       "loadFailed": "Could not load members.",
       "active": "Active",
-      "inactive": "Inactive"
+      "inactive": "Inactive",
+      "invited": "Invited",
+      "resend": "Resend"
+    },
+    "inviteResult": {
+      "sent": "E-mail sent to {{email}}.",
+      "notSent": "The e-mail to {{email}} could not be sent.",
+      "existing": "{{email}} already has an account and can sign in now.",
+      "noticeSent": "Notice sent by e-mail.",
+      "noticeNotSent": "Notice e-mail not sent. Please tell them yourself.",
+      "noLink": "No link available.",
+      "link": "Invitation link",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "The link could not be copied."
     }
   }
 }

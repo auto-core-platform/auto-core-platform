@@ -11,13 +11,14 @@ const mutations = vi.hoisted(() => ({ invite: vi.fn(), resend: vi.fn(), reactiva
 
 vi.mock('@/api/platform-tenants', () => ({
   useInvitePlatformTenantAdmin: () => ({ mutateAsync: mutations.invite, isPending: false }),
-  useResendPlatformTenantMemberInvite: () => ({ mutateAsync: mutations.resend, isPending: false }),
+  useResendPlatformTenantInvite: () => ({ mutateAsync: mutations.resend, isPending: false }),
   useReactivatePlatformTenantMember: () => ({ mutateAsync: mutations.reactivate, isPending: false }),
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => ({}) }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 const T = dePlatform.tenants
+const onInviteResult = vi.fn()
 const tenant = { id: 'tenant-1', isActive: true, memberCount: 1 } as PlatformTenant
 
 const conflict = (role: string, isActive: string) => ({
@@ -27,7 +28,7 @@ const conflict = (role: string, isActive: string) => ({
 
 async function inviteExisting(role: string, isActive: string) {
   mutations.invite.mockRejectedValueOnce(conflict(role, isActive))
-  render(<PlatformTenantInviteSection tenant={tenant} />)
+  render(<PlatformTenantInviteSection tenant={tenant} onInviteResult={onInviteResult} />)
   fireEvent.change(screen.getByLabelText(T.invite.email), { target: { value: 'chef@gruber.example' } })
   fireEvent.click(screen.getByRole('button', { name: T.invite.submit }))
   return screen.findByTestId('platform-tenant-existing-member')
@@ -37,15 +38,18 @@ describe('PlatformTenantInviteSection with an existing member (AUT-3222)', () =>
   beforeEach(() => vi.clearAllMocks())
 
   it('names the role and resends the invitation of an active member', async () => {
-    mutations.resend.mockResolvedValue({ emailSent: true })
+    const invite = { email: 'chef@gruber.example', emailSent: true, invitationStatus: 'INVITED' }
+    mutations.resend.mockResolvedValue(invite)
     const notice = await inviteExisting('OWNER', 'true')
 
     expect(notice).toHaveTextContent('Diese Person ist bereits Inhaber.')
     expect(screen.queryByRole('button', { name: T.existingMember.reactivate })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: T.existingMember.resend }))
 
-    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(T.existingMember.resent))
-    expect(mutations.resend).toHaveBeenCalledWith({ tenantId: 'tenant-1', memberId: 'member-1' })
+    const sent = T.inviteResult.sent.replace('{{email}}', invite.email)
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(sent))
+    expect(mutations.resend).toHaveBeenCalledWith({ id: 'tenant-1', memberId: 'member-1' })
+    expect(onInviteResult).toHaveBeenLastCalledWith(invite)
     expect(mutations.reactivate).not.toHaveBeenCalled()
   })
 
@@ -54,7 +58,7 @@ describe('PlatformTenantInviteSection with an existing member (AUT-3222)', () =>
     await inviteExisting('ADMIN', 'true')
     fireEvent.click(screen.getByRole('button', { name: T.existingMember.resend }))
 
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(T.existingMember.resendFailed))
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(T.toast.resendFailed))
     expect(toast.success).not.toHaveBeenCalled()
   })
 

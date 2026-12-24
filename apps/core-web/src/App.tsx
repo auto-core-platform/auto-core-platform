@@ -17,6 +17,7 @@ import { resolveAuthenticatedSessionGate } from '@/components/shell/authenticate
 import type { CheckInOfflinePurgePrompt } from '@/components/shell/ShellPurgePrompt'
 import { ClientSessionLoadingScreen } from '@/components/shell/ClientSessionLoadingScreen'
 import { ActiveSiteGateProvider, ActiveSiteOutlet } from '@/components/shell/ActiveSiteGate'
+import { isSiteOptionalRoute } from '@/components/shell/site-optional-route'
 import { useUserChangeOfflinePurge } from '@/components/shell/use-user-change-purge-prompt'
 import { setShownTenantId } from '@/api/tenant-write-context'
 import { TenantContextMismatchDialog } from '@/components/shell/TenantContextMismatchDialog'
@@ -97,6 +98,8 @@ const ShellPurgePrompt = React.lazy(() =>
 
 function AppMain() {
   useFocusRescue()
+  const { pathname } = useLocation()
+  const access = useAccess()
   return (
     <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 pb-[max(env(safe-area-inset-bottom,0px),var(--phone-nav-h))]">
       <header className="sticky top-0 z-10 flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[env(safe-area-inset-top,0px))]">
@@ -106,7 +109,7 @@ function AppMain() {
         <PageContainerWithBreadcrumbs>
           <InvoiceDraftEditorNavigationHost />
           <GlobalErrorBoundary>
-            <ActiveSiteOutlet>
+            <ActiveSiteOutlet siteOptional={isSiteOptionalRoute(pathname, access)}>
               <AppRoutes />
             </ActiveSiteOutlet>
           </GlobalErrorBoundary>

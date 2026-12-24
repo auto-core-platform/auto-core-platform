@@ -24,6 +24,7 @@ import { ChangeCustomerDialog } from './ChangeCustomerDialog'
 import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleInfoCard } from './VehicleInfoCard'
+import { VehicleFilePhotos } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
@@ -117,6 +118,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
       </div>
 
+      <VehicleFilePhotos vehicle={vehicle} />
+
       <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
 
       <ChangeCustomerDialog {...customerDialogProps} />
@@ -160,5 +163,6 @@ export default function VehicleDetail() {
     )
   }
 
-  return <VehicleDetailContent vehicle={vehicle} />
+  // AUT-3634: remount per vehicle, so no open dialog or typed input moves over to another one.
+  return <VehicleDetailContent key={vehicle.id} vehicle={vehicle} />
 }

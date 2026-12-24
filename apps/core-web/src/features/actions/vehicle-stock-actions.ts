@@ -63,6 +63,8 @@ export type VehicleSaleActionRecord = {
   isFinalizing: boolean
   isDownloading: boolean
   isSaving: boolean
+  /** No recorded purchase price: the sale cannot be invoiced (AUT-3568). */
+  purchasePriceMissing?: boolean
   /** False without `vehicle_stock.read`: back then leads to the invoice or the previous page. */
   canOpenStock?: boolean
   invoiceId?: string
@@ -70,6 +72,10 @@ export type VehicleSaleActionRecord = {
   confirmSummary?: string
   /** The buyer is blocked for invoicing (AUT-3573). */
   buyerBlocked?: boolean
+  /** The tax type is unanswered, or a trade-in sits on a standard-VAT sale (AUT-3579). */
+  taxBlocked?: boolean
+  /** The car is out on a loaner booking (AUT-3982). */
+  vehicleOnLoan?: boolean
 }
 
 export type VehicleSaleActionContext = {
@@ -82,13 +88,6 @@ export function isVehicleStockSellable(
   vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>,
 ): boolean {
   return vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
-}
-
-/** The API sells margin-scheme (used) stock only; new and demo vehicles are refused with a 409. */
-const SALE_UNSUPPORTED_INVENTORY_ROLES: readonly string[] = ['NEW', 'DEMO']
-
-export function isVehicleSaleUnsupportedRole(vehicle: { inventory_role?: string | null } | undefined): boolean {
-  return SALE_UNSUPPORTED_INVENTORY_ROLES.includes(vehicle?.inventory_role ?? '')
 }
 
 export type VehicleCostActionRecord = {
@@ -254,10 +253,9 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     label: t('stockDetail.sell'),
     icon: BadgeEuro,
     isAllowed: canOpenVehicleStock,
-    isEnabled: (record) => isVehicleStockSellable(record) && !isVehicleSaleUnsupportedRole(record),
+    isEnabled: isVehicleStockSellable,
     whenUnavailable: 'disable',
-    unavailableReason: (record) =>
-      isVehicleSaleUnsupportedRole(record) ? t('stockDetail.sellUnsupportedRole') : t('stockDetail.unavailableReason'),
+    unavailableReason: () => t('stockDetail.unavailableReason'),
     run: (record, { navigate }) => {
       navigate(`${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`)
     },
@@ -373,7 +371,14 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     icon: CheckCircle2,
     isAllowed: canOpenVehicleStock,
     isEnabled: (record) =>
-      Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving && !record.buyerBlocked,
+      Boolean(record.id) &&
+      record.isDraft &&
+      !record.isFinalizing &&
+      !record.isSaving &&
+      !record.buyerBlocked &&
+      !record.purchasePriceMissing &&
+      !record.taxBlocked &&
+      !record.vehicleOnLoan,
     whenUnavailable: 'disable',
     confirm: (record) => ({
       title: t('sale.confirm.title'),

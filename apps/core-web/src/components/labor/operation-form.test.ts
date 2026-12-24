@@ -23,4 +23,11 @@ describe('operation form', () => {
       payload: { code: 'BRK-003', description: 'Pads', standardAw: 1.5, hourlyRate: 105, categoryId: undefined, isActive: true },
     })
   })
+
+  it('sends the internal cost only when filled, clears a stored one and rejects unreadable text', () => {
+    const base = { ...EMPTY_OPERATION_FORM, code: 'BRK-003', description: 'Pads', aw: '1', rate: '95' }
+    expect(buildOperationPayload({ ...base, internalCost: '40,5' })).toMatchObject({ ok: true, payload: { internalCost: 40.5 } })
+    expect(buildOperationPayload(base, true)).toMatchObject({ ok: true, payload: { internalCost: null } })
+    expect(buildOperationPayload({ ...base, internalCost: 'x' })).toEqual({ ok: false, field: 'internalCost' })
+  })
 })

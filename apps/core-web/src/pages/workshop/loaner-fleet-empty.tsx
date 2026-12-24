@@ -9,10 +9,12 @@ import type { useLoanerPageActions } from './use-loaner-page-actions'
 type FleetButtonProps = ReturnType<typeof useLoanerPageActions>['fleetButtonProps']
 
 /** "No loaner vehicles yet" with a create action; none while the fleet failed to load (the list is not known to be empty). */
-export function loanerFleetEmptyState(t: TFunction<'workshop'>, fleetError: boolean, buttonProps: FleetButtonProps): DataTableEmptyState | undefined {
+export function loanerFleetEmptyState(t: TFunction<'workshop'>, fleetError: boolean, buttonProps: FleetButtonProps, filteredOut = false): DataTableEmptyState | undefined {
   if (fleetError) return undefined
+  if (filteredOut) return { message: t('loaner.finder.emptyFilter') }
   return {
     message: t('loaner.empty'),
+    resetLabel: t('loaner.resetSearch'),
     action: (
       <RegistryActionByIdButton
         {...buttonProps}

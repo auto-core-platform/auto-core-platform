@@ -289,7 +289,8 @@
       "confirm": "Switch and open",
       "cancel": "Cancel",
       "failed": "Could not switch the site."
-    }
+    },
+    "planReason": "§57a inspection"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -389,7 +390,15 @@
     "moreDetails": "More details",
     "requiredNote": "* Required",
     "yearRequired": "Enter a year",
-    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
+    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600",
+    "conflict": {
+      "row": "{{field}}: yours “{{mine}}”, saved “{{theirs}}”",
+      "overwrite": "Saving again overwrites.",
+      "overwriteExceptOwner": "Saving again overwrites, except the owner.",
+      "annual": "Due every year",
+      "yes": "Yes",
+      "no": "No"
+    }
   },
   "pickerlAnnual": {
     "label": "Due every year (taxi, ambulance, class N truck/van, bus, trailer over 3.5 t)",
@@ -445,6 +454,7 @@
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualVehicle": "Due every year: 1 year",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
+      "cappedAtTenthYear": "At most {{years}} years, then yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
     },
@@ -695,6 +705,7 @@
     "resubmission": "Resubmit {{date}}",
     "workOrder": "Order {{number}}",
     "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "appointmentMissing": "Appointment missing",
     "filterLabel": "Status",
     "filterAria": "Filter by status",
     "columns": {
@@ -703,7 +714,8 @@
     "stand": {
       "OPEN": "Open",
       "IN_PROGRESS": "In progress",
-      "DONE": "Done"
+      "DONE": "Done",
+      "BOOKED": "Appointment booked"
     },
     "filter": {
       "ACTIVE": "Open and in progress",

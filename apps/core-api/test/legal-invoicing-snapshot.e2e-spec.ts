@@ -670,6 +670,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
         model: 'Golf',
         year: 2018,
         purchase_price: 10000,
+        tax_basis: 'DEALER_MARGIN',
       })
       .expect(201);
 
@@ -705,7 +706,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       schema_version: 2,
       site_id: siteId,
       margin: expect.objectContaining({
-        calculation_profile: 'vehicle-margin-v1',
+        calculation_profile: 'vehicle-margin-v2',
       }),
     });
     expect(stored.items[0].accounting_snapshot).toMatchObject({

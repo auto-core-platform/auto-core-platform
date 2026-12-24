@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -86,6 +87,7 @@ const mockTenantContext = {
 
 const mockInvitations = {
   deliver: jest.fn(),
+  notifyExistingAccount: jest.fn(),
 };
 
 class TestableTenantMemberService extends TenantMemberService {
@@ -117,6 +119,7 @@ describe('TenantMemberService', () => {
       name: 'Autohaus Muster',
       default_locale: 'de',
     });
+    mockInvitations.notifyExistingAccount.mockReset();
     mockInvitations.deliver.mockReset();
     mockInvitations.deliver.mockResolvedValue({
       inviteLink: 'https://auth.example/reset?oobCode=abc',
@@ -1166,6 +1169,102 @@ describe('TenantMemberService', () => {
         ForbiddenException,
       );
       expect(mockInvitations.deliver).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('platform area (AUT-3223)', () => {
+    const operator = {
+      userId: 'root-user',
+      email: 'support@autocore.com',
+    } as AuthenticatedUser;
+    const openRow = {
+      id: 'membership-1',
+      tenant_id: 'tenant-b',
+      user_id: 'user-1',
+      role: TenantMemberRole.OWNER,
+      is_active: true,
+      createdAt: new Date('2026-04-23T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+      user: {
+        id: 'user-1',
+        email: 'chef@autocore.com',
+        firebaseUid: 'fb-chef',
+        firstName: null,
+        lastName: null,
+      },
+    };
+
+    function stubExistingAccountInvite() {
+      mockFirebaseAuth.getUserByEmail.mockResolvedValue({
+        uid: 'fb-chef',
+        email: 'chef@autocore.com',
+        emailVerified: true,
+        metadata: { lastSignInTime: 'Mon, 01 Dec 2026 10:00:00 GMT' },
+      });
+      mockSystemPrisma.user.findFirst.mockResolvedValue({
+        ...openRow.user,
+        active_tenant_id: 'tenant-a',
+        platformAdmin: null,
+        memberships: [],
+      });
+      mockSystemPrisma.tenantMember.upsert.mockResolvedValue(openRow);
+      mockFirebaseAuth.getUser.mockResolvedValue({ customClaims: {} });
+    }
+
+    it.each([true, false])(
+      'tells an existing account about the new access instead of sending a link (sent: %s)',
+      async (sent) => {
+        stubExistingAccountInvite();
+        mockInvitations.notifyExistingAccount.mockResolvedValue(sent);
+
+        const result = await service.inviteIntoTenantAsPlatformAdmin(
+          'tenant-b',
+          { email: 'chef@autocore.com', role: TenantMemberRole.OWNER },
+          operator,
+        );
+
+        expect(result).toMatchObject({
+          invitationStatus: 'ACCEPTED',
+          inviteLink: null,
+          emailSent: sent,
+        });
+        expect(mockInvitations.deliver).not.toHaveBeenCalled();
+        expect(mockInvitations.notifyExistingAccount).toHaveBeenCalledWith(
+          expect.objectContaining({
+            email: 'chef@autocore.com',
+            tenantName: 'Autohaus Muster',
+            roleLabel: 'Inhaber',
+            inviterLabel: 'support@autocore.com',
+          }),
+        );
+      },
+    );
+
+    it('resends for the given tenant and leaves the role as it is', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(openRow);
+      mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
+      mockFirebaseAuth.getUser.mockResolvedValue({
+        uid: 'fb-chef',
+        metadata: { lastSignInTime: null },
+      });
+
+      const result = await service.resendInviteAsPlatformAdmin(
+        'tenant-b',
+        'membership-1',
+        operator,
+      );
+
+      expect(mockSystemPrisma.tenantMember.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'membership-1', tenant_id: 'tenant-b' },
+        }),
+      );
+      expect(result).toMatchObject({
+        role: TenantMemberRole.OWNER,
+        emailSent: true,
+      });
+      expect(mockSystemPrisma.tenantMember.upsert).not.toHaveBeenCalled();
+      expect(mockSystemPrisma.tenantMember.update).not.toHaveBeenCalled();
     });
   });
 

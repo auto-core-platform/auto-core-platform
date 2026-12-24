@@ -6,6 +6,7 @@ import { useReceivablesSummary } from '@/api/receivables'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ReceivablesExportButton } from '@/components/finance/receivables-export'
@@ -27,7 +28,7 @@ import {
 /** Table state of the other tab does not carry over (the customer list has its own sort). */
 function withoutTableState(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params)
-  for (const key of ['sortField', 'sortDirection', 'page', 'pageSize', 'search']) next.delete(key)
+  for (const key of ['sortField', 'sortDirection', 'page', 'pageSize']) next.delete(key)
   return next
 }
 
@@ -46,6 +47,13 @@ export default function ReceivablesPage() {
 
   const setFilter = useCallback(
     (next: ReceivablesFilter) => setSearchParams((previous) => withReceivablesFilter(previous, next)),
+    [setSearchParams],
+  )
+  const setSearch = useCallback(
+    (search: string | undefined) =>
+      setSearchParams((previous) => withReceivablesFilter(previous, { ...parseReceivablesFilter(previous), search }), {
+        replace: true,
+      }),
     [setSearchParams],
   )
   const setTab = (next: ReceivablesTab) =>
@@ -67,7 +75,12 @@ export default function ReceivablesPage() {
       <PageHeader
         className='mb-0'
         title={t('receivables.title')}
-        description={summary.data ? t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) }) : undefined}
+        description={
+          <>
+            {summary.data ? <p>{t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) })}</p> : null}
+            <ListSiteScopeNote />
+          </>
+        }
         actions={
           <>
             {showBankLink ? (
@@ -86,7 +99,7 @@ export default function ReceivablesPage() {
         activeBucket={filter.bucket}
         onBucketChange={(bucket) => setFilter({ ...filter, bucket })}
       />
-      <ReceivablesFilterBar filter={filter} onChange={setFilter} />
+      <ReceivablesFilterBar filter={filter} onChange={setFilter} onSearchChange={setSearch} />
       <Tabs value={tab} onValueChange={(value) => setTab(value === 'customers' ? 'customers' : 'invoices')}>
         <TabsList>
           <TabsTrigger value='invoices' className='max-sm:min-h-11'>

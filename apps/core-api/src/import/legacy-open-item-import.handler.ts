@@ -7,7 +7,11 @@ import {
   MigrationRunStatus,
   type Prisma,
 } from '@prisma/client';
+import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
+import type { ImportAuditWriter } from './import-audit.writer.js';
+import type { RowByRowApplyRunner } from './import-row-apply.runner.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
   ImportApplyInput,
@@ -17,11 +21,19 @@ import type {
   ImportDryRunInput,
 } from './import-type-handler.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
-import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
+import type {
+  DryRunRowResult,
+  ImportJobOptions,
+  ImportJobTotals,
+} from './import.types.js';
 import {
   applyLegacyOpenItemRow,
   publishOpenItemSnapshot,
 } from './legacy-open-item-import.apply.js';
+import {
+  loadOpenItemComparison,
+  needsSnapshotConfirmation,
+} from './legacy-open-item-import.comparison.js';
 import {
   loadCurrentSnapshotDays,
   planLegacyOpenItemDryRun,
@@ -34,6 +46,18 @@ import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
   readonly entityType = ImportEntityType.LEGACY_OPEN_ITEM;
 
+  constructor(
+    prisma: PrismaService,
+    audit: ImportAuditWriter,
+    rowRunner: RowByRowApplyRunner,
+    private readonly realtime: Pick<
+      DashboardRealtimeService,
+      'emitEntityUpdated'
+    >,
+  ) {
+    super(prisma, audit, rowRunner);
+  }
+
   planDryRun(
     input: ImportDryRunInput,
     parsed: ParsedCsv,
@@ -42,45 +66,112 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
   }
 
   /**
-   * An older file replaces a newer current snapshot only with an explicit confirmation. The check
-   * runs against the snapshot that is current now, not the one the dry-run saw.
+   * Adds the comparison with the current snapshot. A file with error rows gets none: it is never
+   * applied and its counts would be incomplete. The background dry run calls this once per row
+   * batch; the comparison reads all rows itself, so later calls keep it.
+   */
+  async finishCreate(input: {
+    tenantId: string;
+    jobId: string;
+    totals: ImportJobTotals;
+  }): Promise<ImportJobTotals> {
+    const { tenantId, jobId, totals } = input;
+    if (totals.error > 0 || totals.open_items_comparison) {
+      return totals;
+    }
+    const job = await this.prisma.importJob.findFirst({
+      where: { tenant_id: tenantId, id: jobId },
+      select: { id: true, source_system: true },
+    });
+    const comparison = job
+      ? await loadOpenItemComparison(this.prisma, tenantId, job)
+      : null;
+    if (!comparison) {
+      return totals;
+    }
+    const withComparison = { ...totals, open_items_comparison: comparison };
+    // As for stock openings: the sync dry run already stored its totals.
+    await this.prisma.importJob.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: jobId,
+        status: ImportJobStatus.DRY_RUN_DONE,
+      },
+      data: { totals_json: withComparison },
+    });
+    return withComparison;
+  }
+
+  /**
+   * Refuses error rows, then every replacement the apply request has not confirmed. The comparison
+   * with the current items reads both sides whole, so it runs once before the lock, not per batch.
    */
   async prepareApply(input?: {
     tenantId: string;
     job: ImportApplyJob;
     effectiveOptions: ImportJobOptions;
+    inWorker?: boolean;
   }): Promise<ImportApplyPreparation> {
     if (input) {
-      await this.assertNoErrorRows(input.tenantId, input.job.id);
-    }
-    if (input && input.effectiveOptions.accept_older_snapshot !== true) {
-      const row = await this.prisma.importJobRow.findFirst({
-        where: {
-          tenant_id: input.tenantId,
-          import_job_id: input.job.id,
-          action: ImportRowAction.CREATE,
-        },
-        orderBy: { row_no: 'asc' },
-        select: { normalized_json: true },
-      });
-      const item = row?.normalized_json as Pick<
-        NormalizedOpenItemRow,
-        'balance_as_of' | 'legal_entity_id'
-      > | null;
-      const current = item?.legal_entity_id
-        ? (await loadCurrentSnapshotDays(this.prisma, input.tenantId)).get(
-            item.legal_entity_id,
-          )
-        : undefined;
-      if (item && current && item.balance_as_of < current) {
-        throw new BadRequestException({
-          code: IMPORT_ERROR_CODES.OLDER_SNAPSHOT_REQUIRES_CONFIRMATION,
-          message:
-            'An older snapshot replaces the current one only if confirmed',
-        });
+      const { tenantId, job, effectiveOptions, inWorker } = input;
+      await this.assertNoErrorRows(tenantId, job.id);
+      if (effectiveOptions.accept_older_snapshot !== true) {
+        await this.assertNotOlderThanCurrent(tenantId, job.id);
+      }
+      if (!inWorker && effectiveOptions.accept_snapshot_replacement !== true) {
+        await this.assertReplacementConfirmed(tenantId, job);
       }
     }
     return super.prepareApply();
+  }
+
+  /**
+   * An older file replaces a newer current snapshot only with an explicit confirmation. The check
+   * runs against the snapshot that is current now, not the one the dry-run saw.
+   */
+  private async assertNotOlderThanCurrent(
+    tenantId: string,
+    jobId: string,
+  ): Promise<void> {
+    const row = await this.prisma.importJobRow.findFirst({
+      where: {
+        tenant_id: tenantId,
+        import_job_id: jobId,
+        action: ImportRowAction.CREATE,
+      },
+      orderBy: { row_no: 'asc' },
+      select: { normalized_json: true },
+    });
+    const item = row?.normalized_json as Pick<
+      NormalizedOpenItemRow,
+      'balance_as_of' | 'legal_entity_id'
+    > | null;
+    const current = item?.legal_entity_id
+      ? (await loadCurrentSnapshotDays(this.prisma, tenantId)).get(
+          item.legal_entity_id,
+        )
+      : undefined;
+    if (item && current && item.balance_as_of < current) {
+      throw new BadRequestException({
+        code: IMPORT_ERROR_CODES.OLDER_SNAPSHOT_REQUIRES_CONFIRMATION,
+        message: 'An older snapshot replaces the current one only if confirmed',
+      });
+    }
+  }
+
+  /** Checked against the snapshot that is current now, not the one the dry-run saw. */
+  private async assertReplacementConfirmed(
+    tenantId: string,
+    job: ImportApplyJob,
+  ): Promise<void> {
+    const comparison = await loadOpenItemComparison(this.prisma, tenantId, job);
+    if (needsSnapshotConfirmation(comparison)) {
+      throw new BadRequestException({
+        code: IMPORT_ERROR_CODES.SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION,
+        message:
+          'A large drop or a change of source system must be confirmed before it replaces the current open items',
+      });
+    }
   }
 
   /**
@@ -183,9 +274,18 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
       });
       // A snapshot with a blocked row is incomplete and never replaces the current one.
       if (failed === 0) {
-        await this.prisma.$transaction((tx) =>
+        const published = await this.prisma.$transaction((tx) =>
           publishOpenItemSnapshot(tx, input.tenantId, runId),
         );
+        // After the commit: one event per published snapshot, so open lists reload (AUT-2985).
+        if (published) {
+          this.realtime.emitEntityUpdated(input.tenantId, {
+            type: 'LEGACY_OPEN_ITEM_SNAPSHOT',
+            action: 'UPDATED',
+            entityId: runId,
+            ...(published.asOf ? { asOf: published.asOf } : {}),
+          });
+        }
       }
     }
     return result;

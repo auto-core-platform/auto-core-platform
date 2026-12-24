@@ -107,6 +107,27 @@ describe('toRenderableInvoiceSnapshot', () => {
     expect(renderable?.tax_breakdown?.[0].gross).toBe('120.00');
   });
 
+  it('prints the reason of a 0 % line with its description (AUT-4368)', () => {
+    const renderable = toRenderableInvoiceSnapshot(
+      {
+        ...v2Snapshot,
+        items: [
+          {
+            ...v2Snapshot.items[0],
+            tax_rate: '0.00',
+            tax_reason: 'Durchlaufender Posten',
+          },
+        ],
+      },
+      'RE-2026-0001',
+      'inv-1',
+    );
+
+    expect(renderable?.items[0].description).toBe(
+      'Service (0 %: Durchlaufender Posten)',
+    );
+  });
+
   it('preserves the branded template version and frozen branding data', () => {
     const branding = {
       schema_version: 1,

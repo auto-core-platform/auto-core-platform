@@ -71,16 +71,12 @@ export class PlatformAdminController {
 
   @Post(':id/members/:memberId/resend-invite')
   @ApiCreatedResponse({ type: TenantMemberInviteResponseDto })
-  resendMemberInvite(
+  resendInvite(
     @Param('id', ResourceIdPipe) id: string,
     @Param('memberId', ResourceIdPipe) memberId: string,
     @Req() request: Request & { user: AuthenticatedUser },
   ) {
-    return this.platformAdminService.resendMemberInvite(
-      id,
-      memberId,
-      request.user,
-    );
+    return this.platformAdminService.resendInvite(id, memberId, request.user);
   }
 
   @Post(':id/members/:memberId/reactivate')

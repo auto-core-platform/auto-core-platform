@@ -60,6 +60,20 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'published_at',
     'retired_at',
   ],
+  /** AUT-3987: notes and damage texts can name the driver; the log keeps state, times and readings. */
+  LoanerBooking: [
+    'status',
+    'planned_from',
+    'planned_to',
+    'handed_over_at',
+    'returned_at',
+    'odometer_out',
+    'odometer_in',
+    'fuel_out',
+    'fuel_in',
+    'driver_licence_checked',
+    ...TIMESTAMPS,
+  ],
   /** AUT-2665: ids, enums, flags, numbers and timestamps only; name, contact, address, VAT id, notes and custom fields stay out. */
   Customer: [
     'type',
@@ -68,6 +82,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'preferred_language',
     'legacy_restricted_at',
     'payment_terms_days',
+    'mail_stop',
+    'privacy_objection',
     ...TIMESTAMPS,
   ],
   LeaveRequest: [
@@ -81,6 +97,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     ...TIMESTAMPS,
   ],
   Vendor: [
+    // AUT-3702: id of the phone confirmation of an IBAN change; its name stays in its own table.
+    'bank_confirmation_id',
     'is_active',
     'payment_term_days',
     'skonto_days',
@@ -92,6 +110,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'is_active',
     'sort_order',
     'hired_on',
+    'leave_service_from',
     'annual_leave_minutes',
     ...TIMESTAMPS,
   ],
@@ -123,9 +142,11 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'quantity',
     'unit_price',
     'gross_unit_price',
+    'tax_rate',
     'cost_price_est',
     'hourly_rate_snapshot',
     'standard_aw',
+    'standard_time_source',
     'actual_hours',
     'internal_cost_rate',
     'deferred_part_reservation',
@@ -167,6 +188,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'SalesOrderItem',
   'Invoice',
   'InvoiceItem',
+  // Written by the credit note service with business columns only (no document snapshot).
+  'CreditNote',
   'WorkshopOrder',
   'WorkshopCheckIn',
   'WorkshopEstimate',
@@ -200,11 +223,11 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'VehicleMakeAlias',
   'EmployeeLeaveBalance',
   'EmployeeWorkSchedule',
+  'EmployeeProductivity',
   'PartsReservation',
   'PartsRequisition',
   'PartsRequisitionLine',
   'LoanerVehicle',
-  'LoanerBooking',
   'StockTransfer',
   // other entity types written through recordTenantMutation, the import writer and the import undo
   'AccountingExport',
@@ -220,6 +243,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerNote',
+  'CustomerPrivacyNoticeReceipt',
   'DocumentBrandAsset',
   'FollowUpEntry',
   'INVENTORY_COUNT',
@@ -263,10 +287,16 @@ const POLICY_ALIASES: Readonly<Record<string, string>> = {
   VEHICLE_PARTY: 'VehicleParty',
 };
 
-/** Holder reference of a vehicle: the reference columns are IDs, the free-text reservation note is not. */
+/**
+ * Full-row entity types minus these columns:
+ * - Vehicle: the reference columns are IDs, the free-text reservation note is not.
+ * - WorkshopCheckIn: the signed snapshot holds the customer's contact data and request (AUT-3907), and the signer
+ *   name is usually the customer's; `content_sha256` still proves the content.
+ */
 export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
   {
     Vehicle: ['reservation_note'],
+    WorkshopCheckIn: ['snapshot_json', 'signed_by_name'],
   };
 
 const DEFAULT_TABLES: AuditFieldPolicyTables = {

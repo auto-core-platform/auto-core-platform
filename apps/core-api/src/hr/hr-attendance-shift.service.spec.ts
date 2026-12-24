@@ -32,8 +32,10 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
   let service: HrAttendanceShiftService;
   let prisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     employee: { findFirst: jest.Mock };
     site: { findFirst: jest.Mock };
+    employeeWorkSchedule: { findFirst: jest.Mock };
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -47,10 +49,12 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
     let n = 0;
     prisma = {
       $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       employee: { findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }) },
       site: {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
+      employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
       attendanceEvent: {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue(later),

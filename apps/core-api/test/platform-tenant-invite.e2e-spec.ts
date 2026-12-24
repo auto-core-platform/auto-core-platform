@@ -168,25 +168,6 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     });
   });
 
-  it('resends the open invitation of an existing member without changing it', async () => {
-    const firebaseAuth = getFirebaseAdminAuth();
-    jest.spyOn(firebaseAuth, 'getUser').mockResolvedValue({
-      uid: target.firebaseUid,
-      metadata: {},
-    } as unknown as UserRecord);
-    jest
-      .spyOn(firebaseAuth, 'generatePasswordResetLink')
-      .mockResolvedValue('https://auth.example/reset?oobCode=abc');
-    const existing = await seedExisting(TenantMemberRole.OWNER, true);
-
-    await platformPost(`${existing.id}/resend-invite`).expect(201);
-
-    expect(await existing.read()).toMatchObject({
-      role: TenantMemberRole.OWNER,
-      is_active: true,
-    });
-  });
-
   it('rejects resend and reactivate for a tenant admin with 403', async () => {
     const existing = await seedExisting(TenantMemberRole.ADMIN, true);
     for (const action of ['resend-invite', 'reactivate']) {
@@ -330,6 +311,65 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
       .expect(404);
     expect(response.body.code).toBe('PLATFORM_TENANT_NOT_FOUND');
     expect(JSON.stringify(response.body)).not.toContain('PRISMA_');
+  });
+
+  function resendPath(tenantId: string, memberId: string) {
+    return `/api/platform/tenants/${tenantId}/members/${memberId}/resend-invite`;
+  }
+
+  async function inviteNewAdmin() {
+    const email = `platform-resend-${Date.now()}@example.com`;
+    stubNewFirebaseUser(email);
+    const response = await request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ email, role: TenantMemberRole.ADMIN })
+      .expect(201);
+    invitedUserIds.push(response.body.userId as string);
+    jest
+      .spyOn(getFirebaseAdminAuth(), 'getUser')
+      .mockResolvedValue({ email, metadata: {}, customClaims: {} } as UserRecord);
+    return response.body as { id: string; emailSent: boolean };
+  }
+
+  it('resends an open invitation without changing the role (AUT-3223)', async () => {
+    const member = await inviteNewAdmin();
+
+    const response = await request(app.getHttpServer())
+      .post(resendPath(target.tenantId, member.id))
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .expect(201);
+
+    expect(response.body).toMatchObject({
+      id: member.id,
+      role: TenantMemberRole.ADMIN,
+      emailSent: false,
+    });
+    const stored = await createTenantAwarePrisma(
+      prisma,
+      target.tenantId,
+    ).tenantMember.findFirstOrThrow({ where: { id: member.id } });
+    expect(stored.role).toBe(TenantMemberRole.ADMIN);
+  });
+
+  it('refuses a platform resend to a tenant admin with 403 and across tenants', async () => {
+    const member = await inviteNewAdmin();
+    const other = await createTestTenant(prisma, 'platform-resend-other');
+    try {
+      await request(app.getHttpServer())
+        .post(resendPath(target.tenantId, member.id))
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(authService, target)}`,
+        )
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(resendPath(other.tenantId, member.id))
+        .set('Authorization', `Bearer ${platformToken()}`)
+        .expect(400);
+    } finally {
+      await cleanupE2eTenantGraph(prisma, other.tenantId);
+    }
   });
 
   it('answers PLATFORM_TENANT_INACTIVE for an inactive tenant', async () => {

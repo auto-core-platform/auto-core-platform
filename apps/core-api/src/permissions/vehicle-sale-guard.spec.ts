@@ -20,6 +20,7 @@ const WRITES: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'correctGewaehrleistungSnapshot'],
   [VehicleSaleController, 'generateKaufvertragPdf'],
   [VehicleSaleController, 'reverse'],
+  [VehicleSaleController, 'setMarginWaiver'],
   [VehicleListingController, 'create'],
   [VehicleListingController, 'patch'],
   [VehicleListingController, 'patchChannel'],
@@ -93,6 +94,29 @@ describe('vehicle sale, listing and media permission guard (AUT-2354)', () => {
       const { ctx } = routeOf([c, h], 'POST');
       await expect(guardFor(role).canActivate(ctx)).resolves.toBe(true);
     }
+  });
+
+  // The role without write rights sees the photos and can change nothing.
+  it.each(['list', 'content'])('keeps DEMO read on photos (%s)', async (h) => {
+    const { ctx } = routeOf([VehicleMediaController, h], 'GET');
+    await expect(guardFor('DEMO').canActivate(ctx)).resolves.toBe(true);
+  });
+
+  it.each(['upload', 'reorder', 'setCover', 'remove'])(
+    'refuses DEMO on photo %s with 403',
+    async (h) => {
+      const { ctx } = routeOf([VehicleMediaController, h], 'POST');
+      await expect(guardFor('DEMO').canActivate(ctx)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
+
+  it.each(['list', 'content'])('refuses TECH on photo %s', async (h) => {
+    const { ctx } = routeOf([VehicleMediaController, h], 'GET');
+    await expect(guardFor('TECH').canActivate(ctx)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it.each(READS)('keeps ACCOUNTING read on %p.%s', async (c, h) => {

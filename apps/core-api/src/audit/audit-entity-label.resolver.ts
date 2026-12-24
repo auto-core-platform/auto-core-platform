@@ -3,7 +3,7 @@ import { AuditQueryBuilder } from './audit-query.builder.js';
 
 type LabelClient = Pick<
   PrismaService,
-  'workshopTask' | 'workshopTaskLineItem' | 'laborEntry'
+  'workshopTask' | 'workshopTaskLineItem' | 'laborEntry' | 'creditNote'
 >;
 
 type EntityRef = {
@@ -42,7 +42,7 @@ const taskSelect = {
 
 /**
  * Read-time labels of audited records that the log stores only as IDs (AUT-2656): the task title with its order
- * number, a task line's description, the task of a labor entry. One batched query per type, tenant-scoped, and only
+ * number, a task line's description, the task of a labor entry, the number of a credit note. One batched query per type, tenant-scoped, and only
  * for rows without a stored label. Records in sites the reader is not authorized for, and deleted records, resolve to
  * nothing. Nothing is written back: the log is append-only.
  */
@@ -65,7 +65,9 @@ export async function resolveAuditEntityLabels(
       ...idsOf(open, 'LaborEntryCorrection'),
     ]),
   ];
-  const [tasks, lines, entries] = await Promise.all([
+  // Draft entries were written before the number existed.
+  const creditNoteIds = idsOf(open, 'CreditNote');
+  const [tasks, lines, entries, creditNotes] = await Promise.all([
     taskIds.length
       ? prisma.workshopTask.findMany({
           where: { tenant_id: tenantId, id: { in: taskIds }, ...inSites },
@@ -92,10 +94,23 @@ export async function resolveAuditEntityLabels(
           select: { id: true, workshop_task: { select: taskSelect } },
         })
       : [],
+    creditNoteIds.length
+      ? prisma.creditNote.findMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: creditNoteIds },
+            site_id: { in: [...siteIds] },
+          },
+          select: { id: true, credit_number: true },
+        })
+      : [],
   ]);
   const put = (type: string, id: string, label: string) => {
     if (label) labels.set(AuditQueryBuilder.entityKey(type, id), label);
   };
+  for (const note of creditNotes) {
+    put('CreditNote', note.id, note.credit_number ?? '');
+  }
   for (const task of tasks) put('WorkshopTask', task.id, taskLabel(task));
   for (const line of lines) {
     put('WorkshopTaskLineItem', line.id, clip(line.description.trim()));

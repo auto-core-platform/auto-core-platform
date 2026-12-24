@@ -13,6 +13,7 @@ import {
   CreateWebhookEndpointDto,
   ListWebhookDeliveriesQueryDto,
   ReplayWebhookDeliveriesDto,
+  RotateWebhookSecretDto,
   WebhookDeliveryListResponseDto,
   WebhookReplayResponseDto,
   WebhookEndpointListResponseDto,
@@ -50,8 +51,9 @@ export class WebhookEndpointController {
   @ApiCreatedResponse({ type: WebhookEndpointWithSecretResponseDto })
   rotate(
     @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: RotateWebhookSecretDto,
   ): Promise<WebhookEndpointWithSecretResponseDto> {
-    return this.endpoints.rotate(id);
+    return this.endpoints.rotate(id, dto);
   }
 
   @Post(':id/test-ping')

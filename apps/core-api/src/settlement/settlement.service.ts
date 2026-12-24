@@ -47,6 +47,7 @@ import {
 import {
   resolveSettlementAmount,
   assertSettlementInvoiceSlice,
+  fiscalisationBlocker,
 } from './settlement-snapshot.validation.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
@@ -54,6 +55,7 @@ import {
   mapPaymentHistoryItem,
   mapSettlementResponse,
 } from './settlement.mapper.js';
+import { loadReversalActorNames } from './payment-history.js';
 import type { RecordSettlementDto } from './dto/record-settlement.dto.js';
 import type { ReconcileSettlementDto } from './dto/record-settlement.dto.js';
 import type { CancelFiscalReceiptDto } from './dto/record-settlement.dto.js';
@@ -100,7 +102,7 @@ export class SettlementService {
         tenant_id: tenantId,
         id: invoice.legal_entity_id ?? '',
       },
-      select: { rksv_mode: true },
+      select: { rksv_mode: true, country_iso: true },
     });
     const site = await this.prisma.site.findFirst({
       where: { tenant_id: tenantId, id: siteId },
@@ -182,7 +184,9 @@ export class SettlementService {
             select: { response_body: true },
           },
           // Internal references only: never remitter name, IBAN or reference text (third-party payers, AUT-2633).
-          bank_transaction: { select: { booking_date: true, bank_ref: true } },
+          bank_transaction: {
+            select: { booking_date: true, bank_ref: true, status: true },
+          },
         },
       }),
     ]);
@@ -196,11 +200,22 @@ export class SettlementService {
       invoiceCredit: computeInvoiceCredit(
         computeInvoiceBalance(invoice),
       ).toFixed(2),
+      // AUT-4344: told before anyone types, not only on submit.
+      fiscalisationBlocker: legalEntity
+        ? fiscalisationBlocker(invoice.snapshot, legalEntity)
+        : null,
     };
     if (!bankPayments.length) return settlement;
+    const reversedBy = await loadReversalActorNames(
+      this.prisma,
+      tenantId,
+      bankPayments,
+    );
     return {
       ...settlement,
-      bankPayments: bankPayments.map(mapPaymentHistoryItem),
+      bankPayments: bankPayments.map((row) =>
+        mapPaymentHistoryItem(row, reversedBy.get(row.id)),
+      ),
     };
   }
 
@@ -271,7 +286,7 @@ export class SettlementService {
       });
     }
 
-    assertSettlementInvoiceSlice(invoice);
+    assertSettlementInvoiceSlice(invoice, legalEntity);
 
     if (
       legalEntity.rksv_mode === RksvMode.OFF ||
@@ -605,6 +620,8 @@ export class SettlementService {
           }),
           external_receipt_number: params.dto.externalReceiptNumber,
           external_receipt_date: new Date(params.dto.externalReceiptDate!),
+          // Status to restore when the payment is reversed (AUT-3319).
+          bank_reopen_status: params.invoice.status,
         },
       });
       if (settlesInvoice) {

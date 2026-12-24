@@ -6,12 +6,14 @@ import { consumeLocalSiteSwitch } from '@/api/local-site-switch'
 import { reportTenantMoved } from '@/api/tenant-write-context'
 import { siteKeys } from '@/api/sites'
 import { stockTransferKeys } from '@/api/stock-transfers'
+import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import { inventoryKeys } from '@/api/inventory'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/auth/AuthProvider'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
 import { getQueryKeysToInvalidateForEntity, getRealtimeInvalidationWindowMs, isEntityUpdatedPayload } from '@/features/realtime/dashboard-entity-map'
 import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
+import { announceLegacyOpenItemSnapshot } from '@/features/realtime/legacy-open-item-snapshot-notice'
 import { createRealtimeResync } from '@/features/realtime/realtime-resync'
 import { buildRealtimeSocketOptions, createHandshakeRetry } from '@/features/realtime/realtime-socket-options'
 import {
@@ -179,6 +181,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
       for (const queryKey of getQueryKeysToInvalidateForEntity(payload)) {
         echoSafeInvalidatorRef.current?.invalidate(queryKey)
       }
+      void announceLegacyOpenItemSnapshot(queryClient, payload)
     }
 
     const onStockTransferUpdated = (payload: unknown) => {
@@ -192,6 +195,8 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
         queryKey: inventoryKeys.all,
         refetchType: 'active',
       })
+      // All widget rows, also inactive ones: a dashboard opened later must not show the cached number.
+      void queryClient.invalidateQueries({ queryKey: dashboardWidgetKeys.source('stock-transfers') })
       window.dispatchEvent(new CustomEvent(STOCK_TRANSFER_NOTICE_EVENT, { detail: payload }))
     }
 

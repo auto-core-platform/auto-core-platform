@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { formatLoanerKm } from './loaner-km'
 import type { LoanerProtocolErrors } from './loaner-protocol-validation'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -24,7 +25,6 @@ export function LoanerNumberField(props: {
   error?: ErrorKey
   /** Ready-made message (e.g. a server rejection) shown instead of `error`. */
   errorText?: string
-  min?: number
   onChange: (value: string) => void
 }) {
   const errorId = `${props.id}-error`
@@ -34,14 +34,17 @@ export function LoanerNumberField(props: {
       <Label htmlFor={props.id}>{props.label}</Label>
       <Input
         id={props.id}
-        type='number'
+        type='text'
         inputMode='numeric'
         className='h-12 text-lg'
         value={props.value}
-        min={props.min}
         aria-invalid={hasError}
         aria-describedby={hasError ? errorId : undefined}
         onChange={(event) => props.onChange(event.target.value)}
+        onBlur={() => {
+          const formatted = formatLoanerKm(props.value)
+          if (formatted !== props.value) props.onChange(formatted)
+        }}
       />
       <FieldError id={errorId} error={props.error} text={props.errorText} />
     </div>

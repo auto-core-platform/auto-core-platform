@@ -16,7 +16,7 @@ import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
-import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
+import { checkoutRounding, checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
@@ -33,33 +33,67 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
+  /** AUT-4046: a discount field was left; store it on the draft. */
+  onCommitDiscounts?: () => void;
 }
 
-type FooterSummaryProps = CheckoutSummaryProps & CheckoutActionBindingProps
+type FooterSummaryProps = CheckoutSummaryProps &
+  CheckoutActionBindingProps &
+  Pick<CheckoutFooterProps, 'onCommitDiscounts'>
+
+/** The rounding line below VAT, only when net + VAT do not add up to gross. */
+function roundingLines(t: TFunction<'workshop'>, net: number, tax: number, gross: number): DocumentTotalLine[] {
+  const rounding = checkoutRounding(net, tax, gross)
+  if (rounding === null) return []
+  return [{ id: 'rounding', label: t('checkout.totals.rounding'), text: formatCurrency(rounding), testId: 'checkout-rounding' }]
+}
+
+type TotalLines = { net: DocumentTotalLine; vat: DocumentTotalLine[]; gross: DocumentTotalLine }
+
+function singleVatLine(t: TFunction<'workshop'>, text: string): DocumentTotalLine[] {
+  return [{ id: 'vat', label: t('checkout.totals.vat'), text, testId: 'checkout-vat' }]
+}
+
+function vatLines(t: TFunction<'workshop'>, buckets: CheckoutFixedTotals['vat'], taxTotal: number): DocumentTotalLine[] {
+  if (!buckets) return singleVatLine(t, formatCurrency(taxTotal))
+  return buckets.map((bucket) => ({
+    id: String(bucket.rate),
+    label: t('checkout.totals.vatRate', { rate: bucket.rate }),
+    text: formatCurrency(bucket.tax),
+    testId: `checkout-vat-${bucket.rate}`,
+  }))
+}
+
+function totalLines(t: TFunction<'workshop'>, grossLabel: string, net: string, vat: DocumentTotalLine[], gross: string): TotalLines {
+  return {
+    net: { id: 'net', label: t('checkout.totals.net'), text: net, testId: 'checkout-net' },
+    vat,
+    gross: { id: 'gross', label: grossLabel, text: gross, testId: 'checkout-gross' },
+  }
+}
+
+/** The live totals of the billing table, with the VAT split per rate where the rates add up. */
+function liveTotals(summaryProps: FooterSummaryProps): CheckoutFixedTotals {
+  const { checkoutNetTotal: net, checkoutTaxTotal: tax, checkoutGrossTotal: gross } = summaryProps
+  return { net, tax, gross, vat: checkoutVatBuckets(summaryProps.groupedCheckoutTasks, tax) }
+}
 
 /** Net, VAT (per rate where the rates add up, else one line) and gross; an issued invoice's own server totals win. */
 function footerTotalLines(
   t: TFunction<'workshop'>,
   summaryProps: FooterSummaryProps,
   fixedTotals: CheckoutFixedTotals | null | undefined,
-): { net: DocumentTotalLine; vat: DocumentTotalLine[]; gross: DocumentTotalLine } {
-  const netTotal = fixedTotals?.net ?? summaryProps.checkoutNetTotal
-  const taxTotal = fixedTotals?.tax ?? summaryProps.checkoutTaxTotal
-  const grossTotal = fixedTotals?.gross ?? summaryProps.checkoutGrossTotal
-  const vatBuckets = fixedTotals ? fixedTotals.vat : checkoutVatBuckets(summaryProps.groupedCheckoutTasks, taxTotal)
-  const vat: DocumentTotalLine[] = vatBuckets
-    ? vatBuckets.map((bucket) => ({
-        id: String(bucket.rate),
-        label: t('checkout.totals.vatRate', { rate: bucket.rate }),
-        text: formatCurrency(bucket.tax),
-        testId: `checkout-vat-${bucket.rate}`,
-      }))
-    : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCurrency(taxTotal), testId: 'checkout-vat' }]
-  return {
-    net: { id: 'net', label: t('checkout.totals.net'), text: formatCurrency(netTotal), testId: 'checkout-net' },
-    vat,
-    gross: { id: 'gross', label: t('checkout.totals.gross'), text: formatCurrency(grossTotal), testId: 'checkout-gross' },
+): TotalLines {
+  const view = summaryProps.costBearers
+  const grossLabel = view ? t('costBearers.customerPays') : t('checkout.totals.gross')
+  // With several payers only the customer's amount is shown, never the order total (AUT-4047).
+  if (view && view.status !== 'ready') {
+    const text = view.status === 'loading' ? '…' : '–'
+    return totalLines(t, grossLabel, text, singleVatLine(t, text), text)
   }
+  const totals = view?.customer ?? fixedTotals ?? liveTotals(summaryProps)
+  const vat = [...vatLines(t, totals.vat, totals.tax), ...roundingLines(t, totals.net, totals.tax, totals.gross)]
+  return totalLines(t, grossLabel, formatCurrency(totals.net), vat, formatCurrency(totals.gross))
 }
 
 /** The expanded checkout: title with close, the customer block control, why a draft is blocked, and the summary. */
@@ -107,7 +141,10 @@ function CheckoutPanel({
         onOpenTask={summaryProps.onReopenTask}
         actionBinding={summaryProps.actionBinding}
       />
-      <CheckoutSummary {...summaryProps} />
+      {/* Focus events bubble: leaving a discount field (the summary's only inputs) stores the discounts. */}
+      <div onBlur={(event) => event.target.matches('input') && summaryProps.onCommitDiscounts?.()}>
+        <CheckoutSummary {...summaryProps} />
+      </div>
     </div>
   )
 }

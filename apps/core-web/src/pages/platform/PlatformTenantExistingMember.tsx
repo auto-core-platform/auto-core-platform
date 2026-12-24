@@ -1,11 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import {
-  useReactivatePlatformTenantMember,
-  useResendPlatformTenantMemberInvite,
-} from '@/api/platform-tenants'
 import { useAccess } from '@/access/use-access'
+import { type PlatformTenantInvite, useReactivatePlatformTenantMember } from '@/api/platform-tenants'
+import { PlatformResendInviteButton } from '@/components/platform/PlatformResendInviteButton'
 import { createPlatformTenantMemberActions } from '@/features/actions/platform-tenant-member-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -18,31 +16,22 @@ export function PlatformTenantExistingMember({
   tenantId,
   member,
   onReactivated,
+  onInviteResult,
 }: {
   tenantId: string
   member: ExistingTenantMember
   onReactivated: () => void
+  onInviteResult: (invite: PlatformTenantInvite | null) => void
 }) {
   const { t } = useTranslation('platform')
-  const resend = useResendPlatformTenantMemberInvite()
   const reactivate = useReactivatePlatformTenantMember()
   const access = useAccess()
-  const actions = createPlatformTenantMemberActions(t)
+  const { reactivate: reactivateAction } = createPlatformTenantMemberActions(t)
   const role = formatTenantMemberRole(member.role)
-  const target = { tenantId, memberId: member.memberId }
-
-  const handleResend = async () => {
-    try {
-      const invite = await resend.mutateAsync(target)
-      toast.success(invite.emailSent ? t('tenants.existingMember.resent') : t('tenants.existingMember.resentNoEmail'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('tenants.existingMember.resendFailed')))
-    }
-  }
 
   const handleReactivate = async () => {
     try {
-      await reactivate.mutateAsync(target)
+      await reactivate.mutateAsync({ id: tenantId, memberId: member.memberId })
       toast.success(t('tenants.existingMember.reactivated'))
       onReactivated()
     } catch (error: unknown) {
@@ -57,17 +46,22 @@ export function PlatformTenantExistingMember({
           ? t('tenants.existingMember.active', { role })
           : t('tenants.existingMember.inactive', { role })}
       </p>
-      {[actions.resend, actions.reactivate].map((action) => (
-        <RegistryActionButton
-          key={action.id}
-          action={action}
-          record={member}
-          runContext={{ resend: handleResend, reactivate: handleReactivate }}
-          access={access}
-          className='min-h-11'
-          loading={resend.isPending || reactivate.isPending}
+      {member.isActive ? (
+        <PlatformResendInviteButton
+          tenantId={tenantId}
+          memberId={member.memberId}
+          onResult={onInviteResult}
+          label={t('tenants.existingMember.resend')}
         />
-      ))}
+      ) : null}
+      <RegistryActionButton
+        action={reactivateAction}
+        record={member}
+        runContext={{ reactivate: handleReactivate }}
+        access={access}
+        className='min-h-11'
+        loading={reactivate.isPending}
+      />
     </div>
   )
 }

@@ -3,9 +3,11 @@ import { useSearchParams } from 'react-router-dom'
 import type {
   AccountingExportBlockerCode,
   AccountingExportDocumentKind,
+  AccountingExportStatusFilter,
+  AccountingExportReadinessStatus,
 } from '@/api/useAccountingExportReadiness'
 import { useLegalEntities } from '@/api/site-admin'
-import { DOCUMENT_KINDS, FILTERABLE_REASON_CODES } from './accounting-export-readiness-parts'
+import { DOCUMENT_KINDS, EXPORT_STATUS_FILTERS, FILTERABLE_REASON_CODES } from './accounting-export-readiness-parts'
 
 const formatIsoDate = (date: Date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -30,9 +32,11 @@ const oneOf = <T extends string>(options: readonly T[], value: string | null) =>
   options.find((option) => option === value)
 
 /** Filter keys in the URL, so back, reload and shared links show the same list. */
-type FilterKey = 'legalEntityId' | 'dateFrom' | 'dateTo' | 'reason' | 'documentKind'
+type FilterKey = 'legalEntityId' | 'dateFrom' | 'dateTo' | 'status' | 'reason' | 'documentKind' | 'exportStatus' | 'search'
 
-/** Entity, period, reason and document kind of the readiness page, kept in the URL. */
+const STATUSES: readonly AccountingExportReadinessStatus[] = ['EXPORTABLE', 'BLOCKED']
+
+/** Entity, period, status, reason, document kind and export status of the readiness page, kept in the URL. */
 export function useReadinessUrlFilters() {
   const legalEntitiesQuery = useLegalEntities()
   const legalEntities = legalEntitiesQuery.data ?? []
@@ -70,10 +74,18 @@ export function useReadinessUrlFilters() {
   }
 
   const reason: AccountingExportBlockerCode | '' = oneOf(FILTERABLE_REASON_CODES, searchParams.get('reason')) ?? ''
-  const setReason = (next: AccountingExportBlockerCode | '') => setFilterParams({ reason: next })
+  // A reason already narrows to blocked documents; keeping "exportable" would empty the list.
+  const setReason = (next: AccountingExportBlockerCode | '') => setFilterParams({ reason: next, status: '' })
+  const status: AccountingExportReadinessStatus | '' = oneOf(STATUSES, searchParams.get('status')) ?? ''
+  /** A summary card shows exactly its documents, so the other list filters and the search are dropped. */
+  const showStatus = (next: AccountingExportReadinessStatus | '') =>
+    // `search` belongs to the table, which re-reads it from the URL: clearing only its state would bring it back.
+    setFilterParams({ status: next, reason: '', documentKind: '', exportStatus: '', ...(next ? { search: '' } : {}) })
   const documentKind: AccountingExportDocumentKind | '' = oneOf(DOCUMENT_KINDS, searchParams.get('documentKind')) ?? ''
   const setDocumentKind = (next: AccountingExportDocumentKind | '') => setFilterParams({ documentKind: next })
-  const clearReasonAndKind = () => setFilterParams({ reason: '', documentKind: '' })
+  const exportStatus: AccountingExportStatusFilter | '' = oneOf(EXPORT_STATUS_FILTERS, searchParams.get('exportStatus')) ?? ''
+  const setExportStatus = (next: AccountingExportStatusFilter | '') => setFilterParams({ exportStatus: next })
+  const clearListFilters = () => showStatus('')
 
   return {
     legalEntitiesQuery,
@@ -84,8 +96,12 @@ export function useReadinessUrlFilters() {
     setPeriod,
     reason,
     setReason,
-    clearReasonAndKind,
+    clearListFilters,
+    status,
+    showStatus,
     documentKind,
     setDocumentKind,
+    exportStatus,
+    setExportStatus,
   }
 }

@@ -13,7 +13,10 @@ import type { SiteContextService } from '../common/services/site-context.service
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
-import { computeWorkshopEstimateOverrun } from './workshop-estimate-overrun.helpers.js';
+import {
+  computeWorkshopEstimateOverrun,
+  DEFAULT_OVERRUN_THRESHOLD_PCT,
+} from './workshop-estimate-overrun.helpers.js';
 import {
   buildCurrentEstimateForBaseline,
   collectEstimateSourceLines,
@@ -22,13 +25,13 @@ import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 const logger = new Logger('WorkshopEstimateOverrunSync');
-const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
 
 export const ORDER_LINES_SELECT = {
   tasks: {
     orderBy: { sequence: 'asc' },
     select: {
       id: true,
+      cost_bearer: true,
       line_items: {
         orderBy: WORKSHOP_LINE_ITEM_ORDER,
         select: {
@@ -39,8 +42,11 @@ export const ORDER_LINES_SELECT = {
           quantity: true,
           unit_price: true,
           gross_unit_price: true,
+          tax_rate: true,
           part_execution_status: true,
           package_version_id: true,
+          cost_bearer: true,
+          customer_share_pct: true,
         },
       },
     },
@@ -160,7 +166,7 @@ export async function applyOverrunState(
   await syncStoredState(prisma, tenantId, baseline.id, warning, currentGross);
 }
 
-/** The tenant's overrun threshold in percent, or the default of 15. */
+/** The tenant's overrun threshold in percent, or the default. */
 export async function readOverrunThresholdPct(
   prisma: Pick<PrismaService, 'financeSettings'>,
   tenantId: string,

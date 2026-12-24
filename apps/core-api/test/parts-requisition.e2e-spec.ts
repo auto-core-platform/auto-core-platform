@@ -283,6 +283,128 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     expect((await shortages(fixture.authToken)).otherSiteStock).toEqual([]);
   });
 
+  it('suggests the last price and the last used vendor per article, never across tenants (AUT-2782)', async () => {
+    const { prisma, tenant, catalogItemId, vendorId, siteId } = fixture;
+    await prisma.vendorArticle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        vendor_id: vendorId,
+        catalog_item_id: catalogItemId,
+        vendor_article_no: 'VA-1',
+        last_cost: 11.9,
+      },
+    });
+    const orderFrom = (status: 'DRAFT' | 'CANCELLED', orderVendorId: string) =>
+      prisma.purchaseOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          vendor_id: orderVendorId,
+          order_number: `PO-${status}-${Date.now()}`,
+          status,
+          items: {
+            create: {
+              tenant_id: tenant.tenantId,
+              catalog_item_id: catalogItemId,
+              quantity: 1,
+              unit_cost: 12,
+            },
+          },
+        },
+      });
+    await orderFrom('DRAFT', vendorId);
+    const cancelledVendor = await prisma.vendor.create({
+      data: { tenant_id: tenant.tenantId, name: 'Only cancelled' },
+    });
+    await orderFrom('CANCELLED', cancelledVendor.id);
+    const otherTenant = await createReservationFixture('parts-vendor-hints');
+    createdTenants.push(otherTenant.tenant);
+    const first = async (authToken: string) => {
+      const response = await request(app.getHttpServer())
+        .get('/api/parts-requisitions/shortages')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data[0];
+    };
+
+    expect(await first(fixture.authToken)).toEqual(
+      expect.objectContaining({
+        vendorCosts: [{ vendorId, unitCost: '11.90' }],
+        vendorHistory: [expect.objectContaining({ vendorId, brandIds: [] })],
+        brandHasVendor: true,
+      }),
+    );
+    expect(await first(otherTenant.authToken)).toEqual(
+      expect.objectContaining({ vendorCosts: [], vendorHistory: [] }),
+    );
+  });
+
+  it('finds the 101st vendor carrying a brand by server-side search (AUT-2782)', async () => {
+    const { prisma, tenant, brandId } = fixture;
+    const names = Array.from(
+      { length: 101 },
+      (_, index) => `Supplier ${String(index + 1).padStart(3, '0')}`,
+    );
+    for (const name of names) {
+      await prisma.vendor.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name,
+          supportedBrands: { connect: { id: brandId } },
+        },
+      });
+    }
+    const list = async (query: Record<string, string>) => {
+      const response = await request(app.getHttpServer())
+        .get('/api/vendors')
+        .query({ page: '1', pageSize: '20', ...query })
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+      return response.body;
+    };
+
+    const unfiltered = await list({ requiredBrandIds: String(brandId) });
+    expect(unfiltered.meta.total).toBe(101);
+    expect(unfiltered.data).toHaveLength(20);
+    const found = await list({
+      requiredBrandIds: String(brandId),
+      search: 'Supplier 101',
+    });
+    expect(found.data.map((row: { name: string }) => row.name)).toEqual([
+      'Supplier 101',
+    ]);
+    const none = await list({ requiredBrandIds: `${brandId},2147483000` });
+    expect(none.meta.total).toBe(0);
+  });
+
+  it('counts only open lines of the own tenant and active site for the menu number (AUT-2783)', async () => {
+    const { prisma, lineId } = fixture;
+    const otherTenant = await createReservationFixture('parts-count-other');
+    createdTenants.push(otherTenant.tenant);
+    await createOtherSiteBin(fixture);
+    const otherSite = await prisma.site.findFirstOrThrow({
+      where: { name: 'Other site' },
+    });
+    const count = async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/parts-requisitions/shortages')
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+      expect(response.body.meta.total).toBe(response.body.data.length);
+      return response.body.data.map(
+        (row: { workshopTaskLineItemId: string }) => row.workshopTaskLineItemId,
+      );
+    };
+
+    expect(await count()).toEqual([lineId]);
+
+    await prisma.workshopOrder.update({
+      where: { id: fixture.orderId },
+      data: { site_id: otherSite.id },
+    });
+    expect(await count()).toEqual([]);
+  });
+
   it('lists a free-text line without status, assigns an article and orders it', async () => {
     const freeText = await createReservationFixture('parts-free-text');
     createdTenants.push(freeText.tenant);
@@ -365,7 +487,153 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     });
   });
 
+  describe('return staged parts to stock (AUT-4402)', () => {
+    beforeEach(async () => {
+      await fixture.prisma.workshopTaskLineItem.update({
+        where: { id: fixture.lineId },
+        data: { quantity: 2 },
+      });
+      await fixture.prisma.inventoryStock.update({
+        where: { id: fixture.stockId },
+        data: { quantity_on_hand: 2 },
+      });
+      await postPick(2).expect(201);
+    });
+
+    function postPick(quantity: number) {
+      return request(app.getHttpServer())
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .send({
+          destinationLocationId: fixture.stagingLocationId,
+          items: [
+            {
+              workshopTaskLineItemId: fixture.lineId,
+              quantity,
+              sourceLocationId: fixture.sourceLocationId,
+            },
+          ],
+        });
+    }
+
+    async function postReturn(body: {
+      quantity: number;
+      stillNeeded?: boolean;
+    }) {
+      const { workshop_task_id } =
+        await fixture.prisma.workshopTaskLineItem.findFirstOrThrow({
+          where: { id: fixture.lineId },
+          select: { workshop_task_id: true },
+        });
+      return request(app.getHttpServer())
+        .post(
+          `/api/workshop/orders/${fixture.orderId}/tasks/${workshop_task_id}/line-items/${fixture.lineId}/return-staged`,
+        )
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .send({ returnLocationId: fixture.sourceLocationId, ...body });
+    }
+
+    it.each([
+      ['part', false, 1, 1, 'STAGED'],
+      ['part', true, 1, 2, 'PENDING_PICK'],
+      ['full', false, 2, 0, 'CANCELLED'],
+      ['full', true, 2, 2, 'PENDING_PICK'],
+    ])(
+      '%s return with stillNeeded=%s books stock, sets the line and writes the order history',
+      async (_kind, stillNeeded, returned, lineQuantity, lineStatus) => {
+        const response = await postReturn({ quantity: returned, stillNeeded });
+        expect(response.status).toBe(200);
+
+        const line = await fixture.prisma.workshopTaskLineItem.findFirstOrThrow(
+          {
+            where: { id: fixture.lineId },
+          },
+        );
+        expect(line.quantity.toNumber()).toBe(lineQuantity);
+        expect(line.part_execution_status).toBe(lineStatus);
+
+        const stock = await fixture.prisma.inventoryStock.findFirstOrThrow({
+          where: { id: fixture.stockId },
+        });
+        expect(stock.quantity_on_hand.toNumber()).toBe(returned);
+        expect(stock.quantity_reserved.toNumber()).toBe(0);
+
+        const history = await request(app.getHttpServer())
+          .get('/api/audit-logs')
+          .query({ entityType: 'WorkshopOrder', entityId: fixture.orderId })
+          .set('Authorization', `Bearer ${fixture.authToken}`)
+          .expect(200);
+        const entry = (
+          history.body.data as Array<Record<string, unknown>>
+        ).find((row) => row.source === 'workshop-part-return-staged');
+        expect(entry).toMatchObject({
+          before: { part_quantity: 2 },
+          after: {
+            part_quantity: lineQuantity,
+            part_returned: returned,
+            part_still_needed: stillNeeded,
+          },
+          actorUserId: expect.any(String),
+          occurredAt: expect.any(String),
+        });
+      },
+    );
+
+    it('opens a still needed part again so it can be picked a second time', async () => {
+      await postReturn({ quantity: 1, stillNeeded: true }).then((response) =>
+        expect(response.status).toBe(200),
+      );
+      const availability = await request(app.getHttpServer())
+        .get(`/api/workshop/orders/${fixture.orderId}/pick-availability`)
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+      expect(availability.body.lines).toEqual([
+        expect.objectContaining({
+          workshopTaskLineItemId: fixture.lineId,
+          remaining: '1',
+          shortage: '0',
+        }),
+      ]);
+
+      await postPick(1).expect(201);
+    });
+
+    it('refuses a return without the answer and books nothing', async () => {
+      const response = await postReturn({ quantity: 1 });
+      expect(response.status).toBe(400);
+      const stock = await fixture.prisma.inventoryStock.findFirstOrThrow({
+        where: { id: fixture.stockId },
+      });
+      expect(stock.quantity_on_hand.toNumber()).toBe(0);
+    });
+  });
+
   describe('parts requisition sheets', () => {
+    it('serializes appending to a draft vs mark-as-sent of it without deadlock (AUT-2781)', async () => {
+      // Two pieces short of one: the appended sheet locks the reservation already on the draft.
+      await fixture.prisma.workshopTaskLineItem.update({
+        where: { id: fixture.lineId },
+        data: { quantity: 2 },
+      });
+      const { purchaseOrder } = await createAllocatedPurchaseOrder(fixture);
+
+      const [appendRes, sentRes] = await Promise.all([
+        postOrder(fixture, {
+          lineIds: [fixture.lineId],
+          purchaseOrderId: purchaseOrder.body.id,
+        }),
+        markPurchaseOrderSent(fixture, purchaseOrder.body.id),
+      ]);
+
+      expect(sentRes.status).toBe(200);
+      expect([201, 409]).toContain(appendRes.status);
+      expect(
+        await fixture.prisma.purchaseOrderItem.count({
+          where: { purchase_order_id: purchaseOrder.body.id },
+        }),
+      ).toBe(appendRes.status === 201 ? 2 : 1);
+    });
+
     it('builds a DRAFT make sheet with a REQUISITION slice', async () => {
       const response = await postRequisitionSheet(fixture, [
         { lineId: fixture.lineId, quantity: 1 },
@@ -454,7 +722,6 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         .post('/api/parts-requisitions/order')
         .set('Authorization', `Bearer ${techIdentity.authToken}`)
         .send({
-          vehicleMakeBrandId: fixture.brandId,
           vendorId: fixture.vendorId,
           items: [
             {
@@ -688,9 +955,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         include: { location: true },
       });
       expect(ledger).toHaveLength(2);
-      const freeRow = ledger.find(
-        (row) => row.item_id === catalogItem.id,
-      );
+      const freeRow = ledger.find((row) => row.item_id === catalogItem.id);
       expect(freeRow?.location.code).toMatch(/-GEN$/);
       expect(freeRow?.parts_reservation_id).toBeNull();
       const reservedRow = ledger.find((row) => row.id !== freeRow?.id);
@@ -703,7 +968,6 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         .post('/api/parts-requisitions/order')
         .set('Authorization', `Bearer ${fixture.authToken}`)
         .send({
-          vehicleMakeBrandId: fixture.brandId,
           vendorId: unknownVendor,
           items: [
             {
@@ -750,12 +1014,133 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       );
     });
 
+    it('orders lines of two vehicle makes on one purchase order, one sheet per make (AUT-2781)', async () => {
+      const second = await addSecondMakeLine(fixture);
+
+      const ordered = await postOrder(fixture, {
+        lineIds: [fixture.lineId, second.lineId],
+      });
+
+      expect(ordered.status).toBe(201);
+      expect(ordered.body.items).toHaveLength(2);
+      expect(await fixture.prisma.purchaseOrder.count()).toBe(1);
+      const sheets = await fixture.prisma.partsRequisition.findMany();
+      expect(sheets.map((sheet) => sheet.vehicle_make_brand_id).sort()).toEqual(
+        [fixture.brandId, second.brandId].sort(),
+      );
+      const detail = await request(app.getHttpServer())
+        .get(`/api/purchase-orders/${ordered.body.id}`)
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+      expect(
+        detail.body.items.map(
+          (item: { job_reservation: { plate: string | null } }) =>
+            item.job_reservation.plate,
+        ),
+      ).toEqual(expect.arrayContaining(['W-FIRST', 'W-SECOND']));
+    });
+
+    it('appends shortages to an open draft of the same vendor without a second order (AUT-2781)', async () => {
+      const second = await addSecondMakeLine(fixture);
+      const draft = await postOrder(fixture, { lineIds: [fixture.lineId] });
+
+      const appended = await postOrder(fixture, {
+        lineIds: [second.lineId],
+        purchaseOrderId: draft.body.id,
+      });
+
+      expect(appended.status).toBe(201);
+      expect(appended.body.id).toBe(draft.body.id);
+      expect(
+        appended.body.items.map((item: { line_no: number }) => item.line_no),
+      ).toEqual([0, 1]);
+      expect(await fixture.prisma.purchaseOrder.count()).toBe(1);
+      const linked = await fixture.prisma.partsReservation.findMany({
+        where: { purchase_order_item: { purchase_order_id: draft.body.id } },
+      });
+      expect(linked).toHaveLength(2);
+    });
+
+    it('refuses to append to a sent order or another vendor and keeps the shortage (AUT-2781)', async () => {
+      const second = await addSecondMakeLine(fixture);
+      const draft = await postOrder(fixture, { lineIds: [fixture.lineId] });
+      const otherVendor = await fixture.prisma.vendor.create({
+        data: {
+          tenant_id: fixture.tenant.tenantId,
+          name: 'Other vendor',
+          account_number: `OTHER-${Date.now()}`,
+        },
+      });
+
+      const wrongVendor = await postOrder(fixture, {
+        lineIds: [second.lineId],
+        purchaseOrderId: draft.body.id,
+        vendorId: otherVendor.id,
+      });
+      expect(wrongVendor.status).toBe(422);
+
+      await markPurchaseOrderSent(fixture, draft.body.id);
+      const sent = await postOrder(fixture, {
+        lineIds: [second.lineId],
+        purchaseOrderId: draft.body.id,
+      });
+      expect(sent.status).toBe(409);
+
+      expect(
+        await fixture.prisma.partsReservation.count({
+          where: { workshop_task_line_item_id: second.lineId },
+        }),
+      ).toBe(0);
+    });
+
+    it('does not append to a draft of another site or tenant (AUT-2781)', async () => {
+      const second = await addSecondMakeLine(fixture);
+      const otherSite = await fixture.prisma.storageLocation.findFirstOrThrow({
+        where: { id: await createOtherSiteBin(fixture) },
+      });
+      const otherSiteDraft = await fixture.prisma.purchaseOrder.create({
+        data: {
+          tenant_id: fixture.tenant.tenantId,
+          site_id: otherSite.site_id,
+          vendor_id: fixture.vendorId,
+          order_number: `OTHER-SITE-${Date.now()}`,
+        },
+      });
+      const foreign = await createReservationFixture('parts-append-foreign');
+      createdTenants.push(foreign.tenant);
+      const foreignDraft = await postOrder(foreign, {
+        lineIds: [foreign.lineId],
+      });
+
+      for (const purchaseOrderId of [otherSiteDraft.id, foreignDraft.body.id]) {
+        const response = await postOrder(fixture, {
+          lineIds: [second.lineId],
+          purchaseOrderId,
+        });
+        expect(response.status).toBe(404);
+      }
+      expect(await fixture.prisma.partsRequisition.count()).toBe(0);
+    });
+
+    it('proposes the vendor last ordered from for a shortage (AUT-2781)', async () => {
+      const second = await addSecondMakeLine(fixture);
+      await postOrder(fixture, { lineIds: [fixture.lineId] });
+
+      const shortages = await getShortages(fixture);
+
+      expect(shortages.body.data).toEqual([
+        expect.objectContaining({
+          workshopTaskLineItemId: second.lineId,
+          suggestedVendorIds: [fixture.vendorId],
+        }),
+      ]);
+    });
+
     it('orders a shortage in one request and links the slice to the new purchase order item (AUT-2758)', async () => {
       const ordered = await request(app.getHttpServer())
         .post('/api/parts-requisitions/order')
         .set('Authorization', `Bearer ${fixture.authToken}`)
         .send({
-          vehicleMakeBrandId: fixture.brandId,
           vendorId: fixture.vendorId,
           items: [
             {
@@ -774,12 +1159,64 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(reservation.purchase_order_item_id).toBe(ordered.body.items[0].id);
     });
 
+    it('names part, job and purchase order when a line was already ordered (AUT-2784)', async () => {
+      const order = () =>
+        request(app.getHttpServer())
+          .post('/api/parts-requisitions/order')
+          .set('Authorization', `Bearer ${fixture.authToken}`)
+          .send({
+            vendorId: fixture.vendorId,
+            items: [
+              {
+                workshopTaskLineItemId: fixture.lineId,
+                quantity: 1,
+                unitCost: 10,
+              },
+            ],
+          });
+      const first = await order();
+      expect(first.status).toBe(201);
+
+      const second = await order();
+
+      const line = await fixture.prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: fixture.lineId },
+      });
+      const workshopOrder = await fixture.prisma.workshopOrder.findFirstOrThrow(
+        {
+          where: { id: fixture.orderId },
+        },
+      );
+      const expected = {
+        itemNo: line.item_no,
+        workshopOrderNumber: workshopOrder.order_number,
+        orderNumber: first.body.order_number,
+      };
+      expect(second.status).toBe(409);
+      expect(second.body).toMatchObject({
+        code: 'SHORTAGE_ALREADY_ORDERED',
+        ...expected,
+        alreadyOrdered: [{ ...expected, purchaseOrderId: first.body.id }],
+      });
+      expect(await fixture.prisma.partsRequisition.count()).toBe(1);
+    });
+
+    it('names the parts of every make that were already ordered (AUT-2781)', async () => {
+      const second = await addSecondMakeLine(fixture);
+      const lineIds = [fixture.lineId, second.lineId];
+      expect((await postOrder(fixture, { lineIds })).status).toBe(201);
+
+      const refused = await postOrder(fixture, { lineIds });
+
+      expect(refused.status).toBe(409);
+      expect(refused.body.alreadyOrdered).toHaveLength(2);
+    });
+
     it('rejects an unreasonable unit cost before anything is created (AUT-2758)', async () => {
       const response = await request(app.getHttpServer())
         .post('/api/parts-requisitions/order')
         .set('Authorization', `Bearer ${fixture.authToken}`)
         .send({
-          vehicleMakeBrandId: fixture.brandId,
           vendorId: fixture.vendorId,
           items: [
             {
@@ -1046,6 +1483,25 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       );
       expect(ledger.type).toBe('PURCHASE_RECEIPT');
       expect(ledger.location_id).toBe(fixture.stagingLocationId);
+    });
+
+    it('does not ask to put back ordered parts that arrive before the appointment (AUT-4079)', async () => {
+      await fixture.prisma.workshopOrder.update({
+        where: { id: fixture.orderId },
+        data: {
+          status: 'SCHEDULED',
+          scheduled_start_at: new Date(Date.now() + 30 * 24 * 3_600_000),
+        },
+      });
+      await stageAllocatedReservation(fixture);
+
+      const queue = await request(app.getHttpServer())
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100 })
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+
+      expect(queue.body.data).toEqual([]);
     });
 
     it('consumes a staged slice and records WORKSHOP_CONSUMPTION', async () => {
@@ -1522,6 +1978,95 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
           quantity: selection.quantity,
         })),
       });
+  }
+
+  function getShortages(reservationFixture: ReservationFixture) {
+    return request(app.getHttpServer())
+      .get('/api/parts-requisitions/shortages')
+      .set('Authorization', `Bearer ${reservationFixture.authToken}`)
+      .expect(200);
+  }
+
+  function postOrder(
+    reservationFixture: ReservationFixture,
+    options: {
+      lineIds: string[];
+      vendorId?: string;
+      purchaseOrderId?: string;
+    },
+  ) {
+    return request(app.getHttpServer())
+      .post('/api/parts-requisitions/order')
+      .set('Authorization', `Bearer ${reservationFixture.authToken}`)
+      .send({
+        vendorId: options.vendorId ?? reservationFixture.vendorId,
+        purchaseOrderId: options.purchaseOrderId,
+        items: options.lineIds.map((workshopTaskLineItemId) => ({
+          workshopTaskLineItemId,
+          quantity: 1,
+          unitCost: 10,
+        })),
+      });
+  }
+
+  /** A second job for a vehicle of another make, short of the same article. */
+  async function addSecondMakeLine(reservationFixture: ReservationFixture) {
+    const { prisma, tenant, siteId, catalogItemId } = reservationFixture;
+    const name = `second-make-${Date.now()}`;
+    const brand = await prisma.brand.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name,
+        normalized_name: name,
+        isVehicleMake: true,
+      },
+    });
+    await prisma.vehicle.updateMany({
+      where: { workshop_orders: { some: { id: reservationFixture.orderId } } },
+      data: { plate: 'W-FIRST' },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        make: 'Audi',
+        model: 'A4',
+        year: 2021,
+        plate: 'W-SECOND',
+        make_brand_id: brand.id,
+      },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        order_number: `SECOND-${Date.now()}`,
+        site_id: siteId,
+        vehicle_id: vehicle.id,
+        status: 'IN_PROGRESS',
+        odometer: 1000,
+        fuel_level: 50,
+      },
+    });
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_order_id: order.id,
+        title: 'Service',
+      },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_task_id: task.id,
+        type: 'PART',
+        part_execution_status: 'PENDING_PICK',
+        item_no: 'SECOND-SKU',
+        description: 'Brake pad',
+        quantity: 1,
+        unit_price: 20,
+        catalog_item_id: catalogItemId,
+      },
+    });
+    return { lineId: line.id, brandId: brand.id };
   }
 
   function getReservationIdForLine(

@@ -1,5 +1,7 @@
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { maxVehicleYear, vehicleYearProblem, VEHICLE_YEAR_MIN } from '@/components/vehicles/vehicle-year'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { Button } from '@/components/ui/button'
@@ -13,6 +15,7 @@ import { fuelLevelProblem } from '@/features/workshop/intake-form'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
 import { RequiredField } from './IntakeRequiredField'
+import { IntakeFuelQuickPick } from './IntakeFuelQuickPick'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -113,7 +116,7 @@ function IntakeVehicleList({
             </div>
             <div className="text-xs text-muted-foreground">
               {vehicle.customer
-                ? t('orderIntake.customerLabel', { name: `${vehicle.customer.first_name} ${vehicle.customer.last_name}` })
+                ? t('orderIntake.customerLabel', { name: formatCustomerName(vehicle.customer) })
                 : t('orderIntake.noCustomer')}
             </div>
           </button>
@@ -155,6 +158,7 @@ function IntakeSelectedVehicle({
       <div className="text-sm">
         {formatVehicleLabel(selectedVehicle)}
       </div>
+      <VehicleIncompleteNotice vehicle={selectedVehicle} />
       <div className="text-xs text-muted-foreground">
         {t('orderIntake.vehicleMeta', {
           vin: selectedVehicle.vin || t('orderIntake.na'),
@@ -164,7 +168,7 @@ function IntakeSelectedVehicle({
       <div className="text-sm space-y-1">
         <div>
           {selectedVehicle.customer
-            ? t('orderIntake.customerLabel', { name: `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}` })
+            ? t('orderIntake.customerLabel', { name: formatCustomerName(selectedVehicle.customer) })
             : t('orderIntake.noCustomer')}
         </div>
         <AssignOwnerButton show={!selectedVehicle.customer} onClick={onAssignOwner} label={t('intakeDashboard.assignOwner')} />
@@ -281,7 +285,7 @@ function IntakeCustomerList({
             className={`w-full text-left px-3 py-2 border-b last:border-b-0 hover:bg-accent ${selectedCustomerId === customer.id ? 'bg-accent' : ''}`}
           >
             <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
-              <span>{customer.first_name} {customer.last_name}</span>
+              <span>{formatCustomerName(customer)}</span>
               <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
             </div>
             <div className="text-xs text-muted-foreground">{customer.email || t('orderIntake.noEmail')} · {customer.phone || t('orderIntake.noPhone')}</div>
@@ -321,8 +325,9 @@ function fuelFieldError(t: TFunction<'workshop'>, fuelLevel: string): string | u
   return t(problem === 'whole' ? 'orderIntake.fuelWhole' : 'orderIntake.fuelRange')
 }
 
-function IntakeFuelField({ t, fuelLevel, fuelError, onChange }: {
+function IntakeFuelField({ t, fuelLevel, fuelError, onChange, required }: {
   t: TFunction<'workshop'>
+  required: boolean
   fuelLevel: string
   /** The server refused the fuel level: shown at the field. */
   fuelError?: string
@@ -331,8 +336,9 @@ function IntakeFuelField({ t, fuelLevel, fuelError, onChange }: {
   const shownError = fuelError ?? fuelFieldError(t, fuelLevel)
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="order-intake-fuel" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.fuelPlaceholder')}</Label>
-      <Input id="order-intake-fuel" aria-required aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
+      <Label htmlFor="order-intake-fuel" className={required ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
+      <Input id="order-intake-fuel" aria-required={required} aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
+      <IntakeFuelQuickPick value={fuelLevel} onChange={onChange} />
       {shownError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownError}</span> : null}
     </div>
   )
@@ -349,6 +355,7 @@ export function IntakeOrderFields({
   onFuelLevelChange,
   onNotesChange,
   showIntakeValues = true,
+  valuesRequired = true,
 }: {
   t: TFunction<'workshop'>
   odometerField: ReactNode
@@ -362,13 +369,15 @@ export function IntakeOrderFields({
   onNotesChange: (value: string) => void
   /** False for a §57a create from the list: km and fuel are recorded at the real intake. */
   showIntakeValues?: boolean
+  /** False for a planned order: fuel may stay empty (AUT-2836). */
+  valuesRequired?: boolean
 }) {
   return (
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
       {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {odometerField}
-        <IntakeFuelField t={t} fuelLevel={fuelLevel} fuelError={fuelError} onChange={onFuelLevelChange} />
+        <IntakeFuelField t={t} required={valuesRequired} fuelLevel={fuelLevel} fuelError={fuelError} onChange={onFuelLevelChange} />
       </div> : null}
       <div className="space-y-1.5">
         <Label htmlFor="order-intake-notes">{t('orderIntake.notesLabel')}</Label>
@@ -379,13 +388,16 @@ export function IntakeOrderFields({
           onChange={(event) => onNotesChange(event.target.value)}
         />
       </div>
-      <Textarea
-        className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={t('orderIntake.internalNote')}
-        placeholder={t('orderIntake.internalNotePlaceholder')}
-        value={internalNote}
-        onChange={(event) => onInternalNoteChange(event.target.value)}
-      />
+      <div className="space-y-1.5">
+        <Label htmlFor="order-intake-internal-note">{t('orderIntake.internalNote')}</Label>
+        <Textarea
+          id="order-intake-internal-note"
+          className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder={t('orderIntake.internalNotePlaceholder')}
+          value={internalNote}
+          onChange={(event) => onInternalNoteChange(event.target.value)}
+        />
+      </div>
     </div>
   )
 }

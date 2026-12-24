@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -6,14 +6,17 @@ import { createPurchaseBillQuickCostActions } from '@/features/actions/purchase-
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { useQuickCostRunner } from '../hooks/useQuickCostRunner'
 import type { PurchaseBillFormModel } from '../form-model'
+import { PurchaseBillDiscountDialog } from './PurchaseBillDiscountDialog'
 
-/** Freight / packaging / deposit as registry actions (buttons here, Cmd+K via `?action=`). */
+/** Freight / packaging / deposit / deposit return / discount as registry actions (buttons here, Cmd+K via `?action=`). */
 export function PurchaseBillQuickCostButtons({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const actions = useMemo(() => createPurchaseBillQuickCostActions(t), [t])
   const { t: tNav } = useTranslation('nav')
-  const addQuickCost = useQuickCostRunner(form)
+  const [discountOpen, setDiscountOpen] = useState(false)
+  const openDiscount = useCallback(() => setDiscountOpen(true), [])
+  const addQuickCost = useQuickCostRunner(form, openDiscount)
   const hasVendor = Boolean(form.vendorId)
   const recordId = form.initialData?.id ?? 'new'
   const record = useMemo(() => ({ id: recordId, hasVendor }), [recordId, hasVendor])
@@ -41,6 +44,7 @@ export function PurchaseBillQuickCostButtons({ form }: { form: PurchaseBillFormM
           className="h-8 text-xs max-sm:min-h-11"
         />
       ))}
+      {discountOpen && <PurchaseBillDiscountDialog form={form} onClose={() => setDiscountOpen(false)} />}
     </div>
   )
 }

@@ -16,6 +16,11 @@ import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { FinanceService } from './finance.service.js';
+import { RevenueStatementService } from './revenue-statement.service.js';
+import {
+  RevenueStatementDto,
+  RevenueStatementQueryDto,
+} from './dto/revenue-statement.dto.js';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 import {
   CostBearerPayerResponseDto,
@@ -23,6 +28,10 @@ import {
 } from './dto/cost-bearer-payer.dto.js';
 import { FinanceSettingsQueryDto } from './dto/finance-settings-query.dto.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
+import {
+  AdvanceLockDateDto,
+  LockDateResponseDto,
+} from './dto/advance-lock-date.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
@@ -38,7 +47,14 @@ export class FinanceController {
   constructor(
     private readonly financeService: FinanceService,
     private readonly costBearerPayers: CostBearerPayerService,
+    private readonly revenueStatements: RevenueStatementService,
   ) {}
+
+  @Get('revenue-report')
+  @ApiOkResponse({ type: RevenueStatementDto })
+  getRevenueStatement(@Query() query: RevenueStatementQueryDto) {
+    return this.revenueStatements.getStatement(query);
+  }
 
   @Get('settings')
   @ApiOkResponse({ type: FinanceSettingsResponseDto })
@@ -53,6 +69,18 @@ export class FinanceController {
     @Query() query: FinanceSettingsQueryDto,
   ) {
     return this.financeService.updateSettings(data, query.legal_entity_id);
+  }
+
+  @Patch('settings/lock-date')
+  @ApiOkResponse({ type: LockDateResponseDto })
+  advanceLockDate(
+    @Body() data: AdvanceLockDateDto,
+    @Query() query: FinanceSettingsQueryDto,
+  ) {
+    return this.financeService.advanceLockDate(
+      data.lock_date,
+      query.legal_entity_id,
+    );
   }
 
   @Get('cost-bearer-payers')

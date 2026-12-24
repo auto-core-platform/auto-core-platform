@@ -12,6 +12,7 @@ export type UpdatePlatformTenantPayload = components['schemas']['UpdatePlatformT
 export type PlatformTenantHistoryEntry = components['schemas']['PlatformTenantHistoryEntryDto']
 export type PlatformTenantHistoryResponse = components['schemas']['PlatformTenantHistoryResponseDto']
 export type PlatformTenantMember = components['schemas']['PlatformTenantMemberResponseDto']
+export type PlatformTenantInvite = components['schemas']['TenantMemberInviteResponseDto']
 
 export type PlatformSession = components['schemas']['PlatformSessionResponseDto']
 
@@ -147,7 +148,7 @@ export function useInvitePlatformTenantAdmin() {
       id: string;
       data: InvitePlatformTenantAdminPayload;
     }) => {
-      return fetchJsonWithAuth<components['schemas']['TenantMemberResponseDto']>(
+      return fetchJsonWithAuth<PlatformTenantInvite>(
         `/api/platform/tenants/${id}/members/invite`,
         "Failed to invite admin",
         {
@@ -163,30 +164,40 @@ export function useInvitePlatformTenantAdmin() {
   });
 }
 
-function usePlatformMemberAction(action: 'resend-invite' | 'reactivate', failureMessage: string) {
+export function useResendPlatformTenantInvite() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationKey: ['platform-tenants', action],
-    mutationFn: ({ tenantId, memberId }: { tenantId: string; memberId: string }) =>
-      fetchJsonWithAuth<components['schemas']['TenantMemberInviteResponseDto']>(
-        `/api/platform/tenants/${tenantId}/members/${memberId}/${action}`,
-        failureMessage,
+    mutationKey: ['platform-tenants', 'resend-invite'],
+    mutationFn: async ({ id, memberId }: { id: string; memberId: string }) => {
+      return fetchJsonWithAuth<PlatformTenantInvite>(
+        `/api/platform/tenants/${id}/members/${memberId}/resend-invite`,
+        'Failed to resend invitation',
         { method: 'POST' },
-      ),
+      )
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: platformTenantKeys.all })
     },
   })
 }
 
-export function useResendPlatformTenantMemberInvite() {
-  return usePlatformMemberAction('resend-invite', 'Failed to resend invitation')
-}
-
 /** Explicit reactivation of a deactivated member; the role stays (AUT-3222). */
 export function useReactivatePlatformTenantMember() {
-  return usePlatformMemberAction('reactivate', 'Failed to reactivate member')
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: ['platform-tenants', 'reactivate-member'],
+    mutationFn: ({ id, memberId }: { id: string; memberId: string }) =>
+      fetchJsonWithAuth<components['schemas']['TenantMemberResponseDto']>(
+        `/api/platform/tenants/${id}/members/${memberId}/reactivate`,
+        'Failed to reactivate member',
+        { method: 'POST' },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformTenantKeys.all })
+    },
+  })
 }
 
 /** Platform-level session; works without any active tenant membership (AUT-1504). */

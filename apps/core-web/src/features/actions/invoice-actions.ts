@@ -41,6 +41,8 @@ export function invoicePdfConfig(invoice: InvoiceListEntry | undefined, t: TFunc
   return {
     postUrl: url,
     getUrl: url,
+    // AUT-3324: a download only reads; generation is requested when the PDF is missing.
+    readFirst: true,
     filename: `invoice-${invoice?.invoice_number || invoice?.id}`.replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.pdf',
     checkGenerationFailed: () => invoice ? fetchInvoicePdfGenerationError(invoice.id) : Promise.resolve(null),
     messages: {

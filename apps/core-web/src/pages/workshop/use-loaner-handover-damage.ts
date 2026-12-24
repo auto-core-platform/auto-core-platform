@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useLoanerVehicleDamages } from '@/api/loaner-vehicles'
-import { toDamagePayload, type LoanerDamageDraft } from './loaner-damage'
+import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 
 /** Hand-over damage state: new drafts plus the confirmation of the known damages (required when some exist). */
 export function useLoanerHandoverDamage(vehicleId: string | null | undefined) {
-  const [drafts, setDrafts] = useState<LoanerDamageDraft[]>([])
+  const capture = useLoanerDamageCapture()
   const [confirmed, setConfirmedState] = useState(false)
   const [unconfirmed, setUnconfirmed] = useState(false)
   const known = useLoanerVehicleDamages(vehicleId)
@@ -13,12 +13,6 @@ export function useLoanerHandoverDamage(vehicleId: string | null | undefined) {
   function setConfirmed(value: boolean) {
     setConfirmedState(value)
     if (value) setUnconfirmed(false)
-  }
-
-  function reset() {
-    setDrafts([])
-    setConfirmedState(false)
-    setUnconfirmed(false)
   }
 
   /** False while known damages are loading, failed to load, or are not confirmed (flags the checkbox). */
@@ -30,11 +24,9 @@ export function useLoanerHandoverDamage(vehicleId: string | null | undefined) {
   }
 
   return {
-    drafts,
-    setDrafts,
+    capture,
+    dirty: capture.dirty || confirmed,
     confirm: { checked: confirmed, onChange: setConfirmed, error: unconfirmed },
-    payload: () => toDamagePayload(drafts),
-    reset,
     validate,
   }
 }

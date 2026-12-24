@@ -15,6 +15,11 @@
     "open": "Öffnen",
     "retry": "Erneut versuchen"
   },
+  "discardChanges": {
+    "title": "Eingaben verwerfen?",
+    "keep": "Weiter bearbeiten",
+    "confirm": "Verwerfen"
+  },
   "peek": {
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"
@@ -120,7 +125,38 @@
       "countUnavailable": "Anzahl nicht verfügbar"
     }
   },
+  "siteScope": {
+    "all": "Alle Standorte",
+    "mine": "Meine Standorte"
+  },
   "dashboard": {
+    "revenue": {
+      "title": "Umsatz diesen Monat (netto)",
+      "infoLabel": "Info zur Berechnung",
+      "info": "Ausgestellte Rechnungen aller Ihrer Standorte, Gutschriften abgezogen. Vergleich mit den gleichen Tagen des Vormonats.",
+      "total": "Gesamt",
+      "kind": "Art",
+      "thisMonth": "Dieser Monat",
+      "lastMonth": "Vormonat",
+      "labor": "Arbeit",
+      "parts": "Teile",
+      "vehicles": "Fahrzeuge",
+      "other": "Sonstiges",
+      "period": "{{from}}–{{to}} ggü. {{previousFrom}}–{{previousTo}}",
+      "empty": "Noch kein Umsatz"
+    },
+    "receivables": {
+      "title": "Forderungen",
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "empty": "Keine offenen Rechnungen",
+      "nonEur_one": "{{count}} Rechnung in Fremdwährung fehlt",
+      "nonEur_other": "{{count}} Rechnungen in Fremdwährung fehlen"
+    },
+    "sites": {
+      "title": "Werkstatt je Standort",
+      "period": "{{from}}–{{to}}"
+    },
     "title": "Dashboard",
     "description": "Ihre Übersicht aus Listen mit Filtern.",
     "addToDashboard": "Zum Dashboard hinzufügen",
@@ -144,9 +180,13 @@
     "nameSearch": "Suche „{{term}}“",
     "widgetDuplicateHint": "Dieses Widget ist schon auf dem Dashboard",
     "widgetDuplicateLink": "Zum Dashboard",
+    "widgetLimitReached": "{{current}} von {{max}} Widgets. Entfernen Sie zuerst eines.",
+    "widgetSaving": "Widget wird gespeichert…",
     "groupByRequired": "Bitte wählen Sie ein Feld für „Gruppieren nach“.",
     "sumColumnRequired": "Bitte wählen Sie eine Spalte für die Summe.",
     "widgetAdded": "Widget zum Dashboard hinzugefügt.",
+    "widgetAddedToast": "Widget hinzugefügt",
+    "widgetPositionName": "{{name}} (Position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} Widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",
@@ -155,8 +195,12 @@
       "metricCount": "{{sourceLabel}} gesamt",
       "metricSum": "{{sourceLabel}} Summe"
     },
+    "dueOn": "fällig {{date}}",
+    "openAmount": "offen {{amount}}",
     "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
+    "donutOther": "Weitere ({{count}})",
+    "donutNoFilter": "{{name}}: kein Filter möglich",
     "editWidgetTitle": "Widget bearbeiten",
     "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
     "saveWidget": "Speichern",
@@ -179,6 +223,8 @@
     "cardLoadFailed": "Konnte nicht geladen werden",
     "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
+    "partialSumWithheld": "Keine Summe: nur {{count}} von {{total}} geladen",
+    "partialChartWithheld": "Kein Diagramm: nur {{count}} von {{total}} geladen",
     "noWidgetDataPartial": "Keine Treffer in den ersten {{count}} von {{total}} Einträgen.",
     "noPreviewData": "Keine Vorschaudaten",
     "summedValue": "Summenwert",
@@ -189,9 +235,21 @@
     "emptyWidgetsInfoAria": "Hinweis zum Hinzufügen von Widgets anzeigen",
     "hiddenWidgets_one": "{{count}} Widget ist ausgeblendet, weil das Pickerl-Modul nicht aktiv ist.",
     "hiddenWidgets_other": "{{count}} Widgets sind ausgeblendet, weil das Pickerl-Modul nicht aktiv ist.",
+    "finance": {
+      "dueOn": "fällig am {{date}}",
+      "skonto_one": "Skonto endet bald: {{count}} · {{amount}}",
+      "skonto_other": "Skonto endet bald: {{count}} · {{amount}}",
+      "nonEur_one": "+ {{count}} in Fremdwährung",
+      "nonEur_other": "+ {{count}} in Fremdwährung",
+      "dunningInvoices_one": "{{count}} Rechnung",
+      "dunningInvoices_other": "{{count}} Rechnungen"
+    },
     "sourceUnavailable": "Widget-Quelle ist nicht mehr verfügbar.",
     "unknownGroup": "Unbekannt",
     "sources": {
+      "credit-notes": "Gutschriften",
+      "estimates": "Kostenvoranschläge",
+      "stock-transfers": "Umlagerungen",
       "workshop-orders": "Werkstattaufträge",
       "purchase-bills": "Eingangsrechnungen",
       "purchase-orders": "Bestellungen",
@@ -202,9 +260,16 @@
       "vendors": "Lieferanten",
       "vehicles": "Fahrzeuge",
       "gewaehrleistung-due": "Gewährleistung endet",
-      "pickerl-due": "Pickerl fällig"
+      "pickerl-due": "Pickerl fällig",
+      "parts-shortages": "Fehlteile",
+      "workshop-pick-list": "Kommissionierung"
     },
     "fields": {
+      "creditNoteNumber": "Gutschriftnummer",
+      "estimateNumber": "KV-Nummer",
+      "fromSite": "Von",
+      "toSite": "Nach",
+      "transferNumber": "Umlagerungsnummer",
       "warrantyEnds": "Frist endet",
       "orderNumber": "Auftragsnr.",
       "orderNumberShort": "Auftrag Nr.",
@@ -356,6 +421,7 @@
       "partsReady": "Teile liegen bereit: {{title}}"
     },
     "loading": "Laden…",
+    "rateLimited": "Zu viele Anfragen. Neuer Versuch in {{seconds}} s.",
     "skipToMainContent": "Zum Hauptinhalt springen",
     "authInitTimedOut": {
       "description": "Die Anmeldung konnte nicht abgeschlossen werden. Bitte laden Sie die Seite neu oder melden Sie sich erneut an.",
@@ -504,6 +570,7 @@
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
     "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
+    "nonexistent": "Datum gibt es nicht",
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs.",
     "previousDay": "Vortag",
     "nextDay": "Folgetag",
@@ -757,5 +824,9 @@
     "overdueOne": "seit 1 Tag",
     "overdue": "seit {{count}} Tagen",
     "expired": "abgelaufen"
+  },
+  "inputErrors": {
+    "amount": "Betrag ungültig, z. B. 1.200,50",
+    "integer": "Bitte eine ganze Zahl eingeben."
   }
 }

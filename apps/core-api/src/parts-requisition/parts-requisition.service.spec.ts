@@ -39,9 +39,14 @@ function buildTransactionClient() {
     },
     brand: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     vendor: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    vendorArticle: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     catalogItem: {
       findMany: jest.fn(),
@@ -68,6 +73,7 @@ function buildTransactionClient() {
     partsRequisitionLine: {
       create: jest.fn(),
     },
+    invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -292,7 +298,10 @@ describe('PartsRequisitionService', () => {
     tx.partsReservation.findMany
       .mockResolvedValueOnce([stagedReservation])
       .mockResolvedValueOnce([
-        { quantity_consumed: new Prisma.Decimal('1.5') },
+        {
+          quantity_consumed: new Prisma.Decimal('1.5'),
+          quantity_staged: new Prisma.Decimal('0'),
+        },
       ]);
     tx.partsReservation.updateMany.mockResolvedValue({ count: 1 });
 
@@ -868,7 +877,7 @@ describe('PartsRequisitionService', () => {
 
     it('lists open, not job-bound order quantities with their order, scoped to tenant and site', async () => {
       tx.workshopTaskLineItem.findMany.mockResolvedValue(shortageLine('2.000'));
-      tx.purchaseOrderItem.findMany.mockResolvedValue([
+      tx.purchaseOrderItem.findMany.mockResolvedValueOnce([
         {
           catalog_item_id: 'catalog-1',
           quantity: new Prisma.Decimal('10'),
@@ -907,6 +916,184 @@ describe('PartsRequisitionService', () => {
       );
     });
 
+    it('proposes the vendor last ordered from at the site before the article listings (AUT-2781)', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue(shortageLine('2.000'));
+      tx.purchaseOrderItem.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            catalog_item_id: 'catalog-1',
+            purchase_order: { vendor_id: 'vendor-last' },
+          },
+        ]);
+      tx.vendorArticle.findMany.mockResolvedValue([
+        { catalog_item_id: 'catalog-1', vendor_id: 'vendor-listed' },
+        { catalog_item_id: 'catalog-1', vendor_id: 'vendor-last' },
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]?.suggestedVendorIds).toEqual([
+        'vendor-last',
+        'vendor-listed',
+      ]);
+      expect(tx.purchaseOrderItem.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            purchase_order: expect.objectContaining({
+              tenant_id: tenantId,
+              site_id: siteId,
+            }),
+          }),
+        }),
+      );
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+    });
+
+    function orderLine(itemId: string, vendor: string, createdAt: Date) {
+      return {
+        catalog_item_id: itemId,
+        purchase_order: { vendor_id: vendor, createdAt },
+      };
+    }
+
+    /** Coverage reads the same delegate; only the history selects the order date. */
+    const isHistoryQuery = (args: {
+      select?: { purchase_order?: { select?: { createdAt?: boolean } } };
+    }) => args.select?.purchase_order?.select?.createdAt === true;
+
+    function mockOrderHistory(rows: unknown[]) {
+      tx.purchaseOrderItem.findMany.mockImplementation((args) =>
+        Promise.resolve(isHistoryQuery(args) ? rows : []),
+      );
+    }
+
+    const historyQueries = () =>
+      tx.purchaseOrderItem.findMany.mock.calls.filter(([args]) =>
+        isHistoryQuery(args),
+      );
+
+    it('reads the order history of several articles in one query, only for lines still short (AUT-2782)', async () => {
+      const line = (itemId: string, reserved: string) => ({
+        ...buildLine({ id: `line-${itemId}` }),
+        catalog_item_id: itemId,
+        parts_reservations: [
+          buildReservation({ quantity: new Prisma.Decimal(reserved) }),
+        ],
+      });
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        line('catalog-1', '0'),
+        line('catalog-2', '0'),
+        line('catalog-3', '1'),
+        line('catalog-covered', '2.500'),
+      ]);
+      mockOrderHistory([]);
+
+      await service.getShortages({});
+
+      expect(historyQueries()).toHaveLength(1);
+      expect(historyQueries()[0]?.[0]).toEqual(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            catalog_item_id: {
+              in: ['catalog-1', 'catalog-2', 'catalog-3'],
+            },
+          }),
+        }),
+      );
+      // Prices and the article listings of the vendor proposal, each in one query.
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('adds the last price per vendor and the order history of active vendors, scoped to the tenant (AUT-2782)', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          ...shortageLine('2.000')[0],
+          catalog_item: { cost_price: null, brand_id: 7, brand: null },
+        },
+      ]);
+      tx.vendorArticle.findMany.mockResolvedValue([
+        {
+          catalog_item_id: 'catalog-1',
+          vendor_id: 'v-1',
+          last_cost: new Prisma.Decimal('11.90'),
+        },
+        {
+          catalog_item_id: 'catalog-1',
+          vendor_id: 'v-1',
+          last_cost: new Prisma.Decimal('9.00'),
+        },
+      ]);
+      const lastOrderedAt = new Date();
+      mockOrderHistory([
+        orderLine('catalog-1', 'v-gone', lastOrderedAt),
+        orderLine('catalog-1', 'v-1', new Date(lastOrderedAt.getTime() - 1000)),
+        orderLine('catalog-1', 'v-1', lastOrderedAt),
+      ]);
+      tx.vendor.findMany.mockResolvedValue([
+        { id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7 }] },
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          vendorCosts: [{ vendorId: 'v-1', unitCost: '11.90' }],
+          vendorHistory: [
+            {
+              vendorId: 'v-1',
+              vendorName: 'Teile Nord',
+              brandIds: [7],
+              lastOrderedAt,
+            },
+          ],
+          brandHasVendor: false,
+        }),
+      );
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+      expect(historyQueries()).toEqual([
+        [
+          expect.objectContaining({
+            where: {
+              tenant_id: tenantId,
+              catalog_item_id: { in: ['catalog-1'] },
+              purchase_order: {
+                tenant_id: tenantId,
+                site_id: siteId,
+                status: { not: PurchaseOrderStatus.CANCELLED },
+              },
+            },
+          }),
+        ],
+      ]);
+      expect(tx.vendor.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            is_active: true,
+          }),
+        }),
+      );
+      expect(tx.brand.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: { in: [7] },
+            vendors: { some: { tenant_id: tenantId, is_active: true } },
+          },
+        }),
+      );
+    });
+
     it('skips coverage lookups for lines without a catalog item', async () => {
       tx.workshopTaskLineItem.findMany.mockResolvedValue([
         { ...buildLine(), catalog_item_id: null, parts_reservations: [] },
@@ -923,6 +1110,7 @@ describe('PartsRequisitionService', () => {
       );
       expect(tx.inventoryStock.findMany).not.toHaveBeenCalled();
       expect(tx.purchaseOrderItem.findMany).not.toHaveBeenCalled();
+      expect(tx.vendorArticle.findMany).not.toHaveBeenCalled();
     });
   });
 
@@ -1139,7 +1327,8 @@ describe('PartsRequisitionService', () => {
         ],
       });
       tx.partsReservation.findMany
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]) // already-ordered check across makes
+        .mockResolvedValueOnce([]) // sheet creation
         .mockResolvedValueOnce([
           {
             id: 'reservation-1',
@@ -1158,7 +1347,6 @@ describe('PartsRequisitionService', () => {
 
       await expect(
         service.orderShortages({
-          vehicleMakeBrandId: 1,
           vendorId,
           items: [
             { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
@@ -1175,7 +1363,6 @@ describe('PartsRequisitionService', () => {
     it('rejects the same workshop line twice before touching the database', async () => {
       expect(() =>
         service.orderShortages({
-          vehicleMakeBrandId: 1,
           vendorId,
           items: [
             { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },

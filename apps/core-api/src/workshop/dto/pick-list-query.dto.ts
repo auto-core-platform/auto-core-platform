@@ -1,5 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, Matches } from 'class-validator';
+import {
+  PICK_LIST_WHEN_VALUES,
+  type PickListWhen,
+} from '../workshop-pick-window.js';
 
 /** Query of `GET /workshop/pick-list` (AUT-2051). */
 export class WorkshopPickListQueryDto {
@@ -46,4 +50,13 @@ export class WorkshopPickListQueryDto {
     message: 'pickState must be open, partial or both comma-separated',
   })
   pickState?: string;
+
+  @ApiPropertyOptional({
+    enum: PICK_LIST_WHEN_VALUES,
+    description:
+      'Day filter: today (jobs in the shop and appointments today), tomorrow (next working day), all',
+  })
+  @IsOptional()
+  @IsIn(PICK_LIST_WHEN_VALUES)
+  when?: PickListWhen;
 }

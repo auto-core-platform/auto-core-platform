@@ -56,6 +56,41 @@ export class ImportDocumentTotalsBucketDto extends ImportDocumentTotalsAmountsDt
   difference!: ImportDocumentTotalsAmountsDto | null;
 }
 
+export class ImportOpenItemsComparisonDto {
+  @ApiProperty()
+  current_count!: number;
+
+  @ApiProperty()
+  current_sum!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  current_as_of!: string | null;
+
+  @ApiProperty({ type: [String] })
+  current_sources!: string[];
+
+  @ApiProperty()
+  incoming_count!: number;
+
+  @ApiProperty()
+  incoming_sum!: string;
+
+  @ApiProperty()
+  removed!: number;
+
+  @ApiProperty()
+  added!: number;
+
+  @ApiProperty()
+  changed!: number;
+
+  @ApiProperty()
+  large_drop!: boolean;
+
+  @ApiProperty()
+  source_changed!: boolean;
+}
+
 export class ImportJobTotalsDto {
   @ApiProperty()
   rows!: number;
@@ -75,6 +110,12 @@ export class ImportJobTotalsDto {
   @ApiPropertyOptional({ type: Number })
   flagged_jumps?: number;
 
+  @ApiPropertyOptional({ type: Number })
+  price_below_cost?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  price_no_markup?: number;
+
   @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
   stock_value?: ImportStockValueTotalsDto;
 
@@ -86,6 +127,17 @@ export class ImportJobTotalsDto {
     additionalProperties: { type: 'number' },
   })
   custom_field_counts?: Record<string, number>;
+
+  @ApiPropertyOptional({ type: () => ImportOpenItemsComparisonDto })
+  open_items_comparison?: ImportOpenItemsComparisonDto;
+}
+
+export class ImportWrittenCountsDto {
+  @ApiProperty()
+  create!: number;
+
+  @ApiProperty()
+  update!: number;
 }
 
 export class ImportJobResponseDto {
@@ -115,6 +167,19 @@ export class ImportJobResponseDto {
 
   @ApiProperty({ type: ImportJobTotalsDto })
   totals!: ImportJobTotalsDto;
+
+  @ApiPropertyOptional({
+    type: ImportWrittenCountsDto,
+    nullable: true,
+    description: 'Rows written by an apply that failed; null otherwise.',
+  })
+  written?: ImportWrittenCountsDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Only on a failed job: whether its written rows can be undone.',
+  })
+  undoable?: boolean;
 
   @ApiPropertyOptional({ type: ImportJobProgressDto, nullable: true })
   progress?: ImportJobProgressDto | null;

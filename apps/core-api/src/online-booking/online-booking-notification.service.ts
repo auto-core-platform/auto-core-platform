@@ -6,12 +6,14 @@ import {
   WorkshopBookingRequestStatus,
   type Prisma,
 } from '@prisma/client';
+import { ERASED_BOOKING_EMAIL } from '../custom-fields/customer-erasure-residue.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
 import {
   renderOnlineBookingAcceptedEmail,
+  renderOnlineBookingCancelledEmail,
   renderOnlineBookingRejectedEmail,
   type AttachedOrderTimes,
   type OnlineBookingRejectionReason,
@@ -177,6 +179,39 @@ export class OnlineBookingNotificationService {
     });
   }
 
+  /**
+   * AUT-3784: staff cancelled the order that came from this accepted request. Sent even with online booking switched
+   * off: the customer holds a confirmation for an appointment that no longer exists.
+   */
+  async enqueueCancelledInTx(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      siteId: string;
+      requestId: string;
+      orderId: string;
+      startAt: Date;
+      note?: string;
+    },
+  ): Promise<OnlineBookingEmailResult> {
+    return this.enqueueInTx(tx, input, {
+      eventType: NotificationEventType.WORKSHOP_APPOINTMENT_CANCELLED,
+      statuses: [WorkshopBookingRequestStatus.ACCEPTED],
+      allowWhenFlagOff: true,
+      workshopOrderId: input.orderId,
+      render: (row, locale, recipient) =>
+        renderOnlineBookingCancelledEmail({
+          recipientEmail: recipient,
+          locale,
+          workshop: workshopFacts(row),
+          appointmentTypeName: row.appointment_type.name,
+          startAt: input.startAt,
+          timeZone: row.site.timezone,
+          note: input.note,
+        }),
+    });
+  }
+
   /** Wakes the sender worker for a newly written row. Call it after the transaction committed. */
   async wakeUp(result: OnlineBookingEmailResult, tenantId: string) {
     if (result.status !== 'queued' || !result.created) return;
@@ -198,6 +233,7 @@ export class OnlineBookingNotificationService {
         recipient: string,
       ) => EmailDraft | null;
       payload?: Prisma.InputJsonObject;
+      workshopOrderId?: string;
     },
   ): Promise<OnlineBookingEmailResult> {
     const eligible = await this.loadEligibleRequest(tx, input, spec);
@@ -216,6 +252,7 @@ export class OnlineBookingNotificationService {
       recipientKey: `online-booking-request:${row.id}`,
       sourceEntityType: 'WorkshopBookingRequest',
       sourceEntityId: row.id,
+      workshopOrderId: spec.workshopOrderId,
       email: draft,
       payload: { request_id: row.id, ...spec.payload },
     });
@@ -262,7 +299,8 @@ export class OnlineBookingNotificationService {
       return skip('WRONG_STATUS');
     }
     const recipient = row.email.trim();
-    if (!isPlainEmailAddress(recipient)) {
+    // An anonymised request (retention or erasure) has nobody left to write to.
+    if (recipient === ERASED_BOOKING_EMAIL || !isPlainEmailAddress(recipient)) {
       return skip('NO_RECIPIENT');
     }
     return { row, recipient };

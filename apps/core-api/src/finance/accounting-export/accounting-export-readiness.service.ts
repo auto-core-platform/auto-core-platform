@@ -14,8 +14,13 @@ import {
 import {
   assertValidExportDateRange,
   isExportPeriodClosed,
+  parseIsoDateOnly,
   resolveFiscalYearStartMonth,
 } from './accounting-export-period.js';
+import {
+  loadAccountingExportDraftCounts,
+  type AccountingExportDraftCounts,
+} from './accounting-export-drafts.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { exportProfileCanGenerate } from './accounting-export-serializer.registry.js';
 import { computeRzlExportMissingFields } from '../accounting-profile/accounting-profile-export-readiness.js';
@@ -28,7 +33,9 @@ import {
   assertCompleteAccountingExportScope,
   listAccountingExportSites,
 } from './accounting-export-scope.js';
+import { loadExportedDocuments } from './accounting-export-exported-documents.js';
 import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
+import type { AccountingExportDraftsQueryDto } from './dto/accounting-export-drafts.dto.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
 import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../revenue-group.mapper.js';
 import { loadExportLockDate } from '../legal-entity-finance-settings.helpers.js';
@@ -111,27 +118,35 @@ export class AccountingExportReadinessService {
       tenantId,
       currentUser.id,
     );
-    const [candidates, ownershipBlockers] = await Promise.all([
-      loadAccountingExportCandidates(
-        this.prisma,
-        tenantId,
-        query.legalEntityId,
-        dateFrom,
-        dateTo,
-        allocationRulesForProfile(
-          settings.profile?.profile_code ?? null,
-          settings.profile?.serializer_params,
+    const [candidates, ownershipBlockers, exportedDocuments] =
+      await Promise.all([
+        loadAccountingExportCandidates(
+          this.prisma,
+          tenantId,
+          query.legalEntityId,
+          dateFrom,
+          dateTo,
+          allocationRulesForProfile(
+            settings.profile?.profile_code ?? null,
+            settings.profile?.serializer_params,
+          ),
+          authorizedSiteIds,
         ),
-        authorizedSiteIds,
-      ),
-      loadTenantOwnershipBlockers(
-        this.prisma,
-        tenantId,
-        dateFrom,
-        dateTo,
-        authorizedSiteIds,
-      ),
-    ]);
+        loadTenantOwnershipBlockers(
+          this.prisma,
+          tenantId,
+          dateFrom,
+          dateTo,
+          authorizedSiteIds,
+        ),
+        loadExportedDocuments(
+          this.prisma,
+          tenantId,
+          query.legalEntityId,
+          dateFrom,
+          dateTo,
+        ),
+      ]);
 
     const view = buildAccountingExportReadiness({
       candidates,
@@ -141,10 +156,13 @@ export class AccountingExportReadinessService {
         entityCountryIso,
       ),
       sites,
+      exportedDocuments,
       filters: {
+        status: query.status,
         reason: query.reason,
         documentKind: query.documentKind,
         search: query.search,
+        exportStatus: query.exportStatus,
       },
       sortField: query.sortField,
       sortDirection: query.sortDirection,
@@ -159,6 +177,30 @@ export class AccountingExportReadinessService {
       dateTo,
       settings,
       gaps: await this.loadProfileGaps(tenantId, query.legalEntityId, settings),
+    });
+  }
+
+  /** Unposted bills and credit notes dated in the range; never blocks anything (AUT-2894). */
+  async getDraftCounts(
+    query: AccountingExportDraftsQueryDto,
+  ): Promise<AccountingExportDraftCounts> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const currentUser = await requireActiveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    await assertLegalEntity(this.prisma, tenantId, query.legalEntityId);
+    return loadAccountingExportDraftCounts(this.prisma, {
+      tenantId,
+      legalEntityId: query.legalEntityId,
+      dateFrom: query.dateFrom ? parseIsoDateOnly(query.dateFrom) : null,
+      dateTo: parseIsoDateOnly(query.dateTo),
+      authorizedSiteIds: await loadAuthorizedSiteIds(
+        this.prisma,
+        tenantId,
+        currentUser.id,
+      ),
     });
   }
 

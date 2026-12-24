@@ -114,7 +114,16 @@ async function mockPlatform(
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 'member-1', userId: 'user-new', email: body.email, role: body.role }),
+      body: JSON.stringify({
+        id: 'member-1',
+        tenantId: id,
+        userId: 'user-new',
+        email: body.email,
+        role: body.role,
+        invitationStatus: 'INVITED',
+        emailSent: true,
+        inviteLink: null,
+      }),
     })
   })
 
@@ -182,7 +191,8 @@ for (const viewport of [
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
       const successToasts = page.locator('[data-sonner-toast]')
       await expect(successToasts.filter({ hasText: T.toast.created })).toBeVisible()
-      await expect(successToasts.filter({ hasText: T.toast.invited })).toBeVisible()
+      const sentText = T.inviteResult.sent.replace('{{email}}', 'chef@gruber.example')
+      await expect(successToasts.filter({ hasText: sentText })).toBeVisible()
       await expect(successToasts.filter({ hasText: T.toast.created })).toHaveCSS('opacity', '1')
       expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {
@@ -653,7 +663,8 @@ for (const viewport of [
         const action = new URL(route.request().url()).pathname.split('/').at(-1)!
         actions.push(action)
         if (action === 'reactivate') listed.isActive = true
-        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ emailSent: true }) })
+        const result = { tenantId: 'tenant-4', email: listed.email, emailSent: true, invitationStatus: 'INVITED' }
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(result) })
       })
       await page.goto('/platform/tenants')
       await page.waitForLoadState('networkidle')
@@ -679,7 +690,10 @@ for (const viewport of [
       })
       await resend.click()
 
-      await expect(page.locator('[data-sonner-toast]').filter({ hasText: T.existingMember.resent })).toHaveCSS('opacity', '1')
+      const sentTo = T.inviteResult.sent.replace('{{email}}', 'chef@bestand.example')
+      await expect(page.getByTestId('platform-tenant-invite-result')).toContainText(sentTo)
+
+      await expect(page.locator('[data-sonner-toast]').filter({ hasText: sentTo })).toHaveCSS('opacity', '1')
       expect(actions).toEqual(['resend-invite'])
       await testInfo.attach(`platform-tenant-invite-existing-resent-de-${viewport.name}`, {
         body: await page.screenshot(),

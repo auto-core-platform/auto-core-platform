@@ -15,6 +15,7 @@ describe('VehicleStockReportsService', () => {
     },
     invoice: { aggregate: jest.fn() },
     creditNote: { findMany: jest.fn() },
+    site: { findMany: jest.fn() },
   };
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -24,6 +25,9 @@ describe('VehicleStockReportsService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.creditNote.findMany.mockResolvedValue([]);
+    prisma.site.findMany.mockResolvedValue([
+      { id: 'site-1', legal_entity: { country_iso: 'AT' } },
+    ]);
     service = new VehicleStockReportsService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,
@@ -42,6 +46,16 @@ describe('VehicleStockReportsService', () => {
       stock_status: 'IN_STOCK',
       stock_received_at: new Date('2026-01-01T00:00:00Z'),
       location: null,
+      site_id: 'site-1',
+      ledger_entries: [
+        {
+          entry_type: 'PURCHASE',
+          amount: new Prisma.Decimal('10000'),
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          reversal_of_id: null,
+          vehicle_sale_id: null,
+        },
+      ],
     };
     prisma.vehicle.findMany.mockResolvedValue([
       {

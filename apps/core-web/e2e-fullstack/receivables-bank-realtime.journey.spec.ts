@@ -12,7 +12,7 @@ const VIEWPORTS = [
   { name: '1280', width: 1280, height: 800 },
 ] as const
 
-/** Unit price that only this journey's invoice reaches, so `minOutstanding` keeps the list short and the row on page 1. */
+/** Unit price that few invoices reach, so `minOutstanding` keeps the list short and the row on page 1. */
 const UNIQUE_UNIT_PRICE = 7777
 
 /**
@@ -91,6 +91,8 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
       const pageA = await context.newPage()
       try {
         const invoice = await issueInvoice(request, fixture)
+        // Stays open, so that the list still has a row for the screenshot whatever specs ran before.
+        const remaining = await issueInvoice(request, fixture)
         await gotoSession(pageA, '/finance/receivables?minOutstanding=9000')
         await expect(pageA.getByText(invoice.invoice_number).first()).toBeVisible()
         const total = pageA.getByTestId('receivables-total-outstanding')
@@ -107,7 +109,9 @@ test.describe('Open items and bank reconciliation update live (AUT-2663)', () =>
         // The header figures reload with their own window: they must drop the credited invoice too, and the image must
         // show the list (below the fold at 375 px), not only the header.
         await expect(total).not.toHaveText(totalBefore, { timeout: 20_000 })
-        await pageA.getByText(/RE-\d{4}-\d{4}/).first().scrollIntoViewIfNeeded()
+        const remainingRow = pageA.getByText(remaining.invoice_number).first()
+        await expect(remainingRow).toBeVisible()
+        await remainingRow.scrollIntoViewIfNeeded()
         await testInfo.attach(`receivables-credit-note-live-de-${viewport.name}`, {
           body: await pageA.screenshot(),
           contentType: 'image/png',

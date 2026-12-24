@@ -52,6 +52,35 @@ export interface InvitationMessage {
   text: string;
 }
 
+/** For a person who already signs in: no password link, only where they now have access (AUT-3223). */
+export function buildExistingAccountMessage(
+  ctx: Pick<
+    InvitationContext,
+    'tenantName' | 'inviterLabel' | 'roleLabel' | 'language'
+  >,
+): InvitationMessage {
+  if (ctx.language === 'en') {
+    return {
+      subject: `Access to ${ctx.tenantName}`,
+      text: [
+        'Hello,',
+        '',
+        `${ctx.inviterLabel} has added you to ${ctx.tenantName} as ${ctx.roleLabel}.`,
+        'Sign in with your existing account.',
+      ].join('\n'),
+    };
+  }
+  return {
+    subject: `Zugang zu ${ctx.tenantName}`,
+    text: [
+      'Guten Tag,',
+      '',
+      `${ctx.inviterLabel} hat Sie zu ${ctx.tenantName} hinzugefügt (Rolle: ${ctx.roleLabel}).`,
+      'Melden Sie sich mit Ihrem bestehenden Konto an.',
+    ].join('\n'),
+  };
+}
+
 export function buildInvitationMessage(
   ctx: Pick<
     InvitationContext,
@@ -110,13 +139,24 @@ export class TenantInvitationService {
       return { inviteLink: null, emailSent: false };
     }
 
-    const emailSent = await this.sendEmail(ctx, inviteLink);
+    const emailSent = await this.sendEmail(
+      ctx,
+      buildInvitationMessage(ctx, inviteLink),
+      inviteLink,
+    );
     return { inviteLink, emailSent };
   }
 
+  /** True only when a provider accepted the message. */
+  notifyExistingAccount(ctx: InvitationContext): Promise<boolean> {
+    return this.sendEmail(ctx, buildExistingAccountMessage(ctx));
+  }
+
+  /** `secret` is the password-set link: it must never reach the logs, not even inside a provider error. */
   private async sendEmail(
     ctx: InvitationContext,
-    link: string,
+    message: InvitationMessage,
+    secret?: string,
   ): Promise<boolean> {
     try {
       SideEffectGuard.assertAllowed('EMAIL');
@@ -130,7 +170,6 @@ export class TenantInvitationService {
       if (decision.action === 'suppress' || !config.fromAddress) {
         return false;
       }
-      const message = buildInvitationMessage(ctx, link);
       await this.providers.resolve(decision.provider).send(
         {
           to: ctx.email,
@@ -144,7 +183,10 @@ export class TenantInvitationService {
       );
       return true;
     } catch (error) {
-      this.logger.warn(`Invitation e-mail not sent: ${String(error)}`);
+      const reason = secret
+        ? String(error).replaceAll(secret, '[link]')
+        : String(error);
+      this.logger.warn(`Invitation e-mail not sent: ${reason}`);
       return false;
     }
   }

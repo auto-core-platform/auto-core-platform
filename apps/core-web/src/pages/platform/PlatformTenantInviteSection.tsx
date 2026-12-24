@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { type PlatformTenant, useInvitePlatformTenantAdmin } from '@/api/platform-tenants'
+import { type PlatformTenant, type PlatformTenantInvite, useInvitePlatformTenantAdmin } from '@/api/platform-tenants'
+import { announceInvite } from '@/components/platform/platform-invite-text'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,7 +15,12 @@ import { PlatformTenantExistingMember } from './PlatformTenantExistingMember'
 
 type InviteRole = 'OWNER' | 'ADMIN'
 
-export function PlatformTenantInviteSection({ tenant }: { tenant: PlatformTenant }) {
+type Props = {
+  tenant: PlatformTenant
+  onInviteResult: (invite: PlatformTenantInvite | null) => void
+}
+
+export function PlatformTenantInviteSection({ tenant, onInviteResult }: Props) {
   const { t } = useTranslation('platform')
   const inviteMutation = useInvitePlatformTenantAdmin()
   const [email, setEmail] = React.useState('')
@@ -24,9 +30,11 @@ export function PlatformTenantInviteSection({ tenant }: { tenant: PlatformTenant
   const handleInvite = async (event: React.FormEvent) => {
     event.preventDefault()
     setExisting(null)
+    onInviteResult(null)
     try {
-      await inviteMutation.mutateAsync({ id: tenant.id, data: { email: email.trim(), role } })
-      toast.success(t('tenants.toast.invited'))
+      const invite = await inviteMutation.mutateAsync({ id: tenant.id, data: { email: email.trim(), role } })
+      announceInvite(invite, t)
+      onInviteResult(invite)
       setEmail('')
     } catch (inviteError: unknown) {
       const member = toExistingTenantMember(inviteError, email.trim())
@@ -83,6 +91,7 @@ export function PlatformTenantInviteSection({ tenant }: { tenant: PlatformTenant
         <PlatformTenantExistingMember
           tenantId={tenant.id}
           member={existing}
+          onInviteResult={onInviteResult}
           onReactivated={() => setExisting({ ...existing, isActive: true })}
         />
       ) : null}

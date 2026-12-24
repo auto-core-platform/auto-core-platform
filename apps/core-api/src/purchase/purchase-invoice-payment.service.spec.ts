@@ -391,6 +391,25 @@ describe('PurchaseInvoicePaymentService', () => {
       });
     });
 
+    it('only locks a bill without an active counter-entry, so it takes no payment (AUT-2878)', async () => {
+      prisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
+      prisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-1' });
+
+      await expect(
+        service.record('t-1', 'u-1', 'inv-1', {}, false, NOW),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE' },
+      });
+      expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            reverses_invoice_id: null,
+            reversals: { none: { status: { not: 'CANCELLED' } } },
+          }),
+        }),
+      );
+    });
+
     it('returns not found for a bill of another tenant', async () => {
       prisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
       prisma.purchaseInvoice.findFirst.mockResolvedValue(null);

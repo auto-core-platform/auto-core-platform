@@ -20,12 +20,14 @@ import {
   loadLaborResolveContext,
   resolveLaborValues,
 } from './labor-resolve.helpers.js';
+import { withStandardHours } from './labor-time-hours.js';
 import {
   awToHours,
   loadTenantAwMinutes,
   resolveAwMinutes,
 } from './labor-aw-hours.js';
 import { rethrowAsConflict } from './labor-shared.helpers.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -239,7 +241,7 @@ export class LaborService {
           category: { select: { id: true, name: true } },
           fitments: true,
         },
-        orderBy,
+        orderBy: withIdTieBreak(orderBy),
         skip,
         take: safeLimit,
       }),
@@ -310,10 +312,7 @@ export class LaborService {
       vehicleId,
       await loadTenantAwMinutes(this.prisma, tenantId),
     );
-    return {
-      ...resolved,
-      standardHours: awToHours(resolved.standardAw, awMinutes).toNumber(),
-    };
+    return withStandardHours(resolved, awMinutes);
   }
 
   async create(dto: CreateLaborOperationDto) {

@@ -139,7 +139,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     mocks.previewImpactMutateAsync.mockReset()
     vi.mocked(toast.error).mockClear()
     mocks.previewImpactMutateAsync.mockResolvedValue({ total: 0, conflicts: [] })
-    mocks.updateSettingsMutateAsync.mockResolvedValue(defaultSettings)
+    mocks.updateSettingsMutateAsync.mockResolvedValue({ ...defaultSettings, leaveRecalc: { recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 } })
     mocks.importHolidaysMutateAsync.mockResolvedValue({
       imported: 2,
       skipped: 0,
@@ -149,7 +149,7 @@ describe('WorkshopHoursSettingsPanel', () => {
       refundedMinutes: 0,
       skippedLeaves: 0,
     })
-    mocks.createHolidayMutateAsync.mockResolvedValue(sampleHoliday)
+    mocks.createHolidayMutateAsync.mockResolvedValue({ ...sampleHoliday, leaveRecalc: { recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 } })
     mocks.deleteHolidayMutateAsync.mockResolvedValue({
       recalculatedLeaves: 0,
       refundedMinutes: 0,
@@ -196,6 +196,23 @@ describe('WorkshopHoursSettingsPanel', () => {
       })
     },
   )
+
+  it('announces re-charged leave after the saved toast, so the count is in front', async () => {
+    vi.mocked(toast.success).mockClear()
+    mocks.updateSettingsMutateAsync.mockResolvedValue({
+      ...defaultSettings,
+      leaveRecalc: { recalculatedLeaves: 1, refundedMinutes: 0, skippedLeaves: 0 },
+    })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.saveHours }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(toast.success).mock.calls.map(([message]) => message)).toEqual([
+      deSettings.workshopHours.toast.saved,
+      '1 Urlaubsbuchung neu berechnet',
+    ])
+  })
 
   it('saves timezone and weekday hours for admins', async () => {
     renderTab()
@@ -534,7 +551,7 @@ describe('WorkshopHoursSettingsPanel', () => {
 
     it('checks an edited holiday with its id and saves it only after confirmation', async () => {
       mocks.holidays = [sampleHoliday]
-      mocks.updateHolidayMutateAsync.mockResolvedValue(sampleHoliday)
+      mocks.updateHolidayMutateAsync.mockResolvedValue({ ...sampleHoliday, leaveRecalc: { recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 } })
       mocks.previewImpactMutateAsync.mockResolvedValue({ total: 1, conflicts: [conflict] })
       renderTab()
 

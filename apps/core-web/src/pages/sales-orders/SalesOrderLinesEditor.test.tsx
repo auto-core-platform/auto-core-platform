@@ -1,11 +1,14 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
 import { isSalesOrderEditable, toItemsPayload } from './SalesOrderLinesEditor'
 import * as salesOrdersApi from '@/api/sales-orders'
+import deSales from '../../../../../locales/de/sales.json'
 import { accessForRole } from '@/access/test-access'
+import { guardedNavigation } from '@/lib/navigation-guard'
+import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import type { SalesOrder } from '@/api/types'
 
 let role: 'ADMIN' | 'ACCOUNTING' = 'ADMIN'
@@ -96,5 +99,102 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
     renderDetail(order)
     expect(document.getElementById('line-0-quantity')).toBeNull()
     expect(screen.getByText('Bremsscheibe')).toBeInTheDocument()
+  })
+
+  it('WHEN the quantity is emptied and the page is left THEN it asks with line and field, and "stay" focuses it', async () => {
+    const update = renderDetail(order)
+    const quantity = document.getElementById('line-0-quantity') as HTMLInputElement
+    fireEvent.change(quantity, { target: { value: '' } })
+    const proceed = vi.fn()
+    guardedNavigation(proceed)
+
+    const reason = deSales.orders.detail.leave.line
+      .replace('{{line}}', '1')
+      .replace('{{reason}}', deSales.orders.detail.leave.quantityMissing)
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(reason)
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.leave.stay }))
+
+    await waitFor(() => expect(quantity).toHaveFocus())
+    expect(proceed).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  const typeDiscount = (value: string) =>
+    fireEvent.change(document.getElementById('line-0-discount') as HTMLInputElement, { target: { value } })
+
+  it.each(['10%', 'abc'])(
+    'WHEN the unreadable discount "%s" is typed and the page is left THEN it asks and keeps the page',
+    async (value) => {
+      const update = renderDetail(order)
+      typeDiscount(value)
+      const proceed = vi.fn()
+      guardedNavigation(proceed)
+
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent(deSales.orders.create.errors.discountInvalid)
+      expect(proceed).not.toHaveBeenCalled()
+      expect(update).not.toHaveBeenCalled()
+    },
+  )
+
+  it('WHEN a discount is typed on a line without one and the page is left THEN it is saved as percent', async () => {
+    const update = renderDetail(order)
+    typeDiscount('10')
+    const proceed = vi.fn()
+    guardedNavigation(proceed)
+
+    await waitFor(() => expect(proceed).toHaveBeenCalledTimes(1))
+    expect(update).toHaveBeenCalledWith({
+      id: 'so-1',
+      data: {
+        items: [expect.objectContaining({ id: 'l1', line_discount_type: 'PERCENTAGE', line_discount_value: 10 })],
+      },
+    })
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('WHEN an untouched order is left THEN it does not ask', () => {
+    renderDetail(order)
+    const proceed = vi.fn()
+    guardedNavigation(proceed)
+    expect(proceed).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SalesOrderDetail clearing a just typed discount (AUT-3353)', () => {
+  beforeEach(() => {
+    role = 'ADMIN'
+    vi.clearAllMocks()
+  })
+  afterEach(cleanup)
+
+  const discountInput = () =>
+    screen.getByRole('textbox', { name: deSales.orders.create.discountValueAria.replace('{{index}}', '1') })
+  const createInvoiceButton = () => document.querySelector('[data-action-id="salesOrder.createInvoice"]')
+  const wait = { timeout: 3000 }
+
+  it('saves the cleared field without discount fields in the same session', async () => {
+    const update = renderDetail(order)
+
+    fireEvent.change(discountInput(), { target: { value: '10' } })
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), wait)
+    // Let the save that the first response schedules run out, so only the clearing itself can send the second one.
+    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 250))
+
+    fireEvent.change(discountInput(), { target: { value: '' } })
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2), wait)
+    const [line] = update.mock.calls[1][0].data.items
+    expect(line).not.toHaveProperty('line_discount_type')
+    expect(line).not.toHaveProperty('line_discount_value')
+  })
+
+  it('allows the invoice again after an invalid value was cleared', async () => {
+    const update = renderDetail(order)
+
+    fireEvent.change(discountInput(), { target: { value: '150' } })
+    await waitFor(() => expect(createInvoiceButton()).toBeDisabled(), wait)
+
+    fireEvent.change(discountInput(), { target: { value: '' } })
+    await waitFor(() => expect(createInvoiceButton()).toBeEnabled(), wait)
+    expect(update).not.toHaveBeenCalled()
   })
 })

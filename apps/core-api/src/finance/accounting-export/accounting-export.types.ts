@@ -7,6 +7,7 @@ export type AccountingExportBlockerCode =
   | 'UNSUPPORTED_EXPORT_COUNTRY'
   | 'EXPORT_PROFILE_COUNTRY_MISMATCH'
   | 'ACCOUNTING_MAPPING_INCOMPLETE'
+  | 'ROUNDING_ACCOUNT_MISSING'
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
   | 'INACTIVE_SITE_BLOCKED'
@@ -18,6 +19,7 @@ export type AccountingExportBlockerCode =
   | 'PURCHASE_TAX_RATE_UNSUPPORTED'
   | 'PURCHASE_EXPORT_TAX_KEY_MISSING'
   | 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'
+  | 'TRADE_IN_ACCOUNT_MISSING'
   | 'PURCHASE_RATED_LINE_NOT_EXPORTABLE';
 
 export type AccountingExportBlocker = {
@@ -107,6 +109,8 @@ export type AccountingExportCandidate = {
   exportTaxRateAssumed?: boolean;
   /** Customer name from the frozen snapshot (readiness list only). */
   partyName?: string | null;
+  /** Supplier of an incoming bill (readiness list only). */
+  vendorId?: string;
   /** Signed gross total from the frozen snapshot; credit notes are negative. */
   grossTotal?: string | null;
 };

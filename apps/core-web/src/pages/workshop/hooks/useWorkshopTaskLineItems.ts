@@ -24,12 +24,17 @@ export interface TaskLineItemInput {
   description: string
   qty: number
   unitPrice: number
+  grossUnitPrice?: number | null
   laborOperationId?: string | null
   standardAw?: number | null
   actualHours?: number | null
   internalCostRate?: number | null
   catalogItemId?: string | null
+  taxRate?: number
+  taxReason?: string | null
   partExecutionStatus?: string | null
+  standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
+  standardTimeFitmentId?: string | null
 }
 
 export function buildUiLineItems(
@@ -43,17 +48,43 @@ export function buildUiLineItems(
     description: item.description,
     qty: item.qty,
     unitPrice: item.unitPrice,
+    grossUnitPrice: item.grossUnitPrice,
     laborOperationId: item.laborOperationId,
     standardAw: item.standardAw ?? null,
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    taxRate: item.taxRate,
+    taxReason: item.taxReason,
+    standardTimeSource: item.standardTimeSource ?? null,
+    standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
 }
 
 function isClientTempLineItemId(id: string): boolean {
   return id.startsWith('tmp-') || id.startsWith('li-')
+}
+
+/** Lines without a rate (new ones) leave it to the server's prefill. */
+function lineVatFields({ taxRate, taxReason }: Pick<TaskLineItemInput, 'taxRate' | 'taxReason'>) {
+  return taxRate === undefined ? {} : { taxRate, taxReason: taxReason ?? null }
+}
+
+function newLineFields({
+  type,
+  catalogItemId,
+  standardTimeSource,
+  standardTimeFitmentId,
+}: Pick<
+  TaskLineItemInput,
+  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId'
+>): Partial<ReplaceWorkshopTaskLineItemPayload> {
+  return {
+    ...(type === 'PART' && catalogItemId ? { catalogItemId } : {}),
+    ...(standardTimeSource ? { standardTimeSource } : {}),
+    ...(standardTimeFitmentId ? { standardTimeFitmentId } : {}),
+  }
 }
 
 export function buildApiLineItemsPayload(
@@ -72,6 +103,10 @@ export function buildApiLineItemsPayload(
       actualHours,
       internalCostRate,
       catalogItemId,
+      standardTimeSource,
+      standardTimeFitmentId,
+      taxRate,
+      taxReason,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -83,13 +118,17 @@ export function buildApiLineItemsPayload(
         standardAw: standardAw ?? null,
         actualHours: actualHours ?? null,
         internalCostRate: internalCostRate ?? null,
+        ...lineVatFields({ taxRate, taxReason }),
       }
 
       if (id && !isClientTempLineItemId(id)) {
         payload.id = id
-      } else if (type === 'PART' && catalogItemId) {
-        // Only new lines send the stock link; saved lines keep theirs on the server.
-        payload.catalogItemId = catalogItemId
+      } else {
+        // Only new lines send these; saved lines keep theirs on the server.
+        Object.assign(
+          payload,
+          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId }),
+        )
       }
 
       return payload

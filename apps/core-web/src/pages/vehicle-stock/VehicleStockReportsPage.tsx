@@ -11,7 +11,9 @@ import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type Vehic
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
 import { MarginSellerTotals } from './MarginSellerTotals'
+import { MarginTaxSchemeTotals } from './MarginTaxSchemeTotals'
 import { creditRowLabel, marginRowPath } from './margin-credit-row'
+import { exportVatCorrectionsCsv } from './vat-corrections-csv'
 import { SellerSelect } from './SellerSelect'
 import { useSellerEmployees } from './useVehicleSaleSeller'
 import type { ReportSort, ReportSortDirection } from './vehicle-stock-report-sort'
@@ -360,6 +362,7 @@ export default function VehicleStockReportsPage() {
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
     exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
+    exportVatCorrections: () => { void exportVatCorrectionsCsv(t) },
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
@@ -387,6 +390,7 @@ export default function VehicleStockReportsPage() {
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
+          <RegistryActionButton action={reportActions.vatCorrections} record={actionRecord} runContext={actionContext} access={access} variant="outline" />
           <RegistryActionButton action={reportActions.exportCsv} record={actionRecord} runContext={actionContext} access={access} variant="default" />
         </div>
       </div>
@@ -585,6 +589,7 @@ function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, 
     <>
       <MarginTotalsCard totals={totals} formatMoney={formatMoney} />
       <MarginSellerTotals sellers={totals?.by_seller} formatMoney={formatMoney} />
+      <MarginTaxSchemeTotals schemes={totals?.by_tax_scheme} formatMoney={formatMoney} />
       <GuardedReportTable
         query={marginReport}
         emptyState={emptyState}
