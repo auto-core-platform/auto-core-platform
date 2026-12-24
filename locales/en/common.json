@@ -378,6 +378,7 @@
       "partsReady": "Parts are ready: {{title}}"
     },
     "loading": "Loading…",
+    "rateLimited": "Too many requests. Retrying in {{seconds}} s.",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {
       "description": "Sign-in could not be completed. Please reload the page or sign in again.",

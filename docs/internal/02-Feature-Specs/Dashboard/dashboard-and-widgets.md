@@ -67,7 +67,7 @@ The Dashboard does **not** have dedicated backend API endpoints. It consumes the
 
 ### Parts clerk template (AUT-2861)
 
-`GET /dashboard-widgets` returns `employeeRole` of the member's own active employee record in the active tenant. A new `PARTS_CLERK` gets these count widgets instead of the general role templates (each only with its read permission); an existing or adjusted dashboard is not changed. "Reifen vorbereiten" stays the separate tyre card.
+`GET /dashboard-widgets` returns `employeeRole` of the member's own active employee record in the active tenant. A new `PARTS_CLERK` gets these count widgets instead of the general role templates (each only with its read permission); an existing or adjusted dashboard is not changed. "Reset to default" puts the same function templates back. "Reifen vorbereiten" stays the separate tyre card.
 
 | Widget | Endpoint | Target list |
 |--------|----------|-------------|

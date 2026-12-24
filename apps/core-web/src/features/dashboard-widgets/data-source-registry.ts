@@ -22,6 +22,7 @@ import {
 } from '@/api/purchase-invoice-filters'
 import { VENDOR_BRAND_FILTER_FIELD } from '@/api/vendor-list'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { MAX_LIST_PAGE_SIZE, MAX_VEHICLE_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 
 type WidgetSourceDefinition = {
@@ -72,6 +73,14 @@ function explicitWorkshopOrderHref(href: string): string {
   return `${url.pathname}${url.search}`
 }
 
+/** The payables page is the bill list fixed to posted bills, so its widget is stored as exactly that list. */
+function billListHref(href: string): string {
+  const url = new URL(href, 'http://localhost')
+  if (url.pathname !== APP_ROUTE_PATHS.payables) return href
+  url.searchParams.set('filter_status', 'POSTED')
+  return `/purchase-bills${url.search}`
+}
+
 /** The href to store for a widget created from the list the user is looking at. */
 export function widgetHrefForList(sourceKey: string, href: string): string {
   return widgetSourceDefinitions.find((source) => source.key === sourceKey)?.widgetHref?.(href) ?? href
@@ -111,6 +120,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'purchase-bills',
     pathPrefix: '/purchase-bills',
+    widgetHref: billListHref,
     // The list's status, due (`overdue`, `due_soon`, `skonto`, `pay_week`) and vendor filters, sent as the list sends them.
     serverFilterFields: ['status', 'due', 'vendorId'],
     clientFilterFields: ['vendor_invoice_number', 'vendor.name'],

@@ -93,12 +93,14 @@ export class PurchaseService {
     receivedItems: ReceivedItemInput[],
     warehouseRootId?: string,
     document?: ReceiptDocumentInput,
+    idempotencyKey?: string,
   ) {
     return this.receiptService.receiveItems(
       orderId,
       receivedItems,
       warehouseRootId,
       document,
+      idempotencyKey,
     );
   }
 

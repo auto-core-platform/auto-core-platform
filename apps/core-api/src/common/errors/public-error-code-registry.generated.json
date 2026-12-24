@@ -40,6 +40,22 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_MANUAL_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ORDER_CANCELLED": {
       "public": true,
       "params": []
@@ -1443,6 +1459,18 @@
     },
     "E_FAILED_SCHEMA_VALIDATION": {
       "public": false,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_REVIEW_REQUIRED": {
+      "public": true,
       "params": []
     },
     "E_RECEIPT_NOT_FOUND": {
@@ -4039,6 +4067,10 @@
       "public": true,
       "params": []
     },
+    "ROUNDING_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "RRP_MISSING_FOR_MARGIN_RULE": {
       "public": true,
       "params": []
@@ -4752,6 +4784,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_FEE_SET_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_IMPORT_STATUS_MISSING": {
       "public": true,
       "params": []
@@ -5253,6 +5289,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
       "params": []
@@ -5636,6 +5676,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
       "public": true,
       "params": []
@@ -5671,6 +5715,13 @@
     "WORKSHOP_ORDER_ALREADY_INVOICED": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": [
+        "siteId",
+        "siteName"
+      ]
     },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,
