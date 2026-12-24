@@ -108,6 +108,9 @@ async function open(page: Page, state: State, options: { width?: number; role?: 
   await route(new RegExp(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`), (r) =>
     r.fulfill(json({ customer_id: CUSTOMER_ID, has_overdue: false })),
   )
+  await route(/\/api\/finance\/receivables\/summary(\?.*)?$/, (r) =>
+    r.fulfill(json({ totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0, creditInvoiceCount: 0, buckets: [] })),
+  )
   await page.goto(`/customers/${CUSTOMER_ID}${query}`)
 }
 
