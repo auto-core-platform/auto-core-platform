@@ -187,7 +187,7 @@ describe('Production image version pins (AUT-167)', () => {
     expect(tags[0]).toBe(readPlaywrightVersionFromLockfile());
   });
 
-  it('pins the UI burn-in container to the lockfile version', () => {
+  it('pins both UI burn-in containers to the lockfile version', () => {
     const workflow = fs.readFileSync(UI_BURN_IN_WORKFLOW_PATH, 'utf8');
     const tags = [
       ...workflow.matchAll(
@@ -195,7 +195,8 @@ describe('Production image version pins (AUT-167)', () => {
       ),
     ].map((match) => match[1]);
 
-    expect(tags).toEqual([readPlaywrightVersionFromLockfile()]);
+    const version = readPlaywrightVersionFromLockfile();
+    expect(tags).toEqual([version, version]);
   });
 
   it('pins the nightly full-stack Playwright harness container to the lockfile version', () => {

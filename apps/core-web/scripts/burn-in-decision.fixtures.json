@@ -1,0 +1,44 @@
+[
+  {
+    "pr": 3415, "headRun": 51499611233, "baseRun": null,
+    "head": [
+      {"project": "chromium", "file": "e2e/workshop-check-in-large-photo.spec.ts", "title": "AUT-3902: large phone photos on check-in › 27 MP photo is shrunk, saved with its damage and still there after reload", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-large-photo.spec.ts", "title": "AUT-3902: large phone photos on check-in › 48 MP photo is accepted and shown in the protocol", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-large-photo.spec.ts", "title": "AUT-3902: large phone photos on check-in › rejected photo shows a message, does not block saving and can be removed", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-large-photo.spec.ts", "title": "AUT-3902: large phone photos on check-in › damage and fields are saved while a photo still waits, also across reload", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-large-photo.spec.ts", "title": "AUT-3902: large phone photos on check-in › damage added during a running upload gets its photo link once the upload ends", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN a photo has no damage THEN step 2 says so and step 3 shows it with \"Keine Schäden aufgenommen\"", "planned": 10, "runs": 10, "failures": 10, "error": "workshop-check-in-review-photos.spec.ts:60: Error: expect(locator).toHaveCount(expected) failed"},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN a photo is still uploading THEN completing waits and says why", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN an upload gives up THEN the summary says the photo is missing from the record", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN the photos cannot be loaded THEN the summary says so and completing is blocked", "planned": 10, "runs": 10, "failures": 0, "error": null}
+    ],
+    "base": []
+  },
+  {
+    "pr": 3610, "headRun": 51527486564, "baseRun": 51506731678,
+    "head": [
+      {"project": "chromium", "file": "e2e/legacy-open-items.spec.ts", "title": "Legacy open items (AUT-630) › WHEN the list API fails THEN \"Erneut versuchen\" reloads with the same filter without a page reload (375px)", "planned": 10, "runs": 10, "failures": 7, "error": "legacy-open-items.spec.ts:747: Error: expect(received).toEqual(expected) // deep equality"},
+      {"project": "chromium", "file": "e2e/legacy-open-items.spec.ts", "title": "Legacy open items (AUT-630) › WHEN the list API fails THEN \"Erneut versuchen\" reloads with the same filter without a page reload (1280px)", "planned": 10, "runs": 10, "failures": 9, "error": "legacy-open-items.spec.ts:747: Error: expect(received).toEqual(expected) // deep equality"},
+      {"project": "chromium", "file": "e2e/legacy-open-items.spec.ts", "title": "Legacy open items (AUT-630) › lists the items, filters overdue and keeps the sum signed", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/legacy-open-items.spec.ts", "title": "Legacy open items (AUT-630) › WHEN the list opens THEN settled items are hidden; WHEN \"Show settled\" is on THEN they show with a badge", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/legacy-open-items.spec.ts", "title": "Legacy open items (AUT-630) › AUT-2967: without an import the empty page guides ADMIN (375px)", "planned": 10, "runs": 10, "failures": 0, "error": null}
+    ],
+    "base": [
+      {"project": "chromium", "file": "e2e/legacy-open-items.spec.ts", "title": "Legacy open items (AUT-630) › WHEN the list API fails THEN \"Erneut versuchen\" reloads with the same filter without a page reload (375px)", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/legacy-open-items.spec.ts", "title": "Legacy open items (AUT-630) › WHEN the list API fails THEN \"Erneut versuchen\" reloads with the same filter without a page reload (1280px)", "planned": 10, "runs": 10, "failures": 0, "error": null}
+    ]
+  },
+  {
+    "pr": 3679, "headRun": 51533585530, "baseRun": 51499611233,
+    "head": [
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN a photo has no damage THEN step 2 says so and step 3 shows it with \"Keine Schäden aufgenommen\"", "planned": 10, "runs": 10, "failures": 10, "error": "workshop-check-in-review-photos.spec.ts:60: Error: expect(locator).toHaveCount(expected) failed"},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN a photo is still uploading THEN completing waits and says why", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN an upload gives up THEN the summary says the photo is missing from the record", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN the sign-in expired during the upload THEN step 3 says so and offers the retry", "planned": 10, "runs": 10, "failures": 0, "error": null},
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN the photos cannot be loaded THEN the summary says so and completing is blocked", "planned": 10, "runs": 10, "failures": 0, "error": null}
+    ],
+    "base": [
+      {"project": "chromium", "file": "e2e/workshop-check-in-review-photos.spec.ts", "title": "AUT-3918: photos and statements before the signature › WHEN a photo has no damage THEN step 2 says so and step 3 shows it with \"Keine Schäden aufgenommen\"", "planned": 10, "runs": 10, "failures": 10, "error": "workshop-check-in-review-photos.spec.ts:60: Error: expect(locator).toHaveCount(expected) failed"}
+    ]
+  }
+]
