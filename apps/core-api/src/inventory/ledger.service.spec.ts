@@ -39,6 +39,7 @@ describe('LedgerService', () => {
       purchaseOrder: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryCount: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
       catalogItem: {
         findMany: jest
           .fn()

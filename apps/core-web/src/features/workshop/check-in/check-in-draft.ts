@@ -109,17 +109,18 @@ export function hasVehicleValues(snapshot: CheckInDraftSnapshot): boolean {
 }
 
 /** The server stores markers as JSONB, which does not keep their key order. */
+function comparableMarkers(markers: CheckInDamageMarker[]) {
+  return markers.map(({ id, zone_id, type, note, media_ids }) => ({
+    id,
+    zone_id,
+    type,
+    note: note ?? '',
+    media_ids: media_ids ?? [],
+  }))
+}
+
 function comparable(snapshot: CheckInDraftSnapshot): string {
-  return JSON.stringify({
-    ...snapshot,
-    damage_markers: snapshot.damage_markers.map(({ id, zone_id, type, note, media_ids }) => ({
-      id,
-      zone_id,
-      type,
-      note: note ?? '',
-      media_ids: media_ids ?? [],
-    })),
-  })
+  return JSON.stringify({ ...snapshot, damage_markers: comparableMarkers(snapshot.damage_markers) })
 }
 
 export function snapshotsEqual(
@@ -129,40 +130,67 @@ export function snapshotsEqual(
   return comparable(left) === comparable(right)
 }
 
-export type CheckInVehicleValues = Pick<CheckInDraftSnapshot, 'odometer' | 'fuel_level'>
+type DraftField = {
+  value: (snapshot: CheckInDraftSnapshot) => unknown
+  copy: (from: CheckInDraftSnapshot, to: CheckInDraftSnapshot) => CheckInDraftSnapshot
+}
 
-export function vehicleValuesOf(snapshot: CheckInVehicleValues): CheckInVehicleValues {
-  return { odometer: snapshot.odometer, fuel_level: snapshot.fuel_level }
+function plainField(key: Exclude<keyof CheckInDraftSnapshot, 'condition' | 'damage_markers'>): DraftField {
+  return { value: (snapshot) => snapshot[key], copy: (from, to) => ({ ...to, [key]: from[key] }) }
+}
+
+function conditionField(key: 'tyre_season' | 'exterior_notes' | 'interior_notes'): DraftField {
+  return {
+    value: (snapshot) => snapshot.condition[key],
+    copy: (from, to) => ({ ...to, condition: { ...to.condition, [key]: from.condition[key] } }),
+  }
+}
+
+/** Every field a draft save sends. A field missing here would be overwritten without a conflict. */
+const DRAFT_FIELDS: Record<Exclude<keyof CheckInDraftSnapshot, 'condition'> | keyof CheckInDraftSnapshot['condition'], DraftField> = {
+  odometer: plainField('odometer'),
+  fuel_level: plainField('fuel_level'),
+  items_left: plainField('items_left'),
+  key_count: plainField('key_count'),
+  warning_lights: plainField('warning_lights'),
+  tyre_season: conditionField('tyre_season'),
+  exterior_notes: conditionField('exterior_notes'),
+  interior_notes: conditionField('interior_notes'),
+  damage_markers: {
+    value: (snapshot) => comparableMarkers(snapshot.damage_markers),
+    copy: (from, to) => ({ ...to, damage_markers: from.damage_markers }),
+  },
 }
 
 /**
- * Compares a newer server record with the open draft (AUT-3909: km and fuel can be corrected on the order).
- * `taken` holds the values the server changed that the draft may adopt. `conflict` is set when the user has
- * changed the same field to something else.
+ * Compares a newer server record with the open draft, field by field. `merged` is the draft with the fields that
+ * only the server changed. `conflict` is set when the user has changed the same field to something else.
  */
-export function reconcileVehicleValues({
+export function reconcileDraft({
   server,
-  seen,
+  base,
+  own,
   draft,
-  inFlight,
-  unanswered = [],
 }: {
-  server: CheckInVehicleValues
-  /** What the server held when the draft last agreed with it. */
-  seen: CheckInVehicleValues
-  draft: CheckInVehicleValues
-  /** The snapshot currently being saved: finding it on the server is our own write. */
-  inFlight: CheckInVehicleValues | null
-  /** Snapshots sent without an answer: the server may hold any of them (AUT-3901). */
-  unanswered?: CheckInVehicleValues[]
-}): { taken: Partial<CheckInVehicleValues>; conflict: boolean } {
-  const taken: Partial<CheckInVehicleValues> = {}
+  server: CheckInDraftSnapshot
+  /** The record the draft is based on, as sent and as stored. */
+  base: CheckInDraftSnapshot[]
+  /** Saves of this device whose result is not known: the server may hold any of them (AUT-3901). */
+  own: CheckInDraftSnapshot[]
+  draft: CheckInDraftSnapshot
+}): { merged: CheckInDraftSnapshot; serverChanged: boolean; taken: boolean; conflict: boolean } {
+  let merged = draft
+  let serverChanged = false
   let conflict = false
-  for (const field of ['odometer', 'fuel_level'] as const) {
-    const value = server[field]
-    if (value === seen[field] || [inFlight, ...unanswered].some((own) => own?.[field] === value)) continue
-    if (draft[field] === seen[field] || draft[field] === value) taken[field] = value
+  for (const { value, copy } of Object.values(DRAFT_FIELDS)) {
+    const text = (snapshot: CheckInDraftSnapshot) => JSON.stringify(value(snapshot))
+    const onServer = text(server)
+    if (base.some((content) => text(content) === onServer)) continue
+    serverChanged = true
+    const mine = text(draft)
+    if (mine === onServer || own.some((content) => text(content) === onServer)) continue
+    if (base.some((content) => text(content) === mine)) merged = copy(server, merged)
     else conflict = true
   }
-  return { taken, conflict }
+  return { merged, serverChanged, taken: merged !== draft, conflict }
 }

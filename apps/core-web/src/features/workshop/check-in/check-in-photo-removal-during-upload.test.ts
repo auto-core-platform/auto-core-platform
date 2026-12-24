@@ -121,6 +121,7 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
         serverMedia: [{ id: 'a' }],
         removeQueuedPhoto: removeQueuedCheckInPhoto,
         flushDraft: async () => undefined,
+        onDeleted: () => undefined,
         sendTurn,
         refetchRevision: async () => server.revision,
         onRemoved: async () => undefined,

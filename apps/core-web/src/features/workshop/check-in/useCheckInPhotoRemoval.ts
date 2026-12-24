@@ -15,6 +15,8 @@ type Options = {
   /** Shared with draft saves and uploads, which move the revision too. */
   sendTurn: CheckInSendTurn
   refetchRevision: () => Promise<number | undefined>
+  /** The server dropped the photo, also from the damage markers it stored. */
+  onDeleted: (mediaId: string) => void
   onRemoved: (mediaId: string) => Promise<void>
 }
 
@@ -67,7 +69,11 @@ export function useCheckInPhotoRemoval(options: Options) {
     // Only on the device: the draft is cleaned together with the queue entry.
     if (!onServer) drop()
     if (queued) await optionsRef.current.removeQueuedPhoto(mediaId)
-    if (onServer && !(await deleteOnServer(mediaId, drop))) return false
+    const dropDeleted = () => {
+      optionsRef.current.onDeleted(mediaId)
+      drop()
+    }
+    if (onServer && !(await deleteOnServer(mediaId, dropDeleted))) return false
     await optionsRef.current.onRemoved(mediaId)
     return true
   }

@@ -19,6 +19,12 @@ export const EXTRA_WORK_MODES = [
   'CUSTOMER_AGREED',
 ] as const;
 
+/** AUT-4400: who carries an issued extra part instead of the customer. */
+export const EXTRA_WORK_ISSUED_BEARERS = ['GOODWILL', 'INTERNAL'] as const;
+
+const movesIssued = (dto: ResolveWorkshopExtraWorkDto) =>
+  dto.issued_lines_bearer !== undefined;
+
 const agreed = (dto: ResolveWorkshopExtraWorkDto) =>
   dto.mode === 'CUSTOMER_AGREED';
 
@@ -27,6 +33,29 @@ export class ResolveWorkshopExtraWorkDto {
   @ApiProperty({ enum: EXTRA_WORK_MODES })
   @IsIn(EXTRA_WORK_MODES)
   mode!: (typeof EXTRA_WORK_MODES)[number];
+
+  @ApiPropertyOptional({
+    enum: EXTRA_WORK_ISSUED_BEARERS,
+    description:
+      'LIMIT_TO_APPROVED only: moves issued extra parts to this cost bearer instead of removing them.',
+  })
+  @ValidateIf(movesIssued)
+  @IsIn(EXTRA_WORK_ISSUED_BEARERS)
+  issued_lines_bearer?: (typeof EXTRA_WORK_ISSUED_BEARERS)[number];
+
+  @ApiPropertyOptional({
+    minLength: 2,
+    maxLength: 500,
+    description: 'Required with issued_lines_bearer.',
+  })
+  @ValidateIf(movesIssued)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @Length(2, 500)
+  @MaxLength(500)
+  reason?: string;
 
   @ApiPropertyOptional({
     minLength: 2,
@@ -71,4 +100,39 @@ export class WorkshopExtraWorkResolutionDto {
     description: 'Gross total of the order after the resolution.',
   })
   total_gross!: string;
+}
+
+export class WorkshopExtraWorkIssuedLineDto {
+  @ApiProperty()
+  line_id!: string;
+
+  @ApiProperty()
+  task_id!: string;
+
+  @ApiProperty()
+  description!: string;
+
+  @ApiProperty({
+    description:
+      'True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone.',
+  })
+  movable!: boolean;
+}
+
+/** AUT-4400: issued parts that stand in the way of limiting the order. */
+export class WorkshopExtraWorkIssuedDto {
+  @ApiProperty({
+    description:
+      'Goodwill and internal can only be chosen with split invoicing.',
+  })
+  split_invoicing_enabled!: boolean;
+
+  @ApiProperty({
+    description:
+      'Goodwill is invoiced to a payer: false when none is set for the vehicle brand.',
+  })
+  goodwill_payer_configured!: boolean;
+
+  @ApiProperty({ type: [WorkshopExtraWorkIssuedLineDto] })
+  issued_lines!: WorkshopExtraWorkIssuedLineDto[];
 }

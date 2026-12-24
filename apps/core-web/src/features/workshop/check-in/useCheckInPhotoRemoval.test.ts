@@ -19,6 +19,7 @@ function setup(queuedUploadIds: string[], serverMediaIds: string[]) {
     serverMedia: serverMediaIds.map((id) => ({ id })),
     removeQueuedPhoto: vi.fn().mockResolvedValue(undefined),
     flushDraft: vi.fn().mockResolvedValue(undefined),
+    onDeleted: vi.fn(),
     sendTurn: createCheckInSendTurn(),
     refetchRevision: vi.fn().mockResolvedValue(7),
     onRemoved: vi.fn().mockResolvedValue(undefined),
@@ -45,6 +46,7 @@ describe('AUT-3908: useCheckInPhotoRemoval', () => {
     await expect(remove('a')).resolves.toBe(true)
     expect(options.flushDraft).toHaveBeenCalled()
     expect(deleteWorkshopCheckInMedia).toHaveBeenCalledWith('order-1', 'a', 7)
+    expect(options.onDeleted).toHaveBeenCalledWith('a')
     expect(options.onRemoved).toHaveBeenCalledWith('a')
   })
 
