@@ -27,7 +27,8 @@
     "tyreSet": "Reifensatz",
     "addSet": "Satz hinzufügen",
     "allSets": "Alle Sätze",
-    "dueForSwap": "Fällig zum Wechsel"
+    "dueForSwap": "Fällig zum Wechsel",
+    "acceptReturn": "Rückware annehmen"
   },
   "supersession": {
     "supersededBy": "Ersetzt durch {{sku}}",
@@ -741,10 +742,12 @@
       "returnDialog": {
         "reasonRequired": "Grund wählen",
         "title": "Nicht empfangene Ware zurückbuchen?",
-        "effect": "Die Ware gilt danach als zurück im Quelllager.",
+        "effect": "Die Ware bleibt unterwegs, bis das Quelllager sie annimmt.",
         "hintLabel": "Hinweis zur Rückbuchung",
         "reasonLegend": "Grund",
-        "confirm": "Zurückbuchen"
+        "confirm": "Zurückbuchen",
+        "wrongItem": "Stattdessen geliefert ({{part}})",
+        "wrongItemPlaceholder": "Teilenummer oder Text"
       },
       "returnReasons": {
         "TRANSPORT_DAMAGE": "Transportschaden",
@@ -764,7 +767,7 @@
         "cancelled": "Umlagerung storniert",
         "shipped": "Umlagerung versendet",
         "received": "Ware empfangen",
-        "returned": "Nicht empfangene Ware zurückgebucht",
+        "returned": "Rückweg gemeldet",
         "actionFailed": "Aktion fehlgeschlagen",
         "switchSiteBeforeShip": "Wechseln Sie zum Quellstandort, bevor Sie versenden",
         "selectSourceBins": "Wählen Sie für jede freigegebene Position einen Quell-Lagerplatz",
@@ -772,7 +775,8 @@
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
         "qtyInvalid": "Menge prüfen",
-        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
+        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen",
+        "returnAccepted": "Rückware angenommen"
       },
       "availability": {
         "binsLabel": "Verfügbar je Lagerplatz",
@@ -799,7 +803,9 @@
           "CANCELLED": "Storniert",
           "SHIPPED": "Versendet",
           "RECEIVED": "Empfangen",
-          "RETURNED": "Zurückgebucht"
+          "RETURN_ANNOUNCED": "Rückweg gemeldet",
+          "RETURN_BLOCKED": "Rückware angenommen: gesperrt",
+          "RETURNED": "Zurück ins Regal gebucht"
         },
         "by": "von {{name}}",
         "lineQty": "{{qty}} × {{label}}"
@@ -809,7 +815,30 @@
       "partialApproval": "Teilmenge",
       "neededBy": "Benötigt bis",
       "workshopOrder": "Werkstattauftrag",
-      "note": "Notiz"
+      "note": "Notiz",
+      "switchToSourceSiteForReturn": "Wechseln Sie den aktiven Standort zu {{site}}, um die Rückware anzunehmen.",
+      "acceptDialog": {
+        "title": "Rückware angekommen?",
+        "hintLabel": "Hinweis zur Annahme",
+        "effect": "Erst nach der Annahme ist die Ware verfügbar. Gesperrte Ware wird nie frei verfügbar.",
+        "qty": "Menge * (max. {{max}})",
+        "binLabel": "Lagerplatz *",
+        "bin": "Lagerplatz für {{part}}",
+        "arrived": "{{part}} ist angekommen",
+        "confirm": "Ankunft bestätigen",
+        "missing": {
+          "qty": "Gültige Menge eingeben",
+          "none": "Mindestens eine Position wählen",
+          "bin": "Lagerplatz wählen"
+        }
+      },
+      "disposition": {
+        "RESTOCK": "Zurück ins Regal",
+        "BLOCKED": "Beschädigt, gesperrt"
+      },
+      "returningNote": "Auf dem Rückweg: {{qty}}",
+      "blockedNote": "Gesperrt: {{qty}}",
+      "wrongItemFound": "Stattdessen geliefert: {{item}}"
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -853,7 +882,8 @@
       "shipFailed": "Umlagerung konnte nicht versandt werden",
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
-      "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+      "historyLoadFailed": "Verlauf konnte nicht geladen werden",
+      "acceptReturnFailed": "Rückware konnte nicht angenommen werden"
     },
     "notices": {
       "requested": "Neue Anfrage {{number}} aus {{site}}",
@@ -899,7 +929,8 @@
         "season": "Saison",
         "status": "Status",
         "bin": "Regal / Platz",
-        "swapDue": "Wechsel fällig"
+        "swapDue": "Wechsel fällig",
+        "fee": "Gebühr"
       },
       "exportFailed": "CSV-Export fehlgeschlagen",
       "dueCount": "Fällig zum Wechsel ({{count}})",
@@ -938,12 +969,16 @@
             "NO_EMAIL": "Keine E-Mail-Adresse",
             "NO_CONSENT": "Keine Einwilligung",
             "NOT_AVAILABLE": "Nicht mehr eingelagert",
-            "SELLER_INCOMPLETE": "Betriebsdaten fehlen"
+            "SELLER_INCOMPLETE": "Betriebsdaten fehlen",
+            "CUSTOMER_BLOCKED": "Kunde gesperrt",
+            "HAS_APPOINTMENT": "Hat schon Termin am {{date}}",
+            "RECENTLY_REMINDED": "Schon erinnert am {{date}}"
           },
           "sampleTitle": "Beispielnachricht",
           "confirm": "Senden ({{count}})",
           "sending": "Wird gesendet…",
           "sendError": "Versand fehlgeschlagen.",
+          "nobody": "Niemand zu benachrichtigen.",
           "done_one": "{{count}} Erinnerung versendet.",
           "done_other": "{{count}} Erinnerungen versendet.",
           "close": "Fertig",
@@ -981,10 +1016,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Austausch empfohlen"
       },
+      "rim": "Felge: {{value}}",
       "rimType": {
-        "NONE": "Ohne Felge",
-        "STEEL": "Stahl",
-        "ALLOY": "Alu"
+        "NONE": "Nur Reifen",
+        "STEEL": "Stahlfelge",
+        "ALLOY": "Alufelge",
+        "UNKNOWN": "nicht angegeben"
       }
     },
     "printTag": {
@@ -1088,7 +1125,9 @@
       "conflict": "Geändert. Liste aktualisiert.",
       "failed": "Speichern fehlgeschlagen.",
       "dotWarning": "DOT prüfen",
-      "multipleSets": "Mehrere Sätze",
+      "clarifySet": "Satz klären",
+      "chooseSet": "Diesen Satz wählen",
+      "setAssigned": "Satz zugeordnet",
       "widgetTitle": "Reifen vorbereiten",
       "openOfTotal": "{{open}} / {{total}} offen",
       "urgentCount": "{{count}} dringend",
@@ -1206,13 +1245,25 @@
       "cmdSign": "Einlagerungsschein unterschreiben"
     },
     "fee": {
-      "option": "Einlagerungsgebühr {{amount}} auf Auftrag"
+      "option": "Einlagerungsgebühr {{amount}} auf Auftrag",
+      "bill": "Gebühr verrechnen",
+      "order": "Auftrag",
+      "newOrder": "Neuen Auftrag anlegen",
+      "submit": "Verrechnen",
+      "orderReason": "Bitte einen Auftrag wählen.",
+      "billed": "Gebühr verrechnet",
+      "failed": "Gebühr nicht verrechnet"
     },
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
       "confirm": "Trotzdem belegen",
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
+    },
+    "otherSet": {
+      "title": "Anderen Satz ausgeben?",
+      "body": "Für diesen Auftrag ist ein anderer Satz zugeordnet. Die Zuordnung wird entfernt.",
+      "confirm": "Trotzdem ausgeben"
     },
     "outbound": {
       "title": "Auszulagernder Satz",
@@ -1241,7 +1292,12 @@
       "submit": "Räderwechsel buchen",
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
-      "partial": "Auslagerung gebucht. Einlagerung steht noch aus."
+      "measure": "Abmontierte Räder messen",
+      "unmeasured": "Satz wird als noch nicht gemessen markiert",
+      "outgoingRequired": "Satz zum Ausgeben wählen",
+      "checkPending": "Satz wird geprüft …",
+      "checkFailed": "Satz konnte nicht geprüft werden",
+      "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
     }
   },
   "unit": {

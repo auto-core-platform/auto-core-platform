@@ -28,6 +28,8 @@ function database(options: {
   missing?: boolean;
   status?: string;
   split?: boolean;
+  billingRound?: number;
+  invoices?: unknown[];
 }) {
   const orderFindFirst = jest.fn(async (_args: unknown) =>
     options.missing
@@ -36,7 +38,8 @@ function database(options: {
           id: 'wo-1',
           status: options.status ?? 'IN_PROGRESS',
           purpose: 'CUSTOMER_SERVICE',
-          invoices: [],
+          billing_round: options.billingRound ?? 0,
+          invoices: options.invoices ?? [],
           tasks: [{ id: 't1', line_items: options.lines ?? [labor, part] }],
         },
   );
@@ -103,10 +106,45 @@ describe('loadShopSuppliesPreview (AUT-4048)', () => {
     ).resolves.toMatchObject({ net: '6.00' });
   });
 
+  const invoiceOf = (round: number, lineIds: string[]) => ({
+    id: `inv-${round}`,
+    billing_round: round,
+    fully_credited_at: null,
+    items: lineIds.map((id) => ({ workshop_task_line_item_id: id })),
+  });
+
+  it('leaves out what an earlier billing round invoiced', async () => {
+    const lines = [labor, { ...labor, id: 'li-new', quantity: 1 }];
+    const invoices = [invoiceOf(0, ['li-labor'])];
+
+    await expect(
+      load(database({ lines, invoices, billingRound: 1 }).tx),
+    ).resolves.toMatchObject({ net: '3.00' });
+    await expect(
+      load(
+        database({
+          invoices: [invoiceOf(0, ['li-labor', 'li-part'])],
+          billingRound: 1,
+        }).tx,
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it('keeps the surcharge while the draft of the current round exists', async () => {
+    const invoices = [invoiceOf(0, ['li-labor', 'li-part'])];
+
+    await expect(load(database({ invoices }).tx)).resolves.toMatchObject({
+      net: '6.00',
+    });
+  });
+
   it.each([
     ['the surcharge is off', { enabled: false }],
     ['the order has no lines', { lines: [] }],
-    ['all work is internal', { lines: [{ ...labor, cost_bearer: 'INTERNAL' }] }],
+    [
+      'all work is internal',
+      { lines: [{ ...labor, cost_bearer: 'INTERNAL' }] },
+    ],
     ['the order is cancelled', { status: 'CANCELLED' }],
     ['nothing is in the base', { lines: [part] }],
   ])('returns null when %s', async (_name, options) => {

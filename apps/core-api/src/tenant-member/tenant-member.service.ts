@@ -75,6 +75,7 @@ import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
 import { syncMemberShadowFromLegacy } from '../permissions/shadow-roles.js';
 import { cleanupSavedViewsForRemovedMember } from '../saved-views/saved-views.cleanup.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 type MembershipGuardClient = Pick<
   Prisma.TransactionClient,
@@ -147,7 +148,7 @@ export class TenantMemberService {
       this.systemPrisma.tenantMember.findMany({
         where,
         include: { user: true },
-        orderBy: [{ createdAt: 'asc' }],
+        orderBy: withIdTieBreak([{ createdAt: 'asc' }]),
         skip,
         take: limit,
       }),

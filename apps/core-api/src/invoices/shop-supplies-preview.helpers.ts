@@ -15,7 +15,9 @@ import {
 import {
   buildCurrentDraftLines,
   isSplitInvoicingEnabled,
+  withoutCurrentRound,
 } from './invoice-split-creation.helpers.js';
+import { billedLineFilter } from './invoice-billing-rounds.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
 
 export type ShopSuppliesPreview = {
@@ -24,11 +26,14 @@ export type ShopSuppliesPreview = {
   tax_rate: string;
 };
 
-/** Without a line someone pays for, the draft builder refuses the order: there is nothing to preview. */
+/** Without an unbilled line someone pays for, the draft builder refuses the order: there is nothing to preview. */
 function hasInvoiceableLine(order: WorkshopOrderForDraftInvoice): boolean {
+  const isBilled = billedLineFilter(order);
   return (order.tasks ?? []).some((task) =>
     sortedBillableLinesOfTask(task).some(
-      (line) => effectiveLineCostBearer(task, line) !== CostBearer.INTERNAL,
+      (line) =>
+        !isBilled(line.id) &&
+        effectiveLineCostBearer(task, line) !== CostBearer.INTERNAL,
     ),
   );
 }
@@ -59,11 +64,13 @@ export async function loadShopSuppliesPreview(
     return null;
   }
   const shopSupplies = await loadShopSuppliesSettings(tx, tenantId, siteId);
-  if (!shopSupplies || !hasInvoiceableLine(order)) {
+  // AUT-4049: lines of earlier billing rounds are billed already; the current draft's own lines are not.
+  const open = withoutCurrentRound(order);
+  if (!shopSupplies || !hasInvoiceableLine(open)) {
     return null;
   }
   const lines = await buildCurrentDraftLines(tx, {
-    order,
+    order: open,
     tenantId,
     orderSiteId: siteId,
     shopSupplies,

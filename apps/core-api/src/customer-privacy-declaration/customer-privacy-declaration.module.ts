@@ -9,6 +9,7 @@ import { SignatureModule } from '../signature/signature.module.js';
 import { CustomerPrivacyDeclarationController } from './customer-privacy-declaration.controller.js';
 import { CustomerPrivacyDeclarationOptionsService } from './customer-privacy-declaration-options.service.js';
 import { CustomerPrivacyDeclarationService } from './customer-privacy-declaration.service.js';
+import { CustomerPrivacyPaperService } from './customer-privacy-paper.service.js';
 import { PrivacyDeclarationSignatureHandler } from './privacy-declaration-signature.handler.js';
 
 /**
@@ -29,6 +30,7 @@ import { PrivacyDeclarationSignatureHandler } from './privacy-declaration-signat
   providers: [
     CustomerPrivacyDeclarationService,
     CustomerPrivacyDeclarationOptionsService,
+    CustomerPrivacyPaperService,
     PrivacyDeclarationSignatureHandler,
   ],
 })

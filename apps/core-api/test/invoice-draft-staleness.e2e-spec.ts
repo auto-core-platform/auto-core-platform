@@ -144,6 +144,37 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
     expect(Number(issued.body.total_net)).toBeCloseTo(150);
   });
 
+  it('AUT-4046 stores a line discount on the draft and keeps it through regenerate and issue', async () => {
+    const { orderId, taskId, invoiceId, firstLine } =
+      await createOrderWithDraft();
+    const draft = await prisma.invoiceItem.findFirstOrThrow({
+      where: { invoice_id: invoiceId, tenant_id: tenantId },
+    });
+    await auth(api().patch(`/api/invoices/${invoiceId}/discounts`))
+      .send({
+        lineItems: [
+          { id: draft.id, discountType: 'PERCENTAGE', discountValue: 10 },
+        ],
+      })
+      .expect(200);
+    const stored = () =>
+      prisma.invoice.findFirstOrThrow({
+        where: { id: invoiceId, tenant_id: tenantId },
+      });
+    expect(Number((await stored()).total_net)).toBeCloseTo(90);
+
+    await addLoanerLine(orderId, taskId, firstLine);
+    await auth(api().patch(`/api/invoices/${invoiceId}/regenerate`)).expect(
+      200,
+    );
+    expect(Number((await stored()).total_net)).toBeCloseTo(140);
+
+    const issued = await auth(
+      api().patch(`/api/invoices/${invoiceId}/issue`),
+    ).expect(200);
+    expect(Number(issued.body.total_net)).toBeCloseTo(140);
+  });
+
   it('issues a draft that matches its order as before', async () => {
     const { invoiceId } = await createOrderWithDraft();
     const issued = await auth(

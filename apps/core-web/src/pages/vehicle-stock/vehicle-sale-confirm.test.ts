@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
-import { buildVehicleSaleConfirmSummary, type VehicleSaleConfirmInput } from './vehicle-sale-confirm'
+import { buildVehicleSaleConfirmSummary, confirmedVehicleSale, type VehicleSaleConfirmInput } from './vehicle-sale-confirm'
 
 const t = ((key: string, opts?: Record<string, unknown>) => {
   const value = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], deVehicleStock)
@@ -14,7 +14,7 @@ const complete: VehicleSaleConfirmInput = {
   handoverDate: '2026-12-10',
   buyerIsConsumer: true,
   garantieMonths: 12,
-  tradeIn: { make: 'Skoda', model: 'Octavia', purchase_price: 5000 },
+  tradeIn: { make: 'Skoda', model: 'Octavia', vin: 'WVWZZZ1KZAW000001', purchase_price: 5000 },
 }
 
 describe('buildVehicleSaleConfirmSummary', () => {
@@ -56,5 +56,25 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain('Warnung: Kampagne UIA-KA-12 „Software-Update Steuergerät“ offen.')
     expect(text).toContain(deVehicleStock.sale.confirm.irreversible)
     expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain('offen.')
+  })
+
+  it('lists the deposit and the rest and warns that the invoice does not show it (AUT-3575)', () => {
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, deposit: { amount: 1000, rest: 18990 } })
+    expect(text).toContain('Anzahlung')
+    expect(text).toContain('1.000')
+    expect(text).toContain('18.990')
+    expect(text).toContain(deVehicleStock.sale.deposit.notOnInvoice)
+    expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain('Anzahlung')
+  })
+})
+
+describe('confirmedVehicleSale', () => {
+  it('AUT-4398: takes price, buyer and the trade-in value and VIN the confirmation showed', () => {
+    const facts = { sale_price: 7300, customer_id: 'buyer-1' }
+    expect(confirmedVehicleSale(facts, complete.tradeIn)).toEqual({
+      ...facts,
+      trade_in: { vin: 'WVWZZZ1KZAW000001', allowance: 5000 },
+    })
+    expect(confirmedVehicleSale(facts, null)).toEqual({ ...facts, trade_in: null })
   })
 })

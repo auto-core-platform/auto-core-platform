@@ -42,6 +42,16 @@ Delete fails if the customer still owns a sales order, invoice, workshop order, 
 
 Next: [Vehicles](/en/workflows/vehicles) if a car is on the driveway, or [Sales orders](/en/workflows/sales-orders) for a counter sale.
 
+## Data protection
+
+Only **OWNER** and **ADMIN** see the **Data protection** card on the customer record: **Download access report** (Art. 15), **Export data** (Art. 20) and **Erase data**. All three are also in **Ctrl+K** (for example **GDPR** or **access**). Before erasing, the dialog shows open invoices and orders and asks for the customer's name. Erasing anonymises the customer data and cannot be undone; documents are kept. Other roles who delete a customer with history see: **Please ask an administrator.**
+
+## Merge duplicate customers
+
+On the duplicate record click **Merge** (also in Ctrl+K) and choose the **target customer**. Differing master data is shown side by side, followed by the number of vehicles, orders and invoices. **Merge permanently** moves everything to the target and removes the other record. Issued documents stay unchanged, a withdrawal keeps applying, and old links lead to the target. This cannot be undone. Allowed for **OWNER**, **ADMIN** and **SALES**.
+
+Not possible if both are invoiced for the same order, both have an open privacy signature, or one record was erased under GDPR.
+
 ## Name, greeting and billing
 
 Without a name the form does not save: **Please enter a last or first name.** or **Please enter a company name.** The hint is *** Required**.

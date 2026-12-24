@@ -265,6 +265,20 @@ describe('GlobalExceptionFilter', () => {
     expect(mockLoggerWarn).toHaveBeenCalledTimes(1);
   });
 
+  it('never echoes a Prisma validation message, which quotes the query and tenant', () => {
+    const exception = new Prisma.PrismaClientValidationError(
+      'Invalid `prisma.inventoryTransaction.findMany()` invocation: tenant-999',
+      { clientVersion: '7.0.0' },
+    );
+
+    filter.catch(exception, mockHost);
+
+    expect(mockStatus).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(JSON.stringify(mockJson.mock.calls[0][0])).not.toMatch(
+      /prisma|tenant-999/i,
+    );
+  });
+
   it('handles Domain ApplicationErrors properly', () => {
     const exception = new ConflictError('Order conflict');
     filter.catch(exception, mockHost);

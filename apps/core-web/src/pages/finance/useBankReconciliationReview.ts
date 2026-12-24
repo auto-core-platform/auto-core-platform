@@ -16,7 +16,6 @@ import {
   useIgnoreBankTransaction,
   useImportBankStatement,
   useUndoBankTransaction,
-  type BankSuggestion,
   type BankTransactionFilters,
   type BankRecordedTransfer,
   type BankSuggestionsResponse,
@@ -44,7 +43,9 @@ import { bankImportToast } from './bankImportResultToast'
 import { useBankFilteredSummary } from './useBankTransactionFilters'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
+import { useBankSuggestionSelection } from './useBankSuggestionSelection'
 import { useBankReturnDebit } from './useBankReturnDebit'
+import { useBankBulkMatch } from './useBankBulkMatch'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
@@ -397,6 +398,11 @@ function useBankReconciliationPalette(params: {
   onUndoAllocation: (allocation: BankTransactionAllocation) => void
   onUpload: () => void
   onOpenAccounting: () => void
+  bulkItems: Parameters<typeof publishSelectionPaletteSection>[0] extends infer S
+    ? S extends { items: infer I }
+      ? I
+      : never
+    : never
 }) {
   const { t } = useTranslation('finance')
   const {
@@ -416,6 +422,7 @@ function useBankReconciliationPalette(params: {
     onUndoAllocation,
     onUpload,
     onOpenAccounting,
+    bulkItems,
   } = params
 
   useEffect(() => {
@@ -448,6 +455,7 @@ function useBankReconciliationPalette(params: {
         icon: Undo2,
         onSelect: () => onUndoAllocation(allocation),
       })),
+      ...bulkItems,
       { id: ENTITY_ACTION_IDS.bankStatementUpload, label: t('bankReconciliation.uploadStatement'), description: '', icon: Upload, onSelect: onUpload },
       ...(canManageReconciliation
         ? [{ id: ENTITY_ACTION_IDS.bankAccountingOpen, label: t('bankReconciliation.accounting.open'), description: '', icon: FileSpreadsheet, onSelect: onOpenAccounting }]
@@ -455,7 +463,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, bulkItems, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -691,6 +699,7 @@ function useBankStatusFilter(onResetSelection: () => void) {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
+          next.delete('tx')
           if (nextStatus === 'UNMATCHED') {
             next.delete('status')
           } else {
@@ -808,13 +817,6 @@ function useBankTransactionData(
   enabled: boolean,
 ) {
   const { ignoredKind, setIgnoredKind } = useIgnoredKind(onResetSelection)
-  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
-  const [isSelectionExplicit, setIsSelectionExplicit] = useState(false)
-  const selectSuggestion = useCallback((index: number) => {
-    setSelectedSuggestionIndex(index)
-    setIsSelectionExplicit(true)
-  }, [])
-
   const transactionsQuery = useBankTransactions(statusFilter, filters, enabled, ignoredKind)
   const transactionsQueryKey = useBankTransactionsKey(statusFilter, filters, ignoredKind)
   const transactions = useMemo(
@@ -830,23 +832,18 @@ function useBankTransactionData(
   )
 
   const activeTxId = selectedTx?.id ?? null
-  useEffect(() => {
-    setSelectedSuggestionIndex(0)
-    setIsSelectionExplicit(false)
-  }, [activeTxId])
-
   const hasOpenTx = isOpenBankTransaction(selectedTx)
   const suggestionsQuery = useBankTransactionSuggestions(hasOpenTx ? activeTxId : null)
   const suggestions = useMemo(
     () => (hasOpenTx ? (suggestionsQuery.data?.data ?? []).slice(0, 3) : []),
     [hasOpenTx, suggestionsQuery.data],
   )
-  const selectedSuggestion: BankSuggestion | null =
-    suggestions[selectedSuggestionIndex] ?? suggestions[0] ?? null
+  const selection = useBankSuggestionSelection(activeTxId, suggestions)
+  const { selectedSuggestion } = selection
 
   const canEnterConfirm = canConfirmWithEnter(
     selectedSuggestion ? assessBankSuggestion(selectedSuggestion, selectedTx?.reference_text) : null,
-    isSelectionExplicit,
+    selection.isSelectionExplicit,
   )
 
   return {
@@ -859,9 +856,10 @@ function useBankTransactionData(
     suggestions,
     suggestionsQuery,
     recordedTransfers: recordedTransfersOf(suggestionsQuery.data),
-    selectedSuggestionIndex,
-    setSelectedSuggestionIndex: selectSuggestion,
+    selectedSuggestionIndex: selection.selectedSuggestionIndex,
+    setSelectedSuggestionIndex: selection.selectSuggestionIndex,
     selectedSuggestion,
+    tiedCount: selection.tiedCount,
     canEnterConfirm,
   }
 }
@@ -887,6 +885,9 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
     confirmTarget: manual.pick ? manual.target : picking.target,
     // A manual pick or checked invoices (incl. the pre-checked exact-sum combination) skip the weak-suggestion Enter gate.
     canEnterConfirm: manual.pick || picking.isMulti ? true : data.canEnterConfirm,
+    tiedCount: manual.pick || picking.isMulti ? 0 : data.tiedCount,
+    // A manual pick replaces the suggestion, so no card stays highlighted.
+    selectedSuggestionIndex: manual.pick ? -1 : data.selectedSuggestionIndex,
   }
 }
 
@@ -910,8 +911,10 @@ function useDetailSheetState(
   selectedId: string | undefined,
   setSelectedTxId: (id: string | null) => void,
   compact: boolean,
+  linkedTxId: string | undefined,
 ) {
-  const [openedTxId, setOpenedTxId] = useState<string | null>(null)
+  // A deep link opens the sheet of its transaction right away.
+  const [openedTxId, setOpenedTxId] = useState<string | null>(linkedTxId ?? null)
   const selectTx = useCallback(
     (id: string | null) => {
       setSelectedTxId(id)
@@ -947,6 +950,26 @@ function useUndoDialogActions(
   return { requestUndoConfirmation, confirmUndoDialog }
 }
 
+/** The listed transactions: the match filter of the bulk matching narrows the list query. */
+function useBankListData(params: {
+  statusFilter: Parameters<typeof useBankTransactionData>[0]
+  filterState: ReturnType<typeof useBankFilteredSummary>['filterState']
+  canManage: boolean
+  selectedTxId: string | null
+  resetSelection: () => void
+}) {
+  const { statusFilter, filterState, canManage, selectedTxId, resetSelection } = params
+  const bulk = useBankBulkMatch({ filterState, statusFilter, canManage })
+  const data = useBankTransactionData(
+    statusFilter,
+    bulk.listFilters,
+    selectedTxId,
+    resetSelection,
+    !filterState.periodReversed,
+  )
+  return { bulk, data }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -956,21 +979,22 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
-  const data = useBankTransactionData(
+  const { bulk, data } = useBankListData({
     statusFilter,
-    filterState.filters,
+    filterState,
+    canManage: canManageReconciliation,
     selectedTxId,
     resetSelection,
-    !filterState.periodReversed,
-  )
+  })
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const { detailOpen, detailHidden, selectTx, closeDetail } = useDetailSheetState(
     data.selectedTx?.id,
     setSelectedTxId,
     compact,
+    filterState.filters.tx,
   )
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
-  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
+  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount, selectedSuggestionIndex } =
     useBankConfirmTarget(data)
   const showOpenTransactions = useCallback(() => setStatusFilter('UNMATCHED'), [setStatusFilter])
   const mutations = useBankReconciliationMutations({
@@ -1032,9 +1056,11 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     onUndo: requestUndoConfirmation,
     onUpload: onTriggerUpload,
     onOpenAccounting,
+    bulkItems: bulk.paletteItems,
   })
 
   return {
+    bulk,
     statusFilter,
     setStatusFilter,
     filterState,
@@ -1044,12 +1070,14 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     selectTx,
     closeDetail,
     ...data,
+    selectedSuggestionIndex,
     selectSuggestion,
     toggleSuggestion,
     checks,
     availableAmount: transferRemainder(data.selectedTx),
     manual,
     canConfirm: Boolean(confirmTarget),
+    tiedCount,
     canUndoTransaction,
     returnDebit,
     canManageReconciliation,

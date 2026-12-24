@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
+import { PLANNER_MOVE_UNDO_MS, usePlannerPendingReschedule } from './usePlannerPendingReschedule'
+import type { PlannerMove } from '@/components/workshop/planner/planner-reschedule-notice'
 import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 
 vi.mock('@/api/workshop')
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() } }))
 
 describe('usePlannerPendingReschedule', () => {
   const mutateAsync = vi.fn()
@@ -210,5 +211,59 @@ describe('usePlannerPendingReschedule', () => {
     })
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('WO-2026-0001 08:00–10:00'))
+  })
+
+  it('AUT-4120: hands the toast to the caller, which shows it with a longer undo window', async () => {
+    const onMoved = vi.fn()
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000, onMoved)
+    })
+    expect(toast.success).not.toHaveBeenCalled()
+
+    const move = onMoved.mock.calls[0]?.[0] as PlannerMove
+    expect(move.previousLabel).toMatch(/20\. Aug\. 2026 10:00–12:00/)
+    expect(move.nextLabel).toMatch(/Bay 1, .*21\. Aug\. 2026 13:00–14:00/)
+    act(() => move.announce())
+    act(() => move.announce())
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(toast.success).toHaveBeenCalledWith(
+      'planner.page.rescheduled',
+      expect.objectContaining({ duration: PLANNER_MOVE_UNDO_MS }),
+    )
+  })
+
+  it('AUT-4120: after an undo the move toast is dismissed and not shown again', async () => {
+    const onMoved = vi.fn()
+    vi.mocked(toast.success).mockReturnValue('toast-1')
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000, onMoved)
+    })
+    const move = onMoved.mock.calls[0]?.[0] as PlannerMove
+    act(() => move.announce())
+
+    await act(async () => expect(await move.undo()).toBeNull())
+
+    expect(toast.dismiss).toHaveBeenCalledWith('toast-1')
+    vi.mocked(toast.success).mockClear()
+    act(() => move.announce())
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4120: a failed undo returns the message and keeps the toast available', async () => {
+    const onMoved = vi.fn()
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000, onMoved)
+    })
+    const move = onMoved.mock.calls[0]?.[0] as PlannerMove
+    mutateAsync.mockRejectedValue(new Error('fail'))
+
+    await act(async () => expect(await move.undo()).toBe('planner.page.rescheduleFailed'))
+
+    act(() => move.announce())
+    expect(toast.success).toHaveBeenCalledWith('planner.page.rescheduled', expect.anything())
   })
 })

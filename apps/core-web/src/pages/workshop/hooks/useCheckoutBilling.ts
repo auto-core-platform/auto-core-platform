@@ -1,22 +1,24 @@
 import { useWorkshopBillingPreview } from '@/api/workshop-billing-preview'
 import type { Invoice, WorkshopOrder, WorkshopTask } from '@/api/types'
 import { billingLinesSignature, resolveCheckoutBilling } from '../components/checkout-billing'
-import type { useWorkshopCalculations } from './useWorkshopCalculations'
+import { useOrderCostBearerView } from './useOrderCostBearerView'
+import type { DiscountState, useWorkshopCalculations } from './useWorkshopCalculations'
 
-/** AUT-4048: the checkout's amounts, including what only the server knows (shop supplies). */
+/** The checkout's amounts, including what only the server knows: shop supplies (AUT-4048) and cost bearers. */
 export function useCheckoutBilling({
   order,
   taskLineItemOverrides,
   calculations,
   invoice,
-  hasUnsavedDiscounts,
+  lineDiscountOverrides,
 }: {
   order: WorkshopOrder | undefined
   taskLineItemOverrides: Record<string, WorkshopTask['lineItems']>
   calculations: ReturnType<typeof useWorkshopCalculations>
   invoice: Invoice | null | undefined
-  hasUnsavedDiscounts: boolean
+  lineDiscountOverrides: Record<string, DiscountState>
 }) {
+  const costBearers = useOrderCostBearerView({ order, invoice, calculations, overrides: lineDiscountOverrides })
   const preview = useWorkshopBillingPreview(
     order?.id ?? '',
     billingLinesSignature(order?.tasks, Object.keys(taskLineItemOverrides).length),
@@ -34,8 +36,9 @@ export function useCheckoutBilling({
       lines: calculations.checkoutLineSummaries,
       invoice,
       preview: preview.data?.shop_supplies,
-      hasUnsavedDiscounts,
+      hasUnsavedDiscounts: Object.keys(lineDiscountOverrides).length > 0,
     }),
+    costBearers,
     /** A draft carries its own surcharge, so a failed preview only matters before it exists. */
     previewError: preview.isError && !invoice,
     retryPreview: () => void preview.refetch(),

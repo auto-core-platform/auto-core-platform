@@ -9,10 +9,15 @@ import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 
 /** AUT-2099: storage fee per season on the order at check-in, and the "Gebühr offen" list filter. */
 
 const EINLAGERN = DE_INVENTORY.tyreStorage.einlagern
+const FEE = DE_INVENTORY.tyreStorage.fee
 const FILTERS = DE_INVENTORY.tyreStorage.list.filters
 const TREAD_LABEL = deWorkshop.tyreReport.positions
 const TREAD_FIELD = 'Geringste Profiltiefe (mm)'
@@ -94,7 +99,7 @@ async function mockReturnedSetWithOrder(page: Page) {
 }
 
 /** The order as the check-in leaves it: the storage fee is a FEE line on the first task. */
-async function mockOrderWithFeeLine(page: Page) {
+async function mockOrderWithFeeLine(page: Page, current: () => Record<string, unknown> = () => ({})) {
   const base = createMockWorkshopOrder({ id: 'wo-2099', order_number: 'WO-2026-0099', status: 'SCHEDULED' })
   const order = {
     ...base,
@@ -128,7 +133,7 @@ async function mockOrderWithFeeLine(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => json(route, { mechanics: [], bays: [], resources: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => json(route, base.vehicle))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-2099/mechanic-findings'), (route) => json(route, []))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-2099'), (route) => json(route, order))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-2099'), (route) => json(route, { ...order, ...current() }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-123'), (route) => json(route, { data: [] }))
   await mockScopeContextHandshake(page)
 }
@@ -230,6 +235,69 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
     await testInfo.attach('aut-2099-no-fee-configured-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  for (const locale of ['de', 'en'] as const) {
+    test(`WHEN the fee of this season is already billed THEN the check-in says so (${locale}, AUT-4158)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await mockCommon(page, settingsWithFee)
+      await mockReturnedSetWithOrder(page)
+      // A colleague billed the fee after this dialog loaded the set.
+      await page.route(/\/api\/tyre-sets\/set-back\/check-in$/, (route) => json(route, { statusCode: 409, code: 'TYRE_FEE_ALREADY_BILLED', message: 'Conflict' }, 409))
+      const dialog = await startReEinlagern(page)
+      if (locale === 'en') {
+        await page.evaluate(() => localStorage.setItem('acp:ui-language', 'en'))
+        await page.reload()
+        await page.getByRole('button', { name: enInventory.actions.checkIn }).click()
+        const enDialog = page.getByRole('dialog')
+        for (const position of ['FL', 'FR', 'RL', 'RR'] as const) {
+          await page.getByLabel(`${enWorkshop.tyreReport.positions[position]} ${enWorkshop.tyreReport.treadLabel}`).fill('4.5')
+        }
+        await enDialog.getByRole('navigation').getByRole('button', { name: enInventory.tyreStorage.einlagern.steps.storage }).click()
+        await page.getByRole('combobox', { name: enInventory.tyreStorage.einlagern.rack }).click()
+        await page.getByRole('option', { name: /RACK-A/ }).click()
+        await enDialog.getByRole('button', { name: enInventory.tyreStorage.einlagern.submit }).click()
+      } else {
+        await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+      }
+      const message = page.getByText((locale === 'de' ? deErrors : enErrors).codes.TYRE_FEE_ALREADY_BILLED).first()
+      await expect(message).toBeVisible()
+      await message.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-4158-fee-already-billed-${locale}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN the order was open before the fee and its lines are saved THEN the conflict is shown and the fee stays (AUT-4158)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCommon(page, settingsWithFee)
+    const line = (id: string, type: string, itemNo: string, description: string, unitPrice: number) => ({ id, type, itemNo, description, qty: 1, unitPrice })
+    const labor = line('line-labor', 'LABOR', 'AW', 'Radwechsel', 20)
+    const fee = line('line-fee', 'FEE', 'EINL', 'Einlagerung Winterräder', 39)
+    const task = (lineItems: unknown[], lineItemsVersion: number) => ({
+      tasks: [{ id: 'task-fee', title: 'General Service', done: false, status: 'NOT_STARTED', mechanicNotes: '', lineItems, lineItemsVersion }],
+    })
+    let feeAdded = false
+    await mockOrderWithFeeLine(page, () => (feeAdded ? task([labor, fee], 1) : task([labor], 0)))
+    const saves: Record<string, unknown>[] = []
+    await page.route(/\/api\/workshop\/orders\/wo-2099\/tasks\/task-fee\/line-items$/, (route) => {
+      saves.push(route.request().postDataJSON() as Record<string, unknown>)
+      feeAdded = true
+      return json(route, { statusCode: 409, code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT', message: 'Conflict' }, 409)
+    })
+
+    await page.goto('/workshop/orders/wo-2099')
+    await page.getByRole('button', { name: /General Service/ }).first().click()
+    const priceLabel = (name: string) => deWorkshop.taskLineEditor.unitPriceAria.replace('{{name}}', name)
+    const price = page.getByLabel(priceLabel('Radwechsel'))
+    await price.fill('25')
+    await price.blur()
+
+    await expect(page.getByText(deWorkshop.taskLineItems.toast.conflictStale)).toBeVisible()
+    await expect(page.getByLabel(priceLabel('Einlagerung Winterräder'))).toHaveValue('39,00')
+    expect(saves).toHaveLength(1)
+    expect(saves[0]).toMatchObject({ expectedLineItemsVersion: 0 })
+    await page.getByLabel(priceLabel('Einlagerung Winterräder')).evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('aut-4158-stale-save-conflict-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+
   test('WHEN the filter Gebühr offen is chosen THEN only sets without a fee for this season are requested and listed', async ({ page }, testInfo) => {
     const flowErrors = collectFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -268,6 +336,145 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
     await expect(page.getByText('Winter berechnet')).toHaveCount(0)
     await expect(page.getByTestId('tyre-filters-toggle')).toContainText('1')
     await testInfo.attach('aut-2099-fee-open-filter-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors).toEqual([])
+  })
+})
+
+/** A stored set with an open fee; billing it marks it billed for the mocked season. */
+async function mockStoredSet(page: Page, result: 'billed' | 'order-closed' = 'billed') {
+  const bills: Record<string, unknown>[] = []
+  let billed = false
+  const current = () => ({ ...unbilledSet, storageFeePeriod: billed ? '2026-W' : null })
+  const order = createMockWorkshopOrder({ id: 'wo-4159', order_number: 'WO-2026-4159', status: 'INTAKE' })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/set-open'), (route) => json(route, current()))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([order])))
+  await page.route(/\/api\/tyre-sets\/set-open\/storage-fee$/, (route) => {
+    bills.push(route.request().postDataJSON() as Record<string, unknown>)
+    if (result === 'order-closed') return json(route, { statusCode: 422, code: 'TYRE_FEE_ORDER_NOT_OPEN' }, 422)
+    billed = true
+    return json(route, current())
+  })
+  return { bills, current }
+}
+
+async function chooseOrder(page: Page, dialog: Locator) {
+  await dialog.getByRole('combobox', { name: FEE.order }).click()
+  await page.getByRole('option', { name: /WO-2026-4159/ }).click()
+}
+
+async function openSetPage(page: Page) {
+  await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/set-open')
+  await waitForDeNamespace(page, 'inventory')
+}
+
+test.describe('AUT-4159: Einlagerungsgebühr nachverrechnen', () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN a stored set with an open fee is billed on its page THEN no new check-in happens and the button is gone (${viewport.width})`, async ({ page }, testInfo) => {
+      const flowErrors = collectFlowErrors(page)
+      await page.setViewportSize(viewport)
+      await mockCommon(page, settingsWithFee)
+      const { bills } = await mockStoredSet(page)
+      await openSetPage(page)
+
+      const open = page.getByRole('button', { name: FEE.bill })
+      await expect.poll(async () => Math.round((await open.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await open.click()
+      const dialog = page.getByRole('dialog', { name: FEE.bill })
+      await expect(dialog.getByRole('button', { name: FEE.submit, exact: true })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(FEE.orderReason)
+      await expect(dialog.getByRole('link', { name: FEE.newOrder })).toHaveAttribute('href', /\/workshop\/intake\?vehicleId=veh-1/)
+      await expect(async () => {
+        const submitBox = await dialog.getByRole('button', { name: FEE.submit, exact: true }).boundingBox()
+        const reasonBox = await dialog.getByTestId('disabled-reason').boundingBox()
+        expect(reasonBox?.y ?? 0).toBeGreaterThan(submitBox?.y ?? Infinity)
+      }).toPass()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-4159-bill-fee-dialog-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await chooseOrder(page, dialog)
+      await dialog.getByRole('button', { name: FEE.submit, exact: true }).click()
+      await expect(dialog).toBeHidden()
+      await expect(open).toHaveCount(0)
+      expect(bills).toEqual([{ workshopOrderId: 'wo-4159' }])
+      await testInfo.attach(`aut-4159-fee-billed-set-page-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(flowErrors).toEqual([])
+    })
+
+    test(`WHEN the fee is billed from the list Gebühr offen THEN the set leaves the list (${viewport.width})`, async ({ page }, testInfo) => {
+      const flowErrors = collectFlowErrors(page)
+      await page.setViewportSize(viewport)
+      await mockCommon(page, settingsWithFee)
+      const { bills, current } = await mockStoredSet(page)
+      await mockCursorList(page, {
+        path: '/api/tyre-sets',
+        rows: [unbilledSet],
+        filterRows: (all) => (current().storageFeePeriod ? [] : all),
+      })
+      await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?fee=OPEN')
+      await waitForDeNamespace(page, 'inventory')
+
+      const rowButton = page.getByRole('button', { name: FEE.bill, exact: true })
+      await expect(rowButton).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-4159-fee-open-row-button-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await rowButton.click()
+      const dialog = page.getByRole('dialog', { name: FEE.bill })
+      await chooseOrder(page, dialog)
+      await dialog.getByRole('button', { name: FEE.submit, exact: true }).click()
+
+      await expect(dialog).toBeHidden()
+      await expect(page.getByText('Winter offen')).toHaveCount(0)
+      expect(bills).toHaveLength(1)
+      await testInfo.attach(`aut-4159-fee-open-list-after-billing-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(flowErrors).toEqual([])
+    })
+  }
+
+  test('WHEN the chosen order is no longer open THEN the dialog stays and says why (error)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCommon(page, settingsWithFee)
+    await mockStoredSet(page, 'order-closed')
+    await openSetPage(page)
+    await page.getByRole('button', { name: FEE.bill }).click()
+    const dialog = page.getByRole('dialog', { name: FEE.bill })
+    await chooseOrder(page, dialog)
+    await dialog.getByRole('button', { name: FEE.submit, exact: true }).click()
+
+    await expect(page.getByText(deErrors.codes.TYRE_FEE_ORDER_NOT_OPEN)).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+    await expect(dialog).toBeVisible()
+    await testInfo.attach('aut-4159-bill-fee-order-closed-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+
+  test('WHEN a technician opens a stored set THEN there is no fee button and no settings request (403 role)', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCommon(page, settingsWithFee)
+    await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'TECH'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => json(route, []))
+    await mockStoredSet(page)
+    const settingsRequests: string[] = []
+    page.on('request', (request) => { if (request.url().includes('/api/tyre-sets/settings')) settingsRequests.push(request.url()) })
+    await openSetPage(page)
+
+    await expect(page.getByRole('heading', { name: unbilledSet.label, exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: FEE.bill })).toHaveCount(0)
+    expect(settingsRequests).toEqual([])
+    await testInfo.attach('aut-4159-technician-no-fee-button-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors).toEqual([])
+  })
+
+  test('WHEN the fee is already billed for this season THEN the set offers no second billing', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCommon(page, settingsWithFee)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/set-billed'), (route) => json(route, billedSet))
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/set-billed')
+    await waitForDeNamespace(page, 'inventory')
+
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.checkOut })).toBeVisible()
+    await expect(page.getByRole('button', { name: FEE.bill })).toHaveCount(0)
+    await testInfo.attach('aut-4159-billed-set-no-second-fee-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(flowErrors).toEqual([])
   })
 })

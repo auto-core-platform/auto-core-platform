@@ -12,6 +12,7 @@ import {
   isFiscalRegisterBindingComplete,
 } from './site-fiscal-register.sync.js';
 import { assertTenantAdmin } from './site.authorization.js';
+import { claimsDefaultSite } from './site-default-mark.js';
 import {
   countParkedVehicles,
   createSitePrerequisites,
@@ -79,6 +80,7 @@ export class SiteLifecycleService {
           'Cannot create a site under an inactive legal entity. Reactivate the entity first.',
         );
       }
+      const isDefault = await claimsDefaultSite(tx, tenantId);
       const site = await tx.site.create({
         data: {
           tenant_id: tenantId,
@@ -94,6 +96,7 @@ export class SiteLifecycleService {
           holiday_country_iso: holidayCountry,
           holiday_subdivision_code: dto.holidaySubdivisionCode ?? null,
           is_active: true,
+          is_default: isDefault,
         },
       });
 

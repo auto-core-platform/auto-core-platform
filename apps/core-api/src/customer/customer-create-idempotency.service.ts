@@ -36,7 +36,7 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-function hashBody(body: unknown): string {
+export function hashIdempotencyBody(body: unknown): string {
   return createHash('sha256').update(stableStringify(body)).digest('hex');
 }
 
@@ -46,6 +46,23 @@ function fail(
   code: string,
 ): never {
   throw new Exception({ message, code });
+}
+
+/** The trimmed key; refuses one that is not 1 to 128 printable characters. */
+export function parseIdempotencyKey(rawKey: string): string {
+  const key = rawKey.trim();
+  if (
+    key.length === 0 ||
+    key.length > MAX_KEY_LENGTH ||
+    !KEY_PATTERN.test(key)
+  ) {
+    fail(
+      BadRequestException,
+      'Idempotency-Key must be 1 to 128 printable characters.',
+      IDEMPOTENCY_KEY_INVALID_CODE,
+    );
+  }
+  return key;
 }
 
 /**
@@ -75,20 +92,9 @@ export class CustomerCreateIdempotencyService {
     if (rawKey === undefined || DryRunStorage.isDryRun()) {
       return create();
     }
-    const key = rawKey.trim();
-    if (
-      key.length === 0 ||
-      key.length > MAX_KEY_LENGTH ||
-      !KEY_PATTERN.test(key)
-    ) {
-      fail(
-        BadRequestException,
-        'Idempotency-Key must be 1 to 128 printable characters.',
-        IDEMPOTENCY_KEY_INVALID_CODE,
-      );
-    }
+    const key = parseIdempotencyKey(rawKey);
     const tenantId = await this.tenantContext.getTenantId();
-    const requestHash = hashBody(body);
+    const requestHash = hashIdempotencyBody(body);
     const where = { tenant_id: tenantId, scope, key };
 
     await this.purgeExpired(tenantId);

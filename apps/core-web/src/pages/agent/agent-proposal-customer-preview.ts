@@ -1,3 +1,4 @@
+import { formatMileageKm } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import {
   formatDefaultSupervisionChangeLabel,
@@ -28,6 +29,18 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const WARNING_I18N_KEYS: Record<string, string> = {
   'Mileage decreased compared to current recorded value':
     'changePreview.warnings.mileage_decrease',
+  'VIN check digit does not validate (ISO 3779); verify VIN manually':
+    'changePreview.warnings.vin_check',
+  'Another vehicle in this tenant has the same normalized plate (plates can be reassigned)':
+    'changePreview.warnings.duplicate_plate',
+  'Another vehicle for the same owner has the same make, model, and first registration date':
+    'changePreview.warnings.duplicate_owner_model',
+  'Proposed owner customer no longer exists in this tenant; vehicle created without owner link':
+    'changePreview.warnings.owner_gone',
+  'Proposed owner customer no longer exists in this tenant; owner link was skipped':
+    'changePreview.warnings.owner_gone',
+  'ADDRESS_NEEDED_FOR_ORDER: street, zip and city are needed before an order can be created for this customer':
+    'changePreview.warnings.address_incomplete',
 }
 
 /**
@@ -104,6 +117,29 @@ export function parseVehicleSupervisionChanges(
     .map((change) => ({ ...change, fields }))
 }
 
+export type CustomerProposalDuplicate = {
+  customerId: string
+  initials: string
+  reason: 'phone' | 'vat_id'
+}
+
+/** The existing customers a proposal shares the phone number or UID with (AUT-2822), as the dialog warns. */
+export function parseCustomerProposalDuplicates(previewJson: unknown): CustomerProposalDuplicate[] {
+  if (!isRecord(previewJson)) return []
+  for (const key of ['result', 'preview']) {
+    const section = previewJson[key]
+    if (!isRecord(section) || !Array.isArray(section.duplicate_candidates)) continue
+    return section.duplicate_candidates.flatMap((entry: unknown) => {
+      if (!isRecord(entry) || typeof entry.customer_id !== 'string' || !Array.isArray(entry.match_reasons)) return []
+      const reasons: unknown[] = entry.match_reasons
+      const reason = (['phone', 'vat_id'] as const).find((candidate) => reasons.includes(candidate))
+      if (!reason) return []
+      return [{ customerId: entry.customer_id, initials: optionalString(entry.display_name_initials) ?? '', reason }]
+    })
+  }
+  return []
+}
+
 export function formatCustomerProposalFieldName(field: string): string {
   const key = `changePreview.fields.${field}`
   if (i18n.exists(key, { ns: NS })) {
@@ -112,12 +148,19 @@ export function formatCustomerProposalFieldName(field: string): string {
   return field
 }
 
-export function formatProposalFieldWarning(warning: string): string {
+/** The translated text of a warning the API sends in English; null for a warning this client does not know. */
+export function translateProposalWarning(warning: string): string | null {
   const key = WARNING_I18N_KEYS[warning]
-  if (key && i18n.exists(key, { ns: NS })) {
-    return String(i18n.t(key as never, { ns: NS }))
-  }
-  return warning
+  return key && i18n.exists(key, { ns: NS }) ? String(i18n.t(key as never, { ns: NS })) : null
+}
+
+export function formatProposalFieldWarning(warning: string): string {
+  return translateProposalWarning(warning) ?? warning
+}
+
+/** A proposal value as shown on a card: the mileage with thousands separator and "km". */
+export function formatProposalFieldValue(field: string, value: string | null): string | null {
+  return value !== null && field === 'mileage_km' ? formatMileageKm(value, i18n.language) : value
 }
 
 function formatPlainDiffValues(
@@ -134,7 +177,10 @@ function formatFieldChangeItem(change: CustomerProposalFieldChange): string {
   const name = formatCustomerProposalFieldName(change.field)
   const hasPlainValues = 'before' in change || 'after' in change
   const transition = hasPlainValues
-    ? formatPlainDiffValues(change.before ?? null, change.after ?? null)
+    ? formatPlainDiffValues(
+        formatProposalFieldValue(change.field, change.before ?? null),
+        formatProposalFieldValue(change.field, change.after ?? null),
+      )
     : null
   const text = transition ? `${name}: ${transition}` : name
   return change.warning

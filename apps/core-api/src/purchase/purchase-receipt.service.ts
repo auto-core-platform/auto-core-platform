@@ -31,6 +31,7 @@ import {
   createReceiptDocument,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
+import { claimReceiptKey } from './purchase-receipt-idempotency.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
@@ -46,6 +47,7 @@ import {
   IncomingReceiptItem,
   ValidatedAggregatedReceiptItem,
 } from './purchase-receipt.helpers.js';
+import { isLineQuantityCovered } from '../parts-requisition/parts-requisition.helpers.js';
 import {
   lockPurchaseOrderHeader,
   lockPurchaseOrderItems,
@@ -394,12 +396,15 @@ export class PurchaseReceiptService {
    *
    * Allocated reservations transfer straight into their job tote; released
    * reservations and unlinked items land as free warehouse stock.
+   *
+   * With an `idempotencyKey` the same request books once; a repeat returns the order as it is now (AUT-3289).
    */
   async receiveItems(
     orderId: string,
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
     document: ReceiptDocumentInput = {},
+    idempotencyKey?: string,
   ): Promise<PurchaseOrderWithItems> {
     const tenantId = await this.tenantContext.getTenantId();
     const user = await resolveCurrentUser(
@@ -407,17 +412,41 @@ export class PurchaseReceiptService {
       this.tenantContext,
       tenantId,
     );
-    const { order, pushRowIds } = await this.prisma.$transaction((tx) =>
-      this.receiveItemsInTransaction(
+    const { order, pushRowIds } = await this.prisma.$transaction(async (tx) => {
+      if (idempotencyKey !== undefined) {
+        const fresh = await claimReceiptKey(tx, tenantId, orderId, {
+          key: idempotencyKey,
+          content: { items: receivedItems, warehouseRootId, document },
+        });
+        if (!fresh) return this.loadBookedOrder(tx, tenantId, orderId);
+      }
+      return this.receiveItemsInTransaction(
         tx,
         orderId,
         receivedItems,
         warehouseRootId,
         { ...document, receivedByUserId: user?.id ?? null },
-      ),
-    );
+      );
+    });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
     return order;
+  }
+
+  /** Answer of a repeated receipt: the booked order, nothing posted and nobody notified again. */
+  private async loadBookedOrder(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    orderId: string,
+  ): Promise<Pick<ReceiptResult, 'order' | 'pushRowIds'>> {
+    const siteId = await this.siteContext.getSiteId();
+    const order = await tx.purchaseOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+      include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
+    });
+    if (!order) {
+      throw new NotFoundException('Purchase Order not found');
+    }
+    return { order, pushRowIds: [] };
   }
 
   /**
@@ -839,7 +868,7 @@ export class PurchaseReceiptService {
     return nextStatus;
   }
 
-  /** A line whose whole quantity is in the tote is "bereitgelegt", as after a pick (AUT-2760). */
+  /** A line whose whole quantity is in the tote or issued is "bereitgelegt", as after a pick (AUT-2760). */
   private async markLinesStaged(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -861,15 +890,13 @@ export class PurchaseReceiptService {
             detached_at: null,
             status: { not: PartsReservationStatus.CANCELLED },
           },
-          select: { quantity_staged: true },
+          select: { quantity_staged: true, quantity_consumed: true },
         },
       },
     });
     const coveredIds = lines
       .filter((line) =>
-        line.parts_reservations
-          .reduce((sum, r) => sum.add(r.quantity_staged), new Decimal(0))
-          .gte(line.quantity),
+        isLineQuantityCovered(line.quantity, line.parts_reservations),
       )
       .map((line) => line.id);
     if (coveredIds.length === 0) {

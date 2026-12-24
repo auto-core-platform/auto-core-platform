@@ -55,6 +55,14 @@ async function mockOnlineBooking(
       body: JSON.stringify({ count: state.enabled ? state.openRequestCount : 0, nextExpiresAt: null }),
     })
   })
+  // AUT-3782: the retention card shows only until the first deletion is approved.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/retention'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ approvedAt: '2026-12-01T00:00:00.000Z', toDelete: 0, toAnonymize: 0, unverifiedDays: 7, decidedDays: 90 }),
+    })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { enabled?: boolean; publicSlug?: string; createLink?: boolean }

@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   isOpenItemOverdue,
   sumToMoney,
+  overdueCentsOf,
   toLegacyOpenItemView,
   type LegacyOpenItemRow,
 } from './legacy-open-item.view.js';
@@ -61,6 +62,7 @@ describe('legacy open item view', () => {
     );
     expect(view.overdue).toBe(true);
     expect(view.overdue_instalment_count).toBe(1);
+    expect(view.instalments).toHaveLength(2);
     expect(view.overdue_amount).toBe('300.00');
     expect(view.next_due_date).toBe('2026-12-15');
     expect(view.instalments.map((entry) => entry.overdue)).toEqual([
@@ -145,6 +147,40 @@ describe('legacy open item view', () => {
     expect(view.instalments).toEqual([]);
     expect(view.next_due_date).toBe('2026-10-14');
     expect(view.overdue).toBe(true);
+    expect(view.days_overdue).toBe(52);
+  });
+
+  it('reports the whole remaining amount as overdue without instalments', () => {
+    const view = toLegacyOpenItemView(row(), TODAY);
+    expect(view.overdue_amount).toBe('70.00');
+    expect(view.overdue_instalment_count).toBe(0);
+    expect(csvLine({})).toMatch(/;Ja;52;14\.10\.2026;0;70,00$/);
+    expect(csvLine({}, 'en')).toMatch(/;Yes;52;2026-10-14;0;70\.00$/);
+  });
+
+  it('uses the whole remaining amount when every instalment is paid', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        payload_json: {
+          instalments: [{ due_date: '2026-11-15', remaining_amount: '0.00' }],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue_amount).toBe('70.00');
+  });
+
+  it('reports 0.00 overdue for items that are not overdue and for credits', () => {
+    for (const overrides of [
+      { due_date: new Date(`${TODAY}T00:00:00Z`) },
+      { due_date: null },
+      { remaining_amount: new Prisma.Decimal('0.00') },
+      { remaining_amount: new Prisma.Decimal('-70.00') },
+    ]) {
+      expect(toLegacyOpenItemView(row(overrides), TODAY).overdue_amount).toBe(
+        '0.00',
+      );
+    }
   });
 
   it('lists the instalments in the CSV', () => {
@@ -162,7 +198,7 @@ describe('legacy open item view', () => {
       ),
       legacyOpenItemCsvLabels('en'),
     );
-    expect(line.trimEnd().endsWith(';Yes;2026-12-15;1;30.00')).toBe(true);
+    expect(line.trimEnd().endsWith(';Yes;20;2026-12-15;1;30.00')).toBe(true);
   });
 
   it('keeps an unknown due date visible as null', () => {
@@ -186,19 +222,19 @@ describe('legacy open item view', () => {
     ).trimEnd();
 
   it('marks a positive past-due item as overdue in the CSV and a credit as not', () => {
-    expect(csvLine({})).toMatch(/;Ja;14\.10\.2026;0;0,00$/);
+    expect(csvLine({})).toMatch(/;Ja;52;14\.10\.2026;0;70,00$/);
     expect(csvLine({ remaining_amount: new Prisma.Decimal('-70.00') })).toMatch(
-      /;Nein;14\.10\.2026;0;0,00$/,
+      /;Nein;0;14\.10\.2026;0;0,00$/,
     );
-    expect(csvLine({}, 'en')).toMatch(/;Yes;2026-10-14;0;0\.00$/);
+    expect(csvLine({}, 'en')).toMatch(/;Yes;52;2026-10-14;0;70\.00$/);
   });
 
   it('writes a German header with BOM, semicolons and translated columns', () => {
     expect(legacyOpenItemsCsvHeader(legacyOpenItemCsvLabels('de'))).toBe(
-      '\uFEFFKunde;Art;Beleg;Belegdatum;Fällig;Währung;Ursprung;Rest;Überfällig;Nächste Fälligkeit;Überfällige Raten;Überfälliger Betrag\r\n',
+      '\uFEFFKunde;Art;Beleg;Belegdatum;Fällig;Währung;Ursprung;Rest;Überfällig;Tage überfällig;Nächste Fälligkeit;Überfällige Raten;Überfälliger Betrag\r\n',
     );
     expect(legacyOpenItemsCsvHeader(legacyOpenItemCsvLabels('en'))).toBe(
-      '\uFEFFCustomer;Type;Document;Doc. date;Due;Currency;Original;Remaining;Overdue;Next due;Overdue instalments;Overdue amount\r\n',
+      '\uFEFFCustomer;Type;Document;Doc. date;Due;Currency;Original;Remaining;Overdue;Days overdue;Next due;Overdue instalments;Overdue amount\r\n',
     );
   });
 
@@ -210,10 +246,10 @@ describe('legacy open item view', () => {
       remaining_amount: new Prisma.Decimal('-12.00'),
     };
     expect(csvLine(overrides)).toBe(
-      "Muster GmbH;Gutschrift;'=SUM(A1);30.09.2026;14.10.2026;EUR;-12,00;-12,00;Nein;14.10.2026;0;0,00",
+      "Muster GmbH;Gutschrift;'=SUM(A1);30.09.2026;14.10.2026;EUR;-12,00;-12,00;Nein;0;14.10.2026;0;0,00",
     );
     expect(csvLine(overrides, 'en')).toBe(
-      "Muster GmbH;Credit memo;'=SUM(A1);2026-09-30;2026-10-14;EUR;-12.00;-12.00;No;2026-10-14;0;0.00",
+      "Muster GmbH;Credit memo;'=SUM(A1);2026-09-30;2026-10-14;EUR;-12.00;-12.00;No;0;2026-10-14;0;0.00",
     );
   });
 
@@ -228,6 +264,37 @@ describe('legacy open item view', () => {
           last_name: null,
         },
       }),
-    ).toBe('"A;B";Rechnung;OLD-001;30.09.2026;;EUR;120,00;70,00;Nein;;0;0,00');
+    ).toBe(
+      '"A;B";Rechnung;OLD-001;30.09.2026;;EUR;120,00;70,00;Nein;0;;0;0,00',
+    );
+  });
+});
+
+describe('overdueCentsOf', () => {
+  const row = (amount: string, instalments?: unknown) => ({
+    remaining_amount: new Prisma.Decimal(amount),
+    payload_json: instalments ? { instalments } : {},
+  });
+  const part = (due_date: string, remaining_amount = '300.00') => ({
+    due_date,
+    remaining_amount,
+  });
+
+  it('counts only past instalments, not the ones due today or later', () => {
+    const instalments = [
+      part('2026-05-31'),
+      part('2026-06-01'),
+      part('2026-07-01'),
+    ];
+    expect(overdueCentsOf(row('900.00', instalments), '2026-06-01')).toBe(
+      30000n,
+    );
+  });
+
+  it('counts the whole remaining amount without open instalments', () => {
+    expect(overdueCentsOf(row('450.00'), '2026-06-01')).toBe(45000n);
+    expect(
+      overdueCentsOf(row('450.00', [part('2026-07-01', '0.00')]), '2026-06-01'),
+    ).toBe(45000n);
   });
 });

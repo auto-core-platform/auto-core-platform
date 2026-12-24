@@ -181,7 +181,9 @@ Cancellation is refused while the original attempt is `PENDING` or `UNKNOWN` (`4
 
 OpenAPI names the containers and does not publish percents. The fiskaly article of 25 March 2026 says a 4.9% rate maps to `Betrag-Satz-Besonders` / Special and that a 19% amount can share that container; it also says the statute was still expected. That article is not the mapping for this slice.
 
-This slice sends `vat_rate` `STANDARD` only when every snapshot line has tax rate `20.00` and the gross sum equals `total_gross`. Any other rate, including 10, 13, 0, 19, and 4.9, is `422` `VAT_CONTAINER_UNSUPPORTED`. No second container is sent.
+This slice sends `vat_rate` `STANDARD` only when every snapshot line has tax rate `20.00` and the gross sum equals `total_gross`. On `REQUIRED_ACP_RKSV`, any other rate, including 10, 13, 0, 19, and 4.9, or a legal entity outside Austria, is `422` `VAT_CONTAINER_UNSUPPORTED`. No second container is sent. The settlement read returns `fiscalisationBlocker` (`ACP_COUNTRY` or `ACP_VAT_RATE`) so the invoice page says this before anyone types.
+
+On `REQUIRED_EXTERNAL_KASSE` ACP signs nothing (AUT-4344). It records the payment when every line rate is allowed in the legal entity's country (AT 20/13/10/0, DE 19/7/0) or is the 20% fallback that workshop drafts apply.
 
 ---
 

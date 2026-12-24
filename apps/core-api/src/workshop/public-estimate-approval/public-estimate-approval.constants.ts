@@ -67,6 +67,11 @@ export const ESTIMATE_APPROVAL_ERRORS = {
     message:
       'Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.',
   },
+  orderClosed: {
+    code: 'ESTIMATE_ORDER_CLOSED',
+    message:
+      'Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.',
+  },
   incomplete: {
     code: 'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
     message:

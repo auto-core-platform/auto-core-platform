@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getPurchaseBillDueState } from './purchase-bill-due'
+import { getPayReason, getPurchaseBillDueState } from './purchase-bill-due'
 
 const bill = (overrides: Partial<Parameters<typeof getPurchaseBillDueState>[0]> = {}) => ({
   status: 'POSTED' as const,
@@ -37,5 +37,32 @@ describe('getPurchaseBillDueState', () => {
 
   it('returns null for an unparsable due date', () => {
     expect(getPurchaseBillDueState(bill({ due_date: '' }), NOW)).toBeNull()
+  })
+})
+
+describe('getPayReason (AUT-2768)', () => {
+  // Vienna day 2026-12-14.
+  const now = new Date('2026-12-14T12:00:00Z')
+  const reason = (due_date: string, skonto_deadline: string | null = null, at = now) =>
+    getPayReason({ due_date, skonto_deadline }, at)
+
+  it('names the reason for the next pay date', () => {
+    expect(reason('2026-12-13', '2026-12-16')).toEqual({ kind: 'overdue', date: '2026-12-13' })
+    expect(reason('2026-12-18', '2026-12-16')).toEqual({ kind: 'skonto', date: '2026-12-16' })
+    expect(reason('2026-12-21')).toEqual({ kind: 'due', date: '2026-12-21' })
+    expect(reason('2027-01-10', '2026-12-21')).toEqual({ kind: 'skonto', date: '2026-12-21' })
+    expect(reason('2026-12-15', '2026-12-10')).toEqual({ kind: 'due', date: '2026-12-15' })
+    expect(reason('2026-12-15', '2026-12-15')).toEqual({ kind: 'due', date: '2026-12-15' })
+  })
+
+  it('gives no reason for a bill that needs no money this week', () => {
+    expect(reason('2026-12-22', '2026-12-22')).toBeNull()
+    expect(reason('not a date')).toBeNull()
+  })
+
+  it('counts days in Vienna across the UTC midnight boundary', () => {
+    const late = new Date('2026-12-14T23:30:00Z')
+    expect(reason('2026-12-14', null, late)).toEqual({ kind: 'overdue', date: '2026-12-14' })
+    expect(reason('2026-12-22', null, late)).toEqual({ kind: 'due', date: '2026-12-22' })
   })
 })

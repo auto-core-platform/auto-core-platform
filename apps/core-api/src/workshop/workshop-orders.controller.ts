@@ -32,6 +32,7 @@ import {
   CancelWorkshopOrderDto,
   CancelWorkshopOrderPreviewResponseDto,
   CreateWorkshopOrderDto,
+  SupplementaryBillingResponseDto,
   FindAllWorkshopOrdersQueryDto,
   UpdateWorkshopOrderDto,
   UndoWorkshopOrderNotesDto,
@@ -49,6 +50,7 @@ import {
   LastOdometerQueryDto,
   LastOdometerResponseDto,
 } from './workshop-odometer.helpers.js';
+import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
   ApiWorkshopOrderCreatedResponse,
@@ -118,8 +120,12 @@ export class WorkshopOrdersController {
       statuses: query.statuses,
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
+      pickupFrom: query.pickupFrom,
+      pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      readyForPickup: query.readyForPickup,
+      matchExactNumber: query.matchExactNumber,
     });
   }
 
@@ -157,6 +163,17 @@ export class WorkshopOrdersController {
   @ApiWorkshopOrderOkResponse()
   findOne(@Param('id') id: string) {
     return this.intakeService.findOne(id);
+  }
+
+  @Get('orders/:id/intake-changes')
+  @ApiOperation({
+    operationId: 'WorkshopController_intakeChanges',
+    summary:
+      'History of callback number, approval limit, odometer and fuel level changes',
+  })
+  @ApiOkResponse({ type: WorkshopOrderIntakeChangesResponseDto })
+  intakeChanges(@Param('id') id: string) {
+    return this.intakeService.intakeChanges(id);
   }
 
   @Patch('orders/:id')
@@ -217,5 +234,17 @@ export class WorkshopOrdersController {
   @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
   createInvoiceFromOrder(@Param('id') id: string) {
     return this.invoiceService.createInvoiceFromOrder(id);
+  }
+
+  @Post('orders/:id/supplementary-billing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_startSupplementaryBilling',
+    summary:
+      'Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)',
+  })
+  @ApiOkResponse({ type: SupplementaryBillingResponseDto })
+  startSupplementaryBilling(@Param('id') id: string) {
+    return this.invoiceService.startSupplementaryBilling(id);
   }
 }

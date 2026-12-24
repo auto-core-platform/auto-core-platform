@@ -46,6 +46,7 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
       partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopEstimateVersion: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const services = {
       tenantContext: {
@@ -57,6 +58,7 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
         listAuthorizedSiteIds: jest.fn().mockResolvedValue(['s-1']),
       },
       prisma: {
+        workshopEstimateVersion: tx.workshopEstimateVersion,
         workshopOrder: {
           findFirst: jest.fn().mockResolvedValue({
             status: WorkshopOrderStatus.SCHEDULED,
