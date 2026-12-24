@@ -31632,6 +31632,76 @@
         ]
       }
     },
+    "/api/imports/{id}/restore-previous": {
+      "get": {
+        "operationId": "LegacyOpenItemRestoreController_previewRestore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemRestoreResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview restoring the previous open item snapshot",
+        "tags": [
+          "imports"
+        ]
+      },
+      "post": {
+        "operationId": "LegacyOpenItemRestoreController_restorePrevious",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreOpenItemSnapshotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemRestoreResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Restore the previous open item snapshot",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
     "/api/tyre-sets/settings": {
       "get": {
         "operationId": "TyreStorageController_getSettings",
@@ -82381,6 +82451,72 @@
             "example": true
           }
         }
+      },
+      "OpenItemSnapshotSummaryDto": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "as_of",
+          "count",
+          "remaining_amount"
+        ]
+      },
+      "OpenItemRestoreResponseDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "current": {
+            "description": "Snapshot that was current before the restore",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenItemSnapshotSummaryDto"
+              }
+            ]
+          },
+          "previous": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenItemSnapshotSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "legal_entity_name",
+          "current",
+          "previous"
+        ]
+      },
+      "RestoreOpenItemSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "previousRunId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Run id of the previous snapshot shown in the confirmation"
+          }
+        },
+        "required": [
+          "previousRunId"
+        ]
       },
       "TyreStorageSettingsResponseDto": {
         "type": "object",

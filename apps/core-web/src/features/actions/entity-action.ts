@@ -265,6 +265,7 @@ export const ENTITY_ACTION_IDS = {
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',
+  importJobRestorePrevious: 'importJob.restorePrevious',
   importJobDownloadErrors: 'importJob.downloadErrors',
   importJobCancel: 'importJob.cancel',
   workshopHolidayEdit: 'workshopHoliday.edit',

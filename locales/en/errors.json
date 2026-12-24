@@ -513,6 +513,8 @@
     "IMPORT_SKU_REQUIRED": "The item number is missing. Enter an item number for this row.",
     "IMPORT_SKU_TOO_LONG": "The part number is too long (max. 64 characters). Please shorten it in this row.",
     "IMPORT_SNAPSHOT_DATE_IN_FUTURE": "The balance date is in the future. Enter a date up to today.",
+    "IMPORT_SNAPSHOT_NOT_CURRENT": "The snapshot has changed. Please reload the history.",
+    "IMPORT_SNAPSHOT_NO_PREVIOUS": "There is no earlier snapshot to restore.",
     "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": "The current open items are newer than this file. Applying replaces them only after you confirm.",
     "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": "Many items drop out or the source system changes. Confirm to replace them.",
     "IMPORT_SOURCE_ALREADY_EXISTS": "An import source with this key already exists. Choose a different key.",

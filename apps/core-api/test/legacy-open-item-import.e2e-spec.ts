@@ -1536,6 +1536,121 @@ describe('Legacy open item import (e2e)', () => {
     });
   }
 
+  describe('restore the previous snapshot', () => {
+    const restoreRoute = (jobId: string) =>
+      `/api/imports/${jobId}/restore-previous`;
+    const preview = (jobId: string, bearer = suite.token) =>
+      request(suite.app.getHttpServer())
+        .get(restoreRoute(jobId))
+        .set('Authorization', `Bearer ${bearer}`);
+    const restore = (
+      jobId: string,
+      previousRunId: string,
+      bearer = suite.token,
+    ) =>
+      request(suite.app.getHttpServer())
+        .post(restoreRoute(jobId))
+        .set('Authorization', `Bearer ${bearer}`)
+        .send({ previousRunId });
+
+    const WRONG = () => [
+      item({
+        external_id: 'OI900',
+        doc_no: 'WRONG-1',
+        remaining_amount: '5.00',
+      }),
+    ];
+
+    async function importRightThenWrong() {
+      const right = await importSnapshot(SNAPSHOT());
+      const wrong = await importSnapshot(WRONG());
+      return { right, wrong };
+    }
+
+    const docNos = (body: { items: { doc_no: string }[] }) =>
+      body.items.map((entry) => entry.doc_no).sort();
+
+    it('names both states, restores the previous one in list, badge and CSV, keeps every row and audits it', async () => {
+      const { right, wrong } = await importRightThenWrong();
+      const body = (await preview(wrong.id).expect(200)).body;
+      expect(body).toMatchObject({
+        legal_entity_name: LEGAL_ENTITY,
+        current: { as_of: day(-1), count: 1, remaining_amount: '5.00' },
+        previous: { as_of: day(-1), count: 3, remaining_amount: '88.00' },
+      });
+
+      await restore(wrong.id, body.previous.run_id).expect(200);
+
+      const list = (await get('').expect(200)).body;
+      expect(docNos(list)).toEqual(['OLD-001', 'OLD-002', 'OLD-C01']);
+      expect(list.totals.remaining_amount).toBe('88.00');
+      const summary = (
+        await get(`/customers/${customerIds.C001}/summary`).expect(200)
+      ).body;
+      expect(summary.net_open_amount).toBe('58.00');
+      const exported = (await get('/export').expect(200)).text;
+      expect(exported).toContain('OLD-001');
+      expect(exported).not.toContain('WRONG-1');
+      expect(
+        await suite.prisma.legacyDocument.count({
+          where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+        }),
+      ).toBe(4);
+      const audits = await suite.prisma.auditLog.findMany({
+        where: {
+          tenant_id: suite.tenant.tenantId,
+          entity_type: 'ImportJob',
+          entity_id: wrong.id,
+        },
+      });
+      expect(audits.map((entry) => entry.after)).toContainEqual(
+        expect.objectContaining({
+          event: 'import_job.snapshot_restored',
+          restored: expect.objectContaining({ count: 3 }),
+          replaced: expect.objectContaining({ count: 1 }),
+        }),
+      );
+
+      // The restored job is current again; the withdrawn file is not offered as its previous state.
+      const restored = (await preview(right.id).expect(200)).body;
+      expect(restored.previous).toBeNull();
+      await preview(wrong.id).expect(409);
+    });
+
+    it('refuses without a previous snapshot, for a replaced job and for a confirmation that is out of date', async () => {
+      const first = await importSnapshot(SNAPSHOT());
+      const only = (await preview(first.id).expect(200)).body;
+      expect(only.previous).toBeNull();
+      const none = await restore(first.id, only.current.run_id).expect(409);
+      expect(none.body.code).toBe('IMPORT_SNAPSHOT_NO_PREVIOUS');
+
+      const wrong = await importSnapshot(WRONG());
+      const replaced = await preview(first.id).expect(409);
+      expect(replaced.body.code).toBe('IMPORT_SNAPSHOT_NOT_CURRENT');
+      const stale = (await preview(wrong.id).expect(200)).body;
+      const mismatch = await restore(wrong.id, stale.current.run_id).expect(
+        409,
+      );
+      expect(mismatch.body.code).toBe('IMPORT_SNAPSHOT_NOT_CURRENT');
+      expect(docNos((await get('').expect(200)).body)).toEqual(['WRONG-1']);
+    });
+
+    it('is limited to owner and admin and isolated per tenant', async () => {
+      const { wrong } = await importRightThenWrong();
+      const { previous } = (await preview(wrong.id).expect(200)).body;
+      for (const role of ['ACCOUNTING', 'SALES', 'TECH'] as const) {
+        const bearer = await tokenForRole(role);
+        await preview(wrong.id, bearer).expect(403);
+        await restore(wrong.id, previous.run_id, bearer).expect(403);
+      }
+      await preview(wrong.id, suite.otherToken).expect(404);
+      await restore(wrong.id, previous.run_id, suite.otherToken).expect(404);
+      expect(docNos((await get('').expect(200)).body)).toEqual(['WRONG-1']);
+      const admin = await tokenForRole('ADMIN');
+      await restore(wrong.id, previous.run_id, admin).expect(200);
+    });
+  });
+
   it('is limited to admins and accountants and isolated per tenant', async () => {
     await importSnapshot(SNAPSHOT());
     const sales = await tokenForRole('SALES');

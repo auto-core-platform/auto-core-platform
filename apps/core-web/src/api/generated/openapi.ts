@@ -9863,6 +9863,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/{id}/restore-previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview restoring the previous open item snapshot */
+        get: operations["LegacyOpenItemRestoreController_previewRestore"];
+        put?: never;
+        /** Restore the previous open item snapshot */
+        post: operations["LegacyOpenItemRestoreController_restorePrevious"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/settings": {
         parameters: {
             query?: never;
@@ -25610,6 +25628,25 @@ export interface components {
              * @example true
              */
             accept_snapshot_replacement?: boolean;
+        };
+        OpenItemSnapshotSummaryDto: {
+            run_id: string;
+            as_of: string;
+            count: number;
+            remaining_amount: string;
+        };
+        OpenItemRestoreResponseDto: {
+            legal_entity_name: string;
+            /** @description Snapshot that was current before the restore */
+            current: components["schemas"]["OpenItemSnapshotSummaryDto"];
+            previous: components["schemas"]["OpenItemSnapshotSummaryDto"] | null;
+        };
+        RestoreOpenItemSnapshotDto: {
+            /**
+             * Format: uuid
+             * @description Run id of the previous snapshot shown in the confirmation
+             */
+            previousRunId: string;
         };
         TyreStorageSettingsResponseDto: {
             recommendationOverrides: {
@@ -46541,6 +46578,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportJobResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemRestoreController_previewRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenItemRestoreResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemRestoreController_restorePrevious: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreOpenItemSnapshotDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenItemRestoreResponseDto"];
                 };
             };
         };

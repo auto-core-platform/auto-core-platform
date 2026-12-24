@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Download, ExternalLink, Play, RotateCcw } from 'lucide-react'
+import { Ban, Download, ExternalLink, History, Play, RotateCcw } from 'lucide-react'
 
 import type { ImportJobStatus } from '@/api/imports'
 import { canManageImportJobs } from './action-role-predicates'
@@ -12,6 +12,8 @@ export type ImportJobActionRecord = {
   totals: { error: number; create?: number; update?: number }
   cancellable: boolean
   undoable?: boolean
+  /** Open item import whose snapshot is the current one of its legal entity. */
+  is_current_snapshot?: boolean
 }
 
 export type ImportJobActionContext = {
@@ -19,6 +21,7 @@ export type ImportJobActionContext = {
   cancelJob: (jobId: string) => void
   downloadErrors: (jobId: string) => void
   undoJob?: (jobId: string) => void
+  restorePrevious?: (jobId: string) => void
 }
 
 /** A job that can be picked back up in the wizard: a finished dry run, a running apply, or a failed apply. */
@@ -61,6 +64,15 @@ export function createImportJobRowActions<TRecord extends ImportJobActionRecord>
       isAllowed: canManageImportJobs,
       isEnabled: (row) => isUndoableImportJob(row),
       run: (row, { undoJob }) => undoJob?.(row.id),
+    },
+    {
+      id: ENTITY_ACTION_IDS.importJobRestorePrevious,
+      kind: 'dialog',
+      label: t('dataImport.history.actions.restorePrevious'),
+      icon: History,
+      isAllowed: canManageImportJobs,
+      isEnabled: (row) => row.is_current_snapshot === true,
+      run: (row, { restorePrevious }) => restorePrevious?.(row.id),
     },
     {
       id: ENTITY_ACTION_IDS.importJobDownloadErrors,

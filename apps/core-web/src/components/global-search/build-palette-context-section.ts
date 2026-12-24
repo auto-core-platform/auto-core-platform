@@ -707,6 +707,7 @@ const PALETTE_ITEMS: Record<
   hr_leave: () => [],
   hr_employee: () => [],
   workshop_holiday: () => [],
+  import_job: () => [],
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {
