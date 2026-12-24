@@ -6,6 +6,7 @@ import {
   type BankTransaction,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { loadWriteOffLimitFormatter } from '../finance/write-off/write-off-limits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -208,6 +209,10 @@ export class BankSuggestionsService {
       };
     const { access, transfer, available } = allocatable;
 
+    const writeOffLimits = await loadWriteOffLimitFormatter(
+      this.prisma,
+      transfer.tenant_id,
+    );
     const evidenceScope = {
       transfer,
       siteIds: access.siteIds,
@@ -225,7 +230,7 @@ export class BankSuggestionsService {
         },
       );
       if (!invoices.length) break;
-      const page = await this.rankPage(invoices, evidenceScope);
+      const page = await this.rankPage(invoices, evidenceScope, writeOffLimits);
       best = limitSuggestions([...best, ...page]);
       afterId =
         invoices.length === CANDIDATE_PAGE_SIZE
@@ -279,6 +284,7 @@ export class BankSuggestionsService {
   private async rankPage(
     invoices: BankInvoice[],
     scope: Parameters<typeof invoiceMatchEvidence>[1],
+    writeOffLimits: Awaited<ReturnType<typeof loadWriteOffLimitFormatter>>,
   ) {
     const evidence = await invoiceMatchEvidence(this.prisma, scope, invoices);
     const available = scope.availableAmount;
@@ -299,6 +305,7 @@ export class BankSuggestionsService {
             suggestedAmount: applied.toFixed(2),
             remainingInvoiceAmount: balance.minus(applied).toFixed(2),
             unallocatedTransferAmount: available.minus(applied).toFixed(2),
+            writeOffLimits: writeOffLimits(invoice.total_gross),
             ...match,
           },
         },

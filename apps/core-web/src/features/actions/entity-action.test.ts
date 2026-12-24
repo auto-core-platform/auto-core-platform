@@ -1,5 +1,6 @@
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
+import { createAttendanceAddBreakAction } from './hr-attendance-break-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createPlatformTenantMemberActions } from './platform-tenant-member-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
@@ -26,7 +27,7 @@ import {
 import { createReceivablesExportAction } from './receivables-actions'
 import { createPaymentJournalExportAction } from './payment-journal-actions'
 import { createRevenueExportAction } from './revenue-actions'
-import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from './dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction, createDashboardToggleCardsAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -414,6 +415,7 @@ describe('entity action registry helpers', () => {
       createSetCreditorAccountAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
+      createDashboardToggleCardsAction(passthroughT as TFunction<'workshop'>, true),
       createDashboardResetWidgetsAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
@@ -441,6 +443,7 @@ describe('entity action registry helpers', () => {
       createVehiclePurchaseConfirmTaxAction(passthroughT as TFunction<'vehicleStock'>),
       createVehicleSaleMarginWaiverAction(passthroughT as TFunction<'vehicleStock'>),
       createAttendanceConfirmReviewAction(passthroughT as TFunction<'hr'>),
+      createAttendanceAddBreakAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createPlatformTenantMemberActions(passthroughT as TFunction<'platform'>)),
     ]
 

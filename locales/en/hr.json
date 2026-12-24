@@ -297,15 +297,22 @@
         "blocker": {
           "fillAll": "Fill in date, clock in, clock out and note.",
           "order": "Clock out must be after clock in.",
-          "future": "Clock out is in the future."
-        }
+          "future": "Clock out is in the future.",
+          "breakPair": "Fill in both break times.",
+          "breakRange": "Break must lie inside the shift."
+        },
+        "breakFrom": "Break from",
+        "breakTo": "Break to"
       },
       "titleFor": "{{title}} – {{name}}",
       "original": "Original: {{entry}}, {{date}}, {{source}}",
       "blocked": {
         "time": "Time missing",
-        "future": "Time is in the future"
-      }
+        "future": "Time is in the future",
+        "order": "End must be after start"
+      },
+      "from": "From",
+      "to": "To"
     },
     "addEntry": "Add entry",
     "correctEntry": "Correct",
@@ -358,7 +365,8 @@
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "Break too short: {{pause}} of 0:30 h",
       "leaveConflict": "Absence + work on this day.",
-      "unavailable": "Daily totals unavailable."
+      "unavailable": "Daily totals unavailable.",
+      "addBreak": "Add break"
     },
     "view": {
       "label": "View",

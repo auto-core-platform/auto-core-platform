@@ -1,3 +1,4 @@
+import type { components } from './generated/openapi'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { can } from '@/access/access'
@@ -92,6 +93,8 @@ export type BankPaymentHistoryItem = {
   /** Transfer recorded by hand without a bank statement (AUT-2640). */
   manual?: boolean
   reversalReason?: string | null
+  /** Rest written off together with this allocation (AUT-2915). */
+  writeOff?: components['schemas']['PaymentWriteOffDto']
   /** Who reversed a cash or card payment (AUT-3319). */
   reversedByName?: string | null
 }

@@ -125,6 +125,12 @@
     "openHr": "Zu Personal"
   },
   "finance": {
+    "writeOffLimits": {
+      "title": "Ausbuchungsgrenzen",
+      "smallAmount": "Kleinbetrag bis",
+      "skontoPercent": "Skonto bis (vom Brutto)",
+      "info": "Bis zu diesen Grenzen kann ein Rest beim Bankabgleich ausgebucht werden. Höhere Reste: Gutschrift."
+    },
     "subTabs": {
       "fiscal": "Fiskalsteuerung",
       "accountingExport": "Buchhaltungsexport"
@@ -2508,7 +2514,8 @@
         "INVOICE": "Rechnung",
         "CREDIT_NOTE": "Gutschrift",
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
-        "PURCHASE_INVOICE": "Eingangsrechnung"
+        "PURCHASE_INVOICE": "Eingangsrechnung",
+        "WRITE_OFF": "Ausbuchung"
       }
     },
     "changes": {

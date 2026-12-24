@@ -34,22 +34,12 @@ function session(activeSiteId: string | null): AuthSession {
   return { activeSiteId } as AuthSession
 }
 
-function Tiles() {
-  return (
-    <>
-      {WINDOWS.map((window) => (
-        <PickerlDueDashboardWidget key={window} window={window} />
-      ))}
-    </>
-  )
-}
-
 function renderTiles(queryClient: QueryClient) {
   return render(
     <QueryClientProvider client={queryClient}>
       <RealtimeDashboardSyncProvider>
         <MemoryRouter>
-          <Tiles />
+          <PickerlDueDashboardWidget />
         </MemoryRouter>
       </RealtimeDashboardSyncProvider>
     </QueryClientProvider>,

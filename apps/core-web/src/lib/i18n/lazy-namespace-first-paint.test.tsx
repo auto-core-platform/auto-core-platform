@@ -50,7 +50,8 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
 vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
   useSettingsSetupStatus: () => ({ steps: [], hints: {} }),
 }))
-vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
+// The dashboard asks for the sites too (AUT-2851): like the real hook, always a query object.
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn(() => ({ data: undefined })) }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: () => ({ data: undefined }) }))
 vi.mock('@/api/tyre-storage', () => ({

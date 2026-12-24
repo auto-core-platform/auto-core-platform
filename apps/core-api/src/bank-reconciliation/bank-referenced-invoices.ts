@@ -40,6 +40,7 @@ type Referenced = {
     amount: Prisma.Decimal;
     bank_transaction_id: string | null;
   }[];
+  write_offs: { amount: Prisma.Decimal }[];
 };
 
 type Reason = BankReferencedInvoiceDto['reason'];
@@ -55,6 +56,7 @@ function isStillOpen(invoice: Referenced): boolean {
   const { outstanding } = computeInvoiceBalance({
     total_gross: invoice.total_gross,
     payments: invoice.payments,
+    write_offs: invoice.write_offs,
     credit_notes: invoice.credit_notes.map(({ total_gross }) => ({
       status: CreditNoteStatus.FINALIZED,
       total_gross,
@@ -153,6 +155,10 @@ export async function loadReferencedInvoices(
         },
         orderBy: { id: 'asc' },
         select: { total_gross: true, credit_number: true },
+      },
+      write_offs: {
+        where: { tenant_id: transfer.tenant_id, reversed_on: null },
+        select: { amount: true },
       },
       payments: {
         where: {

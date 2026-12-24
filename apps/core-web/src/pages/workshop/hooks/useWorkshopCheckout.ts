@@ -15,7 +15,7 @@ import {
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
-import { getCheckoutCapabilities, getDraftBlockReason, hasAnyOrderInvoice } from './useWorkshopCheckout.logic'
+import { getCheckoutBlockReason, getCheckoutCapabilities } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 import { useCheckoutBilling } from './useCheckoutBilling'
 import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
@@ -81,8 +81,6 @@ export function useWorkshopCheckout({
   } = billing
 
   const isLocked = order?.status === 'INVOICED'
-  // Any invoice of the order, credited or not: the server then keeps its tasks (no delete).
-  const hasLinkedInvoice = hasAnyOrderInvoice(activeInvoiceId, order)
   const discountSave = useCheckoutDiscountPersistence({
     invoiceId: activeInvoiceId,
     fetchedInvoice,
@@ -98,18 +96,20 @@ export function useWorkshopCheckout({
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     isInvoicedWithLinkedInvoice,
+    hasIssuedInvoice,
     primaryCheckoutActionLabel,
   } = getCheckoutCapabilities({
     orderStatus: order?.status,
     activeInvoiceId,
     invoiceStatus,
+    orderInvoices: order?.invoices,
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
     isCredited: order?.invoices?.some((invoice) => !!invoice.fully_credited_at),
   })
 
-  const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
+  const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
 
   const handlers = createWorkshopCheckoutEventHandlers({
     navigate,
@@ -181,7 +181,7 @@ export function useWorkshopCheckout({
     fetchedInvoice,
     isInvoiceLoading,
     isInvoicePending,
-    hasLinkedInvoice,
+    hasIssuedInvoice,
     isInvoicedWithLinkedInvoice,
     isCheckoutOpen,
     setIsCheckoutOpen,

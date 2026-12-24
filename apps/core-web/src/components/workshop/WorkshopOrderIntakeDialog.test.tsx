@@ -15,6 +15,7 @@ const openWo20260007 = oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-00
 
 const mockNavigate = vi.fn()
 
+vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ IntakePaymentHint: () => null }))
 const company = vi.hoisted(() => ({ countryIso: 'AT' }))
 vi.mock('@/api/workshop')
 const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))

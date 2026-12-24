@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DashboardWidgetsToolbar } from '@/features/dashboard-widgets/DashboardWidgetsToolbar'
+import { widgetTemplateKey } from '@/features/dashboard-widgets/default-widget-templates'
 import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -52,6 +53,8 @@ const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
 
 type DashboardWidgetsGridProps = {
   sourcesByKey: Record<string, DashboardWidgetTableSource>
+  /** A fixed card that belongs to today's work: shown after the day widgets, first when there are none. */
+  dayCard?: ReactNode
 }
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
@@ -290,7 +293,7 @@ function WidgetCardFrame({
       aria-label={displayName}
       tabIndex={-1}
     >
-      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2 max-sm:p-4 max-sm:pb-1">
         <div className="min-w-0">
           <button
             type="button"
@@ -307,7 +310,7 @@ function WidgetCardFrame({
           <WidgetRemoveButton removal={removal} widgetId={widget.id} className="size-11" />
         </div>
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="max-sm:px-4 max-sm:pb-3">{children}</CardContent>
     </Card>
   )
 }
@@ -370,6 +373,18 @@ function useVisibleWidgets(widgets: DashboardWidget[], access: Access) {
   return { visibleWidgets, cards, hiddenCount, pending: sessionQuery.isPending || accessPending }
 }
 
+const DAY_TEMPLATE_KEYS = new Set(['workshopToday', 'workshopReady', 'workshopOverdue'])
+
+/**
+ * The day card follows the day widgets that lead the grid. Only the first places count: a dashboard stored with a day
+ * widget further down would otherwise push the card off the first screen (AUT-2851).
+ */
+function withDayCard(widgets: DashboardWidget[], dayCard: ReactNode, cards: ReactNode[]): ReactNode[] {
+  const leading = widgets.slice(0, DAY_TEMPLATE_KEYS.size)
+  const slot = leading.reduce((after, widget, index) => (DAY_TEMPLATE_KEYS.has(widgetTemplateKey(widget) ?? '') ? index + 1 : after), 0)
+  return [...cards.slice(0, slot), dayCard, ...cards.slice(slot)]
+}
+
 function HiddenWidgetsNote({ count }: { count: number }) {
   const { t } = useTranslation('common')
   if (count <= 0) return null
@@ -397,7 +412,7 @@ function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
   )
 }
 
-export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
+export function DashboardWidgetsGrid({ sourcesByKey, dayCard }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults, employeeRole } = useDashboardWidgets()
@@ -411,39 +426,48 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   if (isLoading || pending) {
     return (
-      <Card>
-        <CardContent className="pt-6">
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('dashboard.loadingWidgets')}
-          </p>
-        </CardContent>
-      </Card>
+      <>
+        {dayCard}
+        <Card>
+          <CardContent className="pt-6">
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('dashboard.loadingWidgets')}
+            </p>
+          </CardContent>
+        </Card>
+      </>
     )
   }
 
   if (isError && widgets.length === 0) {
     return (
-      <Card>
-        <CardContent className="pt-6">
-          <DashboardCardError showPlaceholder={false} message={t('dashboard.widgetsLoadFailed')} onRetry={() => reload?.()} />
-        </CardContent>
-      </Card>
+      <>
+        {dayCard}
+        <Card>
+          <CardContent className="pt-6">
+            <DashboardCardError showPlaceholder={false} message={t('dashboard.widgetsLoadFailed')} onRetry={() => reload?.()} />
+          </CardContent>
+        </Card>
+      </>
     )
   }
 
   // The default widget titles live in the lazy workshop bundle.
-  if (bundleStatus !== 'ready') return null
+  if (bundleStatus !== 'ready') return <>{dayCard}</>
 
   // The picker keeps its place in the tree when the first widget replaces the empty state: it has to finish adding.
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 max-sm:space-y-2">
       <DashboardWidgetsToolbar access={access} onAdd={() => setPickerOpen(true)} />
       {visibleWidgets.length === 0 ? (
-        <EmptyWidgetsCard hiddenCount={hiddenCount} />
+        <>
+          {dayCard}
+          <EmptyWidgetsCard hiddenCount={hiddenCount} />
+        </>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
-            {visibleWidgets.map((widget, index) => {
+          <div className="grid gap-4 max-sm:gap-2 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
+            {withDayCard(visibleWidgets, dayCard, visibleWidgets.map((widget, index) => {
               const source = sourcesByKey[widget.sourceKey]
               const neighbours = { previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }
               const card = cards.get(widget.id)
@@ -473,7 +497,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
                   removal={removal}
                 />
               )
-            })}
+            }))}
           </div>
           <HiddenWidgetsNote count={hiddenCount} />
         </>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryBlockReason, expectedNextType, isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt } from './attendance-entry-form'
+import { entryBlockReason, expectedNextType, breakEndDate, isBreakEntry, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt } from './attendance-entry-form'
 
 describe('attendance entry form helpers', () => {
   it('converts tenant wall-clock time to UTC across summer and winter time', () => {
@@ -18,11 +18,29 @@ describe('attendance entry form helpers', () => {
   })
 
   it('needs a reason, and type, date and time when a time is entered', () => {
-    const draft = { type: 'CLOCK_OUT', date: '2026-12-04', time: '16:30', reason: '  ' }
-    expect(isDraftComplete(draft, true)).toBe(false)
-    expect(isDraftComplete({ ...draft, reason: 'Vergessen' }, true)).toBe(true)
-    expect(isDraftComplete({ ...draft, time: '', reason: 'Falsch' }, true)).toBe(false)
-    expect(isDraftComplete({ ...draft, time: '', reason: 'Falsch' }, false)).toBe(true)
+    const draft = { type: 'CLOCK_OUT', date: '2026-12-04', time: '16:30', endTime: '', reason: '  ' }
+    expect(entryBlockReason(draft, true, false)).toBe('reason')
+    expect(entryBlockReason({ ...draft, reason: 'Vergessen' }, true, false)).toBeNull()
+    expect(entryBlockReason({ ...draft, time: '', reason: 'Falsch' }, true, false)).toBe('time')
+    expect(entryBlockReason({ ...draft, time: '', reason: 'Falsch' }, false, false)).toBeNull()
+  })
+
+  it('AUT-3006: a new Pause needs both times with the end after the start', () => {
+    expect(isBreakEntry('add', 'PAUSE')).toBe(true)
+    expect(isBreakEntry('add', 'DOCTOR')).toBe(false)
+    expect(isBreakEntry('correct', 'PAUSE')).toBe(false)
+    const draft = { type: 'PAUSE', date: '2026-12-04', time: '12:00', endTime: '', reason: 'x' }
+    expect(entryBlockReason(draft, true, false, true)).toBe('time')
+    expect(entryBlockReason({ ...draft, endTime: '12:00' }, true, false, true)).toBe('order')
+    expect(entryBlockReason({ ...draft, endTime: '11:30' }, true, false, true)).toBe('order')
+    expect(entryBlockReason({ ...draft, endTime: '12:30' }, true, false, true)).toBeNull()
+  })
+
+  it('AUT-3006: a break over midnight ends on the next day', () => {
+    expect(breakEndDate('2026-12-04', '12:00', '12:30')).toBe('2026-12-04')
+    expect(breakEndDate('2026-12-31', '23:45', '00:15')).toBe('2027-01-01')
+    expect(breakEndDate('2026-12-04', '12:30', '12:00')).toBeNull()
+    expect(breakEndDate('2026-12-04', '', '12:00')).toBeNull()
   })
 
   it('flags times beyond now plus the 2 minute API tolerance, in the tenant zone', () => {
@@ -48,7 +66,7 @@ describe('attendance entry form helpers', () => {
   })
 
   it('AUT-2593: names the first missing thing that blocks saving', () => {
-    const draft = { type: 'CLOCK_IN', date: '2026-12-04', time: '', reason: '' }
+    const draft = { type: 'CLOCK_IN', date: '2026-12-04', time: '', endTime: '', reason: '' }
     expect(entryBlockReason(draft, true, false)).toBe('time')
     expect(entryBlockReason({ ...draft, time: '08:00' }, true, false)).toBe('reason')
     expect(entryBlockReason({ ...draft, time: '08:00', reason: 'x' }, true, true)).toBe('future')

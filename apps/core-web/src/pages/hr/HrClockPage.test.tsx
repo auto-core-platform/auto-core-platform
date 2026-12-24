@@ -50,6 +50,7 @@ vi.mock('@/api/hr', () => ({
   useHrMeClock: apiMocks.useHrMeClock,
   usePunchClock: apiMocks.usePunchClock,
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
+  useCreateAttendanceBreak: () => ({ mutate: vi.fn(), isPending: false }),
   useHrAttendance: apiMocks.useHrAttendance,
   useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
   useHrAttendanceCalendar: apiMocks.useHrAttendanceCalendar,
