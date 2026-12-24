@@ -739,4 +739,13 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await expect(page.getByTestId('prepare-print-box').first()).toBeVisible();
     },
   },
+  {
+    name: 'loaner who had',
+    path: A11Y_SMOKE_PATHS_BY_NAME['loaner who had'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/workshop/loaner-vehicles', { data: [] });
+    },
+    ready: titleReady(workshopDe.loaner.whoHad.title),
+  },
 ];

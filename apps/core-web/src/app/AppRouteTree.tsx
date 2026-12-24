@@ -244,6 +244,7 @@ export function AppRoutes() {
                 />
                 <Route path={APP_ROUTE_PATHS.workshopLoanerVehicles} element={<RequirePermission anyOf={['loaner.vehicle.read']}><Lazy.LoanerVehiclesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopLoanerBookingPrint} element={<RequirePermission anyOf={['loaner.booking.read']}><LightDocumentRoute><Lazy.LoanerBookingPrintPage /></LightDocumentRoute></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.workshopLoanerWhoHad} element={<RequirePermission anyOf={['loaner.booking.read']}><LightDocumentRoute><Lazy.LoanerWhoHadPage /></LightDocumentRoute></RequirePermission>} />
                 <Route
                   path={APP_ROUTE_PATHS.workshopOrderCheckIn}
                   element={<Lazy.WorkshopCheckInPage />}
