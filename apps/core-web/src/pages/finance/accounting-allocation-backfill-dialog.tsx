@@ -78,7 +78,10 @@ function BackfillForm({
   onClose: () => void
 }) {
   const { t } = useTranslation('finance')
-  const backfill = useBackfillAllocations(invoiceId)
+  const backfill = useBackfillAllocations(invoiceId, () => {
+    toast.success(t('accountingExportReadiness.missingAccount.saved'))
+    onClose()
+  })
   const [accounts, setAccounts] = useState<Record<string, string>>(() =>
     Object.fromEntries(missing.lines.map((line) => [line.itemId, line.suggestedRevenueAccount ?? ''])),
   )
@@ -92,12 +95,7 @@ function BackfillForm({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (reason || backfill.isPending) return
-    backfill.mutate(lines, {
-      onSuccess: () => {
-        toast.success(t('accountingExportReadiness.missingAccount.saved'))
-        onClose()
-      },
-    })
+    backfill.mutate(lines)
   }
 
   return (

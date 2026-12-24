@@ -23,7 +23,11 @@ export function useMissingAllocations(invoiceId: string) {
   })
 }
 
-export function useBackfillAllocations(invoiceId: string) {
+/**
+ * `onSaved` belongs to the mutation, not to the `mutate` call: the reload after a save leaves no line and
+ * unmounts the form, and callbacks of `mutate` are then skipped.
+ */
+export function useBackfillAllocations(invoiceId: string, onSaved: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['accountingExport', 'allocation', 'backfill'],
@@ -36,6 +40,7 @@ export function useBackfillAllocations(invoiceId: string) {
       if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.accounting.readinessLoadFailed'))
       return response.json() as Promise<MissingAllocations>
     },
+    onSuccess: () => onSaved(),
     // Also after a refusal: another user may have added the account in the meantime.
     onSettled: () => queryClient.invalidateQueries({ queryKey: accountingExportKeys.all }),
   })

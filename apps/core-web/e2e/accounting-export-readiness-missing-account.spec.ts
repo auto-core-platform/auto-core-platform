@@ -61,7 +61,7 @@ async function openMissingAccount(page: Page, url = READINESS_URL, options: Opti
       lines: lines ? [{ ...line, taxRate: '20.00', suggestedRevenueAccount: suggestion }] : [],
     };
     if (request.method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(missing) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(saved.length ? { ...missing, lines: [] } : missing) });
     }
     if (saveStatus !== 200) {
       return route.fulfill({
