@@ -187,9 +187,9 @@ describe('useCheckInDraftAutosave', () => {
       expect(result.current.draft?.odometer).toBe(88100)
     })
 
-    let flushedRevision = 0
+    let flushedRevision: number | 'merged' | undefined = 0
     await act(async () => {
-      flushedRevision = (await result.current.flushBeforeNavigate()) ?? 0
+      flushedRevision = await result.current.flushBeforeNavigate()
     })
     expect(flushedRevision).toBe(3)
     expect(mutateAsync).not.toHaveBeenCalled()
@@ -235,7 +235,7 @@ describe('useCheckInDraftAutosave', () => {
     act(() => {
       result.current.patchDraft({ odometer: 88100 })
     })
-    let revision: number | undefined = 0
+    let revision: number | 'merged' | undefined = 0
     await act(async () => {
       revision = await result.current.flushBeforeNavigate()
     })
@@ -289,7 +289,7 @@ describe('useCheckInDraftAutosave', () => {
     act(() => {
       result.current.restoreLocalDraft({ draft: { ...result.current.draft!, odometer: 88200 } }, 1)
     })
-    let revision: number | undefined = 0
+    let revision: number | 'merged' | undefined = 0
     await act(async () => {
       revision = await result.current.flushBeforeNavigate()
     })
@@ -385,7 +385,7 @@ describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => 
 
     await waitFor(() => expect(onRevisionConflict).toHaveBeenCalledTimes(1))
     expect(result.current.draft?.odometer).toBe(88100)
-    let revision: number | undefined = 0
+    let revision: number | 'merged' | undefined = 0
     await act(async () => {
       revision = await result.current.flushBeforeNavigate()
     })
