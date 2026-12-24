@@ -856,3 +856,33 @@ describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () 
     expect(mocks.fetchCursorPageWithCount.mock.calls[1][3]).toBe('digest-b')
   })
 })
+
+describe('DashboardWidgetsGrid day card place (AUT-2851)', () => {
+  /** Stored widgets as the API returns them: no `templateKey`, the name of a role default is its key. */
+  const stored = (names: string[]) => names.map((name, index) => widget(`w${index}`, '/workshop/orders', { name, metricCalculation: 'count' }))
+  const cardOrder = async (names: string[]) => {
+    mocks.widgets = stored(names)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <DashboardWidgetsGrid sourcesByKey={dashboardWidgetSourcesByKey} dayCard={<div data-widget-id="day-card" />} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(container.querySelector('.dashboard-widgets-grid')).not.toBeNull())
+    return [...container.querySelectorAll('.dashboard-widgets-grid > *')].map((card) => card.getAttribute('data-widget-id'))
+  }
+
+  it.each([
+    ['the default order', ['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopWaiting'], ['w0', 'w1', 'w2', 'day-card', 'w3']],
+    [
+      'the earlier six-card order, with overdue last',
+      ['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'],
+      ['w0', 'w1', 'day-card', 'w2', 'w3', 'w4', 'w5'],
+    ],
+    ['no day widgets', ['Vehicles Total'], ['day-card', 'w0']],
+  ])('WHEN the stored widgets have %s THEN the day card takes its place among them', async (_label, names, expected) => {
+    expect(await cardOrder(names)).toEqual(expected)
+  })
+})

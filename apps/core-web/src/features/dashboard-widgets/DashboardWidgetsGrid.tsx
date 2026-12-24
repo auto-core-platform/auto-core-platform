@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DashboardWidgetsToolbar } from '@/features/dashboard-widgets/DashboardWidgetsToolbar'
+import { templateKeyOfWidget } from '@/features/dashboard-widgets/default-widget-templates'
 import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -305,8 +306,13 @@ function useVisibleWidgets(widgets: DashboardWidget[]) {
 
 const DAY_TEMPLATE_KEYS = new Set(['workshopToday', 'workshopReady', 'workshopOverdue'])
 
+/**
+ * The day card follows the day widgets that lead the grid. Only the first places count: a dashboard stored with a day
+ * widget further down would otherwise push the card off the first screen (AUT-2851).
+ */
 function withDayCard(widgets: DashboardWidget[], dayCard: ReactNode, cards: ReactNode[]): ReactNode[] {
-  const slot = widgets.reduce((after, widget, index) => (DAY_TEMPLATE_KEYS.has(widget.templateKey ?? '') ? index + 1 : after), 0)
+  const leading = widgets.slice(0, DAY_TEMPLATE_KEYS.size)
+  const slot = leading.reduce((after, widget, index) => (DAY_TEMPLATE_KEYS.has(templateKeyOfWidget(widget) ?? '') ? index + 1 : after), 0)
   return [...cards.slice(0, slot), dayCard, ...cards.slice(slot)]
 }
 

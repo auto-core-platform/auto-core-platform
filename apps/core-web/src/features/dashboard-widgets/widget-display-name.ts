@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../../../locales/en/common.json' with { type: 'json' }
-import { DASHBOARD_WIDGET_TEMPLATES } from './default-widget-templates'
+import { templateKeyOfWidget } from './default-widget-templates'
 import type {
   DashboardWidget,
   DashboardWidgetDisplayType,
@@ -176,10 +176,7 @@ export function resolveDashboardWidgetDisplayName(
   source: DashboardWidgetTableSource,
   t: TFunction<'common'>,
 ): string {
-  // The server does not store templateKey; for role defaults the stored name is the template key.
-  const templateKey =
-    widget.templateKey ??
-    DASHBOARD_WIDGET_TEMPLATES.find((template) => template.templateKey === widget.name)?.templateKey
+  const templateKey = templateKeyOfWidget(widget)
   if (templateKey) return t(`dashboard.templates.${templateKey}`, { ns: 'workshop' })
   const variant = detectBuiltInVariant(widget, source)
   if (!variant) {

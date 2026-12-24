@@ -28,7 +28,7 @@ const api = (path: string) => AutoCorePage.apiRouteMatcher(path)
 const WIDGETS = DASHBOARD_WIDGET_TEMPLATES.filter((template) => template.rolePermission === 'workshop.order.update').map(
   ({ templateKey, sourceKey, href, displayType, metricCalculation }, index) => ({
     id: `w-${index}`,
-    templateKey,
+    // As the API answers: no `templateKey`, the name of a role default is its key.
     name: templateKey,
     sourceKey,
     sourceLabel: sourceKey,
@@ -111,6 +111,9 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
           await expectOnFirstScreen(dayCard(page, title).getByRole('button', { name: /^3 / }), height)
         }
         await expectOnFirstScreen(page.getByTestId('booking-requests-dashboard-count'), height)
+        const cards = page.locator('.dashboard-widgets-grid > *')
+        const order = [TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue, workshopDe.bookingRequests.dashboardTitle]
+        for (const [index, title] of order.entries()) await expect(cards.nth(index)).toContainText(title)
         expect(await page.evaluate(() => window.scrollY)).toBe(0)
         await testInfo.attach(`dashboard-today-first-screen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(server.problems).toEqual([])

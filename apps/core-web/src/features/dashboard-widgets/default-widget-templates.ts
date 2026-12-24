@@ -158,6 +158,11 @@ export function withCurrentTemplateHref<T extends Pick<DashboardWidget, 'name' |
   return outdated ? { ...widget, href: outdated.current } : widget
 }
 
+/** The server does not store `templateKey`; for role defaults the stored name is the template key. */
+export function templateKeyOfWidget(widget: Pick<DashboardWidget, 'name' | 'templateKey'>): DashboardWidgetTemplateKey | undefined {
+  return widget.templateKey ?? DASHBOARD_WIDGET_TEMPLATES.find((template) => template.templateKey === widget.name)?.templateKey
+}
+
 /** The widgets put in on a member's first visit: the templates their permissions allow. */
 export function defaultWidgetsForAccess(access: Access): Omit<DashboardWidget, 'id' | 'createdAt'>[] {
   return DASHBOARD_WIDGET_TEMPLATES.filter(
