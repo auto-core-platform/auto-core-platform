@@ -23,7 +23,6 @@ import {
   useWorkshopCheckIn,
   useWorkshopCheckInInspection,
   useWorkshopCheckInMedia,
-  workshopCheckInKeys,
   type WorkshopCheckInInspection,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
@@ -42,6 +41,7 @@ import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 import { withChecklistAnswers } from './check-in-checklist'
 import { useCompleteOnce } from './useCompleteOnce'
+import { useColleagueChanges } from './useColleagueChanges'
 import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
 import { useCheckInConflict } from './useCheckInConflict'
 import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
@@ -441,6 +441,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   )
   useDropRefusedPhotoLinks(draft, rejectedPhotoIds, patchDraft)
   const completion = useCompleteOnce()
+  const colleagueChanges = useColleagueChanges({ orderId, revision: checkInQuery.data?.revision, turn: sendTurn })
   const removeRejectedPhotos = async () => {
     setSessionMedia((previous) => previous.filter((item) => !rejectedPhotoIds.includes(item.id)))
     await offline.removePhotos(rejectedPhotoIds)
@@ -657,8 +658,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       toast.error(data?.status === 'COMPLETED' ? t('checkIn.errors.CHECK_IN_COMPLETED') : describeWorkshopCheckInError(error))
       return
     }
-    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.inspection(orderId) })
-    void queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.media(orderId) })
     // Without an answer to the signature upload, the newer version may be the own one.
     askToSignAgain(signatureUnansweredRef.current ? t('checkIn.complete.changedUnknown') : undefined)
     signatureUnansweredRef.current = false
@@ -690,6 +689,10 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
 
     try {
+      if (await colleagueChanges.loadUnseen(revision)) {
+        askToSignAgain()
+        return
+      }
       const mediaId = await uploadPadSignature({
         signaturePad: signaturePadRef.current,
         orderId,
@@ -718,6 +721,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         signedByName: trimmedName,
         acknowledgementLocale,
       })
+      sendTurn.noteRevision(signedRevision)
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))

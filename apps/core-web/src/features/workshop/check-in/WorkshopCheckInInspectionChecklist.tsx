@@ -42,7 +42,8 @@ export function WorkshopCheckInInspectionChecklist({ orderId, showRequiredErrors
   )
   const checklist = useContext(CheckInChecklistContext)
 
-  if (checkInQuery.isError || inspectionQuery.isError) {
+  // A failed reload keeps the list: it may hold a note that is typed but not saved.
+  if (checkInQuery.isError || (inspectionQuery.isError && !inspectionQuery.data)) {
     return (
       <p className="text-sm text-destructive">
         {t('checkIn.inspection.loadError')}
