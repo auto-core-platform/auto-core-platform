@@ -9,7 +9,10 @@ import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { auditConsentCreated } from './customer-consent-audit.js';
 import { CustomerConsentService } from './customer-consent.service.js';
-import { stampProofChainRetainUntil } from './customer-consent-retention.helpers.js';
+import {
+  paperChoiceKeyPrefix,
+  stampProofChainRetainUntil,
+} from './customer-consent-retention.helpers.js';
 
 /** One checkbox of a signed privacy declaration, already read from the returned form. */
 export type SignatureConsentChoice = {
@@ -40,12 +43,17 @@ export type SignatureChoiceResult = {
   outcome: SignatureChoiceOutcome;
 };
 
+export type SignatureChoiceOrigin =
+  | { source: 'SIGNATURE'; signatureRequestId: string }
+  | { source: 'PAPER'; receiptId: string; signingDayStart: Date };
+
 export type ApplySignatureChoicesParams = {
   tenantId: string;
   controllerLegalEntityId: string;
   customer: Customer;
-  signatureRequestId: string;
-  /** When the request went out: a choice recorded after this by someone else wins. */
+  /** What the choices were signed on: an autosign request or the receipt of a paper signature. */
+  origin: SignatureChoiceOrigin;
+  /** When the request went out (paper: the end of the signing day): a later choice of someone else wins. */
   sentAt: Date;
   signedAt: Date;
   templateVersionLabel: string;
@@ -53,6 +61,8 @@ export type ApplySignatureChoicesParams = {
   /** Ids, hashes and signing facts stored on every event; never form values. */
   evidence: Prisma.InputJsonObject;
   choices: readonly SignatureConsentChoice[];
+  /** The member who recorded a paper signature; a digital signature has no staff actor. */
+  actorMemberId?: string | null;
 };
 
 /** Channels that need an address of the customer; POST needs none. */
@@ -62,13 +72,20 @@ const ADDRESS_CHANNELS: readonly CustomerConsentChannel[] = [
   'PHONE',
 ];
 
-/** `sig:<requestId>:<purpose>:<channel>` (ADR-0049 §6.4): one event per request and choice, however often it is applied. */
+/** `sig:<requestId>:` or `paper:<receiptId>:`, the start of every idempotency key of one signature. */
+function choiceKeyPrefix(origin: SignatureChoiceOrigin): string {
+  return origin.source === 'SIGNATURE'
+    ? `sig:${origin.signatureRequestId}:`
+    : paperChoiceKeyPrefix(origin.receiptId);
+}
+
+/** `<prefix><purpose>:<channel>` (ADR-0049 §6.4): one event per signature and choice, however often it is applied. */
 export function signatureIdempotencyKey(
-  signatureRequestId: string,
+  origin: SignatureChoiceOrigin,
   purpose: CustomerConsentPurpose,
   channel: CustomerConsentChannel,
 ): string {
-  return `sig:${signatureRequestId}:${purpose}:${channel}`;
+  return `${choiceKeyPrefix(origin)}${purpose}:${channel}`;
 }
 
 /**
@@ -192,7 +209,9 @@ export class CustomerConsentSignatureLedgerService {
       this.audit,
       tx,
       created,
-      'customer-consent.signature',
+      created.source === 'PAPER'
+        ? 'customer-consent.paper'
+        : 'customer-consent.signature',
       { signature_request_id: created.signature_request_id },
     );
   }
@@ -209,7 +228,7 @@ export class CustomerConsentSignatureLedgerService {
         controller_legal_entity_id: params.controllerLegalEntityId,
         customer_id: params.customer.id,
         idempotency_key: signatureIdempotencyKey(
-          params.signatureRequestId,
+          params.origin,
           choice.purpose,
           choice.channel,
         ),
@@ -221,17 +240,41 @@ export class CustomerConsentSignatureLedgerService {
     const newer = await tx.customerConsent.findFirst({
       where: {
         ...ledgerKey(params, choice),
-        recorded_at: { gt: params.sentAt },
-        // `NOT (col = id)` skips NULL rows, and every staff or unsubscribe event has a NULL request id.
-        OR: [
-          { signature_request_id: null },
-          { signature_request_id: { not: params.signatureRequestId } },
-        ],
+        ...newerThanSignature(params, choice),
       },
       select: { id: true },
     });
     return newer ? 'NOT_APPLIED_NEWER_CHOICE' : null;
   }
+}
+
+/**
+ * A request is compared by when a choice was recorded. A paper signature is often recorded long after it was
+ * signed, so it is compared by when the other choice was made. A withdrawal on the signing day itself also wins
+ * over a ticked box: which of the two came first is unknown.
+ */
+function newerThanSignature(
+  params: ApplySignatureChoicesParams,
+  choice: SignatureConsentChoice,
+): Prisma.CustomerConsentWhereInput {
+  if (params.origin.source === 'PAPER') {
+    const after = { occurred_at: { gt: params.sentAt } };
+    if (!choice.selected) return after;
+    const sameDayWithdrawal = {
+      status: 'REVOKED' as const,
+      source: { not: 'PAPER' as const },
+      occurred_at: { gte: params.origin.signingDayStart },
+    };
+    return { OR: [after, sameDayWithdrawal] };
+  }
+  return {
+    recorded_at: { gt: params.sentAt },
+    // `NOT (col = id)` skips NULL rows, and every staff or unsubscribe event has a NULL request id.
+    OR: [
+      { signature_request_id: null },
+      { signature_request_id: { not: params.origin.signatureRequestId } },
+    ],
+  };
 }
 
 function needsAddress(channel: CustomerConsentChannel): boolean {
@@ -265,16 +308,19 @@ function eventData(
     basis: choice.selected ? 'CONSENT' : null,
     sequence: input.sequence,
     occurred_at: params.signedAt,
-    source: 'SIGNATURE',
-    actor_member_id: null,
+    source: params.origin.source,
+    actor_member_id: params.actorMemberId ?? null,
     text_version: params.templateVersionLabel,
     text_language: params.language,
     text_snapshot: choice.textSnapshot,
     evidence: params.evidence,
-    signature_request_id: params.signatureRequestId,
+    signature_request_id:
+      params.origin.source === 'SIGNATURE'
+        ? params.origin.signatureRequestId
+        : null,
     revoked_at: choice.selected ? null : params.signedAt,
     idempotency_key: signatureIdempotencyKey(
-      params.signatureRequestId,
+      params.origin,
       choice.purpose,
       choice.channel,
     ),

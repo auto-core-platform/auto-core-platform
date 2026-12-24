@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
@@ -9,6 +9,11 @@ import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 const ORDER_ID = 'ws-check-in-tablet-1'
 const CHECK_IN_ID = '51500000-0000-4000-8000-000000000557'
 const E2E_SITE_ID = 'e2e-site-1'
+
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockWorkshopOrder({ id: ORDER_ID }).vehicle }))
+  await page.route(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?(\?.*)?$/, (route) => route.fulfill({ json: { data: [] } }))
+})
 
 for (const width of [375, 834, 1280]) {
 test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
@@ -220,6 +225,9 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     })
     await expect.poll(() => uploadPurpose, { timeout: 10_000 }).toBe('CHECK_IN')
 
+    // The toast lies over the button on a phone, and it stays for as long as the mouse rests on it.
+    await page.mouse.move(0, 0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     await page.getByTestId('check-in-next').click()
     await expect(page.getByTestId('check-in-step-review')).toBeVisible()
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()
@@ -556,6 +564,10 @@ for (const width of [375, 1280]) {
       let uploadAllowed = false
       let uploads = 0
       let failedUploads = 0
+      let acceptUpload = () => {}
+      const uploadAccepted = new Promise<void>((resolve) => {
+        acceptUpload = resolve
+      })
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${RETRY_ORDER_ID}/check-in`), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(retryCheckIn()) }),
       )
@@ -569,6 +581,7 @@ for (const width of [375, 1280]) {
           await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
           return
         }
+        await uploadAccepted
         uploads += 1
         await route.fulfill({
           status: 201,
@@ -591,6 +604,8 @@ for (const width of [375, 1280]) {
         await testInfo.attach(`registry-parity-check-in-retry-uploads-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         uploadAllowed = true
         await page.getByRole('option', { name: deWorkshop.checkIn.actions.retryUploadsPalette, exact: true }).click()
+        // Not before the click: the queue can also send by itself, and an accepted photo takes the action away.
+        acceptUpload()
       })
       await expect.poll(() => uploads, { timeout: 15_000 }).toBeGreaterThan(0)
       await expect(retry).toHaveCount(0, { timeout: 15_000 })

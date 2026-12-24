@@ -335,6 +335,11 @@ export function customerWaitingTriageRecordLink(
   return `/workshop/orders/${workshopOrderId}`;
 }
 
+/** Inverse of `customerWaitingTriageRecordLink`; null for other links. */
+export function workshopOrderIdFromRecordLink(link: string): string | null {
+  return /^\/workshop\/orders\/([^/?]+)$/.exec(link)?.[1] ?? null;
+}
+
 /**
  * Maps preloaded customer-waiting rows into deterministic triage candidates.
  * No I/O — callers batch-load tasks and sent estimate versions first.

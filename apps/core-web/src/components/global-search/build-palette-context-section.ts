@@ -2,7 +2,7 @@ import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/feat
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
-import type { BookingRequestItem } from '@/api/online-booking'
+import type { BookingRequestHistoryItem, BookingRequestItem } from '@/api/online-booking'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { createBookingRequestActions } from '@/features/actions/booking-request-actions'
@@ -11,8 +11,10 @@ import {
   loanerBookingActionId,
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
+  LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
+import { createLoanerHistoryActions, isWhoHadAnswerShown } from '@/features/actions/loaner-history-actions'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
@@ -111,6 +113,7 @@ type PaletteRecords = {
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
   bookingRequests?: BookingRequestItem[]
+  decidedBookingRequests?: BookingRequestHistoryItem[]
   loanerBooking?: LoanerBooking
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
@@ -389,7 +392,17 @@ function bookingRequestItems(input: PaletteSectionInput): PaletteContextAction[]
   return mapRegistryActionsToPalette(
     createBookingRequestActions(workshop),
     input.access,
-    { id: 'booking-requests', requests },
+    {
+      id: 'booking-requests',
+      requests,
+      decided: (input.records.decidedBookingRequests ?? [])
+        .filter((request) => !request.anonymized)
+        .map((request) => ({
+          id: request.id,
+          label: `${request.customerName} · ${request.plate}`,
+          hold: request.retentionHold,
+        })),
+    },
     input.runContexts.workshop,
     () => workshop('bookingRequests.title'),
   )
@@ -408,6 +421,19 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
 }
 
+/** The "who had the car" page: print the answer on screen and export the chosen vehicle's loans. */
+function loanerHistoryItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const vehicleId = new URLSearchParams(window.location.search).get(LOANER_VEHICLE_SEARCH_PARAM)
+  return mapRegistryActionsToPalette(
+    createLoanerHistoryActions(workshop),
+    input.access,
+    { vehicleId, hasAnswer: isWhoHadAnswerShown() },
+    {},
+    () => workshop('loaner.whoHad.title'),
+  )
+}
+
 /** The tote slip page: prints the slip like its page button. */
 function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
   const label = input.translations.workshop('toteSlip.print')
@@ -423,7 +449,7 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, addVehicle, privacy, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = createCustomerPageActions(input.translations.customers)
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -461,6 +487,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       privacy,
       grant,
       revoke,
+      merge,
       actions.create,
       ...noteGroups,
     ],
@@ -645,6 +672,7 @@ const PALETTE_ITEMS: Record<
   tyre_set: tyreSetItems,
   loaner_vehicle: loanerVehicleItems,
   loaner_booking: loanerBookingItems,
+  loaner_history: loanerHistoryItems,
   pick_tote_slip: toteSlipItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,

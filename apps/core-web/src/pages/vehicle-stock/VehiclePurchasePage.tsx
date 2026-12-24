@@ -47,6 +47,7 @@ import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAct
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
+import { guardDateSave } from '@/components/ui/date-guard'
 import { usePurchaseAutosave } from './usePurchaseAutosave'
 import { usePurchaseHydration } from './usePurchaseHydration'
 import { usePurchaseLeaveAndReceive } from './usePurchaseLeaveAndReceive'
@@ -238,7 +239,7 @@ export default function VehiclePurchasePage() {
     () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId && !invalidNumber }),
     [invalidNumber, isDraft, purchaseId, vinInStockId],
   )
-  const purchaseRunContext = useMemo(() => ({ navigate, receive: receiveSaved }), [navigate, receiveSaved])
+  const purchaseRunContext = useMemo(() => ({ navigate, receive: guardDateSave(receiveSaved) }), [navigate, receiveSaved])
   const publishedActions = useMemo(
     () => (purchaseId ? [purchaseActions.back, purchaseActions.receive] : []),
     [purchaseActions.back, purchaseActions.receive, purchaseId],

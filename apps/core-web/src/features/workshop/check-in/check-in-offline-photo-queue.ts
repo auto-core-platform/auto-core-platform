@@ -27,6 +27,7 @@ export type PhotoQueueUploadContext = {
   isPaused: () => boolean
   onAuthError?: () => void
   onUploadConflict?: () => void
+  onRejected?: () => void
 }
 
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -121,6 +122,13 @@ function isUploadConflict(error: unknown): boolean {
   return readErrorCode(error) === 'CHECK_IN_CONFLICT'
 }
 
+/** The API will never accept these bytes: retrying cannot help, the photo must be retaken. */
+function isRejectedUploadError(error: unknown): boolean {
+  return (
+    readErrorCode(error) === 'CHECK_IN_MEDIA_INVALID' || readHttpStatus(error) === 413
+  )
+}
+
 function isRetryableUploadError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return true
@@ -142,7 +150,7 @@ function pickNextRunnable(
 ): CheckInQueuedPhotoRecord[] {
   const now = Date.now()
   return items
-    .filter((item) => item.status !== 'uploading')
+    .filter((item) => item.status !== 'uploading' && item.status !== 'rejected')
     .filter((item) => !item.nextRetryAt || item.nextRetryAt <= now)
     .sort((left, right) => left.createdAt - right.createdAt)
 }
@@ -194,6 +202,41 @@ async function uploadFromLatest(context: PhotoQueueUploadContext, item: CheckInQ
     item.sentRevision = undefined
     return recordAndUpload(context, item, fresh)
   }
+}
+
+/**
+ * Errors that no automatic retry can solve. `stop` ends the pass (sign-in or revision
+ * conflict), `next` parks a refused photo until the advisor removes it, null: retry later.
+ */
+async function settleFinalUploadError(
+  item: CheckInQueuedPhotoRecord,
+  error: unknown,
+  context: PhotoQueueUploadContext,
+): Promise<'stop' | 'next' | null> {
+  const park = (status: 'failed' | 'rejected', lastErrorCode: string | null) =>
+    upsertQueuedPhoto({
+      ...item,
+      status,
+      attempts: item.attempts + 1,
+      nextRetryAt: null,
+      lastErrorCode,
+    })
+  if (isAuthUploadError(error)) {
+    await park('failed', `HTTP_${readHttpStatus(error) ?? 401}`)
+    context.onAuthError?.()
+    return 'stop'
+  }
+  if (isUploadConflict(error)) {
+    await park('failed', 'CHECK_IN_CONFLICT')
+    context.onUploadConflict?.()
+    return 'stop'
+  }
+  if (isRejectedUploadError(error)) {
+    await park('rejected', readErrorCode(error))
+    context.onRejected?.()
+    return 'next'
+  }
+  return null
 }
 
 export async function processCheckInPhotoQueue(
@@ -251,30 +294,9 @@ export async function processCheckInPhotoQueue(
         }
         await (context.sendTurn ? context.sendTurn.run(send) : send())
       } catch (error: unknown) {
-        if (isAuthUploadError(error)) {
-          const status = readHttpStatus(error) ?? 401
-          await upsertQueuedPhoto({
-            ...item,
-            status: 'failed',
-            attempts: item.attempts + 1,
-            nextRetryAt: null,
-            lastErrorCode: `HTTP_${status}`,
-          })
-          context.onAuthError?.()
-          return
-        }
-
-        if (isUploadConflict(error)) {
-          await upsertQueuedPhoto({
-            ...item,
-            status: 'failed',
-            attempts: item.attempts + 1,
-            nextRetryAt: null,
-            lastErrorCode: 'CHECK_IN_CONFLICT',
-          })
-          context.onUploadConflict?.()
-          return
-        }
+        const final = await settleFinalUploadError(item, error, context)
+        if (final === 'stop') return
+        if (final === 'next') continue
 
         const attempts = item.attempts + 1
         const retryDelay = nextRetryDelayMs(attempts)

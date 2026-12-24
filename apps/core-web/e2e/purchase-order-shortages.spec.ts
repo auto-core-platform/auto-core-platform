@@ -116,7 +116,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
 
     await page.goto('/purchase-orders')
-    await page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages }).click()
+    await page.getByRole('main').getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages }).click()
     await expect(page.getByRole('heading', { level: 1, name: text.title })).toBeVisible()
     const row = page.getByTestId('shortage-row')
     await expect(row).toContainText('WO-2026-0003')
@@ -326,6 +326,42 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
     expect(errors).toEqual([])
   })
+
+  for (const { width, size } of [{ width: 1280, size: DESKTOP }, { width: 375, size: PHONE }]) {
+    test(`AUT-2785: a unit cost outside the limits marks its field and sends nothing; 0 stays allowed (de-${width})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posts: unknown[] = []
+      await mockQueue(page, [shortage, { ...shortage, workshopTaskLineItemId: 'line-7', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), (route) => {
+        posts.push(route.request().postDataJSON())
+        return route.fulfill(json(orderedPo, 201))
+      })
+      await page.setViewportSize(size)
+      await page.goto('/purchase-orders/shortages')
+      await pickVendor(page)
+      const field = page.getByRole('textbox', { name: 'Stückkosten AF-1030-AUD' })
+      const other = page.getByRole('textbox', { name: 'Stückkosten BP-1' })
+      const order = page.getByRole('button', { name: text.order })
+
+      for (const value of ['', 'abc', '-3', '12,345', '99999999999']) {
+        await field.fill(value)
+        await expect(field).toHaveAttribute('aria-invalid', 'true')
+        await expect(field).toHaveAccessibleDescription(text.unitCostError)
+        await expect(other).not.toHaveAttribute('aria-invalid')
+        await expect(order).toBeDisabled()
+      }
+      expect(posts).toEqual([])
+      await expectNoPageScroll(page)
+      await testInfo.attach(`shortages-unit-cost-out-of-range-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await field.fill('0')
+      await expect(field).not.toHaveAttribute('aria-invalid')
+      await expect(page.getByTestId('field-error')).toHaveCount(0)
+      await expect(order).toBeEnabled()
+      await testInfo.attach(`shortages-unit-cost-zero-allowed-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
 
   test('is usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
@@ -578,13 +614,13 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto(MAKE_VIEW)
     await pickVendor(page)
-    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('99999999999')
+    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('99999')
     await page.getByRole('button', { name: text.order }).click()
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
 
     // The row stays with its vendor and price, so both can be changed right here.
     await expect(page.getByTestId('shortage-row')).toBeVisible()
-    await expect(page.getByLabel(DE_FINANCE.columns.unitCost)).toHaveValue('99999999999')
+    await expect(page.getByLabel(DE_FINANCE.columns.unitCost)).toHaveValue('99999')
     await testInfo.attach('shortages-order-rejected-row-kept-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     // Another session: nothing was kept on the server, nothing in the browser storage either.
@@ -598,7 +634,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('45')
     await page.getByRole('button', { name: text.order }).click()
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
-    expect(bodies.map((body) => body.items[0]?.unitCost)).toEqual([99999999999, 45])
+    expect(bodies.map((body) => body.items[0]?.unitCost)).toEqual([99999, 45])
     expect(errors.filter((error) => !/422/.test(error))).toEqual([])
   })
 
@@ -620,7 +656,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders')
     await expect(page.getByRole('heading', { level: 1, name: DE_FINANCE.purchaseOrders.list.title })).toBeVisible()
-    await expect(page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
   })
 
   test('is reachable from Cmd+K', async ({ page }, testInfo) => {
