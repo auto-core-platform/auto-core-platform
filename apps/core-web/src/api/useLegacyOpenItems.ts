@@ -41,12 +41,11 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
   }
   if (filter.overdue) params.set('overdue', 'true')
   if (filter.includeSettled) params.set('includeSettled', 'true')
-  if (filter.customerId) params.set('customerId', filter.customerId)
-  if (filter.legalEntityId) params.set('legalEntityId', filter.legalEntityId)
-  if (filter.search) params.set('search', filter.search)
-  if (filter.bucket) params.set('bucket', filter.bucket)
-  if (filter.sort) params.set('sort', filter.sort)
-  if (filter.direction) params.set('direction', filter.direction)
+  // These go into the query under their own name, when set.
+  for (const key of ['customerId', 'legalEntityId', 'search', 'bucket', 'sort', 'direction'] as const) {
+    const value = filter[key]
+    if (value) params.set(key, value)
+  }
   return params.toString()
 }
 

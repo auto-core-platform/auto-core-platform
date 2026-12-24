@@ -326,6 +326,14 @@ function LegacyOpenItemsTotals({ totals }: { totals: LegacyOpenItemList['totals'
   )
 }
 
+/** One legal entity: the sums of the filtered items. Several: a line each, which stays when the filter leaves no items. */
+function LegacyOpenItemsSums({ data, selected }: { data: LegacyOpenItemList; selected: string }) {
+  if ((data.legal_entities?.length ?? 0) > 1) {
+    return <LegacyOpenItemEntityTotals legalEntities={data.legal_entities} selected={selected} />
+  }
+  return data.items.length > 0 ? <LegacyOpenItemsTotals totals={data.totals} /> : null
+}
+
 export function LegacyOpenItemsBody({
   data,
   isPending,
@@ -360,22 +368,19 @@ export function LegacyOpenItemsBody({
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
   const items = data?.items ?? []
-  const legalEntities = data?.legal_entities ?? []
-  const withLegalEntity = legalEntities.length > 1
-  const totals = withLegalEntity ? (
-    <LegacyOpenItemEntityTotals legalEntities={legalEntities} selected={selectedLegalEntity} />
-  ) : null
+  const withLegalEntity = (data?.legal_entities?.length ?? 0) > 1
+  const sums = data ? <LegacyOpenItemsSums data={data} selected={selectedLegalEntity} /> : null
   if (items.length === 0) {
     return (
       <>
-        {totals}
+        {sums}
         <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
       </>
     )
   }
   return (
     <>
-      {totals ?? (data ? <LegacyOpenItemsTotals totals={data.totals} /> : null)}
+      {sums}
       <LegacyOpenItemsTable items={items} sort={sort} onSortChange={onSortChange} withLegalEntity={withLegalEntity} />
       <LegacyOpenItemsCards items={items} withLegalEntity={withLegalEntity} />
       {data ? <LegacyOpenItemsPager data={data} page={page} onPageChange={onPageChange} /> : null}
