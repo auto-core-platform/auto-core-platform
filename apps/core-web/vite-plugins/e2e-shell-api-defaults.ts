@@ -13,6 +13,10 @@ const NO_REVENUE = { from: '2026-01-01', to: '2026-01-01', total: '0.00', labor:
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  // AUT-3022: correction requests load with the time clock (punch sheet, queue head, /hr/clock).
+  '/api/hr/attendance-requests': [],
+  '/api/hr/me/attendance': [],
+  '/api/hr/me/attendance-requests': [],
   '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
   '/api/finance/receivables/summary': {
     referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,

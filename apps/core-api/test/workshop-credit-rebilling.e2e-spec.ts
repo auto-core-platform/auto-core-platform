@@ -463,7 +463,7 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     const returned = await auth(
       api().post(lineUrl(order, partLineId, 'return-staged')),
     )
-      .send({ returnLocationId: sourceId })
+      .send({ returnLocationId: sourceId, stillNeeded: false })
       .expect(409);
     expect(returned.body.code).toBe(BILLED);
 

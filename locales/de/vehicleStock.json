@@ -120,7 +120,6 @@
       "noAppointment": "Kein Termin",
       "value": "Auftragswert (netto)"
     },
-    "sellUnsupportedRole": "Verkauf von Neu- und Vorführwagen noch nicht möglich.",
     "unavailableReason": "Nur bei „Auf Lager“ oder „Reserviert“.",
     "cost": {
       "add": "Kosten erfassen",
@@ -242,7 +241,34 @@
       "openOrders": "Offene Aufträge",
       "confirmTradeIn": "Trotzdem übernehmen"
     },
-    "checkHint": "Bitte prüfen: {{fields}}"
+    "checkHint": "Bitte prüfen: {{fields}}",
+    "tax": {
+      "vehicleType": "Fahrzeugart",
+      "types": {
+        "USED": "Gebrauchtwagen",
+        "NEW": "Neuwagen",
+        "DEMO": "Vorführwagen"
+      },
+      "basis": "Steuerfall beim Ankauf",
+      "basisPlaceholder": "Bitte wählen…",
+      "bases": {
+        "VAT_SHOWN": "Rechnung mit ausgewiesener USt",
+        "DEALER_MARGIN": "Händlerrechnung mit Differenzvermerk",
+        "EXEMPT_NO_VAT": "Ohne USt: Kleinunternehmer / befreit",
+        "EU_TAX_FREE": "Steuerfrei aus EU-Land"
+      },
+      "invoiceNumber": "Rechnungsnummer des Verkäufers",
+      "saleScheme": "Beim Verkauf: {{scheme}}",
+      "hintLabel": "Hinweis zur Steuerart",
+      "info": "„Rechnung ohne USt“ genügt nicht: Grund wählen und Rechnungsnummer erfassen. Regelbesteuerte Autos bleiben regelbesteuert. Privatankauf gibt keine Vorsteuer.",
+      "novaHint": "NoVA außerhalb von ACP berechnen.",
+      "reasonBasis": "Steuerfall des Verkäufers wählen",
+      "reasonInvoice": "Rechnungsnummer des Verkäufers fehlt",
+      "confirm": "Steuerfall speichern",
+      "confirmed": "Steuerfall gespeichert",
+      "confirmFailed": "Steuerfall nicht gespeichert",
+      "unanswered": "Steuerfall offen: vor dem Verkauf speichern."
+    }
   },
   "seller": {
     "label": "Verkäufer",
@@ -261,10 +287,6 @@
     "backGenericAria": "Zurück",
     "vinLine": "FIN: {{vin}}",
     "viewStock": "Bestand anzeigen",
-    "unsupportedRole": {
-      "title": "Verkauf nicht möglich",
-      "body": "Neu- und Vorführwagen (Regelbesteuerung) können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge."
-    },
     "deposit": {
       "rest": "Rest {{amount}}",
       "notOnInvoice": "Nicht auf der Rechnung: nur den Rest kassieren."
@@ -301,10 +323,8 @@
     "saveFailed": "Speichern fehlgeschlagen",
     "changedNotice": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
     "invoicedSuccess": "Verkauf abgerechnet",
-    "subtitleMargin": "Differenzbesteuerung",
-    "subtitleFallback": "Gebrauchtwagen im Bestand auf Margenbesteuerung verkaufen.",
+    "subtitleFallback": "Fahrzeug aus dem Bestand verkaufen.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",
-    "vehicleSummaryPlain": "{{year}} {{make}} {{model}}",
     "invoiceLink": "Rechnung {{number}}",
     "openInvoice": "Rechnung öffnen",
     "saveStatus": {
@@ -334,8 +354,12 @@
       "costBasis": "Kostenbasis",
       "marginVat": "Margen-USt.",
       "taxMode": "Besteuerungsart",
-      "taxModeMarginScheme": "Margenbesteuerung",
-      "purchasePrice": "Einkaufspreis (Steuer)"
+      "purchasePrice": "Einkaufspreis (Steuer)",
+      "net": "Netto",
+      "vat": "USt",
+      "vatRate": "USt {{rate}} %",
+      "gross": "Brutto",
+      "grossProfit": "Rohertrag (netto)"
     },
     "tradeIn": {
       "title": "Inzahlungnahme",
@@ -381,7 +405,19 @@
       "loanerReservation": "Warnung: Ersatzwagen für {{name}} ab {{from}} reserviert."
     },
     "purchasePriceMissing": "Gesperrt: kein Einkaufspreis gespeichert",
-    "priceUnclear": "Verkaufspreis prüfen."
+    "priceUnclear": "Verkaufspreis prüfen.",
+    "waiver": {
+      "apply": "Regelbesteuerung wählen",
+      "revert": "Zurück zur Differenzbesteuerung",
+      "title": "Auf Differenzbesteuerung verzichten?",
+      "warning": "Die USt fällt dann auf den gesamten Verkaufspreis an, nicht nur auf die Marge. Ein Privatankauf gibt keine Vorsteuer.",
+      "confirm": "Verzichten",
+      "failed": "Steuerart nicht geändert"
+    },
+    "taxUnconfirmed": "Steuerfall im Ankauf noch offen.",
+    "taxUnconfirmedLink": "Ankauf öffnen",
+    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen",
+    "blockedTradeIn": "Keine Inzahlungnahme bei Regelbesteuerung"
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
@@ -458,7 +494,8 @@
       "grossAverage": "Rohertrag Ø",
       "netRevenue": "Nettoumsatz",
       "grossAveragePercent": "Rohertrag Ø %",
-      "daysToSell": "Ø Standzeit bis Verkauf"
+      "daysToSell": "Ø Standzeit bis Verkauf",
+      "byTaxScheme": "Nach Steuerart"
     },
     "ageTable": {
       "vehicle": "Fahrzeug",
@@ -784,5 +821,9 @@
     "amount": "Betrag unklar, z. B. 12.500,00",
     "integer": "Ganze Zahl, z. B. 125.000",
     "year": "Jahr vierstellig, z. B. 2019"
+  },
+  "tax": {
+    "margin": "Differenzbesteuerung",
+    "standard": "Regelbesteuerung"
   }
 }

@@ -113,8 +113,11 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
         if (tenant) {
           // The audited deleteMany of the graph cleanup cannot remove thousands of seeded rows within the 5 s
           // transaction limit. Nothing references the bulk rows (the anchors are `trgm-*-0-*`), and they were
-          // inserted with raw SQL, so they are removed the same way.
+          // inserted with raw SQL, so they are removed the same way. Rows that point at an anchor come first.
           for (const [table, prefix] of [
+            ['invoices', 'trgm-inv'],
+            ['tyre_sets', 'trgm-tyre'],
+            ['workshop_orders', 'trgm-wo'],
             ['customers', 'trgm-cust'],
             ['vehicles', 'trgm-veh'],
             ['catalog_items', 'trgm-part'],

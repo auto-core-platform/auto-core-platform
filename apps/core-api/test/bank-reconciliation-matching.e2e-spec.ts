@@ -7,6 +7,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
+import { seedLegacyOpenItemImport } from './support/legacy-import-seed.js';
 import {
   createMemberBearer,
   createTenantAwarePrisma,
@@ -1791,26 +1792,9 @@ describe('Bank reconciliation matching (e2e)', () => {
       tenant_id: fixture.ownership.tenant_id,
       source_system: 'synthetic',
     };
-    const run = await prisma.migrationRun.create({
-      data: {
-        ...fixture.ownership,
-        ...source,
-        name: 'Synthetic migration',
-        cutover_date: fixture.date,
-        manifest_json: {},
-        manifest_sha256: '0'.repeat(64),
-      },
-    });
-    const job = await prisma.importJob.create({
-      data: {
-        ...source,
-        entity_type: 'LEGACY_OPEN_ITEM',
-        file_name: 'legacy.csv',
-        file_sha256: '0'.repeat(64),
-        mapping_json: {},
-        options_json: {},
-        totals_json: {},
-      },
+    const { run, job } = await seedLegacyOpenItemImport(prisma, source, {
+      legal_entity_id: fixture.ownership.legal_entity_id,
+      cutover_date: fixture.date,
     });
     const legacy = await prisma.legacyDocument.create({
       data: {

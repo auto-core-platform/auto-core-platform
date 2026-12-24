@@ -97,6 +97,32 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     metricCalculation: 'count',
   },
   {
+    templateKey: 'purchaseBillsDue',
+    permission: 'purchase.invoice.read',
+    rolePermission: 'finance.receivables.read',
+    sourceKey: 'purchase-bills',
+    href: '/finance/payables?filter_due=pay_week',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'bankOpenLines',
+    permission: 'bank_reconciliation.read',
+    sourceKey: 'bank-lines',
+    href: '/finance/bank-reconciliation',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'dunningDue',
+    permission: 'finance.dunning.read',
+    rolePermission: 'finance.receivables.read',
+    sourceKey: 'dunning-due',
+    href: '/finance/receivables?overdueOnly=true',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
     templateKey: 'invoicesOpen',
     permission: 'invoice.read',
     rolePermission: 'finance.receivables.read',
@@ -122,6 +148,11 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     metricCalculation: 'count',
   },
 ]
+
+/** The server does not store `templateKey`; for role defaults the stored name is the template key. */
+export function widgetTemplateKey(widget: Pick<DashboardWidget, 'name' | 'templateKey'>): DashboardWidgetTemplateKey | undefined {
+  return widget.templateKey ?? DASHBOARD_WIDGET_TEMPLATES.find((template) => template.templateKey === widget.name)?.templateKey
+}
 
 /**
  * Links role defaults were stored with before: all completed orders, handed over or not (AUT-2849), every order ever

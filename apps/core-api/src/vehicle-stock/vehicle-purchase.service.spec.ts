@@ -169,7 +169,6 @@ describe('VehiclePurchaseService', () => {
       expect(prisma.vehiclePurchase.create).not.toHaveBeenCalled();
     });
 
-
     it.each([
       ['123', 'VEHICLE_PURCHASE_VIN_INVALID', { vin: '123' }],
       ['blank VIN', 'VEHICLE_PURCHASE_VIN_INVALID', { vin: '   ' }],
