@@ -806,6 +806,8 @@
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
       "statusUnpaid": "Open",
+      "statusReversed": "Corrected",
+      "statusCounterEntry": "Counter-entry",
       "statusPartiallyPaid": "Partially paid",
       "openAmount": "Open {{amount}}",
       "vendorFilterAll": "All vendors",
@@ -918,6 +920,7 @@
         "createFailedHint": "Please check your input and try again.",
         "billPosted": "Bill posted successfully",
         "postFailed": "Failed to post bill",
+        "periodLockedHint": "Use an invoice date in the open month.",
         "invalidQuantity": "Invalid quantity",
         "positiveQuantity": "Please enter a positive number",
         "itemAdded": "Item added to bill",
@@ -1015,6 +1018,7 @@
       "confirm": "Cancel bill",
       "done": "Bill cancelled",
       "failed": "Could not cancel the bill",
+      "periodLockedHint": "Create a counter-entry in the open month instead.",
       "copyAsDraft": "Copy as draft",
       "copied": "Draft created",
       "copyFailed": "Could not create the draft",
@@ -1022,6 +1026,14 @@
       "cancelledBy": "Cancelled on {{date}} by {{user}}",
       "paidHintLabel": "Note on cancelling",
       "paidHint": "With payments: cancel the payments first, then the bill."
+    },
+    "counterEntry": {
+      "dateLabel": "Document date in open month",
+      "confirm": "Create counter-entry",
+      "done": "Counter-entry posted in the open month",
+      "failed": "Could not create the counter-entry",
+      "reversesNotice": "Counter-entry for bill {{number}}",
+      "reversedByNotice": "Corrected by counter-entry {{number}}"
     },
     "document": {
       "title": "Original document",
@@ -1676,7 +1688,9 @@
       "docDate": "Doc. date",
       "dueDate": "Due",
       "original": "Original",
-      "remaining": "Remaining"
+      "remaining": "Remaining",
+      "count": "Count",
+      "open": "Open"
     },
     "docType": {
       "INVOICE": "Invoice",
@@ -1702,6 +1716,13 @@
       "toggle": "Instalments ({{count}})",
       "number": "Instalment {{n}}"
     },
+    "views": {
+      "items": "Items",
+      "customers": "Customers"
+    },
+    "noCustomer": "No customer",
+    "moreCustomers": "More matches: refine search.",
+    "customersLoadFailed": "Could not load customers.",
     "overdueSince_one": "Overdue by {{count}} day",
     "overdueSince_other": "Overdue by {{count}} days",
     "firstPage": "First page",
@@ -1882,5 +1903,47 @@
     "transferAlreadyOpen": "Transfer already open:",
     "transferRequested": "Transfer {{number}} requested",
     "transferFailed": "Transfer could not be requested."
+  },
+  "revenue": {
+    "title": "Revenue",
+    "from": "From",
+    "to": "To",
+    "site": "Site",
+    "export": "Export CSV",
+    "fileName": "revenue",
+    "totals": "Totals",
+    "invoiced": "Invoices",
+    "credited": "Credit notes",
+    "revenue": "Revenue",
+    "bySource": "By area",
+    "byGroup": "By revenue group",
+    "documents": "Documents",
+    "sum": "Total ({{count}})",
+    "showMore": "Show more",
+    "noGroup": "No revenue group",
+    "empty": "No documents in this period.",
+    "reversedPeriod": "From is after To.",
+    "loadFailed": "Could not load the revenue.",
+    "totalsHintLabel": "How this is calculated",
+    "totalsHint": "Issued invoices by invoice date, minus finalized credit notes. For margin-scheme sales, VAT is the margin VAT.",
+    "columns": {
+      "date": "Date",
+      "kind": "Type",
+      "number": "Number",
+      "customer": "Customer",
+      "source": "Area",
+      "net": "Net",
+      "vat": "VAT",
+      "gross": "Gross"
+    },
+    "source": {
+      "workshop": "Workshop",
+      "vehicle_sales": "Car sales",
+      "other": "Counter & other"
+    },
+    "kind": {
+      "invoice": "Invoice",
+      "credit_note": "Credit note"
+    }
   }
 }

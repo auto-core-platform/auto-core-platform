@@ -2372,6 +2372,8 @@
       "summary": "Profile v{{version}} · {{documents}} documents · {{rows}} booking rows",
       "blockers": "Blocking issues",
       "assumedTaxRate": "No export tax rate is stored for {{count}} IG/§ 13b bill(s), 19% was assumed: {{numbers}}. Agree the tax keys with your tax advisor. If a bill is actually 7%: cancel the bill, copy it as a draft, choose 7% there and post it again.",
+      "reasonCount_one": "{{reason}}: {{count}} document",
+      "reasonCount_other": "{{reason}}: {{count}} documents",
       "blockersNote": "Fixable problems block the export. Documents the profile cannot book are missing from the file and listed in the block “Documents are missing from the file”.",
       "blockersInfoAria": "Show blocker info",
       "emptyPeriod": "No exportable documents in this period.",

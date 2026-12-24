@@ -3621,7 +3621,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": {
       "public": true,
       "params": []
     },
@@ -3650,6 +3658,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_NOT_COPYABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_REVERSIBLE": {
       "public": true,
       "params": []
     },
@@ -5348,6 +5360,13 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_ON_LOAN": {
+      "public": true,
+      "params": [
+        "customerName",
+        "returnDate"
+      ]
+    },
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
       "params": []
@@ -5775,6 +5794,10 @@
       ]
     },
     "WORKSHOP_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_FIELD_STALE": {
       "public": true,
       "params": []
     },

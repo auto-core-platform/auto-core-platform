@@ -177,6 +177,43 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     expect(candidate.partyName).toBe('Teile GmbH');
   });
 
+  it('books a counter-entry bill as a Soll (debit) row with positive amounts and positive grossTotal (AUT-2878)', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          vendor_invoice_number: 'STORNO-LR-2026-001',
+          total_amount: D('-119.00'),
+          lines: [
+            {
+              id: 'l-rev-1',
+              quantity: D('-1'),
+              unit_price: D('100.00'),
+              tax_rate: D('19'),
+              tax_code: PurchaseTaxCode.DOMESTIC,
+              line_total: D('-119.00'),
+              purchase_order_item: null,
+            },
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: 'site-1',
+      },
+      RULES,
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.grossTotal).toBe('119.00');
+    expect(candidate.rows).toMatchObject([
+      {
+        polarity: 'S',
+        net: '100.00',
+        tax: '19.00',
+        gross: '119.00',
+        documentNumber: 'STORNO-LR-2026-001',
+      },
+    ]);
+  });
+
   it('blocks a bill whose vendor has no numeric creditor account, with the vendor named', () => {
     const blockers = collectBlockersForPurchaseInvoice(
       bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: ' ' } }),
