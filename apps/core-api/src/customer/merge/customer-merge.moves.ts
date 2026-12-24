@@ -106,6 +106,11 @@ export async function moveCustomerRecords(
   });
   await tx.loanerBooking.updateMany({ where, data });
   await tx.tyreSet.updateMany({ where, data });
+  // A marked disposal stays valid when its consenting customer is merged (AUT-4168).
+  await tx.tyreSetDisposal.updateMany({
+    where: { tenant_id: tenantId, consent_customer_id: sourceId },
+    data: { consent_customer_id: targetId },
+  });
   // The owner history of a set names both sides, also after one of them was merged (AUT-4161).
   await tx.tyreSetEvent.updateMany({
     where: { tenant_id: tenantId, from_customer_id: sourceId },

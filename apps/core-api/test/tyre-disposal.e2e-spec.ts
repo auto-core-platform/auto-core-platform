@@ -251,7 +251,9 @@ describe('Tyre set disposal with customer consent (AUT-4168 e2e)', () => {
       await post(`${setId}/dispose`).send(body).expect(400);
     }
     expect(await statusOf(setId)).toBe('IN_STORAGE');
-    expect(await prisma.tyreSetDisposal.count({ where: { tyre_set_id: setId } })).toBe(0);
+    expect(
+      await prisma.tyreSetDisposal.count({ where: { tyre_set_id: setId } }),
+    ).toBe(0);
   });
 
   it('refuses written consent without a consent document of this set, and a future date', async () => {
@@ -359,6 +361,24 @@ describe('Tyre set disposal with customer consent (AUT-4168 e2e)', () => {
     expect((await state(returned)).record.state).toBe('CANCELLED');
   });
 
+  it('lifts the mark when the set gets another owner', async () => {
+    const setId = await createSet('Besitzerwechsel');
+    await post(`${setId}/dispose`).send(verbal()).expect(200);
+    await acceptConfirmation(setId);
+
+    await api()
+      .patch(`/api/tyre-sets/${setId}`)
+      .set('Authorization', sales)
+      .send({ customerId: noEmailCustomerId })
+      .expect(200);
+
+    expect((await state(setId)).record.state).toBe('CANCELLED');
+    clock().setOverride(new Date(Date.now() + 15 * 24 * 60 * 60 * 1000));
+    const complete = await post(`${setId}/disposal/complete`).expect(409);
+    expect(complete.body.code).toBe('TYRE_DISPOSAL_NOT_PENDING');
+    expect(await statusOf(setId)).toBe('IN_STORAGE');
+  });
+
   it('does not start the waiting period when the customer cannot be reached', async () => {
     const setId = await createSet('Ohne Mail', noEmailCustomerId);
     const res = await post(`${setId}/dispose`).send(verbal()).expect(422);
@@ -377,9 +397,10 @@ describe('Tyre set disposal with customer consent (AUT-4168 e2e)', () => {
   it('lets the disposer undo directly, and later only the management', async () => {
     const setId = await createSet('Rückgängig');
     await disposeWritten(setId);
-    const forbidden = await post(`${setId}/disposal/revert`, secondSales).expect(
-      403,
-    );
+    const forbidden = await post(
+      `${setId}/disposal/revert`,
+      secondSales,
+    ).expect(403);
     expect(forbidden.body.code).toBe('TYRE_DISPOSAL_REVERT_FORBIDDEN');
 
     const undone = await post(`${setId}/disposal/revert`).expect(200);

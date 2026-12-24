@@ -6564,6 +6564,8 @@ model TyreSetDisposal {
   /// VERBAL only: first site-local day on which the set may be disposed of.
   earliest_disposal_on   DateTime?               @db.Date
   confirmation_outbox_id String?
+  /// The customer who agreed; a set that changes hands needs a new consent. A customer merge re-points it.
+  consent_customer_id    String?
   requested_by_user_id   String?
   disposed_at            DateTime?
   disposed_by_user_id    String?

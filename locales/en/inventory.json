@@ -1297,7 +1297,6 @@
       "submit": "Book wheel swap",
       "success": "Wheel swap booked",
       "failed": "Wheel swap failed",
-      "partial": "Check-out booked. Check-in still pending.",
       "measure": "Measure removed wheels",
       "unmeasured": "Set is marked as not yet measured",
       "outgoingRequired": "Choose the set to hand out",

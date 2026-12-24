@@ -97,7 +97,10 @@ export class TyreDisposalService {
   async complete(id: string) {
     const { scope, set } = await this.loadSet(id);
     const pending = await this.findRecord(scope, id, 'PENDING');
-    if (!pending) throw notPending();
+    // A mark made while the set changed hands holds the previous owner's consent.
+    if (!pending || pending.consent_customer_id !== set.customer_id) {
+      throw notPending();
+    }
     assertDisposable(set.status);
     const today = await this.today(scope);
     if (today < dayOf(pending.earliest_disposal_on)) {
@@ -285,7 +288,7 @@ export class TyreDisposalService {
       });
       await tx.tyreSetDisposal.create({
         data: {
-          ...recordData(scope, set.id, dto),
+          ...recordData(scope, set, dto),
           state: 'DISPOSED',
           consent_document_id: document.id,
           disposed_at: now,
@@ -320,7 +323,7 @@ export class TyreDisposalService {
         if (queued.blocked) throw disposalConfirmationUnreachable();
         await tx.tyreSetDisposal.create({
           data: {
-            ...recordData(scope, set.id, dto),
+            ...recordData(scope, set, dto),
             state: 'PENDING',
             consent_time: dto.consentTime,
             consent_person_name: dto.personName?.trim(),
@@ -478,10 +481,11 @@ function documentName(name: string | undefined, extension: string): string {
   return base || `document.${extension}`;
 }
 
-function recordData(scope: Scope, tyreSetId: string, dto: DisposeTyreSetDto) {
+function recordData(scope: Scope, set: TyreSet, dto: DisposeTyreSetDto) {
   return {
     tenant_id: scope.tenantId,
-    tyre_set_id: tyreSetId,
+    tyre_set_id: set.id,
+    consent_customer_id: set.customer_id,
     reason: dto.reason.trim(),
     consent_type: dto.consentType,
     consent_date: new Date(`${dto.consentDate}T00:00:00.000Z`),
