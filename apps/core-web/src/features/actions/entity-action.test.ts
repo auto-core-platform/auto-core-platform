@@ -1,3 +1,4 @@
+import { createTyreDisposalActions } from './tyre-disposal-actions'
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
 import { createAttendanceAddBreakAction } from './hr-attendance-break-actions'
@@ -294,6 +295,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createEstimateListActions(passthroughT as TFunction<'workshop'>)),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
+      ...Object.values(createTyreDisposalActions(passthroughT as TFunction<'inventory'>, false)),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSendReminderAction(passthroughT as TFunction<'inventory'>),
       createTyreSetBillFeeAction(passthroughT as TFunction<'inventory'>, '2026-W'),

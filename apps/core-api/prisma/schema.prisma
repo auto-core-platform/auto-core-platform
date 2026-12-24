@@ -235,6 +235,8 @@ model Tenant {
   tyreSets                         TyreSet[]
   tyreSetEvents                    TyreSetEvent[]
   tyreSetPreparations              TyreSetPreparation[]
+  tyreSetDisposals                 TyreSetDisposal[]
+  tyreSetDocuments                 TyreSetDocument[]
   tyreSetOutboundAssignments       TyreSetOutboundAssignment[]
   tyreMeasurements                 TyreMeasurement[]
   tyreStorageMedia                 TyreStorageMedia[]
@@ -6016,6 +6018,8 @@ enum NotificationEventType {
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.
   TYRE_SWAP_REMINDER
+  /// AUT-4168: written confirmation of a verbally given consent to dispose of a stored tyre set.
+  TYRE_DISPOSAL_CONFIRMATION
   /// AUT-2731: an autosign connection was paused (3 sync failures or 401/403); in-app notice to OWNER and ADMIN.
   AUTOSIGN_CONNECTION_PAUSED
   /// AUT-2731: the health probe resumed a paused autosign connection.
@@ -6361,7 +6365,28 @@ enum TyreSetEventType {
   INSPECTED
   DISPOSED
   IMPORT_BASELINE
+  /// AUT-4168: a disposal was taken back; the set is in storage again.
+  DISPOSAL_REVERTED
   OWNER_CHANGED
+}
+
+/// AUT-4168: how the customer agreed to the disposal (AUT-4190 may add a third value).
+enum TyreDisposalConsentType {
+  WRITTEN
+  VERBAL
+}
+
+enum TyreDisposalState {
+  PENDING
+  DISPOSED
+  OBJECTED
+  CANCELLED
+  REVERTED
+}
+
+enum TyreSetDocumentKind {
+  CONSENT
+  DISPOSER_PROOF
 }
 
 enum TyreWheelPosition {
@@ -6561,6 +6586,8 @@ model TyreSet {
   preparations         TyreSetPreparation[]
   outbound_assignments TyreSetOutboundAssignment[]
   tyre_measurements    TyreMeasurement[]
+  disposals            TyreSetDisposal[]
+  documents            TyreSetDocument[]
   createdAt            DateTime                    @default(now())
   updatedAt            DateTime                    @updatedAt
 
@@ -6575,6 +6602,62 @@ model TyreSet {
   @@index([tenant_id, site_id, updatedAt, id])
   @@index([tenant_id, storage_fee_line_item_id])
   @@map("tyre_sets")
+}
+
+/// AUT-4168: reason and customer consent of one disposal. At most one PENDING or DISPOSED row per set (partial unique index).
+model TyreSetDisposal {
+  id                     String                  @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant                  @relation(fields: [tenant_id], references: [id])
+  tyre_set_id            String
+  tyre_set               TyreSet                 @relation(fields: [tenant_id, tyre_set_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  state                  TyreDisposalState
+  reason                 String
+  consent_type           TyreDisposalConsentType
+  consent_date           DateTime                @db.Date
+  consent_time           String?                 @db.VarChar(5)
+  consent_person_name    String?
+  consent_staff_name     String?
+  consent_document_id    String?
+  consent_document       TyreSetDocument?        @relation(fields: [tenant_id, consent_document_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  /// VERBAL only: first site-local day on which the set may be disposed of.
+  earliest_disposal_on   DateTime?               @db.Date
+  confirmation_outbox_id String?
+  /// The customer who agreed; a set that changes hands needs a new consent. A customer merge re-points it.
+  consent_customer_id    String?
+  requested_by_user_id   String?
+  disposed_at            DateTime?
+  disposed_by_user_id    String?
+  closed_at              DateTime?
+  closed_by_user_id      String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  @@index([tenant_id, tyre_set_id])
+  @@index([tenant_id, consent_document_id])
+  @@map("tyre_set_disposals")
+}
+
+/// AUT-4168: consent document or disposal proof filed on a tyre set.
+model TyreSetDocument {
+  id                  String              @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant              @relation(fields: [tenant_id], references: [id])
+  tyre_set_id         String
+  tyre_set            TyreSet             @relation(fields: [tenant_id, tyre_set_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  kind                TyreSetDocumentKind
+  storage_bucket      String
+  storage_key         String
+  mime_type           String
+  size_bytes          Int
+  filename            String
+  uploaded_by_user_id String?
+  createdAt           DateTime            @default(now())
+  disposals           TyreSetDisposal[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, tyre_set_id])
+  @@map("tyre_set_documents")
 }
 
 /// TS-NNNNNN counter per tenant (PurchaseOrderSequence pattern); `current` only grows, so deleted sets leave gaps.

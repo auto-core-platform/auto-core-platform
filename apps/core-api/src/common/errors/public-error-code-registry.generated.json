@@ -4979,6 +4979,46 @@
       "public": false,
       "params": []
     },
+    "TYRE_DISPOSAL_ALREADY_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_CONFIRMATION_NOT_SENT": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_CONFIRMATION_UNREACHABLE": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_CONSENT_DATE_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_DOCUMENT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_REVERT_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSAL_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DISPOSE_ON_VEHICLE": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_DOCUMENT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "TYRE_DOT_FUTURE_DATE": {
       "public": true,
       "params": [

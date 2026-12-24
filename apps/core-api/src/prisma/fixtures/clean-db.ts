@@ -401,6 +401,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'tyre_set_preparations',
     clean: (p) => p.tyreSetPreparation.deleteMany(),
   },
+  {
+    table: 'tyre_set_disposals',
+    clean: (p) => p.tyreSetDisposal.deleteMany(),
+  },
+  {
+    table: 'tyre_set_documents',
+    clean: (p) => p.tyreSetDocument.deleteMany(),
+  },
   { table: 'tyre_set_events', clean: (p) => p.tyreSetEvent.deleteMany() },
   { table: 'tyre_sets', clean: (p) => p.tyreSet.deleteMany() },
   {

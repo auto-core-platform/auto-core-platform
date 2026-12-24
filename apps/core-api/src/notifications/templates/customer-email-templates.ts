@@ -23,6 +23,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateSignatureLink: 'customer.estimate_signature_link',
   orderReady: 'customer.order_ready',
   tyreSwapReminder: 'customer.tyre_swap_reminder',
+  tyreDisposalConfirmation: 'customer.tyre_disposal_confirmation',
   appointmentRescheduled: 'customer.appointment_rescheduled',
   appointmentConfirmation: 'customer.appointment_confirmation',
   privacyDeclarationSignatureLink:
@@ -91,6 +92,16 @@ export interface TyreSwapReminderInput extends CustomerMessageContext {
   tyreSets: Array<{ label: string; vehiclePlate: string | null }>;
   /** Online booking page of the site; without it the message offers a phone appointment. */
   bookingUrl: string | null;
+}
+
+export interface TyreDisposalConfirmationInput extends CustomerMessageContext {
+  tyreSetLabel: string;
+  /** Day the customer agreed, as an instant. */
+  consentOn: Date;
+  /** First day the set may be disposed of. */
+  disposalFrom: Date;
+  /** Phone and/or e-mail of the workshop; null when the company has none on file. */
+  contact: string | null;
 }
 
 export interface AppointmentRescheduledInput extends CustomerMessageContext {
@@ -284,6 +295,37 @@ export function renderTyreSwapReminderEmail(
           }),
     ],
   });
+}
+
+export function renderTyreDisposalConfirmationEmail(
+  input: TyreDisposalConfirmationInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const setLabel = requiredText('tyreSetLabel', input.tyreSetLabel);
+  const contact = input.contact?.trim() ?? '';
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.tyreDisposalConfirmation,
+    documentLocale,
+    {
+      subject: t('customer.tyreDisposalConfirmation.subject', { setLabel }),
+      paragraphs: [
+        t('customer.tyreDisposalConfirmation.body', {
+          setLabel,
+          consentDate: formatWorkshopEstimateDate(
+            requiredInstant('consentOn', input.consentOn),
+          ),
+          disposalDate: formatWorkshopEstimateDate(
+            requiredInstant('disposalFrom', input.disposalFrom),
+          ),
+        }),
+        contact === ''
+          ? t('customer.tyreDisposalConfirmation.objectWithoutContact')
+          : t('customer.tyreDisposalConfirmation.object', { contact }),
+      ],
+    },
+  );
 }
 
 /** Subject and opening paragraph: a sentence for one set, a list for several. */

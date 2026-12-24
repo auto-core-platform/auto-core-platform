@@ -1093,7 +1093,6 @@
       "checkIn": "Check in",
       "checkOut": "Check out",
       "move": "Move",
-      "dispose": "Dispose",
       "location": "Location",
       "selectRack": "Select rack",
       "bin": "Bin",
@@ -1343,6 +1342,62 @@
       "results": "Results",
       "noPlate": "No plate",
       "more": "More results, narrow the search."
+    },
+    "disposal": {
+      "more": "More",
+      "title": "Dispose of set",
+      "reason": "Reason",
+      "consentType": "Customer agreed",
+      "consentHintLabel": "About consent",
+      "consentHint": "Silence is not consent. In writing (letter, e-mail, SMS, signature on device): can be disposed of at once. Verbal: the customer gets a confirmation by e-mail, disposal is possible after 14 days without objection.",
+      "type": {
+        "WRITTEN": "In writing",
+        "VERBAL": "Verbally"
+      },
+      "consentDate": "Agreed on",
+      "document": "Document (PDF or photo)",
+      "personName": "Name of person",
+      "consentTime": "Time",
+      "staffName": "Staff member",
+      "mark": "Mark for disposal",
+      "disposed": "Set disposed of",
+      "marked": "Marked for disposal",
+      "failed": "Disposal failed",
+      "loadFailed": "Could not load the disposal data",
+      "cardTitle": "Disposal",
+      "reasonLine": "Reason: {{value}}",
+      "consentWritten": "Agreed in writing on {{date}}",
+      "consentVerbal": "Verbal: {{person}}, {{date}} {{time}}, taken by {{staff}}",
+      "pendingFrom": "Marked for disposal, free from {{date}}",
+      "objected": "Objection: the set stays in storage.",
+      "objection": "Objection",
+      "completeNow": "Dispose now",
+      "undo": "Undo",
+      "reinstate": "Put back into storage",
+      "addProof": "File disposer's proof",
+      "proofSaved": "Proof filed",
+      "kind": {
+        "CONSENT": "Consent",
+        "DISPOSER_PROOF": "Disposer's proof"
+      },
+      "done": {
+        "complete": "Set disposed of",
+        "objection": "Objection recorded",
+        "revert": "Set back in storage"
+      },
+      "blocked": {
+        "reason": "Enter a reason",
+        "type": "Choose in writing or verbal",
+        "date": "Enter the consent date",
+        "dateFuture": "Date must not be in the future",
+        "document": "Choose a document",
+        "documentTooLarge": "File is larger than 10 MB",
+        "person": "Enter the name of the person",
+        "time": "Enter the time",
+        "staff": "Enter the staff member",
+        "waiting": "Objection period is still running",
+        "notSent": "Confirmation has not been sent yet"
+      }
     },
     "owner": {
       "belongsTo": "Belongs to {{name}}",

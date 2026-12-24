@@ -10410,7 +10410,88 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Dispose of a stored set (written consent) or mark it for disposal after 14 days (verbal consent) */
         post: operations["TyreStorageController_dispose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TyreStorageController_getDisposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_completeDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal/objection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_objectDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/disposal/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_revertDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TyreStorageController_uploadDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26094,7 +26175,7 @@ export interface components {
         /** @enum {string} */
         TyreSetStatus: "NEW" | "IN_STORAGE" | "ON_VEHICLE" | "RETURNED" | "DISPOSED";
         /** @enum {string} */
-        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE" | "OWNER_CHANGED";
+        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE" | "DISPOSAL_REVERTED" | "OWNER_CHANGED";
         TyreSetEventResponseDto: {
             id: string;
             eventType: components["schemas"]["TyreSetEventType"];
@@ -26250,6 +26331,8 @@ export interface components {
              */
             storageFeePeriod?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
+            /** @description Set detail only: a disposal consent record exists (GET :id/disposal). */
+            hasDisposalRecord?: boolean;
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
             /** @description Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement. */
@@ -26544,6 +26627,66 @@ export interface components {
         BillTyreStorageFeeDto: {
             /** @description Open work order that gets the FEE line. */
             workshopOrderId: string;
+        };
+        /** @enum {string} */
+        TyreDisposalConsentType: "WRITTEN" | "VERBAL";
+        DisposeTyreSetDto: {
+            reason: string;
+            consentType: components["schemas"]["TyreDisposalConsentType"];
+            /** Format: date */
+            consentDate: string;
+            /** @description WRITTEN: id of the CONSENT document filed on this set. */
+            documentId?: string;
+            /** @description VERBAL: who agreed. */
+            personName?: string;
+            /**
+             * @description VERBAL: clock time.
+             * @example 14:30
+             */
+            consentTime?: string;
+            /** @description VERBAL: the employee who took the consent. */
+            staffName?: string;
+        };
+        /** @enum {string} */
+        TyreDisposalState: "PENDING" | "DISPOSED" | "OBJECTED" | "CANCELLED" | "REVERTED";
+        TyreDisposalRecordDto: {
+            state: components["schemas"]["TyreDisposalState"];
+            reason: string;
+            consentType: components["schemas"]["TyreDisposalConsentType"];
+            /** Format: date */
+            consentDate: string;
+            consentTime: string | null;
+            personName: string | null;
+            staffName: string | null;
+            /** Format: date */
+            earliestDisposalOn: string | null;
+            /** @description VERBAL: whether the confirmation e-mail was accepted by the mail provider. */
+            confirmationSent: boolean | null;
+        };
+        /** @enum {string} */
+        TyreSetDocumentKind: "CONSENT" | "DISPOSER_PROOF";
+        TyreSetDocumentResponseDto: {
+            id: string;
+            kind: components["schemas"]["TyreSetDocumentKind"];
+            filename: string;
+            createdAt: string;
+            /** @description Short-lived signed read URL. */
+            url: string | null;
+        };
+        TyreDisposalResponseDto: {
+            record: components["schemas"]["TyreDisposalRecordDto"] | null;
+            /** @description A marked set may be disposed of now (waiting period over). */
+            canComplete: boolean;
+            /** @description This user may take the disposal back. */
+            canRevert: boolean;
+            /** @description True for the management ("Wieder aufnehmen"), false for the plain undo. */
+            revertAsManager: boolean;
+            documents: components["schemas"]["TyreSetDocumentResponseDto"][];
+        };
+        UploadTyreSetDocumentBodyDto: {
+            /** Format: binary */
+            file: string;
+            kind: components["schemas"]["TyreSetDocumentKind"];
         };
         TyrePrepareTickDto: {
             workshopOrderId: string;
@@ -47955,7 +48098,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TyreSetLocationActionDto"];
+                "application/json": components["schemas"]["DisposeTyreSetDto"];
             };
         };
         responses: {
@@ -47965,6 +48108,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_getDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreDisposalResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_completeDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_objectDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_revertDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_uploadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadTyreSetDocumentBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetDocumentResponseDto"];
                 };
             };
         };

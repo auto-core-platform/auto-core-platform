@@ -22,7 +22,11 @@ const withoutLinks = (body: string | null) =>
 export async function fetchCustomerEmails(
   { prisma, tenantId, customerId }: Scope,
   email: string | null,
-  owned: { bookingRequestIds: string[]; tyreSetIds: string[] },
+  owned: {
+    bookingRequestIds: string[];
+    tyreSetIds: string[];
+    disposalMailIds: string[];
+  },
 ) {
   const mails = await prisma.notificationOutbox.findMany({
     where: {
@@ -61,7 +65,10 @@ export async function fetchCustomerEmails(
             {
               source_entity_type: 'TyreSet',
               source_entity_id: { in: owned.tyreSetIds },
+              // A disposal confirmation belongs to who agreed, not to who owns the set now (AUT-4168).
+              event_type: { not: 'TYRE_DISPOSAL_CONFIRMATION' },
             },
+            { id: { in: owned.disposalMailIds } },
             ...(email
               ? [
                   {

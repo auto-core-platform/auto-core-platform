@@ -65,6 +65,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
       'Which staff member has seen a to-do item; no data about the customer.',
   },
   'TyreSet.customer_id': { section: 'tyre_sets' },
+  'TyreSetDisposal.consent_customer_id': { section: 'tyre_set_disposals' },
   'TyreSetEvent.from_customer_id': { section: 'tyre_set_owner_changes' },
   'TyreSetEvent.to_customer_id': { section: 'tyre_set_owner_changes' },
   'Vehicle.customer_id': { section: 'vehicles' },

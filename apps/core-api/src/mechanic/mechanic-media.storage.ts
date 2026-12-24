@@ -258,6 +258,35 @@ export class MechanicMediaStorage {
     return { storageBucket: bucketName, storageKey };
   }
 
+  /** AUT-4168: consent document or disposal proof of a tyre set; type is detected by the caller. */
+  async uploadTyreSetDocument(params: {
+    tenantId: string;
+    bytes: Buffer;
+    contentType: string;
+    extension: string;
+    objectId: string;
+  }): Promise<{ storageBucket: string; storageKey: string }> {
+    const bucketName = this.getBucketName();
+    const storageKey = `tenants/${params.tenantId}/tyre-storage/documents/${params.objectId}.${params.extension}`;
+    const file = this.storage.bucket(bucketName).file(storageKey);
+    try {
+      await file.save(params.bytes, {
+        resumable: false,
+        contentType: params.contentType,
+        metadata: { cacheControl: 'private, max-age=0' },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to store tyre set document key=${storageKey}: ${message}`,
+      );
+      throw new InternalServerErrorException(
+        'Failed to store the document. Please try again.',
+      );
+    }
+    return { storageBucket: bucketName, storageKey };
+  }
+
   async uploadCheckInSignature(params: {
     tenantId: string;
     orderId: string;

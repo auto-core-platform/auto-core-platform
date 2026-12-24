@@ -148,6 +148,8 @@ This document defines when deletion is allowed in Auto Core Platform.
 | Bay | Soft-disable preferred | Set `is_active = false`. Hard delete blocked if `WorkshopOrder.bay_id` references this bay. |
 | TyreSet | Conditional | Hard delete only when no `TyreSetEvent` exists (FK RESTRICT; otherwise 409 — record a dispose event instead). Not inventory — no ledger impact. |
 | TyreSetEvent | No | Append-only storage ledger; never updated or deleted through the API. |
+| TyreSetDisposal | No | Consent record of a disposal; closed by state, never deleted through the API. Removed only during tenant purge. |
+| TyreSetDocument | No | Consent document or disposer's proof; no delete API. Removed only during tenant purge. |
 | TyreStorageSettings | No | Tenant singleton; update in place only. |
 | VendorArticle | Conditional / Hard delete allowed | Hard delete allowed; mapping between vendor article and catalog item. Unlinking vendor article does not affect catalog item or historical documents. |
 | MarginRule | Soft-disable preferred | Soft-disable via `is_active = false` preferred. Hard delete allowed if unused. |

@@ -994,6 +994,31 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'TyreStorageController.dispose': op('tyre.set.dispose', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'TyreStorageController.getDisposal': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.completeDisposal': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreStorageController.objectDisposal': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreStorageController.revertDisposal': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreStorageController.uploadDocument': op(
+    'tyre.set.dispose',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.inspect': op(
     'tyre.set.inspect',
     BACK_OFFICE_TECH,

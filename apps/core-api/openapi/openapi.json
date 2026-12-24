@@ -33336,7 +33336,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TyreSetLocationActionDto"
+                "$ref": "#/components/schemas/DisposeTyreSetDto"
               }
             }
           }
@@ -33348,6 +33348,167 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Dispose of a stored set (written consent) or mark it for disposal after 14 days (verbal consent)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal": {
+      "get": {
+        "operationId": "TyreStorageController_getDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreDisposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/complete": {
+      "post": {
+        "operationId": "TyreStorageController_completeDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/objection": {
+      "post": {
+        "operationId": "TyreStorageController_objectDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/disposal/revert": {
+      "post": {
+        "operationId": "TyreStorageController_revertDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/documents": {
+      "post": {
+        "operationId": "TyreStorageController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadTyreSetDocumentBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetDocumentResponseDto"
                 }
               }
             }
@@ -83835,6 +83996,7 @@
           "INSPECTED",
           "DISPOSED",
           "IMPORT_BASELINE",
+          "DISPOSAL_REVERTED",
           "OWNER_CHANGED"
         ]
       },
@@ -84430,6 +84592,10 @@
             "items": {
               "$ref": "#/components/schemas/TyreSetEventResponseDto"
             }
+          },
+          "hasDisposalRecord": {
+            "type": "boolean",
+            "description": "Set detail only: a disposal consent record exists (GET :id/disposal)."
           },
           "latestMeasurement": {
             "nullable": true,
@@ -85428,6 +85594,225 @@
         },
         "required": [
           "workshopOrderId"
+        ]
+      },
+      "TyreDisposalConsentType": {
+        "type": "string",
+        "enum": [
+          "WRITTEN",
+          "VERBAL"
+        ]
+      },
+      "DisposeTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "consentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalConsentType"
+              }
+            ]
+          },
+          "consentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "WRITTEN: id of the CONSENT document filed on this set."
+          },
+          "personName": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "VERBAL: who agreed."
+          },
+          "consentTime": {
+            "type": "string",
+            "example": "14:30",
+            "description": "VERBAL: clock time."
+          },
+          "staffName": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "VERBAL: the employee who took the consent."
+          }
+        },
+        "required": [
+          "reason",
+          "consentType",
+          "consentDate"
+        ]
+      },
+      "TyreDisposalState": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "DISPOSED",
+          "OBJECTED",
+          "CANCELLED",
+          "REVERTED"
+        ]
+      },
+      "TyreDisposalRecordDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalState"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "consentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalConsentType"
+              }
+            ]
+          },
+          "consentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "consentTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "personName": {
+            "type": "string",
+            "nullable": true
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "earliestDisposalOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "confirmationSent": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "VERBAL: whether the confirmation e-mail was accepted by the mail provider."
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "consentType",
+          "consentDate",
+          "consentTime",
+          "personName",
+          "staffName",
+          "earliestDisposalOn",
+          "confirmationSent"
+        ]
+      },
+      "TyreSetDocumentKind": {
+        "type": "string",
+        "enum": [
+          "CONSENT",
+          "DISPOSER_PROOF"
+        ]
+      },
+      "TyreSetDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetDocumentKind"
+              }
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed read URL."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "filename",
+          "createdAt",
+          "url"
+        ]
+      },
+      "TyreDisposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreDisposalRecordDto"
+              }
+            ]
+          },
+          "canComplete": {
+            "type": "boolean",
+            "description": "A marked set may be disposed of now (waiting period over)."
+          },
+          "canRevert": {
+            "type": "boolean",
+            "description": "This user may take the disposal back."
+          },
+          "revertAsManager": {
+            "type": "boolean",
+            "description": "True for the management (\"Wieder aufnehmen\"), false for the plain undo."
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetDocumentResponseDto"
+            }
+          }
+        },
+        "required": [
+          "record",
+          "canComplete",
+          "canRevert",
+          "revertAsManager",
+          "documents"
+        ]
+      },
+      "UploadTyreSetDocumentBodyDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetDocumentKind"
+              }
+            ]
+          }
+        },
+        "required": [
+          "file",
+          "kind"
         ]
       },
       "TyrePrepareTickDto": {

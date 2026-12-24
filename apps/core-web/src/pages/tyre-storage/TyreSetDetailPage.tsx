@@ -33,6 +33,9 @@ import {
   canWriteTyreSet,
 } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
+import { TyreDisposalCard } from '@/features/tyre-storage/disposal/TyreDisposalCard'
+import { TyreDisposeDialog } from '@/features/tyre-storage/disposal/TyreDisposeDialog'
+import { TyreSetMoreMenu } from '@/features/tyre-storage/disposal/TyreSetMoreMenu'
 import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
@@ -199,14 +202,7 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
           className="min-h-11"
         />
         <TyreSetFeeAction tyreSet={tyreSet} access={access} />
-        <RegistryActionButton
-          action={disposeAction}
-          record={tyreSet}
-          runContext={detailContext}
-          access={access}
-          variant="destructive"
-          className="min-h-11"
-        />
+        <TyreSetMoreMenu action={disposeAction} tyreSet={tyreSet} context={detailContext} access={access} />
       </div>
     </div>
   )
@@ -380,6 +376,8 @@ function TyreSetActionDialogHost({
 }: TyreSetActionDialogHostProps) {
   if (!action || !isTyreSetActionAllowed(action, canInspect, access)) return null
 
+  if (action === 'dispose') return <TyreDisposeDialog tyreSet={tyreSet} onClose={onClose} />
+
   // The guided Einlagern flow reads swap settings and workshop orders, which a technician cannot (AUT-4182).
   const floor = isMechanicProfile(access)
   if (action === 'check-in' && tyreSet.vehicleId && !floor) {
@@ -497,6 +495,7 @@ function TyreSetDetailView({
         <LazyNamespaceContentGate namespaces={['workshop']}>
           <LatestTyreReport tyreSet={tyreSet} />
         </LazyNamespaceContentGate>
+        {canWrite ? <TyreDisposalCard tyreSet={tyreSet} access={access} /> : null}
         <TyreReceiptCard receipt={receipt} tyreSetId={tyreSet.id} inStorage={tyreSet.status === 'IN_STORAGE'} />
         <TyreSetStorageDetails tyreSet={tyreSet} receipt={receipt} />
       </div>
