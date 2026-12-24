@@ -114,6 +114,7 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
     await new AutoCorePage(page, '').navigate('/hr/clock?view=month&month=2026-12')
 
     await page.getByRole('button', { name: 'Zz Ehemalig', exact: true }).click()
+    await page.getByTestId('month-day').click()
     await expect(page).toHaveURL(new RegExp(`employee=${FORMER_ID}`))
     await expect(page.getByLabel('Mitarbeiter')).toHaveValue(FORMER_ID)
     await expect(page.getByLabel('Mitarbeiter').locator('option:checked')).toHaveText('Zz Ehemalig (inaktiv)')

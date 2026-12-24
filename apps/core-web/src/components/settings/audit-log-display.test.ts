@@ -90,6 +90,14 @@ describe('audit log display helpers', () => {
     expect(formatAuditValue(t, 'PHONE', { entityType: 'Customer', field: 'channel', timezone: 'Europe/Vienna' })).toBe('PHONE')
   })
 
+  it('shows the fiscal lock date as a calendar day (AUT-2921)', () => {
+    const value = (stored: unknown, timezone = 'America/New_York') =>
+      formatAuditValue(t, stored, { entityType: 'FinanceSettings', field: 'lock_date', timezone })
+
+    expect(value('2026-11-30T00:00:00.000Z')).toBe('30.11.2026')
+    expect(value(null)).toBe('—')
+  })
+
   it('formats the time as dd.MM.yyyy, HH:mm in the workshop zone (de-AT)', () => {
     expect(formatAuditTimestamp('2026-12-06T09:36:58.000Z', 'Europe/Vienna')).toBe('06.12.2026, 10:36')
     expect(formatAuditTimestamp('nope', 'Europe/Vienna')).toBe('—')

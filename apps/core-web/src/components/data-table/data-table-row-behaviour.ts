@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { DataTableRowContextAction } from './data-table-context-menu'
 
 /** Row interaction bundle for {@link DataTable} (click, prefetch, detail link, context menu). */
@@ -12,6 +14,8 @@ export type DataTableRowBehaviour<TData extends object> = {
   /** The table renders its own visible actions column; skip the generic trailing "..." menu (right-click stays). */
   hasOwnActionsColumn?: boolean
   getRowContextActions?: (row: TData) => DataTableRowContextAction<TData>[]
+  /** Content shown below an expanded row, across all columns (phone: below the card); `null` while collapsed. Offset lists only: virtualized rows are not re-measured. */
+  renderRowDetail?: (row: TData) => ReactNode
 }
 
 /** `aria-selected` and highlight state of a row; empty unless the table marks a current selection. */

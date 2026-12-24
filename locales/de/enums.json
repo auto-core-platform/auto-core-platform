@@ -207,6 +207,17 @@
   "agent": {
     "genericName": "Agent"
   },
+  "importAmountField": {
+    "original_amount": "Ursprungsbetrag",
+    "remaining_amount": "Restbetrag",
+    "net_total": "Netto gesamt",
+    "vat_total": "USt gesamt",
+    "gross_total": "Brutto gesamt",
+    "unit_price": "Einzelpreis",
+    "net": "Netto",
+    "vat": "USt",
+    "gross": "Brutto"
+  },
   "importEntityType": {
     "CUSTOMER": "Kunde",
     "VEHICLE": "Fahrzeug",
@@ -832,6 +843,10 @@
       "package_version_id": "Paketversion",
       "package_group_id": "Paketgruppe",
       "customer_share_pct": "Kundenanteil (%)"
+    },
+    "financesettings": {
+      "unlock_reason": "Begründung der Entsperrung",
+      "legal_entity_name": "Rechtsträger"
     }
   },
   "bankStatementField": {

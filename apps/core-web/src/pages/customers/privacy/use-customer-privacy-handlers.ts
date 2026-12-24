@@ -9,6 +9,7 @@ import type { CustomerPrivacyContext, CustomerPrivacyRecord } from '@/features/a
 import { openPrivacyRequest } from '@/features/actions/customer-privacy-actions'
 import { openDocumentInNewTab } from '@/lib/open-document'
 import { describePrivacyError } from './privacy-declaration-view'
+import { useBlockReminder } from '../advertising-block/use-block-reminder'
 
 type Page = NonNullable<CustomerPrivacyContext['page']>
 
@@ -34,6 +35,7 @@ export function useCustomerPrivacyHandlers(record: CustomerPrivacyRecord) {
   const { customerId } = record
   const controllerId = record.state.controllerLegalEntityId
   const command = usePrivacyCommand(customerId)
+  const remindOfBlock = useBlockReminder(customerId)
   const [tabletOpen, setTabletOpen] = useState(false)
   const [linkRequestId, setLinkRequestId] = useState<string | null>(null)
   const [paperOpen, setPaperOpen] = useState(false)
@@ -85,6 +87,8 @@ export function useCustomerPrivacyHandlers(record: CustomerPrivacyRecord) {
       await command.mutateAsync({ type: 'paper', customerId, body })
       setPaperOpen(false)
       toast.success(t('privacy.toast.paperSaved'))
+      // Only a ticked box records a consent; a paper with none changes nothing about a block.
+      if (body.has('granted')) remindOfBlock()
     } catch (error) {
       toast.error(describePrivacyError(error, t))
     }

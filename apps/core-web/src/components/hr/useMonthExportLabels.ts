@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { BOOKABLE_LEAVE_TYPES, leaveTypeLabelKey } from '@/components/hr/leave-type'
 import type { MonthExportLabels } from '@/pages/hr/month-attendance-export'
 
-/** Translated texts of the day hints and of both payroll CSVs (AUT-3015). */
+/** Translated texts of the day hints (month table and expanded days) and of both payroll CSVs (AUT-3015). */
 export function useMonthExportLabels() {
   const { t, i18n } = useTranslation('hr')
   // Stable between renders: the table columns depend on it, and new columns remount every cell (focus is lost).

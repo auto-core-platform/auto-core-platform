@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
-import { buildMonthRows, formatHoursMinutes, sortMonthRows } from './month-attendance'
+import { buildMonthRows, formatHoursMinutes, sortDaysForReview, sortMonthRows } from './month-attendance'
 
 const ZONE = 'Europe/Vienna'
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -71,6 +71,19 @@ describe('buildMonthRows', () => {
     const [anna, bernd] = buildMonthRows(events, names, ZONE, totals)
     expect(anna.incompleteDays).toBe(1)
     expect(bernd).toMatchObject({ incompleteDays: 1, autoClosedCount: 1 })
+  })
+
+  it('AUT-3011: counts a complete long shift as complete, an auto-closed night shift as incomplete on both days', () => {
+    const flag = { needsReview: true }
+    const events = [
+      event(ANNA, 'CLOCK_IN', '2026-11-03T05:00:00Z', flag),
+      event(ANNA, 'CLOCK_OUT', '2026-11-03T20:00:00Z', flag),
+      event(BERND, 'CLOCK_IN', '2026-11-05T17:00:00Z', flag),
+      event(BERND, 'CLOCK_OUT', '2026-11-06T07:00:00Z', { ...flag, source: 'AUTO_SHIFT_CLOSE' }),
+    ]
+    const [anna, bernd] = buildMonthRows(events, names, ZONE, [])
+    expect(anna.incompleteDays).toBe(0)
+    expect(bernd.incompleteDays).toBe(2)
   })
 
   it('ignores voided events, counts corrections and keeps employees without events', () => {
@@ -149,5 +162,13 @@ describe('former employees and sorting', () => {
     const rows = buildMonthRows([...fullDay(ANNA, '2026-11-03'), event(BERND, 'CLOCK_IN', '2026-11-03T07:00:00Z'), event(BERND, 'CLOCK_OUT', '2026-11-03T08:00:00Z')], names, ZONE, [...fullDayTotals(ANNA, '2026-11-03'), total(BERND, '2026-11-03', 60)])
     expect(sortMonthRows(rows, 'workMinutes', 'asc').map((r) => r.name)).toEqual(['Bernd Mechaniker', 'Anna Leiter'])
     expect(sortMonthRows(rows, 'workMinutes', 'desc').map((r) => r.name)).toEqual(['Anna Leiter', 'Bernd Mechaniker'])
+  })
+})
+
+describe('sortDaysForReview (AUT-3017)', () => {
+  it('WHEN a month has incomplete days THEN they come first, each group by date', () => {
+    const day = (date: string, incomplete: boolean) => ({ day: date, booked: true, incomplete, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, shifts: [], running: false, breakMissing: false, absences: [], holidayName: null, expectedWork: false })
+    const sorted = sortDaysForReview([day('2026-08-01', false), day('2026-08-03', true), day('2026-08-02', true)])
+    expect(sorted.map((entry) => entry.day)).toEqual(['2026-08-02', '2026-08-03', '2026-08-01'])
   })
 })

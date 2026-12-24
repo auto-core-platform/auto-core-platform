@@ -8,13 +8,14 @@ import { createCustomerPageActions, createPickerlExportAction, createVehiclePage
 import { useDueTyreSets } from '@/api/tyre-storage'
 import { createAutosignPageActions } from '@/features/actions/autosign-connection-actions'
 import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-privacy-actions'
+import { createFinancePeriodUnlockAction } from '@/features/actions/finance-period-unlock-actions'
 import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions, createHrMonthExportActions } from '@/features/actions/hr-actions'
 import { createInvoiceListActions } from '@/features/actions/invoice-actions'
 import { createCreditNoteListActions } from '@/features/actions/credit-note-row-actions'
 import { createPurchaseOrderListActions, createVendorListActions, PURCHASE_ORDER_OVERDUE_HREF } from '@/features/actions/purchasing-vendor-actions'
-import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
+import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
 import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
@@ -150,6 +151,10 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
       () => '',
     )
   },
+  [`${APP_ROUTE_PATHS.settings}/finance`]: (c) => {
+    const action = createFinancePeriodUnlockAction(c.settingsT)
+    return mapRegistryActionsToPalette([action], c.access, {}, { openUnlock: () => openDialog(c, action.id) }, () => '')
+  },
   [APP_ROUTE_PATHS.receivables]: (c) => {
     const action = createReceivablesExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
@@ -179,7 +184,11 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   },
   [APP_ROUTE_PATHS.legacyOpenItems]: (c) => {
     const action = createLegacyOpenItemsExportAction(c.translations.finance)
-    return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
+    const close = createLegacyOpenItemsCloseAction(c.translations.finance)
+    return [
+      ...mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => ''),
+      ...mapRegistryActionsToPalette([close], c.access, { hasStock: true }, { openClose: () => openDialog(c, close.id) }, () => ''),
+    ]
   },
   [APP_ROUTE_PATHS.vehiclePickerlDue]: (c) => {
     const action = createPickerlExportAction(c.translations.vehicles)
@@ -331,7 +340,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const navigate = useNavigate()
 
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
-  const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
+  const dueCount = useDueTyreSets(open && onTyreList && can(access, 'tyre.set.read')).data?.data.length ?? 0
   const reportsRecord = useVehicleStockReportsPaletteRecord()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)

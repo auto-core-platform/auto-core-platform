@@ -1,134 +1,230 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
 import { accessForRole } from '@/access/test-access'
 import { MonthAttendanceSection } from './MonthAttendanceSection'
+import { changeUiLanguage } from '@/lib/i18n'
 
-const ANNA = '11111111-1111-4111-8111-111111111111'
-
-const apiMocks = vi.hoisted(() => ({
-  useHrAttendance: vi.fn(),
-  useHrAttendanceDayTotals: vi.fn(),
-  useHrAttendanceCalendar: vi.fn(),
-  downloadCsv: vi.fn(),
-}))
-
+const api = vi.hoisted(() => ({ events: vi.fn(), totals: vi.fn(), calendar: vi.fn(), downloadCsv: vi.fn() }))
 vi.mock('@/api/hr', () => ({
-  useHrAttendance: apiMocks.useHrAttendance,
-  useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
-  useHrAttendanceCalendar: apiMocks.useHrAttendanceCalendar,
+  useHrAttendance: () => ({ data: api.events(), isLoading: false, error: null }),
+  useHrAttendanceDayTotals: () => ({ data: api.totals(), isLoading: false, error: null }),
+  useHrAttendanceCalendar: () => api.calendar(),
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
-vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/lib/csv', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/csv')>()),
-  downloadCsv: apiMocks.downloadCsv,
+  downloadCsv: api.downloadCsv,
 }))
+vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 
-const result = (data: unknown, extra = {}) => ({ data, isLoading: false, error: null, ...extra })
+const total = (day: string, workMinutes: number, incomplete = false, doctorMinutes = 0, shifts: object[] = []) => ({
+  employeeId: 'anna', day, workMinutes, pauseMinutes: 30, doctorMinutes, nightMinutes: 0, incomplete, breakMissing: false, shifts,
+})
+const shift = (startAt: string, endAt: string | null, running = false) => ({ startAt, endAt, workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, running })
 
-const renderSection = () =>
+function LocationProbe() {
+  return <output data-testid='search'>{useLocation().search}</output>
+}
+
+function renderSection(onOpenDay = vi.fn(), url = '/hr/clock?view=month&month=2026-08') {
   render(
-    <MemoryRouter initialEntries={['/hr/clock?view=month&month=2026-11']}>
-      <MonthAttendanceSection today='2026-12-20' timezone='Europe/Vienna' employeeNames={new Map([[ANNA, 'Anna Leiter']])} onOpenDay={vi.fn()} />
+    <MemoryRouter initialEntries={[url]}>
+      <MonthAttendanceSection today='2026-09-15' timezone='Europe/Vienna' employeeNames={new Map([['anna', 'Anna Leiter'], ['bernd', 'Bernd Mechaniker']])} onOpenDay={onOpenDay} />
+      <LocationProbe />
     </MemoryRouter>,
   )
+  return onOpenDay
+}
 
-describe('MonthAttendanceSection payroll data (AUT-3015)', () => {
-  beforeEach(() => {
-    apiMocks.useHrAttendance.mockReturnValue(result([]))
-    apiMocks.useHrAttendanceDayTotals.mockReturnValue(result([]))
-    apiMocks.useHrAttendanceCalendar.mockReturnValue(
-      result([{ employeeId: ANNA, day: '2026-11-03', absences: [{ type: 'VACATION', minutes: 480 }], holidayName: null, expectedWork: true }]),
-    )
-  })
-  afterEach(() => {
-    cleanup()
-    vi.clearAllMocks()
-  })
+const calendarResult = (data: unknown, error: Error | null = null) => ({ data, isLoading: false, error })
+const calendarDay = (day: string, extra: object = {}) => ({ employeeId: 'anna', day, absences: [], holidayName: null, expectedWork: true, ...extra })
+beforeEach(() => {
+  api.calendar.mockReturnValue(calendarResult([]))
+  api.downloadCsv.mockReset()
+})
 
-  it('shows the absence type in the month and every day in the day list', () => {
+const dayTexts = () => screen.getAllByTestId('month-day').map((day) => day.textContent)
+
+describe('MonthAttendanceSection days (AUT-3017)', () => {
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+    api.events.mockReturnValue([])
+    api.totals.mockReturnValue([total('2026-08-03', 480), total('2026-08-04', 120, true), total('2026-08-05', 300, true)])
+  })
+  afterEach(cleanup)
+
+  it('WHEN a name is clicked THEN all days show, incomplete first, and add up to the row', () => {
     renderSection()
+    expect(screen.queryByTestId('month-day')).not.toBeInTheDocument()
 
-    expect(screen.getAllByText('Urlaub 1').length).toBeGreaterThan(0)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Tage von Anna Leiter anzeigen' })[0])
+    const toggle = screen.getByRole('button', { name: 'Anna Leiter' })
+    fireEvent.click(toggle)
 
-    const dialog = screen.getByRole('dialog', { name: 'Tage: Anna Leiter' })
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(30)
-    expect(within(dialog).getByTestId('month-day-2026-11-03')).toHaveTextContent('Urlaub')
-    expect(within(dialog).getByTestId('month-day-2026-11-04')).not.toHaveTextContent('Urlaub')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('list', { name: 'Tage von Anna Leiter' })).toBeInTheDocument()
+    expect(dayTexts()).toEqual([
+      expect.stringMatching(/^04\.08\.2026UnvollständigKommen –Gehen –Arbeitszeit 2:00Pause 0:30$/),
+      expect.stringMatching(/^05\.08\.2026Unvollständig.*Arbeitszeit 5:00/),
+      expect.stringMatching(/^03\.08\.2026Kommen.*Arbeitszeit 8:00/),
+    ])
+    // 2:00 + 5:00 + 8:00 and 3 × 0:30 are the sums of the employee's row.
+    const row = screen.getByRole('button', { name: 'Anna Leiter' }).closest('tr') as HTMLElement
+    expect(within(row).getByText('15:00')).toBeInTheDocument()
+    expect(within(row).getByText('1:30')).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    expect(screen.queryByTestId('month-day')).not.toBeInTheDocument()
   })
 
-  const withShift = (running: boolean) => {
-    const shift = { startAt: '2026-11-03T06:00:00Z', endAt: running ? null : '2026-11-03T07:00:00Z', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, running }
-    apiMocks.useHrAttendanceCalendar.mockReturnValue(result([]))
-    apiMocks.useHrAttendanceDayTotals.mockReturnValue(
-      result([{ employeeId: ANNA, day: '2026-11-03', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, breakMissing: false, incomplete: false, shifts: [shift] }]),
-    )
+  it('WHEN a day is clicked THEN exactly that employee and day open', () => {
+    const onOpenDay = renderSection()
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Leiter' }))
+    fireEvent.click(screen.getByRole('button', { name: /^05\.08\.2026/ }))
+    expect(onOpenDay).toHaveBeenCalledExactlyOnceWith('anna', '2026-08-05')
+  })
+
+  it('WHEN a row is expanded THEN the URL keeps it next to the month, so Back restores it', () => {
+    renderSection()
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Leiter' }))
+    expect(screen.getByTestId('search')).toHaveTextContent('?view=month&month=2026-08&details=anna')
+    cleanup()
+    renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&details=anna')
+    expect(dayTexts()).toHaveLength(3)
+  })
+
+  it('WHEN a day has two shifts THEN both show with their times, then the day totals', () => {
+    api.totals.mockReturnValue([total('2026-08-03', 480, false, 60, [
+      shift('2026-08-03T05:20:00Z', '2026-08-03T10:00:00Z'),
+      shift('2026-08-03T11:00:00Z', '2026-08-03T15:00:00Z'),
+    ])])
+    renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&details=anna')
+    expect(dayTexts()).toEqual([expect.stringContaining('Kommen 07:20Gehen 12:00Kommen 13:00Gehen 17:00Arbeitszeit 8:00Pause 0:30Arzt 1:00')])
+  })
+
+  it('WHEN a shift is still running today THEN the day is marked and shows no minutes', () => {
+    api.totals.mockReturnValue([total('2026-09-15', 120, false, 0, [shift('2026-09-15T06:00:00Z', null, true)])])
+    renderSection(vi.fn(), '/hr/clock?view=month&details=anna')
+    expect(dayTexts()).toEqual(['15.09.2026läuft nochKommen 08:00Gehen –'])
+  })
+
+  it('WHEN an employee has no days THEN the expanded row says so', () => {
+    renderSection()
+    fireEvent.click(screen.getByRole('button', { name: 'Bernd Mechaniker' }))
+    expect(screen.getByText('Keine Einträge in diesem Monat')).toBeInTheDocument()
+  })
+
+  it('WHEN the language is English THEN the expanded days are translated', async () => {
+    await changeUiLanguage('en')
+    renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&details=anna')
+    expect(screen.getByRole('list', { name: 'Days of Anna Leiter' })).toBeInTheDocument()
+    expect(dayTexts()[1]).toContain('IncompleteIn –Out –')
+    expect(dayTexts()[2]).toContain('2026In –Out –')
+  })
+})
+
+describe('MonthAttendanceSection (AUT-3016)', () => {
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+    api.events.mockReturnValue([])
+  })
+  afterEach(cleanup)
+
+  const renderWithShift = (running: boolean) => {
+    api.totals.mockReturnValue([total('2026-08-03', 60, false, 0, [shift('2026-08-03T06:00:00Z', running ? null : '2026-08-03T07:00:00Z', running)])])
     renderSection()
   }
 
-  it('marks the employee and leaves the day out of the total while a shift runs (AUT-3016)', () => {
-    withShift(true)
-    expect(screen.getAllByText(deHr.clock.month.csv.running).length).toBeGreaterThan(0)
+  it('WHEN a shift still runs THEN the table marks the employee and leaves the day out of the total', () => {
+    renderWithShift(true)
+    expect(screen.getAllByText('läuft noch').length).toBeGreaterThan(0)
     expect(screen.queryByText('1:00')).not.toBeInTheDocument()
   })
 
-  it('has no running mark and counts the day once the shift is closed (AUT-3016)', () => {
-    withShift(false)
-    expect(screen.queryByText(deHr.clock.month.csv.running)).not.toBeInTheDocument()
+  it('WHEN no shift runs THEN the table has no running mark and counts the day', () => {
+    renderWithShift(false)
+    expect(screen.queryByText('läuft noch')).not.toBeInTheDocument()
     expect(screen.getAllByText('1:00').length).toBeGreaterThan(0)
   })
+})
 
-  it('runs an export opened from Cmd+K with ?action=', async () => {
-    render(
-      <MemoryRouter initialEntries={['/hr/clock?view=month&month=2026-11&action=hrAttendance.exportMonthTotalsCsv']}>
-        <MonthAttendanceSection today='2026-12-20' timezone='Europe/Vienna' employeeNames={new Map([[ANNA, 'Anna Leiter']])} onOpenDay={vi.fn()} />
-      </MemoryRouter>,
-    )
+describe('MonthAttendanceSection payroll data (AUT-3015)', () => {
+  const vacation = calendarDay('2026-08-03', { absences: [{ type: 'VACATION', minutes: 480 }] })
 
-    await waitFor(() => expect(apiMocks.downloadCsv).toHaveBeenCalledTimes(1))
-    expect(apiMocks.downloadCsv.mock.calls[0][1]).toBe('anwesenheit_summen_2026-11.csv')
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+    api.events.mockReturnValue([])
+    api.totals.mockReturnValue([])
+    api.calendar.mockReturnValue(calendarResult([vacation]))
+  })
+  afterEach(cleanup)
+
+  const exportButton = () => screen.getByRole('button', { name: deHr.clock.month.export })
+
+  it('shows the absence type in the month and on the expanded day', () => {
+    renderSection()
+    expect(screen.getAllByText('Urlaub 1').length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Anna Leiter' }))
+
+    expect(dayTexts()).toEqual([expect.stringContaining('Urlaub')])
+    expect(dayTexts()[0]).toContain('Abwesenheit 8:00')
   })
 
-  it('keeps the focus on "Tage" after the day list is closed', async () => {
-    renderSection()
-    const button = screen.getAllByRole('button', { name: 'Tage von Anna Leiter anzeigen' })[0]
-    button.focus()
-    fireEvent.click(button)
+  it('marks work on a holiday, night hours and a day without booking on the expanded days', () => {
+    api.totals.mockReturnValue([{ ...total('2026-08-09', 120), nightMinutes: 90 }])
+    api.calendar.mockReturnValue(calendarResult([calendarDay('2026-08-09', { holidayName: 'Testfeiertag', expectedWork: false }), calendarDay('2026-08-10')]))
+    renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&details=anna')
 
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await waitFor(() => expect(button).toHaveFocus())
-    expect(button).toBeInTheDocument()
+    const [sunday, missing] = dayTexts()
+    expect(sunday).toContain('SonntagTestfeiertagArbeit am Feiertag')
+    expect(sunday).toContain('20–6 Uhr 1:30')
+    expect(missing).toContain('Keine Buchung')
+    expect(dayTexts()).toHaveLength(2)
   })
 
   it('downloads the daily file and the totals file', () => {
     renderSection()
 
-    fireEvent.click(screen.getByRole('button', { name: deHr.clock.month.export }))
+    fireEvent.click(exportButton())
     fireEvent.click(screen.getByRole('button', { name: deHr.clock.month.exportTotals }))
 
-    expect(apiMocks.downloadCsv.mock.calls.map((call) => call[1])).toEqual(['anwesenheit_monat_2026-11.csv', 'anwesenheit_summen_2026-11.csv'])
-    expect(apiMocks.downloadCsv.mock.calls[0][0].split('\r\n')).toHaveLength(31)
+    expect(api.downloadCsv.mock.calls.map((call) => call[1])).toEqual(['anwesenheit_monat_2026-08.csv', 'anwesenheit_summen_2026-08.csv'])
+  })
+
+  it('runs an export opened from Cmd+K with ?action=', async () => {
+    renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&action=hrAttendance.exportMonthTotalsCsv')
+
+    await waitFor(() => expect(api.downloadCsv).toHaveBeenCalledTimes(1))
+    expect(api.downloadCsv.mock.calls[0][1]).toBe('anwesenheit_summen_2026-08.csv')
+  })
+
+  it('keeps the focus on the name when its days are opened and closed', () => {
+    renderSection()
+    const toggle = screen.getByRole('button', { name: 'Anna Leiter' })
+    toggle.focus()
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveFocus()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveFocus()
   })
 
   it('disables both exports for a month without bookings and absences', () => {
-    apiMocks.useHrAttendanceCalendar.mockReturnValue(result([]))
+    api.calendar.mockReturnValue(calendarResult([]))
     renderSection()
 
-    expect(screen.getByRole('button', { name: deHr.clock.month.export })).toBeDisabled()
+    expect(exportButton()).toBeDisabled()
     expect(screen.getByRole('button', { name: deHr.clock.month.exportTotals })).toBeDisabled()
   })
 
   it('shows an error instead of an incomplete table when absences and holidays fail to load', () => {
-    apiMocks.useHrAttendanceCalendar.mockReturnValue(result(undefined, { error: new Error('kaputt') }))
+    api.calendar.mockReturnValue(calendarResult(undefined, new Error('kaputt')))
     renderSection()
 
     expect(screen.getByRole('alert')).toHaveTextContent(deHr.clock.attendanceUnavailable)
-    expect(screen.getByRole('button', { name: deHr.clock.month.export })).toBeDisabled()
+    expect(exportButton()).toBeDisabled()
   })
 })

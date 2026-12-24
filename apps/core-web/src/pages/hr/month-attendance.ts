@@ -1,4 +1,5 @@
 import type { AttendanceCalendarDay, AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
+import { findShiftReviews } from '@/components/hr/shift-review'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
 export type MonthShift = {
@@ -12,6 +13,8 @@ export type MonthShift = {
 
 export type MonthDay = {
   day: string
+  /** The day has a punch or server totals; other days are only listed in the CSV or for an absence or a hint. */
+  booked: boolean
   workMinutes: number
   pauseMinutes: number
   doctorMinutes: number
@@ -57,10 +60,13 @@ function summarizeDay(
   timezone: string,
   total: AttendanceDayTotals | undefined,
   calendar: AttendanceCalendarDay | undefined,
+  autoClosedIds: ReadonlySet<string>,
+  booked: boolean,
 ): MonthDay {
   const { workMinutes, pauseMinutes, doctorMinutes, nightMinutes, incomplete, breakMissing, shifts = [] } = total ?? NO_MINUTES
   const { absences, holidayName, expectedWork } = calendar ?? NO_CALENDAR
   return {
+    booked,
     nightMinutes,
     absences,
     holidayName,
@@ -78,9 +84,14 @@ function summarizeDay(
       running: shift.running,
     })),
     running: shifts.some((shift) => shift.running),
-    incomplete: incomplete || events.some((event) => event.needsReview),
+    incomplete: incomplete || events.some((event) => autoClosedIds.has(event.id)),
     breakMissing,
   }
+}
+
+/** A long but complete shift is not incomplete; one the auto-close job ended is, until somebody checks it. */
+function autoClosedReviewIds(events: readonly AttendanceEvent[]): Set<string> {
+  return new Set(findShiftReviews(events).filter((review) => review.reason === 'AUTO').flatMap((review) => review.eventIds))
 }
 
 function groupByDay(events: AttendanceEvent[], timezone: string) {
@@ -126,9 +137,10 @@ export function buildMonthRows(
       const ownTotals = byEmployeeDay(totals, employeeId)
       const ownCalendar = byEmployeeDay(calendar, employeeId)
       const byDay = groupByDay(own, timezone)
+      const autoClosedIds = autoClosedReviewIds(own)
       const days = [...new Set([...monthDays, ...byDay.keys(), ...ownTotals.keys()])]
         .sort((left, right) => left.localeCompare(right))
-        .map((day) => summarizeDay(day, byDay.get(day) ?? [], timezone, ownTotals.get(day), ownCalendar.get(day)))
+        .map((day) => summarizeDay(day, byDay.get(day) ?? [], timezone, ownTotals.get(day), ownCalendar.get(day), autoClosedIds, byDay.has(day) || ownTotals.has(day)))
       const closed = days.filter((d) => !d.running)
       return {
         employeeId,
@@ -146,6 +158,11 @@ export function buildMonthRows(
       }
     })
     .sort((left, right) => left.name.localeCompare(right.name))
+}
+
+/** Order for clearing up a month: incomplete days first, each group by date. */
+export function sortDaysForReview(days: readonly MonthDay[]): MonthDay[] {
+  return [...days].sort((left, right) => Number(right.incomplete && !right.running) - Number(left.incomplete && !left.running) || left.day.localeCompare(right.day))
 }
 
 /** A day with a booking or a booked absence (a month without any has nothing to export). */
