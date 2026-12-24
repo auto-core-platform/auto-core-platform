@@ -31,6 +31,7 @@ import {
   transferBlocker,
 } from './transfer-payment-form'
 import { guardDateSave } from '@/components/ui/date-guard'
+import { useSingleFlight } from '@/components/workshop/use-single-flight'
 
 type RecordProps = {
   invoiceId: string
@@ -52,21 +53,23 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
   const blocker = transferBlocker({ date, amount, reference }, today, outstanding)
   const reason = blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
 
+  const flight = useSingleFlight()
+
   const submit = () => {
     const parsed = parseTransferAmount(amount)
-    if (blocker || !parsed) return
-    record.mutate(
-      { bookingDate: date, amount: parsed, reference: reference.trim() },
-      {
-        onSuccess: () => {
-          toast.success(t('settlement.transfer.recorded'))
-          setAmount(null)
-          setReference('')
-          onOpenChange(false)
-        },
-        onError: (error) => toast.error(getErrorMessage(error, t('settlement.transfer.failed'))),
-      },
-    )
+    if (blocker || !parsed || flight.isBusy()) return
+    void flight.run(async () => {
+      try {
+        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim() })
+      } catch (error) {
+        toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
+        return
+      }
+      toast.success(t('settlement.transfer.recorded'))
+      setAmount(null)
+      setReference('')
+      onOpenChange(false)
+    })
   }
 
   return (

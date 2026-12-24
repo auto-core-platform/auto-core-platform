@@ -69241,7 +69241,8 @@
           },
           "internalCost": {
             "type": "number",
-            "description": "Internal cost per operation (overrides category default for cost tracking)"
+            "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
+            "nullable": true
           },
           "categoryId": {
             "type": "string",
@@ -69340,7 +69341,8 @@
           },
           "internalCost": {
             "type": "number",
-            "description": "Internal cost per operation (overrides category default for cost tracking)"
+            "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
+            "nullable": true
           },
           "categoryId": {
             "type": "string",
@@ -69380,6 +69382,15 @@
       "LaborCategoryChildDto": {
         "type": "object",
         "properties": {
+          "default_hourly_rate": {
+            "type": "object",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "Omitted without vehicle_stock.cost.read"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -69398,10 +69409,6 @@
           "parent_id": {
             "type": "object",
             "format": "uuid",
-            "nullable": true
-          },
-          "default_hourly_rate": {
-            "type": "object",
             "nullable": true
           },
           "is_active": {
@@ -69428,6 +69435,15 @@
       "LaborCategoryResponseDto": {
         "type": "object",
         "properties": {
+          "default_hourly_rate": {
+            "type": "object",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "Omitted without vehicle_stock.cost.read"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -69446,10 +69462,6 @@
           "parent_id": {
             "type": "object",
             "format": "uuid",
-            "nullable": true
-          },
-          "default_hourly_rate": {
-            "type": "object",
             "nullable": true
           },
           "is_active": {
@@ -69543,6 +69555,11 @@
             "description": "Default hourly rate for operations in this category",
             "nullable": true
           },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "description": "Internal cost rate per hour; needs vehicle_stock.cost.read to set",
+            "nullable": true
+          },
           "is_active": {
             "type": "boolean",
             "description": "Whether the category is active"
@@ -69577,6 +69594,11 @@
           "default_hourly_rate": {
             "type": "number",
             "description": "Default hourly rate for operations in this category",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "description": "Internal cost rate per hour; needs vehicle_stock.cost.read to set",
             "nullable": true
           },
           "is_active": {
