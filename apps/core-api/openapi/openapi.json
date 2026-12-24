@@ -67100,7 +67100,7 @@
           },
           "internalCost": {
             "type": "number",
-            "description": "Internal cost per operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
+            "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
             "nullable": true
           },
           "categoryId": {
@@ -67200,7 +67200,7 @@
           },
           "internalCost": {
             "type": "number",
-            "description": "Internal cost per operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
+            "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
             "nullable": true
           },
           "categoryId": {

@@ -17,7 +17,7 @@ export function CategoryCostRateField({ id, value, onChange }: { id: string; val
         <label htmlFor={id} className="text-sm font-medium">{t('labor.categories.addDialog.costRate')}</label>
         <InfoHint label={t('labor.categories.addDialog.costRateInfoAria')}>{t('labor.categories.addDialog.costRateInfo')}</InfoHint>
       </div>
-      <CategoryRateInput id={id} className="max-sm:h-11" value={value} onChange={(event) => onChange(event.target.value)} />
+      <CategoryRateInput id={id} invalidText={t('labor.categories.invalidCostRate')} className="max-sm:h-11" value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   )
 }

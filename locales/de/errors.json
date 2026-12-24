@@ -1365,7 +1365,7 @@
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": "Laufender Auftrag: nur das Ende lässt sich verlängern.",
     "WORKSHOP_SCHEDULE_START_REQUIRED": "Bitte einen Beginn für den Termin angeben.",
     "WORKSHOP_SLOT_MINUTES_INVALID": "Die Terminlänge muss 15, 30 oder 60 Minuten sein.",
-    "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": "Interner Kostensatz fehlt: {{lines}}. Bitte unter Einstellungen > Arbeit eintragen (freie Zeilen: Standardkategorie).",
+    "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": "Interner Kostensatz fehlt: {{lines}}. Bitte unter Einstellungen > Arbeit eintragen (freie Zeilen: Standard-Arbeitskategorie unter Fahrzeugdaten).",
     "WORKSHOP_STOCK_PREP_PART_COST_MISSING": "Einkaufskosten fehlen für verbrauchte Teile: {{lines}}.",
     "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
     "WORKSHOP_TASK_HAS_CONSUMED_PARTS": "Entnahme zuerst zurücknehmen, bevor die Aufgabe gelöscht wird.",

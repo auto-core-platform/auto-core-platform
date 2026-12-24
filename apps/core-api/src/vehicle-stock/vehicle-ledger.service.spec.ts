@@ -109,6 +109,9 @@ describe('VehicleLedgerService', () => {
             quantity: new Prisma.Decimal('-1.5'),
             cost_basis: null,
             type: TransactionType.WORKSHOP_CONSUMPTION,
+            parts_reservation: {
+              workshop_task_line_item: { description: 'Brake pads' },
+            },
           },
         ]),
       },
@@ -128,7 +131,13 @@ describe('VehicleLedgerService', () => {
 
     await expect(
       service.completeStockPrep(tx, 'tenant-1', 'order-1', 'site-1'),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toMatchObject({
+      constructor: ConflictException,
+      response: {
+        code: 'WORKSHOP_STOCK_PREP_PART_COST_MISSING',
+        lines: 'Brake pads',
+      },
+    });
 
     expect(append).not.toHaveBeenCalled();
     expect(tx.vehicleLedgerEntry.findFirst).toHaveBeenCalledWith(

@@ -63,6 +63,14 @@ describe("LaborCategoriesTab", () => {
     );
   });
 
+  it("AUT-4413: WHEN the cost rate is unreadable THEN the error names the cost rate and nothing is saved", () => {
+    openEdit();
+    fireEvent.change(screen.getAllByLabelText(addDialog.costRate).at(-1)!, { target: { value: "x" } });
+    expect(screen.getByRole("alert")).toHaveTextContent(deSettings.labor.categories.invalidCostRate);
+    fireEvent.click(screen.getByRole("button", { name: deSettings.labor.categories.editDialog.submit }));
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   it("AUT-4413: WHEN a member without the cost right edits a category THEN no cost rate is shown or sent", async () => {
     mocks.role = "SALES";
     openEdit();

@@ -1464,6 +1464,7 @@
       "empty": "Keine Kategorien vorhanden. Mit Formular anlegen.",
       "notSet": "Nicht festgelegt",
       "invalidRate": "Ungültiges Format für den Stundensatz",
+      "invalidCostRate": "Ungültiges Format für den Kostensatz",
       "tree": {
         "collapse": "Einklappen",
         "expand": "Ausklappen",

@@ -20725,7 +20725,7 @@ export interface components {
             standardAw: number;
             /** @description Hourly rate (> 0) */
             hourlyRate: number;
-            /** @description Internal cost per operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
+            /** @description Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
             internalCost?: number | null;
             /**
              * Format: uuid
@@ -20773,7 +20773,7 @@ export interface components {
             standardAw?: number;
             /** @description Hourly rate (> 0) */
             hourlyRate?: number;
-            /** @description Internal cost per operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
+            /** @description Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
             internalCost?: number | null;
             /**
              * Format: uuid

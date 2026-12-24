@@ -206,6 +206,15 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
     await api('patch', `/api/labor/categories/${categoryId}`, sales)
       .send({ default_internal_cost_rate: 1 })
       .expect(403);
+    await api('post', '/api/labor/operations', sales)
+      .send({
+        code: 'AUT4413-CREATE',
+        description: 'Create with cost',
+        standardAw: 10,
+        hourlyRate: 100,
+        internalCost: 1,
+      })
+      .expect(403);
     await api('post', '/api/labor/categories', sales)
       .send({ name: 'AUT-4413 sales', default_internal_cost_rate: 1 })
       .expect(403);
@@ -232,5 +241,22 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
       where: { workshop_task_id: prep.taskId },
     });
     expect(Number(stored.internal_cost_rate)).toBe(45);
+
+    // Cost or margin would give the rate away: cost divided by the hours of the line.
+    const url = `/api/workshop/orders/${prep.orderId}`;
+    const salesOrder = await api('get', url, sales).expect(200);
+    expect(salesOrder.body.labor_summary.line_items[0]).toMatchObject({
+      cost: null,
+      margin: null,
+    });
+    expect(salesOrder.body.labor_summary.totals).toMatchObject({
+      cost: null,
+      margin: null,
+      margin_percent: null,
+    });
+    expect(salesOrder.body.labor_summary.has_cost_data).toBe(false);
+    const ownerOrder = await api('get', url).expect(200);
+    expect(ownerOrder.body.labor_summary.line_items[0].cost).toBe(90);
+    expect(ownerOrder.body.labor_summary.totals.cost).toBe(90);
   });
 });

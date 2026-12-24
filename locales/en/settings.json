@@ -1464,6 +1464,7 @@
       "empty": "No categories yet. Create one with the form.",
       "notSet": "Not set",
       "invalidRate": "Invalid hourly rate format",
+      "invalidCostRate": "Invalid cost rate format",
       "tree": {
         "collapse": "Collapse",
         "expand": "Expand",
