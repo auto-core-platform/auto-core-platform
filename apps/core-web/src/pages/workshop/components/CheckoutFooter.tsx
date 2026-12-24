@@ -193,10 +193,7 @@ export function CheckoutFooter({
       gross={totals.gross}
       hint={
         <>
-          {/* Only when an amount really is unknown: a line with its own rate needs no lookup. */}
-          {onRetryVatRates && !fixedTotals && !Number.isFinite(summaryProps.totals.tax) ? (
-            <CheckoutVatRatesError onRetry={onRetryVatRates} />
-          ) : null}
+          <CheckoutVatRatesError fixedTotals={fixedTotals} liveTax={summaryProps.totals.tax} onRetry={onRetryVatRates} />
           <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
           <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
         </>
