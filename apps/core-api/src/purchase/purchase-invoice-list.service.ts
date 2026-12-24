@@ -6,6 +6,7 @@ import {
   listCursorSortUnsupportedException,
 } from '../common/list-cursor/index.js';
 import {
+  ACTIVE_REVERSALS_INCLUDE,
   PURCHASE_INVOICE_LIST_LINES,
   toListRowWithPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
@@ -69,6 +70,7 @@ export class PurchaseInvoiceListService {
                   vendor: true,
                   payments: { where: { cancelled_at: null } },
                   lines: PURCHASE_INVOICE_LIST_LINES,
+                  reversals: ACTIVE_REVERSALS_INCLUDE,
                 },
                 orderBy,
                 take,

@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateWorkshopOrderNotes } from '@/api/workshop'
@@ -8,8 +9,12 @@ import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-fi
 import { canUndoWorkshopOrderNotes } from '@/features/interaction/can-undo-workshop-order-notes'
 import { registerWorkshopOrderNotesUndo } from '@/features/interaction/workshop-order-notes-undo-registration'
 import { useRunWorkshopOrderNotesUndo } from '@/features/interaction/use-run-workshop-order-notes-undo'
+import { readOrderField, type OrderFieldConflict } from '../order-field-conflict'
+import { useOrderFieldConflicts } from './useOrderFieldConflicts'
 
 type OrderField = 'notes' | 'reportedIssue'
+
+const EXPECTED_KEYS = { notes: 'expectedNotes', reportedIssue: 'expectedReportedIssue' } as const
 
 /** Order-level saves (internal notes, reported issue) and the job card PDF. Saves are ignored once the order is invoiced. */
 export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean) {
@@ -17,17 +22,26 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
   const updateOrder = useUpdateWorkshopOrderNotes()
   const access = useAccess()
   const runNotesUndo = useRunWorkshopOrderNotesUndo()
+  const { conflicts, capture, close } = useOrderFieldConflicts(order)
+  // The value each edit started from; a Retry sends the same one again (AUT-4018).
+  const knownValues = useRef<Partial<Record<OrderField, string>>>({})
 
   const { saveField, failures, retry, dismiss } = useOptimisticFieldSave<OrderField, string>({
     save: async (field, value) => {
-      const previousNotes = order.notes ?? null
-      const updated = await updateOrder.mutateAsync({ id: order.id, [field]: value })
-      return { updated, previousNotes }
+      const known = knownValues.current[field] ?? ''
+      try {
+        const updated = await updateOrder.mutateAsync({ id: order.id, [field]: value, [EXPECTED_KEYS[field]]: known })
+        return { updated, previousNotes: known || null }
+      } catch (error) {
+        if (await capture(error, { field, base: known, mine: value })) return null
+        throw error
+      }
     },
     isOptimistic: () => true,
     successMessage: t('orderDetail.toast.reportedIssueSaved'),
     // Undo needs the committed version, so its toast follows the confirmed save, never the optimistic display.
     onSaved: (result, field) => {
+      if (!result) return
       const { updated, previousNotes } = result as { updated: WorkshopOrder; previousNotes: string | null }
       if (field !== 'notes') return void toast.success(t('orderDetail.toast.reportedIssueSaved'))
       if (!canUndoWorkshopOrderNotes(access) || !updated.updatedAt) {
@@ -42,26 +56,61 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
       field === 'notes' ? t('orderDetail.toast.notesSaveFailed') : t('orderDetail.toast.reportedIssueSaveFailed'),
   })
 
-  const saveNotes = async (nextNotes: string) => {
-    if (isLocked || nextNotes === (order.notes ?? '')) return
-    await saveField('notes', nextNotes)
+  const saveText = async (field: OrderField, next: string, knownValue?: string) => {
+    const current = readOrderField(order, field) ?? ''
+    const known = knownValue ?? current
+    // Unchanged here (even if somebody else changed it meanwhile) or already stored: nothing to send.
+    if (isLocked || next === known || next === current) return
+    knownValues.current[field] = known
+    await saveField(field, next)
   }
 
-  const saveReportedIssue = async (nextIssue: string) => {
-    if (isLocked || nextIssue === (order.reportedIssue || order.reported_issue || '')) return
-    await saveField('reportedIssue', nextIssue)
+  const saveNotes = (nextNotes: string, knownValue?: string) => saveText('notes', nextNotes, knownValue)
+
+  const saveReportedIssue = (nextIssue: string, knownValue?: string) => saveText('reportedIssue', nextIssue, knownValue)
+
+  const sendPriority = async (next: WorkshopOrder['priority'], known: WorkshopOrder['priority']) => {
+    try {
+      await updateOrder.mutateAsync({ id: order.id, priority: next, expectedPriority: known })
+      toast.success(t('orderDetail.toast.prioritySaved'))
+    } catch (error) {
+      const edit = { field: 'priority' as const, base: known ?? null, mine: next ?? null }
+      if (!(await capture(error, edit))) toast.error(t('orderDetail.toast.prioritySaveFailed'))
+    }
   }
 
   /** AUT-1938: a deliberate choice; null clears it so the order shows no badge again. */
   const savePriority = async (next: WorkshopOrder['priority']) => {
-    if (isLocked || next === (order.priority ?? null)) return
+    const known = order.priority ?? null
+    if (isLocked || next === known) return
+    await sendPriority(next, known)
+  }
+
+  const sendPickup = async (next: string | null, known: string | null) => {
     try {
-      await updateOrder.mutateAsync({ id: order.id, priority: next })
-      toast.success(t('orderDetail.toast.prioritySaved'))
-    } catch {
-      toast.error(t('orderDetail.toast.prioritySaveFailed'))
+      await updateOrder.mutateAsync({ id: order.id, pickupPromisedAt: next, expectedPickupPromisedAt: known })
+      toast.success(t('orderDetail.conflict.saved'))
+    } catch (error) {
+      const edit = { field: 'pickupPromisedAt' as const, base: known, mine: next }
+      if (!(await capture(error, edit))) toast.error(t('orderHeader.pickup.saveFailed'))
     }
   }
 
-  return { saveNotes, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss }
+  /** `value` is saved over their version; undefined keeps their version. */
+  const resolveConflict = (conflict: OrderFieldConflict, value: string | null | undefined) => {
+    close(conflict.field)
+    if (value === undefined || isLocked) return
+    if (conflict.field === 'pickupPromisedAt') {
+      void sendPickup(value, conflict.theirs)
+      return
+    }
+    if (conflict.field === 'priority') {
+      void sendPriority(value as WorkshopOrder['priority'], conflict.theirs as WorkshopOrder['priority'])
+      return
+    }
+    knownValues.current[conflict.field] = conflict.theirs ?? ''
+    void saveField(conflict.field, value ?? '')
+  }
+
+  return { saveNotes, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss, conflicts, resolveConflict }
 }

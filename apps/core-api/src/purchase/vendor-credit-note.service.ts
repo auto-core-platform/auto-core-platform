@@ -26,6 +26,7 @@ import {
   sanitizePurchaseDocumentFilename,
 } from './purchase-invoice-document.helpers.js';
 import {
+  ACTIVE_REVERSALS_INCLUDE,
   openAmount,
   PURCHASE_PAYMENT_ERROR_CODES,
   toPaymentDate,
@@ -408,7 +409,7 @@ export class VendorCreditNoteService {
       if (!credit) throw notFound();
       const bill = await tx.purchaseInvoice.findFirst({
         where: { id: dto.purchaseInvoiceId, tenant_id: tenantId },
-        include: { payments: true },
+        include: { payments: true, reversals: ACTIVE_REVERSALS_INCLUDE },
       });
       if (!bill) throw new NotFoundException('Invoice not found');
       const open = openAmount(bill.total_amount, bill.payments);

@@ -976,6 +976,20 @@
           "open": "Offen",
           "partial": "Teilweise"
         }
+      },
+      "when": {
+        "label": "Termintag",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "all": "Alle"
+      },
+      "stage": {
+        "planned": "Geplant",
+        "return": "Zurück ins Lager",
+        "confirmReturn": "Zurückgelegt",
+        "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
+        "returned": "Behälter ist wieder frei",
+        "returnFailed": "Bestätigen fehlgeschlagen"
       }
     },
     "drawer": {
@@ -1269,7 +1283,8 @@
       "edit": "Ändern",
       "save": "Speichern",
       "clear": "Entfernen",
-      "saveFailed": "Abholzeit konnte nicht gespeichert werden"
+      "saveFailed": "Abholzeit konnte nicht gespeichert werden",
+      "changed": "Inzwischen geändert: {{value}}"
     },
     "callbackPhone": "Rückruf unter",
     "approvalLimit": "Freigabegrenze ohne Rückruf",
@@ -1357,7 +1372,9 @@
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
       "notes": "Interne Notizen",
-      "reportedIssue": "Gemeldetes Problem"
+      "reportedIssue": "Gemeldetes Problem",
+      "priority": "Priorität",
+      "pickupPromisedAt": "Abholung zugesagt"
     },
     "undoNotes": {
       "action": "Rückgängig"
@@ -1395,7 +1412,19 @@
       "costBearerUpdateFailed": "Kostenträger konnte nicht geändert werden",
       "invoicesCreated": "{{count}} Rechnungen erstellt"
     },
-    "contextLabel": "Auftragsumfeld"
+    "contextLabel": "Auftragsumfeld",
+    "conflict": {
+      "title": "{{field}}: inzwischen geändert",
+      "theirs": "Neuer Stand",
+      "mine": "Ihre Fassung",
+      "empty": "Leer",
+      "keepTheirs": "Meine verwerfen",
+      "saveMine": "Meine speichern",
+      "saveBoth": "Beide übernehmen",
+      "unsaved": "{{record}}: {{field}} nicht gespeichert",
+      "open": "Öffnen",
+      "saved": "Gespeichert"
+    }
   },
   "estimateSend": {
     "title": "Version {{version}} übergeben?",
@@ -2366,6 +2395,21 @@
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
     },
+    "returnJump_one": "{{km}} km in {{count}} Tag, stimmt das?",
+    "returnJump_other": "{{km}} km in {{count}} Tagen, stimmt das?",
+    "returnJumpUnconfirmed": "Bitte bestätigen, dass der Stand stimmt",
+    "correction": {
+      "title": "Rückgabe korrigieren",
+      "loading": "Wird geladen …",
+      "loadFailed": "Letzte Rückgabe nicht ladbar",
+      "empty": "Noch keine Rückgabe vorhanden",
+      "reason": "Grund *",
+      "reasonMissing": "Grund fehlt",
+      "save": "Korrektur speichern",
+      "success": "Rückgabe korrigiert",
+      "failed": "Korrektur fehlgeschlagen",
+      "costHint": "Die Leihkosten bleiben unverändert."
+    },
     "actual": {
       "planned": "Geplant: {{from}} – {{to}}",
       "handedOver": "Übergeben: {{time}}",
@@ -2772,7 +2816,7 @@
     "lastName": "Nachname",
     "email": "E-Mail",
     "phone": "Telefon",
-    "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann Auftrag am Standort anlegen.",
+    "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann unten den Auftrag anlegen.",
     "orderIntakeSection": "Auftragsannahme",
     "odometerPlaceholder": "Kilometerstand (km)",
     "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
@@ -2857,10 +2901,7 @@
     "uploadReview": "Hochladen und prüfen",
     "toastFrontRequired": "Vorderseite des Zulassungsscheins hochladen.",
     "toastConfirmed": "Kunde und Fahrzeug bestätigt",
-    "toastOdometerRequired": "Gültigen Kilometerstand eingeben, bevor der Auftrag erstellt wird.",
-    "toastFuelRequired": "Tankfüllung (0–100 %) eingeben, bevor der Auftrag erstellt wird.",
     "toastOrderCreated": "Werkstattauftrag erstellt",
-    "toastCheckInReady": "Werkstattauftrag angelegt — Fahrzeugannahme starten",
     "extractionFailed": "Das Dokument konnte nicht gelesen werden. Bitte löschen Sie es und laden Sie es erneut hoch.",
     "unknown": "unbekannt",
     "uploadFailed": "Hochladen fehlgeschlagen",
@@ -2887,7 +2928,6 @@
     "lowConfidence": " (niedrige Konfidenz)",
     "confirmIdentity": "Kunde und Fahrzeug bestätigen",
     "createOrder": "Werkstattauftrag anlegen",
-    "startCheckIn": "Fahrzeugannahme starten",
     "continueCheckIn": "Fahrzeugannahme fortsetzen",
     "abort": "Abbrechen",
     "delete": "Löschen"
@@ -3012,7 +3052,7 @@
         "title": "Abweichung zwischen lokalem Entwurf und Server",
         "description": "Die Annahme wurde auf dem Server geändert, während Sie offline oder mit einem lokalen Entwurf gearbeitet haben. Wählen Sie, welche Version gelten soll.",
         "completedTitle": "Annahme bereits abgeschlossen",
-        "completedDescription": "Diese Annahme wurde auf dem Server bereits abgeschlossen. Der lokale Entwurf kann nicht mehr hochgeladen werden.",
+        "completedDescription": "Diese Annahme wurde auf dem Server bereits abgeschlossen. Der lokale Entwurf und Fotos in der Warteschlange können nicht mehr hochgeladen werden und werden verworfen.",
         "keepServer": "Serverversion behalten",
         "reapplyLocal": "Lokalen Entwurf erneut anwenden",
         "discardLocal": "Lokalen Entwurf verwerfen"
@@ -3028,7 +3068,9 @@
       "tyreSeason": "Bereifung",
       "damageZone": "Fahrzeugbereich",
       "damageType": "Schadenart",
-      "damageNote": "Notiz zum Schaden"
+      "damageNote": "Notiz zum Schaden",
+      "exteriorNotes": "Außen",
+      "interiorNotes": "Innen"
     },
     "tyreSeason": {
       "SUMMER": "Sommer",
@@ -3110,10 +3152,12 @@
       "addMarkerBlocked": "Foto wird noch verarbeitet.",
       "galleryAria": "Aufnahmen dieser Annahme",
       "selectPhoto": "Foto {{id}} auswählen",
-      "pending": "Wird verarbeitet…"
+      "pending": "Wird verarbeitet…",
+      "unassigned": "Noch keinem Schaden zugeordnet"
     },
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
+      "changed": "Jemand anderes hat die Annahme inzwischen geändert. Die Änderungen wurden übernommen. Bitte prüfen Sie die Angaben und lassen Sie erneut unterschreiben.",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {
@@ -3125,7 +3169,10 @@
       },
       "pending": "Wird abgeschlossen…",
       "success": "Annahme abgeschlossen",
-      "paletteAction": "Annahme abschließen"
+      "paletteAction": "Annahme abschließen",
+      "photosWaiting_one": "{{count}} Foto noch nicht hochgeladen",
+      "photosWaiting_other": "{{count}} Fotos noch nicht hochgeladen",
+      "photosUnavailable": "Fotos noch nicht geladen"
     },
     "review": {
       "errors": {
@@ -3134,7 +3181,6 @@
         "signature": "Bitte unterschreiben."
       },
       "markerPhotosAria": "Fotos zu dieser Schadensmarkierung",
-      "markerPhotoAlt": "Schadensfoto",
       "markerPhotoAttached": "Foto vorhanden",
       "none": "Keine",
       "signatureSectionAria": "Kundenunterschrift",
@@ -3148,7 +3194,14 @@
       "signatureClear": "Unterschrift löschen",
       "signatureCanvasAria": "Unterschriftsfeld",
       "signatureImageAlt": "Erfasste Unterschrift",
-      "completedAt": "Abgeschlossen am {{date}}"
+      "completedAt": "Abgeschlossen am {{date}}",
+      "noDamage": "Keine Schäden aufgenommen",
+      "photoAlt": "Foto",
+      "photosAria": "Fotos ohne Schaden",
+      "photoState": {
+        "waiting": "Noch nicht hochgeladen",
+        "missing": "Fehlt im Protokoll"
+      }
     },
     "errors": {
       "generic": "Die Annahme konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
@@ -3358,6 +3411,7 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "loanerCorrectReturn": "Rückgabe korrigieren",
     "loanerWhoHad": "Wer hatte den Wagen?",
     "loanerHistoryPrint": "Antwort drucken",
     "loanerHistoryExport": "Verlauf als CSV",

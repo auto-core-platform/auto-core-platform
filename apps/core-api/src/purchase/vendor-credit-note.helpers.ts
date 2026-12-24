@@ -42,6 +42,9 @@ type OffsetBill = {
   vendor_id: string;
   legal_entity_id: string | null;
   status: string;
+  reverses_invoice_id?: string | null;
+  /** Active counter-entries only. */
+  reversals?: readonly unknown[];
 };
 
 /** Each company keeps its own books: its credit cannot settle another company's bill. */
@@ -72,7 +75,10 @@ export function assertOffsetAllowed(
   open: Prisma.Decimal,
 ): void {
   assertSameParties(credit, bill);
-  if (bill.status !== 'POSTED') {
+  // AUT-2878: a reversed bill and its counter-entry are settled.
+  const reversed =
+    Boolean(bill.reverses_invoice_id) || (bill.reversals?.length ?? 0) > 0;
+  if (bill.status !== 'POSTED' || reversed) {
     rejectCreditNote(
       PURCHASE_PAYMENT_ERROR_CODES.NOT_PAYABLE,
       'Payments can only be recorded on posted, unpaid bills.',

@@ -47,6 +47,11 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Customer apply', () => {
     it('sets entity_id on import_job_rows when creating a customer', async () => {
       const tx = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           create: jest.fn().mockResolvedValue({ id: 'cust-123' }),
         },
@@ -109,6 +114,11 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(existingCustomer),
           update: jest
@@ -179,6 +189,11 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           create: jest.fn().mockResolvedValue({
             ...existingCustomer,
@@ -540,6 +555,11 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest
             .fn()

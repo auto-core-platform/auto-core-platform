@@ -2658,6 +2658,7 @@ model PurchaseOrderItem {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([purchase_order_id, line_no])
+  @@index([tenant_id, catalog_item_id])
   @@map("purchase_order_items")
 }
 
@@ -4936,6 +4937,11 @@ model PurchaseInvoice {
   document_size_bytes     Int?
   document_uploaded_at    DateTime?
 
+  /// AUT-2878 counter-entry in an open fiscal period reversing a posted bill in a locked period.
+  reverses_invoice_id String?
+  reverses_invoice    PurchaseInvoice?  @relation("PurchaseInvoiceReversal", fields: [tenant_id, reverses_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  reversals           PurchaseInvoice[] @relation("PurchaseInvoiceReversal")
+
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
 
@@ -4948,6 +4954,7 @@ model PurchaseInvoice {
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
+  @@index([tenant_id, reverses_invoice_id])
   @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")

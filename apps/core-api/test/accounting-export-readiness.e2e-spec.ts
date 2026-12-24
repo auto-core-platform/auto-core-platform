@@ -556,7 +556,11 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   it('RD-03: paginates the listed documents in period order', async () => {
-    const page2 = await readinessRequest({ limit: 2, page: 2 }).expect(200);
+    const page2 = await readinessRequest({
+      sortField: 'date',
+      limit: 2,
+      page: 2,
+    }).expect(200);
 
     expect(page2.body.meta).toEqual({
       total: 6,
@@ -565,6 +569,28 @@ describe('Accounting export readiness (e2e)', () => {
       pageCount: 3,
     });
     expect(idsOf(page2.body)).toEqual([ids.atInvoice, ids.entityNoSite]);
+  });
+
+  it('AUT-2889: lists blocked documents first by default and filters by status within the own tenant', async () => {
+    const all = await readinessRequest().expect(200);
+    const statuses = (body: { data: { status: string }[] }) =>
+      body.data.map((row) => row.status);
+    expect(statuses(all.body)).toEqual([
+      'BLOCKED',
+      'BLOCKED',
+      'BLOCKED',
+      'EXPORTABLE',
+      'EXPORTABLE',
+      'EXPORTABLE',
+    ]);
+
+    const blocked = await readinessRequest({ status: 'BLOCKED' }).expect(200);
+    expect(statuses(blocked.body)).toEqual(['BLOCKED', 'BLOCKED', 'BLOCKED']);
+    expect(blocked.body.meta.total).toBe(blocked.body.summary.blockedCount);
+
+    // The status filter does not open another tenant's entity.
+    await readinessRequest({ status: 'BLOCKED' }, authTokenB).expect(404);
+    await readinessRequest({ status: 'MAYBE' }).expect(400);
   });
 
   it('RD-03b: sorts the listed documents on the server before paging', async () => {
