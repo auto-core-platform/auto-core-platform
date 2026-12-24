@@ -14,9 +14,10 @@ import {
 import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
+import { CheckoutShopSuppliesError } from "./CheckoutShopSupplies";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
-import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
+import { checkoutRounding, checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
@@ -33,6 +34,9 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
+  /** AUT-4048: the shop supplies preview could not be loaded. */
+  shopSuppliesError?: boolean;
+  onRetryShopSupplies?: () => void;
   /** AUT-4046: a discount field was left; store it on the draft. */
   onCommitDiscounts?: () => void;
 }
@@ -40,6 +44,13 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
 type FooterSummaryProps = CheckoutSummaryProps &
   CheckoutActionBindingProps &
   Pick<CheckoutFooterProps, 'onCommitDiscounts'>
+
+/** The rounding line below VAT, only when net + VAT do not add up to gross. */
+function roundingLines(t: TFunction<'workshop'>, net: number, tax: number, gross: number): DocumentTotalLine[] {
+  const rounding = checkoutRounding(net, tax, gross)
+  if (rounding === null) return []
+  return [{ id: 'rounding', label: t('checkout.totals.rounding'), text: formatCurrency(rounding), testId: 'checkout-rounding' }]
+}
 
 type TotalLines = { net: DocumentTotalLine; vat: DocumentTotalLine[]; gross: DocumentTotalLine }
 
@@ -67,8 +78,8 @@ function totalLines(t: TFunction<'workshop'>, grossLabel: string, net: string, v
 
 /** The live totals of the billing table, with the VAT split per rate where the rates add up. */
 function liveTotals(summaryProps: FooterSummaryProps): CheckoutFixedTotals {
-  const { checkoutNetTotal: net, checkoutTaxTotal: tax, checkoutGrossTotal: gross } = summaryProps
-  return { net, tax, gross, vat: checkoutVatBuckets(summaryProps.groupedCheckoutTasks, tax) }
+  const { net, tax, gross, shopSupplies } = summaryProps.totals
+  return { net, tax, gross, vat: checkoutVatBuckets(summaryProps.groupedCheckoutTasks, tax, shopSupplies) }
 }
 
 /** Net, VAT (per rate where the rates add up, else one line) and gross; an issued invoice's own server totals win. */
@@ -85,7 +96,8 @@ function footerTotalLines(
     return totalLines(t, grossLabel, text, singleVatLine(t, text), text)
   }
   const totals = view?.customer ?? fixedTotals ?? liveTotals(summaryProps)
-  return totalLines(t, grossLabel, formatCurrency(totals.net), vatLines(t, totals.vat, totals.tax), formatCurrency(totals.gross))
+  const vat = [...vatLines(t, totals.vat, totals.tax), ...roundingLines(t, totals.net, totals.tax, totals.gross)]
+  return totalLines(t, grossLabel, formatCurrency(totals.net), vat, formatCurrency(totals.gross))
 }
 
 /** The expanded checkout: title with close, the customer block control, why a draft is blocked, and the summary. */
@@ -135,7 +147,10 @@ function CheckoutPanel({
       />
       {/* Focus events bubble: leaving a discount field (the summary's only inputs) stores the discounts. */}
       <div onBlur={(event) => event.target.matches('input') && summaryProps.onCommitDiscounts?.()}>
-        <CheckoutSummary {...summaryProps} />
+        <CheckoutSummary
+          {...summaryProps}
+          issueBlocked={draftBlockReason?.step === 'issue' ? draftBlockReason.kind : summaryProps.issueBlocked}
+        />
       </div>
     </div>
   )
@@ -156,6 +171,8 @@ export function CheckoutFooter({
   overrideKey,
   draftBlockReason,
   fixedTotals,
+  shopSuppliesError,
+  onRetryShopSupplies,
   checkInHref,
   acceptAction,
   ...summaryProps
@@ -173,7 +190,12 @@ export function CheckoutFooter({
       net={totals.net}
       vat={totals.vat}
       gross={totals.gross}
-      hint={<CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
+      hint={
+        <>
+          <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
+          <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
+        </>
+      }
       primaryAction={
         acceptAction ?? <OrderPrimaryAction
           orderId={record.id}

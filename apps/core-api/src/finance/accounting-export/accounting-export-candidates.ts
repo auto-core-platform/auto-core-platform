@@ -34,6 +34,12 @@ import {
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
 import { loadVendorCreditNoteCandidates } from './accounting-export-vendor-credit-notes.js';
+import {
+  buildWriteOffRows,
+  loadWriteOffExportEntries,
+  type WriteOffExportEntry,
+} from './accounting-export-write-offs.js';
+import { signedWriteOffAmount } from './accounting-export-write-off-ids.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -213,7 +219,11 @@ export function collectBlockersForInvoice(
     legal_entity_id: string | null;
     tax_mode: InvoiceTaxMode;
     snapshot: unknown;
-    items: { id: string; accounting_snapshot: unknown }[];
+    items: {
+      id: string;
+      accounting_snapshot: unknown;
+      description?: string;
+    }[];
   },
   rules: AccountingExportAllocationRules,
 ): AccountingExportBlocker[] {
@@ -277,7 +287,7 @@ export function collectBlockersForInvoice(
     });
   }
 
-  for (const item of invoice.items) {
+  for (const [index, item] of invoice.items.entries()) {
     const allocation =
       parseAllocation(item.accounting_snapshot) ??
       parseAllocation(
@@ -291,6 +301,11 @@ export function collectBlockersForInvoice(
         documentId: invoice.id,
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
+        line: {
+          itemId: item.id,
+          lineNumber: index + 1,
+          description: item.description ?? '',
+        },
       });
       continue;
     }
@@ -689,6 +704,41 @@ function withDocumentRounding(
   };
 }
 
+/** AUT-2915: checked and booked with the credit-note rules, listed as its own document kind. */
+function buildWriteOffCandidate(
+  entry: WriteOffExportEntry,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blockers = collectBlockersForCreditNote(
+    {
+      id: entry.id,
+      credit_number: entry.invoiceNumber,
+      snapshot: entry.snapshot,
+    },
+    rules,
+  ).map((blocker) => ({ ...blocker, documentKind: 'WRITE_OFF' as const }));
+
+  return withRowAmountBlocker(
+    withRowTextBlocker(
+      {
+        id: entry.id,
+        kind: 'WRITE_OFF' as const,
+        number: entry.invoiceNumber,
+        date: entry.date,
+        siteId: entry.siteId,
+        invoiceId: entry.invoiceId,
+        snapshotHash: computeSnapshotHash({ ...entry.snapshot }),
+        rows: blockers.length > 0 ? [] : buildWriteOffRows(entry, rules),
+        blockers,
+        partyName: documentFacts(entry.invoiceSnapshot, 1).partyName,
+        grossTotal: signedWriteOffAmount(entry.amount, entry.isReversal),
+      },
+      rules,
+    ),
+    rules,
+  );
+}
+
 export async function loadAccountingExportCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -705,6 +755,7 @@ export async function loadAccountingExportCandidates(
     stockAdjustments,
     purchaseCandidates,
     vendorCreditCandidates,
+    writeOffs,
   ] = await Promise.all([
     prisma.invoice.findMany({
       where: {
@@ -764,6 +815,13 @@ export async function loadAccountingExportCandidates(
       dateFrom,
       dateTo,
       rules,
+    ),
+    loadWriteOffExportEntries(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
     ),
   ]);
 
@@ -882,9 +940,14 @@ export async function loadAccountingExportCandidates(
       );
     });
 
+  const writeOffCandidates = writeOffs.map((entry) =>
+    buildWriteOffCandidate(entry, rules),
+  );
+
   return [
     ...invoiceCandidates,
     ...creditCandidates,
+    ...writeOffCandidates,
     ...stockAdjustmentCandidates,
     ...[...purchaseCandidates, ...vendorCreditCandidates].map((candidate) =>
       withPurchaseNumberBlocker(candidate, rules),

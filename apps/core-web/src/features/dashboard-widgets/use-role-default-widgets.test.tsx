@@ -24,7 +24,18 @@ describe('useRoleDefaultWidgets', () => {
     const { offerDefaults, addWidget } = setup()
     expect(offerDefaults).toHaveBeenCalledTimes(1)
     const names = offerDefaults.mock.calls[0][0].map((template: { templateKey: string }) => template.templateKey)
-    expect(names.slice(0, 6)).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
+    expect(names.slice(0, 6)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting'])
+    expect(addWidget).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the member is a parts clerk THEN the parts template is offered (AUT-2861)', () => {
+    const { offerDefaults } = setup({ employeeRole: 'PARTS_CLERK' })
+    expect(offerDefaults.mock.calls[0][0].map((template: { templateKey: string }) => template.templateKey)).toEqual(['partsShortages', 'purchaseOrdersOverdue', 'pickingToday', 'stockTransfersOpen'])
+  })
+
+  it('WHEN a parts clerk already has an edited dashboard THEN it stays unchanged (AUT-2861)', () => {
+    const { offerDefaults, addWidget } = setup({ employeeRole: 'PARTS_CLERK', widgets: [widget] })
+    expect(offerDefaults).toHaveBeenCalledWith([])
     expect(addWidget).not.toHaveBeenCalled()
   })
 

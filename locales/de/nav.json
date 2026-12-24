@@ -55,7 +55,11 @@
     "punchNotYou": "Nicht Sie?",
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
     "punchLoading": "Zeiterfassung wird geladen …",
-    "tyrePrepare": "Reifen"
+    "tyrePrepare": "Reifen",
+    "punchToday": "Heute {{work}} · Pause {{pause}}",
+    "punchTodaySince": "Heute {{work}} · Pause {{pause}}, seit {{time}}",
+    "myTimes": "Meine Zeiten",
+    "tyreStorage": "Lager"
   },
   "install": {
     "installApp": "App installieren",
@@ -100,6 +104,7 @@
     "bankReconciliation": "Bankabgleich",
     "revenue": "Umsatz",
     "receivables": "Offene Posten",
+    "paymentJournal": "Zahlungsjournal",
     "payables": "Verbindlichkeiten",
     "purchaseBills": "Eingangsrechnungen",
     "finance": "Finanzeinstellungen",
@@ -318,6 +323,10 @@
       "createEstimate": {
         "label": "Neuer Kostenvoranschlag",
         "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
+      },
+      "tyreSearch": {
+        "label": "Reifensatz suchen",
+        "description": "Kennzeichen, Fach oder TS-Nummer"
       }
     }
   },
@@ -349,6 +358,7 @@
     "notFound": "Seite nicht gefunden",
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub",
+    "mechanicTimes": "Meine Zeiten",
     "workshopLoanerWhoHad": "Wer hatte den Wagen?"
   },
   "tenantContextMismatch": {

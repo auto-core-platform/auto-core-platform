@@ -231,6 +231,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
           },
         ]),
       },
+      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -319,6 +320,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
         ]),
       },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -931,6 +933,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       const prismaMock = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
         vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -977,6 +980,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany },
         vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
         legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
         accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1016,6 +1020,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: { findMany },
       vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
@@ -1052,6 +1057,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     const prismaMock = {
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([valuedNew, alreadyExported]),
       },
@@ -1125,6 +1131,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       const prismaMock = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: {
@@ -1134,7 +1141,11 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
               vendor_invoice_number: vendorInvoiceNumber,
               invoice_date: new Date('2026-03-10T00:00:00.000Z'),
               total_amount: new Prisma.Decimal('120.00'),
-              vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '70001' },
+              vendor: {
+                id: 'ven-1',
+                name: 'Teile GmbH',
+                account_number: '70001',
+              },
               lines: [
                 {
                   id: 'l-1',
@@ -1198,6 +1209,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       const prismaMock = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
         vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },

@@ -32,7 +32,9 @@ type Change = Omit<AttendanceChangeResponseDto, 'byName'> & {
 const ADDED_SOURCES = [
   'ATTENDANCE_MANAGER_PUNCH',
   'ATTENDANCE_SHIFT_CREATE',
+  'ATTENDANCE_BREAK_CREATE',
   'ATTENDANCE_ON_LEAVE_DAY',
+  'ATTENDANCE_REQUEST_APPROVED',
 ];
 
 /** The original of a cancellation or correction: a marker row points at it. */

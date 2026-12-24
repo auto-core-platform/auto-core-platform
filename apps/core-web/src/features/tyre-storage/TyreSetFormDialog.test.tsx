@@ -18,6 +18,12 @@ vi.mock('@/api/tyre-storage', () => ({
   },
 }))
 
+vi.mock('./TyreSetOwnerField', () => ({
+  TyreSetOwnerField: ({ onChange }: { onChange: (customer: { id: string }) => void }) => (
+    <button type="button" onClick={() => onChange({ id: 'cust-2' })}>pick-owner</button>
+  ),
+}))
+
 const existingSet = {
   id: 'set-1',
   number: 'TS-000042',
@@ -101,6 +107,21 @@ describe('TyreSetFormDialog', () => {
       expect(mutateAsync).toHaveBeenCalledWith({
         id: 'set-1',
         body: { label: 'Winter', season: 'SUMMER', plannedSwapOn: sent },
+      })
+    })
+  })
+
+  it('sends a newly picked owner', async () => {
+    mutateAsync.mockClear()
+    render(<TyreSetFormDialog open onOpenChange={() => {}} existing={existingSet} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'pick-owner' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({
+        id: 'set-1',
+        body: { label: 'Winter', season: 'WINTER', customerId: 'cust-2' },
       })
     })
   })

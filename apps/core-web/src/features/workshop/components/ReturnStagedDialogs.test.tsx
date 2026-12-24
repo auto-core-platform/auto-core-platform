@@ -55,12 +55,82 @@ describe('return staged dialogs (AUT-3125)', () => {
     const quantity = screen.getByLabelText(texts.quantityLabel)
     expect(quantity).toHaveValue('2')
 
+    fireEvent.click(screen.getByLabelText(texts.notNeeded))
     fireEvent.click(screen.getByRole('button', { name: texts.confirmReturn }))
 
     await waitFor(() => expect(quantity).toHaveValue('1'))
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.change(quantity, { target: { value: '2' } })
     expect(screen.getByText(i18n.t('partBlockers.returnDialog.quantityInvalid', { ns: 'workshop', max: 1 }))).toBeInTheDocument()
+  })
+
+  function renderReturnDialog() {
+    const mutateAsync = vi.fn(async () => ({}))
+    vi.mocked(partLinesApi.useReturnStagedWorkshopPartLine).mockReturnValue({ mutateAsync, isPending: false } as never)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReturnStagedLineDialog orderId='order-1' taskId='task-1' line={line} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    return {
+      mutateAsync,
+      quantity: screen.getByLabelText(texts.quantityLabel),
+      confirm: screen.getByRole('button', { name: texts.confirmReturn }),
+    }
+  }
+
+  const translated = (key: 'lineKeeps' | 'lineNewQuantity' | 'lineRemoved', qty = 0) =>
+    i18n.t(`partBlockers.returnDialog.${key}`, { ns: 'workshop', qty })
+
+  it('asks whether the part is still needed and books nothing without an answer (AUT-4402)', () => {
+    const { mutateAsync, confirm } = renderReturnDialog()
+
+    expect(screen.getByRole('radiogroup', { name: texts.demandLabel })).toBeInTheDocument()
+    expect(screen.getByLabelText(texts.stillNeeded)).not.toBeChecked()
+    expect(screen.getByLabelText(texts.notNeeded)).not.toBeChecked()
+    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveAccessibleDescription(texts.demandRequired)
+    fireEvent.click(confirm)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { kind: 'part', returned: '1', stillNeeded: true, outcome: () => translated('lineKeeps', 2) },
+    { kind: 'part', returned: '1', stillNeeded: false, outcome: () => translated('lineNewQuantity', 1) },
+    { kind: 'full', returned: '2', stillNeeded: true, outcome: () => translated('lineKeeps', 2) },
+    { kind: 'full', returned: '2', stillNeeded: false, outcome: () => translated('lineRemoved') },
+  ])(
+    'shows what happens to the line on a $kind return with stillNeeded=$stillNeeded and sends the answer (AUT-4402)',
+    async ({ returned, stillNeeded, outcome }) => {
+      const { mutateAsync, quantity, confirm } = renderReturnDialog()
+
+      fireEvent.change(quantity, { target: { value: returned } })
+      fireEvent.click(screen.getByLabelText(stillNeeded ? texts.stillNeeded : texts.notNeeded))
+
+      expect(screen.getByRole('status')).toHaveTextContent(outcome())
+      expect(mutateAsync).not.toHaveBeenCalled()
+      fireEvent.click(confirm)
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith(
+          expect.objectContaining({ quantity: Number(returned), stillNeeded }),
+        ),
+      )
+    },
+  )
+
+  it('asks the same in English (AUT-4402)', async () => {
+    await changeUiLanguage('en')
+    vi.mocked(partLinesApi.useReturnStagedWorkshopPartLine).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReturnStagedLineDialog orderId='order-1' taskId='task-1' line={line} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByLabelText('No, not needed'))
+
+    expect(screen.getByRole('radiogroup', { name: 'Part still needed?' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Line will be removed.')
   })
 
   it('names the quantity still on order before removing a line', () => {

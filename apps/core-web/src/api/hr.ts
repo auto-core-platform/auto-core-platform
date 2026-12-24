@@ -25,6 +25,7 @@ export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
 export type AttendanceDayTotals = components['schemas']['AttendanceDayTotalsDto']
+export type AttendanceCalendarDay = components['schemas']['AttendanceCalendarDayDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
 export type CreateAttendanceShiftPayload = components['schemas']['CreateHrAttendanceShiftDto']
@@ -61,6 +62,9 @@ export const hrKeys = {
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
+  attendanceCalendar: (from: string, to: string) => [...hrKeys.all, 'attendance-calendar', from, to] as const,
+  myAttendance: (from: string, to: string) => [...hrKeys.all, 'me-attendance', from, to] as const,
+  myAttendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'me-attendance-day-totals', from, to] as const,
   attendanceSummary: (day: string, employeeId: string) =>
     [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
@@ -193,6 +197,40 @@ export function useHrAttendanceDayTotals(from: string, to: string, options: { li
       const params = new URLSearchParams({ from, to })
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/day-totals`, params))
       return parseHrResponse<AttendanceDayTotals[]>(response)
+    },
+    refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
+  })
+}
+
+/** Absences, holidays and scheduled working days per employee and local day (month view and payroll CSVs). */
+export function useHrAttendanceCalendar(from: string, to: string) {
+  return useQuery<AttendanceCalendarDay[], HrApiError>({
+    queryKey: hrKeys.attendanceCalendar(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/calendar`, params))
+      return parseHrResponse<AttendanceCalendarDay[]>(response)
+    },
+  })
+}
+
+/** Own events (AUT-3021): the server takes the person from the session. */
+export function useHrMyAttendance(from: string, to: string) {
+  return useQuery<AttendanceEvent[], HrApiError>({
+    queryKey: hrKeys.myAttendance(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return parseHrResponse<AttendanceEvent[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance/events`, params)))
+    },
+  })
+}
+
+export function useHrMyAttendanceDayTotals(from: string, to: string, options: { live?: boolean } = {}) {
+  return useQuery<AttendanceDayTotals[], HrApiError>({
+    queryKey: hrKeys.myAttendanceDayTotals(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return parseHrResponse<AttendanceDayTotals[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance/day-totals`, params)))
     },
     refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
   })
@@ -399,13 +437,17 @@ export function usePunchEmployeeClock() {
   })
 }
 
-export function useCreateAttendanceShift() {
+/** Manager entries written as several events at once; a server refusal refetches, the day may have changed. */
+function useAttendanceBatchMutation<TPayload>(path: 'break' | 'shift') {
   const queryClient = useQueryClient()
 
-  return useMutation<PunchResponse, HrApiError, CreateAttendanceShiftPayload>({
-    mutationKey: ['hr', 'attendance-shift'],
+  // AUT-2999: offline must fail at once; a paused write would be booked later, even after "Abbrechen".
+  return useMutation<PunchResponse, HrApiError, TPayload>({
+    networkMode: 'always',
+    retry: false,
+    mutationKey: ['hr', `attendance-${path}`],
     mutationFn: async (payload) => {
-      const response = await fetchWithAuth(`${HR_API}/attendance/shift`, {
+      const response = await fetchWithAuth(`${HR_API}/attendance/${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -413,8 +455,16 @@ export function useCreateAttendanceShift() {
       return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
-    onError: () => invalidateHrQueries(queryClient),
+    onError: (error) => (isNetworkError(error) ? undefined : invalidateHrQueries(queryClient)),
   })
+}
+
+export function useCreateAttendanceBreak() {
+  return useAttendanceBatchMutation<components['schemas']['CreateHrAttendanceBreakDto']>('break')
+}
+
+export function useCreateAttendanceShift() {
+  return useAttendanceBatchMutation<CreateAttendanceShiftPayload>('shift')
 }
 
 function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct' | 'confirm-review') {

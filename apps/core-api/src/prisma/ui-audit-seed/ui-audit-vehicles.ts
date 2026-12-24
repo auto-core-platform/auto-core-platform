@@ -203,6 +203,7 @@ async function seedDealerStock(
         mileage: car.mileage,
         color: car.color,
         purchase_price: Math.round(car.price * 0.82),
+        tax_basis: 'DEALER_MARGIN',
       }),
     );
     const received = await retry(() => purchases.receive(purchase.id));

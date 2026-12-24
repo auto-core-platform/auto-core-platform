@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -60,6 +61,26 @@ describe('import columns', () => {
     expect(
       suggestColumnMapping(['KundenNr', 'Familienname', 'Mail'], 'CUSTOMER', CUSTOMER_IMPORT_FIELDS),
     ).toEqual({ external_id: 'KundenNr', last_name: 'Familienname', email: 'Mail' })
+  })
+
+  it('maps every heading and field name of the customer template by itself', () => {
+    const source = readFileSync('../core-api/src/import/import.templates.ts', 'utf8')
+    const template = source.slice(
+      source.indexOf('export const CUSTOMER_TEMPLATE'),
+      source.indexOf('export const VEHICLE_TEMPLATE'),
+    )
+    const fields = [...template.matchAll(/key: '(\w+)',\s*label_de: '([^']+)'/g)].map(
+      ([, key, label]) => ({ key, label }),
+    )
+    const headings = /csv_header:\s*'([^']+)'/.exec(template)?.[1].split(';')
+
+    expect(headings).toEqual(fields.map((field) => field.label))
+    expect(
+      suggestColumnMapping(fields.map((field) => field.label), 'CUSTOMER', CUSTOMER_IMPORT_FIELDS),
+    ).toEqual(Object.fromEntries(fields.map((field) => [field.key, field.label])))
+    expect(
+      suggestColumnMapping(fields.map((field) => field.key), 'CUSTOMER', CUSTOMER_IMPORT_FIELDS),
+    ).toEqual(Object.fromEntries(fields.map((field) => [field.key, field.key])))
   })
 
   it('keeps the aliases per entity and matches a repeated heading', () => {

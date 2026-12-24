@@ -1,17 +1,13 @@
-import { useMemo } from 'react'
 import { CheckCheck, CheckCircle2, XCircle } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 
-import { useActionAccess } from '@/features/actions/use-action-access'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import type { AgentProposal } from '@/api/agent-proposals'
+import { useDecisionButton } from './use-decision-button'
 import { WARNING } from '@/components/status/status-class-map'
 import { cn } from '@/lib/utils'
-import { resolveActionLabel } from '../agent-action-label'
 import { hasProposalWarnings } from '../agent-proposal-warnings'
-import { useProposalDecisionDefinitions } from '../use-proposal-decision-actions'
 
 type DecisionButtonProps = {
   proposal: AgentProposal
@@ -19,16 +15,6 @@ type DecisionButtonProps = {
   onDecide: (proposal: AgentProposal) => void
   /** The card owns the colours of both buttons. */
   className: string
-}
-
-function useDecisionButton({ proposal, onDecide }: Pick<DecisionButtonProps, 'proposal' | 'onDecide'>) {
-  const { t } = useTranslation('agent')
-  const access = useActionAccess()
-  const definitions = useProposalDecisionDefinitions()
-  const label = resolveActionLabel(t, proposal.action_type, proposal.workshop_order_summary?.order_number)
-  const record = useMemo(() => ({ id: proposal.id, proposals: [{ key: proposal.id, label }] }), [proposal.id, label])
-  const runContext = useMemo(() => ({ decide: () => onDecide(proposal) }), [onDecide, proposal])
-  return { t, access, definitions, record, runContext }
 }
 
 /** "Approve" of a pending proposal: the registry child action of that proposal, the same entry Cmd+K offers. */

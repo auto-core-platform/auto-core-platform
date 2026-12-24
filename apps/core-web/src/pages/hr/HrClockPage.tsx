@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { buildActiveStaff, buildDayStaff } from './clock-staff'
 import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -31,13 +31,18 @@ import { canReadEmployees } from '@/features/actions/action-role-predicates'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { AddBreakButton } from '@/components/hr/AddBreakButton'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { AttendanceChangeNote, OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { useHistoryReveal } from '@/components/hr/useHistoryReveal'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
+import { shiftReviewNotes } from '@/components/hr/shift-review'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
+import { MyAttendanceSection } from '@/components/hr/MyAttendanceSection'
+import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
+import { PendingAttendanceRequests } from '@/components/hr/PendingAttendanceRequests'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
 import { getAttendanceCsvFileName } from './attendance-csv-file-name'
@@ -169,7 +174,7 @@ type ManagerAttendanceSectionProps = {
   onSelectEmployee: (employeeId: string) => void
 }
 
-function EventNote({ row, timezone, t }: { row: AttendanceTableRow; timezone: string; t: TFunction<'hr'> }) {
+function EventNote({ row, reviewLabel, timezone, t }: { row: AttendanceTableRow; reviewLabel: string | undefined; timezone: string; t: TFunction<'hr'> }) {
   const { record } = row
   return (
     <span className='flex flex-col gap-1 text-muted-foreground'>
@@ -179,9 +184,9 @@ function EventNote({ row, timezone, t }: { row: AttendanceTableRow; timezone: st
           {t('clock.voided')}{record.voidReason ? `: ${record.voidReason}` : ''}
         </span>
       ) : null}
-      {record.needsReview ? (
+      {reviewLabel ? (
         <span data-testid='attendance-needs-review' className='font-medium text-foreground'>
-          {t('clock.autoClosedReview')}
+          {reviewLabel}
         </span>
       ) : null}
       <AttendanceChangeNote event={record} timezone={timezone} t={t} />
@@ -189,11 +194,12 @@ function EventNote({ row, timezone, t }: { row: AttendanceTableRow; timezone: st
   )
 }
 
-function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
+function SelectedDaySummary({ day, employeeId, timezone, t, onAction }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'>; onAction: (target: AttendanceEntryTarget) => void }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
+  const addBreak = useCallback(() => onAction({ mode: 'add', employeeId, day, type: 'PAUSE' }), [onAction, employeeId, day])
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} breakAction={<AddBreakButton onAddBreak={addBreak} />} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}
@@ -303,6 +309,7 @@ function AttendanceDetailSection({
   )
 
   const { pagedRows, pageCount } = useAttendanceTablePage(attendanceRows, queryParams, setPagination)
+  const reviewNotes = useMemo(() => shiftReviewNotes(t, dayEvents), [t, dayEvents])
 
   const columns = useMemo<ColumnDef<AttendanceTableRow>[]>(
     () => [
@@ -348,7 +355,7 @@ function AttendanceDetailSection({
         accessorKey: 'note',
         meta: { mobile: 'details' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.note')} />,
-        cell: ({ row }) => <EventNote row={row.original} timezone={timezone} t={t} />,
+        cell: ({ row }) => <EventNote row={row.original} reviewLabel={reviewNotes.get(row.original.id)} timezone={timezone} t={t} />,
       },
       {
         id: 'actions',
@@ -356,7 +363,7 @@ function AttendanceDetailSection({
         cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} />,
       },
     ],
-    [t, timezone, dayEvents, onAction],
+    [reviewNotes, t, timezone, dayEvents, onAction],
   )
 
   return (
@@ -471,7 +478,7 @@ function ManagerAttendanceSection({
         </h3>
       ) : null}
 
-      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} onAction={setEntryTarget} />
 
       <div ref={historyRef} className='space-y-4 [&_[data-review-target]]:scroll-mb-24 [&_[data-review-target]]:bg-primary/15'>
         <AttendanceDetailSection
@@ -504,6 +511,7 @@ function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewPro
   const dayView = dayNotice ?? (hasDayView ? <ManagerAttendanceSection {...props} /> : null)
   return (
     <div className='space-y-4'>
+      <PendingAttendanceRequests timezone={props.timezone} />
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
         <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
@@ -810,6 +818,17 @@ function TodayTimelineSection({ events, changes, summary, timezone, t }: { event
   )
 }
 
+/** The non-manager view: today's timeline and the own past days (AUT-3021). */
+function OwnAttendance(props: { events: readonly AttendanceEvent[]; changes?: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
+  return (
+    <>
+      <TodayTimelineSection {...props} />
+      <MyAttendanceRequests timezone={props.timezone} />
+      <MyAttendanceSection today={getTenantLocalToday(props.events, props.timezone)} timezone={props.timezone} />
+    </>
+  )
+}
+
 type ClockPageContentProps = {
   t: TFunction<'hr'>
   hasOwnClock: boolean
@@ -863,7 +882,7 @@ function ClockPageContent({
 
   return (
     <>
-      {hasOwnClock && !isManager ? <TodayTimelineSection events={todayEvents} changes={ownChanges} summary={todaySummary} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !isManager ? <OwnAttendance events={todayEvents} changes={ownChanges} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
       {isManager ? (
         <ManagerAttendanceView

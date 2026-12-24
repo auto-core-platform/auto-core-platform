@@ -88,6 +88,25 @@ async function mockHr(page: Page, events: Row[], handlers: { onPunch?: (body: Re
   })
 }
 
+/** 07:20 to 16:20 without a break: 9:00 h work. */
+const shiftRows = (day: string): Row[] => [
+  row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(day, '07:20') }),
+  row({ id: 'out', type: 'CLOCK_OUT', occurredAt: atVienna(day, '16:20') }),
+]
+
+/** Totals before and after the break exists, as the API reports them. */
+async function mockShiftTotals(page: Page, events: Row[]) {
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => {
+    const withBreak = events.some((event) => event.type === 'PAUSE')
+    return route.fulfill(json({ workMinutes: withBreak ? 510 : 540, pauseMinutes: withBreak ? 30 : 0, doctorMinutes: 0, runningSince: null, breakMissing: !withBreak }))
+  })
+}
+
+async function openClockOn(page: Page, day: string) {
+  await new AutoCorePage(page, '').navigate(`/hr/clock?day=${day}`)
+  await expect(page.getByRole('heading', { name: 'Team-Anwesenheit' })).toBeVisible()
+}
+
 async function openClock(page: Page) {
   await new AutoCorePage(page, '').navigate('/hr/clock')
   await expect(page.getByRole('heading', { name: 'Team-Anwesenheit' })).toBeVisible()
@@ -189,10 +208,12 @@ for (const viewport of [
       await attach(page, testInfo, `attendance-add-dialog-names-employee-de-${w}`)
       await dialog.getByLabel('Art').selectOption('PAUSE')
       await dialog.getByLabel('Datum').fill(yesterday)
-      await dialog.getByLabel('Uhrzeit').fill('12:00')
+      await dialog.getByLabel('Von').fill('12:00')
+      await dialog.getByLabel('Bis').fill('12:30')
       await dialog.getByLabel('Notiz').fill('vergessen')
+      await page.route(/\/api\/hr\/attendance\/break/, (route) => route.fulfill(json({ state: 'CLOCKED_IN', event: events[0] }, 201)))
       await dialog.getByRole('button', { name: 'Nachtragen' }).click()
-      await expect(page.getByText(`Werkstattleiter: Pause 12:00 am ${dayMonth} nachgetragen`)).toBeVisible()
+      await expect(page.getByText(`Werkstattleiter: Pause 12:00–12:30 am ${dayMonth} nachgetragen`)).toBeVisible()
       await attach(page, testInfo, `attendance-add-toast-names-employee-de-${w}`)
 
       await page.getByRole('button', { name: 'Korrigieren' }).first().click()
@@ -528,6 +549,35 @@ for (const viewport of [
       await attach(page, testInfo, `attendance-already-corrected-replacement-open-de-${w}`)
     })
 
+    if (viewport.width === 375) {
+      test('AUT-3011 WHEN a person ended a shift over 12 h themselves THEN it is listed once as long shift', async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        const day = isoOffset(-1)
+        const events: Row[] = [
+          row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(day, '06:00'), needsReview: true }),
+          row({ id: 'out', type: 'CLOCK_OUT', occurredAt: atVienna(day, '21:00'), needsReview: true }),
+        ]
+        await mockHr(page, events)
+        await openClock(page)
+
+        const review = page.getByTestId('auto-closed-review')
+        await expect(review).toContainText('Schichten zum Prüfen (1)')
+        await expect(review.getByRole('listitem')).toHaveCount(1)
+        await expect(review).toContainText('Lange Schicht (15:00 h)')
+        await expect(review).not.toContainText('Automatisch beendet')
+        await attach(page, testInfo, `attendance-long-shift-open-task-de-${w}`)
+
+        await review.getByRole('button', { name: 'Prüfen' }).click()
+        await expect(page.getByTestId('attendance-needs-review')).toHaveCount(1)
+        await expect(page.getByTestId('attendance-needs-review')).toHaveText('Lange Schicht (15:00 h)')
+        await expect(page.getByText('Automatisch beendet')).toHaveCount(0)
+        await expectNoPageScroll(page)
+        await page.getByTestId('attendance-needs-review').scrollIntoViewIfNeeded()
+        await attach(page, testInfo, `attendance-long-shift-entries-de-${w}`)
+        expect(problems).toEqual([])
+      })
+    }
+
     if (viewport.width !== 375) {
       test('WHEN a shift was closed automatically THEN it is flagged and listed as open task, and a correction clears it', async ({ page }, testInfo) => {
         const problems = watchForErrors(page)
@@ -547,10 +597,10 @@ for (const viewport of [
         await openClock(page)
   
         const review = page.getByTestId('auto-closed-review')
-        await expect(review).toContainText('Automatisch beendete Schichten (1)')
+        await expect(review).toContainText('Schichten zum Prüfen (1)')
         await attach(page, testInfo, `attendance-auto-closed-open-task-de-${w}`)
         await review.getByRole('button', { name: 'Prüfen' }).click()
-        await expect(page.getByTestId('attendance-needs-review')).toHaveText('Automatisch beendet – bitte prüfen')
+        await expect(page.getByTestId('attendance-needs-review')).toHaveText('Automatisch beendet')
   
         await page.getByRole('button', { name: 'Korrigieren' }).last().click()
         const dialog = page.getByTestId('attendance-entry-dialog')
@@ -645,3 +695,127 @@ for (const viewport of [
     }
   })
 }
+
+test.describe('Zeiterfassung: forgotten break (AUT-3006)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('AUT-3006 WHEN the manager follows the missing-break hint and enters 12:00 to 12:30 once THEN one request saves both and the day shows 8:30 h work and 0:30 h break', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const day = isoOffset(-1)
+    const events = shiftRows(day)
+    const sent: unknown[] = []
+    await mockHr(page, events)
+    await mockShiftTotals(page, events)
+    await page.route(/\/api\/hr\/attendance\/break/, (route) => {
+      const body = route.request().postDataJSON() as { startAt: string; endAt: string; note: string }
+      sent.push(body)
+      events.push(
+        row({ id: 'pause', type: 'PAUSE', source: 'MANAGER', occurredAt: body.startAt, note: body.note }),
+        row({ id: 'back', type: 'CLOCK_IN', source: 'MANAGER', occurredAt: body.endAt, note: body.note }),
+      )
+      return route.fulfill(json({ state: 'CLOCKED_OUT', event: events[events.length - 1] }, 201))
+    })
+    await openClockOn(page, day)
+    await expect(page.getByTestId('summary-work')).toContainText('9:00 h')
+    await expect(page.getByTestId('summary-pause')).toContainText('0:00 h')
+    await page.getByTestId('summary-add-break').click()
+    const dialog = page.getByTestId('attendance-entry-dialog')
+    await expect(dialog.getByLabel('Art')).toHaveValue('PAUSE')
+    await dialog.getByLabel('Von').fill('12:00')
+    await dialog.getByLabel('Bis').fill('12:30')
+    await dialog.getByLabel('Notiz').fill('Mittag vergessen')
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, `attendance-break-dialog-de-375`)
+    await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(sent).toEqual([{ employeeId: EMPLOYEE_ID, startAt: atVienna(day, '12:00'), endAt: atVienna(day, '12:30'), note: 'Mittag vergessen' }])
+    await expect(page.getByTestId('summary-work')).toContainText('8:30 h')
+    await expect(page.getByTestId('summary-pause')).toContainText('0:30 h')
+    await expect(page.getByTestId('summary-break-missing')).toHaveCount(0)
+    await page.getByTestId('summary-work').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, `attendance-break-totals-after-de-375`)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-3006 WHEN the manager adds a shift with a break THEN one request carries the break', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const day = isoOffset(-1)
+    const sent: unknown[] = []
+    await mockHr(page, [])
+    await page.route(/\/api\/hr\/attendance\/shift/, (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill(json({ state: 'CLOCKED_OUT', event: row({ id: 'out', type: 'CLOCK_OUT', occurredAt: atVienna(day, '16:20') }) }, 201))
+    })
+    await openClockOn(page, day)
+
+    await page.getByTestId('attendance-add-shift').click()
+    const dialog = page.getByTestId('attendance-entry-dialog')
+    await dialog.getByLabel('Kommen').fill('07:20')
+    await dialog.getByLabel('Gehen').fill('16:20')
+    await dialog.getByLabel('Pause von').fill('12:00')
+    await dialog.getByLabel('Pause bis').fill('12:30')
+    await dialog.getByLabel('Notiz').fill('Schicht vergessen')
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, `attendance-shift-break-dialog-de-375`)
+    await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(sent).toEqual([
+      {
+        employeeId: EMPLOYEE_ID,
+        clockInAt: atVienna(day, '07:20'),
+        clockOutAt: atVienna(day, '16:20'),
+        note: 'Schicht vergessen',
+        breaks: [{ startAt: atVienna(day, '12:00'), endAt: atVienna(day, '12:30') }],
+      },
+    ])
+    expect(problems).toEqual([])
+  })
+})
+
+/** AUT-3022: the admin books a mechanic's request from the review list (the request itself: mechanic-queue.spec.ts). */
+test.describe('Correction requests at 375px (AUT-3022)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  const yesterday = () => isoOffset(-1)
+  const forgottenBreak = () => ({
+    id: '22222222-2222-4222-8222-222222222222',
+    employeeId: EMPLOYEE_ID,
+    employeeName: 'Max Muster',
+    eventId: null,
+    type: 'PAUSE',
+    previousOccurredAt: null,
+    occurredAt: atVienna(yesterday(), '12:00'),
+    endsAt: atVienna(yesterday(), '12:30'),
+    reason: 'Pause vergessen',
+    status: 'PENDING',
+    decisionNote: null,
+    createdAt: atVienna(yesterday(), '16:00'),
+  })
+
+  test('WHEN the admin takes over an open request THEN it is booked with one click and leaves the review list', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const pending = [forgottenBreak()]
+    let approved = false
+    await mockHr(page, [])
+    await page.route(/\/api\/hr\/attendance-requests$/, (route) => route.fulfill(json(pending)))
+    await page.route(/\/api\/hr\/attendance-requests\/[^/]+\/approve$/, (route) => {
+      approved = true
+      return route.fulfill(json({ ...pending.pop(), status: 'APPROVED' }))
+    })
+    await openClock(page)
+
+    const review = page.getByTestId('attendance-request-review')
+    await expect(review).toContainText('Max Muster')
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'attendance-request-review-de-375')
+    await review.getByRole('button', { name: 'Übernehmen' }).click()
+
+    await expect(page.getByText('Korrektur übernommen')).toBeVisible()
+    await expect(review).toHaveCount(0)
+    expect(approved).toBe(true)
+    await attach(page, testInfo, 'attendance-request-approved-de-375')
+    expect(problems).toEqual([])
+  })
+})

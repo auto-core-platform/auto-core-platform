@@ -91,4 +91,18 @@ describe('TyreSwapService', () => {
       ...placement,
     });
   });
+
+  it('passes a confirmed other owner on to the check-out (AUT-4161)', async () => {
+    const { service, tyreStorage } = setup();
+
+    await service.swap({
+      ...shared,
+      incomingId: INCOMING,
+      confirmOtherOwner: true,
+    });
+
+    expect(tyreStorage.planLocationEvent.mock.calls[0]?.[2]).toMatchObject({
+      confirmOtherOwner: true,
+    });
+  });
 });

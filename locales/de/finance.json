@@ -7,7 +7,7 @@
     "backToBills": "Zurück zu Eingangsrechnungen",
     "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
-    "openSettings": "Einstellungen öffnen",
+    "exportProfile": "Exportprofil",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Zahlung erfassen",
@@ -23,7 +23,7 @@
     "send": "Per E-Mail senden",
     "cancelOrder": "Bestellung stornieren",
     "cancelRest": "Rest stornieren",
-    "openExportSettings": "Zu den Exporteinstellungen"
+    "createExport": "Export erstellen"
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
@@ -186,7 +186,25 @@
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung",
       "PURCHASE_INVOICE": "Eingangsrechnung",
-      "VENDOR_CREDIT_NOTE": "Lieferantengutschrift"
+      "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
+      "WRITE_OFF": "Ausbuchung"
+    },
+    "missingAccount": {
+      "action": "Konto nachtragen",
+      "title": "Konto nachtragen: {{number}}",
+      "hintLabel": "Hinweis zum Nachtrag",
+      "invoiceUnchanged": "Die Rechnung bleibt unverändert. Der Nachtrag wird protokolliert.",
+      "whatToDo": "Ohne Konto: {{positions}}. „Konto nachtragen“ wählen, Konto prüfen und speichern.",
+      "position": "Position {{number}} „{{description}}“",
+      "account": "Erlöskonto",
+      "suggestion": "Vorschlag aus dem Exportprofil: {{account}}",
+      "noSuggestion": "Kein Vorschlag im Exportprofil. Konto eingeben.",
+      "accountRequired": "Erlöskonto je Position eingeben (1–9 Ziffern)",
+      "debtorMissing": "Debitorenkonto fehlt im Exportprofil",
+      "loading": "Positionen werden geladen …",
+      "none": "Alle Positionen haben bereits ein Konto.",
+      "noneOnPage": "Keine Rechnung ohne Konto auf dieser Seite",
+      "saved": "Konto nachgetragen"
     },
     "whatToDoLabel": "Was tun?",
     "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
@@ -197,7 +215,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht buchbar (z. B. Differenzbesteuerung, 0 %). Fehlt in der Datei, bitte manuell buchen.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Land des Exportprofils abgleichen (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Bei Differenzbesteuerung (DATEV) die Differenzbesteuerung im Exportprofil einschalten.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Ausgestellte Rechnung ohne Konto: „Konto nachtragen“ in der Zeile. Differenzbesteuerung (DATEV): im Exportprofil einschalten.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
@@ -240,16 +258,31 @@
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
-    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Ein Sperrdatum lässt sich nicht zurücksetzen.",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Zurücksetzen können es nur Inhaber oder Admin.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
     "lockDateOnly": "Sperrdatum: {{date}}",
+    "createReason": {
+      "period": "Abgeschlossenen Zeitraum wählen.",
+      "profile": "Exportprofil vervollständigen.",
+      "noDocuments": "Keine exportierbaren Belege."
+    },
+    "runPeriod": "{{from}} bis {{to}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Exportstatus",
+      "all": "Alle",
+      "NOT_EXPORTED": "Noch nicht exportiert",
+      "EXPORTED": "Exportiert",
+      "exportedAt": "Exportiert am {{date}}",
+      "changed": "Seitdem geändert"
+    },
     "askOwnerOrAdmin": "Sperren: bitte Inhaber oder Admin",
     "profileOwnerHint": "Exportprofil: bitte Inhaber oder Admin.",
     "closeMonth": {
       "label": "Vormonat abschließen",
       "action": "{{month}} abschließen",
-      "confirm": "Sperrt alle Buchungen bis {{date}}. Das lässt sich nicht zurücksetzen.",
+      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
     }
@@ -304,7 +337,7 @@
         },
         "blocked": {
           "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
-          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Bestand mit Differenzbesteuerung oder Einstandswert fehlt.",
+          "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Händlerbestand oder Einstandswert fehlt.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
         }
       },
@@ -423,6 +456,25 @@
     }
   },
   "settlement": {
+    "writeOff": {
+      "reasonSkonto": "Skonto",
+      "reasonSmallAmount": "Kleinbetrag",
+      "summary": "{{reason}} ausgebucht: {{amount}} ({{net}} netto + {{tax}} USt) · {{name}} · {{date}}",
+      "print": "Beleg drucken",
+      "receipt": {
+        "title": "Korrekturbeleg zur Rechnung",
+        "issuer": "Aussteller",
+        "invoice": "Rechnung",
+        "customer": "Kunde",
+        "date": "Datum",
+        "reason": "Grund",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "person": "Erfasst von",
+        "note": "Das Entgelt mindert sich um den genannten Betrag. Ein Vorsteuerabzug ist entsprechend zu berichtigen."
+      }
+    },
     "title": "Abrechnung",
     "payments": {
       "title": "Zahlungen",
@@ -1312,6 +1364,19 @@
     }
   },
   "bankReconciliation": {
+    "writeOff": {
+      "heading": "Rest {{amount}} bei {{number}}",
+      "keepOpen": "Rest offen lassen",
+      "skonto": "Als Skonto ausbuchen",
+      "smallAmount": "Als Kleinbetrag ausbuchen",
+      "hintLabel": "Info zum Ausbuchen",
+      "choiceHint": "Ausbuchen mindert den Preis: Die Umsatzsteuer sinkt im Zahlungsmonat, es geht kein Beleg an den Kunden. Person, Datum und Grund stehen im Zahlungsverlauf der Rechnung."
+    },
+    "facts": {
+      "due": "fällig {{date}}",
+      "overdueSince": "überfällig seit {{date}}",
+      "openInNewTab": "{{number}} in neuem Tab öffnen"
+    },
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
     "uploadFormatHint": "Kontoauszug als XML-Datei – im Online-Banking unter „Kontoauszug exportieren“",
@@ -1331,6 +1396,7 @@
     "uploadPendingSkipped_one": "{{count}} Vormerkung nicht übernommen",
     "uploadPendingSkipped_other": "{{count}} Vormerkungen nicht übernommen",
     "uploadAlreadyImported": "Dieser Kontoauszug wurde bereits hochgeladen. Keine neuen Umsätze.",
+    "uploadBalanceDifference": "Differenz im Auszug: {{amount}}.",
     "uploadNothingNew": "Keine neuen Umsätze (alle bereits vorhanden).",
     "showFirstOpen": "Ersten offenen Umsatz anzeigen",
     "openLegalEntitySettings": "Zu den Einstellungen",
@@ -1399,6 +1465,18 @@
       "weak": "Schwach"
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "legacy": {
+      "heading": "Vorsystem",
+      "infoLabel": "Info zum Altposten",
+      "item": "Altposten {{number}}",
+      "remaining": "Rest {{amount}}",
+      "settlementHint": "Wird in der Buchhaltung ausgeglichen.",
+      "file": "Als Altposten ablegen",
+      "open": "Altposten anzeigen",
+      "reason": "Altposten Vorsystem {{number}}",
+      "filed": "Als Altposten {{number}} abgelegt.",
+      "fileFailed": "Ablage fehlgeschlagen."
+    },
     "referenced": {
       "heading": "Genannte Rechnung nicht zuordenbar",
       "refundHint": "Mögliche Überzahlung – Rückerstattung prüfen.",
@@ -1489,6 +1567,11 @@
     },
     "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
     "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "openSummaryForeign": "+ {{count}} in Fremdwährung",
+    "foreignCurrency": {
+      "title": "Fremdwährung, nicht zuordenbar",
+      "nextStep": "Zahlung in Euro an der Rechnung erfassen, dann hier ignorieren."
+    },
     "filter": {
       "searchLabel": "Umsätze durchsuchen",
       "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
@@ -1542,9 +1625,16 @@
       "gapSingle": "Lücke: {{date}}",
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
+      "openingBalance": "Anfangssaldo {{amount}}",
+      "closingBalance": "Endsaldo {{amount}}",
+      "difference": "Differenz im Auszug: {{amount}}",
+      "missing": "Auszug fehlt (Differenz {{amount}})",
+      "issueDifference": "Auszug ab {{date}}: Differenz {{amount}}",
+      "issueMissing": "Auszug fehlt vor {{date}}: {{amount}}",
       "unknownUser": "Unbekannt",
       "account": "Konto {{iban}}",
       "gapShort": "Lücke",
+      "balanceShort": "Saldo",
       "accountCount_one": "{{count}} Konto",
       "accountCount_other": "{{count}} Konten",
       "summaryUntil": "Stand {{date}}"
@@ -1671,6 +1761,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "legalEntityFilter": "Rechtsträger",
+    "allLegalEntities": "Alle Rechtsträger",
+    "entityTotal": "{{name}}: {{amount}} offen · davon überfällig: {{overdue}}",
+    "asOfNoteEntities": "Zahlungen nach dem jeweiligen Stand sind nicht enthalten.",
     "search": "Suchen",
     "searchPlaceholder": "Beleg oder Kunde suchen",
     "customerSearchPlaceholder": "Kunde suchen…",
@@ -1685,6 +1779,7 @@
     "forbidden": "Kein Zugriff auf offene Posten.",
     "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
+      "legalEntity": "Rechtsträger",
       "customer": "Kunde",
       "docType": "Art",
       "docNo": "Beleg",
@@ -1713,6 +1808,21 @@
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
+    "close": {
+      "action": "Altbestand abschließen",
+      "title": "Altbestand abschließen?",
+      "hint": "Liste und Kunden zeigen danach keine Altposten. Gespeichert bleiben sie.",
+      "legalEntity": "Rechtsträger",
+      "count": "Offene Posten",
+      "sum": "Summe",
+      "asOf": "Stichtag",
+      "confirm": "Abschließen",
+      "done": "Altbestand abgeschlossen.",
+      "nothing": "Kein offener Altbestand.",
+      "loading": "Wird geladen…",
+      "loadFailed": "Bestand konnte nicht geladen werden.",
+      "failed": "Abschließen fehlgeschlagen."
+    },
     "nextPage": "Nächste Seite",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
@@ -1777,6 +1887,58 @@
       "overdue": "Überfällig",
       "due": "Fällig {{date}}",
       "skonto": "Skonto bis {{date}}"
+    }
+  },
+  "paymentJournal": {
+    "title": "Zahlungsjournal",
+    "saveViewTitle": "Zahlungsjournal",
+    "export": "CSV exportieren",
+    "exportFailed": "CSV-Export fehlgeschlagen",
+    "summaryFailed": "Summen konnten nicht geladen werden",
+    "empty": "Heute keine Zahlungen",
+    "emptyFiltered": "Keine Zahlungen für diesen Filter",
+    "pageHintLabel": "So zählt das Journal",
+    "pageHint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
+    "recordedAt": "Erfasst {{at}}",
+    "valueDate": "Wertstellung {{date}}",
+    "filters": {
+      "region": "Filter",
+      "from": "Von",
+      "to": "Bis",
+      "dateBasis": "Datumsart",
+      "recorded": "Erfassungsdatum",
+      "value": "Wertstellung",
+      "method": "Zahlungsart",
+      "allMethods": "Alle Zahlungsarten",
+      "site": "Standort",
+      "allSites": "Alle Standorte",
+      "reset": "Zurücksetzen"
+    },
+    "methods": {
+      "CASH": "Bar",
+      "CARD": "Karte",
+      "BANK_TRANSFER": "Überweisung",
+      "CREDIT_REFUND": "Auszahlung Guthaben",
+      "CREDIT_OFFSET": "Verrechnung Guthaben"
+    },
+    "totals": {
+      "region": "Summen",
+      "total": "Summe",
+      "offset": "Verrechnet: {{amount}} (nicht in der Summe)"
+    },
+    "columns": {
+      "date": "Datum",
+      "invoice": "Rechnung",
+      "customer": "Kunde",
+      "method": "Art",
+      "amount": "Betrag",
+      "reference": "Beleg / Referenz",
+      "user": "Benutzer"
+    },
+    "flags": {
+      "reversal": "Storno",
+      "reversed": "Storniert",
+      "notMoney": "Kein Geldeingang"
     }
   },
   "receivables": {

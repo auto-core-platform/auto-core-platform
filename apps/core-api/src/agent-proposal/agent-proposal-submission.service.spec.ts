@@ -209,6 +209,36 @@ describe('AgentProposalSubmissionService', () => {
     });
   });
 
+  it.each([
+    [AgentPolicyTier.AUTO, true],
+    [AgentPolicyTier.HUMAN_ONLY, false],
+  ])('a resubmission rated %s is stored: %s (AUT-2799)', async (tier, stored) => {
+    h.mockDryRun.executeInRollbackTransaction.mockResolvedValue({
+      result: {},
+      wouldChange: [],
+    });
+    h.mockAgentPolicyService.evaluate.mockResolvedValue({ tier, reasons: [] });
+    h.mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal());
+
+    const run = h.submissions.submitPendingAction(
+      { action_type: 'customer.update', payload_json: { customer_id: 'c-1' } },
+      { resubmission: true, created_by_agent: 'service-agent' },
+    );
+
+    if (stored) {
+      await run;
+      expect(h.mockPrisma.agentProposal.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tier: AgentPolicyTier.PROPOSE,
+          created_by_agent: 'service-agent',
+        }),
+      });
+    } else {
+      await expect(run).rejects.toThrow(UnprocessableEntityException);
+      expect(h.mockPrisma.agentProposal.create).not.toHaveBeenCalled();
+    }
+  });
+
   it('refuses to store a workshop order simulated in a site that is no longer active', async () => {
     h.mockDryRun.executeInRollbackTransaction.mockImplementation(async () => {
       h.mockSiteContext.getSiteId.mockResolvedValue('site-2');

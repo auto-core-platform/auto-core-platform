@@ -57,6 +57,9 @@ import {
   type WarrantyClaimDecisionValues,
 } from "./WarrantyClaimDecisionDialog";
 import { Textarea } from '@/components/ui/textarea'
+import { ClaimPayerPanel } from "./ClaimPayerPanel";
+import type { OrderBilling } from "./claim-billing";
+import { useClaimPayer } from "./use-claim-payer";
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 type WarrantyClaimEditorProps = {
@@ -64,6 +67,8 @@ type WarrantyClaimEditorProps = {
   orderNumber: string;
   claim: WarrantyClaim;
   tasks: WorkshopTask[];
+  /** The order's billing state: billed lines cannot change their payer any more. */
+  order?: OrderBilling;
   /** Line id to the label of the other open claim that already covers it. Those lines cannot be picked. */
   lineClaimedElsewhere: ReadonlyMap<string, string>;
   /** The member's access: the claim actions are gated like their Cmd+K entries. */
@@ -75,6 +80,7 @@ export function WarrantyClaimEditor({
   orderNumber,
   claim,
   tasks,
+  order = {},
   lineClaimedElsewhere,
   access,
 }: WarrantyClaimEditorProps) {
@@ -257,6 +263,8 @@ export function WarrantyClaimEditor({
     }
   };
 
+  const payer = useClaimPayer({ orderId, claim, tasks, order });
+
   const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
     orderId,
     claim,
@@ -272,6 +280,7 @@ export function WarrantyClaimEditor({
       close: () => setCloseConfirmOpen(true),
       delete: () => deletion.setOpen(true),
       useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
+      ...payer.handlers,
     },
   });
 
@@ -312,6 +321,8 @@ export function WarrantyClaimEditor({
           <WarrantyClaimSubmitReason claim={claim} reason={submitBlockedReason} />
         </div>
       </div>
+
+      <ClaimPayerPanel claim={claim} payer={payer} buttonProps={claimActionButtonProps} />
 
       {statusNotice && <p className="rounded-md bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{statusNotice}</p>}
 

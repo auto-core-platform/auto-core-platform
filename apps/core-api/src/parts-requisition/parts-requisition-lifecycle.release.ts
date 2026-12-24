@@ -13,7 +13,7 @@ import {
 } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
-import { assertPartLinesNotBilled } from '../workshop/workshop-billed-line.guard.js';
+import { assertLinesNotBilled } from '../workshop/workshop-billed-line.guard.js';
 import type { ReleasePartsReservationDto } from './dto/release-parts-reservation.dto.js';
 import type { PartsReservationResponseDto } from './dto/parts-reservation-response.dto.js';
 import {
@@ -374,7 +374,7 @@ export async function executeReleaseReservation(
     reservationId,
   );
   const line = reservation.workshop_task_line_item;
-  await assertPartLinesNotBilled(tx, tenantId, [line.id]);
+  await assertLinesNotBilled(tx, tenantId, [line.id]);
   const staged = new Prisma.Decimal(reservation.quantity_staged);
 
   await releaseStagedReservationStock(tx, {

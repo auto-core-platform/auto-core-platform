@@ -1,3 +1,4 @@
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -61,6 +62,7 @@ import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeOrderTexts } from '@/features/workshop/intake-order-texts'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
+import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
 import { describeIntakeCreateError } from './intake-create-error'
@@ -201,7 +203,7 @@ export function WorkshopOrderIntakeDialog({
     if (!open || !customer) return
     setCustomerMode('existing')
     setSelectedCustomer(customer)
-    setSearch(`${customer.first_name} ${customer.last_name}`.trim())
+    setSearch(formatCustomerName(customer))
   }, [open, initialCustomerQuery.data])
 
   useEffect(() => {
@@ -476,6 +478,8 @@ export function WorkshopOrderIntakeDialog({
               />
             </TabsContent>
           </Tabs>
+
+          <IntakePaymentHint customer={blockOverride.activeCustomer} />
 
           <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
 

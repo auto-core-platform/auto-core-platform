@@ -1,5 +1,9 @@
 import { ConflictException } from '@nestjs/common';
-import { FiscalReceiptState, FiscalReceiptType, RksvMode } from '@prisma/client';
+import {
+  FiscalReceiptState,
+  FiscalReceiptType,
+  RksvMode,
+} from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -85,7 +89,9 @@ describe('Settlement cancellation failures', () => {
     });
 
     expect(paymentUpdate).not.toHaveBeenCalled();
-    expect(provider.contractServer.calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+    expect(
+      provider.contractServer.calls.filter((c) => c.method === 'PUT'),
+    ).toHaveLength(1);
   });
 
   it('returns IDEMPOTENCY_MISMATCH when cancel key belongs to another payment', async () => {
@@ -133,7 +139,9 @@ describe('Settlement cancellation failures', () => {
           }),
       },
       legalEntity: {
-        findFirst: jest.fn().mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ rksv_mode: RksvMode.REQUIRED_ACP_RKSV }),
       },
     } as unknown as PrismaService;
     const service = createService(provider);

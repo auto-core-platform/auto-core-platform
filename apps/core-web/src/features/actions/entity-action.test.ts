@@ -1,8 +1,11 @@
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
+import { createAttendanceAddBreakAction } from './hr-attendance-break-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
+import { createPlatformTenantMemberActions } from './platform-tenant-member-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
+import { createVehiclePurchaseConfirmTaxAction, createVehicleSaleMarginWaiverAction } from './vehicle-tax-actions'
 import { createMechanicFindingAdoptAction } from './mechanic-finding-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
@@ -13,11 +16,18 @@ import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelA
 import { createWorkshopPickBoxReturnedAction } from './workshop-pick-box-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
-import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
-import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
+import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
+import {
+  createAccountingAllocationBackfillAction,
+  createAccountingExportCloseMonthAction,
+  createAccountingExportCreateAction,
+  createAccountingExportReadinessEmptyActions,
+  createSetCreditorAccountAction,
+} from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
+import { createPaymentJournalExportAction } from './payment-journal-actions'
 import { createRevenueExportAction } from './revenue-actions'
-import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction } from './dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction, createDashboardToggleCardsAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -125,7 +135,9 @@ import {
   createHrLeaveCancelAction,
   createHrLeaveEditAction,
   createHrLeavePageActions,
+  createHrMonthExportActions,
 } from './hr-actions'
+import { createAttendanceRequestAction, createAttendanceRequestDecisionActions } from './hr-attendance-request-actions'
 import { createHrLeaveApproveAction, createHrLeaveNoticeDismissAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
 import {
   createPurchaseOrderDetailActions,
@@ -142,7 +154,7 @@ import {
   createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
-import {
+import { createEmailCheckInProtocolAction, createPrintCheckInProtocolAction,
   createAddCurrentListToDashboardAction,
   createAgentProposalDecisionActions,
   createCompleteCheckInAction,
@@ -168,6 +180,7 @@ import { createCustomerPrivacyActions } from './customer-privacy-actions'
 import { createCustomerGdprActions } from './customer-gdpr-actions'
 import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions } from './autosign-privacy-actions'
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
+import { createFinancePeriodUnlockAction } from './finance-period-unlock-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 import { createVendorCreditNoteActions } from './vendor-credit-note-actions'
 
@@ -339,8 +352,12 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      ...Object.values(createHrMonthExportActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      createAttendanceRequestAction(passthroughT as TFunction<'hr'>),
+      // Decision actions carry the request id as a child segment; without one they have the registry ids.
+      ...Object.values(createAttendanceRequestDecisionActions(passthroughT as TFunction<'hr'>, { id: '', summary: '' })),
       createHrLeaveApproveAction(passthroughT as TFunction<'hr'>),
       createHrLeaveRejectAction(passthroughT as TFunction<'hr'>),
       createHrLeaveNoticeDismissAction(passthroughT as TFunction<'hr'>),
@@ -379,9 +396,12 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
+      createLegacyOpenItemsCloseAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
       createRevenueExportAction(passthroughT as TFunction<'finance'>),
+      createPaymentJournalExportAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
+      createFinancePeriodUnlockAction(passthroughT as TFunction<'settings'>),
       ...createAutosignPageActions(passthroughT as TFunction<'settings'>),
       ...createAutosignConnectionActions(passthroughT as TFunction<'settings'>),
       ...createAutosignPrivacyPageActions(passthroughT as TFunction<'settings'>),
@@ -391,9 +411,12 @@ describe('entity action registry helpers', () => {
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...createCustomerGdprActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
+      createAccountingAllocationBackfillAction(passthroughT as TFunction<'finance'>),
+      createAccountingExportCreateAction(passthroughT as TFunction<'finance'>),
       createSetCreditorAccountAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
+      createDashboardToggleCardsAction(passthroughT as TFunction<'workshop'>, true),
       createDashboardResetWidgetsAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
@@ -414,8 +437,14 @@ describe('entity action registry helpers', () => {
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
+      createPrintCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
+      createEmailCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),
+      createVehiclePurchaseConfirmTaxAction(passthroughT as TFunction<'vehicleStock'>),
+      createVehicleSaleMarginWaiverAction(passthroughT as TFunction<'vehicleStock'>),
       createAttendanceConfirmReviewAction(passthroughT as TFunction<'hr'>),
+      createAttendanceAddBreakAction(passthroughT as TFunction<'hr'>),
+      ...Object.values(createPlatformTenantMemberActions(passthroughT as TFunction<'platform'>)),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

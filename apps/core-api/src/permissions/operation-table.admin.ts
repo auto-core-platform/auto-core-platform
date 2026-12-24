@@ -56,6 +56,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     "List the caller's own dashboard widgets in the active tenant.",
     EVERY_ROLE,
   ),
+  'DashboardWidgetsController.hiddenCards': classified(
+    'session',
+    'List the fixed dashboard cards the caller has hidden in the active tenant.',
+    EVERY_ROLE,
+  ),
+  'DashboardWidgetsController.setCardHidden': classified(
+    'session',
+    'Hide or show one fixed dashboard card for the caller (tenant and user scoped).',
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
   'DashboardWidgetsController.importWidgets': classified(
     'session',
     'Import local dashboard widgets (additive, duplicates skipped, limit 30).',
@@ -325,6 +335,17 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'ImportController.undoJob': op('import.undo', ADMINS, 'tenant', [
     'business_state',
   ]),
+  'LegacyOpenItemRestoreController.previewRestore': op(
+    'import.undo.preview',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemRestoreController.restorePrevious': op(
+    'import.undo',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
   'ImportController.apply': op('import.apply', ADMINS, 'tenant', [
     'business_state',
   ]),
@@ -605,6 +626,12 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'AgentProposalController.batchApplyProposals': op(
     'agent.proposal.apply',
+    BACK_OFFICE,
+    'tenant',
+    ['agent_policy'],
+  ),
+  'AgentProposalController.resubmitProposal': op(
+    'agent.proposal.submit',
     BACK_OFFICE,
     'tenant',
     ['agent_policy'],

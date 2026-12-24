@@ -122,6 +122,35 @@ describe('attendance changes (AUT-3008)', () => {
     });
   });
 
+  it('AUT-3006: a break added by a manager names who added it', async () => {
+    prisma.auditLog.findMany.mockResolvedValue([
+      log('pause', 'ATTENDANCE_BREAK_CREATE'),
+    ]);
+    const changes = await load([
+      row('pause', { source: AttendanceEventSource.MANAGER }),
+    ]);
+    expect(changes.get('pause')).toMatchObject({
+      kind: 'ADDED',
+      byName: 'Anna Berger',
+    });
+  });
+
+  it('WHEN a punch was booked from an approved correction request THEN it names the approving admin (AUT-3022)', async () => {
+    prisma.auditLog.findMany.mockResolvedValue([
+      log('requested', 'ATTENDANCE_REQUEST_APPROVED'),
+    ]);
+    const changes = await load([
+      row('requested', { source: AttendanceEventSource.MANAGER }),
+    ]);
+    expect(changes.get('requested')).toMatchObject({
+      kind: 'ADDED',
+      byName: 'Anna Berger',
+    });
+    expect(prisma.auditLog.findMany.mock.calls[0][0].where.source.in).toContain(
+      'ATTENDANCE_REQUEST_APPROVED',
+    );
+  });
+
   it('WHEN nothing was changed THEN no query runs', async () => {
     await expect(load([row('a'), row('b')])).resolves.toEqual(new Map());
     expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();

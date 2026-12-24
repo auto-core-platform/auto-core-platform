@@ -407,16 +407,16 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByTestId('widget-partial-empty')).not.toBeInTheDocument()
   })
 
-  it('shows 50+ for a Pickerl search the API request does not carry, although every fetched row matches it', async () => {
+  it('sends the Pickerl search to the API as the list does and shows the server total', async () => {
     const vehicles = Array.from({ length: 50 }, (_, index) => ({ id: `p${index}`, plate: `W-${index}`, make: 'VW', model: 'Golf' }))
     mocks.widgets = [widget('pickerl', '/vehicles/pickerl-due?search=W-', { sourceKey: 'pickerl-due' })]
     respondWithPage(vehicles, 75)
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('50+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
-    expect(requestedUrls()[0]).not.toContain('search=')
+    await waitFor(() => expect(screen.getByText('75')).toBeInTheDocument())
+    expect(requestedUrls()[0]).toContain('search=W-')
+    expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
   it('still trusts the server total for a search the API request carries', async () => {
@@ -599,7 +599,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget appends, so the defaults go in in template order.
-    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
+    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting'])
     expect(window.localStorage.getItem(MARKER)).toBe('1')
   })
 
@@ -625,7 +625,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     expect(mocks.addWidget).not.toHaveBeenCalled()
   })
 
-  it('WHEN the shipped "Heute in der Werkstatt" default loads THEN it shows the server total as a number with a translated title', async () => {
+  it('WHEN the shipped "Heute fällig" default loads THEN it shows the server total as a number with a translated title', async () => {
     const today = defaultWidgetsForAccess(accessWith('workshop.order.read', 'workshop.order.update')).find((entry) => entry.templateKey === 'workshopToday')
     expect(today?.displayType).toBe('metric')
     mocks.widgets = [{ ...(today as Omit<DashboardWidget, 'id' | 'createdAt'>), id: 'w1', createdAt: '2026-12-07T00:00:00.000Z' }]
@@ -634,11 +634,12 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
       json: async () => ({ data: [{ id: 'o1', status: 'SCHEDULED' }, { id: 'o2', status: 'IN_PROGRESS' }], meta: { total: 2 } }),
     })
     renderGrid()
-    expect(await screen.findByText('Heute in der Werkstatt')).toBeInTheDocument()
+    expect(await screen.findByText('Heute fällig')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
     const url = new URL(requestedUrls()[0], 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
     expect(url.searchParams.get('workshopDay')).toBe('today')
+    expect(url.searchParams.get('includeDue')).toBe('true')
   })
 })
 
@@ -658,7 +659,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     })
   }
 
-  it('WHEN the app stays open past Vienna midnight THEN "Heute in der Werkstatt" and "Überfällig" ask again with the new day', async () => {
+  it('WHEN the app stays open past Vienna midnight THEN "Heute fällig" and "Überfällig" ask again with the new day', async () => {
     // 19.12. 22:30 Vienna (21:30 UTC), still the 19th.
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-19T21:30:00Z') })
     mocks.widgets = [
@@ -694,6 +695,20 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     })
     await waitFor(() => expect(requestedUrls().length).toBe(2))
     expect(scheduledParams()[1]).toBe('|2026-12-19T23:00:00.000Z')
+  })
+
+  it('WHEN a new day begins THEN "Heute zu kommissionieren" reads again, although its URL stays the same (AUT-2861)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T21:30:00Z') })
+    mocks.widgets = [widget('picking', '/workshop/pick-list?when=today', { sourceKey: 'workshop-pick-list' })]
+    renderGrid()
+    await waitFor(() => expect(requestedUrls().length).toBe(1))
+
+    vi.setSystemTime(new Date('2026-12-20T06:45:00Z'))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(requestedUrls().length).toBe(2))
+    expect(new Set(requestedUrls())).toEqual(new Set(['/api/workshop/pick-list?page=1&pageSize=100&when=today']))
   })
 
   it('WHEN the day stays the same THEN no further request goes out', async () => {
@@ -854,5 +869,35 @@ describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () 
     rerender()
     await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(2))
     expect(mocks.fetchCursorPageWithCount.mock.calls[1][3]).toBe('digest-b')
+  })
+})
+
+describe('DashboardWidgetsGrid day card place (AUT-2851)', () => {
+  /** Stored widgets as the API returns them: no `templateKey`, the name of a role default is its key. */
+  const stored = (names: string[]) => names.map((name, index) => widget(`w${index}`, '/workshop/orders', { name, metricCalculation: 'count' }))
+  const cardOrder = async (names: string[]) => {
+    mocks.widgets = stored(names)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <DashboardWidgetsGrid sourcesByKey={dashboardWidgetSourcesByKey} dayCard={<div data-widget-id="day-card" />} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(container.querySelector('.dashboard-widgets-grid')).not.toBeNull())
+    return [...container.querySelectorAll('.dashboard-widgets-grid > *')].map((card) => card.getAttribute('data-widget-id'))
+  }
+
+  it.each([
+    ['the default order', ['workshopToday', 'workshopReady', 'workshopOverdue', 'workshopWaiting'], ['w0', 'w1', 'w2', 'day-card', 'w3']],
+    [
+      'the earlier six-card order, with overdue last',
+      ['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'],
+      ['w0', 'w1', 'day-card', 'w2', 'w3', 'w4', 'w5'],
+    ],
+    ['no day widgets', ['Vehicles Total'], ['day-card', 'w0']],
+  ])('WHEN the stored widgets have %s THEN the day card takes its place among them', async (_label, names, expected) => {
+    expect(await cardOrder(names)).toEqual(expected)
   })
 })

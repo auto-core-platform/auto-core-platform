@@ -49,6 +49,7 @@ import {
   assertSettlementInvoiceSlice,
   fiscalisationBlocker,
 } from './settlement-snapshot.validation.js';
+import { BANK_USER_NAME_SELECT } from '../bank-reconciliation/bank-user-display-name.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 import {
@@ -175,6 +176,20 @@ export class SettlementService {
           transfer_reference: true,
           reversal_reason: true,
           createdAt: true,
+          write_off: {
+            select: {
+              id: true,
+              reason: true,
+              amount: true,
+              net: true,
+              tax: true,
+              booked_on: true,
+              reversed_on: true,
+              createdAt: true,
+              created_by_user: { select: BANK_USER_NAME_SELECT },
+              legal_entity: { select: { name: true, vat_id: true } },
+            },
+          },
           fiscal_receipts: {
             where: {
               tenant_id: tenantId,
@@ -214,7 +229,7 @@ export class SettlementService {
     return {
       ...settlement,
       bankPayments: bankPayments.map((row) =>
-        mapPaymentHistoryItem(row, reversedBy.get(row.id)),
+        mapPaymentHistoryItem(row, invoice, reversedBy.get(row.id)),
       ),
     };
   }
@@ -1126,10 +1141,11 @@ export class SettlementService {
     siteId: string,
     invoiceId: string,
   ) {
-    const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
+    const { credit_notes, payments, write_offs } =
+      invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
       where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
-      include: { credit_notes, payments },
+      include: { credit_notes, payments, write_offs },
     });
     if (!invoice) {
       throw new NotFoundException('Invoice not found');

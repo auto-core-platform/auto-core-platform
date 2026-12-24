@@ -76,6 +76,7 @@ export const importKeys = {
     [...importKeys.all, 'profiles', entityType, sourceSystem] as const,
   sources: () => [...importKeys.all, 'sources'] as const,
   undoPreview: (id: string) => [...importKeys.all, 'undo-preview', id] as const,
+  restorePreview: (id: string | null) => [...importKeys.all, 'restore-preview', id] as const,
 }
 
 export type ImportSource = {
@@ -388,6 +389,7 @@ export type ApplyImportJobPayload =
         accept_all_price_jumps?: boolean
         accepted_row_numbers?: number[]
         accept_older_snapshot?: boolean
+        accept_snapshot_replacement?: boolean
         accept_all_price_losses?: boolean
         accepted_loss_row_numbers?: number[]
         same_customer_row_numbers?: number[]

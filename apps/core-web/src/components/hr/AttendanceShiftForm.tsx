@@ -12,14 +12,14 @@ import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { todayInZone, toOccurredAt } from './attendance-entry-form'
 import { formatDayMonth } from './attendance-entry-summary'
-import { shiftBlocker, shiftEndDate, shiftMinutes, type ShiftDraft } from './attendance-shift'
-import { formatMinutes } from './team-attendance'
+import { shiftBlocker, shiftBreaks, shiftEndDate, shiftMinutes, type ShiftDraft } from './attendance-shift'
+import { formatMinutes } from './format-minutes'
 
 /** Adds a whole shift (Kommen and Gehen) in one step, also into a gap before later shifts (AUT-2399). */
 export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { employeeId: string; day: string; timezone: string; onClose: () => void }) {
   const { t, i18n } = useTranslation('hr')
   const shift = useCreateAttendanceShift()
-  const [draft, setDraft] = useState<ShiftDraft>({ date: day, from: '', to: '', reason: '' })
+  const [draft, setDraft] = useState<ShiftDraft>({ date: day, from: '', to: '', breakFrom: '', breakTo: '', reason: '' })
   const [error, setError] = useState<string | null>(null)
   const patch = (next: Partial<ShiftDraft>) => setDraft((current) => ({ ...current, ...next }))
   const blocker = shiftBlocker(draft, timezone)
@@ -33,7 +33,7 @@ export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { em
     if (blocker || !clockInAt || !clockOutAt) return
     setError(null)
     shift.mutate(
-      { employeeId, clockInAt, clockOutAt, note: draft.reason.trim() },
+      { employeeId, clockInAt, clockOutAt, note: draft.reason.trim(), breaks: shiftBreaks(draft, timezone) },
       {
         onSuccess: () => {
           toast.success(t('clock.entry.shift.success'))
@@ -71,6 +71,14 @@ export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { em
           <p id='shift-to-hint' className='text-sm text-muted-foreground empty:hidden' aria-live='polite' data-testid='attendance-shift-duration'>
             {minutes === null ? null : t('clock.entry.shift.duration', { duration: formatMinutes(minutes) })}
           </p>
+        </div>
+        <div className='space-y-1'>
+          <label htmlFor='shift-break-from' className='text-sm font-medium'>{t('clock.entry.shift.breakFrom')}</label>
+          <Input id='shift-break-from' type='time' className='min-h-11' value={draft.breakFrom} onChange={(event) => patch({ breakFrom: event.target.value })} />
+        </div>
+        <div className='space-y-1'>
+          <label htmlFor='shift-break-to' className='text-sm font-medium'>{t('clock.entry.shift.breakTo')}</label>
+          <Input id='shift-break-to' type='time' className='min-h-11' value={draft.breakTo} onChange={(event) => patch({ breakTo: event.target.value })} />
         </div>
       </div>
       <div className='space-y-1'>

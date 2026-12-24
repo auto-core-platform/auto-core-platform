@@ -91,6 +91,18 @@ export class FinanceSettingsResponseDto {
   })
   estimate_overrun_threshold_pct!: string;
 
+  @ApiProperty({
+    type: String,
+    description: 'AUT-2915: Kleinbetrag write-off limit in EUR.',
+  })
+  write_off_small_amount_limit!: string;
+
+  @ApiProperty({
+    type: String,
+    description: 'AUT-2915: Skonto write-off limit in percent of the invoice.',
+  })
+  write_off_skonto_percent_limit!: string;
+
   @ApiProperty()
   dunning_enabled!: boolean;
 

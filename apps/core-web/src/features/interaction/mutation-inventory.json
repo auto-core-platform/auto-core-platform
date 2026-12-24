@@ -16,6 +16,13 @@
       "serverConfirmedReason": "Offsetting changes the open amount and status of a bill; the server checks the remaining credit under a lock."
     },
     {
+      "operationId": "legacy-open-items.close",
+      "owningHook": "useCloseLegacyOpenItems",
+      "sourceFile": "api/useLegacyOpenItems.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Closing a legal entity's legacy stock cannot be undone and the server refuses it when the stock changed, so the views must not empty before the server confirms."
+    },
+    {
       "operationId": "hr.employee.productivity.set",
       "owningHook": "useSetEmployeeProductivity",
       "sourceFile": "api/employees.ts",
@@ -133,6 +140,20 @@
       "sourceFile": "api/stock-transfers.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Approval is version-checked and commits stock at the source. Availability and the resulting status are decided by the server."
+    },
+    {
+      "operationId": "attendance-request.create",
+      "owningHook": "useCreateAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides whether the entry is the own one and whether a request for it is already open, so the request is shown only after it is accepted."
+    },
+    {
+      "operationId": "attendance-request.decide",
+      "owningHook": "useDecideAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving books working time after a sequence check on the server, which may refuse it. Nothing is shown as booked before that."
     },
     {
       "operationId": "stock-transfer.reject",
@@ -354,6 +375,12 @@
       "serverConfirmedReason": "GDPR erasure is irreversible and guarded by the server (loaner out, open reservations, roles); the client cannot predict or roll it back."
     },
     {
+      "operationId": "customer.payment-terms",
+      "owningHook": "useUpdateCustomerPaymentTerms",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",
@@ -518,6 +545,12 @@
       "serverConfirmedReason": "Receiving books the vehicle into stock and writes the vehicle ledger; a financial and stock effect the client cannot predict."
     },
     {
+      "operationId": "vehicle-stock.purchase.tax-basis",
+      "owningHook": "useConfirmVehiclePurchaseTax",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tax case decides how the car is invoiced and cannot change once stored; the server validates and audits it."
+    },
+    {
       "operationId": "vehicle-stock.purchase.delete",
       "owningHook": "useDeleteVehiclePurchase",
       "classification": "server-confirmed",
@@ -534,6 +567,12 @@
       "owningHook": "useUpdateVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
+    },
+    {
+      "operationId": "vehicle-stock.sale.margin-waiver",
+      "owningHook": "useSetVehicleSaleMarginWaiver",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Waiving the margin scheme changes the VAT of the sale; the server recalculates every figure and audits it."
     },
     {
       "operationId": "vehicle-stock.sale.finalize",
@@ -812,6 +851,12 @@
       "serverConfirmedReason": "Creating a saved view assigns the server UUID and initial version and enforces per-list limits and duplicate name checks."
     },
     {
+      "operationId": "dashboard.card.setHidden",
+      "owningHook": "useHiddenDashboardCards",
+      "sourceFile": "api/dashboard-cards.ts",
+      "classification": "optimistic"
+    },
+    {
       "operationId": "saved-view.rename",
       "owningHook": "useRenameSavedView",
       "sourceFile": "api/saved-views.ts",
@@ -891,7 +936,14 @@
       "owningHook": "useAdvanceLockDate",
       "sourceFile": "api/useFinance.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Moving the lock date is irreversible; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+      "serverConfirmedReason": "Moving the lock date forward seals bookings; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+    },
+    {
+      "operationId": "finance.period-unlock",
+      "owningHook": "useUnlockFiscalPeriod",
+      "sourceFile": "api/useFiscalPeriodUnlock.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening a locked fiscal period is checked on the server for role and date order and writes the audit entry; the client shows the new date only after that."
     },
     {
       "operationId": "finance.revenue-group.update",
@@ -962,6 +1014,13 @@
       "sourceFile": "api/agent-proposals.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
+    },
+    {
+      "operationId": "agentProposal.resubmit",
+      "owningHook": "useResubmitAgentProposal",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the expired proposal's payload and simulates it against the current target before it stores a new proposal; it refuses a changed target or a second successor."
     },
     {
       "operationId": "agentSupervision.markSeen",
@@ -1081,6 +1140,13 @@
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
+    },
+    {
+      "operationId": "bankReconciliation.fileLegacy",
+      "owningHook": "useFileBankLegacyItem",
+      "sourceFile": "api/useBankReconciliation.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Filing a credit under a legacy open item checks the version lock and on the server that the reference still names an open item; it returns the version needed for undo."
     },
     {
       "operationId": "bankReconciliation.ignore",
@@ -1209,11 +1275,11 @@
       "serverConfirmedReason": "A correction of clocked task time is logged with old value, new value and reason after the server checks the entry and the range; the dialog waits for the result and shows its error."
     },
     {
-      "operationId": "hr.attendance.createShift",
-      "owningHook": "useCreateAttendanceShift",
+      "operationId": "hr.attendance.createBreakOrShift",
+      "owningHook": "useAttendanceBatchMutation",
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "A whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
+      "serverConfirmedReason": "A break or a whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
     },
     {
       "operationId": "platform-tenant.inviteAdmin",
@@ -1228,6 +1294,13 @@
       "sourceFile": "api/platform-tenants.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
+      "operationId": "platform-tenant.reactivateMember",
+      "owningHook": "useReactivatePlatformTenantMember",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
     },
     {
       "operationId": "settings.site.create",
@@ -1377,6 +1450,13 @@
       "serverConfirmedReason": "The server checks that the transfer is still in follow-up under the finance settings lock before it records the required note and audit entry."
     },
     {
+      "operationId": "accountingExport.allocation.backfill",
+      "owningHook": "useBackfillAllocations",
+      "sourceFile": "api/useAccountingAllocationBackfill.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server only fills lines that still have no account and writes the audit entry; whether the invoice is exportable is known after the response."
+    },
+    {
       "operationId": "audit.integrity.runCheck",
       "owningHook": "useRunAuditIntegrityCheck",
       "sourceFile": "api/audit-integrity.ts",
@@ -1487,6 +1567,13 @@
       "sourceFile": "api/warranty-claims.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
+    },
+    {
+      "operationId": "import.openItemSnapshot.restorePrevious",
+      "owningHook": "useRestoreOpenItemSnapshot",
+      "sourceFile": "api/import-snapshot-restore.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
     }
   ]
 }

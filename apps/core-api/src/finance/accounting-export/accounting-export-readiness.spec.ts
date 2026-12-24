@@ -112,6 +112,7 @@ describe('buildAccountingExportReadiness', () => {
       ['STOCK_ADJUSTMENT', 0, 0, 0],
       ['PURCHASE_INVOICE', 0, 0, 0],
       ['VENDOR_CREDIT_NOTE', 0, 0, 0],
+      ['WRITE_OFF', 0, 0, 0],
     ]);
     expect(UNLISTED_BLOCKER_CODES).toEqual({});
   });

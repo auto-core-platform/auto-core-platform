@@ -216,7 +216,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
   it('blocks a bill whose vendor has no numeric creditor account, with the vendor named', () => {
     const blockers = collectBlockersForPurchaseInvoice(
-      bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: ' ' } }),
+      bill({
+        vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: ' ' },
+      }),
       RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
@@ -230,7 +232,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
   it('blocks a bill whose vendor has no creditor account at all (null)', () => {
     const blockers = collectBlockersForPurchaseInvoice(
-      bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: null } }),
+      bill({
+        vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: null },
+      }),
       RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
@@ -753,6 +757,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       const prisma = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
@@ -1022,7 +1027,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   it('lists a bill in the readiness view with vendor, credit amount, purchase-bill link and blockers', () => {
     const blocked = buildPurchaseInvoiceCandidate(
       {
-        invoice: bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '' } }),
+        invoice: bill({
+          vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: '' },
+        }),
         legalEntityId: 'le-1',
         siteId: null,
       },
@@ -1194,7 +1201,13 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
 
     it('still blocks the run for a bill that can be fixed: missing creditor account', () => {
       const { plan } = run(RULES, [
-        bill({ vendor: { id: 'ven-1', name: 'Teile GmbH', account_number: 'VEND-MAH' } }),
+        bill({
+          vendor: {
+            id: 'ven-1',
+            name: 'Teile GmbH',
+            account_number: 'VEND-MAH',
+          },
+        }),
       ]);
       expect(plan.blockers.map((entry) => entry.code)).toEqual([
         'MISSING_CREDITOR_ACCOUNT',
@@ -1229,6 +1242,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         },
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },

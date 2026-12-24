@@ -1,8 +1,10 @@
+import { EmployeeRole } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -207,6 +209,13 @@ export class DashboardWidgetsListResponseDto {
       'True once the role templates were offered to this user in this tenant (on any device).',
   })
   defaultsOffered!: boolean;
+
+  @ApiPropertyOptional({
+    enum: EmployeeRole,
+    description:
+      'Function of the active employee record linked to this user in this tenant; picks the role templates.',
+  })
+  employeeRole?: EmployeeRole;
 }
 
 export class ImportDashboardWidgetsResponseDto {
@@ -215,4 +224,34 @@ export class ImportDashboardWidgetsResponseDto {
 
   @ApiProperty()
   skipped!: number;
+}
+
+/** The fixed dashboard cards a user may hide (AUT-2851). */
+export const DASHBOARD_FIXED_CARDS = [
+  'pickerl',
+  'gewaehrleistung',
+  'agedStock',
+  'agentSupervision',
+  'bookingRequests',
+  'leaveRequests',
+  'tyrePrepare',
+  'workshopKpi',
+  'revenue',
+  'receivables',
+  'workshopSites',
+] as const;
+
+export class SetDashboardCardHiddenDto {
+  @ApiProperty({ enum: DASHBOARD_FIXED_CARDS })
+  @IsIn(DASHBOARD_FIXED_CARDS)
+  card!: (typeof DASHBOARD_FIXED_CARDS)[number];
+
+  @ApiProperty()
+  @IsBoolean()
+  hidden!: boolean;
+}
+
+export class DashboardHiddenCardsResponseDto {
+  @ApiProperty({ type: [String], enum: DASHBOARD_FIXED_CARDS })
+  hidden!: string[];
 }

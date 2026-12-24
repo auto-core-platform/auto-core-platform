@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import type { BankTransaction } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
 
 type Access = { tenantId: string; userId: string; siteIds: string[] };
@@ -124,6 +125,10 @@ export function loadBankInvoices(
         orderBy: { id: 'asc' },
         select: { id: true, status: true, amount: true },
       },
+      write_offs: {
+        where: { ...ownership, reversed_on: null },
+        select: { payment_id: true, amount: true, reversed_on: true },
+      },
     },
   });
 }
@@ -134,6 +139,7 @@ function toBalanceInput(invoice: BankInvoice) {
   return {
     total_gross: invoice.total_gross,
     payments: invoice.payments,
+    write_offs: invoice.write_offs,
     credit_notes: invoice.credit_notes.map(({ total_gross }) => ({
       status: CreditNoteStatus.FINALIZED,
       total_gross,
@@ -149,4 +155,12 @@ export function outstanding(invoice: BankInvoice, excludePayment?: string) {
 
 export function hasPendingSettlement(invoice: BankInvoice): boolean {
   return computeInvoiceBalance(toBalanceInput(invoice)).pending.gt(0);
+}
+
+/** Invoice date and due date as Europe/Vienna calendar days (`YYYY-MM-DD`). */
+export function invoiceDays(invoiceDate: Date, dueDate: Date) {
+  return {
+    invoiceDate: calendarDateInTimeZone(invoiceDate),
+    dueDate: calendarDateInTimeZone(dueDate),
+  };
 }

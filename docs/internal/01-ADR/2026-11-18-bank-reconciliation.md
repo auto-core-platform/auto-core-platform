@@ -116,6 +116,26 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
 
+## Amendment (2026-12-20) — A small rest can be written off with the confirmation
+
+[AUT-2915](https://linear.app/auto-core-platform/issue/AUT-2915): a customer deducts Skonto or a few cents stay open. The person who confirms can write that rest off in the same step; "keep the rest open" stays preselected.
+
+- **What it is.** A price reduction. The VAT drops in the month of the payment, no document goes to the customer, and ACP keeps an `InvoiceWriteOff` entry with person, booking day, reason and the frozen VAT split. A receipt can be printed on request.
+- **When.** Only when the transfer is fully used and one invoice keeps a rest within the limit: small amount (default 5 EUR) or Skonto (default 3 % of the gross). Both limits are finance settings. Higher rests need a credit note.
+- **VAT.** Split over the still invoiced gross per rate, rounding rest on the largest amount. Margin scheme: the VAT contained in the rest, never above the margin VAT that price reductions (AUT-2947) have not already taken back; a later price reduction counts the write-off the same way. Invoices without frozen VAT facts cannot be written off.
+- **Printed receipt.** For a margin-scheme invoice it shows the gross amount and the country's margin-scheme note only: no net, no VAT and no input VAT sentence, so the dealer's margin is not disclosed.
+- **Balance.** A standing write-off counts as settled for the open amount. It is never money to refund.
+- **Undo and export.** Undo of the allocation reverses the write-off. The accounting export books it like a credit; one that was already exported gets a counter booking on the day of the undo. A full credit note is refused while a write-off stands.
+- **Not part of it.** The revenue report does not yet subtract write-offs.
+
+## Amendment (2026-12-23) — Statement balances
+
+[AUT-2926](https://linear.app/auto-core-platform/issue/AUT-2926): an import stores the booked opening (`OPBD`, else `PRCD`) and closing (`CLBD`) balance of the file and the difference `closing - (opening + entries)`. A difference or a break between statements is shown with its amount and never blocks the import.
+
+- Only EUR balances. Interim balances (`SubTp` `INTM`) are ignored. A file that holds only some pages of a paginated statement has no difference check.
+- A break is computed when reading, in one query per page, the same way for header and history: opening balance against the closing balance of the import of the same account that ends latest before it starts. There is no break when another import already covers the days before the start. The closing balance of an import ending on the start day is accepted too, but never reported as a break: it can be part of the same statement. A later upload of the missing statement clears it.
+- Files without balances, and imports from before this change, are not checked.
+
 ### Amendment 2026-12-23: bulk confirmation of unambiguous matches
 
 [AUT-2924](https://linear.app/auto-core-platform/issue/AUT-2924): staff can confirm several unambiguous payments in one step. A match is unambiguous when the reference names the invoice, the amount is exactly its open amount, no other invoice matches both or scores as high (the tie rule of AUT-2917), no other open payment claims the invoice and no hand-recorded transfer of that amount waits on it. The overview shows every payment beside its invoice and nothing is booked before the user confirms it. Each payment is confirmed on its own (source `RULES`), so one refusal does not stop the others, and the booked ones can be undone together.
@@ -128,3 +148,12 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 - **Manual transfers.** A transfer recorded by hand on the invoice (AUT-2640) is exported in the same file with Art `Manuell`; Bankreferenz and Rest der Überweisung are empty, Verwendungszweck is its reference, Buchungsdatum its value date. Its reversal is a `Storno` line if it was exported before; reversed before the first export, both are omitted. Transfers recorded before this change are part of the next batch.
 - **Exactly once.** A manual transfer exported as `Manuell` and later linked to a statement line is not exported again. It can still be unlinked; an exported `Zuordnung` cannot.
 - **Unchanged.** One batch per legal entity, every query bound to `tenant_id` and legal entity. Credit refunds and credit offsets are not part of this file.
+
+## Amendment (2026-12-23) — Credits for open items of the previous system
+
+[AUT-2978](https://linear.app/auto-core-platform/issue/AUT-2978): a customer may pay a debt that exists only in the legacy open items (ADR-0031). ACP books nothing for it; accounting settles it.
+
+- **Hint.** For a whole, open EUR credit whose reference names the document number of an open receivable (current applied snapshot, same tenant and legal entity, remaining amount above zero), the suggestions name that item with customer and remaining amount. Only callers with `legacy_open_item.read` get it.
+- **Filing.** One action moves the credit to Ignoriert with the reason "Altposten Vorsystem" and the document number. No `Payment` is written and the legacy document stays unchanged. A `bank_legacy_filings` row records the filing.
+- **Undo.** Restoring the credit marks the filing reversed.
+- **Export.** The reconciliation CSV carries each filing once as `Altposten Vorsystem`, and an exported filing that was undone once as `Storno` with a negative amount. These lines have no payment in ACP, so the column Betrag adds up to the active payments plus the active filings.

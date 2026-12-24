@@ -79,7 +79,6 @@ describe('CheckInSignaturePad', () => {
     const inkRef = { current: { strokes: [[{ x: 1, y: 1 }, { x: 9, y: 9 }]], basis: 'same' } }
     const padRef = createRef<CheckInSignaturePadHandle | null>()
     const onInkChange = vi.fn()
-    const onClear = vi.fn()
     render(
       <I18nextProvider i18n={i18n}>
         <CheckInSignaturePad
@@ -92,13 +91,12 @@ describe('CheckInSignaturePad', () => {
           inkRef={inkRef}
           inkBasis={basis}
           onInkChange={onInkChange}
-          onSignatureCanvasClear={onClear}
         />
       </I18nextProvider>,
     )
     expect(padRef.current?.hasInk()).toBe(kept)
     expect(onInkChange.mock.calls).toEqual([[kept]])
-    expect(onClear).toHaveBeenCalledTimes(kept ? 0 : 1)
+    expect(inkRef.current.strokes).toHaveLength(kept ? 1 : 0)
   })
 
   it('drops ink as soon as the entries change while the pad is open', () => {

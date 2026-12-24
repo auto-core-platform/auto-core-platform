@@ -5,10 +5,12 @@ import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { trackFlowErrors } from './helpers/flow-errors'
+import { heightOf } from './utils/height-of'
 
 type ImportJobMock = {
   id: string
@@ -267,7 +269,7 @@ async function installImportMocks(
       action: string
       entity_id: string | null
       errors: Array<{ code: string; field?: string; message: string }>
-      warnings: Array<{ code: string; message: string; params?: Record<string, string> }>
+      warnings: Array<{ code: string; message: string; field?: string; params?: Record<string, string> }>
       normalized?: Record<string, unknown> | null
     }>
     onApply?: () => void
@@ -651,6 +653,57 @@ test.describe('Data import settings wizard', () => {
     })
     await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
     expect(getApplyCount()).toBe(1)
+  })
+
+  test('AUT-4313: the dry run names unimported columns, a kept block and a missing block reason (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {
+      job: createMockImportJob({ totals: { rows: 2, create: 0, update: 1, skip: 0, error: 1 } }),
+      rows: [
+        {
+          row_no: 1,
+          external_id: '100',
+          action: 'UPDATE',
+          entity_id: 'customer-1',
+          errors: [],
+          warnings: [
+            { code: 'IMPORT_CUSTOMER_BLOCK_KEPT', field: 'block_level', message: 'Block kept' },
+            { code: 'IMPORT_COLUMN_NOT_IMPORTED', params: { columns: 'Fax' }, message: 'Not imported' },
+          ],
+        },
+        {
+          row_no: 2,
+          external_id: '101',
+          action: 'ERROR',
+          entity_id: null,
+          errors: [{ code: 'IMPORT_VALUE_REQUIRED', field: 'block_reason', message: 'block_reason is required' }],
+          warnings: [],
+        },
+      ],
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Kunden-Nr;Nachname;Fax\n100;Demo;1\n', 'utf8'),
+    })
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+    await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+    const kept = page.getByText(deErrors.codes.IMPORT_CUSTOMER_BLOCK_KEPT)
+    await expect(kept).toContainText(deEnums.importField.customer.block_level)
+    await expect(kept).toContainText(deErrors.codes.IMPORT_COLUMN_NOT_IMPORTED.replace('{{columns}}', 'Fax'))
+    const missingReason = page.getByText(deEnums.importField.customer.block_reason)
+    await expect(missingReason).toContainText(deErrors.codes.IMPORT_VALUE_REQUIRED)
+    await missingReason.evaluate((cell) => cell.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('import-dry-run-customer-issues-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('AUT-3476: a shared email shows both names and merges only on "Derselbe Kunde" (375px)', async ({ page }, testInfo) => {
@@ -1654,6 +1707,41 @@ test('AUT-2966: open-item file with one faulty row shows reason and next step an
   })
 })
 
+test('AUT-2975: open-item amount above the limit is an error row that names field and reason (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  const openItemJob = {
+    ...createMockImportJob({
+      id: 'import-job-open-items-big',
+      file_name: 'open_items.csv',
+      mapping: { external_id: 'external_id', original_amount: 'original_amount' },
+      totals: { rows: 1, create: 0, update: 0, skip: 0, error: 1 },
+    }),
+    entity_type: 'LEGACY_OPEN_ITEM' as const,
+    stalled: false,
+    progress: null,
+  }
+  const error = { code: 'IMPORT_AMOUNT_OUT_OF_RANGE', field: 'original_amount', message: 'out of range' }
+  await installImportMocks(page, {
+    job: openItemJob,
+    rows: [{ row_no: 2, external_id: 'OI-BIG', action: 'ERROR', entity_id: null, errors: [error], warnings: [] }],
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${openItemJob.id}`), async (route) => {
+    await route.fulfill({ json: openItemJob })
+  })
+
+  await page.goto(`/settings/data-import?job=${openItemJob.id}`)
+
+  const reason = page.getByText(deErrors.codes.IMPORT_AMOUNT_OUT_OF_RANGE)
+  await expect(reason).toContainText(`(${deEnums.importAmountField.original_amount})`)
+  await expect(page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport })).toBeDisabled()
+  await reason.scrollIntoViewIfNeeded()
+  await testInfo.attach('open-item-dry-run-amount-too-large-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
 for (const { lng, settings, errors } of [
   { lng: 'de', settings: DE_SETTINGS, errors: deErrors },
   { lng: 'en', settings: enSettings, errors: enErrors },
@@ -2183,6 +2271,22 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     expect(failedImportCalls).toEqual([])
   })
 
+  test('AUT-4313: maps the block and salutation headings of the customer template by itself', async ({ page }, testInfo) => {
+    const { getUploadBody } = await openMapping(page, 'Kdnr;Zuname;Anrede;Sperrstufe;Sperrgrund\n100;Demo;MS;ALL;Offen\n')
+
+    await expect(trigger(page, 'Anrede')).toHaveText('Anrede')
+    await expect(trigger(page, 'Sperrstufe')).toHaveText('Sperrstufe')
+    await expect(trigger(page, 'Sperrgrund')).toHaveText('Sperrgrund')
+    await expect(page.getByText(/nicht übernommen/)).toHaveCount(0)
+    await attachAt(page, testInfo, 'data-import-customer-block-mapping-de-375', trigger(page, 'Sperrgrund'))
+
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    const uploaded = getUploadBody()?.toString('utf8')
+    expect(uploaded).toContain('"block_level":"Sperrstufe"')
+    expect(uploaded).toContain('"block_reason":"Sperrgrund"')
+  })
+
   test('shows no notice when every filled column is imported', async ({ page }, testInfo) => {
     await openMapping(page, 'Kdnr;Zuname;Leer\n100;Demo;\n')
 
@@ -2230,3 +2334,257 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     await attachAt(page, testInfo, 'data-import-missing-required-german-de-375', missing)
   })
 })
+
+test('AUT-4338: labor dry-run shows the time in hours and warns about an unlikely value (375px)', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  const laborJob = {
+    ...createMockImportJob({
+      id: 'import-job-labor-hours',
+      file_name: 'labor_operations.csv',
+      mapping: { external_id: 'external_id', standard_aw: 'standard_aw' },
+      totals: { rows: 2, create: 2, update: 0, skip: 0, error: 0 },
+    }),
+    entity_type: 'LABOR_OPERATION' as const,
+    stalled: false,
+    progress: null,
+  }
+  const laborRow = (rowNo: number, hours: number, unlikely: boolean) => ({
+    row_no: rowNo,
+    external_id: `OP-${rowNo}`,
+    action: 'CREATE',
+    entity_id: null,
+    errors: [],
+    warnings: unlikely ? [{ code: 'LABOR_TIME_UNLIKELY', field: 'standard_aw', message: 'Unlikely' }] : [],
+    normalized: { code: `OP-${rowNo}`, standard_hours: hours, standard_aw: hours * 10 },
+  })
+  await installImportMocks(page, { job: laborJob, rows: [laborRow(1, 1.5, false), laborRow(2, 120, true)] })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${laborJob.id}`), async (route) => {
+    await route.fulfill({ json: laborJob })
+  })
+
+  await page.goto(`/settings/data-import?job=${laborJob.id}`)
+
+  await expect(page.getByTestId('dry-run-hours-1')).toHaveText('1,5 Std.')
+  await expect(page.getByTestId('dry-run-hours-2')).toHaveText('120 Std.')
+  await expect(page.getByText(deErrors.codes.LABOR_TIME_UNLIKELY)).toBeVisible()
+  await page.getByTestId('dry-run-hours-2').scrollIntoViewIfNeeded()
+  await testInfo.attach('labor-import-dry-run-hours-warning-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
+/** AUT-2969: an open items file replaces the whole snapshot, so the dry run says what drops out. */
+test.describe('AUT-2969 open items replacement', () => {
+  const de = DE_SETTINGS.dataImport
+  // Headings equal to the field keys, so the wizard maps every required column by itself. The job's mapping has to
+  // match that one, or the dry run counts as outdated and cannot be applied.
+  const cells = {
+    external_id: 'OI001',
+    customer_external_id: 'C001',
+    legal_entity_code: 'Betrieb',
+    doc_type: 'INVOICE',
+    doc_no: 'OLD-1',
+    doc_date: '2026-01-02',
+    currency: 'EUR',
+    original_amount: '100',
+    remaining_amount: '100',
+    balance_as_of: '2026-01-16',
+  }
+  const columns = Object.keys(cells)
+  const job = {
+    id: 'job-2969',
+    entity_type: 'LEGACY_OPEN_ITEM',
+    source_system: 'quelle-b',
+    file_name: 'open_items.csv',
+    file_sha256: 'sha-2969',
+    status: 'DRY_RUN_DONE',
+    mapping: Object.fromEntries(columns.map((column) => [column, column])),
+    options: {},
+    totals: {
+      rows: 1,
+      create: 1,
+      update: 0,
+      skip: 0,
+      error: 0,
+      open_items_comparison: {
+        current_count: 63,
+        current_sum: '8425.00',
+        current_as_of: '2026-01-16',
+        current_sources: ['quelle-b'],
+        incoming_count: 1,
+        incoming_sum: '100.00',
+        removed: 62,
+        added: 0,
+        changed: 1,
+        large_drop: true,
+        source_changed: false,
+      },
+    },
+    created_by: null,
+    created_at: '2026-01-17T00:00:00.000Z',
+    applied_at: null,
+  }
+
+  test('WHEN a one-row file meets 63 items THEN the comparison and the confirmation fit a phone (375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const route = (path: string, body: unknown, status = 200) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (r) => r.fulfill({ status, json: body }))
+    await route('/api/imports/sources', {
+      data: [
+        {
+          id: 'source-b',
+          key: 'quelle-b',
+          label: 'quelle-b',
+          is_default: true,
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    })
+    await route('/api/imports/entity-types', {
+      data: [{ entity_type: 'LEGACY_OPEN_ITEM', wizard: true, required_fields: [] }],
+    })
+    await route('/api/imports/templates/LEGACY_OPEN_ITEM', {
+      entity_type: 'LEGACY_OPEN_ITEM',
+      fields: [],
+      csv: 'external_id\n',
+    })
+    await route('/api/imports/mapping-profiles?*', { data: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (r) =>
+      r.request().method() === 'POST' ? r.fulfill({ status: 201, json: job }) : r.fallback(),
+    )
+    await route(`/api/imports/${job.id}/rows`, { data: [], meta: { total: 0, page: 1, limit: 200 } })
+
+    await page.goto('/settings/data-import?entity=LEGACY_OPEN_ITEM')
+    await page.getByRole('button', { name: de.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'open_items.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(`${columns.join(';')}\n${Object.values(cells).join(';')}\n`, 'utf8'),
+    })
+    await page.getByRole('button', { name: de.upload.continue }).click()
+    await page.getByRole('button', { name: de.mapping.runDryRun }).click()
+
+    const panel = page.getByTestId('open-items-comparison')
+    await expect(panel).toContainText(de.openItems.largeDrop)
+    await panel.scrollIntoViewIfNeeded()
+    await testInfo.attach('open-items-compare-drop-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: de.dryRun.applyImport }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('button', { name: de.confirm.confirm })).toBeDisabled()
+    const label = dialog.locator('label', { has: page.getByRole('checkbox') })
+    await expect.poll(heightOf(label)).toBeGreaterThanOrEqual(44)
+  })
+})
+
+for (const locale of ['de', 'en'] as const) {
+  test(`AUT-2968: restoring the previous open item snapshot asks first and names both states (${locale}, 375px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const settings = locale === 'de' ? DE_SETTINGS : (enSettings as unknown as typeof DE_SETTINGS)
+    const common = locale === 'de' ? DE_COMMON : (enCommon as unknown as typeof DE_COMMON)
+    const { history, restore } = settings.dataImport
+    await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+    const current = { run_id: 'run-2', as_of: '2026-10-02', count: 1, remaining_amount: '5.00' }
+    const previous = { run_id: 'run-1', as_of: '2026-10-01', count: 3, remaining_amount: '88.00' }
+    let mode: 'error' | 'none' | 'previous' = 'error'
+    let confirmed: unknown
+    const job = (id: string, file: string, isCurrent: boolean) => ({
+      ...createMockImportJob({
+        id,
+        entity_type: 'LEGACY_OPEN_ITEM',
+        file_name: file,
+        status: 'APPLIED',
+        totals: { rows: 3, create: 3, update: 0, skip: 0, error: 0 },
+      }),
+      is_current_snapshot: isCurrent,
+      undoable: false,
+      cancellable: false,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
+      const restored = confirmed !== undefined
+      // A slow history refresh must not keep the dialog of a finished restore open.
+      if (restored) await new Promise((resolve) => setTimeout(resolve, 500))
+      const data = [job('import-job-1', 'falsch.csv', !restored), job('import-job-right', 'richtig.csv', restored)]
+      return route.fulfill({ json: { data, meta: { total: 2, page: 1, limit: 20 } } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/restore-previous'), (route) => {
+      if (route.request().method() === 'POST') {
+        confirmed = route.request().postDataJSON()
+        return route.fulfill({ json: { legal_entity_name: 'Muster GmbH', current, previous } })
+      }
+      // The replaced job has no preview any more, as on the server.
+      if (mode === 'error' || confirmed !== undefined) {
+        return route.fulfill({ status: 409, json: { code: 'IMPORT_SNAPSHOT_NOT_CURRENT' } })
+      }
+      return route.fulfill({
+        json: { legal_entity_name: 'Muster GmbH', current, previous: mode === 'previous' ? previous : null },
+      })
+    })
+    const dialog = page.getByRole('dialog')
+    const openDialog = async () => {
+      await page.goto('/settings/data-import')
+      await page.getByRole('tab', { name: settings.dataImport.view.history }).click()
+      await page
+        .getByRole('button', { name: common.dataTable.rowActionsFor.replace('{{name}}', history.rowAria.replace('{{file}}', 'falsch.csv')) })
+        .click()
+      await page.getByRole('menuitem', { name: history.actions.restorePrevious }).click()
+      await expect(dialog).toBeVisible()
+    }
+    const attach = async (name: string) =>
+      testInfo.attach(`${name}-${locale}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    const submit = page.getByTestId('restore-submit-button')
+
+    await openDialog()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(submit).toBeDisabled()
+    await attach('open-item-restore-error')
+
+    mode = 'none'
+    await openDialog()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(restore.noPrevious)
+    await expect(submit).toBeDisabled()
+    await attach('open-item-restore-no-previous')
+
+    mode = 'previous'
+    await openDialog()
+    for (const [testId, count] of [['restore-current', '1'], ['restore-previous', '3']]) {
+      const card = dialog.getByTestId(testId)
+      await expect(card).toContainText(restore.asOf)
+      await expect(card.locator('dd').nth(1)).toHaveText(count)
+    }
+    await expect(dialog.getByTestId('restore-current')).toContainText(/5[.,]00/)
+    await expect(dialog.getByTestId('restore-previous')).toContainText(/88[.,]00/)
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    expect(confirmed).toBeUndefined()
+    await expect(dialog.getByRole('button', { name: restore.hintLabel })).toBeVisible()
+    await attach('open-item-restore-confirm')
+
+    await dialog.evaluate((node) => {
+      new MutationObserver(() => {
+        if (node.querySelector('[role="alert"]')) document.body.dataset.restoreAlert = 'seen'
+      }).observe(node, { childList: true, subtree: true })
+    })
+    await submit.click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveAttribute('data-restore-alert', 'seen')
+    await expect(page.getByText(restore.done, { exact: true })).toBeVisible()
+    expect(confirmed).toEqual({ previousRunId: 'run-1' })
+    const badge = (id: string) => page.locator(`[data-row-id="${id}"]`).getByText(history.currentSnapshot, { exact: true })
+    await expect(badge('import-job-right')).toBeVisible()
+    await expect(badge('import-job-1')).toHaveCount(0)
+    await testInfo.attach(`open-item-restore-done-${locale}-375`, {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+  })
+}

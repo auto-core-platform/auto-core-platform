@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BankTransactionStatus } from '@prisma/client';
+import { BankTransactionStatus, InvoiceWriteOffReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -39,6 +40,15 @@ class ConfirmBankAllocationDto {
   @IsString()
   @Matches(ALLOCATION_AMOUNT)
   amount!: string;
+
+  @ApiPropertyOptional({
+    enum: InvoiceWriteOffReason,
+    description:
+      'Write off the rest of this invoice (AUT-2915). Omitted: the rest stays open.',
+  })
+  @IsOptional()
+  @IsEnum(InvoiceWriteOffReason)
+  writeOff?: InvoiceWriteOffReason;
 }
 
 const BANK_VERSION_MISMATCH = 'BANK_VERSION_MISMATCH';
@@ -114,6 +124,15 @@ export class ConfirmBankTransactionDto extends BankTransactionVersionDto {
   invoiceId?: string;
 
   @ApiPropertyOptional({
+    enum: InvoiceWriteOffReason,
+    description:
+      'With invoiceId: write off the rest after this allocation (AUT-2915). Omitted: the rest stays open.',
+  })
+  @IsOptional()
+  @IsEnum(InvoiceWriteOffReason)
+  writeOff?: InvoiceWriteOffReason;
+
+  @ApiPropertyOptional({
     type: [ConfirmBankAllocationDto],
     minItems: 1,
     maxItems: MAX_ALLOCATIONS,
@@ -159,6 +178,16 @@ export class UndoBankTransactionDto extends BankTransactionVersionDto {
   @IsOptional()
   @IsUUID()
   allocationId?: string;
+}
+
+export class FileBankLegacyItemDto extends BankTransactionVersionDto {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Open item of the previous system to file this credit under; nothing is booked.',
+  })
+  @IsUUID()
+  legacyDocumentId!: string;
 }
 
 export class ConfirmBankReturnDto extends BankTransactionVersionDto {
@@ -220,13 +249,39 @@ class BankMatchReasonDto {
   value!: string;
 }
 
-class BankSuggestionDto {
+class BankWriteOffLimitsDto {
+  @ApiProperty({
+    description: 'Highest rest (EUR) to write off as Kleinbetrag (AUT-2915).',
+  })
+  smallAmount!: string;
+
+  @ApiProperty({
+    description: 'Highest rest (EUR) of this invoice to write off as Skonto.',
+  })
+  skontoAmount!: string;
+}
+
+/** What a suggestion and a search hit both say about their invoice. */
+class BankInvoiceHitDto {
   @ApiProperty({ format: 'uuid' })
   invoiceId!: string;
 
   @ApiProperty()
   invoiceNumber!: string;
 
+  @ApiProperty({
+    description: 'Customer of the invoice, or the vendor of an incoming bill.',
+  })
+  customerName!: string;
+
+  @ApiProperty({ example: '2026-12-05' })
+  invoiceDate!: string;
+
+  @ApiProperty({ example: '2026-12-19' })
+  dueDate!: string;
+}
+
+class BankSuggestionDto extends BankInvoiceHitDto {
   @ApiProperty()
   outstandingAmount!: string;
 
@@ -238,6 +293,9 @@ class BankSuggestionDto {
 
   @ApiProperty()
   unallocatedTransferAmount!: string;
+
+  @ApiPropertyOptional({ type: BankWriteOffLimitsDto })
+  writeOffLimits?: BankWriteOffLimitsDto;
 
   @ApiProperty()
   score!: number;
@@ -293,6 +351,20 @@ export class BankRecordedTransferDto {
   transferDate!: string | null;
 }
 
+export class BankLegacyOpenItemDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  docNo!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  remainingAmount!: string;
+}
+
 export class BankSuggestionsDto {
   @ApiProperty({ type: [BankSuggestionDto] })
   data!: BankSuggestionDto[];
@@ -306,6 +378,13 @@ export class BankSuggestionsDto {
 
   @ApiProperty({ type: [BankReferencedInvoiceDto] })
   referencedInvoices!: BankReferencedInvoiceDto[];
+
+  @ApiProperty({
+    type: [BankLegacyOpenItemDto],
+    description:
+      'AUT-2978: open items of the previous system named in the reference; only with legacy_open_item.read.',
+  })
+  legacyOpenItems!: BankLegacyOpenItemDto[];
 }
 
 class BankAllocationDto {
@@ -344,21 +423,15 @@ export class BankCandidatesQueryDto {
   q?: string;
 }
 
-class BankCandidateDto {
-  @ApiProperty({ format: 'uuid' })
-  invoiceId!: string;
-
-  @ApiProperty()
-  invoiceNumber!: string;
-
-  @ApiProperty()
-  customerName!: string;
-
+class BankCandidateDto extends BankInvoiceHitDto {
   @ApiProperty()
   outstandingAmount!: string;
 
   @ApiProperty()
   suggestedAmount!: string;
+
+  @ApiPropertyOptional({ type: BankWriteOffLimitsDto })
+  writeOffLimits?: BankWriteOffLimitsDto;
 }
 
 export class BankCandidatesDto {

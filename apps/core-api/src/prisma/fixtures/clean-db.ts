@@ -209,6 +209,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       p.agentPolicyRule.deleteMany({ where: { tenant_id: { not: null } } }),
   },
   { table: 'agent_proposals', clean: (p) => p.agentProposal.deleteMany() },
+  {
+    table: 'attendance_correction_requests',
+    clean: (p) => p.attendanceCorrectionRequest.deleteMany(),
+  },
   { table: 'attendance_events', clean: (p) => p.attendanceEvent.deleteMany() },
   {
     table: 'audit_integrity_checks',
@@ -264,7 +268,15 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.externalIdMapping.deleteMany(),
   },
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
+  {
+    table: 'invoice_write_offs',
+    clean: (p) => p.invoiceWriteOff.deleteMany(),
+  },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
+  {
+    table: 'bank_legacy_filings',
+    clean: (p) => p.bankLegacyFiling.deleteMany(),
+  },
   {
     table: 'bank_export_batches',
     clean: (p) => p.bankExportBatch.deleteMany(),
@@ -625,6 +637,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'dashboard_widget_defaults_offers',
     clean: (p) => p.dashboardWidgetDefaultsOffer.deleteMany(),
+  },
+  {
+    table: 'dashboard_hidden_cards',
+    clean: (p) => p.dashboardHiddenCards.deleteMany(),
   },
   { table: 'dashboard_widgets', clean: (p) => p.dashboardWidget.deleteMany() },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },

@@ -297,15 +297,22 @@
         "blocker": {
           "fillAll": "Fill in date, clock in, clock out and note.",
           "order": "Clock out must be after clock in.",
-          "future": "Clock out is in the future."
-        }
+          "future": "Clock out is in the future.",
+          "breakPair": "Fill in both break times.",
+          "breakRange": "Break must lie inside the shift."
+        },
+        "breakFrom": "Break from",
+        "breakTo": "Break to"
       },
       "titleFor": "{{title}} – {{name}}",
       "original": "Original: {{entry}}, {{date}}, {{source}}",
       "blocked": {
         "time": "Time missing",
-        "future": "Time is in the future"
-      }
+        "future": "Time is in the future",
+        "order": "End must be after start"
+      },
+      "from": "From",
+      "to": "To"
     },
     "addEntry": "Add entry",
     "correctEntry": "Correct",
@@ -313,16 +320,20 @@
     "actions": "Actions",
     "voided": "Cancelled",
     "correctionOf": "Correction",
-    "autoClosedReview": "Closed automatically – please review",
     "correctionsHint": "Corrections are saved as new linked entries. Originals stay visible in the history.",
     "correctionsHintLabel": "About corrections",
     "review": {
-      "title": "Auto-closed shifts ({{count}})",
+      "title": "Shifts to review ({{count}})",
       "open": "Review",
       "confirm": "Looks right",
       "confirmed": "Shift confirmed",
       "confirmFailed": "Could not confirm",
-      "none": "No auto-closed shifts to review."
+      "reason": {
+        "auto": "Closed automatically",
+        "long": "Long shift ({{hours}} h)",
+        "longUnknown": "Long shift",
+        "open": "Review shift"
+      }
     },
     "team": {
       "overview": "Team overview",
@@ -343,7 +354,6 @@
         "PAUSED": "On break",
         "AT_DOCTOR": "At doctor",
         "CLOCKED_OUT": "Left",
-        "ON_LEAVE": "On leave",
         "NOT_PUNCHED": "Not clocked in"
       }
     },
@@ -354,8 +364,9 @@
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "Break too short: {{pause}} of 0:30 h",
-      "leaveConflict": "Leave + work on this day.",
-      "unavailable": "Daily totals unavailable."
+      "leaveConflict": "Absence + work on this day.",
+      "unavailable": "Daily totals unavailable.",
+      "addBreak": "Add break"
     },
     "view": {
       "label": "View",
@@ -365,25 +376,97 @@
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every shift per employee with a total row. Shifts across midnight are counted per calendar day. Running days count towards the total only after clocking out.",
-      "export": "Export CSV",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to see all days, click a day to open it for correction. “Daily CSV” has every calendar day and shift per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges. Running days count towards the total only after clocking out.",
+      "export": "Daily CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
       "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
-        "in": "In",
-        "out": "Out",
-        "status": "Status",
-        "breakHint": "Break hint",
-        "total": "Total",
-        "incomplete": "Incomplete",
-        "running": "still running"
+        "personnelNumber": "Personnel number",
+        "name": "Name",
+        "date": "Date",
+        "weekday": "Weekday",
+        "in": "Start",
+        "out": "End",
+        "pause": "Break (h)",
+        "work": "Work (h)",
+        "absenceType": "Absence type",
+        "absenceHours": "Absence (h)",
+        "holiday": "Holiday",
+        "sunday": "Sunday",
+        "night": "Hours 8 pm–6 am",
+        "hint": "Note",
+        "yes": "yes",
+        "no": "no",
+        "sundayHours": "Sunday hours",
+        "holidayHours": "Holiday hours",
+        "absenceTypeHours": "{{type}} (h)",
+        "incompleteDays": "Incomplete days",
+        "shortBreakDays": "Short breaks (days)",
+        "running": "still running",
+        "incomplete": "Incomplete"
       },
-      "unknownEmployee": "Former employee"
+      "days": {
+        "label": "Days of {{name}}",
+        "empty": "No entries this month",
+        "in": "In",
+        "out": "Out"
+      },
+      "unknownEmployee": "Former employee",
+      "exportTotals": "Totals CSV",
+      "absences": "Absence",
+      "night": "8 pm–6 am",
+      "hints": "Notes",
+      "hint": {
+        "absenceAndWork": "{{type}} and work on the same day",
+        "holidayWork": "Work on a holiday",
+        "noBooking": "No booking",
+        "incomplete": "Incomplete"
+      }
     },
     "addShift": "Add shift",
+    "myTimes": {
+      "title": "My times",
+      "days": "My days",
+      "total": "Month total",
+      "empty": "No times in this month.",
+      "hintLabel": "About my times",
+      "info": "Read only. Request corrections at the time clock."
+    },
+    "request": {
+      "open": "Request correction",
+      "entry": "Entry",
+      "missing": "Missing (not punched)",
+      "time": "Correct time",
+      "from": "From",
+      "until": "Until",
+      "submit": "Send request",
+      "sent": "Request sent",
+      "failed": "Request not sent",
+      "mine": "My requests",
+      "status": {
+        "PENDING": "Open",
+        "APPROVED": "Applied",
+        "REJECTED": "Rejected"
+      },
+      "blocked": {
+        "time": "Enter a time",
+        "endTime": "Enter the end time",
+        "endOrder": "End must be after start",
+        "future": "Time is in the future",
+        "reason": "Enter a reason"
+      },
+      "reviewTitle": "Correction requests ({{count}})",
+      "approve": "Apply",
+      "reject": "Reject",
+      "rejectTitle": "Reject request?",
+      "rejectReason": "Reason",
+      "approved": "Correction applied",
+      "rejected": "Request rejected",
+      "decideFailed": "Decision not saved"
+    },
     "change": {
       "ownTitle": "Changed times",
       "previous": "before {{value}}",

@@ -91,74 +91,122 @@ describe('Workshop Invoicing (e2e)', () => {
     expect(persistedLineItems).toHaveLength(0);
   });
 
-  it('blocks deleting a task after a draft invoice exists', async () => {
+  async function createCompletedOrderWithDraft(odometer: number) {
     const api = request(app.getHttpServer());
-
+    const auth = `Bearer ${authToken}`;
     const orderRes = await api
       .post('/api/workshop/orders')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        customerId,
-        vehicleId,
-        odometer: 91000,
-        fuelLevel: 50,
-        notes: 'Draft invoice protection',
-      })
+      .set('Authorization', auth)
+      .send({ customerId, vehicleId, odometer, fuelLevel: 50 })
       .expect(201);
-
-    const orderId = orderRes.body.id;
-
+    const orderId: string = orderRes.body.id;
     const taskRes = await api
       .post(`/api/workshop/orders/${orderId}/tasks`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ title: 'Invoice protected task' })
+      .set('Authorization', auth)
+      .send({ title: 'Billed task' })
       .expect(201);
-
-    const taskId = taskRes.body.id;
-
+    const taskId: string = taskRes.body.id;
     await api
       .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
-      .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', auth)
       .send({
         expectedLineItemsVersion: 0,
         items: [
           {
             type: 'LABOR',
-            itemNo: 'LAB-PROTECT',
-            description: 'Protected labor',
+            itemNo: 'LAB-BILLED',
+            description: 'Billed labor',
             qty: 1,
             unitPrice: 25,
           },
         ],
       })
       .expect(200);
-
     await api
       .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
-      .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', auth)
       .send({ status: 'DONE' })
       .expect(200);
-
-    await api
+    const draft = await api
       .post('/api/invoices/drafts')
-      .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', auth)
       .send({ workshopOrderId: orderId })
       .expect(201);
+    return { api, auth, orderId, taskId, invoiceId: draft.body.id as string };
+  }
+
+  it('refuses to issue a draft after a task was added, and issues once it is deleted', async () => {
+    const { api, auth, orderId, invoiceId } =
+      await createCompletedOrderWithDraft(91000);
 
     const again = await api
       .post('/api/invoices/drafts')
-      .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', auth)
       .send({ workshopOrderId: orderId })
       .expect(409);
     expect(again.body.code).toBe('WORKSHOP_ORDER_ALREADY_INVOICED');
 
-    const deleteRes = await api
-      .delete(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(400);
+    const added = await api
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set('Authorization', auth)
+      .send({ title: 'Forgotten task' })
+      .expect(201);
 
-    expect(deleteRes.body.message).toBe(
-      'Workshop order already has an invoice; tasks cannot be deleted',
-    );
+    const refused = await api
+      .patch(`/api/invoices/${invoiceId}/issue`)
+      .set('Authorization', auth)
+      .expect(409);
+    expect(refused.body.code).toBe('INVOICE_ISSUE_ORDER_NOT_COMPLETED');
+
+    const deleted = await api
+      .delete(`/api/workshop/orders/${orderId}/tasks/${added.body.id}`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(deleted.body.status).toBe('COMPLETED');
+
+    await api
+      .patch(`/api/invoices/${invoiceId}/issue`)
+      .set('Authorization', auth)
+      .expect(200);
+  });
+
+  it('deletes a billed task under a draft, which then counts as stale', async () => {
+    const { api, auth, orderId, taskId, invoiceId } =
+      await createCompletedOrderWithDraft(92000);
+
+    await api
+      .delete(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set('Authorization', auth)
+      .expect(200);
+
+    const draft = await api
+      .get(`/api/sales/invoices/${invoiceId}`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(draft.body.items[0]).toMatchObject({
+      workshop_task_line_item_id: null,
+      is_shop_supplies: false,
+    });
+
+    const refused = await api
+      .patch(`/api/invoices/${invoiceId}/issue`)
+      .set('Authorization', auth)
+      .expect(409);
+    expect(refused.body.code).toBe('INVOICE_DRAFT_STALE');
+  });
+
+  it('blocks deleting a task once the invoice is issued', async () => {
+    const { api, auth, orderId, taskId, invoiceId } =
+      await createCompletedOrderWithDraft(93000);
+    await api
+      .patch(`/api/invoices/${invoiceId}/issue`)
+      .set('Authorization', auth)
+      .expect(200);
+
+    const refused = await api
+      .delete(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set('Authorization', auth)
+      .expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_ORDER_ALREADY_INVOICED');
   });
 });

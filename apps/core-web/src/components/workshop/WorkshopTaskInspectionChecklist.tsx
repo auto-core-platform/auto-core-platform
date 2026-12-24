@@ -29,9 +29,11 @@ export function WorkshopTaskInspectionChecklist({
         taskId,
         items: [{ id: itemId, ...values }],
       });
+      return true;
     } catch (error: unknown) {
       // The API answers a refusal with English validation text, so only the status-based copy (403) replaces the translated fallback.
       toast.error(getPermissionAwareErrorMessage(error, t("inspection.checklist.saveError")));
+      return false;
     }
   }
 

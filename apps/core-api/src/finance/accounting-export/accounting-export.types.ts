@@ -3,7 +3,8 @@ export type AccountingExportDocumentKind =
   | 'CREDIT_NOTE'
   | 'STOCK_ADJUSTMENT'
   | 'PURCHASE_INVOICE'
-  | 'VENDOR_CREDIT_NOTE';
+  | 'VENDOR_CREDIT_NOTE'
+  | 'WRITE_OFF';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
@@ -32,6 +33,15 @@ export type AccountingExportBlocker = {
   documentId?: string;
   documentKind?: AccountingExportDocumentKind;
   documentNumber?: string | null;
+  /** Set when an invoice line has no frozen account and can get one later (AUT-2899). */
+  line?: AccountingExportBlockedLine;
+};
+
+export type AccountingExportBlockedLine = {
+  itemId: string;
+  /** 1-based position on the document. */
+  lineNumber: number;
+  description: string;
 };
 
 export type AccountingExportLeftOutDocument = {
@@ -63,7 +73,8 @@ export type AccountingExportManifestDocument = {
 
 export type AccountingExportBookingRow = {
   documentId: string;
-  documentKind: AccountingExportDocumentKind;
+  /** A write-off books as a credit (its counter booking as an invoice), never as a kind of its own. */
+  documentKind: Exclude<AccountingExportDocumentKind, 'WRITE_OFF'>;
   documentNumber: string;
   documentDate: string;
   lineId: string;
@@ -106,6 +117,8 @@ export type AccountingExportCandidate = {
   siteId: string;
   // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
   inventoryItemId?: string;
+  /** Invoice of a WRITE_OFF; used for the deep link. */
+  invoiceId?: string;
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];

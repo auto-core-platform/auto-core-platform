@@ -213,6 +213,8 @@ describe('client-safe HTTP error codes', () => {
   it('lists every accounting-export HTTP exception code', () => {
     const codes = accountingExportHttpExceptionCodes();
     expect(codes).toEqual([
+      'ACCOUNTING_ALLOCATION_NOT_MISSING',
+      'ACCOUNTING_DEBTOR_ACCOUNT_MISSING',
       'EXPORT_BLOCKED',
       'EXPORT_EMPTY_PERIOD',
       'EXPORT_IDEMPOTENCY_CONFLICT',
@@ -654,6 +656,9 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_RRP_UNREADABLE',
       'IMPORT_SKU_REQUIRED',
       'IMPORT_SKU_TOO_LONG',
+      'IMPORT_SNAPSHOT_NOT_CURRENT',
+      'IMPORT_SNAPSHOT_NO_PREVIOUS',
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
       'IMPORT_SOURCE_ALREADY_EXISTS',
       'IMPORT_SOURCE_NOT_FOUND',
       'IMPORT_STORAGE_UNAVAILABLE',

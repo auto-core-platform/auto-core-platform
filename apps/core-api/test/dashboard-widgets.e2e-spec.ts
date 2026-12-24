@@ -163,6 +163,59 @@ describe('Dashboard widgets (AUT-1256)', () => {
     ]);
   });
 
+  it('reports the function of the own active employee record in the active tenant only (AUT-2861)', async () => {
+    const tenantA = await createTestTenant(prisma, 'dw-function-a');
+    const tenantB = await createTestTenant(prisma, 'dw-function-b');
+    tenantIds.push(tenantA.tenantId, tenantB.tenantId);
+    const member = await createMember(tenantA.tenantId, 'SALES', 'dw-clerk');
+    await addMembership(tenantB.tenantId, member.user.id, 'SALES');
+    const other = await createMember(tenantA.tenantId, 'SALES', 'dw-advisor');
+    expect((await listWidgets(member.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+
+    const employee = await runWithTenantContext(tenantA.tenantId, () =>
+      prisma.employee.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          user_id: member.user.id,
+          name: 'Parts Clerk',
+          role: 'PARTS_CLERK',
+        },
+      }),
+    );
+    expect((await listWidgets(member.token)).body.employeeRole).toBe(
+      'PARTS_CLERK',
+    );
+    expect((await listWidgets(other.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+
+    await runWithTenantContext(tenantA.tenantId, () =>
+      prisma.employee.update({
+        where: { id: employee.id },
+        data: { is_active: false },
+      }),
+    );
+    expect((await listWidgets(member.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+
+    await runWithTenantContext(tenantA.tenantId, () =>
+      prisma.employee.update({
+        where: { id: employee.id },
+        data: { is_active: true },
+      }),
+    );
+    await prisma.user.update({
+      where: { id: member.user.id },
+      data: { active_tenant_id: tenantB.tenantId },
+    });
+    expect((await listWidgets(member.token)).body).not.toHaveProperty(
+      'employeeRole',
+    );
+  });
+
   it('keeps widgets apart per tenant for a user who is a member of both', async () => {
     const tenantA = await createTestTenant(prisma, 'dw-tenant-a');
     const tenantB = await createTestTenant(prisma, 'dw-tenant-b');
@@ -860,6 +913,67 @@ describe('Dashboard widgets (AUT-1256)', () => {
       }
     },
   );
+
+  describe('hidden fixed cards (AUT-2851)', () => {
+    const setHidden = (token: string, body: object, status = 200) =>
+      request(app.getHttpServer())
+        .put('/api/dashboard-widgets/hidden-cards')
+        .set(auth(token))
+        .send(body)
+        .expect(status);
+    const hiddenCards = async (token: string) =>
+      (
+        await request(app.getHttpServer())
+          .get('/api/dashboard-widgets/hidden-cards')
+          .set(auth(token))
+          .expect(200)
+      ).body as { hidden: string[] };
+
+    it('stores hide and show per user and tenant, visible on another device', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-cards');
+      tenantIds.push(tenant.tenantId);
+      const owner = await createMember(tenant.tenantId, 'ADMIN', 'dw-cards-a');
+      const other = await createMember(tenant.tenantId, 'SALES', 'dw-cards-b');
+
+      expect(await hiddenCards(owner.token)).toEqual({ hidden: [] });
+      await setHidden(owner.token, { card: 'pickerl', hidden: true });
+      await setHidden(owner.token, { card: 'agedStock', hidden: true });
+      await setHidden(owner.token, { card: 'pickerl', hidden: true });
+
+      expect(await hiddenCards(owner.tokenFor(tenant.tenantId))).toEqual({
+        hidden: ['agedStock', 'pickerl'],
+      });
+      expect(await hiddenCards(other.token)).toEqual({ hidden: [] });
+
+      await setHidden(owner.token, { card: 'pickerl', hidden: false });
+      expect(await hiddenCards(owner.token)).toEqual({ hidden: ['agedStock'] });
+    });
+
+    it('rejects an unknown card', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-cards-bad');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-cards-c');
+
+      await setHidden(member.token, { card: 'nope', hidden: true }, 400);
+    });
+
+    it('lets the read-only DEMO role read but answers 403 on a change', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-cards-demo');
+      tenantIds.push(tenant.tenantId);
+      const demo = await createMember(tenant.tenantId, 'DEMO', 'dw-cards-demo');
+      const cleanupDemoGrant = await grantDemoSignIn(
+        systemPrisma,
+        prisma,
+        demo.user.firebaseUid ?? '',
+      );
+      try {
+        await hiddenCards(demo.token);
+        await setHidden(demo.token, { card: 'pickerl', hidden: true }, 403);
+      } finally {
+        await cleanupDemoGrant();
+      }
+    });
+  });
 
   it('rejects unauthenticated access with 401', async () => {
     await request(app.getHttpServer())

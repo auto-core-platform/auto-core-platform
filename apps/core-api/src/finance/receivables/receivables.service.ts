@@ -12,6 +12,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../common/services/site-context.service.js';
 import { viennaToday } from './receivables-bucket.js';
 import { receivablesCsv } from './receivables-csv.js';
+import { loadMemberSiteIds } from './member-site-ids.js';
 import {
   receivablesFilterHashInput,
   type ReceivablesFilter,
@@ -169,27 +170,11 @@ export class ReceivablesService {
     now: Date,
   ): Promise<{ scope: Scope; context: ReceivablesQueryContext }> {
     const tenantId = await this.tenantContext.getTenantId();
-    const firebaseUid = this.tenantContext.getAuthenticatedUser()?.userId ?? '';
-    const member = await this.prisma.tenantMember.findFirst({
-      where: {
-        tenant_id: tenantId,
-        is_active: true,
-        user: { firebaseUid },
-      },
-      select: { user_id: true },
-    });
-    if (!member) throw new NotFoundException();
-    const memberships = await this.prisma.siteMembership.findMany({
-      where: {
-        tenant_id: tenantId,
-        user_id: member.user_id,
-        is_active: true,
-        tenantMember: { tenant_id: tenantId, is_active: true },
-        site: { tenant_id: tenantId, is_active: true },
-      },
-      select: { site_id: true },
-    });
-    const siteIds = memberships.map(({ site_id }) => site_id);
+    const siteIds = await loadMemberSiteIds(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     if (filter.siteId && !siteIds.includes(filter.siteId)) {
       throw new NotFoundException();
     }

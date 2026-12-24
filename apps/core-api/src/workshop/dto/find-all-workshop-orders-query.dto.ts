@@ -73,11 +73,20 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     enum: ['true'],
     description:
-      'AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.',
+      'AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered.',
   })
   @IsOptional()
   @IsIn(['true'])
   waitingTasks?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  includeDue?: 'true';
 
   @ApiPropertyOptional({
     enum: ['true'],

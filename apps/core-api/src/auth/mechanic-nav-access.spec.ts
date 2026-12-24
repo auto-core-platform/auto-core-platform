@@ -17,8 +17,22 @@ type Handler = { controller: { prototype: object }; method: string };
  */
 const NAV_ENDPOINTS: Record<string, Handler[]> = {
   'my-tasks': [{ controller: MechanicController, method: 'getQueue' }],
-  punch: [{ controller: HrController, method: 'clock' }],
+  punch: [
+    { controller: HrController, method: 'clock' },
+    // AUT-3021: "Meine Zeiten", linked from the punch sheet.
+    { controller: HrController, method: 'me' },
+    { controller: HrController, method: 'myAttendance' },
+    { controller: HrController, method: 'myAttendanceDayTotals' },
+  ],
   'tyre-prepare': [{ controller: TyreStorageController, method: 'prepareList' }],
+  'tyre-storage': [
+    { controller: TyreStorageController, method: 'search' },
+    { controller: TyreStorageController, method: 'findOne' },
+    { controller: TyreStorageController, method: 'racks' },
+    { controller: TyreStorageController, method: 'checkIn' },
+    { controller: TyreStorageController, method: 'checkOut' },
+    { controller: TyreStorageController, method: 'move' },
+  ],
 };
 
 function isOpenToMechanics({ controller, method }: Handler): boolean {

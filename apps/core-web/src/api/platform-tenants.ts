@@ -182,6 +182,24 @@ export function useResendPlatformTenantInvite() {
   })
 }
 
+/** Explicit reactivation of a deactivated member; the role stays (AUT-3222). */
+export function useReactivatePlatformTenantMember() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: ['platform-tenants', 'reactivate-member'],
+    mutationFn: ({ id, memberId }: { id: string; memberId: string }) =>
+      fetchJsonWithAuth<components['schemas']['TenantMemberResponseDto']>(
+        `/api/platform/tenants/${id}/members/${memberId}/reactivate`,
+        'Failed to reactivate member',
+        { method: 'POST' },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformTenantKeys.all })
+    },
+  })
+}
+
 /** Platform-level session; works without any active tenant membership (AUT-1504). */
 export function usePlatformSession(enabled: boolean) {
   return useQuery<PlatformSession>({

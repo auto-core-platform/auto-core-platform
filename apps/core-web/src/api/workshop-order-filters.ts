@@ -11,6 +11,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   scheduled_before: 'scheduledBefore',
   workshop_day: 'workshopDay',
   waiting_tasks: 'waitingTasks',
+  include_due: 'includeDue',
   pickup_from: 'pickupFrom',
   pickup_before: 'pickupBefore',
   pickup_ready: 'readyForPickup',
@@ -49,6 +50,8 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
       return [
         { field: 'statuses', value: OPEN_STATUSES },
         { field: 'workshop_day', value: 'today' },
+        // AUT-4022: with everything still owed from before today, and the pickups promised for today.
+        { field: 'include_due', value: 'true' },
       ]
     case 'waiting':
       return [
@@ -68,7 +71,7 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
 const WORKSHOP_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']
 
 /** Filters that decide which order statuses or days the list shows: a quick filter replaces them, they replace the default. */
-export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'workshop_day', 'pickup_from', 'pickup_before', 'waiting_tasks', 'pickup_ready']
+export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'workshop_day', 'include_due', 'pickup_from', 'pickup_before', 'waiting_tasks', 'pickup_ready']
 
 function hasStatusScope(filters: FilterParam[]): boolean {
   return filters.some((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
