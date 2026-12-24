@@ -17,6 +17,8 @@ tags:
 
 **Accepted** — 2026-04-12 (Retroactive documentation of existing system)
 
+**Amended** — AUT-2921 (product decision dated 19.12.2026): OWNER and ADMIN may move the lock date back through the separate action "unlock period". See [Unlocking a Period](#unlocking-a-period-aut-2921).
+
 ## Context
 
 In accounting and enterprise resource planning (ERP) systems, allowing users to modify or insert financial transactions with historical dates creates severe compliance and reconciliation issues. Once a financial period (e.g., a month or quarter) is "closed" and reported to external authorities, the data for that period must become strictly immutable.
@@ -45,14 +47,26 @@ We introduced a global **Fiscal Lock Date** governed by the `FinanceSettings` si
 
 ### Lock Date Advancement Rules
 
-The fiscal lock date is a one-way ratchet:
+The fiscal lock date moves forward through the normal finance settings. It moves back only through "unlock period".
 
 | Rule | Detail |
 |------|--------|
-| **Who can advance it** | Only users with the Finance Settings permission (currently any authenticated user with Settings access; a future Feature Spec may restrict this to a dedicated `FINANCE_ADMIN` role). |
-| **Direction** | The lock date may only be moved **forward** (to a later date). Moving it backward would reopen a closed fiscal period, which is a compliance violation. The backend must reject any `UPDATE` that sets `lock_date` to a value earlier than the current `lock_date`. |
-| **Confirmation** | Advancing the lock date is a destructive action (it permanently seals a period). The frontend must present a confirmation dialog. However, the backend does not require a confirmation token — idempotent forward moves are safe. |
+| **Who can advance it** | Only users with the Finance Settings permission (currently any authenticated user with Settings access; a future Feature Spec may restrict this to a dedicated `FINANCE_ADMIN` role). Since AUT-2891, `finance.lock_date.advance` (OWNER, ADMIN, ACCOUNTING) also advances it through `PATCH /finance/settings/lock-date`, which changes nothing else. |
+| **Direction** | A settings update (`PATCH /finance/settings`, `PATCH /finance/settings/lock-date`) may only move the lock date **forward**; an earlier date or `null` is rejected with `FISCAL_LOCK_DATE_CANNOT_REWIND`. Moving back is the separate action described below. |
+| **Confirmation** | Advancing the lock date seals a period, so the frontend presents a confirmation dialog. The backend does not require a confirmation token for forward moves. |
 | **Granularity** | The lock date is a specific calendar date (not a fiscal period). This allows flexible period closings (e.g., closing January while February remains open) without requiring a period-based calendar configuration. |
+
+### Unlocking a Period (AUT-2921)
+
+A lock date set too far ahead, or a document that still has to be corrected in a locked month, needs a way back.
+
+| Rule | Detail |
+|------|--------|
+| **Who** | OWNER and ADMIN. Every other role is refused with HTTP 403 `FISCAL_PERIOD_UNLOCK_FORBIDDEN` (a DEMO session may be stopped earlier by the demo restriction). |
+| **How** | `POST /finance/period-unlock` with an earlier date (or `null` to remove the lock) and a mandatory reason. A date that reopens nothing is rejected with 422 `FISCAL_PERIOD_UNLOCK_NOT_EARLIER`. |
+| **Scope** | The chosen legal entity of the own tenant. |
+| **Warning** | The dialog names the months that open again and lists accounting exports that already cover them (`GET /finance/period-unlock`). Existing export files are not changed. |
+| **Trail** | An append-only audit entry: person, time, old date, new date, reason, legal entity. |
 
 ## Consequences
 
@@ -63,7 +77,8 @@ The fiscal lock date is a one-way ratchet:
 
 ### Negative
 
-- **Rigidity:** If a legitimate mistake was made in a closed period, the system will not allow a direct edit. Users must learn accounting correction patterns (e.g., creating a reversing entry in the *current* open period rather than deleting the old one).
+- **Rigidity:** A closed period accepts no edits. Users correct in the current open period (e.g., a reversing entry), or an OWNER or ADMIN unlocks the period with a reason.
+- **Exports can become stale:** Bookings after an unlock are not in an export created before it.
 
 ### Neutral
 
@@ -75,7 +90,7 @@ The fiscal lock date is a one-way ratchet:
 | Option | Pros | Cons |
 |--------|------|------|
 | Soft/Warning Locks | Better UX for immediate mistake correction. | Violates strict accounting principles. Makes financial audits extremely difficult. |
-| Role-Based Bypasses (Admin can bypass) | Flexibility for system administrators. | Security and compliance risk. An admin account compromise or mistake could invalidate closed periods. |
+| Role-Based Bypasses (Admin can bypass) | Flexibility for system administrators. | Security and compliance risk. An admin account compromise or mistake could invalidate closed periods. Still rejected: AUT-2921 adds an explicit, logged unlock, not a silent bypass of the booking check. |
 | Period-Based Locking (lock by fiscal period) | More granular; allows locking Q1 while Q2 remains open without calculating exact dates. | Requires a fiscal calendar configuration (period definitions, fiscal year start month). Over-engineered for current scale where a single date suffices. |
 | Database-Level CHECK Constraints | Enforcement at the lowest possible layer; impossible to bypass from application code. | CHECK constraints cannot reference other tables (`FinanceSettings`). Would require a PostgreSQL trigger, which scatters business logic into the DB layer and produces opaque error messages. |
 

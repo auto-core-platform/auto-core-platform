@@ -30,6 +30,7 @@ import {
 import { buildRestrictedWhere } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
 import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
+import { ADVERTISING_BLOCKED_WHERE } from './customer-advertising-block-filter.js';
 
 function buildCustomerListWhere(
   tenantId: string,
@@ -51,6 +52,14 @@ function buildCustomerListWhere(
     ...base,
     ...buildCustomerSearchWhere(tenantId, query.search, legacyEntityIds),
   };
+}
+
+function advertisingBlockedFilters(
+  query: Pick<CustomerCursorQuery, 'advertising_blocked'>,
+): Prisma.CustomerWhereInput[] {
+  return query.advertising_blocked === 'true'
+    ? [ADVERTISING_BLOCKED_WHERE]
+    : [];
 }
 
 function maskCustomerCustomFieldsWithDefs<
@@ -147,7 +156,11 @@ export class CustomerListService {
             limit: resolveCustomerCursorLimit(query.limit),
             baseWhere: {
               ...buildCustomerListWhere(tenantId, query, legacyEntityIds),
-              AND: [...customFilters, ...(privacyStale ? [privacyStale] : [])],
+              AND: [
+                ...customFilters,
+                ...(privacyStale ? [privacyStale] : []),
+                ...advertisingBlockedFilters(query),
+              ],
             },
           },
           {
@@ -184,7 +197,7 @@ export class CustomerListService {
   async cappedListCount(
     query: Pick<
       CustomerCursorQuery,
-      'search' | 'type' | 'restricted' | 'privacy_stale'
+      'search' | 'type' | 'restricted' | 'privacy_stale' | 'advertising_blocked'
     >,
     scopeContextHeader: string | undefined,
     customFields?: URLSearchParams,
@@ -213,6 +226,7 @@ export class CustomerListService {
           AND: [
             ...buildCustomFieldListFilters(activeDefs, customFields),
             ...(privacyStale ? [privacyStale] : []),
+            ...advertisingBlockedFilters(query),
           ],
         });
       },

@@ -1,12 +1,18 @@
-import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON } from './helpers/de-common'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
+import workshopEn from '../../../locales/en/workshop.json' with { type: 'json' }
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import { DE_SHELL } from './helpers/de-shell'
+import { expectPaletteActions, openPalette } from './utils/palette'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
 import { heightOf } from './utils/height-of'
 import { settledBoxes } from './utils/settled-boxes'
+import { cancelledByNavigation } from './utils/cancelled-by-navigation'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
 
 /**
@@ -25,7 +31,9 @@ const atVienna = (dayOffset: number, hour: number) => {
   return zonedWallClockToUtc(SITE_TIME_ZONE, year, month, day, hour, 0).toISOString()
 }
 
-const ORDER_ROWS = [
+type OrderRow = ReturnType<typeof createMockWorkshopOrder> & { scheduled_start_at: string | null }
+
+const ORDER_ROWS: OrderRow[] = [
   { ...createMockWorkshopOrder({ id: 'o1', order_number: 'WA-1', status: 'SCHEDULED' }), scheduled_start_at: atVienna(0, 10) },
   { ...createMockWorkshopOrder({ id: 'o2', order_number: 'WA-2', status: 'IN_PROGRESS' }), scheduled_start_at: atVienna(0, 14) },
   { ...createMockWorkshopOrder({ id: 'o3', order_number: 'WA-3', status: 'COMPLETED' }), scheduled_start_at: atVienna(-1, 9) },
@@ -52,13 +60,19 @@ type MockOrder = (typeof ORDER_ROWS)[number] & {
 const readyForPickup = (row: { status: string; vehicle_handed_over_at?: string | null }) =>
   (row.status === 'COMPLETED' || row.status === 'INVOICED') && !row.vehicle_handed_over_at
 
-/** Server-side filter of the order API: statuses, pickup, half-open ranges, KVA state and waiting tasks. */
+/** AUT-4022: `includeDue` adds what is still owed up to the end of today, an earlier appointment or a promised pickup. */
+const upToToday = (instant: string | null | undefined) =>
+  instant != null && formatLocalDateInZone(new Date(instant), SITE_TIME_ZONE) <= formatLocalDateInZone(new Date(), SITE_TIME_ZONE)
+
+/** Server-side filter of the order API: statuses, pickup, half-open ranges, one site day, KVA state and waiting tasks. */
 function filterOrders(rows: MockOrder[], params: URLSearchParams) {
   const statuses = params.get('statuses')?.split(',')
   const from = params.get('scheduledFrom')
   const before = params.get('scheduledBefore')
-  const inRange = (value: string | undefined, gte: string | null, lt: string | null) =>
-    (!gte && !lt) || (value !== undefined && (!gte || value >= gte) && (!lt || value < lt))
+  const day = params.get('workshopDay')
+  const onDay = (instant: string) => formatLocalDateInZone(new Date(instant), SITE_TIME_ZONE) === (day === 'today' ? formatLocalDateInZone(new Date(), SITE_TIME_ZONE) : day)
+  const inRange = (value: string | null | undefined, gte: string | null, lt: string | null) =>
+    (!gte && !lt) || (value != null && (!gte || value >= gte) && (!lt || value < lt))
   const pickupFrom = params.get('pickupFrom')
   const pickupBefore = params.get('pickupBefore')
   const estimates = params.get('estimateStates')
@@ -68,6 +82,9 @@ function filterOrders(rows: MockOrder[], params: URLSearchParams) {
       (!statuses || statuses.includes(row.status)) &&
       (params.get('readyForPickup') !== 'true' || readyForPickup(row)) &&
       inRange(row.scheduled_start_at, from, before) &&
+      (!day ||
+        (row.scheduled_start_at ? onDay(row.scheduled_start_at) : row.status !== 'SCHEDULED' && onDay(row.createdAt)) ||
+        (params.get('includeDue') === 'true' && (upToToday(row.scheduled_start_at) || upToToday(row.pickup_promised_at)))) &&
       inRange(row.pickup_promised_at, pickupFrom, pickupBefore) &&
       (!(pickupFrom || pickupBefore) || !row.vehicle_handed_over_at) &&
       (!estimates || estimates.split(',').includes(row.estimate_state ?? '')) &&
@@ -81,11 +98,14 @@ const GW_DUE_PATH = '/api/vehicle-stock/gewaehrleistung-due'
 /** Collects console errors, failed requests and error responses of the whole flow. */
 function trackProblems(page: Page) {
   const problems: string[] = []
+  const isCancelled = cancelledByNavigation(page)
   page.on('console', (message) => {
     if (message.type() === 'error') problems.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('requestfailed', (request) => {
+    if (!isCancelled(request)) problems.push(`requestfailed: ${request.url()}`)
+  })
   page.on('response', (response) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
   })
@@ -116,6 +136,7 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
   let stored: StoredWidget[] = widgets
   let defaultsOffered = initialOffered
   const defaultsCalls: Array<{ widgets: Array<{ name: string }> }> = []
+  const replaceCalls: Array<{ widgets: StoredWidget[] }> = []
   let defaultsAnswered = false
   let storedWidgetsServed = false
   await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
@@ -155,6 +176,16 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
       defaultsAnswered = true
       return
     }
+    if (request.method() === 'POST' && path.endsWith('/replace')) {
+      // AUT-2854: like the API, the list is replaced in one step; widgets without a time keep the given order.
+      const body = request.postDataJSON() as { widgets: StoredWidget[] }
+      replaceCalls.push(body)
+      const base = Date.now() - body.widgets.length
+      stored = body.widgets.map((widget, index) => ({ ...widget, createdAt: widget.createdAt ?? new Date(base + index).toISOString() }))
+      defaultsOffered = true
+      await route.fulfill({ status: 204 })
+      return
+    }
     if (request.method() === 'POST') {
       const created = { ...request.postDataJSON(), createdAt: new Date().toISOString() } as StoredWidget
       stored = [created, ...stored]
@@ -166,7 +197,7 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
     await route.fulfill(json({ data, defaultsOffered }))
     if (isRefetch) storedWidgetsServed = true
   })
-  return { defaultsCalls, storedWidgetsServed: () => storedWidgetsServed }
+  return { defaultsCalls, replaceCalls, storedWidgetsServed: () => storedWidgetsServed }
 }
 
 /** Every other dashboard card answers with an empty, valid result (the cards are not under test here). */
@@ -219,12 +250,88 @@ function filterInvoices(rows: typeof INVOICE_ROWS, params: URLSearchParams) {
   return rows
 }
 
-async function mockDashboard(page: Page, { role, permissions, invoices = [], store, orders = ORDER_ROWS }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1]; orders?: MockOrder[] } = {}) {
+/** AUT-2857: the finance cards read sums and rows of the receivables, bill, bank and dunning APIs. */
+type FinanceMock = {
+  modules?: boolean
+  payWeek?: { count: number; amount: string }
+  skonto?: { count: number; amount: string }
+  bank?: { unmatchedCount: number; unmatchedOpenAmount: string }
+  dunning?: { noticeCount: number; invoiceCount: number; outstandingTotal: string }
+  overdueTotal?: { invoiceCount: number; totalOverdue: string }
+  failOverdue?: boolean
+}
+
+const NONE = { count: 0, amount: '0.00' }
+
+async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: FinanceMock) {
+  const overdue = filterInvoices(invoices, new URLSearchParams({ status: 'OVERDUE' }))
+  const rows = filterInvoices(invoices, new URLSearchParams({ status: 'OPEN' }))
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))
+    .map((row) => ({
+      id: row.id,
+      invoiceNumber: row.invoice_number,
+      customerName: row.customer.last_name,
+      outstanding: row.outstanding_amount,
+      currency: 'EUR',
+      dueDate: row.due_date.slice(0, 10),
+      daysOverdue: Math.max(0, Math.round((Date.now() - new Date(row.due_date).getTime()) / DAY_MS)),
+      bucket: new Date(row.due_date).getTime() < Date.now() ? 'DAYS_1_30' : 'NOT_DUE',
+    }))
+  const summary = finance.overdueTotal ?? {
+    invoiceCount: overdue.length,
+    totalOverdue: overdue.reduce((sum, row) => sum + Number(row.outstanding_amount), 0).toFixed(2),
+  }
+  const state = { failOverdue: finance.failOverdue ?? false }
+  /** Paths of every finance request, to prove that a member without the right sends none. */
+  const requests: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (/^\/api\/(finance\/(receivables|dunning)|purchase-invoices\/summary|bank-reconciliation)/.test(path)) requests.push(path)
+  })
+  if (finance.modules) {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
+      window.localStorage.setItem('e2e-dunning-enabled', 'true')
+    })
+  }
+  const list = await mockCursorList(page, {
+    path: '/api/finance/receivables',
+    rows,
+    filterRows: (all, params) => (params.get('overdueOnly') === 'true' ? all.filter((row) => row.bucket !== 'NOT_DUE') : all),
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
+    state.failOverdue
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+      : route.fulfill(
+          json({
+            referenceDate: formatLocalDateInZone(new Date(), SITE_TIME_ZONE),
+            totalOutstanding: summary.totalOverdue,
+            ...summary,
+            nonEurInvoiceCount: 0,
+            totalCustomerCredit: '0.00',
+            creditInvoiceCount: 0,
+            buckets: [],
+          }),
+        ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/summary'), (route) =>
+    route.fulfill(json({ open: NONE, overdue: NONE, due_soon: NONE, pay_week: finance.payWeek ?? NONE, skonto: finance.skonto ?? NONE })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
+    route.fulfill(json({ matchedCount: 0, ignoredCount: 0, followUpCount: 0, ...(finance.bank ?? { unmatchedCount: 0, unmatchedOpenAmount: '0.00' }) })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/dunning/due-summary'), (route) =>
+    route.fulfill(json(finance.dunning ?? { noticeCount: 0, invoiceCount: 0, outstandingTotal: '0.00' })),
+  )
+  return { list, requests, state }
+}
+
+async function mockDashboard(page: Page, { role, permissions, invoices = [], orders = ORDER_ROWS, store, finance = {} }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; orders?: MockOrder[]; store?: Parameters<typeof mockWidgetStore>[1]; finance?: FinanceMock } = {}) {
   if (role) await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
   if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
   const invoiceRequests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoices, filterRows: filterInvoices })
-  const { defaultsCalls, storedWidgetsServed } = await mockWidgetStore(page, store)
+  const { defaultsCalls, replaceCalls, storedWidgetsServed } = await mockWidgetStore(page, store)
   await mockCursorList(page, { path: GW_DUE_PATH, rows: GW_ROWS })
   // The filtered order list prefetches the detail of a row on hover/intent; unmocked it answers 502 and fails `problems`.
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/[^/?]+(\?.*)?$/), (route) => {
@@ -233,7 +340,8 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [], sto
     return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
   })
   const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: orders, filterRows: filterOrders })
-  return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, storedWidgetsServed })
+  const financeRequests = await mockFinance(page, invoices, finance)
+  return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, replaceCalls, storedWidgetsServed, finance: financeRequests })
 }
 
 /** An empty dashboard whose defaults were already offered: the source picker is its primary action. */
@@ -245,7 +353,7 @@ async function seedEmptyDashboard(page: Page) {
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 }
 
 /** One image of the whole widget grid: the viewport grows to hold it, then the first and last card must be fully in it. */
@@ -262,7 +370,7 @@ async function attachWholeGrid(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('AUT-1260: role default widgets on the dashboard', () => {
-  test('first visit shows Heute geplant, Fertig zur Abholung and Überfällig with numbers; click opens the filtered list', async ({ page }, testInfo) => {
+  test('first visit shows Heute fällig, Fertig zur Abholung and Überfällig with numbers; click opens the filtered list', async ({ page }, testInfo) => {
     const problems = trackProblems(page)
     const requests = await mockDashboard(page)
 
@@ -270,7 +378,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
     const grid = page.locator('.dashboard-widgets-grid')
     const card = (title: string) => grid.locator('> *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
-    await expect(card(TEMPLATES.workshopToday).getByText('2', { exact: true })).toBeVisible()
+    // AUT-4022: the two appointments of today and the one missed two days ago.
+    await expect(card(TEMPLATES.workshopToday).getByText('3', { exact: true })).toBeVisible()
     await expect(card(TEMPLATES.workshopReady).getByText('1', { exact: true })).toBeVisible()
     await expect(card(TEMPLATES.workshopOverdue).getByText('1', { exact: true })).toBeVisible()
     await grid.scrollIntoViewIfNeeded()
@@ -279,14 +388,86 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     // Leaving while another widget still loads cancels its read.
     await expect.poll(requests.storedWidgetsServed).toBe(true)
     await grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }).click()
-    await expect(page).toHaveURL(/\/workshop\/orders\?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today/)
+    await expect(page).toHaveURL(/\/workshop\/orders\?filter_status=today/)
+    await expect(page.getByTestId('workshop-order-quick-filter-today')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText('WA-1')).toBeVisible()
     await expect(page.getByText('WA-2')).toBeVisible()
     await expect(page.getByText('WA-3')).toHaveCount(0)
-    await expect(page.getByText('WA-4')).toHaveCount(0)
-    expect(requests.list.some((url) => url.searchParams.get('statuses') === 'SCHEDULED,INTAKE,IN_PROGRESS' && url.searchParams.has('scheduledBefore'))).toBe(true)
+    await expect(page.getByText('WA-4')).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('statuses') === 'SCHEDULED,INTAKE,IN_PROGRESS' && url.searchParams.get('includeDue') === 'true')).toBe(true)
     await attach(page, testInfo, 'dashboard-today-link-filtered-list-de-desktop')
     expect(problems).toEqual([])
+  })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2872: a walk-in without appointment raises "Heute fällig" by one and is listed as such (${width}px)`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 900 })
+      const orders = [...ORDER_ROWS]
+      const requests = await mockDashboard(page, { orders })
+      await page.goto('/dashboard')
+
+      const grid = page.locator('.dashboard-widgets-grid')
+      const today = grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }) })
+      // The stored widgets replace the shown cards once; screenshot only after that.
+      await expect.poll(requests.storedWidgetsServed).toBe(true)
+      await widgetsLoaded(page)
+      // AUT-4022: the tile also counts WA-4, whose appointment was two days ago.
+      await expect(today.getByText('3', { exact: true })).toBeVisible()
+      await today.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `dashboard-today-before-walk-in-de-${width}`)
+
+      orders.push({ ...createMockWorkshopOrder({ id: 'o5', order_number: 'WA-5', status: 'INTAKE' }), createdAt: new Date().toISOString(), scheduled_start_at: null })
+      await page.reload()
+      await expect(today.getByText('4', { exact: true })).toBeVisible()
+      await widgetsLoaded(page)
+      await today.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `dashboard-today-after-walk-in-de-${width}`)
+
+      await grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }).click()
+      await expect(page).toHaveURL(/filter_status=today/)
+      for (const number of ['WA-1', 'WA-2', 'WA-4', 'WA-5']) await expect(page.getByText(number)).toBeVisible()
+      await expect(page.getByText('WA-3')).toHaveCount(0)
+      await expect(page.getByText(workshopDe.orders.list.noAppointment)).toHaveCount(1)
+      await page.getByText(workshopDe.orders.list.noAppointment).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `dashboard-today-list-with-walk-in-de-${width}`)
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('AUT-2872: a day without cars shows 0 and an empty list', async ({ page }, testInfo) => {
+    const problems = trackProblems(page)
+    const requests = await mockDashboard(page, { orders: [] })
+    await page.goto('/dashboard')
+
+    const grid = page.locator('.dashboard-widgets-grid')
+    const today = grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }) })
+    await expect(today.getByText('0', { exact: true })).toBeVisible()
+    await expect.poll(requests.storedWidgetsServed).toBe(true)
+    await grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }).click()
+    await expect(page).toHaveURL(/filter_status=today/)
+    await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible()
+    await attach(page, testInfo, 'dashboard-today-list-empty-de-desktop')
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2872: a failing order read shows an error on the card, not 0', async ({ page }, testInfo) => {
+    // Only the stored day tile: creating the defaults would wait for every card to load, which failing reads delay.
+    const widget = {
+      id: 'today', name: 'workshopToday', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
+      href: '/workshop/orders?filter_status=today', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-10-01T00:00:00.000Z',
+    }
+    const requests = await mockDashboard(page, { store: { defaultsOffered: true, widgets: [widget] } })
+    requests.failList = true
+    await page.goto('/dashboard')
+
+    const today = page
+      .locator('.dashboard-widgets-grid > *')
+      .filter({ has: page.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }) })
+    await expect(today.getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
+    await expect(today.getByText('0', { exact: true })).toHaveCount(0)
+    await today.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'dashboard-today-load-error-de-desktop')
   })
 
   test('AUT-2339: first visit offers the templates once, in template order', async ({ page }, testInfo) => {
@@ -309,7 +490,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     expect(problems).toEqual([])
   })
 
-  for (const width of [1280, 375]) {
+  for (const width of [1280, 768, 375]) {
     test(`AUT-2339: a dashboard emptied on purpose stays empty in a fresh browser context at ${width}px`, async ({ page }, testInfo) => {
       const problems = trackProblems(page)
       await page.setViewportSize({ width, height: 800 })
@@ -321,8 +502,9 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
       await expect(add).toBeVisible()
       await expect.poll(heightOf(add)).toBeGreaterThanOrEqual(44)
+      await expectTouchTarget(page.getByRole('button', { name: workshopDe.dashboard.widgetOptionsAria }))
       await add.scrollIntoViewIfNeeded()
-      await attach(page, testInfo, `dashboard-emptied-stays-empty-de-${width}`)
+      await attach(page, testInfo, `dashboard-add-widget-empty-de-${width}`)
       expect(defaultsCalls).toHaveLength(0)
       expect(await page.locator('.dashboard-widgets-grid').count()).toBe(0)
       expect(problems).toEqual([])
@@ -497,8 +679,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
         expect(defaultsCalls[0].widgets.map((widget) => widget.name)).not.toContain('purchaseBillsOpen')
         const pickup = grid.getByRole('button', { name: TEMPLATES.workshopPickupToday, exact: true })
         await expectTouchTarget(pickup)
-        // Today, ready, pickup today, estimate pending, waiting, overdue.
-        const numbers = ['0', '1', '2', '1', '1', '0']
+        // Today, ready, pickup today, estimate pending, waiting, overdue. Today: WA-12 and WA-15 are walk-ins (AUT-2872).
+        const numbers = ['2', '1', '2', '1', '1', '0']
         for (const [index, title] of six.entries()) {
           const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
           await expect(card.getByText(numbers[index], { exact: true })).toBeVisible()
@@ -592,6 +774,155 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     })
   })
 
+  test.describe('AUT-2854: add a widget and reset to the role templates', () => {
+    const texts = workshopDe.dashboard
+    const titles = (page: Page) => page.locator('.dashboard-widgets-grid h2')
+    const addButton = (page: Page) => page.getByRole('button', { name: texts.addWidget, exact: true })
+    const options = (page: Page) => page.getByRole('button', { name: texts.widgetOptionsAria })
+    const removeWidget = (page: Page, title: string) =>
+      page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', title), exact: true }).click()
+
+    /** First visit: the templates are on screen and stored; returns their titles in order. */
+    async function openWithTemplates(page: Page) {
+      const mock = await mockDashboard(page)
+      await page.goto('/dashboard')
+      await expect.poll(mock.storedWidgetsServed).toBe(true)
+      await widgetsLoaded(page)
+      return { mock, templates: await titles(page).allTextContents() }
+    }
+
+    async function removeTwo(page: Page) {
+      await removeWidget(page, TEMPLATES.workshopToday)
+      await removeWidget(page, TEMPLATES.workshopOverdue)
+      await expect(page.getByRole('button', { name: TEMPLATES.workshopOverdue, exact: true })).toHaveCount(0)
+      await widgetsLoaded(page)
+    }
+
+    async function openResetQuestion(page: Page) {
+      await options(page).click()
+      await page.getByRole('menuitem', { name: texts.resetWidgets }).click()
+      const question = page.getByRole('alertdialog', { name: texts.resetWidgetsTitle })
+      await expect(question).toBeVisible()
+      return question
+    }
+
+    for (const width of [1280, 768, 375]) {
+      test(`Widget hinzufügen and the reset menu stay above the widgets at ${width}px`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        await page.setViewportSize({ width, height: 800 })
+        await openWithTemplates(page)
+
+        await expectTouchTarget(addButton(page))
+        await expectTouchTarget(options(page))
+        await addButton(page).scrollIntoViewIfNeeded()
+        await attach(page, testInfo, `dashboard-add-widget-with-widgets-de-${width}`)
+
+        await addButton(page).click()
+        await expect(page.getByRole('dialog', { name: texts.pickSourceTitle })).toBeVisible()
+        expect(problems).toEqual([])
+      })
+    }
+
+    for (const width of [1280, 375]) {
+      test(`two widgets removed: reset restores the templates in order, undo brings the old list back at ${width}px`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        await page.setViewportSize({ width, height: 800 })
+        const { mock, templates } = await openWithTemplates(page)
+        await removeTwo(page)
+        const reduced = await titles(page).allTextContents()
+        expect(reduced).toHaveLength(templates.length - 2)
+
+        const question = await openResetQuestion(page)
+        const confirm = question.getByRole('button', { name: texts.resetWidgetsConfirm })
+        await expectTouchTarget(confirm)
+        await attach(page, testInfo, `dashboard-reset-question-de-${width}`)
+        await confirm.click()
+
+        await expect(titles(page)).toHaveText(templates)
+        await expect(page.getByText(texts.widgetsReset)).toBeVisible()
+        await widgetsLoaded(page)
+        await titles(page).first().scrollIntoViewIfNeeded()
+        await attach(page, testInfo, `dashboard-reset-template-order-de-${width}`)
+
+        // The removal toasts carry an undo too: use the one of the reset.
+        await page.locator('[data-sonner-toast]').filter({ hasText: texts.widgetsReset }).getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget }).click()
+        await expect(titles(page)).toHaveText(reduced)
+        await expect.poll(() => mock.replaceCalls.length).toBe(2)
+        await widgetsLoaded(page)
+        await titles(page).first().scrollIntoViewIfNeeded()
+        await attach(page, testInfo, `dashboard-reset-undone-de-${width}`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('cancelling the question changes nothing', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const { mock } = await openWithTemplates(page)
+      await removeTwo(page)
+      const reduced = await titles(page).allTextContents()
+
+      const question = await openResetQuestion(page)
+      await question.getByRole('button', { name: texts.resetWidgetsCancel }).click()
+
+      await expect(question).toHaveCount(0)
+      await expect(titles(page)).toHaveText(reduced)
+      expect(mock.replaceCalls).toHaveLength(0)
+      await attach(page, testInfo, 'dashboard-reset-cancelled-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    test('a failed reset keeps the old widgets and says so', async ({ page }, testInfo) => {
+      await openWithTemplates(page)
+      await removeTwo(page)
+      const reduced = await titles(page).allTextContents()
+      await page.route(/.*\/api\/dashboard-widgets\/replace$/, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }))
+
+      const question = await openResetQuestion(page)
+      await question.getByRole('button', { name: texts.resetWidgetsConfirm }).click()
+
+      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+      await expect(titles(page)).toHaveText(reduced)
+      await expect(page.getByText(texts.widgetsReset)).toHaveCount(0)
+      await attach(page, testInfo, 'dashboard-reset-failed-de-1280')
+    })
+
+    test('an emptied dashboard is reset to the templates from Strg+K', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await mockDashboard(page, { store: { defaultsOffered: true } })
+      await page.goto('/dashboard')
+      await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+
+      await expectPaletteActions(page, [new RegExp(texts.addWidget), new RegExp(texts.resetWidgets)], () =>
+        attach(page, testInfo, 'dashboard-cmdk-add-and-reset-de-1280'),
+      )
+      const input = await openPalette(page)
+      await input.fill('zurücksetzen')
+      await page.getByRole('option', { name: new RegExp(texts.resetWidgets) }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: texts.resetWidgetsConfirm }).click()
+
+      await expect(titles(page).first()).toHaveText(TEMPLATES.workshopToday)
+      await widgetsLoaded(page)
+      await titles(page).first().scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-reset-from-empty-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    test('English: menu and question are translated', async ({ page }, testInfo) => {
+      await openWithTemplates(page)
+      await page.getByRole('button', { name: DE_SHELL.user.accountEmail }).click()
+      await page.getByTestId('language-option-en').click()
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+      await page.keyboard.press('Escape')
+
+      const en = workshopEn.dashboard
+      await expect(page.getByRole('button', { name: en.addWidget, exact: true })).toBeVisible()
+      await page.getByRole('button', { name: en.widgetOptionsAria }).click()
+      await page.getByRole('menuitem', { name: en.resetWidgets }).click()
+      await expect(page.getByRole('alertdialog', { name: en.resetWidgetsTitle })).toBeVisible()
+      await attach(page, testInfo, 'dashboard-reset-question-en-1280')
+    })
+  })
+
   test.describe('Pickerl module off (AUT-1265)', () => {
     const pickerlWidget = (id: string) => ({ id, name: 'Pickerl', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl', href: '/vehicles/pickerl-due', displayType: 'metric', createdAt: '2026-10-01T00:00:00.000Z' })
     const hiddenNote = (count: number) => (count === 1 ? DE_COMMON.dashboard.hiddenWidgets_one : DE_COMMON.dashboard.hiddenWidgets_other).replace('{{count}}', String(count))
@@ -658,16 +989,16 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       for (const title of [TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue]) {
         await expect(grid.getByRole('button', { name: title, exact: true })).toHaveCount(0)
       }
-      // The API filters and counts: one bounded cursor page per widget, never the unpaged list.
-      const { invoiceRequests } = requests
-      expect(invoiceRequests.list.every((url) => url.searchParams.get('pagination') === 'cursor' && url.searchParams.has('status'))).toBe(true)
-      expect(invoiceRequests.count.some((url) => url.searchParams.get('status') === 'OVERDUE')).toBe(true)
+      // Sums come from the receivables API over every match, the rows from one page sorted by due date.
+      expect(requests.finance.requests).toContain('/api/finance/receivables/summary')
+      expect(requests.finance.list.list.every((url) => url.searchParams.get('sortField') === 'dueDate' && url.searchParams.get('sortDirection') === 'asc')).toBe(true)
+      expect(requests.invoiceRequests.list).toHaveLength(0)
       await grid.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-accounting-finance-widgets-de-desktop')
       await expect.poll(requests.storedWidgetsServed).toBe(true)
 
       await grid.getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true }).click()
-      await expect(page).toHaveURL(/\/sales\/invoices\?filter_status=OVERDUE/)
+      await expect(page).toHaveURL(/\/finance\/receivables\?overdueOnly=true/)
       expect(problems).toEqual([])
     })
 
@@ -721,6 +1052,364 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(dialog.getByRole('button', { name: 'Ausgangsrechnungen' })).toHaveCount(0)
       await attach(page, testInfo, 'dashboard-tech-no-finance-widgets-de-desktop')
       expect(problems).toEqual([])
+    })
+  })
+
+  test.describe('AUT-2857: ACCOUNTING finance cards', () => {
+    const FINANCE: FinanceMock = {
+      modules: true,
+      overdueTotal: { invoiceCount: 45, totalOverdue: '105224.16' },
+      payWeek: { count: 3, amount: '4210.50' },
+      skonto: { count: 1, amount: '980.00' },
+      bank: { unmatchedCount: 7, unmatchedOpenAmount: '2326.80' },
+      dunning: { noticeCount: 4, invoiceCount: 6, outstandingTotal: '1800.00' },
+    }
+    const titles = [
+      TEMPLATES.invoicesOverdue,
+      TEMPLATES.purchaseBillsDue,
+      TEMPLATES.bankOpenLines,
+      TEMPLATES.dunningDue,
+      TEMPLATES.invoicesOpen,
+    ]
+    const cardOf = (page: Page, title: string) =>
+      page.locator('.dashboard-widgets-grid > *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
+
+    for (const width of [1280, 375]) {
+      test(`cards answer what is open and due today at ${width}px`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        // Tall enough for every card, so the fixed bottom bar of the phone shell covers none in the screenshot.
+        await page.setViewportSize({ width, height: 1700 })
+        const mocks = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS, finance: FINANCE })
+        await page.goto('/dashboard')
+
+        const overdue = cardOf(page, TEMPLATES.invoicesOverdue)
+        await expect(overdue.getByText('45', { exact: true })).toBeVisible()
+        await expect(overdue.getByText('€ 105.224,16')).toBeVisible()
+        const bills = cardOf(page, TEMPLATES.purchaseBillsDue)
+        await expect(bills.getByText('3', { exact: true })).toBeVisible()
+        await expect(bills.getByText('€ 4.210,50')).toBeVisible()
+        await expect(bills.getByRole('link', { name: 'Skonto endet bald: 1 · € 980,00' })).toBeVisible()
+        await expect(cardOf(page, TEMPLATES.bankOpenLines).getByText('€ 2.326,80')).toBeVisible()
+        const dunning = cardOf(page, TEMPLATES.dunningDue)
+        await expect(dunning.getByText('4', { exact: true })).toBeVisible()
+        await expect(dunning.getByText('6 Rechnungen')).toBeVisible()
+
+        // Oldest first, each with number, customer, open amount and due date.
+        const rows = cardOf(page, TEMPLATES.invoicesOpen).locator('li')
+        await expect(rows).toHaveCount(3)
+        await expect(rows.nth(0)).toContainText('RE-1 · Kunde1')
+        await expect(rows.nth(0)).toContainText(/€\s120,00 · fällig am \d{1,2}\. \S+ \d{4}/)
+        await expect(rows.nth(1)).toContainText('RE-2 · Kunde2')
+        await expect(rows.nth(2)).toContainText('RE-3 · Kunde3')
+
+        await expect.poll(mocks.storedWidgetsServed).toBe(true)
+        await expect(page.locator('.dashboard-widgets-grid h2').first()).toHaveText(TEMPLATES.invoicesOverdue)
+        for (const title of titles) await expectTouchTarget(cardOf(page, title).locator('a').first())
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+        await testInfo.attach(`dashboard-finance-cards-de-${width}`, {
+          body: await page.locator('.dashboard-widgets-grid').screenshot(),
+          contentType: 'image/png',
+        })
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('each card opens its filtered list with one click', async ({ page }, testInfo) => {
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS, finance: FINANCE })
+      // The match marks of the bank list, which the bank card opens.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/match-overview'), (route) => route.fulfill(json({ data: [] })))
+      // The count of the bill list, which the bill card opens.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/capped-count'), (route) => route.fulfill(json({ count: 0, isCapped: false })))
+      await page.goto('/dashboard')
+      await expect.poll(mocks.storedWidgetsServed).toBe(true)
+
+      const targets: Array<[string, RegExp, RegExp]> = [
+        [TEMPLATES.invoicesOverdue, /^45/, /\/finance\/receivables\?overdueOnly=true$/],
+        [TEMPLATES.purchaseBillsDue, /^3/, /\/finance\/payables\?filter_due=pay_week$/],
+        [TEMPLATES.purchaseBillsDue, /^Skonto/, /\/finance\/payables\?filter_due=skonto$/],
+        [TEMPLATES.bankOpenLines, /^7/, /\/finance\/bank-reconciliation$/],
+        [TEMPLATES.dunningDue, /^4/, /\/finance\/receivables\?overdueOnly=true$/],
+      ]
+      for (const [title, link, url] of targets) {
+        await cardOf(page, title).getByRole('link', { name: link }).click()
+        await expect(page).toHaveURL(url)
+        if (title === TEMPLATES.dunningDue) {
+          await expect(page.getByRole('cell', { name: 'RE-1' })).toBeVisible()
+          await expect(page.getByRole('cell', { name: 'RE-3' })).toHaveCount(0)
+          await attach(page, testInfo, 'dashboard-finance-card-filtered-list-de-desktop')
+        }
+        await page.goBack()
+        await expect(page).toHaveURL(/\/dashboard$/)
+      }
+    })
+
+    test('nothing open: every card shows a real zero', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', finance: { modules: true } })
+      await page.goto('/dashboard')
+
+      for (const title of titles.slice(0, 4)) await expect(cardOf(page, title).getByText('0', { exact: true })).toBeVisible()
+      await expect(cardOf(page, TEMPLATES.invoicesOpen).getByText(DE_COMMON.dashboard.noWidgetData)).toBeVisible()
+      await expect.poll(mocks.storedWidgetsServed).toBe(true)
+      await testInfo.attach('dashboard-finance-cards-empty-de-desktop', {
+        body: await page.locator('.dashboard-widgets-grid').screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+
+    test('a failed sum shows an error with retry, never a zero', async ({ page }, testInfo) => {
+      const stored = { id: 'w0', name: 'invoicesOverdue', sourceKey: 'invoices', sourceLabel: 'invoices', href: '/sales/invoices?filter_status=OVERDUE', displayType: 'metric', createdAt: '2026-10-01T00:00:00.000Z' }
+      // Stored before this visit: the first-visit mock would wait for every card, and this one ends in an error.
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', finance: { ...FINANCE, failOverdue: true }, store: { defaultsOffered: true, widgets: [stored] } })
+      await page.goto('/dashboard')
+
+      const overdue = cardOf(page, TEMPLATES.invoicesOverdue)
+      await expect(overdue.getByTestId('dashboard-card-error')).toBeVisible({ timeout: 15_000 })
+      await expect(overdue.getByText('0', { exact: true })).toHaveCount(0)
+      await overdue.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-finance-cards-error-de-desktop')
+
+      mocks.finance.state.failOverdue = false
+      await overdue.getByRole('button', { name: DE_COMMON.dashboard.retry }).click()
+      await expect(overdue.getByText('€ 105.224,16')).toBeVisible()
+    })
+
+    test('without the finance rights the stored cards are absent and no refused request is sent', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const stored = ['invoicesOverdue', 'invoicesOpen', 'purchaseBillsDue', 'bankOpenLines', 'dunningDue'].map((name, index) => ({
+        id: `w${index}`,
+        name,
+        sourceKey: 'purchase-bills',
+        sourceLabel: name,
+        href: '/customers',
+        displayType: 'metric',
+        createdAt: `2026-10-01T00:00:0${index}.000Z`,
+      }))
+      const mocks = await mockDashboard(page, {
+        permissions: ['customer.read'],
+        finance: FINANCE,
+        store: { defaultsOffered: true, widgets: stored },
+      })
+      const invoiceCalls: string[] = []
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname
+        if (path.startsWith('/api/sales/invoices')) invoiceCalls.push(path)
+      })
+      await page.goto('/dashboard')
+
+      await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+      for (const title of titles) await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0)
+      expect(mocks.finance.requests).toEqual([])
+      expect(invoiceCalls).toEqual([])
+      await attach(page, testInfo, 'dashboard-finance-cards-no-right-de-desktop')
+      expect(problems).toEqual([])
+    })
+
+    test('with bank and dunning switched off their cards are absent and not requested', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS, finance: { ...FINANCE, modules: false } })
+      await page.goto('/dashboard')
+
+      await expect(cardOf(page, TEMPLATES.purchaseBillsDue).getByText('€ 4.210,50')).toBeVisible()
+      await expect(page.getByRole('button', { name: TEMPLATES.bankOpenLines, exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: TEMPLATES.dunningDue, exact: true })).toHaveCount(0)
+      expect(mocks.finance.requests.filter((path) => /dunning|bank-reconciliation/.test(path))).toEqual([])
+      await expect.poll(mocks.storedWidgetsServed).toBe(true)
+      await testInfo.attach('dashboard-finance-cards-modules-off-de-desktop', {
+        body: await page.locator('.dashboard-widgets-grid').screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+  })
+
+  test.describe('AUT-2869: a widget click says which filter the list shows', () => {
+    const chips = workshopDe.orders.list.quickFilters
+    const marksDe = workshopDe.orders.list.filterMarks
+    const mark = (page: Page, field: string) => page.getByTestId(`workshop-order-filter-mark-${field}`)
+    const orderChip = (page: Page, key: string) => page.getByTestId(`workshop-order-quick-filter-${key}`)
+    const widgetTitle = (page: Page, title: string) => page.locator('.dashboard-widgets-grid').getByRole('button', { name: title, exact: true })
+
+    /** First visit with the role defaults, clicked once every card has loaded (leaving earlier cancels reads). */
+    async function clickTemplate(page: Page, title: string) {
+      const problems = trackProblems(page)
+      const requests = await mockDashboard(page)
+      // Header sums and count of the bill list, which `purchaseBillsOpen` opens.
+      await mockPurchaseInvoiceSummary(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/capped-count'), (route) => route.fulfill(json({ count: 0, isCapped: false })))
+      await page.goto('/dashboard')
+      await expect.poll(requests.storedWidgetsServed).toBe(true)
+      await widgetsLoaded(page)
+      await widgetTitle(page, title).click()
+      return problems
+    }
+
+    const TEMPLATE_CHIPS = [
+      { name: 'workshopToday', title: TEMPLATES.workshopToday, chip: 'workshop-order-quick-filter-today' },
+      { name: 'workshopReady', title: TEMPLATES.workshopReady, chip: 'workshop-order-quick-filter-pickup' },
+      { name: 'purchaseBillsOpen', title: TEMPLATES.purchaseBillsOpen, chip: 'status-quick-filter-POSTED' },
+    ]
+    for (const { name, title, chip } of TEMPLATE_CHIPS) {
+      test(`template ${name} presses its chip`, async ({ page }, testInfo) => {
+        const problems = await clickTemplate(page, title)
+        await expect(page.getByTestId(chip)).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+        await attach(page, testInfo, `aut-2869-template-${name}-chip-de-1280`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    // AUT-2857: with the receivables right both invoice cards lead to the open items, which have their own filter bar.
+    const RECEIVABLE_TARGETS = [
+      { name: 'invoicesOverdue', title: TEMPLATES.invoicesOverdue, url: /\/finance\/receivables\?overdueOnly=true$/, overdueOnly: 'true' },
+      { name: 'invoicesOpen', title: TEMPLATES.invoicesOpen, url: /\/finance\/receivables$/, overdueOnly: 'false' },
+    ]
+    for (const { name, title, url, overdueOnly } of RECEIVABLE_TARGETS) {
+      test(`template ${name} opens the open items with its filter`, async ({ page }) => {
+        const problems = await clickTemplate(page, title)
+        await expect(page).toHaveURL(url)
+        await expect(page.getByRole('button', { name: deFinance.receivables.filters.overdueOnly, exact: true })).toHaveAttribute('aria-pressed', overdueOnly)
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('template workshopByStatus names its four open statuses as a removable mark', async ({ page }, testInfo) => {
+      const problems = await clickTemplate(page, TEMPLATES.workshopByStatus)
+      // Its statuses (AUT-2863) are those of no chip: "open" leaves out the completed orders.
+      const statuses = mark(page, 'statuses')
+      await expect(statuses).toHaveText(marksDe.status.replace('{{value}}', 'Geplant, Annahme, In Bearbeitung, Abgeschlossen'))
+      await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'false')
+      await attach(page, testInfo, 'aut-2869-template-workshopByStatus-mark-de-1280')
+      await statuses.click()
+      await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'true')
+      expect(problems).toEqual([])
+    })
+
+    test('the "Abgeschlossen" row of Aufträge nach Status presses "done, not invoiced"', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const requests = await mockDashboard(page)
+      await page.goto('/dashboard')
+      await expect.poll(requests.storedWidgetsServed).toBe(true)
+      await widgetsLoaded(page)
+      await page.locator('.dashboard-widgets-grid').getByRole('link', { name: /^Abgeschlossen \d+$/ }).click()
+      await expect(orderChip(page, 'ready')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+      await attach(page, testInfo, 'aut-2869-row-completed-chip-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    test('template gewaehrleistungDue opens the list on its 30 day window', async ({ page }, testInfo) => {
+      const problems = await clickTemplate(page, TEMPLATES.gewaehrleistungDue)
+      await expect(page.getByRole('combobox', { name: /Zeitraum/ })).toHaveValue('30')
+      await attach(page, testInfo, 'aut-2869-template-gewaehrleistungDue-window-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    for (const width of [1280, 375]) {
+      test(`template workshopOverdue names its filters as removable marks at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 800 })
+        const problems = await clickTemplate(page, TEMPLATES.workshopOverdue)
+        await expect(mark(page, 'statuses')).toHaveText(marksDe.status.replace('{{value}}', chips.open))
+        const before = mark(page, 'scheduled_before')
+        await expect(before).toHaveText(marksDe.scheduledBefore.replace('{{value}}', marksDe.today))
+        await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'false')
+        if (width < 768) await expectTouchTarget(before)
+        await expect(page.getByText('WA-4').first()).toBeVisible()
+        await expect(page.getByText('WA-1')).toHaveCount(0)
+        await attach(page, testInfo, `aut-2869-overdue-marks-de-${width}`)
+
+        await before.click()
+        await expect(page).not.toHaveURL(/filter_scheduled_before/)
+        await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+        await expect(page.getByText('WA-1').first()).toBeVisible()
+        await attach(page, testInfo, `aut-2869-overdue-mark-removed-de-${width}`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    // A donut of all orders under an own name: it stays a pie, while the role default is a bar list (AUT-2863).
+    const donut = {
+      id: 'donut', name: 'Alle Aufträge je Status', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
+      href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-10-01T00:00:00.000Z',
+    }
+    /** One status only, so the donut has exactly the segment under test. */
+    const ordersIn = (status: string) => [{ ...createMockWorkshopOrder({ id: 's1', order_number: 'WA-9', status }), scheduled_start_at: atVienna(-1, 9) }]
+
+    async function clickSegment(page: Page, status: string) {
+      const requests = await mockDashboard(page, { orders: ordersIn(status), store: { defaultsOffered: true, widgets: [donut] } })
+      await page.goto('/dashboard')
+      await widgetsLoaded(page)
+      await page.locator('.recharts-pie-sector').first().click()
+      return requests
+    }
+
+    for (const locale of [
+      { language: 'de', marks: marksDe, status: 'Verrechnet' },
+      { language: 'en', marks: workshopEn.orders.list.filterMarks, status: 'Invoiced' },
+    ]) {
+      test(`an INVOICED donut segment shows a removable status mark (${locale.language})`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), locale.language)
+        await clickSegment(page, 'INVOICED')
+        const statusMark = mark(page, 'status')
+        await expect(statusMark).toHaveText(locale.marks.status.replace('{{value}}', locale.status))
+        await expect(page.getByText('WA-9').first()).toBeVisible()
+        await attach(page, testInfo, `aut-2869-segment-invoiced-mark-${locale.language}-1280`)
+        await statusMark.click()
+        await expect(page).not.toHaveURL(/filter_status/)
+        await expect(statusMark).toHaveCount(0)
+        await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'true')
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('a COMPLETED donut segment presses "done, not invoiced" instead of a mark', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await clickSegment(page, 'COMPLETED')
+      await expect(orderChip(page, 'ready')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+      await attach(page, testInfo, 'aut-2869-segment-completed-chip-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    const STORED = [
+      { name: 'Zu verrechnen', href: '/workshop/orders?filter_statuses=COMPLETED', chip: 'ready', shot: 'completed' },
+      {
+        name: 'Heute in der Halle',
+        href: '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today&filter_scheduled_before=tomorrow',
+        chip: 'today',
+        shot: 'today',
+      },
+    ]
+    for (const stored of STORED) {
+      test(`a stored filter_statuses widget (${stored.shot}) still loads and presses its chip`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        const widget = { ...storedReadyWidget, name: stored.name, href: stored.href }
+        const { list } = await mockDashboard(page, { store: { defaultsOffered: true, widgets: [widget] } })
+        await page.goto('/dashboard')
+        await widgetsLoaded(page)
+        await widgetTitle(page, stored.name).click()
+        await expect(orderChip(page, stored.chip)).toHaveAttribute('aria-pressed', 'true')
+        expect(list.at(-1)?.searchParams.get('statuses')).toBe(new URL(stored.href, 'http://localhost').searchParams.get('filter_statuses'))
+        await attach(page, testInfo, `aut-2869-stored-${stored.shot}-chip-de-1280`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('a mark stays next to the empty state and next to the list error', async ({ page }, testInfo) => {
+      const requests = await mockDashboard(page, { orders: [] })
+      await page.goto('/workshop/orders?filter_status=CANCELLED')
+      await expect(mark(page, 'status')).toBeVisible()
+      await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible()
+      await attach(page, testInfo, 'aut-2869-mark-empty-list-de-1280')
+
+      requests.failList = true
+      await page.reload()
+      await expect(mark(page, 'status')).toBeVisible()
+      await expect(page.getByRole('alert').first()).toBeVisible()
+      await attach(page, testInfo, 'aut-2869-mark-list-error-de-1280')
     })
   })
 })

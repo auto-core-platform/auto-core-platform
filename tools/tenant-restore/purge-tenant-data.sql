@@ -97,6 +97,8 @@ VALUES
   ('leave_requests'),
   ('legal_entity_accounting_profiles'),
   ('legal_entity_bank_accounts'),
+  ('legal_entity_e_invoice_approvals'),
+  ('legal_entity_e_invoice_settings'),
   ('legal_entity_finance_settings'),
   ('margin_rules'),
   ('migration_runs'),
@@ -110,6 +112,7 @@ VALUES
   ('vehicle_make_aliases'),
   ('vendor_bank_confirmations'),
   ('voice_note_rate_limits'),
+  ('attendance_correction_requests'),
   ('bank_transactions'),
   ('bays'),
   ('cost_bearer_payers'),
@@ -121,6 +124,7 @@ VALUES
   ('customer_notes'),
   ('document_brand_extractions'),
   ('domain_events'),
+  ('e_invoice_recipient_requirements'),
   ('employee_work_schedules'),
   ('fiscal_registers'),
   ('import_jobs'),
@@ -147,6 +151,7 @@ VALUES
   ('workshop_kpi_targets'),
   ('workshop_online_booking_settings'),
   ('workshop_opening_hours'),
+  ('bank_legacy_filings'),
   ('catalog_item_default_locations'),
   ('catalog_price_histories'),
   ('document_brand_profiles'),
@@ -177,7 +182,6 @@ VALUES
   ('putaway_lines'),
   ('sales_orders'),
   ('scanner_receipts'),
-  ('tyre_sets'),
   ('vehicle_media'),
   ('vehicle_parties'),
   ('vehicle_purchases'),
@@ -195,9 +199,6 @@ VALUES
   ('sales_order_items'),
   ('scanner_receipt_reversals'),
   ('stock_transfers'),
-  ('tyre_set_events'),
-  ('tyre_set_outbound_assignments'),
-  ('tyre_set_preparations'),
   ('vehicle_equipment_free_text_items'),
   ('vehicle_equipment_selections'),
   ('vehicle_listings'),
@@ -241,14 +242,18 @@ VALUES
   ('invoice_items'),
   ('parts_reservations'),
   ('signature_request_events'),
+  ('tyre_sets'),
   ('warranty_claim_lines'),
   ('workshop_check_ins'),
   ('workshop_estimate_approvals'),
   ('workshop_inspection_items'),
   ('credit_note_items'),
   ('inventory_transactions'),
-  ('tyre_measurements'),
+  ('tyre_set_events'),
+  ('tyre_set_outbound_assignments'),
+  ('tyre_set_preparations'),
   ('workshop_media'),
+  ('tyre_measurements'),
   ('tyre_wheel_readings');
 
 CREATE TEMP TABLE tenant_restore_allowed_global_tables (
@@ -291,6 +296,9 @@ VALUES
   ('agent_action_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('agent_policy_rules', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('agent_proposals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('attendance_correction_requests', 'attendance_events', 'tenant_id,event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('attendance_correction_requests', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('attendance_correction_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'attendance_events', 'tenant_id,corrects_event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -303,6 +311,11 @@ VALUES
   ('bank_export_batches', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('bank_legacy_filings', 'bank_export_batches', 'tenant_id,export_batch_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'bank_export_batches', 'tenant_id,reversal_batch_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'bank_transactions', 'tenant_id,bank_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_legacy_filings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_statement_imports', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_statement_imports', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_statement_imports', 'users', 'uploaded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -399,6 +412,9 @@ VALUES
   ('domain_events', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('dunning_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('e_invoice_recipient_requirements', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('e_invoice_recipient_requirements', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('e_invoice_recipient_requirements', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_productivity', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -586,6 +602,10 @@ VALUES
   ('legal_entity_accounting_profiles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_bank_accounts', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('legal_entity_bank_accounts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('legal_entity_e_invoice_approvals', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('legal_entity_e_invoice_approvals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('legal_entity_e_invoice_settings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('legal_entity_e_invoice_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_finance_settings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('legal_entity_finance_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -652,6 +672,7 @@ VALUES
   ('purchase_invoice_payments', 'users', 'recorded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('purchase_invoices', 'purchase_invoices', 'tenant_id,reverses_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'users', 'cancelled_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoices', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -807,6 +828,7 @@ VALUES
   ('tyre_sets', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'SET NULL', 'CASCADE'),
   ('tyre_sets', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'vehicles', 'vehicle_id', 'id', 'SET NULL', 'CASCADE'),
+  ('tyre_sets', 'workshop_task_line_items', 'tenant_id,storage_fee_line_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('tyre_storage_media', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_storage_media', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_storage_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1168,6 +1190,9 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."inspector_evidence_revisions"
 SET "predecessor_revision_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."purchase_invoices"
+SET "reverses_invoice_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."attendance_events"
 SET "corrects_event_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1180,9 +1205,15 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 
 DELETE FROM public."tyre_wheel_readings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_measurements"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."tyre_measurements"
+DELETE FROM public."tyre_set_preparations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_outbound_assignments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_transactions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1195,6 +1226,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_check_ins"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."warranty_claim_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_sets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."signature_request_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1282,12 +1315,6 @@ DELETE FROM public."vehicle_equipment_selections"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_free_text_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."tyre_set_preparations"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."tyre_set_outbound_assignments"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."tyre_set_events"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_receipt_reversals"
@@ -1321,8 +1348,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_parties"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_media"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."tyre_sets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1384,6 +1409,8 @@ DELETE FROM public."catalog_price_histories"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_item_default_locations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."bank_legacy_filings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_opening_hours"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_online_booking_settings"
@@ -1436,6 +1463,8 @@ DELETE FROM public."fiscal_registers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."employee_work_schedules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."e_invoice_recipient_requirements"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."domain_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."document_brand_extractions"
@@ -1457,6 +1486,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bays"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_transactions"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."attendance_correction_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."voice_note_rate_limits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1483,6 +1514,10 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."margin_rules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_finance_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."legal_entity_e_invoice_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."legal_entity_e_invoice_approvals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_bank_accounts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

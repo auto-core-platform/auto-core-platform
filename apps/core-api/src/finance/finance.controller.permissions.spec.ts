@@ -123,3 +123,19 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     }
   });
 });
+
+describe('FinanceController revenue report role matrix (AUT-4415)', () => {
+  const handler = proto.getRevenueStatement as Handler;
+
+  it.each(['OWNER', 'ADMIN', 'ACCOUNTING'])('%s can open it', async (role) => {
+    const { guard, context } = guardFor(role, handler);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it.each(['SALES', 'TECH', 'DEMO'])('%s is denied', async (role) => {
+    const { guard, context } = guardFor(role, handler);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+});

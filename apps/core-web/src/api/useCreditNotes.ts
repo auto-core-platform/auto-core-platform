@@ -18,6 +18,7 @@ export type CreateCreditNoteDto = components['schemas']['CreateCreditNoteDto']
 export type UpdateCreditNoteDto = components['schemas']['UpdateCreditNoteDto']
 export type FinalizeCreditNoteDto = components['schemas']['FinalizeCreditNoteDto']
 export type VoidCreditNoteDto = components['schemas']['VoidCreditNoteDto']
+export type CreditNoteStockReturnsResponseDto = components['schemas']['CreditNoteStockReturnsResponseDto']
 export type InvoiceCreditContextResponseDto =
   components['schemas']['InvoiceCreditContextResponseDto']
 
@@ -36,6 +37,8 @@ export const creditNoteKeys = {
     [...creditNoteKeys.all, 'capped-count', filters] as const,
   draftCount: (digest: string | undefined) => [...creditNoteKeys.all, 'draft-count', digest] as const,
   detail: (id: string) => [...creditNoteKeys.all, 'detail', id] as const,
+  stockReturnsAll: () => [...creditNoteKeys.all, 'stock-returns'] as const,
+  stockReturns: (id: string) => [...creditNoteKeys.stockReturnsAll(), id] as const,
   invoiceContext: (invoiceId: string) =>
     [...creditNoteKeys.all, 'invoice-context', invoiceId] as const,
 }
@@ -126,6 +129,22 @@ export function useInvoiceCreditContext(invoiceId: string) {
     },
     enabled: Boolean(invoiceId),
   })
+}
+
+/** Read-only proposal: one total discount spread over the invoice lines. */
+export async function fetchCreditDiscountProposal(
+  invoiceId: string,
+  payload: components['schemas']['DistributeCreditDiscountDto'],
+) {
+  const response = await fetchWithAuth(`/api/invoices/${invoiceId}/credit-notes/distribution`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    await parseError(response, 'Failed to distribute the discount')
+  }
+  return response.json() as Promise<components['schemas']['CreditDiscountDistributionResponseDto']>
 }
 
 export function useCreateCreditNote() {
@@ -301,3 +320,18 @@ export async function generateAndDownloadCreditNotePdf(
   })
 }
 
+/** How much of each credited stock item is back in stock (AUT-2949). */
+export function useCreditNoteStockReturns(id: string) {
+  return useQuery<CreditNoteStockReturnsResponseDto>({
+    queryKey: creditNoteKeys.stockReturns(id),
+    enabled: Boolean(id),
+    staleTime: 0,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${CREDIT_NOTES_API}/${id}/stock-returns`)
+      if (!response.ok) {
+        await parseError(response, 'Failed to fetch stock return state')
+      }
+      return response.json()
+    },
+  })
+}

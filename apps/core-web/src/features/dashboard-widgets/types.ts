@@ -1,14 +1,21 @@
+import type { PermissionId } from '@/access/access'
+
 export type DashboardSourceLabelKey =
+  | 'dashboard.sources.credit-notes'
+  | 'dashboard.sources.estimates'
   | 'dashboard.sources.customers'
   | 'dashboard.sources.gewaehrleistung-due'
   | 'dashboard.sources.inventory'
   | 'dashboard.sources.invoices'
+  | 'dashboard.sources.parts-shortages'
   | 'dashboard.sources.pickerl-due'
   | 'dashboard.sources.purchase-bills'
   | 'dashboard.sources.purchase-orders'
   | 'dashboard.sources.sales-orders'
+  | 'dashboard.sources.stock-transfers'
   | 'dashboard.sources.vehicles'
   | 'dashboard.sources.vendors'
+  | 'dashboard.sources.workshop-pick-list'
   | 'dashboard.sources.workshop-orders'
 
 export type DashboardFieldLabelKey =
@@ -16,11 +23,15 @@ export type DashboardFieldLabelKey =
   | 'dashboard.fields.billNumber'
   | 'dashboard.fields.brand'
   | 'dashboard.fields.city'
+  | 'dashboard.fields.creditNoteNumber'
+  | 'dashboard.fields.estimateNumber'
+  | 'dashboard.fields.toSite'
   | 'dashboard.fields.customer'
   | 'dashboard.fields.customerLastName'
   | 'dashboard.fields.description'
   | 'dashboard.fields.dueMonth'
   | 'dashboard.fields.email'
+  | 'dashboard.fields.fromSite'
   | 'dashboard.fields.invoiceNumber'
   | 'dashboard.fields.items'
   | 'dashboard.fields.lastName'
@@ -35,6 +46,7 @@ export type DashboardFieldLabelKey =
   | 'dashboard.fields.price'
   | 'dashboard.fields.status'
   | 'dashboard.fields.totalAmount'
+  | 'dashboard.fields.transferNumber'
   | 'dashboard.fields.type'
   | 'dashboard.fields.vehicle'
   | 'dashboard.fields.vehicleMake'
@@ -53,7 +65,14 @@ export type DashboardWidgetTemplateKey =
   | 'purchaseBillsOpen'
   | 'invoicesOverdue'
   | 'invoicesOpen'
+  | 'purchaseBillsDue'
+  | 'bankOpenLines'
+  | 'dunningDue'
   | 'gewaehrleistungDue'
+  | 'partsShortages'
+  | 'purchaseOrdersOverdue'
+  | 'pickingToday'
+  | 'stockTransfersOpen'
 
 export type DashboardWidgetDisplayType = 'list' | 'donut' | 'metric'
 export type DashboardWidgetMetricCalculation = 'count' | 'sum'
@@ -61,7 +80,7 @@ export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 export type DashboardWidgetFieldType = 'categorical' | 'number' | 'currency'
 
 /** Wire values of this field are enum codes; the widget shows the label the source list shows. */
-export type DashboardWidgetEnumFormat = 'status' | 'pickerlStatus' | 'customerType' | 'isoMonth' | 'calendarDay'
+export type DashboardWidgetEnumFormat = 'status' | 'estimateStatus' | 'pickerlStatus' | 'customerType' | 'isoMonth' | 'calendarDay'
 
 export interface DashboardWidgetFieldDefinition {
   key: string
@@ -74,13 +93,21 @@ export interface DashboardWidgetFieldDefinition {
    * filters by the values it accepts; other segments are not clickable.
    */
   listFilter?: false | ((value: string) => boolean)
+  /** The list's own URL parameter for this field, when it is not `filter_<key>`. */
+  listParam?: string
+  /** Row field a donut reads instead of `key`, when the list filters by `key` but shows another value (customer name). */
+  valueKey?: string
 }
 
 export interface DashboardWidgetTableSource {
   sourceKey: string
   labelKey: DashboardSourceLabelKey
+  /** Read permission of the list behind the source; without it the list offers no dashboard button. */
+  permission: PermissionId
   fields: DashboardWidgetFieldDefinition[]
   listPreviewFields: string[]
+  /** Preview fields shown as a date or an open amount instead of the raw wire value. */
+  previewFormats?: Record<string, 'dateTime' | 'dueDate' | 'openAmount'>
   /** Route of the record behind a list row; null when the row has no id. Omitted when the source has no detail page. */
   detailHref?: (row: unknown) => string | null
 }

@@ -66,3 +66,9 @@ export function canConfirmWithEnter(
   if (!assessment) return false
   return assessment.confidence !== 'WEAK' || isExplicit
 }
+
+/** How many suggestions share the top score; 0 when one is clearly best (the list is sorted by score). */
+export function countTiedTopSuggestions(suggestions: readonly BankSuggestion[]): number {
+  const tied = suggestions.filter((suggestion) => suggestion.score === suggestions[0].score).length
+  return tied > 1 ? tied : 0
+}

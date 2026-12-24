@@ -23,8 +23,8 @@ const DESKTOP = { width: 1280, height: 800 }
 
 type Role = 'SALES' | 'ACCOUNTING'
 
-async function setup(page: Page, options: { role?: Role; overdue?: boolean; lang?: 'de' | 'en' } = {}) {
-  const { role = 'SALES', overdue = true, lang = 'de' } = options
+async function setup(page: Page, options: { role?: Role; overdue?: boolean; lang?: 'de' | 'en'; asOf?: string } = {}) {
+  const { role = 'SALES', overdue = true, lang = 'de', asOf = null } = options
   await page.addInitScript(
     ([r, l]) => {
       window.localStorage.setItem('e2e-active-role', r)
@@ -45,6 +45,8 @@ async function setup(page: Page, options: { role?: Role; overdue?: boolean; lang
   await mockNoLegacyDocuments(page)
   await empty('/api/me/sites')
   await empty('/api/saved-views')
+  // AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+  await empty('/api/inventory/stock-at-site')
   await empty(new RegExp(`/api/customers/${CUSTOMER_ID}/.+`))
   await empty(/\/api\/tyre-sets\/by-customer\/.*/)
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
@@ -63,7 +65,7 @@ async function setup(page: Page, options: { role?: Role; overdue?: boolean; lang
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(FLAG_URL), (route) => {
     calls.flag += 1
-    return route.fulfill({ json: { customer_id: CUSTOMER_ID, has_overdue: overdue } })
+    return route.fulfill({ json: { customer_id: CUSTOMER_ID, has_overdue: overdue, as_of: asOf } })
   })
   return calls
 }
@@ -116,6 +118,25 @@ test.describe('Overdue invoices hint at the counter (AUT-2823)', () => {
     expect(errors).toEqual([])
     await shot(page, testInfo, 'overdue-invoices-hint-order-detail-de-375')
   })
+
+  for (const { lang, sales, customers } of [
+    { lang: 'de', sales: deSales, customers: deCustomers },
+    { lang: 'en', sales: enSales, customers: enCustomers },
+  ] as const) {
+    test(`WHEN legacy items are overdue THEN the counter hint names the snapshot date without amounts (${lang})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(PHONE)
+      const errors = trackErrors(page)
+      await setup(page, { lang, asOf: '2026-07-22' })
+      await pickCustomer(page, sales.orders.create.title)
+
+      await expect(hint(page)).toContainText(customers.detail.overdueInvoicesHint)
+      await expect(hint(page)).toContainText(customers.detail.overdueInvoicesHintAsOf.replace('{{date}}', '22. Juli 2026'))
+      await expect(hint(page)).not.toContainText(/€|EUR|\d,\d{2}/)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      expect(errors).toEqual([])
+      await shot(page, testInfo, `overdue-invoices-hint-order-create-stand-${lang}-375`)
+    })
+  }
 
   test('WHEN nothing is overdue THEN the new order shows no hint', async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE)

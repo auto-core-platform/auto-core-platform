@@ -82,6 +82,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'preferred_language',
     'legacy_restricted_at',
     'payment_terms_days',
+    'mail_stop',
+    'privacy_objection',
     ...TIMESTAMPS,
   ],
   LeaveRequest: [
@@ -140,6 +142,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'quantity',
     'unit_price',
     'gross_unit_price',
+    'tax_rate',
     'cost_price_est',
     'hourly_rate_snapshot',
     'standard_aw',
@@ -185,6 +188,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'SalesOrderItem',
   'Invoice',
   'InvoiceItem',
+  // Written by the credit note service with business columns only (no document snapshot).
+  'CreditNote',
   'WorkshopOrder',
   'WorkshopCheckIn',
   'WorkshopEstimate',
@@ -282,10 +287,16 @@ const POLICY_ALIASES: Readonly<Record<string, string>> = {
   VEHICLE_PARTY: 'VehicleParty',
 };
 
-/** Holder reference of a vehicle: the reference columns are IDs, the free-text reservation note is not. */
+/**
+ * Full-row entity types minus these columns:
+ * - Vehicle: the reference columns are IDs, the free-text reservation note is not.
+ * - WorkshopCheckIn: the signed snapshot holds the customer's contact data and request (AUT-3907), and the signer
+ *   name is usually the customer's; `content_sha256` still proves the content.
+ */
 export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
   {
     Vehicle: ['reservation_note'],
+    WorkshopCheckIn: ['snapshot_json', 'signed_by_name'],
   };
 
 const DEFAULT_TABLES: AuditFieldPolicyTables = {

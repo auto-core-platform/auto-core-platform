@@ -11,6 +11,7 @@ import { BatchSkippedNotice, ConfirmWarningDialog, useWarningConfirmation } from
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
+import { ApprovalsHistoryPaging } from './ApprovalsTab.historyPaging'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
 import { RejectProposalDialog } from './RejectProposalDialog'
 import { AgentLoadingState } from '@/components/agent/agent-tab-parts'
@@ -67,27 +68,29 @@ export function ApprovalsTab({
       <BatchSelectionBar batch={batch} />
       <BatchSkippedNotice skipped={batch.skipped} />
 
-      {/* Proposal Cards */}
-      {!isLoading && !isError && displayRows.length > 0 && (
-        <div
-          className="space-y-4"
-          data-testid={pendingOnly ? 'triage-inbox-list' : 'proposals-list'}
-        >
-          <ApprovalsRows
-            rows={displayRows}
-            batch={batch}
-            canBatch={canBatch}
-            expandedId={expandedId}
-            approve={approveMutation}
-            onExpandedChange={setExpandedId}
-            onApprove={confirmation.requestApprove}
-            onReject={setRejectingProposal}
-            completingId={completingId}
-            onComplete={handleComplete}
-            onSelectTraceId={onSelectTraceId}
-          />
-        </div>
-      )}
+      <ApprovalsHistoryPaging query={inbox.historyQuery} active={!pendingOnly}>
+        {/* Proposal Cards */}
+        {!isLoading && !isError && displayRows.length > 0 && (
+          <div
+            className="space-y-4"
+            data-testid={pendingOnly ? 'triage-inbox-list' : 'proposals-list'}
+          >
+            <ApprovalsRows
+              rows={displayRows}
+              batch={batch}
+              canBatch={canBatch}
+              expandedId={expandedId}
+              approve={approveMutation}
+              onExpandedChange={setExpandedId}
+              onApprove={confirmation.requestApprove}
+              onReject={setRejectingProposal}
+              completingId={completingId}
+              onComplete={handleComplete}
+              onSelectTraceId={onSelectTraceId}
+            />
+          </div>
+        )}
+      </ApprovalsHistoryPaging>
 
       <ConfirmWarningDialog {...confirmation.dialog} />
 

@@ -205,6 +205,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       p.agentPolicyRule.deleteMany({ where: { tenant_id: { not: null } } }),
   },
   { table: 'agent_proposals', clean: (p) => p.agentProposal.deleteMany() },
+  {
+    table: 'attendance_correction_requests',
+    clean: (p) => p.attendanceCorrectionRequest.deleteMany(),
+  },
   { table: 'attendance_events', clean: (p) => p.attendanceEvent.deleteMany() },
   {
     table: 'audit_integrity_checks',
@@ -261,6 +265,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
+  {
+    table: 'bank_legacy_filings',
+    clean: (p) => p.bankLegacyFiling.deleteMany(),
+  },
   {
     table: 'bank_export_batches',
     clean: (p) => p.bankExportBatch.deleteMany(),
@@ -451,6 +459,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'margin_rules', clean: (p) => p.marginRule.deleteMany() },
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
+  {
+    table: 'e_invoice_recipient_requirements',
+    clean: (p) => p.eInvoiceRecipientRequirement.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_approvals',
+    clean: (p) => p.legalEntityEInvoiceApproval.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_settings',
+    clean: (p) => p.legalEntityEInvoiceSetting.deleteMany(),
+  },
   {
     table: 'legal_entity_finance_settings',
     clean: (p) => p.legalEntityFinanceSettings.deleteMany(),

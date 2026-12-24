@@ -137,12 +137,13 @@ This document defines when deletion is allowed in Auto Core Platform.
 | VehicleLedgerEntry | No | Immutable vehicle cost/movement audit trail; never deleted through ordinary APIs. |
 | LaborCategory | Conditional | Allow only when no `LaborOperation` references it, no child categories exist, and it is not `CatalogProviderSettings.default_labor_category_id`. `WorkshopTaskLineItem.labor_category_id` uses `ON DELETE SET NULL` (hourly/cost rates are snapshotted on the line). |
 | LaborOperation | Soft-delete only | Set `is_active = false`; hard delete is not allowed through the API. |
-| Employee | Soft-disable preferred | Set `is_active = false`. Hard delete returns `409` if `WorkshopOrder.mechanic_id`, work records (`WorkshopTask`, `WorkshopMedia`, `WorkshopVoiceNoteDraft`, `LaborEntry`), HR records (`AttendanceEvent`, `LeaveRequest`, `EmployeeLeaveBalance`), or retained `InspectorEvidenceRevision` rows reference this employee. `EmployeeWorkSchedule` rows cascade on employee hard-delete — not a separate 409 reason. |
+| Employee | Soft-disable preferred | Set `is_active = false`. Hard delete returns `409` if `WorkshopOrder.mechanic_id`, work records (`WorkshopTask`, `WorkshopMedia`, `WorkshopVoiceNoteDraft`, `LaborEntry`), HR records (`AttendanceEvent`, `AttendanceCorrectionRequest`, `LeaveRequest`, `EmployeeLeaveBalance`), or retained `InspectorEvidenceRevision` rows reference this employee. `EmployeeWorkSchedule` rows cascade on employee hard-delete — not a separate 409 reason. |
 | EmployeeProductivity | No API delete | Effective-dated productive share per employee (AUT-3943); same date overwrites. Rows cascade on employee hard-delete or tenant purge. |
 | EmployeeWorkSchedule | No API delete | Versioned expected work pattern per employee. Correct times via PATCH; add versions via POST. Rows cascade on employee hard-delete or tenant purge. Parent PATCH is audited. |
 | EmployeeWorkScheduleDay | No direct delete | Seven weekday rows per schedule version; managed by parent `EmployeeWorkSchedule` lifecycle. Cascade with parent schedule. |
 | EmployeeLeaveBalance | No API delete | Update allowance/carryover through the leave-balance API. Rows are removed only during tenant purge. |
 | LeaveRequest | Soft-cancel | Set `status = CANCELLED`; no hard-delete API. |
+| AttendanceCorrectionRequest | No delete | Employee requests for a wrong or forgotten punch; the decision (`status`, actor, note) stays on the row. |
 | AttendanceEvent | No delete | Immutable attendance log; corrections are additional events. |
 | Bay | Soft-disable preferred | Set `is_active = false`. Hard delete blocked if `WorkshopOrder.bay_id` references this bay. |
 | TyreSet | Conditional | Hard delete only when no `TyreSetEvent` exists (FK RESTRICT; otherwise 409 — record a dispose event instead). Not inventory — no ledger impact. |
@@ -194,6 +195,8 @@ The following are the **accepted policy baseline** from [ADR-0023](internal/01-A
 | CreditNote | No | DRAFT may transition to VOID without a number. FINALIZED and VOID are retained; no hard-delete endpoint. |
 | CreditNoteItem | Draft-parent edits only | Draft line replacement allowed; finalized/void lines retained. No independent deletion endpoint. |
 | CreditNoteSequence | No | Numbering integrity record; never reset/recycle consumed numbers or delete through ordinary APIs. |
+| E-invoice original, hybrid, inbound receipt and validation evidence (proposed under [ADR-0054](internal/01-ADR/2026-12-22-structured-e-invoicing.md)) | No ordinary delete | Retain exact generations, digests, reports and owner links under the approved retention schedule and legal holds. Cancellation, customer erasure and purchase draft deletion cannot cascade into evidence. Restrict expiry to an audited retention job after hold and deadline checks. |
+| E-invoice private staging (proposed) | Verified cleanup only | Keep the sole copy during failure, retries or quarantine. Remove only the staging copy after generation-specific reads confirm SHA-256, the complete required artifact set and durable evidence. An upload acknowledgement or age alone is insufficient. |
 | LegalEntityAccountingProfile | No after use | Versioned updates; no ordinary delete endpoint once used. Frozen document/run allocations survive profile changes. |
 | AccountingExport | No | Retain exact bytes, manifest, frozen profile, checksum and actor/time. No ordinary delete endpoint or short TTL. |
 

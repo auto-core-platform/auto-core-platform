@@ -339,6 +339,15 @@ export function canCreateVehicleCampaign(access: Access | null | undefined): boo
   return can(access, 'vehicle.campaign.create')
 }
 
+/** Art. 15 and Art. 20 downloads: admins only, as the API enforces. */
+export function canExportCustomerData(access: Access | null | undefined): boolean {
+  return can(access, 'customer.gdpr_export')
+}
+
+export function canEraseCustomerData(access: Access | null | undefined): boolean {
+  return can(access, 'customer.erase')
+}
+
 /** Who may read the consent ledger and the privacy declaration card. */
 export function canReadCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.read')
@@ -347,6 +356,11 @@ export function canReadCustomerConsent(access: Access | null | undefined): boole
 /** Same roles as the customer consent ledger. */
 export function canManageCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.record')
+}
+
+/** Lifting an Art. 21 objection is for owner and admin only. */
+export function canLiftCustomerPrivacyObjection(access: Access | null | undefined): boolean {
+  return can(access, 'customer.privacy_objection.lift')
 }
 
 /** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */
@@ -452,7 +466,29 @@ export function canWriteTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.update')
 }
 
-/** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). TECH can only measure. */
+/** Einlagern, Auslagern, Umlagern and Entsorgen of an existing set; TECH holds the first three (AUT-4182). */
+export function canCheckInTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.check_in')
+}
+
+export function canCheckOutTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.check_out')
+}
+
+export function canMoveTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.move')
+}
+
+export function canDisposeTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.dispose')
+}
+
+/** Billing the storage fee: desk work, not part of the technician's Einlagern (AUT-4159, AUT-4182). */
+export function canBillTyreStorageFee(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.update')
+}
+
+/** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). Not for TECH. */
 export function canCreateTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
 }
@@ -462,9 +498,9 @@ export function canReadTyreSetsByCustomer(access: Access | null | undefined): bo
   return can(access, 'tyre.set.read')
 }
 
-/** Sign and generate the Einlagerungsschein (same permission as Einlagern). */
+/** Sign and generate the Einlagerungsschein: desk work, not part of the technician's Einlagern (AUT-4182). */
 export function canGenerateTyreReceipt(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.check_in')
+  return can(access, 'tyre.set.update')
 }
 
 /** Download and reprint of a generated Einlagerungsschein; TECH gets 403 (AUT-2493). */

@@ -42,6 +42,9 @@ import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopCheckInController } from './workshop-check-in.controller.js';
+import { WorkshopCheckInProtocolController } from './workshop-check-in-protocol.controller.js';
+import { WorkshopCheckInProtocolService } from './workshop-check-in-protocol.service.js';
+import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
 import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import { WorkshopCheckInMediaService } from './workshop-check-in-media.service.js';
 import { WorkshopCheckInOrphanUploadCleanupService } from './workshop-check-in-orphan-upload-cleanup.service.js';
@@ -130,6 +133,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     CustomerConsentModule,
     SignatureModule,
     AutosignModule,
+    NotificationSenderModule,
   ],
   controllers: [
     PublicEstimateApprovalController,
@@ -150,6 +154,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderRescheduleNoticeController,
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
+    WorkshopCheckInProtocolController,
     WorkshopEstimateDecidedConsumerWorkerController,
   ],
   providers: [
@@ -166,6 +171,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateSiteVersionListService,
     WorkshopMechanicFindingService,
     WorkshopCheckInService,
+    WorkshopCheckInProtocolService,
     WorkshopCheckInMediaService,
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,

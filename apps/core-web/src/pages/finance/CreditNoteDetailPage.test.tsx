@@ -120,6 +120,16 @@ function makeInvoice(): Invoice {
   }
 }
 
+const stockReturnState = (booked: string, remaining: string, lastBookedAt: string | null = null) => ({
+  data: {
+    creditNumber: 'CN-2026-0001',
+    lines: [{ itemId: 'cat-1', creditedQuantity: '2', bookedQuantity: booked, remainingQuantity: remaining, lastBookedAt }],
+  },
+  isError: false,
+  refetch: vi.fn(),
+})
+let stockReturnsQuery: Record<string, unknown> = stockReturnState('0', '1')
+
 function renderPage(
   creditNote: CreditNoteResponseDto = makeCreditNote(),
   query: Record<string, unknown> = { data: creditNote, isLoading: false, isError: false, error: null },
@@ -144,6 +154,7 @@ function renderPage(
     isError: false,
     error: null,
   })
+  asMock(creditNotesApi.useCreditNoteStockReturns).mockReturnValue(stockReturnsQuery)
 
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -510,6 +521,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
   describe('stock return hint', () => {
     beforeEach(() => {
       mockActiveRole = 'OWNER'
+      stockReturnsQuery = stockReturnState('0', '1')
     })
     const stockInvoice = (catalogItemId: string | null): Invoice => {
       const invoice = makeInvoice()
@@ -519,6 +531,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', pdfGeneratedAt: '2026-03-02T00:00:00.000Z' })
 
     it('WHEN a credited quantity is fractional THEN the hint shows it in de-AT format and the link keeps the dot format', () => {
+      stockReturnsQuery = stockReturnState('0', '0.5')
       renderPage(
         { ...finalized(), items: [{ id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.500', snapshot: null }] },
         undefined,
@@ -528,7 +541,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       expect(screen.getByTestId('credit-note-stock-return-hint')).toHaveTextContent(`0,5 × ${lineDescription}`)
       expect(screen.getByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).toHaveAttribute(
         'href',
-        '/inventory/cat-1/ledger?receive=1&quantity=0.5',
+        '/inventory/cat-1/ledger?receive=1&quantity=0.5&creditNote=cn-1',
       )
     })
 
@@ -551,5 +564,35 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
         expect(screen.queryByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).not.toBeInTheDocument()
       },
     )
+
+    const link = () => screen.queryByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })
+
+    it('WHEN part of the quantity is booked THEN the hint shows the booked part and links the rest', () => {
+      stockReturnsQuery = stockReturnState('1', '1', '2026-03-02T10:00:00.000Z')
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+      const hint = screen.getByTestId('credit-note-stock-return-hint')
+      expect(hint).toHaveTextContent(`1 × ${lineDescription} eingebucht am 02.03.2026`)
+      expect(hint).toHaveTextContent(`Noch offen: 1 × ${lineDescription}`)
+      expect(link()).toHaveAttribute('href', '/inventory/cat-1/ledger?receive=1&quantity=1&creditNote=cn-1')
+    })
+
+    it.each(['OWNER', 'ACCOUNTING', 'SALES'] as const)('WHEN everything is booked THEN %s sees it done without a link', (role) => {
+      mockActiveRole = role
+      stockReturnsQuery = stockReturnState('1', '0', '2026-03-02T10:00:00.000Z')
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+      const hint = screen.getByTestId('credit-note-stock-return-hint')
+      expect(hint).toHaveTextContent(deFinance.creditNotes.detail.stockReturn.doneTitle)
+      expect(hint).toHaveTextContent('eingebucht am 02.03.2026')
+      expect(link()).not.toBeInTheDocument()
+    })
+
+    it('WHEN the booked state cannot be loaded THEN no booking is offered and it can be reloaded', () => {
+      const refetch = vi.fn()
+      stockReturnsQuery = { data: undefined, isError: true, refetch }
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+      expect(link()).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: deFinance.creditNotes.detail.stockReturn.retry }))
+      expect(refetch).toHaveBeenCalled()
+    })
   })
 })

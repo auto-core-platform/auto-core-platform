@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { formatLocationLabel } from '@/lib/location-label'
 import { partBlockerLabel, type PartBlockerLine } from '../part-blockers'
+import { ReturnDemandChoice } from './ReturnDemandChoice'
 
 const RETURN_REASON_ID = 'return-staged-part-reason'
 const RETURN_SUMMARY_ID = 'return-staged-part-summary'
@@ -29,17 +30,19 @@ interface ReturnStagedPartDialogProps {
   line: PartBlockerLine | null
   isPending: boolean
   onClose: () => void
-  onConfirm: (params: { returnLocationId: string; quantity?: number }) => void | Promise<void>
+  onConfirm: (params: { returnLocationId: string; quantity?: number; stillNeeded?: boolean }) => void | Promise<void>
 }
 
 function resolveDisabledReason(
   isLocationValid: boolean,
   isQtyValid: boolean,
   maxQty: number,
+  isDemandMissing: boolean,
   t: TFunction<'workshop'>,
 ): string | null {
   if (!isLocationValid) return t('partBlockers.returnDialog.locationRequired')
   if (!isQtyValid) return t('partBlockers.returnDialog.quantityInvalid', { max: maxQty })
+  if (isDemandMissing) return t('partBlockers.returnDialog.demandRequired')
   return null
 }
 
@@ -95,6 +98,12 @@ function useReturnFields(open: boolean, line: PartBlockerLine | null) {
   const originId = line?.returnLocationId ?? ''
   const [locationId, setLocationId] = useState('')
   const [qtyText, setQtyText] = useState('')
+  // No preselection: the order line only changes on an explicit answer.
+  const [stillNeeded, setStillNeeded] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (open && lineId) setStillNeeded(null)
+  }, [open, lineId])
 
   useEffect(() => {
     if (open && lineId) setLocationId(originId)
@@ -104,7 +113,7 @@ function useReturnFields(open: boolean, line: PartBlockerLine | null) {
     if (open && lineId) setQtyText(String(maxQty))
   }, [open, lineId, maxQty])
 
-  return { maxQty, locationId, setLocationId, qtyText, setQtyText }
+  return { maxQty, locationId, setLocationId, qtyText, setQtyText, stillNeeded, setStillNeeded }
 }
 
 function RemoveOnOrderNote({ mode, qty = 0 }: { mode: ReturnStagedPartDialogMode; qty?: number }) {
@@ -152,15 +161,19 @@ export function ReturnStagedPartDialog({
 }: ReturnStagedPartDialogProps) {
   const { t } = useTranslation('workshop')
   const { data: locations = [] } = useLocations({ enabled: open })
-  const { maxQty, locationId, setLocationId, qtyText, setQtyText } = useReturnFields(open, line)
+  const { maxQty, locationId, setLocationId, qtyText, setQtyText, stillNeeded, setStillNeeded } = useReturnFields(
+    open,
+    line,
+  )
 
   const parsedQty = Number(qtyText.replace(',', '.'))
   const isQtyValid = isReturnQtyValid(mode, parsedQty, maxQty)
   const isLocationValid = locationId.trim().length > 0
 
   const selectedLocationLabel = resolveLocationLabel(locationId, locations, line)
-  const disabledReason = resolveDisabledReason(isLocationValid, isQtyValid, maxQty, t)
-  const canSubmit = !isPending && isLocationValid && isQtyValid
+  const isDemandMissing = mode === 'return' && stillNeeded === null
+  const disabledReason = resolveDisabledReason(isLocationValid, isQtyValid, maxQty, isDemandMissing, t)
+  const canSubmit = !isPending && disabledReason === null
   const description = resolveDialogDescription(mode, selectedLocationLabel, maxQty, line, t)
 
   function handleSubmit(event: FormEvent) {
@@ -168,7 +181,7 @@ export function ReturnStagedPartDialog({
     if (!canSubmit) return
     void onConfirm({
       returnLocationId: locationId,
-      ...(mode === 'return' ? { quantity: parsedQty } : {}),
+      ...(mode === 'return' ? { quantity: parsedQty, stillNeeded: stillNeeded === true } : {}),
     })
   }
 
@@ -190,6 +203,16 @@ export function ReturnStagedPartDialog({
           </div>
 
           <ReturnQuantityField mode={mode} value={qtyText} disabled={isPending} onChange={setQtyText} />
+
+          {mode === 'return' && line && (
+            <ReturnDemandChoice
+              line={line}
+              returnQty={isQtyValid ? parsedQty : null}
+              value={stillNeeded}
+              disabled={isPending}
+              onChange={setStillNeeded}
+            />
+          )}
 
           <div className='space-y-1.5'>
             <Label htmlFor='return-staged-bin' className={REQUIRED_LABEL_CLASS}>

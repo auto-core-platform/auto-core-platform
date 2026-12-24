@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
 function watchForErrors(page: Page) {
@@ -18,6 +19,10 @@ function watchForErrors(page: Page) {
 
 /** Shell background calls that have no backend in the mocked e2e run. */
 async function mockShellCalls(page: Page) {
+  // The phone punch sheet names the person (AUT-3023).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ employee: { name: 'Lukas Hofer' } }) }),
+  )
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -482,6 +487,49 @@ test.describe('Mechanic queue card navigation', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('WHEN a mechanic asks for a forgotten break in the punch sheet THEN the request is sent and listed as open (AUT-3022)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+    )
+    // Yesterday from the real clock: a fixed date would turn into "in the future" or out of range.
+    const yesterday = formatLocalDateInZone(new Date(Date.now() - 86_400_000), 'Europe/Vienna')
+    const mine: Record<string, unknown>[] = []
+    let sent: Record<string, unknown> | null = null
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance-requests'), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill(json(mine))
+      sent = route.request().postDataJSON() as Record<string, unknown>
+      const created = {
+        id: 'req-1', employeeId: 'emp-1', employeeName: 'Max Muster', eventId: null, type: 'PAUSE', previousOccurredAt: null,
+        occurredAt: sent.occurredAt, endsAt: sent.endsAt, reason: sent.reason, status: 'PENDING', decisionNote: null, createdAt: sent.occurredAt,
+      }
+      mine.push(created)
+      return route.fulfill(json(created, 201))
+    })
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await page.getByRole('navigation').getByRole('button', { name: 'Stempeln' }).click()
+    await page.getByRole('button', { name: 'Korrektur beantragen' }).click()
+    const dialog = page.getByTestId('attendance-request-dialog')
+    await dialog.getByLabel('Datum').fill(yesterday)
+    await dialog.getByLabel('Von').fill('12:00')
+    await dialog.getByLabel('Bis').fill('12:30')
+    await dialog.getByLabel('Grund').fill('Pause vergessen')
+    await testInfo.attach('attendance-request-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Antrag senden' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(sent).toMatchObject({ type: 'PAUSE', reason: 'Pause vergessen' })
+    // Scoped to the sheet: the wide-screen queue head holds the same section, hidden at this width.
+    await expect(page.getByRole('dialog').getByTestId('my-attendance-requests')).toContainText('Offen')
+    await testInfo.attach('attendance-request-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 
   test('Phone punch sheet confirms the punch with the time at 375px (AUT-1381)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })

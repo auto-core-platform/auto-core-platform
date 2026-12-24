@@ -4,7 +4,7 @@ import workshopEn from '../../../../../locales/en/workshop.json' with { type: 'j
 import { can, toAccess } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { DASHBOARD_SOURCE_CHOICES, DASHBOARD_WIDGET_TEMPLATES, defaultWidgetsForAccess, withCurrentTemplateHref } from './default-widget-templates'
-import { resolveWidgetRequest } from './data-source-registry'
+import { filterWidgetRows, resolveWidgetRequest } from './data-source-registry'
 
 const keys = (access: Parameters<typeof defaultWidgetsForAccess>[0]) => defaultWidgetsForAccess(access).map((widget) => widget.templateKey)
 
@@ -25,7 +25,14 @@ describe('defaultWidgetsForAccess', () => {
   })
 
   it('WHEN the member is ACCOUNTING THEN finance widgets come, no workshop day widgets (role matrix)', () => {
-    expect(keys(accessForRole('ACCOUNTING'))).toEqual(['invoicesOverdue', 'invoicesOpen', 'purchaseBillsOpen'])
+    expect(keys(accessForRole('ACCOUNTING'))).toEqual([
+      'invoicesOverdue',
+      'purchaseBillsDue',
+      'bankOpenLines',
+      'dunningDue',
+      'invoicesOpen',
+      'purchaseBillsOpen',
+    ])
     expect(keys(accessForRole('SALES'))).not.toContain('invoicesOverdue')
     expect(keys(accessForRole('TECH'))).toEqual([])
   })
@@ -106,13 +113,15 @@ describe('invoice default widget requests', () => {
 describe('workshop default widget requests', () => {
   const workshopTemplates = DASHBOARD_WIDGET_TEMPLATES.filter((template) => template.sourceKey === 'workshop-orders')
 
-  it('WHEN the today widget loads THEN the API gets statuses and the Vienna day range, nothing is filtered twice on the client', () => {
+  it('WHEN the today widget loads THEN the API gets statuses and "today" for the site, nothing is filtered twice on the client (AUT-2872)', () => {
     const today = workshopTemplates.find((template) => template.templateKey === 'workshopToday')
     const request = resolveWidgetRequest(today?.href ?? '', '2026-12-20')
     const url = new URL(request?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
-    expect(url.searchParams.get('scheduledFrom')).toBe('2026-12-19T23:00:00.000Z')
-    expect(url.searchParams.get('scheduledBefore')).toBe('2026-12-20T23:00:00.000Z')
+    expect(url.searchParams.get('workshopDay')).toBe('today')
+    // AUT-4022: with everything still owed from before today.
+    expect(url.searchParams.get('includeDue')).toBe('true')
+    expect(url.searchParams.get('scheduledFrom')).toBeNull()
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)
   })
@@ -136,6 +145,15 @@ describe('workshop default widget requests', () => {
     const params = new URL(resolveWidgetRequest(ready?.href ?? '')?.apiUrl ?? '', 'http://localhost').searchParams
     expect(params.get('readyForPickup')).toBe('true')
     expect(params.get('statuses')).toBeNull()
+  })
+
+  it('WHEN a today widget was stored before AUT-2872 THEN it is read with the today view, which holds walk-ins; own names stay', () => {
+    const open = '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS'
+    const old = `${open}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`
+    for (const name of ['workshopToday', 'Heute geplant', 'Planned today']) {
+      expect(withCurrentTemplateHref({ name, href: old }).href).toBe('/workshop/orders?filter_status=today')
+    }
+    expect(withCurrentTemplateHref({ name: 'Meine Termine', href: old }).href).toBe(old)
   })
 
   it('WHEN a ready widget was stored before AUT-2849 THEN it is read with the pickup link; own names stay', () => {
@@ -175,5 +193,61 @@ describe('workshop default widget requests', () => {
     const url = urlFor('workshopWaiting', '2026-12-20')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
     expect(url.searchParams.get('waitingTasks')).toBe('true')
+  })
+})
+
+describe('parts clerk templates (AUT-2861)', () => {
+  const PARTS_KEYS = ['partsShortages', 'purchaseOrdersOverdue', 'pickingToday', 'stockTransfersOpen']
+  const keysFor = (role: Parameters<typeof accessForRole>[0], employeeRole?: Parameters<typeof defaultWidgetsForAccess>[1]) =>
+    defaultWidgetsForAccess(accessForRole(role), employeeRole).map((widget) => widget.templateKey)
+
+  it('WHEN a SALES member has the function parts clerk THEN only the parts widgets are put in, in order', () => {
+    expect(keysFor('SALES', 'PARTS_CLERK')).toEqual(PARTS_KEYS)
+  })
+
+  it('WHEN the function is service advisor or unknown THEN no parts widget is put in', () => {
+    for (const employeeRole of ['SERVICE_ADVISOR', undefined] as const) {
+      const keys = keysFor('SALES', employeeRole)
+      expect(keys).toContain('workshopToday')
+      expect(keys.filter((key) => PARTS_KEYS.includes(key ?? ''))).toEqual([])
+    }
+  })
+
+  it('WHEN a parts clerk may read none of the parts sources THEN the general templates apply (role matrix)', () => {
+    expect(keysFor('ACCOUNTING', 'PARTS_CLERK')).toEqual(keysFor('ACCOUNTING'))
+    expect(keysFor('TECH', 'PARTS_CLERK')).toEqual([])
+  })
+
+  it('WHEN the parts widgets load THEN each asks the endpoint of its target list', () => {
+    const urls = defaultWidgetsForAccess(accessForRole('SALES'), 'PARTS_CLERK').map((widget) => resolveWidgetRequest(widget.href)?.apiUrl)
+    expect(urls[0]).toBe('/api/parts-requisitions/shortages')
+    expect(new URL(urls[1] ?? '', 'http://localhost').searchParams.get('status')).toBe('OVERDUE')
+    expect(urls[2]).toBe('/api/workshop/pick-list?page=1&pageSize=100&when=today')
+    expect(urls[3]).toBe('/api/stock-transfers')
+  })
+
+  it.each([
+    ['/workshop/pick-list?when=tomorrow', 'tomorrow'],
+    ['/workshop/pick-list?when=next-week', null],
+    ['/workshop/pick-list', null],
+  ])('WHEN a pick list widget links to %s THEN it asks the API for the day %s, as the list does', (href, when) => {
+    const apiUrl = resolveWidgetRequest(href)?.apiUrl ?? ''
+    expect(new URL(apiUrl, 'http://localhost').searchParams.get('when')).toBe(when)
+  })
+
+  it('WHEN the transfer widget counts THEN it keeps the open transfers with a step for the active site, as the list does', () => {
+    // Everything shipped is still to be received, so the destination site has a step (AUT-3543).
+    const lines = [{ shippedQty: '2', receivedQty: '0', returnedQty: '0', returningQty: '0' }]
+    const row = (id: string, status: string, fromSiteId: string, toSiteId: string) => ({ id, status, fromSiteId, toSiteId, lines })
+    const rows = [
+      row('approved-from-here', 'APPROVED', 'site-1', 'site-2'),
+      row('shipped-to-here', 'SHIPPED', 'site-2', 'site-1'),
+      row('shipped-away', 'SHIPPED', 'site-1', 'site-2'),
+      row('done', 'COMPLETED', 'site-2', 'site-1'),
+      row('other-sites', 'APPROVED', 'site-2', 'site-3'),
+    ]
+    const request = resolveWidgetRequest('/stock-transfers?filter_todo=1')
+    expect(filterWidgetRows(rows, request, { activeSiteId: 'site-1' })).toEqual([rows[0], rows[1]])
+    expect(request?.unsupportedFilters).toEqual([])
   })
 })

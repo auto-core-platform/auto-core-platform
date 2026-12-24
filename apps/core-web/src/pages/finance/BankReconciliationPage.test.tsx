@@ -9,6 +9,7 @@ import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-el
 import { clearUndoEligibleEntry, getBankUndoEligibleEntry } from '@/features/interaction/undo-eligible-entry-store'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { bankSuggestionFixture } from '@/test/bank-suggestions'
+import { formatIsoDateOnly } from '@/lib/format'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import BankReconciliationPage from './BankReconciliationPage'
@@ -405,6 +406,44 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     await waitFor(() => expect(confirmCalls()).toHaveLength(1))
   })
 
+  it('AUT-2917: equally good top matches preselect nothing, Enter books nothing until one is picked', async () => {
+    const tied = ['RE-2026-0012', 'RE-2026-0021'].map((number, index) => ({
+      ...SUGGESTIONS_TX_1.data[1],
+      invoiceId: `inv-tie-${index}`,
+      invoiceNumber: number,
+      score: 25,
+    }))
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/bank-reconciliation/transactions?') || url === '/api/bank-reconciliation/transactions') {
+        return jsonResponse({ data: [{ ...TX_1, reference_text: 'Danke' }], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') return jsonResponse({ data: tied })
+      if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+        return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 2, unallocatedAmount: '0.00', allocations: [] })
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    })
+    const confirmBodies = () =>
+      mockFetchWithAuth.mock.calls
+        .filter(([url]) => String(url).includes('/confirm'))
+        .map(([, init]) => JSON.parse(String((init as RequestInit).body)))
+    const hint = deFinance.bankReconciliation.tiedSuggestions.replace('{{count}}', '2')
+
+    renderPage()
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })
+    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveAccessibleDescription(hint)
+    fireEvent.keyDown(document, { key: 'Enter' })
+    expect(confirmBodies()).toHaveLength(0)
+
+    fireEvent.keyDown(document, { key: '2' })
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    expect(confirm).toBeEnabled()
+    fireEvent.keyDown(document, { key: 'Enter' })
+    await waitFor(() => expect(confirmBodies()).toMatchObject([{ invoiceId: 'inv-tie-1' }]))
+  })
+
   it('Anti-criterion: tenant switch session reset clears the transaction list and undo entry', async () => {
     const { queryClient } = renderPage()
 
@@ -585,6 +624,100 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }))
       await waitFor(() => expect(confirmCalls()).toHaveLength(1))
       expect(JSON.parse(String((confirmCalls()[0][1] as RequestInit).body))).toMatchObject({ invoiceId: 'inv-6' })
+    })
+  })
+
+  it('AUT-2918: card and search hit name customer and dates; opening the invoice keeps the selection', async () => {
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+    const facts = { customerName: 'Gerhard Moser', invoiceDate: day(-30), dueDate: day(-10) }
+    const base = mockFetchWithAuth.getMockImplementation()!
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+        return jsonResponse({ data: [{ ...SUGGESTIONS_TX_1.data[0], ...facts }] })
+      }
+      if (url.includes('/candidates?')) {
+        const hit = { invoiceId: 'inv-9', invoiceNumber: 'RE-2026-0009', ...facts, dueDate: day(10) }
+        return jsonResponse({ data: [{ ...hit, outstandingAmount: '300.00', suggestedAmount: '300.00' }] })
+      }
+      return base(url, init)
+    })
+    renderPage()
+
+    const overdue = `überfällig seit ${formatIsoDateOnly(facts.dueDate)}`
+    expect(await screen.findByText(overdue)).toBeInTheDocument()
+    const card = document.querySelector<HTMLElement>('[data-suggestion-card="0"]')!
+    expect(card).toHaveTextContent('Gerhard Moser')
+    expect(card).toHaveTextContent(formatIsoDateOnly(facts.invoiceDate))
+
+    const checkbox = screen.getByRole('checkbox', { name: /RE-2026-0042/ })
+    fireEvent.click(checkbox)
+    const link = screen.getByRole('link', { name: 'RE-2026-0042 in neuem Tab öffnen' })
+    expect(link).toHaveAttribute('target', '_blank')
+    fireEvent.click(link)
+    expect(checkbox).toBeChecked()
+
+    fireEvent.change(screen.getByRole('searchbox', { name: deFinance.bankReconciliation.manual.searchLabel }), {
+      target: { value: 'Moser' },
+    })
+    const row = await screen.findByRole('button', { name: /RE-2026-0009/ })
+    expect(row).toHaveTextContent('Gerhard Moser')
+    expect(row).toHaveTextContent(formatIsoDateOnly(facts.invoiceDate))
+    expect(row).toHaveTextContent(`fällig ${formatIsoDateOnly(day(10))}`)
+  })
+
+  describe('one payment for four named invoices (AUT-2916)', () => {
+    const numbers = ['RE-2026-0032', 'RE-2026-0033', 'RE-2026-0050', 'RE-2026-0051']
+    const suggestions = numbers.map((number, index) => bankSuggestionFixture(`inv-${index}`, number, '2346.24'))
+    let confirmBodies: unknown[] = []
+
+    function mockPayment(amount: string) {
+      confirmBodies = []
+      const tx = { ...TX_1, amount, unallocated_amount: amount, reference_text: numbers.join(', ') }
+      mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/bank-reconciliation/transactions?')) {
+          return jsonResponse({ data: [tx], meta: { nextCursor: null, hasNextPage: false } })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+          return jsonResponse({ data: suggestions })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+          confirmBodies.push(JSON.parse(String(init.body)))
+          return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 2, unallocatedAmount: '0.00', allocations: [] })
+        }
+        return jsonResponse({ error: 'Not found' }, 404)
+      })
+    }
+
+    const difference = () => document.querySelector('[data-named-difference]')
+
+    it('shows and pre-selects all four when the sum matches, and one Enter books them', async () => {
+      mockPayment('9384.96')
+      renderPage()
+
+      expect(await screen.findAllByRole('checkbox', { checked: true })).toHaveLength(4)
+      expect(screen.getAllByText(deFinance.bankReconciliation.combinedBadge)).toHaveLength(4)
+      expect(difference()).toBeNull()
+
+      fireEvent.keyDown(document, { key: 'Enter' })
+      await waitFor(() => expect(confirmBodies).toHaveLength(1))
+      expect(confirmBodies[0]).toMatchObject({
+        allocations: numbers.map((_, index) => ({ invoiceId: `inv-${index}`, amount: '2346.24' })),
+      })
+    })
+
+    it.each([
+      ['exceed', '9000.00', /9\.384,96.*384,96 mehr als Zahlung/],
+      ['fall short of', '9500.00', /9\.384,96.*115,04 weniger als Zahlung/],
+    ])('shows the difference and pre-selects nothing when the invoices %s the payment', async (_case, amount, text) => {
+      mockPayment(amount)
+      renderPage()
+
+      await waitFor(() => expect(difference()).toHaveTextContent(text))
+      expect(screen.getAllByRole('checkbox')).toHaveLength(4)
+      expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
+      expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeDisabled()
+      fireEvent.keyDown(document, { key: 'Enter' })
+      expect(confirmBodies).toHaveLength(0)
     })
   })
 

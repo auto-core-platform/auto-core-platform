@@ -1,10 +1,20 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING: "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
+  WORKSHOP_STOCK_PREP_PART_COST_MISSING: "Purchase cost missing for used parts: {{lines}}.",
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
+  AGENT_PROPOSAL_ALREADY_DECIDED: "This proposal was already decided.",
+  AGENT_PROPOSAL_EXPIRED: "The proposal has expired.",
+  AGENT_PROPOSAL_MANUAL_ONLY: "Perform this action manually.",
+  AGENT_PROPOSAL_NOT_EXECUTABLE: "This cannot run automatically.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   ESTIMATE_ORDER_CLOSED:
     'This estimate is no longer valid because the order is cancelled or invoiced.',
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
+  LEGACY_OPEN_ITEM_CLOSURE_OUTDATED:
+    "The open items changed in the meantime. Please check again.",
+  LEGACY_OPEN_ITEM_NOTHING_TO_CLOSE: "There are no open items to close.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
   WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed or invoiced order.",
@@ -22,6 +32,9 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_INVOICE_HAS_PAYMENTS: "The bill has payments. Cancel the payments first.",
   PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
   PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
+  PURCHASE_INVOICE_NOT_REVERSIBLE: "Only posted or paid bills can be reversed with a counter-entry.",
+  PURCHASE_INVOICE_ALREADY_REVERSED: "A counter-entry already exists for this bill.",
+  PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID: "Please enter a valid date in the open month.",
   VALIDATION_FAILED: 'Some fields are invalid.',
   CUSTOMER_VALIDATION_FAILED: 'Some fields are invalid.',
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
@@ -62,6 +75,8 @@ export const CANONICAL_EN_MESSAGES = {
     "This bay is held by an online request.",
   WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
   INVENTORY_MUTATION_FORBIDDEN: "You do not have permission for this.",
+  CREDIT_NOTE_STOCK_RETURN_EXCEEDED:
+    "Only {{remaining}} left open on this credit note.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   CATALOG_ITEM_VALIDATION_FAILED: "Some fields are invalid.",
   CATALOG_ITEM_SKU_BLANK: "The part number is required.",
@@ -107,6 +122,11 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ODOMETER_IN_INVALID: "Odometer must be at least {{minOdometer}} (reading at handover).",
   LOANER_PERIOD_END_IN_PAST: "The booking ends in the past. Please check the period.",
   LOANER_ODOMETER_OUT_BELOW_LAST: "Odometer must be at least {{minOdometer}} (last known reading).",
+  LOANER_ODOMETER_IN_CONFIRM_REQUIRED: "{{drivenKm}} km in {{days}} day(s), is that right? Please confirm.",
+  LOANER_RETURN_NOT_CORRECTABLE: "Only the last return can be corrected. Please reload.",
+  LOANER_CORRECTION_REASON_REQUIRED: "Please enter a reason for the correction.",
+  LOANER_CORRECTION_EMPTY: "The correction does not change anything.",
+  LOANER_CORRECTION_ABOVE_NEXT_HANDOVER: "The odometer must be at most {{maxOdometer}} (next hand-over).",
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: "Odometer is more than 1,000 km above the last reading ({{lastOdometer}} km). Please confirm.",
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
@@ -187,6 +207,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE: "Source bin unavailable.",
   WORKSHOP_PICK_SOURCE_BIN_MISSING: "{{itemNo}}: no source bin.",
   WORKSHOP_PICK_STOCK_MISSING: "{{itemNo}}: no stock in bin.",
+  SALES_STOCK_INSUFFICIENT: "{{itemNo}}: {{requested}} needed, {{available}} available.",
   WORKSHOP_PICK_INSUFFICIENT_STOCK: "{{itemNo}}: {{available}} in stock, {{requested}} needed.",
   WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE: "Source stock unavailable.",
   WORKSHOP_PICK_ORDER_NOT_ELIGIBLE: "Order cannot be picked.",
@@ -268,13 +289,17 @@ export const CANONICAL_EN_MESSAGES = {
   TRADE_IN_ACCOUNT_MISSING:
     'The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
-    "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
+    'The vehicle was not sold from dealer stock, or its cost basis is missing.',
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
-    'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+    'Only vehicles from dealer stock can be sold.',
+  VEHICLE_LISTING_MARGIN_NOT_APPLICABLE:
+    'This vehicle is sold with standard VAT, so the listing cannot show the margin scheme.',
   VEHICLE_RESERVATION_CHANGED:
     'The reservation was changed in the meantime. Check it and try again.',
+  VEHICLE_SALE_DRAFT_CHANGED:
+    'The sale was changed. Check the values and confirm again.',
   VEHICLE_SALE_CUSTOMER_BLOCKED:
     'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
@@ -302,6 +327,10 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_REQUEST_DECIDED: 'The request has already been decided.',
+  ATTENDANCE_REQUEST_INVALID: 'Check the details of the request.',
+  ATTENDANCE_REQUEST_NOT_FOUND: 'The request was not found.',
+  ATTENDANCE_REQUEST_PENDING: 'A request for this entry is already open.',
   ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
   ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
@@ -333,13 +362,25 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
   WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
-    'The fiscal lock date cannot be cleared or moved to an earlier date.',
+    'An earlier date is only possible via “Unlock period”.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
     'The fiscal lock date must be before today.',
+  FISCAL_PERIOD_UNLOCK_FORBIDDEN:
+    'Only the owner or an admin may unlock a period.',
+  FISCAL_PERIOD_UNLOCK_NOT_EARLIER:
+    'The new date must be earlier than the lock date.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:
     'Another legal entity already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_PREFIX_INVALID:
+    'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  CREDIT_NOTE_PREFIX_IN_USE:
+    'Another number series already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already used. Free from {{nextFreeNumber}}.',
+  INVOICE_PREFIX_USED_BY_CREDIT_NOTES:
+    'Credit notes already use this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   INVOICE_NUMBER_ALREADY_USED:
@@ -569,6 +610,12 @@ export const CANONICAL_EN_MESSAGES = {
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
     'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
+  E_INVOICE_PROFILE_INACTIVE:
+    'E-invoice required. The format is not activated.',
+  E_INVOICE_PROFILE_UNSUPPORTED:
+    'E-invoice required. The format is not supported yet.',
+  E_INVOICE_REVIEW_REQUIRED:
+    'Please check the e-invoicing obligation first.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW:
@@ -633,6 +680,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE:
+    'Possible duplicate document, see row {{row}}.',
   IMPORT_QUANTITY_NOT_WHOLE:
     'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
@@ -838,6 +887,8 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
+  WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED:
+    "This part is on an issued invoice. Create a credit note first.",
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:
@@ -959,6 +1010,16 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
+  CHECK_IN_PROTOCOL_NOT_COMPLETED:
+    'The check-in record exists once the check-in is completed.',
+  CHECK_IN_PROTOCOL_EMAIL_MISSING:
+    'The customer has no usable e-mail address.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED:
+    'The customer e-mail address is not confirmed for order communication.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED:
+    'The check-in record could not be e-mailed. Please try again or print it.',
+  CHECK_IN_PROTOCOL_PDF_UNAVAILABLE:
+    'The check-in record PDF could not be generated. Please try again.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
     'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
   PURCHASE_ORDER_PDF_UNAVAILABLE:
@@ -1047,6 +1108,7 @@ export const CANONICAL_EN_MESSAGES = {
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
   SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
+  WORKSHOP_ORDER_FIELD_STALE: "Changed in the meantime. Check both versions.",
   SHORTAGE_ALREADY_ORDERED: "{{itemNo}} for {{workshopOrderNumber}} is already ordered ({{orderNumber}}). Your order was not created.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",

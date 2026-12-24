@@ -60,6 +60,7 @@ describe('VehicleSaleService characterization', () => {
     vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleListingChannel: { update: jest.fn() },
     customer: { findFirst: jest.fn() },
+    loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { count: jest.fn() },
     vehicleLedgerEntry: { findMany: jest.fn() },
     invoiceSequence: { upsert: jest.fn() },
@@ -201,8 +202,9 @@ describe('VehicleSaleService characterization', () => {
     // setOwnerInTx: a vehicle without an OWNER party yet.
     prisma.vehicleParty.findMany.mockResolvedValue([]);
     prisma.vehicleParty.create.mockImplementation(async ({ data }) => data);
-    prisma.vehiclePurchase.findFirst.mockResolvedValue(
-      options.purchase ?? null,
+    // The tax case is looked up by vehicle, the trade-in by its id.
+    prisma.vehiclePurchase.findFirst.mockImplementation(async ({ where }) =>
+      where.vehicle_id ? null : (options.purchase ?? null),
     );
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.invoice.create.mockImplementation(async ({ data }) => ({
@@ -242,6 +244,8 @@ describe('VehicleSaleService characterization', () => {
       lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
       prepareV2Snapshot: jest.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
+        ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        supplyTo: new Date(),
       }),
       persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
     };
@@ -296,16 +300,16 @@ describe('VehicleSaleService characterization', () => {
     });
 
     it.each([VehicleInventoryRole.NEW, VehicleInventoryRole.DEMO])(
-      'refuses a %s vehicle with its own error code instead of HTTP_409',
+      'AUT-3579: accepts a %s vehicle as sellable dealer stock',
       async (inventory_role) => {
         prisma.vehicle.findFirst.mockResolvedValue(
           vehicleFixture({ inventory_role }),
         );
-        const error = await rejectionOf(service.create(createDto()));
-        expect(error).toBeInstanceOf(ConflictException);
-        expect((error as ConflictException).getResponse()).toMatchObject({
-          code: 'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
-        });
+        prisma.workshopOrder.count.mockResolvedValue(0);
+        prisma.customer.findFirst.mockResolvedValue(customerFixture());
+        await expect(
+          service.assertSellable(tenantId, vehicleId, customerId),
+        ).resolves.toMatchObject({ id: customerId });
       },
     );
 

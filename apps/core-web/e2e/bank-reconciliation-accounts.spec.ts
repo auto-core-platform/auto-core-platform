@@ -105,6 +105,7 @@ async function mockApis(page: Page, ibans: string[]) {
             last_import: importOf(iban, `imp-${index}`),
             booked_until: "2026-11-30",
             gaps: [],
+            balance_issues: [],
           })),
         }),
       ),
@@ -157,6 +158,7 @@ test.describe("Bank reconciliation with two accounts (AUT-2922)", () => {
     await mockApis(page, [IBAN_MAIN, IBAN_SECOND]);
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto("/finance/bank-reconciliation");
+    await page.getByRole("button", { name: "Filter", exact: true }).click();
     const filter = page.getByRole("combobox", { name: "Konto" });
     await expect(filter).toBeVisible();
     expect((await filter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(

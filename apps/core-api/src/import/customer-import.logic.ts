@@ -280,6 +280,34 @@ function consentColumnWarnings(
     }));
 }
 
+/**
+ * A company row keeps only a real contact person (AUT-2994): a name part that repeats the company name, or the "-"
+ * placeholder, is none. A company row without a company name takes its only (or twice given) name as that.
+ */
+function readCompanyIdentity(
+  companyName: string | null,
+  firstName: string,
+  lastName: string,
+) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const single =
+    !firstName || !lastName || same(firstName, lastName)
+      ? lastName || firstName
+      : null;
+  const name = companyName ?? single;
+  if (!name) {
+    return null;
+  }
+  const contact = (part: string) =>
+    part === '-' || same(part, name) ? '' : part;
+  return {
+    type: 'COMPANY' as const,
+    companyName: name,
+    firstName: contact(firstName),
+    lastName: contact(lastName),
+  };
+}
+
 /** Type and names of a row; null (with an issue) when no name is given at all. */
 function readCustomerIdentity(
   record: Record<string, string>,
@@ -306,12 +334,18 @@ function readCustomerIdentity(
     });
     return null;
   }
-  const fallback = type === 'COMPANY' && companyName ? companyName : '-';
+  const company =
+    type === 'COMPANY'
+      ? readCompanyIdentity(companyName, firstName, lastName)
+      : null;
+  if (company) {
+    return company;
+  }
   if (isEmpty(lastName)) {
-    lastName = fallback;
+    lastName = '-';
   }
   if (isEmpty(firstName)) {
-    firstName = fallback;
+    firstName = '-';
   }
   return { type, companyName, firstName, lastName };
 }

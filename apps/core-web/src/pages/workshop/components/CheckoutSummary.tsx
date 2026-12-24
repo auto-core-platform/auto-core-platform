@@ -32,6 +32,7 @@ import { sharedTaskPercent } from './shared-task-discount'
 import type { Invoice, WorkshopInvoiceSummary } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
+import { checkoutRounding, checkoutVatBuckets } from './checkout-vat'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
 import {
   WorkOrderDetailActionButton,
@@ -261,6 +262,18 @@ function checkoutTitle(
       : t('checkoutSummary.title')
 }
 
+function RoundingRow({ net, tax, gross }: { net: number; tax: number; gross: number }) {
+  const { t } = useTranslation('workshop')
+  const rounding = checkoutRounding(net, tax, gross)
+  if (rounding === null) return null
+  return (
+    <div className='flex items-center justify-between text-sm'>
+      <span className='text-muted-foreground'>{t('checkoutSummary.rounding')}</span>
+      <span>{formatCurrency(rounding)}</span>
+    </div>
+  )
+}
+
 type CheckoutTotalsProps = Pick<
   CheckoutSummaryProps,
   | 'costBearers'
@@ -270,7 +283,24 @@ type CheckoutTotalsProps = Pick<
   | 'checkoutNetTotal'
   | 'checkoutTaxTotal'
   | 'checkoutGrossTotal'
+  | 'groupedCheckoutTasks'
 >
+
+/** AUT-4368: one VAT line per rate; the footer of a phone shows only the gross. */
+function CheckoutVatRows({ groups, total }: { groups: GroupedCheckoutTask[]; total: number }) {
+  const { t } = useTranslation('workshop')
+  const buckets = checkoutVatBuckets(groups, total)
+  const rows =
+    buckets && buckets.length > 1
+      ? buckets.map(({ rate, tax }) => ({ key: rate, label: t('checkout.totals.vatRate', { rate }), tax }))
+      : [{ key: 0, label: t('checkoutSummary.vat'), tax: total }]
+  return rows.map((row) => (
+    <div key={row.key} className='flex items-center justify-between text-sm' data-testid='checkout-summary-vat'>
+      <span className='text-muted-foreground'>{row.label}</span>
+      <span>{formatCurrency(row.tax)}</span>
+    </div>
+  ))
+}
 
 /** The order's totals; with several payers the amounts per cost bearer instead, so no order total reads as the price. */
 function CheckoutTotals({
@@ -281,6 +311,7 @@ function CheckoutTotals({
   checkoutNetTotal,
   checkoutTaxTotal,
   checkoutGrossTotal,
+  groupedCheckoutTasks,
 }: CheckoutTotalsProps) {
   const { t } = useTranslation('workshop')
   if (costBearers) {
@@ -305,10 +336,8 @@ function CheckoutTotals({
           <span className='text-muted-foreground'>{t('checkoutSummary.net')}</span>
           <span>{formatCurrency(checkoutNetTotal)}</span>
         </div>
-        <div className='flex items-center justify-between text-sm'>
-          <span className='text-muted-foreground'>{t('checkoutSummary.vat')}</span>
-          <span>{formatCurrency(checkoutTaxTotal)}</span>
-        </div>
+        <CheckoutVatRows groups={groupedCheckoutTasks} total={checkoutTaxTotal} />
+        <RoundingRow net={checkoutNetTotal} tax={checkoutTaxTotal} gross={checkoutGrossTotal} />
         <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
           <span>{t('checkoutSummary.total')}</span>
           <span>{formatCurrency(checkoutGrossTotal)}</span>

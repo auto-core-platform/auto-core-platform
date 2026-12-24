@@ -137,6 +137,9 @@ export type WorkshopCheckInMediaUploadResult = {
   httpStatus: number
 }
 
+/** One upload attempt, for a photo on a slow connection. Repeating is safe: the server knows the upload by its id. */
+const UPLOAD_TIMEOUT_MS = 180_000
+
 export async function uploadWorkshopCheckInMedia(
   orderId: string,
   input: {
@@ -157,6 +160,7 @@ export async function uploadWorkshopCheckInMedia(
     {
       method: 'POST',
       body: form,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
     },
   )
   if (!response.ok) {
@@ -208,8 +212,11 @@ export function useCreateWorkshopCheckIn() {
   return useMutation({
     mutationFn: (payload: { orderId: string; checkInId: string }) =>
       createWorkshopCheckInRecord(payload.orderId, payload.checkInId),
-    onSuccess: (data, payload) => {
-      queryClient.setQueryData(workshopCheckInKeys.record(payload.orderId), data)
+    onSuccess: async (data, payload) => {
+      const queryKey = workshopCheckInKeys.record(payload.orderId)
+      // A read sent before the create still answers "no check-in" and would replace the new record.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
     },
   })
 }
@@ -322,11 +329,38 @@ export function useUpdateWorkshopCheckInInspection() {
       })
       return inspection
     },
-    onSuccess: (data, payload) => {
-      queryClient.setQueryData(
-        workshopCheckInKeys.inspection(payload.orderId),
-        data,
+    onSuccess: async (data, payload) => {
+      const queryKey = workshopCheckInKeys.inspection(payload.orderId)
+      // A read sent before the save would put the old answers back.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
+    },
+  })
+}
+
+export async function fetchCheckInProtocolPdf(orderId: string): Promise<Blob> {
+  const response = await fetchWithAuth(
+    `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/pdf`,
+    { headers: { Accept: 'application/pdf' }, cache: 'no-store' },
+  )
+  if (!response.ok) {
+    return parseCheckInErrorResponse(response)
+  }
+  return response.blob()
+}
+
+export function useSendCheckInProtocolEmail() {
+  return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'protocol', 'email'],
+    mutationFn: async (orderId: string): Promise<{ sentTo: string }> => {
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/email`,
+        { method: 'POST' },
       )
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return response.json()
     },
   })
 }

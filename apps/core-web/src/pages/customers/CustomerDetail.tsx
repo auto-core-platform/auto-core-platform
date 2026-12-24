@@ -16,6 +16,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { NewEstimateDialog } from '@/components/workshop/NewEstimateDialog'
+import { CustomerAdvertisingBlock } from './advertising-block/CustomerAdvertisingBlock'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
@@ -24,6 +25,7 @@ import { LegacyOpenItemsBadge } from '@/components/customers/LegacyOpenItemsBadg
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerStartService } from './CustomerStartService'
+import { CustomerGdprCard } from './gdpr/CustomerGdprCard'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
@@ -159,11 +161,14 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
 
       <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
 
+      <CustomerAdvertisingBlock customerId={customer.id} />
+
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         {/* Below lg the tabs come first (AUT-2837): orders and history must not sit under the whole card. */}
         <div className='order-2 min-w-0 space-y-6 lg:order-1 lg:col-span-1'>
           <CustomerContactCard customer={customer} />
           {showNotes ? <CustomerNotesCard customerId={customer.id} /> : null}
+          <CustomerGdprCard customer={customer} />
         </div>
         <div className='order-1 min-w-0 lg:order-2 lg:col-span-2'>
           <CustomerDetailTabs customer={customer} />

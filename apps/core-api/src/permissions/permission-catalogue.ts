@@ -103,6 +103,11 @@ const DEFINITIONS = [
   ['credit_note.void', 'Gutschrift stornieren', 'Void credit note'],
   ['customer.consent.read', 'Einwilligungen ansehen', 'View consents'],
   ['customer.consent.record', 'Einwilligung erfassen', 'Record consent'],
+  [
+    'customer.privacy_objection.lift',
+    'DSGVO-Widerspruch aufheben',
+    'Lift a privacy objection',
+  ],
   ['customer.create', 'Kunde anlegen', 'Create customer'],
   ['customer.delete', 'Kunde löschen', 'Delete customer'],
   [
@@ -187,7 +192,13 @@ const DEFINITIONS = [
     'Mahneinstellungen ändern',
     'Edit dunning settings',
   ],
+  [
+    'finance.lock_date.advance',
+    'Periode sperren (Sperrdatum vorsetzen)',
+    'Close period (move lock date forward)',
+  ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
+  ['finance.revenue_report.read', 'Umsatz ansehen', 'View revenue'],
   [
     'finance.revenue_group.create',
     'Erlösgruppe anlegen',
@@ -378,6 +389,11 @@ const DEFINITIONS = [
     'Manage legal hold of legacy documents',
   ],
   ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],
+  [
+    'legacy_open_item.close',
+    'Altbestand offener Posten abschließen',
+    'Close legacy open items',
+  ],
   [
     'legacy_open_item.export',
     'Offene Posten Vorsystem exportieren',

@@ -201,6 +201,21 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   grossUnitPrice?: number | null;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'VAT rate of the line in percent (AUT-4368).',
+  })
+  taxRate?: number;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Reason for 0 % VAT, printed on the invoice.',
+  })
+  taxReason?: string | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   catalogItemId?: string | null;
 

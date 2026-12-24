@@ -26,6 +26,7 @@ import {
 } from './check-in-offline-store'
 import type { CheckInOfflineScope } from './check-in-offline-scope'
 import { isUnanswered, type CheckInSendTurn } from './check-in-send'
+import { useChecklistAnswerOutcome } from './useChecklistAnswerOutcome'
 
 const UNSENT_RETRY_MS = 10_000
 
@@ -62,6 +63,16 @@ function useStoredChecklistAnswers(scope: CheckInOfflineScope | null, onStored: 
   }, [scopeKey])
 }
 
+/** Always the newest `flush`. It also runs when the network is back. */
+function useFlushOnBackOnline(flush: () => Promise<boolean>) {
+  const flushRef = useRef(flush)
+  useEffect(() => {
+    flushRef.current = flush
+  })
+  useOnBackOnline(() => void flushRef.current(), UNSENT_RETRY_MS)
+  return flushRef
+}
+
 /**
  * Reception checklist answers: kept on the device while the server cannot be reached and sent in turn with the
  * draft and the photos (AUT-3901).
@@ -78,6 +89,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
   const baseRef = useRef<number | null>(null)
   /** Batches sent without a reply: the server may hold any of them. */
   const unansweredRef = useRef<CheckInChecklistAnswers[]>([])
+  const outcome = useChecklistAnswerOutcome()
 
   const knownRevision = () =>
     queryClient.getQueryData<WorkshopCheckIn | null>(workshopCheckInKeys.record(orderId))?.revision ??
@@ -86,6 +98,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
 
   const store = (next: CheckInChecklistAnswers) => {
     answersRef.current = next
+    outcome.release(next)
     setAnswers(next)
     if (scope) void saveCheckInChecklistAnswers(scope, next, baseRef.current ?? knownRevision())
   }
@@ -120,6 +133,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
     if (!record || !inspection) throw new TypeError('Failed to fetch')
     const { applied, open, overruled } = reconcileChecklistAnswers(batch, inspection.items, unansweredRef.current)
     if (Object.keys(applied).length && record.revision === turn.revision(sentFrom + 1)) turn.noteRevision(sentFrom)
+    outcome.refuse(overruled)
     store(dropSentAnswers(answersRef.current, { ...applied, ...overruled }))
     if (Object.keys(overruled).length) toast.error(t('checkIn.inspection.saveError'))
     if (Object.keys(open).length) await send(open, record.revision)
@@ -148,6 +162,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
       } catch (error: unknown) {
         if (!isFinalRejection(error)) return keepForLater(error)
         baseRef.current = null
+        outcome.refuse(batch)
         store(dropSentAnswers(answersRef.current, batch))
         toast.error(t('checkIn.inspection.saveError'))
         return false
@@ -155,11 +170,7 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
     })
   }
 
-  const flushRef = useRef(flush)
-  useEffect(() => {
-    flushRef.current = flush
-  })
-  useOnBackOnline(() => void flushRef.current(), UNSENT_RETRY_MS)
+  const flushRef = useFlushOnBackOnline(flush)
 
   useStoredChecklistAnswers(scope, (stored) => {
     baseRef.current = stored.serverBaseRevision
@@ -170,14 +181,15 @@ export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
 
   const save = useCallback(
     async (answered: Array<{ id: string; passed?: boolean; notes?: string }>, serverItems: WorkshopCheckInInspection['items']) => {
+      outcome.reset(answered.map(({ id }) => id))
       answersRef.current = addChecklistAnswers(answersRef.current, answered, serverItems)
       setAnswers(answersRef.current)
       await flushRef.current()
     },
-    [],
+    [flushRef, outcome],
   )
 
-  return { answers, save, flush, saving: update.isPending }
+  return { answers, save, settled: outcome.settled, flush, saving: update.isPending }
 }
 
 export type CheckInChecklistSync = ReturnType<typeof useCheckInChecklistSync>

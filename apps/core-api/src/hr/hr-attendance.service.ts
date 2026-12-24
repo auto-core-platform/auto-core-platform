@@ -15,6 +15,11 @@ import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
+import {
+  loadAttendanceChanges,
+  loadOwnChangedRows,
+} from './hr-attendance-change.js';
+import { lockEmployeeAttendance } from './hr-attendance-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   formatLocalDate,
@@ -115,6 +120,7 @@ export function mapAttendanceEvent(
     voidedAt: voidMarker?.createdAt ?? null,
     needsReview:
       !voidMarker &&
+      !event.review_confirmed_at &&
       ((event.source === AttendanceEventSource.AUTO_SHIFT_CLOSE &&
         corrections.length === 0) ||
         longShift),
@@ -181,6 +187,11 @@ export class HrAttendanceService {
       ),
     ]);
 
+    const changes = await loadAttendanceChanges(
+      this.prisma,
+      tenantId,
+      todayEvents,
+    );
     const state = deriveAttendanceState(lastEvent?.type);
     const blockingLeave = await findBlockingLeave(
       this.prisma,
@@ -195,7 +206,10 @@ export class HrAttendanceService {
       state,
       leaveBlocksClockIn: blockingLeave !== null,
       lastEvent: lastEvent ? mapAttendanceEvent(lastEvent) : null,
-      todayEvents: todayEvents.map((e) => mapAttendanceEvent(e)),
+      todayEvents: todayEvents.map((e) => ({
+        ...mapAttendanceEvent(e),
+        change: changes.get(e.id) ?? null,
+      })),
       summary: summarizeAttendanceDay(
         summaryEvents,
         new Date(),
@@ -217,6 +231,7 @@ export class HrAttendanceService {
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockEmployeeAttendance(tx, tenantId, me.id);
           pausedTasks = [];
           const lastEvent = await tx.attendanceEvent.findFirst({
             where: {
@@ -265,7 +280,7 @@ export class HrAttendanceService {
             },
           });
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 
@@ -389,7 +404,18 @@ export class HrAttendanceService {
     const tenantId = await this.tenantContext.getTenantId();
     const timezone = await loadAttendanceTimezone(this.prisma, tenantId, me.id);
 
-    return this.getClockForEmployee(me.id, tenantId, timezone);
+    const [clock, rows] = await Promise.all([
+      this.getClockForEmployee(me.id, tenantId, timezone),
+      loadOwnChangedRows(this.prisma, tenantId, me.id, new Date()),
+    ]);
+    const changes = await loadAttendanceChanges(this.prisma, tenantId, rows);
+    return {
+      ...clock,
+      ownChanges: rows.map((e) => ({
+        ...mapAttendanceEvent(e),
+        change: changes.get(e.id) ?? null,
+      })),
+    };
   }
 
   async getEmployeeClock(employeeId: string): Promise<ClockResponseDto> {
@@ -537,8 +563,7 @@ export class HrAttendanceService {
             lt: rangeStart,
           },
         },
-        orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-        distinct: ['employee_id'],
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
         select,
       }),
       this.prisma.attendanceEvent.findMany({
@@ -555,7 +580,6 @@ export class HrAttendanceService {
           },
         },
         orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-        distinct: ['employee_id'],
         select,
       }),
     ]);
@@ -634,7 +658,11 @@ export class HrAttendanceService {
       rangeStart,
       rangeEnd,
     );
-    return events.map((e) => mapAttendanceEvent(e, longShifts.has(e.id)));
+    const changes = await loadAttendanceChanges(this.prisma, tenantId, events);
+    return events.map((e) => ({
+      ...mapAttendanceEvent(e, longShifts.has(e.id)),
+      change: changes.get(e.id) ?? null,
+    }));
   }
 
   /** Entries of shifts over the review threshold (AUT-2589); shifts are looked up beyond the range borders. */
@@ -799,6 +827,7 @@ export class HrAttendanceService {
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockEmployeeAttendance(tx, tenantId, dto.employeeId);
           pausedTasks = [];
           leaveRequestId = null;
           leaveRequestId = await this.requireReasonOnLeaveDay(
@@ -896,7 +925,7 @@ export class HrAttendanceService {
           }
           return created;
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 

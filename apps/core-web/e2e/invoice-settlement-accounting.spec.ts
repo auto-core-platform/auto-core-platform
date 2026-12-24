@@ -347,7 +347,7 @@ test.describe('Bank reconciliation link by role (AUT-2633)', () => {
       await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '120.00', width })
       const link = page.getByRole('link', { name: BANK_LINK })
       await expect(link).toBeVisible()
-      await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation')
+      await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation?q=120%2C00')
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await testInfo.attach(`aut-2633-accounting-bank-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -409,7 +409,9 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       await expect(dialog.getByTestId('disabled-reason')).toHaveText('Referenz eintragen')
       await dialog.getByLabel('Referenz', { exact: true }).fill('Überweisung 12/2026')
       await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
-      await dialog.getByRole('button', { name: 'Erfassen' }).click()
+      // AUT-4218: a double click sends one request (`posts` is counted below) and the dialog closes.
+      await dialog.getByRole('button', { name: 'Erfassen' }).dblclick()
+      await expect(dialog).toBeHidden()
 
       const row = page.getByTestId('invoice-payment-row')
       await expect(row).toHaveCount(1)

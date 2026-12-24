@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReceiveInventoryStockDialog } from './ReceiveInventoryStockDialog'
 import { deInventory } from '@/test/de-inventory'
 
@@ -36,9 +37,11 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 async function enterCostAndBook(adjust: boolean) {
   render(
-    <MemoryRouter>
-      <ReceiveInventoryStockDialog itemId="item-1" open onOpenChange={vi.fn()} defaultQuantity="4" />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <ReceiveInventoryStockDialog itemId="item-1" open onOpenChange={vi.fn()} defaultQuantity="4" />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   fireEvent.click(await screen.findByRole('combobox'))
   fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))

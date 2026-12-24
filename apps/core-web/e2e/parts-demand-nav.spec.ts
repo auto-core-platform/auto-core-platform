@@ -46,6 +46,10 @@ const line = (index: number) => ({
   catalogItemUnit: 'pcs',
   otherSiteStock: [],
   openTransfers: [],
+  vendorCosts: [],
+  vendorHistory: [],
+  brandHasVendor: true,
+  suggestedVendorIds: [],
 })
 
 /** The shortage list answers with what is open now; ordering removes the ordered line. */
@@ -85,6 +89,9 @@ const entry = (page: Page) => navigation(page).getByRole('link', { name: /^Teile
 const ordersEntry = (page: Page) => navigation(page).getByRole('link', { name: 'Bestellungen', exact: true })
 
 async function openPalette(page: Page, query: string) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+  )
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByPlaceholder(PALETTE_PLACEHOLDER).fill(query)
 }

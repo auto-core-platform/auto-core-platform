@@ -3,10 +3,13 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { trackFlowErrors } from './helpers/flow-errors'
+import { heightOf } from './utils/height-of'
 
 type ImportJobMock = {
   id: string
@@ -264,8 +267,8 @@ async function installImportMocks(
       external_id: string | null
       action: string
       entity_id: string | null
-      errors: Array<{ code: string; message: string }>
-      warnings: Array<{ code: string; message: string }>
+      errors: Array<{ code: string; field?: string; message: string }>
+      warnings: Array<{ code: string; message: string; params?: Record<string, string> }>
       normalized?: Record<string, unknown> | null
     }>
     onApply?: () => void
@@ -509,6 +512,106 @@ test('AUT-3481: the source step lists the allowed German values per data type an
   })
   expect(flowErrors.consoleErrors).toEqual([])
   expect(failedImportCalls).toEqual([])
+})
+
+const OPEN_ITEM_HEADER =
+  'Posten-Nr;Beleg-Nr;Kunden-Nr;Gesellschaft;Standort-Code;Belegart;Belegnummer;Belegdatum;Fälligkeit;Währung;Ursprungsbetrag;Restbetrag;Stichtag;Raten (JSON);Aufbewahrungssperre'
+
+async function attachShot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+const OPEN_ITEM_KEYS = [
+  'external_id', 'document_external_id', 'customer_external_id', 'legal_entity_code', 'site_code', 'doc_type', 'doc_no',
+  'doc_date', 'due_date', 'currency', 'original_amount', 'remaining_amount', 'balance_as_of', 'instalments', 'legal_hold',
+]
+
+test('AUT-2967: an admin imports a German open-item file through the wizard; an ambiguous amount blocks it (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const flowErrors = trackFlowErrors(page)
+  const { source, upload, mapping, dryRun, confirm, result } = DE_SETTINGS.dataImport
+  await installSettingsShellMocks(page)
+
+  const runImport = async (error: number, amount: string) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await installSettingsShellMocks(page)
+    const csv = Buffer.from(
+      `${OPEN_ITEM_HEADER}\nOP-1;;K-1001;Muster GmbH;;Rechnung;RE-815;15.03.2026;;EUR;${amount};${amount};30.06.2026;;\n`,
+      'utf8',
+    )
+    const columns = OPEN_ITEM_HEADER.split(';')
+    const mocks = await installImportMocks(page, {
+      job: createMockImportJob({
+        entity_type: 'LEGACY_OPEN_ITEM',
+        file_name: 'offene-posten.csv',
+        file_sha256: createHash('sha256').update(csv).digest('hex'),
+        // Columns the wizard must map on its own; an empty cell list means no due date or instalments.
+        mapping: Object.fromEntries(
+          OPEN_ITEM_KEYS.map((key, index) => [key, columns[index]]),
+        ),
+        totals: { rows: 1, create: 1 - error, update: 0, skip: 0, error },
+      }),
+      rows: [
+        {
+          row_no: 2,
+          external_id: 'OP-1',
+          action: error ? 'ERROR' : 'CREATE',
+          entity_id: null,
+          errors: error ? [{ code: 'IMPORT_VALUE_INVALID', field: 'remaining_amount', message: 'Invalid' }] : [],
+          warnings: [],
+        },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+      route.fulfill({ json: { data: [{ entity_type: 'LEGACY_OPEN_ITEM', wizard: true, required_fields: [] }] } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/LEGACY_OPEN_ITEM'), (route) =>
+      route.fulfill({
+        json: {
+          entity_type: 'LEGACY_OPEN_ITEM',
+          fields: OPEN_ITEM_HEADER.split(';').map((label) => ({ key: label, label_de: label, required: false })),
+          csv: `${OPEN_ITEM_HEADER}\n`,
+        },
+      }),
+    )
+    await page.goto('/settings/data-import?entity=LEGACY_OPEN_ITEM')
+    await expect(page.getByRole('combobox', { name: source.entityLabel })).toHaveText(
+      deEnums.importEntityType.LEGACY_OPEN_ITEM,
+    )
+    await expect(page.getByRole('button', { name: source.downloadTemplate })).toBeVisible()
+    if (!error) await attachShot(page, testInfo, 'open-item-import-source-de-375')
+    await page.getByRole('button', { name: source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'offene-posten.csv',
+      mimeType: 'text/csv',
+      buffer: csv,
+    })
+    await page.getByRole('button', { name: upload.continue }).click()
+    await expect(page.getByRole('button', { name: mapping.runDryRun })).toBeEnabled()
+    if (!error) await attachShot(page, testInfo, 'open-item-import-mapping-de-375')
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: dryRun.title })).toBeVisible()
+    return mocks
+  }
+
+  await runImport(1, '1.234')
+  await expect(page.getByRole('button', { name: dryRun.applyImport })).toBeDisabled()
+  const rowError = page.getByRole('cell', { name: /Restbetrag/ })
+  await rowError.scrollIntoViewIfNeeded()
+  await expect(rowError).toBeVisible()
+  await attachShot(page, testInfo, 'open-item-import-ambiguous-amount-de-375')
+
+  const { getApplyCount, getUploadBody } = await runImport(0, '1.234,56')
+  expect(getUploadBody()?.toString('utf8')).toContain('"remaining_amount":"Restbetrag"')
+  await attachShot(page, testInfo, 'open-item-import-dry-run-de-375')
+  await page.getByRole('button', { name: dryRun.applyImport }).click()
+  await page.getByRole('button', { name: confirm.confirm }).click()
+  await expect(page.getByRole('heading', { name: result.title })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
+  expect(getApplyCount()).toBe(1)
+  await page.getByText(/Status: APPLIED/).scrollIntoViewIfNeeded()
+  await attachShot(page, testInfo, 'open-item-import-applied-de-375')
+  expect(flowErrors.consoleErrors).toEqual([])
 })
 
 test.describe('Data import settings wizard', () => {
@@ -1552,6 +1655,107 @@ test('AUT-2966: open-item file with one faulty row shows reason and next step an
   })
 })
 
+test('AUT-2975: open-item amount above the limit is an error row that names field and reason (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  const openItemJob = {
+    ...createMockImportJob({
+      id: 'import-job-open-items-big',
+      file_name: 'open_items.csv',
+      mapping: { external_id: 'external_id', original_amount: 'original_amount' },
+      totals: { rows: 1, create: 0, update: 0, skip: 0, error: 1 },
+    }),
+    entity_type: 'LEGACY_OPEN_ITEM' as const,
+    stalled: false,
+    progress: null,
+  }
+  const error = { code: 'IMPORT_AMOUNT_OUT_OF_RANGE', field: 'original_amount', message: 'out of range' }
+  await installImportMocks(page, {
+    job: openItemJob,
+    rows: [{ row_no: 2, external_id: 'OI-BIG', action: 'ERROR', entity_id: null, errors: [error], warnings: [] }],
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${openItemJob.id}`), async (route) => {
+    await route.fulfill({ json: openItemJob })
+  })
+
+  await page.goto(`/settings/data-import?job=${openItemJob.id}`)
+
+  const reason = page.getByText(deErrors.codes.IMPORT_AMOUNT_OUT_OF_RANGE)
+  await expect(reason).toContainText(`(${deEnums.importAmountField.original_amount})`)
+  await expect(page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport })).toBeDisabled()
+  await reason.scrollIntoViewIfNeeded()
+  await testInfo.attach('open-item-dry-run-amount-too-large-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
+for (const { lng, settings, errors } of [
+  { lng: 'de', settings: DE_SETTINGS, errors: deErrors },
+  { lng: 'en', settings: enSettings, errors: enErrors },
+]) {
+  for (const repeated of [true, false]) {
+    const state = repeated ? 'possible-duplicate-warning' : 'partial-items-no-warning'
+    test(`AUT-2976: open-item dry run ${repeated ? 'warns on a repeated document' : 'has no warning for partial items'} and stays applicable (${lng}, 375px)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), lng)
+      await installSettingsShellMocks(page)
+      const job = {
+        ...createMockImportJob({
+          id: 'import-job-open-items-duplicate',
+          file_name: 'open_items.csv',
+          mapping: { external_id: 'external_id', doc_no: 'doc_no' },
+          totals: { rows: 2, create: 2, update: 0, skip: 0, error: 0 },
+        }),
+        entity_type: 'LEGACY_OPEN_ITEM' as const,
+        stalled: false,
+        progress: null,
+      }
+      const code = 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE'
+      const mocks = await installImportMocks(page, {
+        job,
+        rows: [
+          { row_no: 20, external_id: 'OI-1', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
+          {
+            row_no: 21,
+            external_id: 'OI-2',
+            action: 'CREATE',
+            entity_id: null,
+            errors: [],
+            warnings: repeated ? [{ code, message: 'Possible duplicate', params: { row: '20' } }] : [],
+          },
+        ],
+      })
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${job.id}`), async (route) => {
+        await route.fulfill({ json: job })
+      })
+
+      await page.goto(`/settings/data-import?job=${job.id}`)
+
+      const warning = settings.dataImport.dryRun.issueWarning.replace(
+        '{{message}}',
+        errors.codes[code].replace('{{row}}', '20'),
+      )
+      const repeatedRow = page.getByRole('row').filter({ hasText: 'OI-2' })
+      await expect(repeatedRow).toBeVisible()
+      await expect(page.getByText(warning, { exact: true })).toHaveCount(repeated ? 1 : 0)
+      await repeatedRow.getByRole('cell').last().scrollIntoViewIfNeeded()
+      await testInfo.attach(`open-item-${state}-${lng}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const apply = page.getByRole('button', { name: settings.dataImport.dryRun.applyImport })
+      await expect(apply).toBeEnabled()
+      await apply.click()
+      await page.getByRole('button', { name: settings.dataImport.confirm.confirm }).click()
+      await expect.poll(mocks.getApplyCount).toBe(1)
+    })
+  }
+}
+
 test('AUT-636: TYRE_SET wizard step shows returned-history option and localized dry-run issues at 1280 and 375 px', async ({
   page,
 }, testInfo) => {
@@ -2060,5 +2264,113 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     await expect(trigger(page, 'Kunden-Nr')).toBeVisible()
     await expect(page.getByRole('button', { name: mapping.runDryRun })).toBeDisabled()
     await attachAt(page, testInfo, 'data-import-missing-required-german-de-375', missing)
+  })
+})
+
+/** AUT-2969: an open items file replaces the whole snapshot, so the dry run says what drops out. */
+test.describe('AUT-2969 open items replacement', () => {
+  const de = DE_SETTINGS.dataImport
+  // Headings equal to the field keys, so the wizard maps every required column by itself. The job's mapping has to
+  // match that one, or the dry run counts as outdated and cannot be applied.
+  const cells = {
+    external_id: 'OI001',
+    customer_external_id: 'C001',
+    legal_entity_code: 'Betrieb',
+    doc_type: 'INVOICE',
+    doc_no: 'OLD-1',
+    doc_date: '2026-01-02',
+    currency: 'EUR',
+    original_amount: '100',
+    remaining_amount: '100',
+    balance_as_of: '2026-01-16',
+  }
+  const columns = Object.keys(cells)
+  const job = {
+    id: 'job-2969',
+    entity_type: 'LEGACY_OPEN_ITEM',
+    source_system: 'quelle-b',
+    file_name: 'open_items.csv',
+    file_sha256: 'sha-2969',
+    status: 'DRY_RUN_DONE',
+    mapping: Object.fromEntries(columns.map((column) => [column, column])),
+    options: {},
+    totals: {
+      rows: 1,
+      create: 1,
+      update: 0,
+      skip: 0,
+      error: 0,
+      open_items_comparison: {
+        current_count: 63,
+        current_sum: '8425.00',
+        current_as_of: '2026-01-16',
+        current_sources: ['quelle-b'],
+        incoming_count: 1,
+        incoming_sum: '100.00',
+        removed: 62,
+        added: 0,
+        changed: 1,
+        large_drop: true,
+        source_changed: false,
+      },
+    },
+    created_by: null,
+    created_at: '2026-01-17T00:00:00.000Z',
+    applied_at: null,
+  }
+
+  test('WHEN a one-row file meets 63 items THEN the comparison and the confirmation fit a phone (375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const route = (path: string, body: unknown, status = 200) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (r) => r.fulfill({ status, json: body }))
+    await route('/api/imports/sources', {
+      data: [
+        {
+          id: 'source-b',
+          key: 'quelle-b',
+          label: 'quelle-b',
+          is_default: true,
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    })
+    await route('/api/imports/entity-types', {
+      data: [{ entity_type: 'LEGACY_OPEN_ITEM', wizard: true, required_fields: [] }],
+    })
+    await route('/api/imports/templates/LEGACY_OPEN_ITEM', {
+      entity_type: 'LEGACY_OPEN_ITEM',
+      fields: [],
+      csv: 'external_id\n',
+    })
+    await route('/api/imports/mapping-profiles?*', { data: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (r) =>
+      r.request().method() === 'POST' ? r.fulfill({ status: 201, json: job }) : r.fallback(),
+    )
+    await route(`/api/imports/${job.id}/rows`, { data: [], meta: { total: 0, page: 1, limit: 200 } })
+
+    await page.goto('/settings/data-import?entity=LEGACY_OPEN_ITEM')
+    await page.getByRole('button', { name: de.source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'open_items.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(`${columns.join(';')}\n${Object.values(cells).join(';')}\n`, 'utf8'),
+    })
+    await page.getByRole('button', { name: de.upload.continue }).click()
+    await page.getByRole('button', { name: de.mapping.runDryRun }).click()
+
+    const panel = page.getByTestId('open-items-comparison')
+    await expect(panel).toContainText(de.openItems.largeDrop)
+    await panel.scrollIntoViewIfNeeded()
+    await testInfo.attach('open-items-compare-drop-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: de.dryRun.applyImport }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('button', { name: de.confirm.confirm })).toBeDisabled()
+    const label = dialog.locator('label', { has: page.getByRole('checkbox') })
+    await expect.poll(heightOf(label)).toBeGreaterThanOrEqual(44)
   })
 })

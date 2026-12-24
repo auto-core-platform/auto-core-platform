@@ -1,5 +1,5 @@
-import { can } from '@/access/access'
-import { Bookmark, CalendarDays, ChevronLeft, ChevronRight, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { can, isMechanicProfile } from '@/access/access'
+import { Warehouse, Bookmark, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
@@ -41,6 +41,40 @@ function navItemDirectLinks(item: { id: string; to: string; icon: QuickAction['i
     description,
     keywords: i18n.t(`nav:navKeywords.${tab === 'age' ? 'vehicleStockReportAge' : 'vehicleStockReportMargin'}`),
   }))
+}
+
+/**
+ * The time clock has no sidebar entry of its own, so the palette links it directly (AUT-3020). The month
+ * evaluation (payroll) only exists for members who may read the team's attendance.
+ */
+function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
+  const canReadTeam = can(access, 'hr.attendance.read')
+  const links: QuickAction[] = []
+  if (canReadTeam || can(access, 'hr.self.clock.read')) {
+    links.push({
+      href: APP_ROUTE_PATHS.hrClock,
+      icon: Clock,
+      label: i18n.t('nav:routeTitles.hrClock'),
+      description: i18n.t('nav:groups.administration'),
+      keywords: i18n.t('nav:navKeywords.timeClock'),
+    })
+  }
+  if (canReadTeam) {
+    links.push({
+      href: `${APP_ROUTE_PATHS.hrClock}?view=month`,
+      icon: CalendarClock,
+      label: i18n.t('nav:navReportActions.timeClockMonth'),
+      description: i18n.t('nav:routeTitles.hrClock'),
+      keywords: i18n.t('nav:navKeywords.timeClockMonth'),
+    })
+  }
+  return links
+}
+
+/** The sidebar section plus the direct links that only show once the user types. */
+function withTypedLinks(navigation: QuickActionSection, context: NavAccessContext, query: string): QuickActionSection {
+  if (!query) return navigation
+  return { ...navigation, items: [...navigation.items, ...getTimeClockLinks(context.access)] }
 }
 
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */
@@ -253,6 +287,24 @@ function getPlannerSection(plannerSearch: string): QuickActionSection {
   }
 }
 
+/** Cmd+K of the mechanic shell: the tyre storage search is the one page a technician can open from it (AUT-4182). */
+function getMechanicTyreSections(context: NavAccessContext | null, query: string): QuickActionSection[] {
+  if (!context || !isMechanicProfile(context.access) || !can(context.access, 'tyre.set.move')) return []
+  if (parseSearchInput(query).types) return []
+  const section: QuickActionSection = {
+    heading: i18n.t('nav:globalSearch.quickActions.tyrePrepare.heading'),
+    items: [
+      {
+        href: APP_ROUTE_PATHS.tyreStorage,
+        icon: Warehouse,
+        label: i18n.t('nav:globalSearch.quickActions.tyreSearch.label'),
+        description: i18n.t('nav:globalSearch.quickActions.tyreSearch.description'),
+      },
+    ],
+  }
+  return filterQuickActionSections([section], query)
+}
+
 /** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
 function canOfferPaletteSections(context: NavAccessContext | null, query: string): context is NavAccessContext {
   return Boolean(context) && can(context?.access, 'workshop.order.read') && !parseSearchInput(query).types
@@ -272,14 +324,14 @@ export function getPaletteSections(
   tyrePrepareListEnabled = false,
   currentLocation?: { pathname: string; search: string },
 ): QuickActionSection[] {
-  if (!canOfferPaletteSections(context, query)) return []
+  if (!canOfferPaletteSections(context, query)) return getMechanicTyreSections(context, query)
 
   const navigation = getNavigationSection(context)
   const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled)] : []
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
+    [withTypedLinks(navigation, context, query), ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
     query,
   )
 }

@@ -36,6 +36,30 @@ export class WorkshopPdfRenderer {
       logoPng?: Buffer;
     },
   ): Promise<Buffer> {
+    const orderNumber = order.order_number ?? order.id;
+    const renderMode = options.renderMode ?? 'legacy';
+    return this.renderDocument(
+      () =>
+        this.generateHtml(
+          order,
+          orderNumber,
+          options.documentLocale,
+          renderMode,
+        ),
+      this.buildFooterTemplate(orderNumber, options.documentLocale, renderMode),
+      options,
+    );
+  }
+
+  /** A4 with the legal entity letterhead when it has one. Also renders the customer check-in protocol. */
+  async renderDocument(
+    buildHtml: () => string,
+    footerTemplate: string,
+    options: {
+      branding?: InvoiceSnapshot['branding'];
+      logoPng?: Buffer;
+    },
+  ): Promise<Buffer> {
     const branding = options.branding;
     const logoDataUrl = branding
       ? resolveBrandingLogoDataUrl(branding, options.logoPng)
@@ -55,17 +79,11 @@ export class WorkshopPdfRenderer {
     return Sentry.startSpan(
       { name: 'Render Workshop PDF', op: 'pdf.render' },
       async () => {
-        const orderNumber = order.order_number ?? order.id;
         const browser = await this.browserService.getBrowser();
         const page = await openGuardedPdfPage(browser);
 
         try {
-          const html = this.generateHtml(
-            order,
-            orderNumber,
-            options.documentLocale,
-            options.renderMode ?? 'legacy',
-          );
+          const html = buildHtml();
           await page.setContent(html, { timeout: 10_000 });
 
           const pdf = await Sentry.startSpan(
@@ -89,11 +107,7 @@ export class WorkshopPdfRenderer {
                       },
                   displayHeaderFooter: true,
                   headerTemplate,
-                  footerTemplate: this.buildFooterTemplate(
-                    orderNumber,
-                    options.documentLocale,
-                    options.renderMode ?? 'legacy',
-                  ),
+                  footerTemplate,
                   printBackground: true,
                 }),
                 15_000,

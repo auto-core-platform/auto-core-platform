@@ -565,6 +565,9 @@ type MockFinanceSettings = {
   lock_date: string | null;
   invoice_prefix: string;
   next_invoice_number: number;
+  credit_note_prefix?: string;
+  next_credit_note_number?: number;
+  next_credit_note_number_without_year?: number;
 };
 
 export const createMockFinanceSettings = (
@@ -1130,6 +1133,8 @@ export const createMockAccountingExportRun = (
     leftOutGross: string;
     createdAt: string;
     createdByUserId: string | null;
+    createdByName: string | null;
+    profileCode: string | null;
   }> = {},
 ) => ({
   id: 'export-run-1',
@@ -1145,6 +1150,8 @@ export const createMockAccountingExportRun = (
   leftOutGross: '0.00',
   createdAt: '2026-09-21T12:00:00.000Z',
   createdByUserId: 'user-admin-1',
+  createdByName: 'Ada Admin',
+  profileCode: 'ACP-DATEV-DE-EUR-1',
   ...overrides,
 });
 

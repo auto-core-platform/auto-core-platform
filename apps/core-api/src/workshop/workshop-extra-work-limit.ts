@@ -2,6 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
+import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
 import {
   collectEstimateSourceLines,
   type WorkshopEstimateLine,
@@ -25,7 +26,7 @@ import {
 type OrderTask = ExtraWorkState['order']['tasks'][number];
 type OrderLine = OrderTask['line_items'][number];
 
-/** Approved values of a line that grew since (quantity or price), else null. */
+/** Approved values of a line that grew since (quantity, price or VAT rate), else null. */
 function approvedValuesToRestore(
   line: OrderLine,
   approved: WorkshopEstimateLine,
@@ -41,10 +42,14 @@ function approvedValuesToRestore(
       approved.gross_unit_price != null
         ? new Prisma.Decimal(approved.gross_unit_price)
         : null,
+    // Only back down: an approval from before line rates may name a rate the country does not have.
+    ...(new Prisma.Decimal(current.tax_rate).gt(approved.tax_rate)
+      ? { tax_rate: new Prisma.Decimal(approved.tax_rate) }
+      : {}),
   };
 }
 
-function planTask(task: OrderTask, state: ExtraWorkState) {
+export function planTask(task: OrderTask, state: ExtraWorkState) {
   const approved = new Map(
     state.snapshot.lines.map((line) => [line.source_line_id, line]),
   );
@@ -131,6 +136,14 @@ async function limitTask(
   });
   const restored = new Map(
     restores.map((row) => [row.line.id, row.data.quantity]),
+  );
+  await assertPartLinesNotBilled(
+    tx,
+    tenantId,
+    lines
+      .filter((line) => line.type === WorkshopLineItemType.PART)
+      .map((line) => line.id)
+      .filter((id) => removeIds.has(id) || restored.has(id)),
   );
   // Staged or issued parts block the removal with the same codes as editing the line by hand.
   assertLineQuantityDemand(

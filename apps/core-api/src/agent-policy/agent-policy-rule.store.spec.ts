@@ -154,6 +154,7 @@ describe('agent-policy-rule.store createTenantRuleVersion', () => {
             before: AgentPolicyTier.AUTO,
             after: AgentPolicyTier.PROPOSE,
           },
+          enabled: { before: true, after: true },
           version: { before: 1, after: 2 },
         },
       }),
