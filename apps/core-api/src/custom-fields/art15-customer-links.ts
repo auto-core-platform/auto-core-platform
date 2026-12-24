@@ -1,11 +1,20 @@
 /**
- * Every field in prisma/schema.prisma that links a row to a customer, as `Model.field` (AUT-4414).
- * A link is exported in the named Art. 15 section, or left out for the stated reason.
- * `art15-customer-links.spec.ts` fails when the schema has a link that is not listed here.
+ * Every field in prisma/schema.prisma that can link a row to a customer, as `Model.field` (AUT-4414): a relation
+ * to Customer, a `…customer_id` / `…customer_name` column, or an `entity_id` / `source_entity_id` /
+ * `resource_id` that names its target by type. A link is exported in the named Art. 15 section, or left out for
+ * the stated reason. `art15-customer-links.spec.ts` fails when the schema has a link that is not listed here.
+ *
+ * Records that hang on an order or invoice rather than on the customer are not links and are not exported:
+ * invoice and sales order lines, the dunning state of an invoice and the signed vehicle check-in.
  */
 export type Art15CustomerLink = { section: string } | { leftOut: string };
 
 export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
+  'AgentActionLog.entity_id': {
+    leftOut:
+      'Internal log of what an AI agent did; changes to the customer record are in change_history.',
+  },
+  'AuditLog.entity_id': { section: 'change_history' },
   'Customer.default_bill_to_customer_id': { section: 'customer' },
   'CustomerCommunicationState.customer_id': { section: 'communication_states' },
   'CustomerConsent.customer_id': { section: 'consent_events' },
@@ -25,6 +34,17 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
     leftOut:
       'Billing setup of the tenant (which company pays warranty or insurance work), not data about a person beyond the master data.',
   },
+  'DomainEvent.entity_id': {
+    leftOut:
+      'Integration feed that repeats changes to records exported in their own sections.',
+  },
+  'ExternalIdMapping.entity_id': { section: 'external_ids' },
+  'HttpIdempotencyKey.resource_id': {
+    leftOut:
+      'Short-lived keys against duplicate requests; they hold no data about the person.',
+  },
+  'ImportJobRow.entity_id': { section: 'import_rows' },
+  'NotificationOutbox.source_entity_id': { section: 'emails' },
   'Invoice.customer_id': { section: 'invoices' },
   'LegacyDocument.customer_id': { section: 'legacy_documents' },
   'LegacyDocument.bill_to_customer_id': { section: 'legacy_documents' },
@@ -36,6 +56,10 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   },
   'SalesOrder.customer_id': { section: 'sales_orders' },
   'SignatureRequest.customer_id': { section: 'signature_requests' },
+  'SupervisionTriageAck.entity_id': {
+    leftOut:
+      'Which staff member has seen a to-do item; no data about the customer.',
+  },
   'TyreSet.customer_id': { section: 'tyre_sets' },
   'Vehicle.customer_id': { section: 'vehicles' },
   'Vehicle.reserved_for_customer_id': { section: 'vehicle_reservations' },

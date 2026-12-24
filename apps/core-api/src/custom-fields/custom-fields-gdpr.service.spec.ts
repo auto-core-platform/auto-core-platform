@@ -30,6 +30,9 @@ describe('CustomFieldsGdprService', () => {
         'pickerlContactLog',
         'pickerlHiddenVehicle',
         'registrationDocumentIntake',
+        'notificationOutbox',
+        'importJobRow',
+        'externalIdMapping',
       ].map((model) => [model, { findMany: jest.fn().mockResolvedValue([]) }]),
     );
 

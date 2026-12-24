@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ART15_CUSTOMER_LINKS } from './art15-customer-links.js';
 import { CustomFieldsGdprService } from './custom-fields-gdpr.service.js';
 
-/** `Model.field` of every customer link: a relation to Customer, or a `…customer_id` / `…customer_name` column. */
+/** `Model.field` of every customer link: a relation, a customer column, or an id whose target a type names. */
 function customerLinksIn(schema: string): string[] {
   const links = new Set<string>();
   for (const [, model, body] of schema.matchAll(
@@ -11,7 +11,10 @@ function customerLinksIn(schema: string): string[] {
   )) {
     for (const line of body.split('\n')) {
       const [field, type] = line.trim().split(/\s+/);
-      if (/^String\??$/.test(type ?? '') && /customer_(id|name)$/.test(field)) {
+      if (
+        /^String\??$/.test(type ?? '') &&
+        /customer_(id|name)$|^(source_)?(entity|resource)_id$/.test(field)
+      ) {
         links.add(`${model}.${field}`);
       }
       if (/^Customer\??$/.test(type ?? '')) {
@@ -25,19 +28,34 @@ function customerLinksIn(schema: string): string[] {
   return [...links].sort();
 }
 
-type Call = { model: string; args: unknown };
+type Call = { model: string; args: { where?: unknown; select?: unknown } };
 
-async function runExport() {
+/** Columns that are read out, not filtered by: the rows are found through another column. */
+const SELECTED_ONLY = new Set([
+  'CustomerMerge.source_customer_id',
+  'WorkshopBookingRequest.customer_name',
+]);
+
+/** True when `key` is a property at any depth; `bill_to_customer_id` does not count for `customer_id`. */
+function hasKey(value: unknown, key: string): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  return (
+    Object.keys(value).includes(key) ||
+    Object.values(value).some((child) => hasKey(child, key))
+  );
+}
+
+async function runExport(rows: Record<string, unknown[]> = {}) {
   const calls: Call[] = [];
   const prisma = new Proxy(
     {},
     {
       get: (_target, model: string) => ({
-        findMany: (args: unknown) => {
+        findMany: (args: Call['args']) => {
           calls.push({ model, args });
-          return Promise.resolve([]);
+          return Promise.resolve(rows[model] ?? []);
         },
-        findFirst: (args: unknown) => {
+        findFirst: (args: Call['args']) => {
           calls.push({ model, args });
           return Promise.resolve({
             id: 'cust-1',
@@ -78,12 +96,14 @@ describe('Art. 15 export covers every customer link (AUT-4414)', () => {
       '  giver_id String',
       '  giver    Customer @relation(fields: [tenant_id, giver_id], references: [tenant_id, id])',
       '  payer_customer_id String?',
+      '  source_entity_id String?',
       '}',
     ].join('\n');
 
     expect(customerLinksIn(added)).toEqual([
       'Gift.giver_id',
       'Gift.payer_customer_id',
+      'Gift.source_entity_id',
     ]);
   });
 
@@ -107,10 +127,9 @@ describe('Art. 15 export covers every customer link (AUT-4414)', () => {
       }
       const delegate = model.charAt(0).toLowerCase() + model.slice(1);
       const queries = calls.filter((c) => c.model === delegate);
-      expect({
-        name,
-        queried: JSON.stringify(queries).includes(field),
-      }).toEqual({ name, queried: true });
+      const part = SELECTED_ONLY.has(name) ? 'select' : 'where';
+      const queried = queries.some((c) => hasKey(c.args[part], field));
+      expect({ name, queried }).toEqual({ name, queried: true });
     }
     for (const call of calls) {
       expect({ model: call.model, args: JSON.stringify(call.args) }).toEqual({
@@ -118,5 +137,20 @@ describe('Art. 15 export covers every customer link (AUT-4414)', () => {
         args: expect.stringContaining('"tenant_id":"tenant-1"'),
       });
     }
+  });
+
+  it('hides the bank details of a collective transfer, not of a single one', async () => {
+    const bank = { remitter_name: 'Max', collective_count: null };
+    const { pkg } = await runExport({
+      payment: [
+        { id: 'single', bank_transaction: bank },
+        { id: 'many', bank_transaction: { ...bank, collective_count: 3 } },
+      ],
+    });
+
+    expect(pkg.payments).toEqual([
+      { id: 'single', bank_transaction: bank },
+      { id: 'many', bank_transaction: null },
+    ]);
   });
 });

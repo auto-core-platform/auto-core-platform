@@ -326,14 +326,14 @@ export class CustomFieldsGdprService {
     ]);
 
     const { customer, customerDefs } = portable;
-    const linkedRecords = await fetchArt15LinkedRecords(
+    const linked = await fetchArt15LinkedRecords(
       {
         prisma: this.prisma,
         tenantId,
         customerId,
         siteIds: tenantSiteIds,
       },
-      customer.email,
+      customer,
     );
 
     return {
@@ -375,12 +375,17 @@ export class CustomFieldsGdprService {
       contact_points: portable.contactPoints,
       consent_events: portable.consentEvents,
       sales_orders: salesOrders,
-      workshop_orders: workshopOrders,
+      workshop_orders: workshopOrders.map((order) =>
+        // The callback number of such an order may be the other requester's (Art. 15(4)).
+        linked.otherRequesterOrderIds.has(order.id)
+          ? { ...order, callback_phone: null }
+          : order,
+      ),
       invoices,
       customer_notes: customerNotes,
       vehicle_roles: vehicleRoles,
       change_history: changeHistory,
-      ...linkedRecords,
+      ...linked.sections,
     };
   }
 

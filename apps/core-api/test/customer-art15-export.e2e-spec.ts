@@ -192,6 +192,9 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
   let customerId: string;
   let otherCustomerId: string;
   let emptyCustomerId: string;
+  let db: PrismaService;
+  let siteId: string;
+  let appointmentTypeId: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -229,6 +232,18 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     });
     const seeded = await seedCustomer(prisma, tenants[0]);
     customerId = seeded.customerId;
+    db = seeded.db;
+    const tenant_id = tenants[0].tenantId;
+    siteId = (await db.site.findFirstOrThrow({ where: { tenant_id } })).id;
+    appointmentTypeId = (
+      await db.workshopAppointmentType.create({
+        data: {
+          tenant_id,
+          name: 'Service',
+          default_duration_minutes: 60,
+        },
+      })
+    ).id;
     otherCustomerId = (await seedCustomer(prisma, tenants[1])).customerId;
     emptyCustomerId = (
       await seeded.db.customer.create({
@@ -244,10 +259,85 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
   afterAll(async () => {
     for (const { tenantId } of tenants) {
       await createTenantAwarePrisma(prisma, tenantId).payment.deleteMany({});
+      await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).notificationOutbox.deleteMany({});
       await cleanupTestTenantGraph(prisma, tenantId);
     }
     await teardownTestApp(app);
   });
+
+  const seedContact = (first_name: string, last_name: string) =>
+    db.customer.create({
+      data: {
+        tenant_id: tenants[0].tenantId,
+        first_name,
+        last_name,
+        email: `${first_name.toLowerCase()}-4414-${tenants[0].tenantId}@example.com`,
+      },
+    });
+
+  const seedOrder = async (
+    customer_id: string,
+    extra: { online_booking_request_id?: string; callback_phone?: string },
+  ) => {
+    const tenant_id = tenants[0].tenantId;
+    const vehicle = await db.vehicle.create({
+      data: { tenant_id, customer_id, make: 'VW', model: 'Up', year: 2021 },
+    });
+    return db.workshopOrder.create({
+      data: {
+        tenant_id,
+        site_id: siteId,
+        order_number: `WO-4414-${crypto.randomUUID().slice(0, 8)}`,
+        customer_id,
+        vehicle_id: vehicle.id,
+        ...extra,
+      },
+    });
+  };
+
+  const seedRequest = (data: {
+    customer_name: string;
+    email: string;
+    plate: string;
+    phone?: string;
+    attached_order_id?: string;
+  }) =>
+    db.workshopBookingRequest.create({
+      data: {
+        tenant_id: tenants[0].tenantId,
+        site_id: siteId,
+        appointment_type_id: appointmentTypeId,
+        email_normalized: data.email,
+        plate_normalized: data.plate.replace('-', ''),
+        locale: 'de',
+        pending_expires_at: new Date(Date.now() + 86_400_000),
+        ...data,
+      },
+    });
+
+  const seedMail = (
+    recipient_email: string,
+    data: {
+      body: string;
+      workshop_order_id?: string;
+      source_entity_type?: string;
+      source_entity_id?: string;
+    },
+  ) =>
+    db.notificationOutbox.create({
+      data: {
+        tenant_id: tenants[0].tenantId,
+        event_type: 'WORKSHOP_ORDER_READY',
+        channel: 'EMAIL',
+        recipient_kind: 'CUSTOMER',
+        recipient_email,
+        idempotency_key: crypto.randomUUID(),
+        ...data,
+      },
+    });
 
   const art15 = (id: string, token = adminToken) =>
     request(app.getHttpServer())
@@ -315,6 +405,133 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     ]) {
       expect(body[section]).toEqual([]);
     }
+  });
+
+  it('WHEN a request from a shared mailbox became another customer’s order THEN it and its mail stay out', async () => {
+    const shared = await seedContact('Anna', 'Geteilt');
+    const other = await seedContact('Bernd', 'Fremd');
+    const request = await seedRequest({
+      customer_name: 'Bernd Fremd',
+      email: shared.email!,
+      plate: 'W-FREMD1',
+    });
+    const order = await seedOrder(other.id, {
+      online_booking_request_id: request.id,
+    });
+    await seedMail(shared.email!, {
+      source_entity_type: 'WorkshopBookingRequest',
+      source_entity_id: request.id,
+      workshop_order_id: order.id,
+      body: 'Hallo Bernd Fremd',
+    });
+
+    const { body, text } = await art15(shared.id).expect(200);
+
+    expect(body.booking_requests).toEqual([]);
+    expect(body.emails).toEqual([]);
+    expect(text).not.toContain('Bernd');
+    expect(text).not.toContain('W-FREMD1');
+  });
+
+  it('WHEN another person’s request is attached to the customer’s order THEN their contact data stays out', async () => {
+    const owner = await seedContact('Carla', 'Besitzer');
+    const order = await seedOrder(owner.id, {
+      callback_phone: '+43 660 7777777',
+    });
+    const request = await seedRequest({
+      customer_name: 'Doris Anfrage',
+      email: 'doris-4414@example.com',
+      phone: '+43 660 7777777',
+      plate: 'W-CARLA1',
+      attached_order_id: order.id,
+    });
+    await seedMail('doris-4414@example.com', {
+      source_entity_type: 'WorkshopBookingRequest',
+      source_entity_id: request.id,
+      workshop_order_id: order.id,
+      body: 'Hallo Doris Anfrage',
+    });
+    await seedMail(owner.email!, {
+      workshop_order_id: order.id,
+      body: 'Ihr Termin: https://app.example.com/approve/SECRET-TOKEN',
+    });
+
+    const { body, text } = await art15(owner.id).expect(200);
+
+    expect(body.booking_requests).toEqual([
+      expect.objectContaining({ id: request.id, plate: 'W-CARLA1' }),
+    ]);
+    expect(body.emails).toEqual([
+      expect.objectContaining({ body: 'Ihr Termin: [link]' }),
+    ]);
+    for (const secret of ['Doris', 'doris-4414', '7777777', 'SECRET-TOKEN']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('WHEN a request has no order THEN details show only under the customer’s own name', async () => {
+    const holder = await seedContact('Emil', 'Selbst');
+    await seedRequest({
+      customer_name: 'Emil Selbst',
+      email: holder.email!,
+      plate: 'W-EMIL1',
+    });
+    await seedRequest({
+      customer_name: 'Frida Mitbewohnerin',
+      email: holder.email!,
+      plate: 'W-FRIDA1',
+    });
+
+    const { body, text } = await art15(holder.id).expect(200);
+
+    expect(body.booking_requests).toHaveLength(2);
+    expect(text).toContain('W-EMIL1');
+    expect(text).not.toContain('Frida');
+    expect(text).not.toContain('W-FRIDA1');
+  });
+
+  it('WHEN the customer was imported and got mails THEN mails, import rows and old numbers are exported', async () => {
+    const contact = await seedContact('Gustav', 'Import');
+    const tenant_id = tenants[0].tenantId;
+    const job = await db.importJob.findFirstOrThrow({ where: { tenant_id } });
+    await db.importJobRow.create({
+      data: {
+        tenant_id,
+        import_job_id: job.id,
+        row_no: 1,
+        action: 'CREATE',
+        external_id: 'ALT-77',
+        entity_id: contact.id,
+        normalized_json: {
+          last_name: 'Import',
+          email_match: { name: 'Hans Anderer' },
+        },
+      },
+    });
+    await db.externalIdMapping.create({
+      data: {
+        tenant_id,
+        entity_type: 'CUSTOMER',
+        source_system: 'legacy-dms',
+        external_id: 'ALT-77',
+        entity_id: contact.id,
+        first_seen_import_job_id: job.id,
+      },
+    });
+    await seedMail(contact.email!, { body: 'Guten Tag Gustav' });
+
+    const { body, text } = await art15(contact.id).expect(200);
+
+    expect(body.import_rows).toEqual([
+      expect.objectContaining({ normalized_json: { last_name: 'Import' } }),
+    ]);
+    expect(body.external_ids).toEqual([
+      expect.objectContaining({ external_id: 'ALT-77' }),
+    ]);
+    expect(body.emails).toEqual([
+      expect.objectContaining({ body: 'Guten Tag Gustav' }),
+    ]);
+    expect(text).not.toContain('Hans Anderer');
   });
 
   it('WHEN the customer belongs to another tenant THEN the export is 404', async () => {

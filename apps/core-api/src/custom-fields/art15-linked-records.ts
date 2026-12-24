@@ -1,6 +1,11 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { toLegacyDetail } from '../legacy-document/legacy-document.mapper.js';
-import { findBookingRequestIds } from './customer-erasure-residue.js';
+import { fetchBookingRequests } from './art15-booking-requests.js';
+import {
+  fetchCustomerEmails,
+  fetchImportRecords,
+} from './art15-entity-records.js';
+import type { RequesterCustomer } from '../online-booking/online-booking-requester.js';
 
 /**
  * Art. 15 sections for the records linked to a customer (AUT-4414). Every query is limited to the tenant and
@@ -346,36 +351,6 @@ function fetchOrdersBilledTo({ prisma, tenantId, customerId, siteIds }: Scope) {
   });
 }
 
-async function fetchBookingRequests(
-  { prisma, tenantId, customerId }: Scope,
-  customerEmail: string | null,
-) {
-  const ids = await findBookingRequestIds(
-    prisma,
-    tenantId,
-    customerId,
-    customerEmail,
-  );
-  return prisma.workshopBookingRequest.findMany({
-    where: { tenant_id: tenantId, id: { in: ids } },
-    select: {
-      id: true,
-      status: true,
-      customer_name: true,
-      email: true,
-      phone: true,
-      plate: true,
-      vehicle_label: true,
-      message: true,
-      locale: true,
-      requested_start_at: true,
-      scheduled_start_at: true,
-      createdAt: true,
-    },
-    orderBy: { createdAt: 'asc' },
-  });
-}
-
 async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
   const where = { tenant_id: tenantId, customer_id: customerId };
   const [
@@ -504,7 +479,7 @@ async function fetchVehicleContactRecords({
 
 export async function fetchArt15LinkedRecords(
   scope: Scope,
-  customerEmail: string | null,
+  customer: RequesterCustomer & { email: string | null },
 ) {
   const [
     legacyDocuments,
@@ -517,9 +492,10 @@ export async function fetchArt15LinkedRecords(
     estimates,
     loanerBookings,
     ordersBilledTo,
-    bookingRequests,
+    booking,
     customerRecords,
     vehicleContactRecords,
+    importRecords,
   ] = await Promise.all([
     fetchLegacyDocuments(scope),
     fetchCreditNotes(scope),
@@ -531,11 +507,16 @@ export async function fetchArt15LinkedRecords(
     fetchEstimates(scope),
     fetchLoanerBookings(scope),
     fetchOrdersBilledTo(scope),
-    fetchBookingRequests(scope, customerEmail),
+    fetchBookingRequests(scope, customer),
     fetchCustomerRecords(scope),
     fetchVehicleContactRecords(scope),
+    fetchImportRecords(scope),
   ]);
-  return {
+  const emails = await fetchCustomerEmails(scope, customer.email, {
+    bookingRequestIds: booking.fullIds,
+    tyreSetIds: tyreSets.map((set) => set.id),
+  });
+  const sections = {
     legacy_documents: legacyDocuments,
     credit_notes: creditNotes,
     payments,
@@ -546,8 +527,11 @@ export async function fetchArt15LinkedRecords(
     estimates,
     loaner_bookings: loanerBookings,
     workshop_orders_billed_to: ordersBilledTo,
-    booking_requests: bookingRequests,
+    booking_requests: booking.exported,
+    emails,
+    ...importRecords,
     ...customerRecords,
     ...vehicleContactRecords,
   };
+  return { sections, otherRequesterOrderIds: booking.otherRequesterOrderIds };
 }
