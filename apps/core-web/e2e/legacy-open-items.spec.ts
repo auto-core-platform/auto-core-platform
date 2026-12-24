@@ -237,6 +237,9 @@ test.describe('Legacy open items (AUT-630)', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), (route) =>
         route.fulfill({ json: { ...list([], new URLSearchParams()), as_of: null } }),
       )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/closure'), (route) =>
+        route.fulfill({ json: { legal_entities: [] } }),
+      )
       await page.goto('/finance/legacy-open-items')
       const link = page.getByRole('link', { name: deFinance.legacyOpenItems.importAction })
       if (role === 'ADMIN') {
