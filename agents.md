@@ -21,6 +21,11 @@ Work in this repository. Implement only the requested change.
 
 - Before writing or changing Playwright `testInfo.attach` screenshots in `apps/core-web/e2e`, or filling the PR body "Screenshots:" line, follow `.claude/skills/e2e-screenshots/SKILL.md`.
 
+## Merging main into a PR branch (trial 2026-12-24, review 2027-01-07)
+
+- Merge `origin/main` into a PR branch only when GitHub reports a conflict, when a required check fails because of a change already on `main`, or when the work needs something from `main`. Never as routine.
+- Why: the ruleset of `main` does not require up-to-date branches and the merge queue tests each PR on top of `main`, while every merge restarts the full PR CI.
+
 ## Modern Web Guidance (optional)
 
 - Optional reference for new UI building blocks and UX concepts; not mandatory for coding agents. Pinned, never `@latest`:
