@@ -2,20 +2,17 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
+import { useAccess } from '@/access/use-access'
+import { getVisibleHrTabs } from '@/lib/hr-tabs'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { LeavePendingNavBadge } from '@/components/navigation/LeavePendingNavBadge'
 import { PageLoader } from '@/components/ui/PageLoader'
 
-const hrTabKeys = [
-  { labelKey: 'layout.tabs.employees', to: 'employees' },
-  { labelKey: 'layout.tabs.clock', to: 'clock' },
-  { labelKey: 'layout.tabs.leave', to: 'leave' },
-] as const
-
 export default function HrLayout() {
   const { t } = useTranslation('hr')
   const { status, retry } = useLazyNamespaceBundleReady(['hr'])
+  const tabs = getVisibleHrTabs(useAccess())
 
   if (status === 'loading') {
     return <PageLoader />
@@ -29,7 +26,7 @@ export default function HrLayout() {
       <PageHeader className='mb-0' title={t('layout.title')} />
 
       <nav aria-label={t('layout.sectionsAria')} className='flex gap-1 border-b border-border'>
-        {hrTabKeys.map((tab) => (
+        {tabs.map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}

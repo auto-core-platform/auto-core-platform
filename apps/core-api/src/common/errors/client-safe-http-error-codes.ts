@@ -772,6 +772,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PART_REQUEST_NOT_OPEN',
   'WORKSHOP_PART_NOT_STAGED',
   'WORKSHOP_PART_NOT_ISSUED',
+  'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED',
   'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT',
   'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
   'WORKSHOP_LINE_HAS_STAGED_PARTS',
@@ -847,6 +848,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
   'INVOICE_NUMBER_ALREADY_USED',
+  // Credit note number series (AUT-2948).
+  'CREDIT_NOTE_PREFIX_INVALID',
+  'CREDIT_NOTE_PREFIX_IN_USE',
+  'CREDIT_NOTE_NUMBER_ALREADY_USED',
+  'INVOICE_PREFIX_USED_BY_CREDIT_NOTES',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -1283,6 +1289,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DUNNING_BLOCK_REASON_REQUIRED',
   'DUPLICATE_CUSTOMER',
   'DUPLICATE_VEHICLE',
+  'E_INVOICE_PROFILE_INACTIVE',
+  'E_INVOICE_PROFILE_UNSUPPORTED',
+  'E_INVOICE_REVIEW_REQUIRED',
   'INSUFFICIENT_STOCK',
   'INVOICE_BILL_TO_CHANGED',
   'INVOICE_DISCOUNT_INVALID',
@@ -1634,6 +1643,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
   // Taken number, next free one and the legal entity whose series is meant (AUT-3468).
   INVOICE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
+  // Same three fields for a credit note series (AUT-2948).
+  CREDIT_NOTE_NUMBER_ALREADY_USED: [
     'takenNumber',
     'nextFreeNumber',
     'legalEntityId',

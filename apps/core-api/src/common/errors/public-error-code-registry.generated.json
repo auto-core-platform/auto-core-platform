@@ -799,6 +799,22 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_NUMBER_ALREADY_USED": {
+      "public": true,
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
+    },
+    "CREDIT_NOTE_PREFIX_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REASON_REQUIRED": {
       "public": true,
       "params": []
@@ -1443,6 +1459,18 @@
     },
     "E_FAILED_SCHEMA_VALIDATION": {
       "public": false,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_REVIEW_REQUIRED": {
+      "public": true,
       "params": []
     },
     "E_RECEIPT_NOT_FOUND": {
@@ -2420,6 +2448,10 @@
       "params": []
     },
     "INVOICE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_PREFIX_USED_BY_CREDIT_NOTES": {
       "public": true,
       "params": []
     },
@@ -5629,6 +5661,10 @@
       "params": []
     },
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
       "public": true,
       "params": []
     },

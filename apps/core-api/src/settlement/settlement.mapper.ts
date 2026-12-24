@@ -159,7 +159,10 @@ type PaymentHistoryRow = Pick<
   | 'createdAt'
 > & {
   fiscal_receipts: Pick<FiscalReceipt, 'response_body'>[];
-  bank_transaction: Pick<BankTransaction, 'booking_date' | 'bank_ref'> | null;
+  bank_transaction: Pick<
+    BankTransaction,
+    'booking_date' | 'bank_ref' | 'status'
+  > | null;
 };
 
 const CREDIT_METHODS: PaymentMethod[] = [
@@ -214,6 +217,8 @@ export function mapPaymentHistoryItem(
     manual,
     bookingDate: historyDate(row),
     reference: historyReference(row),
+    bankTransactionId: row.bank_transaction_id,
+    bankTransactionStatus: row.bank_transaction?.status ?? null,
     // Hand-recorded rows, including external cash/card payments (AUT-3319).
     reversalReason:
       manual || row.bank_transaction_id === null ? row.reversal_reason : null,
