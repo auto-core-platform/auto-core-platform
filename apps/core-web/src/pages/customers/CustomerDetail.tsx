@@ -24,6 +24,7 @@ import { LegacyOpenItemsBadge } from '@/components/customers/LegacyOpenItemsBadg
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerStartService } from './CustomerStartService'
+import { CustomerGdprCard } from './gdpr/CustomerGdprCard'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
@@ -164,6 +165,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
         <div className='order-2 min-w-0 space-y-6 lg:order-1 lg:col-span-1'>
           <CustomerContactCard customer={customer} />
           {showNotes ? <CustomerNotesCard customerId={customer.id} /> : null}
+          <CustomerGdprCard customer={customer} />
         </div>
         <div className='order-1 min-w-0 lg:order-2 lg:col-span-2'>
           <CustomerDetailTabs customer={customer} />

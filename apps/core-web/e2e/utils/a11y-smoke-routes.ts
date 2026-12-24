@@ -1,4 +1,5 @@
 import { openContactMore } from './open-contact-more';
+import { mockPurchaseInvoiceSummary } from './purchase-invoice-summary-mock';
 import { expect, type Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { mockCursorList } from './cursor-list-mock';
@@ -653,6 +654,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     path: A11Y_SMOKE_PATHS_BY_NAME['payables'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockPurchaseInvoiceSummary(page);
       await mockCursorList(page, { path: '/api/purchase-invoices', rows: [
           createMockPurchaseBill({
             id: 'pay-a11y-1',
@@ -711,5 +713,14 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await expect(page.getByTestId('prepare-print-box').first()).toBeVisible();
     },
+  },
+  {
+    name: 'loaner who had',
+    path: A11Y_SMOKE_PATHS_BY_NAME['loaner who had'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/workshop/loaner-vehicles', { data: [] });
+    },
+    ready: titleReady(workshopDe.loaner.whoHad.title),
   },
 ];

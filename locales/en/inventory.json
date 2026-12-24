@@ -929,7 +929,8 @@
         "season": "Season",
         "status": "Status",
         "bin": "Rack / Bin",
-        "swapDue": "Swap due"
+        "swapDue": "Swap due",
+        "fee": "Fee"
       },
       "exportFailed": "CSV export failed",
       "dueCount": "Due for swap ({{count}})",
@@ -1244,7 +1245,14 @@
       "cmdSign": "Sign storage receipt"
     },
     "fee": {
-      "option": "Storage fee {{amount}} on order"
+      "option": "Storage fee {{amount}} on order",
+      "bill": "Bill fee",
+      "order": "Order",
+      "newOrder": "Create new order",
+      "submit": "Bill",
+      "orderReason": "Choose an order.",
+      "billed": "Fee billed",
+      "failed": "Fee not billed"
     },
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",

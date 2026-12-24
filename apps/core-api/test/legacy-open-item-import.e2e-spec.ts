@@ -439,6 +439,71 @@ describe('Legacy open item import (e2e)', () => {
     expect(summary.net_open_amount).toBe('58.00');
   });
 
+  it('finds a customer despite umlaut spelling or typo and items by amount, in list and CSV; doc numbers stay exact', async () => {
+    const extra = await customers.dryRun([
+      { external_id: 'C003', type: 'COMPANY', company_name: 'Taxi Pölzl KG' },
+      // Sounds like the letters of an "AR…" document number.
+      { external_id: 'C004', type: 'COMPANY', company_name: 'Auer GmbH' },
+    ]);
+    await customers.applyJob(extra.id);
+    await importSnapshot([
+      ...SNAPSHOT(),
+      item({
+        external_id: 'OI005',
+        customer_external_id: 'C003',
+        doc_no: 'TP-100',
+        original_amount: '100.00',
+        remaining_amount: '100.00',
+      }),
+      item({
+        external_id: 'OI006',
+        customer_external_id: 'C003',
+        doc_no: 'TP-200',
+        original_amount: '100.00',
+        remaining_amount: '40.00',
+      }),
+      item({
+        external_id: 'OI007',
+        customer_external_id: 'C004',
+        doc_no: 'AU-100',
+      }),
+    ]);
+    const found = async (search: string) =>
+      (
+        await get(`?search=${encodeURIComponent(search)}`).expect(200)
+      ).body.items
+        .map((entry: { doc_no: string }) => entry.doc_no)
+        .sort();
+
+    for (const search of ['Pölzl', 'Poelzl', 'Pölzll', '100', '100,00']) {
+      expect([search, await found(search)]).toEqual([
+        search,
+        ['TP-100', 'TP-200'],
+      ]);
+      const exported = await get(
+        `/export?search=${encodeURIComponent(search)}`,
+      ).expect(200);
+      expect(exported.text.trim().split('\n')).toHaveLength(3);
+    }
+    expect(await found('40')).toEqual(['TP-200']);
+    const typo = await get(`?search=${encodeURIComponent('Pölzll')}`);
+    expect(typo.body.totals.overdue_amount).toBe('140.00');
+    const foreign = await get('?search=Poelzl', suite.otherToken).expect(200);
+    expect(foreign.body.items).toEqual([]);
+    for (const search of [
+      'TP-101',
+      'OLD-003',
+      'AR2024-00123',
+      'AR202400123',
+      'AR/2024/00123',
+      '%',
+      '_',
+      'Xylophon',
+    ]) {
+      expect([search, await found(search)]).toEqual([search, []]);
+    }
+  });
+
   it('never treats a past-due credit as overdue in list, totals, CSV and summary', async () => {
     await importSnapshot([
       item(),

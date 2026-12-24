@@ -5,6 +5,10 @@
   "AGENT_POLICY_UNKNOWN_ACTION_TYPE": "Unbekannter Aktionstyp in der Agenten-Richtlinie.",
   "AGENT_POLICY_VERSION_CONFLICT": "Konflikt der Agenten-Richtlinien-Version.",
   "AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN": "Unbekannter Aktionstyp: Der Vorschlag wurde nicht angelegt.",
+  "AGENT_PROPOSAL_ALREADY_DECIDED": "Der Vorschlag wurde bereits entschieden.",
+  "AGENT_PROPOSAL_EXPIRED": "Der Vorschlag ist abgelaufen.",
+  "AGENT_PROPOSAL_MANUAL_ONLY": "Nur manuell ausführbar.",
+  "AGENT_PROPOSAL_NOT_EXECUTABLE": "Keine automatische Ausführung möglich.",
   "AGENT_PROPOSAL_ORDER_CANCELLED": "Der Auftrag ist storniert.",
   "AGENT_PROPOSAL_ORDER_INVOICED": "Der Auftrag ist bereits abgerechnet.",
   "AGENT_PROPOSAL_ORDER_LOCKED": "Der Auftrag ist nicht mehr änderbar.",
@@ -1043,6 +1047,7 @@
   "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Das Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer oder wurde weiterverkauft.",
   "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Neu- und Vorführwagen können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge (Differenzbesteuerung).",
   "VEHICLE_RESERVATION_CHANGED": "Die Reservierung wurde inzwischen geändert. Bitte prüfen und erneut versuchen.",
+  "VEHICLE_SALE_DRAFT_CHANGED": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
   "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
   "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
@@ -1284,6 +1289,7 @@
   "PURCHASE_NUMBER_UNWRITABLE": "Die Rechnungsnummer des Lieferanten kann nicht in die Exportdatei geschrieben werden.",
   "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
   "PURCHASE_EXPORT_TAX_KEY_MISSING": "Der Steuerschlüssel für IG oder § 13b fehlt. Im DATEV-Profil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für 19 % oder 7 % ausfüllen.",
+  "ROUNDING_ACCOUNT_MISSING": "Das Rundungskonto fehlt. Im Exportprofil eintragen, bei RZL und BMD auch den Steuercode.",
   "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
   "TRADE_IN_ACCOUNT_MISSING": "Das Inzahlungnahme-Konto (marginScheme.tradeInAccount) fehlt im Exportprofil.",
   "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere IG-, § 13b- oder Drittland-Rechnung mit Umsatzsteuer: nicht exportierbar. Bitte manuell buchen.",
@@ -1309,6 +1315,8 @@
   "TYRE_IMPORT_STATUS_MISSING": "Dem Import fehlt der Status.",
   "TYRE_FEE_ORDER_REQUIRED": "Für die Einlagerungsgebühr wird ein Werkstattauftrag benötigt.",
   "TYRE_FEE_NOT_CONFIGURED": "Es ist keine Einlagerungsgebühr hinterlegt.",
+  "TYRE_FEE_ALREADY_BILLED": "Die Gebühr ist für diese Saison bereits verrechnet.",
+  "TYRE_FEE_SET_NOT_STORED": "Die Gebühr kann nur für eingelagerte Sätze verrechnet werden.",
   "TYRE_FEE_ORDER_NOT_OPEN": "Die Gebühr kann nur zu einem offenen Werkstattauftrag hinzugefügt werden.",
   "TYRE_FEE_ALREADY_BILLED": "Die Einlagerungsgebühr für diese Saison wurde bereits berechnet.",
   "TYRE_EVENT_TYPE_UNSUPPORTED": "Dieser Vorgang wird nicht unterstützt.",
@@ -1375,5 +1383,6 @@
   "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
   "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
   "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
-  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben."
+  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben.",
+  "WORKSHOP_ORDER_AT_OTHER_SITE": "Dieser Auftrag gehört zum Standort {{siteName}}."
 }
