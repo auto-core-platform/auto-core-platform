@@ -96,6 +96,7 @@ export function vehicleRow(overrides: Partial<Vehicle> = {}): Vehicle {
     custom_fields: {},
     pickerl_record_month_idx: null,
     pickerl_forced_unknown: false,
+    pickerl_annual: false,
     pickerl_due_idx_legacy: null,
     pickerl_due_idx_kfg42: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),

@@ -473,7 +473,7 @@ function LinesToolbar({
   const { t } = useTranslation('inventory')
   return (
     <div className="flex flex-wrap gap-2">
-      <Input
+      <Input data-list-filter
         ref={searchRef}
         className="min-h-11 min-w-0 flex-1"
         value={search}

@@ -137,10 +137,14 @@
         "outstanding": "Offen"
       },
       "vehicle": "Fahrzeug",
-      "workshopOrder": "Werkstattauftrag",
       "salesOrder": "Kundenauftrag"
     },
     "draft": {
+      "discard": "Entwurf verwerfen",
+      "discardTitle": "Entwurf verwerfen?",
+      "discardDescription": "Der Entwurf wird gelöscht. Der Auftrag ist danach wieder frei.",
+      "discarded": "Entwurf verworfen",
+      "discardFailed": "Entwurf konnte nicht verworfen werden",
       "notFound": "Rechnung nicht gefunden",
       "loading": "Rechnungsentwurf wird geladen…",
       "loadFailed": "Rechnung konnte nicht geladen werden",
@@ -163,12 +167,14 @@
       "noStreet": "Keine Straße angegeben",
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
+      "setOnIssue": "Wird beim Ausstellen gesetzt",
       "dueDate": "Fällig am",
+      "dueDateHintLabel": "Info zur Fälligkeit",
+      "dueDateHint": "Leer lassen: Das Zahlungsziel zählt ab dem Ausstellungstag.",
       "supplyDate": "Leistungsdatum",
       "supplyDateTo": "Leistungsende (optional)",
       "supplyRangeInvalid": "Ende vor Beginn",
-      "dueBeforeInvoiceDate": "Fälligkeit nicht vor Rechnungsdatum",
-      "dateRequired": "Datum erforderlich",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Ausstellungstag",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
       "total": "Summe",
@@ -183,6 +189,12 @@
       "customerNoteAria": "Anmerkung auf der Rechnung (für den Kunden sichtbar)",
       "customerNoteSaved": "Anmerkung gespeichert",
       "customerNoteFailed": "Anmerkung nicht gespeichert",
+      "conflict": {
+        "changed": "Der Entwurf wurde inzwischen geändert",
+        "changedBy": "Der Entwurf wurde inzwischen von {{name}} geändert",
+        "unsaved": "Ihre letzten Änderungen sind nicht gespeichert.",
+        "reload": "Neu laden"
+      },
       "noteConflict": "Konflikt: {{note}}",
       "incompleteDraft": "Der Rechnungsentwurf ist unvollständig. Bitte ergänzen Sie Kunde und Positionen, bevor Sie die Rechnung ausstellen.",
       "finalizedSuccess": "Rechnung ausgestellt, Rechnungsnummer vergeben.",
@@ -192,14 +204,19 @@
         "noLines": "Mindestens eine Position nötig",
         "description": "Beschreibung in Position {{position}} fehlt",
         "quantity": "Menge in Position {{position}} muss größer als 0 sein",
+        "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
-        "date": "Rechnungsdatum fehlt",
-        "dueDate": "Fälligkeitsdatum fehlt",
+        "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
-        "dueBeforeDate": "Fälligkeit vor Rechnungsdatum"
+        "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       }
     }
+  },
+  "lineNumber": {
+    "required": "Wert fehlt",
+    "format": "Ungültige Zahl (z. B. 1.200,50)",
+    "tooLarge": "Zahl zu groß"
   },
   "orders": {
     "list": {
@@ -228,11 +245,16 @@
       }
     },
     "detail": {
+      "shortage": {
+        "title": "Teile fehlen",
+        "line": "{{part}}: {{required}} benötigt, {{available}} verfügbar"
+      },
       "loading": "Auftrag wird geladen…",
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
       "backAria": "Zurück zu den Kundenaufträgen",
       "createdOn": "Erstellt am {{date}}",
+      "site": "Standort {{name}}",
       "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",
@@ -270,6 +292,21 @@
         "complete": "Abschließen",
         "done": "Status aktualisiert"
       },
+      "cancel": {
+        "action": "Stornieren",
+        "title": "Auftrag {{orderNumber}} stornieren",
+        "hintLabel": "Folgen der Stornierung",
+        "effect": "Kommissionierte Teile gehen an ihren Lagerplatz zurück. Die Positionen bleiben lesbar. Eine Stornierung lässt sich nicht zurücknehmen.",
+        "reasonLabel": "Grund",
+        "reasonPlaceholder": "z. B. Kunde braucht die Teile nicht",
+        "reasonRequired": "Grund angeben",
+        "back": "Abbrechen",
+        "submit": "Auftrag stornieren",
+        "done": "Auftrag storniert",
+        "hasInvoice": "Auftrag hat bereits eine Rechnung und kann nicht storniert werden.",
+        "linesUnsaved": "Positionen nicht gespeichert – zuerst korrigieren.",
+        "cardTitle": "Stornogrund"
+      },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
       "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
@@ -283,7 +320,39 @@
       "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
-      "discountTotal": "Rabatt gesamt"
+      "discountTotal": "Rabatt gesamt",
+      "retrySave": "Erneut speichern",
+      "createInvoiceBlocked": "Kundensperre: Ausstellen wird abgelehnt",
+      "conflict": {
+        "title": "Auftrag wurde geändert",
+        "titleBy": "Auftrag wurde von {{name}} geändert",
+        "body": "Neuer Stand geladen, Ihre Eingaben bleiben.",
+        "save": "Meine Änderungen speichern",
+        "changed": "{{line}}: dort {{values}}",
+        "removed": "{{line}}: dort entfernt",
+        "kept": "{{line}}: dort geändert, bleibt",
+        "otherArticle": "anders",
+        "noDiscount": "keiner",
+        "fields": {
+          "description": "Text",
+          "article": "Artikel",
+          "quantity": "Menge",
+          "price": "Preis",
+          "tax": "USt.",
+          "discount": "Rabatt"
+        }
+      },
+      "leave": {
+        "title": "Änderungen nicht gespeichert",
+        "message": "Ihre Positionen sind noch nicht gespeichert.",
+        "stay": "Hier bleiben",
+        "discard": "Verwerfen und verlassen",
+        "line": "Zeile {{line}}, {{reason}}",
+        "quantityMissing": "Menge fehlt",
+        "priceMissing": "Preis fehlt",
+        "field": "{{field}}: {{reason}}",
+        "saveFailed": "Speichern fehlgeschlagen"
+      }
     },
     "create": {
       "backAria": "Zurück",
@@ -316,7 +385,13 @@
       "total": "Summe",
       "internalNotes": "Interne Notizen",
       "addItem": "Position hinzufügen",
-      "stock": {"available": "verfügbar {{count}}", "none": "nicht auf Lager", "location": "Lagerplatz {{location}}"},
+      "stock": {
+        "available": "verfügbar {{count}}",
+        "none": "nicht auf Lager",
+        "short_one": "verfügbar {{available}}, {{missing}} fehlt",
+        "short_other": "verfügbar {{available}}, {{missing}} fehlen",
+        "location": "Lagerplatz {{location}}"
+      },
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "fieldAria": "{{field}}: {{label}}",
@@ -352,6 +427,11 @@
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto"
+    },
+    "block": {
+      "noNewOrder": "Vollsperre: kein neuer Auftrag",
+      "invoiceRefused": "Rechnung kann nicht ausgestellt werden",
+      "overrideNeeded": "Erst Sperre übersteuern und Grund angeben"
     }
   },
   "invoiceEditor": {

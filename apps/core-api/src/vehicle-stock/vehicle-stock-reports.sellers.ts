@@ -6,8 +6,10 @@ interface SellerSaleFigures {
   seller_employee_id: string | null;
   seller_employee: { name: string } | null;
   cost_basis_snapshot: Prisma.Decimal | null;
-  /** Invoice net after partial credits. */
+  /** Invoice net; negative for a credit note entry (AUT-3607). */
   net: Prisma.Decimal;
+  /** Sales this entry counts as: 1 for a sale (default), -1 or 0 for a credit note. */
+  count?: number;
 }
 
 /** Count, net proceeds and gross margin (sales with a known cost basis) per seller; unassigned sales form their own row, last. */
@@ -33,10 +35,10 @@ export function summarizeBySeller(
       margin: new Prisma.Decimal(0),
       price: new Prisma.Decimal(0),
     };
-    group.count += 1;
+    group.count += sale.count ?? 1;
     group.price = group.price.add(sale.net);
     if (sale.cost_basis_snapshot) {
-      group.known += 1;
+      group.known += sale.count ?? 1;
       group.margin = group.margin.add(
         calculateGrossMargin(sale.net, sale.cost_basis_snapshot),
       );

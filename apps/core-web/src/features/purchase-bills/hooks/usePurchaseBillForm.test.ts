@@ -6,6 +6,7 @@ import {
   addReceiptLines,
   buildPurchaseInvoiceMutationPayload,
   executeCreatePurchaseBillDraft,
+  executePostPurchaseBill,
   useBillPaymentTerms,
   validatePurchaseBillForm,
   getRequiredFieldErrors,
@@ -255,5 +256,39 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
     await executeCreatePurchaseBillDraft(params)
     expect(uploadMock).not.toHaveBeenCalled()
     expect(params.onSuccess).toHaveBeenCalledOnce()
+  })
+})
+
+describe('executePostPurchaseBill and a failed autosave (AUT-3322)', () => {
+  const params = (update: () => Promise<unknown>) => ({
+    initialId: 'bill-1',
+    vendorId: 'v1',
+    vendorInvoiceNumber: 'RE-1',
+    invoiceDate: '2026-01-01',
+    dueDate: '2026-02-01',
+    documentTotal: '',
+    acknowledgeTotalDifference: false,
+    lines: [
+      { tempId: 'l1', source: 'manual', description: 'Fracht', quantity: 1, unitCost: 10, taxRate: 20, taxCode: 'DOMESTIC' } as BillLine,
+    ],
+    updateMutation: { mutateAsync: vi.fn(update) },
+    postMutation: { mutateAsync: vi.fn().mockResolvedValue({ id: 'bill-1' }) },
+    flush: vi.fn().mockResolvedValue(false),
+    clearPendingSave: vi.fn(),
+    onSuccess: vi.fn(),
+    setIsPosting: vi.fn(),
+  })
+
+  it('drops it once the bill is saved for posting, so leaving reports nothing', async () => {
+    const posted = params(() => Promise.resolve())
+    await executePostPurchaseBill(posted)
+    expect(posted.clearPendingSave).toHaveBeenCalledOnce()
+    expect(posted.onSuccess).toHaveBeenCalledOnce()
+  })
+
+  it('keeps it when that save fails too', async () => {
+    const failed = params(() => Promise.reject(new Error('offline')))
+    await executePostPurchaseBill(failed)
+    expect(failed.clearPendingSave).not.toHaveBeenCalled()
   })
 })

@@ -40,7 +40,7 @@ const platformTenantsResult = {
   refetch: vi.fn(),
 }
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: vi.fn(),
 }))
@@ -56,6 +56,7 @@ vi.mock('@/api/platform-tenants', () => ({
     isError: false,
   })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
+  useResendPlatformTenantInvite: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   usePlatformTenantHistory: vi.fn(() => ({
     data: { data: [] },
     error: null,
@@ -329,7 +330,13 @@ describe('PlatformTenantsPage', () => {
       slug: 'south-branch',
       memberCount: 0,
     })
-    inviteMutateAsync.mockResolvedValue({})
+    inviteMutateAsync.mockResolvedValue({
+      tenantId: 'tenant-2',
+      email: 'chef@example.com',
+      invitationStatus: 'INVITED',
+      emailSent: false,
+      inviteLink: 'https://auth.example/set-password',
+    })
 
     render(
       <MemoryRouter initialEntries={['/platform/tenants']}>
@@ -356,6 +363,12 @@ describe('PlatformTenantsPage', () => {
     )
     expect(await screen.findByText(dePlatform.tenants.editSheet.title)).toBeInTheDocument()
     expect(screen.getByTestId('platform-tenant-invite')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('https://auth.example/set-password')).toBeInTheDocument()
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(toast.success).toHaveBeenCalledWith(dePlatform.tenants.toast.created)
+    expect(toast.warning).toHaveBeenCalledWith(
+      dePlatform.tenants.inviteResult.notSent.replace('{{email}}', 'chef@example.com'),
+    )
   })
 
   it('shows one toast naming tenant created and failed invitation when the invite fails', async () => {
@@ -403,7 +416,7 @@ describe('PlatformTenantsPage', () => {
       data: { platformRole: 'SUPER_ADMIN' },
       isLoading: false,
     } as ReturnType<typeof useAuthSession>)
-    inviteMutateAsync.mockResolvedValue({})
+    inviteMutateAsync.mockResolvedValue({ tenantId: 'tenant-1', email: 'chef@example.com', emailSent: true })
 
     render(
       <MemoryRouter initialEntries={['/platform/tenants']}>

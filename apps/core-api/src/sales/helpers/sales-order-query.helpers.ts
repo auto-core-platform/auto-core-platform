@@ -1,6 +1,7 @@
 import { Prisma, SalesOrderStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { stripVehicleIdentityResolutionState } from '../../vehicle/vehicle-identity.util.js';
+import { withIdTieBreak } from '../../common/utils/stable-order-by.js';
 
 export type SalesOrderWithRelations = Prisma.SalesOrderGetPayload<{
   include: { customer: true; vehicle: true; items: true };
@@ -68,6 +69,7 @@ export async function findPaginatedSalesOrders(
       ...params,
       where: scopedWhere,
       include: SALES_ORDER_LIST_INCLUDE,
+      orderBy: withIdTieBreak(params.orderBy),
     }),
     prisma.salesOrder.count({ where: scopedWhere }),
   ]);

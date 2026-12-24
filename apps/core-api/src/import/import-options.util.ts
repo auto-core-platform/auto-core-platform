@@ -48,10 +48,24 @@ export function normalizeImportOptions(
     create_new_catalog_items: options.create_new_catalog_items === true,
     accept_all_price_jumps: options.accept_all_price_jumps === true,
     accepted_row_numbers: rowNumbersOrUndefined(options.accepted_row_numbers),
+    ...(options.accept_all_price_losses === true
+      ? { accept_all_price_losses: true }
+      : {}),
+    ...(rowNumbersOrUndefined(options.accepted_loss_row_numbers)
+      ? {
+          accepted_loss_row_numbers: rowNumbersOrUndefined(
+            options.accepted_loss_row_numbers,
+          ),
+        }
+      : {}),
     price_jump_threshold_percent: finiteNumberOrUndefined(
       options.price_jump_threshold_percent,
     ),
     vendor_id: trimmedStringOrUndefined(options.vendor_id),
+    ...(options.ambiguous_number_reading === 'thousands' ||
+    options.ambiguous_number_reading === 'decimal'
+      ? { ambiguous_number_reading: options.ambiguous_number_reading }
+      : {}),
     labor_make_prefixes: normalizeLaborMakePrefixes(
       options.labor_make_prefixes,
     ),

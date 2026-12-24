@@ -1,6 +1,6 @@
 import { InvoiceStatus, SalesOrderStatus } from '@prisma/client';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
-import { overdueInvoiceDate } from './ui-audit-dates.js';
+import { overdueInvoiceDate, viennaDate, viennaDay } from './ui-audit-dates.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
 import { seedUiAuditSales } from './ui-audit-sales.js';
 
@@ -9,6 +9,7 @@ type InvoiceRow = { id: string; status: InvoiceStatus };
 type NoteRow = { id: string; status: string; version: number };
 
 const NOW = new Date('2026-12-06T10:00:00.000Z');
+const NOON_MS = 12 * 60 * 60 * 1000;
 
 const master = {
   customers: new Proxy({}, { get: (_t, key) => `customer-${String(key)}` }),
@@ -18,8 +19,19 @@ function buildContext(existing: {
   orders?: Record<string, OrderRow>;
   invoice?: InvoiceRow | null;
   note?: NoteRow | null;
-  customerTerms?: number | null;
+  /** Payment term the invoice service applies when it issues. */
+  paymentDays?: number;
+  /** Due date of the issued row; by default the service's: issue day plus term. */
+  issuedDueDate?: Date;
 }) {
+  const paymentDays = existing.paymentDays ?? 14;
+  const issuedRow = {
+    date_day: viennaDay(0, NOW),
+    due_date:
+      existing.issuedDueDate ??
+      new Date(viennaDay(paymentDays, NOW).getTime() + NOON_MS),
+    snapshot: { number: 'RE-1', date: viennaDate(0, NOW) },
+  };
   const orders = {
     create: jest.fn().mockResolvedValue({ id: 'order-new' }),
     update: jest.fn().mockResolvedValue({}),
@@ -57,14 +69,7 @@ function buildContext(existing: {
     invoice: {
       findFirst: jest.fn((args: { select: Record<string, unknown> }) =>
         Promise.resolve(
-          'customer' in args.select
-            ? {
-                customer: {
-                  payment_terms_days: existing.customerTerms ?? null,
-                },
-                legal_entity: { payment_terms_days: 14 },
-              }
-            : (existing.invoice ?? null),
+          'date_day' in args.select ? issuedRow : (existing.invoice ?? null),
         ),
       ),
       findFirstOrThrow: jest
@@ -89,56 +94,58 @@ function buildContext(existing: {
   return { ctx, orders, sales, credits, prisma };
 }
 
+const allOrders = (status: SalesOrderStatus) =>
+  Object.fromEntries(
+    Array.from({ length: 9 }, (_, index) => {
+      const key = `UIA-SO-0${index + 1}`;
+      return [key, { id: `order-${key}`, status }];
+    }),
+  );
+
 describe('seedUiAuditSales: overdue invoice (AUT-1277)', () => {
-  it('dates the draft back before finalize so snapshot, PDF and list share one due date', async () => {
-    const { ctx, sales, prisma } = buildContext({ customerTerms: 30 });
+  it('moves the issued invoice and its snapshot so that it is overdue', async () => {
+    const { ctx, sales, prisma } = buildContext({ paymentDays: 30 });
 
     await seedUiAuditSales(ctx, master, NOW);
 
-    // Overdue by 14 days with a 30-day term: only the invoice date moves, never the due date.
-    const update = prisma.invoice.updateMany.mock.calls.find(
-      ([args]) => args.data.date,
-    )?.[0];
-    expect(update.data).toEqual({
-      date: expect.any(Date),
-    });
-    expect(update.data.date.getTime()).toBe(
-      overdueInvoiceDate(30, 14, NOW).getTime(),
-    );
-    expect(update.data).not.toHaveProperty('due_date');
-    // Exactly one invoice (UIA-SO-07) is backdated, and its finalize follows the backdate.
+    // Exactly one invoice (UIA-SO-07) is moved, and only after it was issued.
     expect(prisma.invoice.updateMany).toHaveBeenCalledTimes(1);
-    const backdatedAt = prisma.invoice.updateMany.mock.invocationCallOrder[0];
+    const movedAt = prisma.invoice.updateMany.mock.invocationCallOrder[0];
     expect(
-      sales.finalize.mock.invocationCallOrder.some(
-        (order) => order > backdatedAt,
-      ),
+      sales.finalize.mock.invocationCallOrder.some((order) => order < movedAt),
     ).toBe(true);
+
+    // 14 days overdue with the 30-day term: issued 44 days ago, due 14 days ago.
+    const { data } = prisma.invoice.updateMany.mock.calls[0][0];
+    expect(data.date).toEqual(overdueInvoiceDate(30, 14, NOW));
+    expect(data.due_date.getTime()).toBeLessThan(viennaDay(0, NOW).getTime());
+    expect(data.due_date.toISOString().slice(0, 10)).toBe(viennaDate(-14, NOW));
+    expect(data.snapshot).toEqual({
+      number: 'RE-1',
+      date: viennaDate(-44, NOW),
+      due_date: viennaDate(-14, NOW),
+      supply_date_from: viennaDate(-44, NOW),
+      supply_date_to: viennaDate(-44, NOW),
+    });
   });
 
-  it('falls back to the legal entity payment term when the customer has none', async () => {
-    const { ctx, prisma } = buildContext({ customerTerms: null });
+  it('moves an invoice that an interrupted run issued but did not back-date', async () => {
+    const { ctx, sales, prisma } = buildContext({
+      orders: allOrders(SalesOrderStatus.INVOICED),
+      invoice: { id: 'invoice-1', status: InvoiceStatus.FINALIZED },
+      note: { id: 'note-1', status: 'FINALIZED', version: 2 },
+    });
 
     await seedUiAuditSales(ctx, master, NOW);
 
-    const update = prisma.invoice.updateMany.mock.calls[0][0];
-    expect(update.data.date.getTime()).toBe(
-      overdueInvoiceDate(14, 14, NOW).getTime(),
-    );
+    expect(sales.finalize).not.toHaveBeenCalled();
+    expect(prisma.invoice.updateMany).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('seedUiAuditSales: continue a stopped run (AUT-1277)', () => {
-  const allExisting = (status: SalesOrderStatus) =>
-    Object.fromEntries(
-      Array.from({ length: 9 }, (_, index) => {
-        const key = `UIA-SO-0${index + 1}`;
-        return [key, { id: `order-${key}`, status }];
-      }),
-    );
-
   it('finalizes a draft invoice and credit note that an interrupted run left behind', async () => {
-    const orders = allExisting(SalesOrderStatus.INVOICED);
+    const orders = allOrders(SalesOrderStatus.INVOICED);
     const { ctx, sales, credits } = buildContext({
       orders,
       invoice: { id: 'invoice-1', status: InvoiceStatus.DRAFT },
@@ -157,12 +164,13 @@ describe('seedUiAuditSales: continue a stopped run (AUT-1277)', () => {
 
   it('changes nothing on a second run once every record is complete', async () => {
     const { ctx, orders, sales, credits, prisma } = buildContext({
-      orders: allExisting(SalesOrderStatus.INVOICED),
+      orders: allOrders(SalesOrderStatus.INVOICED),
       invoice: { id: 'invoice-1', status: InvoiceStatus.FINALIZED },
       note: { id: 'note-1', status: 'FINALIZED', version: 2 },
+      issuedDueDate: viennaDay(-14, NOW),
     });
 
-    await seedUiAuditSales(ctx, master);
+    await seedUiAuditSales(ctx, master, NOW);
 
     expect(orders.create).not.toHaveBeenCalled();
     expect(orders.update).not.toHaveBeenCalled();

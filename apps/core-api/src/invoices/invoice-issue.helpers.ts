@@ -1,4 +1,5 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { assertOrderExtraWorkConfirmed } from '../workshop/workshop-estimate-approval-gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import {
   BadRequestException,
@@ -15,6 +16,7 @@ import {
   assertInvoiceHasSourceDocument,
   type InvoiceSnapshotCommitService,
 } from './invoice-snapshot-commit.service.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -141,7 +143,7 @@ export async function executeIssueInvoice(
     tx,
     tenantId,
     initialInvoice,
-    initialInvoice.date,
+    null,
   );
   await snapshotCommit.lockInvoiceRow(tx, tenantId, invoiceId);
 
@@ -166,6 +168,8 @@ export async function executeIssueInvoice(
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
   await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
+  // AUT-3871: a version declined after the draft was made leaves the lines unchanged, so issuing asks as well.
+  await assertOrderExtraWorkConfirmed(tx, tenantId, lockedOrder.id);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({
@@ -188,6 +192,13 @@ export async function executeIssueInvoice(
     invoiceNumber: invoice.invoice_number ?? '',
     lockInvoiceRow: false,
     commitmentContext,
+  });
+
+  await assertEInvoiceIssuanceAllowed(tx, {
+    tenantId,
+    legalEntityId: prepared.ownership.legalEntityId,
+    customer: invoice.customer,
+    supplyDate: prepared.supplyTo,
   });
 
   const invoiceNumber =

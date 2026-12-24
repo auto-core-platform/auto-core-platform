@@ -7,6 +7,10 @@ import type {
   Prisma,
 } from '@prisma/client';
 import type { LeaveRequestResponseDto } from './dto/hr-leave.dto.js';
+import {
+  leaveEntitlementMonths,
+  type LeaveCountry,
+} from './hr-leave.entitlement.js';
 
 export interface ValidatedDateRange {
   startOnStr: string;
@@ -86,6 +90,32 @@ export async function lockEmployeeForLeave(
   if (locked.count === 0) {
     throw new NotFoundException(`Employee ${employeeId} not found`);
   }
+}
+
+/** Takes the leave lock, then reads the annual allowance: a schedule conversion may just have rescaled it. */
+export async function lockAnnualLeaveMinutes(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  employeeId: string,
+): Promise<number> {
+  await lockEmployeeForLeave(tx, tenantId, employeeId);
+  const employee = await tx.employee.findFirstOrThrow({
+    where: { id: employeeId, tenant_id: tenantId },
+    select: { annual_leave_minutes: true },
+  });
+  return employee.annual_leave_minutes;
+}
+
+/**
+ * Change of the current year's stored allowance when the annual allowance is edited. After a schedule conversion
+ * the stored value also carries leave booked at the old workday, so only the difference may be applied.
+ * `previousAnnualMinutes` must come from `lockAnnualLeaveMinutes` in the same transaction.
+ */
+export function currentYearAllowanceChange(
+  previousAnnualMinutes: number,
+  annualMinutes: number,
+): { increment: number } {
+  return { increment: annualMinutes - previousAnnualMinutes };
 }
 
 /** Half days exist for single-day bookings only; a range is always charged in full. */
@@ -183,28 +213,19 @@ export function calculateRemainingLeaveMinutes(
 }
 
 /**
- * Annual allowance by hire date. Rule: no entitlement before the hire year;
- * in the hire year pro rata by full calendar months from the hire month on
- * (the hire month counts in full); full entitlement afterwards. Without a
- * hire date the full allowance applies.
+ * Annual allowance by hire date and leave law (see `leaveEntitlementMonths`): none before the hire year, full or
+ * pro rata in the hire year, full afterwards. Without a hire date the full allowance applies.
  */
 export function entitledAllowanceMinutes(
   allowanceMinutes: number,
   hiredOn: Date | null | undefined,
   year: number,
+  country: LeaveCountry,
 ): number {
-  if (!hiredOn) {
-    return allowanceMinutes;
-  }
-  const hireYear = hiredOn.getUTCFullYear();
-  if (year < hireYear) {
-    return 0;
-  }
-  if (year > hireYear) {
-    return allowanceMinutes;
-  }
-  const monthsEmployed = 12 - hiredOn.getUTCMonth();
-  return Math.round((allowanceMinutes * monthsEmployed) / 12);
+  const months = leaveEntitlementMonths(hiredOn, year, country);
+  return months === 12
+    ? allowanceMinutes
+    : Math.round((allowanceMinutes * months) / 12);
 }
 
 export function assertNotBeforeHireDate(

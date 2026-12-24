@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -25,13 +25,22 @@ export function useVehicleSaleSeller(existing: VehicleSale | undefined) {
   const [sellerId, setSellerId] = useState<string | null>(null)
   const touched = useRef(false)
   const hydratedSaleId = useRef<string | null>(null)
+  const adoptedSaleId = useRef<string | null>(null)
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return
     hydratedSaleId.current = existing.id
+    const stored = existing.seller_employee_id ?? null
+    if (adoptedSaleId.current !== existing.id) setSellerId(stored)
+    // A sale created here: a pick made meanwhile wins; without one, the seller the server assigned is taken over,
+    // so the next save does not clear it.
+    else if (!touched.current) setSellerId((current) => current ?? stored)
     touched.current = true
-    setSellerId(existing.seller_employee_id ?? null)
   }, [existing])
+
+  const adoptSale = useCallback((saleId: string) => {
+    adoptedSaleId.current = saleId
+  }, [])
 
   const ownId = id === 'new' ? findOwnEmployee(employees, userId)?.id : undefined
   useEffect(() => {
@@ -42,5 +51,5 @@ export function useVehicleSaleSeller(existing: VehicleSale | undefined) {
     touched.current = true
     setSellerId(next)
   }
-  return { sellerId, selectSeller, employees }
+  return { sellerId, selectSeller, employees, adoptSale }
 }

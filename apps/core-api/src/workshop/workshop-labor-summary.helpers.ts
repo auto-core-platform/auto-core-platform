@@ -8,10 +8,10 @@ import { WorkshopLineItemType } from '@prisma/client';
  * backend and the checkout view agree on the same line items.
  *
  * Only the workshop order detail (REST) and the MCP `get_workshop_order` read
- * use this helper. Both surfaces already return `internalCostRate` to the roles
- * that may see cost today: the global JwtAuthGuard keeps TECH out of the
- * back-office order read, and MCP allows OWNER, ADMIN, and SALES. The mechanic
- * surfaces deliberately hide pricing.
+ * use this helper. Both compute the full summary; for callers without
+ * `vehicle_stock.cost.read` the shared response redaction
+ * (`VehicleCostVisibility.redact`) removes the line rates and nulls cost and
+ * margin (AUT-4413). The mechanic surfaces deliberately hide pricing.
  */
 
 export type WorkshopLaborLineInput = {

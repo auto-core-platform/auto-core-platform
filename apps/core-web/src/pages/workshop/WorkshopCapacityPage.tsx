@@ -5,6 +5,7 @@ import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { CapacityPlanSwitchProvider } from '@/components/workshop/capacity/CapacityPlanSwitchProvider'
 import { CapacitySiteNote, CapacitySiteSelect } from '@/components/workshop/capacity/CapacitySiteSelect'
 import { useCapacitySiteView } from '@/features/workshop/capacity/use-capacity-site-view'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -57,43 +58,45 @@ export default function WorkshopCapacityPage() {
   const shownWeekStart = anchorWeek ?? week?.weekStart
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        className="mb-0"
-        title={t('capacity.page.title')}
-        actions={<CapacitySiteSelect view={siteView} />}
-      />
-
-      <CapacitySiteNote view={siteView} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <CapacityWeekToolbar shownWeekStart={shownWeekStart} week={week} onWeekChange={setAnchorWeek} />
-        <div className="flex flex-wrap items-center gap-2">
-          <BoardViewToggle value={view} onChange={(mode) => setView(mode === 'mechanic' ? 'mechanic' : 'bay')} modes={CAPACITY_VIEWS} />
-          <CapacityOverbookedInfoPopover />
-        </div>
-      </div>
-
-      {/* Holidays are checked for the active site only: no hint while another site is viewed. */}
-      {siteView.viewSite ? null : <CapacityHolidaysHint weekStart={shownWeekStart} />}
-
-      {capacity.isError && !week ? (
-        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
-          <p>{t('capacity.page.loadError')}</p>
-          <Button data-action-exempt="ui-state" variant="outline" size="sm" className="mt-3" onClick={() => capacity.refetch()}>
-            {t('capacity.page.tryAgain')}
-          </Button>
-        </div>
-      ) : !week ? (
-        <Skeleton className="h-96 w-full rounded-xl" />
-      ) : (
-        <CapacityWeekContent
-          week={week}
-          view={view}
-          readOnly={Boolean(siteView.viewSite)}
-          isPlaceholderData={capacity.isPlaceholderData}
+    <CapacityPlanSwitchProvider viewSite={siteView.viewSite}>
+      <div className="space-y-6">
+        <PageHeader
+          className="mb-0"
+          title={t('capacity.page.title')}
+          actions={<CapacitySiteSelect view={siteView} />}
         />
-      )}
-    </div>
+
+        <CapacitySiteNote view={siteView} />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CapacityWeekToolbar shownWeekStart={shownWeekStart} week={week} onWeekChange={setAnchorWeek} />
+          <div className="flex flex-wrap items-center gap-2">
+            <BoardViewToggle value={view} onChange={(mode) => setView(mode === 'mechanic' ? 'mechanic' : 'bay')} modes={CAPACITY_VIEWS} />
+            <CapacityOverbookedInfoPopover />
+          </div>
+        </div>
+
+        {/* Holidays are checked for the active site only: no hint while another site is viewed. */}
+        {siteView.viewSite ? null : <CapacityHolidaysHint weekStart={shownWeekStart} />}
+
+        {capacity.isError && !week ? (
+          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
+            <p>{t('capacity.page.loadError')}</p>
+            <Button data-action-exempt="ui-state" variant="outline" size="sm" className="mt-3" onClick={() => capacity.refetch()}>
+              {t('capacity.page.tryAgain')}
+            </Button>
+          </div>
+        ) : !week ? (
+          <Skeleton className="h-96 w-full rounded-xl" />
+        ) : (
+          <CapacityWeekContent
+            week={week}
+            view={view}
+            readOnly={Boolean(siteView.viewSite)}
+            isPlaceholderData={capacity.isPlaceholderData}
+          />
+        )}
+      </div>
+    </CapacityPlanSwitchProvider>
   )
 }

@@ -137,7 +137,7 @@ describe('WorkshopBoard integration', () => {
         .mocked(fetchWithAuth)
         .mock.calls.find(([input, init]) => input === '/api/workshop/board/assign' && init?.method === 'PATCH')
       expect(call).toBeDefined()
-      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ orderId: 'order-1', mechanicId: null })
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ orderId: 'order-1', mechanicId: null, expectedMechanicId: 'mech-1' })
     })
   })
 
@@ -180,6 +180,7 @@ describe('WorkshopBoard integration', () => {
       expect(requestBody).toEqual({
         orderId: 'order-1',
         mechanicId: 'mech-2',
+        expectedMechanicId: null,
       })
       expect(requestBody.mechanicId).not.toBeNull()
     })
@@ -274,7 +275,7 @@ describe('WorkshopBoard integration', () => {
         .mocked(fetchWithAuth)
         .mock.calls.filter(([url, init]) => url === '/api/workshop/board/assign' && init?.method === 'PATCH')
       expect(patches).toHaveLength(2)
-      expect(JSON.parse(patches[1][1]?.body as string)).toEqual({ orderId: 'order-1', mechanicId: null })
+      expect(JSON.parse(patches[1][1]?.body as string)).toEqual({ orderId: 'order-1', mechanicId: null, expectedMechanicId: 'mech-2' })
     })
   })
 })

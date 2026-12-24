@@ -11,6 +11,56 @@ export class ShortageOpenOrderDto {
   quantity!: string;
 }
 
+export class ShortageOtherSiteStockDto {
+  @ApiProperty({ format: 'uuid' })
+  siteId!: string;
+
+  @ApiProperty({ example: 'Wien' })
+  siteName!: string;
+
+  @ApiProperty({ type: String, example: '5' })
+  freeQuantity!: string;
+}
+
+export class ShortageOpenTransferDto {
+  @ApiProperty({ format: 'uuid' })
+  transferId!: string;
+
+  @ApiProperty({ example: 'TR-2026-0018' })
+  transferNumber!: string;
+
+  @ApiProperty({ example: 'Wien' })
+  fromSiteName!: string;
+
+  @ApiProperty({ enum: ['REQUESTED', 'APPROVED', 'SHIPPED'] })
+  status!: 'REQUESTED' | 'APPROVED' | 'SHIPPED';
+
+  @ApiProperty({ type: String, example: '2' })
+  quantity!: string;
+}
+
+export class ShortageVendorCostDto {
+  @ApiProperty({ format: 'uuid' })
+  vendorId!: string;
+
+  @ApiProperty({ type: String, example: '11.90' })
+  unitCost!: string;
+}
+
+export class ShortageVendorUseDto {
+  @ApiProperty({ format: 'uuid' })
+  vendorId!: string;
+
+  @ApiProperty({ example: 'Teile Nord' })
+  vendorName!: string;
+
+  @ApiProperty({ type: [Number], description: 'Brands the vendor carries.' })
+  brandIds!: number[];
+
+  @ApiProperty({ type: Date })
+  lastOrderedAt!: Date;
+}
+
 export class PartsShortageResponseDto {
   @ApiProperty({ format: 'uuid' })
   workshopOrderId!: string;
@@ -89,6 +139,13 @@ export class PartsShortageResponseDto {
   suggestedUnitCost!: string | null;
 
   @ApiProperty({
+    type: [String],
+    description:
+      'Vendors to propose for the catalog item, best first: last ordered from at the active site, then vendor article listings.',
+  })
+  suggestedVendorIds!: string[];
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     description:
@@ -102,6 +159,26 @@ export class PartsShortageResponseDto {
     description: 'Name of the article brand, for messages.',
   })
   catalogItemBrandName!: string | null;
+
+  @ApiProperty({
+    type: [ShortageVendorCostDto],
+    description:
+      'Last purchase price of the article per vendor (vendor articles).',
+  })
+  vendorCosts!: ShortageVendorCostDto[];
+
+  @ApiProperty({
+    type: [ShortageVendorUseDto],
+    description:
+      'Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first.',
+  })
+  vendorHistory!: ShortageVendorUseDto[];
+
+  @ApiProperty({
+    description:
+      'False when the article has a brand that no active vendor carries.',
+  })
+  brandHasVendor!: boolean;
 
   @ApiProperty({
     type: String,
@@ -130,4 +207,25 @@ export class PartsShortageResponseDto {
 
   @ApiProperty({ type: [ShortageOpenOrderDto] })
   openOrders!: ShortageOpenOrderDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Stock unit of the catalog article.',
+  })
+  catalogItemUnit!: string | null;
+
+  @ApiProperty({
+    type: [ShortageOtherSiteStockDto],
+    description:
+      'Free stock of the item at the other sites of the same legal entity (stock above zero only).',
+  })
+  otherSiteStock!: ShortageOtherSiteStockDto[];
+
+  @ApiProperty({
+    type: [ShortageOpenTransferDto],
+    description:
+      'Requested, approved or shipped stock transfers of the item to the active site for this workshop order.',
+  })
+  openTransfers!: ShortageOpenTransferDto[];
 }

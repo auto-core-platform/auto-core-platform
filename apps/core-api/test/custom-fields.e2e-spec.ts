@@ -1119,4 +1119,257 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       ]).expect(403);
     });
   });
+
+  describe('AUT-3531: removing SELECT options that are in use', () => {
+    type Entity = 'CUSTOMER' | 'VEHICLE';
+
+    // Inserted directly: Scenario 7 already filled the per-entity limit.
+    const addSelect = (entity: Entity, key: string) =>
+      prismaA.customFieldDefinition.create({
+        data: {
+          tenant_id: tenantAId,
+          entity,
+          key,
+          label: key,
+          type: 'SELECT',
+          options: ['Gold', 'Silber', 'Bronze'],
+          purpose: 'Werkstattsteuerung',
+          sort_order: 600,
+        },
+      });
+    const addCustomer = (custom_fields: Record<string, string>) =>
+      prismaA.customer.create({
+        data: {
+          tenant_id: tenantAId,
+          first_name: 'Option',
+          last_name: 'Kunde',
+          type: 'PRIVATE',
+          custom_fields,
+        },
+      });
+    const storedCustomer = async (id: string) =>
+      (
+        await prismaA.customer.findFirstOrThrow({
+          where: { id, tenant_id: tenantAId },
+          select: { custom_fields: true },
+        })
+      ).custom_fields;
+    const patchDefinition = (id: string, body: object, token = adminToken) =>
+      request(app.getHttpServer())
+        .patch(`/api/custom-fields/definitions/${id}`)
+        .set(auth(token))
+        .send(body);
+    const usage = (id: string, token = adminToken) =>
+      request(app.getHttpServer())
+        .get(`/api/custom-fields/definitions/${id}/usage`)
+        .set(auth(token));
+
+    beforeAll(async () => {
+      await basePrisma.tenant.update({
+        where: { id: tenantAId },
+        data: { custom_fields_enabled: true },
+      });
+    });
+
+    it('WHEN ADMIN reads the usage THEN only records of the own tenant are counted per value', async () => {
+      const def = await addSelect('CUSTOMER', 'kartentyp_count');
+      await addCustomer({ kartentyp_count: 'Gold' });
+      await addCustomer({ kartentyp_count: 'Gold' });
+      await addCustomer({ kartentyp_count: 'Silber' });
+      await addCustomer({});
+
+      const foreign = await createTestTenant(basePrisma, 'aut3531-foreign');
+      try {
+        await createTenantAwarePrisma(
+          basePrisma,
+          foreign.tenantId,
+        ).customer.create({
+          data: {
+            tenant_id: foreign.tenantId,
+            first_name: 'Fremd',
+            last_name: 'Kunde',
+            type: 'PRIVATE',
+            custom_fields: { kartentyp_count: 'Gold' },
+          },
+        });
+
+        const res = await usage(def.id).expect(200);
+        expect(res.body.total).toBe(3);
+        expect(res.body.values).toEqual(
+          expect.arrayContaining([
+            { value: 'Gold', count: 2 },
+            { value: 'Silber', count: 1 },
+          ]),
+        );
+        expect(res.body.values).toHaveLength(2);
+      } finally {
+        await cleanupTestTenantGraph(basePrisma, foreign.tenantId);
+      }
+    });
+
+    it('WHEN the usage of a TEXT field is read THEN only the total is returned, no stored texts', async () => {
+      const def = await prismaA.customFieldDefinition.create({
+        data: {
+          tenant_id: tenantAId,
+          entity: 'CUSTOMER',
+          key: 'freitext_count',
+          label: 'freitext_count',
+          type: 'TEXT',
+          purpose: 'Werkstattsteuerung',
+          sort_order: 600,
+        },
+      });
+      await addCustomer({ freitext_count: 'Stammkunde' });
+      await addCustomer({ freitext_count: 'Zahlt bar' });
+
+      const res = await usage(def.id).expect(200);
+      expect(res.body).toEqual({ total: 2, values: [] });
+    });
+
+    it('WHEN nobody holds a value THEN usage is empty and removing the option retires nothing', async () => {
+      const def = await addSelect('CUSTOMER', 'kartentyp_unused');
+      const res = await usage(def.id).expect(200);
+      expect(res.body).toEqual({ total: 0, values: [] });
+
+      const patched = await patchDefinition(def.id, {
+        options: ['Silber'],
+      }).expect(200);
+      expect(patched.body.retired_options).toBeNull();
+    });
+
+    it('WHEN a non-OWNER/ADMIN reads the usage THEN API returns 403', async () => {
+      const def = await addSelect('CUSTOMER', 'kartentyp_role');
+      await usage(def.id, salesToken).expect(403);
+    });
+
+    it('WHEN a used option is removed without replacement THEN the value stays in file, filter and on re-send', async () => {
+      const def = await addSelect('CUSTOMER', 'kartentyp_keep');
+      await addSelect('CUSTOMER', 'stufe_keep');
+      const gold = await addCustomer({ kartentyp_keep: 'Gold' });
+
+      const patched = await patchDefinition(def.id, {
+        options: ['Silber'],
+      }).expect(200);
+      expect(patched.body.retired_options).toEqual(['Gold']);
+
+      const detail = await request(app.getHttpServer())
+        .get(`/api/customers/${gold.id}`)
+        .set(auth(adminToken))
+        .expect(200);
+      expect(detail.body.custom_fields).toMatchObject({
+        kartentyp_keep: 'Gold',
+      });
+
+      const handshake = await request(app.getHttpServer())
+        .post('/api/auth/scope-context')
+        .set(auth(adminToken))
+        .expect(200);
+      const filtered = await request(app.getHttpServer())
+        .get('/api/customers')
+        .set(auth(adminToken))
+        .set(
+          SCOPE_CONTEXT_HEADER,
+          (handshake.body as { scopeContext: string }).scopeContext,
+        )
+        .query({ pagination: 'cursor', 'cf.kartentyp_keep[in]': 'Gold' })
+        .expect(200);
+      expect(filtered.body.data.map((row: { id: string }) => row.id)).toEqual([
+        gold.id,
+      ]);
+
+      // All fields sent again: the unchanged retired value is accepted.
+      await request(app.getHttpServer())
+        .patch(`/api/customers/${gold.id}`)
+        .set(auth(salesToken))
+        .send({
+          custom_fields: { kartentyp_keep: 'Gold', stufe_keep: 'Bronze' },
+        })
+        .expect(200);
+      expect(await storedCustomer(gold.id)).toEqual({
+        kartentyp_keep: 'Gold',
+        stufe_keep: 'Bronze',
+      });
+
+      // A retired value cannot be newly picked.
+      const other = await addCustomer({ kartentyp_keep: 'Silber' });
+      const refused = await request(app.getHttpServer())
+        .patch(`/api/customers/${other.id}`)
+        .set(auth(salesToken))
+        .send({ custom_fields: { kartentyp_keep: 'Gold' } })
+        .expect(422);
+      expect(refused.body.code).toBe('CUSTOM_FIELD_VALUE_INVALID');
+
+      const restored = await patchDefinition(def.id, {
+        options: ['Silber', 'Gold'],
+      }).expect(200);
+      expect(restored.body.retired_options).toBeNull();
+    });
+
+    it('WHEN a used option is replaced THEN the records move and keep their other fields', async () => {
+      const def = await addSelect('CUSTOMER', 'kartentyp_move');
+      const gold = await addCustomer({
+        kartentyp_move: 'Gold',
+        flottennummer: 'FL-7',
+      });
+      const bronze = await addCustomer({ kartentyp_move: 'Bronze' });
+
+      const patched = await patchDefinition(def.id, {
+        options: ['Silber', 'Bronze'],
+        option_replacements: [{ from: 'Gold', to: 'Silber' }],
+      }).expect(200);
+
+      expect(patched.body.retired_options).toBeNull();
+      expect(await storedCustomer(gold.id)).toEqual({
+        kartentyp_move: 'Silber',
+        flottennummer: 'FL-7',
+      });
+      expect(await storedCustomer(bronze.id)).toEqual({
+        kartentyp_move: 'Bronze',
+      });
+      const audit = await prismaA.auditLog.findFirstOrThrow({
+        where: { tenant_id: tenantAId, entity_id: def.id },
+      });
+      expect(audit.after).toMatchObject({
+        option_replacements: [{ from: 'Gold', to: 'Silber', count: 1 }],
+      });
+    });
+
+    it('WHEN a vehicle option is replaced THEN the vehicle value moves', async () => {
+      const def = await addSelect('VEHICLE', 'reifen_move');
+      await prismaA.vehicle.update({
+        where: { id: vehicleId, tenant_id: tenantAId },
+        data: { custom_fields: { reifen_move: 'Gold' } },
+      });
+      expect((await usage(def.id).expect(200)).body.total).toBe(1);
+
+      await patchDefinition(def.id, {
+        options: ['Silber'],
+        option_replacements: [{ from: 'Gold', to: 'Silber' }],
+      }).expect(200);
+
+      const vehicle = await prismaA.vehicle.findFirstOrThrow({
+        where: { id: vehicleId, tenant_id: tenantAId },
+        select: { custom_fields: true },
+      });
+      expect(vehicle.custom_fields).toEqual({ reifen_move: 'Silber' });
+    });
+
+    it('WHEN a replacement does not map a removed option to a new one THEN 422 and nothing changes', async () => {
+      const def = await addSelect('CUSTOMER', 'kartentyp_invalid');
+      const gold = await addCustomer({ kartentyp_invalid: 'Gold' });
+
+      await patchDefinition(def.id, {
+        options: ['Silber'],
+        option_replacements: [{ from: 'Gold', to: 'Platin' }],
+      }).expect(422);
+      await patchDefinition(def.id, {
+        options: ['Silber'],
+        option_replacements: [{ from: 'Silber', to: 'Silber' }],
+      }).expect(422);
+
+      expect(await storedCustomer(gold.id)).toEqual({
+        kartentyp_invalid: 'Gold',
+      });
+    });
+  });
 });

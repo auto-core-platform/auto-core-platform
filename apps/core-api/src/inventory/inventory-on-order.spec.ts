@@ -36,6 +36,7 @@ describe('loadOnOrder', () => {
           returned_qty: dec(0),
           missing_qty: dec(0),
           lost_qty: dec(0),
+          returning_qty: dec(0),
           transfer: {
             id: 'tr-1',
             transfer_number: 'TR-2026-0003',
@@ -67,6 +68,41 @@ describe('loadOnOrder', () => {
     });
   });
 
+  it.each([
+    ['fully on the way back', 0, 0, 2, undefined],
+    ['partly on the way back', 0, 0, 1, 1],
+    ['partly accepted back', 0, 1, 0, 1],
+    ['partly received, rest on the way back', 1, 0, 1, undefined],
+  ])(
+    'counts only what is still incoming: %s (AUT-3543)',
+    async (_case, received, returned, returning, incoming) => {
+      const { db } = makeDb(
+        [],
+        [
+          {
+            catalog_item_id: 'item-1',
+            shipped_qty: dec(2),
+            received_qty: dec(received),
+            returned_qty: dec(returned),
+            returning_qty: dec(returning),
+            missing_qty: dec(0),
+            lost_qty: dec(0),
+            transfer: {
+              id: 'tr-1',
+              transfer_number: 'TR-2026-0003',
+              from_site: { name: 'Wien' },
+            },
+          },
+        ],
+      );
+      const entry = (await loadOnOrder(db, 't1', 's1', ['item-1'])).get(
+        'item-1',
+      );
+
+      expect(entry?.quantity_on_order).toBe(incoming);
+    },
+  );
+
   it('scopes by tenant and site, only open orders and shipped transfers', async () => {
     const { db, poFindMany, trFindMany } = makeDb([], []);
     await loadOnOrder(db, 't1', 's1', ['item-1']);
@@ -97,6 +133,7 @@ describe('loadOnOrder', () => {
           returned_qty: dec(2),
           missing_qty: dec(3),
           lost_qty: dec(1),
+          returning_qty: dec(0),
           transfer: {
             id: 'tr-1',
             transfer_number: 'TR-2026-0003',

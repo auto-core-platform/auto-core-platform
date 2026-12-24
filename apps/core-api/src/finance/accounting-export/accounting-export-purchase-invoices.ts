@@ -39,7 +39,7 @@ export type ExportPurchaseInvoice = {
   invoice_date: Date;
   total_amount: Prisma.Decimal;
   legal_entity_id: string | null;
-  vendor: { name: string; account_number: string | null };
+  vendor: { id: string; name: string; account_number: string | null };
   lines: PurchaseInvoiceLineFacts[];
 };
 
@@ -57,7 +57,9 @@ export type OwnedPurchaseInvoice = {
  * there is exactly one. Otherwise the owner stays null ("legal entity missing").
  */
 export function resolvePurchaseInvoiceOwner(
-  invoice: ExportPurchaseInvoice,
+  invoice: Pick<ExportPurchaseInvoice, 'legal_entity_id'> & {
+    lines: Pick<PurchaseInvoiceLineFacts, 'purchase_order_item'>[];
+  },
   tenantLegalEntityIds: string[],
 ): { legalEntityId: string | null; siteId: string | null } {
   if (invoice.legal_entity_id) {
@@ -105,7 +107,7 @@ export async function loadOwnedPurchaseInvoices(
         invoice_date: true,
         total_amount: true,
         legal_entity_id: true,
-        vendor: { select: { name: true, account_number: true } },
+        vendor: { select: { id: true, name: true, account_number: true } },
         lines: {
           select: {
             id: true,
@@ -398,9 +400,11 @@ function purchaseBookingText(
   taxCode: PurchaseTaxCode,
 ): string {
   const marker = PURCHASE_TAX_CODE_MARKER[taxCode];
-  return `ER ${invoiceNumber}`
-    .slice(0, PURCHASE_BOOKING_TEXT_MAX_LENGTH - marker.length)
-    .concat(marker);
+  const room = PURCHASE_BOOKING_TEXT_MAX_LENGTH - marker.length;
+  const prefixed = `ER ${invoiceNumber}`;
+  // The number outranks the prefix: Belegfeld 1 may be shortened (AUT-2900).
+  const text = prefixed.length > room ? invoiceNumber : prefixed;
+  return text.slice(0, room).concat(marker);
 }
 
 /** One credit row per VAT rate and tax code: creditor (Konto) against the expense account; negative sums are debit rows. */
@@ -451,7 +455,7 @@ export function buildPurchaseInvoiceRows(
   return [...buckets.values()]
     .sort((left, right) => Number(left.rate) - Number(right.rate))
     .map((bucket) => {
-      // A negative sum (return line) is written on the opposite side with a positive amount.
+      // A negative sum (return line or counter-entry) is written on the opposite side with a positive amount.
       const reversed = bucket.gross.isNegative();
       const money = (value: Prisma.Decimal): string =>
         (reversed ? value.abs() : value).toFixed(2);
@@ -523,6 +527,7 @@ export function buildPurchaseInvoiceCandidate(
       ? { exportTaxRateAssumed: true }
       : {}),
     partyName: invoice.vendor.name,
+    vendorId: invoice.vendor.id,
     // Incoming bills reduce what the company earns; shown as a credit like credit notes.
     grossTotal: invoice.total_amount.neg().toFixed(2),
   };

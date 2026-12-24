@@ -4,6 +4,7 @@ import DE_WORKSHOP from '../../../locales/de/workshop.json' with { type: 'json' 
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
+import { mockCheckInPage } from './utils/check-in-mocks'
 
 /** AUT-1952: the intake leads into the vehicle check-in; km/fuel are entered once. */
 const ORDER_ID = 'order-aut1952'
@@ -23,16 +24,6 @@ const SEARCH_RESULT = {
 
 function json(body: unknown, status = 200) {
   return { status, contentType: 'application/json', body: JSON.stringify(body) }
-}
-
-function checkInRecord(status: 'DRAFT' | 'COMPLETED') {
-  return {
-    id: '52000000-0000-4000-8000-000000000001', workshop_order_id: ORDER_ID, status, revision: 1,
-    condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
-    damage_markers_json: [], items_left: '', key_count: 0, warning_lights: [] as string[],
-    odometer: null, fuel_level: null, inspection_id: null, content_sha256: null, completed_at: null,
-    pdf_sha256: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-  }
 }
 
 async function mockWorkshop(page: Page, checkInStatus: 'DRAFT' | 'COMPLETED' = 'DRAFT') {
@@ -55,24 +46,7 @@ async function mockWorkshop(page: Page, checkInStatus: 'DRAFT' | 'COMPLETED' = '
       ? route.fulfill(json(order, 201))
       : route.fulfill(json(createMockListResponse([]))),
   )
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill(json(order)))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => {
-    const method = route.request().method()
-    if (method === 'PATCH') return route.fulfill(json({ ...checkInRecord('DRAFT'), revision: 2, odometer: 88000, fuel_level: 60 }))
-    return route.fulfill(json(checkInRecord(checkInStatus), method === 'POST' ? 201 : 200))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) => route.fulfill(json({ data: [] })))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/inspection`), (route) => route.fulfill({ status: 404 }))
-  for (const sub of ['estimates', 'mechanic-findings', 'communications']) {
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/${sub}`), (route) => route.fulfill(json([])))
-  }
-  await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
-  await page.route(/\/api\/vehicles\/[^/]+\/(notices|inspection-records)/, (route) => route.fulfill(json({ data: [] })))
-  await page.route(/\/api\/vehicles\/[^/?]+$/, (route) => route.fulfill(json(SEARCH_RESULT.data.vehicles[0])))
-  await page.route(/\/api\/(workshop-orders\/(order-aut1952\/(measurements|tyre-measurements(\/media)?)|inspection-device-sources)|settings\/catalog-providers)/, (route) =>
-    route.fulfill(json({ data: [] })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) => route.fulfill(json({})))
+  await mockCheckInPage(page, order, SEARCH_RESULT.data.vehicles[0], checkInStatus)
 }
 
 async function startService(page: Page, buttonName: string) {
@@ -92,7 +66,7 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await startService(page, DE_WORKSHOP.orderIntake.createOrder)
 
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
-    await expect(page.locator('#check-in-odometer')).toHaveValue('88000')
+    await expect(page.locator('#check-in-odometer')).toHaveValue('88.000')
     await expect(page.locator('#check-in-fuel')).toHaveValue('60')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1952-check-in-prefilled-de-768', { body: await page.screenshot(), contentType: 'image/png' })

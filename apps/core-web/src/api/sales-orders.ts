@@ -76,10 +76,14 @@ export function salesOrderDetailQueryOptions(id: string) {
     }
 }
 
-export function useSalesOrder(id: string) {
+/** How often the open detail page asks for changes of other people. */
+const LIVE_REFETCH_MS = 10_000
+
+export function useSalesOrder(id: string, options?: { live?: boolean }) {
     return useQuery<SalesOrder>({
         ...salesOrderDetailQueryOptions(id),
         enabled: !!id,
+        ...(options?.live ? { staleTime: 0, refetchInterval: LIVE_REFETCH_MS } : {}),
     })
 }
 
@@ -126,7 +130,7 @@ export function useUpdateSalesOrder() {
                 body: JSON.stringify(data),
                 signal,
             })
-            if (!response.ok) throw new Error('Failed to update sales order')
+            await throwIfSalesResponseNotOk(response, 'Failed to update sales order')
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: (data) => {
@@ -253,6 +257,27 @@ export function useReleaseSalesOrderPicks() {
         onSuccess: (orderId) => {
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+        },
+    })
+}
+
+export function useCancelSalesOrder() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'cancel'],
+        mutationFn: async ({ orderId, reason }: { orderId: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to cancel sales order')
+        },
+        // Also after a refusal: the order may have been invoiced or cancelled meanwhile.
+        // Cursor lists never refetch (ADR-0035): write the new status into their rows.
+        onSettled: (_data, _error, { orderId }) => {
+            void syncSalesOrderListStatus(queryClient, orderId)
         },
     })
 }

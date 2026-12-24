@@ -152,6 +152,18 @@ describe('buildDataTableCsvFromDom csv parts', () => {
     ).toEqual(['Name;Slug;Mitglieder', 'Default Workshop;default-workshop;5'])
   })
 
+  it('WHEN a part has data-csv-value THEN that value is exported instead of the text (AUT-2771)', () => {
+    expect(
+      exportParts(
+        <div>
+          <span>Default Workshop (badge)</span>
+          <span hidden data-csv-part="name" data-csv-value="Default Workshop" />
+          <span hidden data-csv-part="slug" data-csv-value="" />
+        </div>,
+      )[1],
+    ).toBe('Default Workshop;;5')
+  })
+
   it('WHEN a declared part is missing in the cell THEN its CSV cell is empty and the row keeps its shape', () => {
     expect(exportParts(<div data-csv-part="name">Default Workshop</div>)[1]).toBe('Default Workshop;;5')
   })

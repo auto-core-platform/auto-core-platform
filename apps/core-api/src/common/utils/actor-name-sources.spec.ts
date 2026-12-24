@@ -2,6 +2,7 @@ import {
   actorLabel,
   resolveAuditActors,
 } from '../../audit/audit-actor.resolver.js';
+import { loadCreatorNames } from '../../finance/accounting-export/accounting-export-run-view.js';
 import { buildStockTransferHistory } from '../../stock-transfer/stock-transfer-history.mapper.js';
 import { listReceiptDocuments } from '../../purchase/purchase-receipt-document.helpers.js';
 import { resolveActorLabel } from './actor-label.js';
@@ -50,9 +51,23 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
     const actors = await resolveAuditActors(prisma as never, TENANT, ['uid-1']);
     return actorLabel(actors.get('uid-1'));
   },
+  'accounting export history (Exportlauf-Verlauf)': async (user) => {
+    const prisma = {
+      tenantMember: {
+        findMany: () => Promise.resolve([{ user: storedUser(user) }]),
+      },
+    };
+    const names = await loadCreatorNames(prisma as never, TENANT, [
+      { created_by_user_id: 'u1' },
+    ]);
+    return names.get('u1');
+  },
   'goods receipts (Wareneingang)': async (user) => {
     const prisma = {
-      purchaseOrder: { findFirst: () => Promise.resolve({ id: 'po-1' }) },
+      purchaseOrder: {
+        findFirst: () =>
+          Promise.resolve({ id: 'po-1', status: 'SENT', items: [] }),
+      },
       purchaseReceipt: {
         findMany: () =>
           Promise.resolve([
@@ -79,6 +94,7 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
   'transfer history (Umlagerung)': async (user) => {
     const events = buildStockTransferHistory({
       tenantId: TENANT,
+      includeSourceBin: true,
       transfer: {
         createdAt: new Date('2026-12-01T08:00:00Z'),
         status: 'REQUESTED',
@@ -92,6 +108,7 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
       },
       audit: [],
       ledger: [],
+      returns: [],
       usersById: new Map([['u1', storedUser(user)]]),
     });
     return events[0].actorName;

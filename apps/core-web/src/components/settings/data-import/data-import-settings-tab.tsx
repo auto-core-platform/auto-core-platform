@@ -102,6 +102,7 @@ export function DataImportSettingsTab() {
               mapping={model.wizard.mapping}
               csvHeaders={model.wizard.csvHeaders}
               previewRows={model.wizard.previewRows}
+              skippedColumns={model.wizard.skippedColumns}
               options={model.wizard.options}
               missingRequired={model.wizard.missingRequired}
               profiles={model.profiles.profiles}
@@ -116,6 +117,7 @@ export function DataImportSettingsTab() {
               isDryRunPending={model.dryRun.isPending}
               uploadProgressPercent={model.dryRun.uploadProgressPercent}
               canRunDryRun={model.canRunDryRun}
+              numberFormat={model.dryRun.numberFormat}
               onBack={() => model.wizard.setStep(2)}
             />
           ) : null}
@@ -127,6 +129,7 @@ export function DataImportSettingsTab() {
               options={model.wizard.options}
               onOptionsChange={model.wizard.updateOptionsKeepingDryRun}
               dryRunStale={model.wizard.dryRunStale}
+              skippedColumns={model.wizard.skippedColumns}
               priceJumps={{
                 acceptAll: model.wizard.acceptAllPriceJumps,
                 acceptedRowNumbers: model.wizard.acceptedRowNumbers,
@@ -135,6 +138,11 @@ export function DataImportSettingsTab() {
                 onToggleAcceptAll: () =>
                   model.wizard.setAcceptAllPriceJumps((prev) => !prev),
                 onToggleRow: model.wizard.toggleRowAcceptance,
+              }}
+              priceLosses={model.wizard.priceLosses}
+              sameCustomer={{
+                rowNumbers: model.apply.sameCustomerRowNumbers,
+                onChange: model.apply.setSameCustomerRow,
               }}
               errorThreshold={model.wizard.errorThreshold}
               onErrorThresholdChange={model.wizard.setErrorThreshold}
@@ -169,11 +177,16 @@ export function DataImportSettingsTab() {
             entityType={model.wizard.entityType}
             acceptAllPriceJumps={model.wizard.acceptAllPriceJumps}
             acceptedRowNumbers={model.wizard.acceptedRowNumbers}
+            priceLosses={model.wizard.priceLosses}
+            sameCustomerCount={model.apply.sameCustomerRowNumbers.length}
             isApplying={model.apply.isPending || model.apply.applyInFlight}
             onConfirm={() => void model.apply.handleApply()}
             olderSnapshotRequired={model.apply.olderSnapshotRequired}
             olderSnapshotAccepted={model.apply.olderSnapshotAccepted}
             onOlderSnapshotAcceptedChange={model.apply.setOlderSnapshotAccepted}
+            snapshotReplacementRequired={model.apply.snapshotReplacementRequired}
+            snapshotReplacementAccepted={model.apply.snapshotReplacementAccepted}
+            onSnapshotReplacementAcceptedChange={model.apply.setSnapshotReplacementAccepted}
           />
         </TabsContent>
       </Tabs>

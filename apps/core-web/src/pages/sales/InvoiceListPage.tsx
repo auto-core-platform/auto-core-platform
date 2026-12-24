@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { useMySites } from '@/api/sites'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -21,11 +22,12 @@ import {
 } from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { toDataTableContextActions } from '@/features/actions/entity-action'
-import { createInvoiceDownloadAction, useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
+import { createInvoiceDownloadAction, invoiceDiscardDraftAction, useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { DASHBOARD_WIDGET_SOURCE_INVOICES } from '@/features/dashboard-widgets/sources'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -44,6 +46,7 @@ import {
 } from './invoice-list-cells'
 import { NewInvoiceEntry } from './InvoiceOrderPickerDialog'
 import { InvoiceBacklogSwitch } from './InvoiceViewTabs'
+import { useDiscardSalesDraft } from './useDiscardSalesDraft'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
@@ -59,6 +62,19 @@ function UnknownStatusFilterNotice({ values }: { values: string[] }) {
 
 function useIsMultiSite() {
   return (useMySites().data?.length ?? 0) > 1
+}
+
+/** Row actions of the list: the PDF (not while one is loading) and discarding a sales draft. */
+function useInvoiceRowActions() {
+  const { t } = useTranslation('sales')
+  const { runContext: pdfContext, isLoading: isDownloadingPdf } = useInvoicePdfActionContext()
+  const { discard } = useDiscardSalesDraft()
+  const definitions = useMemo(
+    () => [...(isDownloadingPdf ? [] : [createInvoiceDownloadAction(t)]), invoiceDiscardDraftAction(t)],
+    [isDownloadingPdf, t],
+  )
+  const runContext = useMemo(() => ({ ...pdfContext, onDiscardDraft: discard }), [pdfContext, discard])
+  return { definitions, runContext }
 }
 
 function columnKey(column: ColumnDef<InvoiceListEntry>): string {
@@ -91,10 +107,8 @@ export default function InvoiceListPage() {
   })
 
   const { rows: data, dataUpdatedAt, tableProps } = useInvoiceListState(queryParams)
-  const { runContext, isLoading: isDownloadingPdf } = useInvoicePdfActionContext()
-  const definitions = useMemo(() => [createInvoiceDownloadAction(t)], [t])
-  const enabledDefinitions = isDownloadingPdf ? [] : definitions
-  useRegistryRowShortcuts({ access, definitions: enabledDefinitions, runContext, records: data })
+  const { definitions, runContext } = useInvoiceRowActions()
+  useRegistryRowShortcuts({ access, definitions, runContext, records: data })
   const pending = useInvoicePendingCreate(data, dataUpdatedAt)
   const listLoading = Boolean(tableProps.isLoading) && pending.rows.length === data.length
 
@@ -214,6 +228,7 @@ export default function InvoiceListPage() {
       <div className={PAGE_HEADER_ROW}>
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('invoices.list.title')}</h1>
+          <ListSiteScopeNote />
         </div>
         <NewInvoiceEntry access={access} submit={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
       </div>
@@ -224,6 +239,7 @@ export default function InvoiceListPage() {
       <DataTable
         columns={columns}
         data={pending.rows}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_INVOICES}
         {...tableProps}
         isLoading={listLoading}
         bypassSkeleton={pending.rows.length !== data.length}
@@ -249,7 +265,7 @@ export default function InvoiceListPage() {
         rowBehaviour={{
           getRowContextActions: (row) => isDataTablePendingRow(row)
             ? []
-            : toDataTableContextActions(enabledDefinitions, access, row, runContext),
+            : toDataTableContextActions(definitions, access, row, runContext),
           onRowClick: (row) => {
             const path =
               row.status === 'DRAFT' && row.sales_order_id

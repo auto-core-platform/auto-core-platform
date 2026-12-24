@@ -10,6 +10,7 @@ import { translateSalesApiError } from "@/features/sales/sales-api-error-i18n"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { normalizeApiError } from "@/api/api-error"
 import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
+import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from "@/lib/invoice-number-taken"
 import type { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 
 type DraftAutosave = ReturnType<typeof useInvoiceDraftAutosave>
@@ -47,13 +48,19 @@ export function useInvoiceFinalize({
   const finalizeInvoiceMutation = useFinalizeInvoice()
   const [finalizeOpen, setFinalizeOpen] = React.useState(false)
   const [finalizeErrorMessage, setFinalizeErrorMessage] = React.useState<string | null>(null)
+  const [numberTaken, setNumberTaken] = React.useState<InvoiceNumberTakenNotice | null>(null)
   const [overrideEnabled, setOverrideEnabled] = React.useState(false)
   const [overrideReason, setOverrideReason] = React.useState("")
   const [isFinalizing, setIsFinalizing] = React.useState(false)
   const isFinalizingRef = React.useRef(false)
 
-  const openDialog = () => {
+  const clearError = () => {
     setFinalizeErrorMessage(null)
+    setNumberTaken(null)
+  }
+
+  const openDialog = () => {
+    clearError()
     setOverrideEnabled(false)
     setOverrideReason("")
     setFinalizeOpen(true)
@@ -62,7 +69,7 @@ export function useInvoiceFinalize({
   const handleOpenChange = (open: boolean) => {
     if (isFinalizing) return
     if (!open) {
-      setFinalizeErrorMessage(null)
+      clearError()
       setOverrideEnabled(false)
       setOverrideReason("")
     }
@@ -99,7 +106,7 @@ export function useInvoiceFinalize({
     autosave.abortInFlightSave()
     isFinalizingRef.current = true
     setIsFinalizing(true)
-    setFinalizeErrorMessage(null)
+    clearError()
 
     try {
       await updateInvoiceMutation.mutateAsync({
@@ -126,6 +133,7 @@ export function useInvoiceFinalize({
     } catch (finalizeError) {
       const message = finalizeErrorText(t, finalizeError)
       setFinalizeErrorMessage(message)
+      setNumberTaken(invoiceNumberTakenNotice(finalizeError))
       toast.error(message)
     } finally {
       isFinalizingRef.current = false
@@ -136,6 +144,7 @@ export function useInvoiceFinalize({
   return {
     open: finalizeOpen,
     errorMessage: finalizeErrorMessage,
+    errorSettingsPath: numberTaken?.settingsPath,
     overrideEnabled,
     setOverrideEnabled,
     overrideReason,

@@ -21,8 +21,16 @@ function makeTx() {
       findMany: jest.fn().mockResolvedValue([{ id: 'br-2' }, { id: 'br-1' }]),
       updateMany: jest.fn().mockResolvedValue({ count: 2 }),
     },
-    importJob: { findMany: jest.fn().mockResolvedValue([{ id: 'job-1' }]) },
-    importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    importJob: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ id: 'job-1', source_system: 'legacy-dms' }]),
+    },
+    externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
+    importJobRow: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+    },
   };
 }
 
@@ -88,7 +96,7 @@ describe('customer erasure residue (AUT-2818)', () => {
     ).resolves.toBe(2);
     expect(tx.importJob.findMany).toHaveBeenCalledWith({
       where: { tenant_id: TENANT, entity_type: 'CUSTOMER' },
-      select: { id: true },
+      select: { id: true, source_system: true },
     });
     expect(tx.importJobRow.updateMany).toHaveBeenCalledWith({
       where: {
@@ -102,6 +110,48 @@ describe('customer erasure residue (AUT-2818)', () => {
         errors_json: Prisma.DbNull,
         warnings_json: Prisma.DbNull,
       },
+    });
+  });
+
+  it('removes the erased customer from the rows of other persons, keeping their data (AUT-3476)', async () => {
+    const tx = makeTx();
+    tx.externalIdMapping.findMany.mockResolvedValue([
+      { source_system: 'legacy-dms', external_id: 'K1' },
+    ]);
+    tx.importJobRow.findMany.mockResolvedValue([
+      {
+        import_job_id: 'job-1',
+        row_no: 2,
+        normalized_json: {
+          first_name: 'Bernd',
+          email_match: { name: 'Anna Mayr', external_id: 'K1' },
+          name_change: { from: 'Anna Mayr', to: 'Bernd Mayr' },
+        },
+      },
+    ]);
+    await anonymizeImportRows(tx as never, TENANT, CUSTOMER);
+
+    expect(tx.importJobRow.findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: TENANT,
+      OR: [
+        {
+          normalized_json: {
+            path: ['email_match', 'customer_id'],
+            equals: CUSTOMER,
+          },
+        },
+        {
+          import_job_id: { in: ['job-1'] },
+          normalized_json: {
+            path: ['email_match', 'external_id'],
+            equals: 'K1',
+          },
+        },
+      ],
+    });
+    expect(tx.importJobRow.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT, import_job_id: 'job-1', row_no: 2 },
+      data: { normalized_json: { first_name: 'Bernd' } },
     });
   });
 });

@@ -27,7 +27,7 @@ export function StateSelect({
       <label htmlFor='open-campaigns-state' className='text-sm font-medium leading-none'>
         {t('openCampaigns.filters.state')}
       </label>
-      <select
+      <select data-list-filter
         id='open-campaigns-state'
         value={value ?? 'active'}
         onChange={(event) => onChange(event.target.value)}

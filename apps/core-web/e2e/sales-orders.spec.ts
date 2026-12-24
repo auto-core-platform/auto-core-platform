@@ -14,6 +14,11 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 /** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
 const AUTOSAVE_DEBOUNCE_MS = 750
 const PHONE = { width: 375, height: 812 }
@@ -366,7 +371,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
     const patched = page.waitForResponse(
       (res) => res.request().method() === 'PATCH' && res.url().includes('/api/sales-orders/so-edit-1'),
     )
-    await page.locator('input[type="number"]').first().fill('3')
+    await page.locator('input[inputmode="decimal"]').first().fill('3')
     await patched
 
     expect(createBodies.length).toBeGreaterThan(0)
@@ -429,7 +434,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
   const addOilFilterLine = async (page: Page) => {
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
-    await expect(page.locator('input[type="number"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
   }
 
   const openSidebarCustomers = async (page: Page) => {
@@ -450,7 +455,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[type="number"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     await openSidebarCustomers(page)
@@ -477,7 +482,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[type="number"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     const reloadPrompted = await page.evaluate(() => {
@@ -571,7 +576,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
 
     await expect(page.getByText(deSales.orders.create.customerRequired)).toBeVisible()
     await expect(page.getByRole('combobox').first()).toBeFocused()
-    await expect(page.locator('input[type="number"]')).toHaveCount(3)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
     expect(writes).toEqual([])
     expect(errors).toEqual([])
@@ -799,7 +804,7 @@ test.describe('Sales order line validation (AUT-1616)', () => {
       await page.getByRole('option', { name: /OIL-1/ }).click()
       await created
 
-      const input = page.locator('input[type="number"]').nth(scenario.name === 'quantity' ? 0 : 1)
+      const input = page.locator('input[inputmode="decimal"]').nth(scenario.name === 'quantity' ? 0 : 1)
       await input.fill(scenario.value)
       await expect(page.getByRole('alert').filter({ hasText: scenario.error })).toBeVisible()
       await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
@@ -906,7 +911,7 @@ test.describe('Sales order free line (AUT-1623)', () => {
     const created = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes('/api/sales-orders'))
     await page.keyboard.press('Enter')
     await created
-    const price = page.locator('input[type="number"]').nth(1)
+    const price = page.locator('input[inputmode="decimal"]').nth(1)
     await expect(price).toBeFocused()
     await expect(page.locator('input[value="Altbatterie Pfand"]')).toBeVisible()
 
@@ -984,6 +989,50 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await page.getByRole('option', { name: /OIL-1/ }).click()
     await created
   }
+
+  test.describe('typed as written in Austria (AUT-3320)', () => {
+    test.use({ locale: 'de-AT' })
+
+    test('WHEN thousands dots are typed into price and quantity THEN they are saved as written', async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
+      const patchBodies: Array<{ items: Array<Record<string, unknown>> }> = []
+      await openOrderWithLine(page, patchBodies as unknown[])
+
+      for (const [selector, typed] of [['#line-0-price', '1.200'], ['#line-0-quantity', '1.500']] as const) {
+        await page.locator(selector).click()
+        await page.locator(selector).pressSequentially(typed, { delay: 30 })
+        await page.locator(selector).blur()
+      }
+
+      await expect(page.locator('#line-0-price')).toHaveValue('1.200,00')
+      await expect(page.locator('#line-0-quantity')).toHaveValue('1.500')
+      await expect.poll(() => patchBodies.at(-1)?.items[0]).toMatchObject({ unit_price: 1200, quantity: 1500 })
+      expect(errors, 'console, page and API errors').toEqual([])
+      await testInfo.attach('sales-order-typed-thousands-de-375', {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN an unreadable price is typed THEN the field says so and nothing is saved', async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
+      const patchBodies: unknown[] = []
+      await openOrderWithLine(page, patchBodies)
+
+      await page.locator('#line-0-price').click()
+      await page.locator('#line-0-price').pressSequentially('1e3', { delay: 30 })
+
+      await expect(page.getByRole('alert').filter({ hasText: deSales.lineNumber.format })).toBeVisible()
+      await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
+      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+      expect(patchBodies).toHaveLength(0)
+      expect(errors, 'console, page and API errors').toEqual([])
+      await testInfo.attach('sales-order-typed-price-rejected-de-375', {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  })
 
   test('10 percent on a line shows the discount in the sum and sends it to the API', async ({ page }, testInfo) => {
     const errors = watchErrors(page)
@@ -1346,8 +1395,8 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
     await expect(page.getByRole('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
     await page.keyboard.press('Escape')
     expect((await rate.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(88)
-    const price = page.locator('input[type="number"]').nth(1)
-    await expect(price).toHaveValue('63')
+    const price = page.locator('input[inputmode="decimal"]').nth(1)
+    await expect(price).toHaveValue('63,00')
     expect((await price.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(80)
     await testInfo.attach('sales-order-editor-vat-column-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -1528,7 +1577,10 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     })
 
     await outOfStockOption.click()
-    await expect(page.locator('[data-stock-state="out-of-stock"]')).toHaveText(deSales.orders.create.stock.none)
+    // AUT-3359: the line names what is missing; the search hit keeps "nicht auf Lager".
+    await expect(page.locator('[data-stock-state="short"]')).toHaveText(
+      deSales.orders.create.stock.short_one.replace('{{available}}', '0').replace('{{missing}}', '1'),
+    )
     expect(errors).toEqual([])
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-line-out-of-stock-de-375', {

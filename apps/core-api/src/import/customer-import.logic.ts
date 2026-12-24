@@ -12,6 +12,7 @@ import type {
 } from './import.types.js';
 import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { normalizeImportCountry } from './import-german-values.js';
 import type { CustomFieldDefinitionLike } from '../custom-fields/custom-fields.validation.js';
 import {
   areCustomFieldsEqual,
@@ -23,6 +24,17 @@ import {
   evaluateCustomerGdprRow,
   gdprNormalizedFields,
 } from './customer-import.gdpr.js';
+import {
+  customerDisplayName,
+  customerNameChange,
+  customerNameKey,
+  emailInUseWarning,
+  hasOtherName,
+  type CustomerEmailMatch,
+  type EmailHolderInFile,
+} from './customer-import.email-match.js';
+
+export { customerNameKey };
 
 export type CustomFieldsDryRunContext = {
   mappedFields: readonly MappedCustomField[];
@@ -46,6 +58,10 @@ export type CustomerMatchContext = {
   duplicateNameKeys: Set<string>;
   externalIdSeenInFile: Map<string, number>;
   emailSeenInFile: Map<string, number>;
+  /** Name behind each e-mail a row of the file claims. */
+  emailHoldersInFile: Map<string, EmailHolderInFile>;
+  /** External id per customer id, to name the holder of an e-mail. */
+  externalIdByEntityId?: ReadonlyMap<string, string>;
   /** Tenant price group codes; absent where the caller does not resolve price groups. */
   priceGroupCodes?: ReadonlySet<string>;
   /** External ids of the uploaded file, so a bill-to may point at a later row. */
@@ -99,13 +115,6 @@ function formatComparable(value: unknown): string {
     return String(value);
   }
   return JSON.stringify(value);
-}
-
-export function customerNameKey(row: NormalizedCustomerRow): string {
-  if (row.type === 'COMPANY' && row.company_name) {
-    return `company:${row.company_name.trim().toLowerCase()}`;
-  }
-  return `person:${row.first_name.trim().toLowerCase()}|${row.last_name.trim().toLowerCase()}`;
 }
 
 function validateVatId(
@@ -271,6 +280,34 @@ function consentColumnWarnings(
     }));
 }
 
+/**
+ * A company row keeps only a real contact person (AUT-2994): a name part that repeats the company name, or the "-"
+ * placeholder, is none. A company row without a company name takes its only (or twice given) name as that.
+ */
+function readCompanyIdentity(
+  companyName: string | null,
+  firstName: string,
+  lastName: string,
+) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const single =
+    !firstName || !lastName || same(firstName, lastName)
+      ? lastName || firstName
+      : null;
+  const name = companyName ?? single;
+  if (!name) {
+    return null;
+  }
+  const contact = (part: string) =>
+    part === '-' || same(part, name) ? '' : part;
+  return {
+    type: 'COMPANY' as const,
+    companyName: name,
+    firstName: contact(firstName),
+    lastName: contact(lastName),
+  };
+}
+
 /** Type and names of a row; null (with an issue) when no name is given at all. */
 function readCustomerIdentity(
   record: Record<string, string>,
@@ -297,12 +334,18 @@ function readCustomerIdentity(
     });
     return null;
   }
-  const fallback = type === 'COMPANY' && companyName ? companyName : '-';
+  const company =
+    type === 'COMPANY'
+      ? readCompanyIdentity(companyName, firstName, lastName)
+      : null;
+  if (company) {
+    return company;
+  }
   if (isEmpty(lastName)) {
-    lastName = fallback;
+    lastName = '-';
   }
   if (isEmpty(firstName)) {
-    firstName = fallback;
+    firstName = '-';
   }
   return { type, companyName, firstName, lastName };
 }
@@ -353,7 +396,8 @@ export function normalizeCustomerRow(
   const vatRaw = normalizeCustomerVatId(cellValue(record, mapping, 'vat_id'));
   const hasCountryColumn = Boolean(mapping.address_country);
   const country = hasCountryColumn
-    ? cellValue(record, mapping, 'address_country') || null
+    ? normalizeImportCountry(cellValue(record, mapping, 'address_country')) ||
+      null
     : null;
 
   const vatResult = validateVatId(country ?? '', vatRaw, options);
@@ -482,6 +526,123 @@ export function recordsEqual(
   return true;
 }
 
+/**
+ * The other customer that already holds the row's e-mail: an earlier row of the file or a customer of
+ * another name. The customer number decides, so such a row never adopts that customer by itself.
+ */
+function findForeignEmailHolder(
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+  mappedEntityId: string | undefined,
+): CustomerEmailMatch | null {
+  if (!row.email) {
+    return null;
+  }
+  const stored = context.customerByEmail.get(row.email);
+  if (stored) {
+    const holder = stored.record as NormalizedCustomerRow;
+    const isForeign = mappedEntityId
+      ? stored.id !== mappedEntityId
+      : hasOtherName(holder, row);
+    return isForeign
+      ? {
+          name: customerDisplayName(holder),
+          external_id: context.externalIdByEntityId?.get(stored.id) ?? null,
+          email: row.email,
+          customer_id: stored.id,
+          selectable: !mappedEntityId,
+        }
+      : null;
+  }
+  const inFile = context.emailHoldersInFile.get(row.email);
+  return inFile && inFile.nameKey !== customerNameKey(row)
+    ? {
+        name: inFile.name,
+        external_id: inFile.external_id,
+        email: row.email,
+        customer_id: null,
+        selectable: false,
+      }
+    : null;
+}
+
+function claimEmail(
+  rowNo: number,
+  row: NormalizedCustomerRow & { email?: string | null },
+  context: CustomerMatchContext,
+): void {
+  const email = row.email!;
+  if (context.emailSeenInFile.has(email)) {
+    return;
+  }
+  context.emailSeenInFile.set(email, rowNo);
+  context.emailHoldersInFile.set(email, {
+    nameKey: customerNameKey(row),
+    name: customerDisplayName(row),
+    external_id: row.external_id,
+  });
+}
+
+/** Only an update that really writes the e-mail keeps a later row from taking it. */
+function claimWrittenEmail(
+  rowNo: number,
+  row: NormalizedCustomerRow,
+  existing: Record<string, unknown> | undefined,
+  options: ImportJobOptions,
+  context: CustomerMatchContext,
+): void {
+  if (row.email && !(options.fill_empty_only && existing?.email)) {
+    claimEmail(rowNo, row, context);
+  }
+}
+
+/** A foreign e-mail is not written; the row keeps who holds it for the report and the choice. */
+function sharedEmailFields(
+  row: NormalizedCustomerRow,
+  emailMatch: CustomerEmailMatch | null,
+  warnings: ImportRowIssue[],
+) {
+  if (!emailMatch) {
+    return {};
+  }
+  warnings.push(emailInUseWarning());
+  const nameChange = emailMatch.selectable
+    ? {
+        name_change: { from: emailMatch.name, to: customerDisplayName(row) },
+      }
+    : {};
+  return { email: null, email_match: emailMatch, ...nameChange };
+}
+
+/** Claims the e-mail of a new row; an earlier row of the same name with it is an error. */
+function claimNewEmail(
+  rowNo: number,
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+  warnings: ImportRowIssue[],
+): DryRunRowResult | null {
+  const priorEmailRow = context.emailSeenInFile.get(row.email!);
+  if (priorEmailRow !== undefined && priorEmailRow !== rowNo) {
+    return {
+      row_no: rowNo,
+      external_id: row.external_id,
+      action: ImportRowAction.ERROR,
+      entity_id: null,
+      errors: [
+        {
+          code: IMPORT_ERROR_CODES.DUPLICATE_EMAIL_IN_FILE,
+          message: `Duplicate email in file (first seen on row ${priorEmailRow})`,
+          field: 'email',
+        },
+      ],
+      warnings,
+      normalized: null,
+    };
+  }
+  claimEmail(rowNo, row, context);
+  return null;
+}
+
 export function planCustomerDryRunRow(
   rowNo: number,
   row: NormalizedCustomerRow,
@@ -531,42 +692,28 @@ export function planCustomerDryRunRow(
     ? 'external_id'
     : null;
 
-  if (!entityId && row.email) {
-    const emailMatch = context.customerByEmail.get(row.email);
-    if (emailMatch) {
-      entityId = emailMatch.id;
+  const emailMatch = findForeignEmailHolder(row, context, mappingEntityId);
+  if (!entityId && row.email && !emailMatch) {
+    const sameName = context.customerByEmail.get(row.email);
+    if (sameName) {
+      entityId = sameName.id;
       matchedBy = 'email';
     }
   }
-
+  const sharedEmail = sharedEmailFields(row, emailMatch, warnings);
   if (!entityId) {
     const nameKey = customerNameKey(row);
-    if (context.duplicateNameKeys.has(nameKey)) {
+    if (!emailMatch && context.duplicateNameKeys.has(nameKey)) {
       warnings.push({
         code: 'IMPORT_POSSIBLE_DUPLICATE',
         message: 'A row or existing record may be a duplicate by name',
       });
     }
-    if (row.email) {
-      const priorEmailRow = context.emailSeenInFile.get(row.email);
-      if (priorEmailRow !== undefined && priorEmailRow !== rowNo) {
-        return {
-          row_no: rowNo,
-          external_id: row.external_id,
-          action: ImportRowAction.ERROR,
-          entity_id: null,
-          errors: [
-            {
-              code: IMPORT_ERROR_CODES.DUPLICATE_EMAIL_IN_FILE,
-              message: `Duplicate email in file (first seen on row ${priorEmailRow})`,
-              field: 'email',
-            },
-          ],
-          warnings,
-          normalized: null,
-        };
+    if (row.email && !emailMatch) {
+      const duplicate = claimNewEmail(rowNo, row, context, warnings);
+      if (duplicate) {
+        return duplicate;
       }
-      context.emailSeenInFile.set(row.email, rowNo);
     }
     return {
       row_no: rowNo,
@@ -575,19 +722,27 @@ export function planCustomerDryRunRow(
       entity_id: null,
       errors: [],
       warnings,
-      normalized: { ...payload, external_id: row.external_id },
+      normalized: {
+        ...payload,
+        ...sharedEmail,
+        external_id: row.external_id,
+      },
     };
   }
 
+  const written = { ...payload, ...sharedEmail };
+  const normalized = { ...written, external_id: row.external_id };
+
   const existing =
-    entityId !== null
-      ? context.customerById.get(entityId)
-      : matchedBy === 'email'
-        ? context.customerByEmail.get(row.email!)?.record
-        : undefined;
+    context.customerById.get(entityId) ??
+    (matchedBy === 'email'
+      ? context.customerByEmail.get(row.email!)?.record
+      : undefined);
 
   const updateExisting = options.update_existing === true;
-  const comparablePayload = customerComparableForUpdate(payload);
+  const comparablePayload = customerComparableForUpdate(
+    emailMatch ? { ...payload, email: null } : payload,
+  );
 
   if (!updateExisting) {
     if (existing && !recordsEqual(existing, comparablePayload, false)) {
@@ -603,7 +758,7 @@ export function planCustomerDryRunRow(
       entity_id: entityId,
       errors: [],
       warnings,
-      normalized: { ...payload, external_id: row.external_id },
+      normalized,
     };
   }
 
@@ -621,9 +776,13 @@ export function planCustomerDryRunRow(
         entity_id: entityId,
         errors: [],
         warnings,
-        normalized: { ...payload, external_id: row.external_id },
+        normalized,
       };
     }
+  }
+
+  if (!emailMatch) {
+    claimWrittenEmail(rowNo, row, existing, options, context);
   }
 
   return {
@@ -633,6 +792,9 @@ export function planCustomerDryRunRow(
     entity_id: entityId,
     errors: [],
     warnings,
-    normalized: { ...payload, external_id: row.external_id },
+    normalized: {
+      ...normalized,
+      ...(options.fill_empty_only ? {} : customerNameChange(existing, row)),
+    },
   };
 }

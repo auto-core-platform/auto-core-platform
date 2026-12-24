@@ -6,6 +6,7 @@ import { clearLocalSiteSwitch, markLocalSiteSwitch } from './local-site-switch'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
 
 export type MeSite = components['schemas']['MeSiteDto']
+export type MeSiteSetup = components['schemas']['MeSiteSetupDto']
 export type SetActiveSitePayload = components['schemas']['SetActiveSiteDto']
 export type ActiveSiteResponse = components['schemas']['ActiveSiteResponseDto']
 
@@ -23,6 +24,7 @@ export const siteKeys = {
   /** `tenantId` scopes the list to one tenant's cache entry; without it the key is the prefix that covers all of them. */
   me: (tenantId?: string) => (tenantId ? ([...siteKeys.all, 'me', tenantId] as const) : ([...siteKeys.all, 'me'] as const)),
   directory: () => [...siteKeys.all, 'directory'] as const,
+  setup: () => [...siteKeys.all, 'setup'] as const,
 }
 
 /**
@@ -41,6 +43,17 @@ export function useMySites(enabled = true, tenantId?: string) {
     queryKey: siteKeys.me(resolvedTenantId),
     enabled: enabled && Boolean(resolvedTenantId),
     queryFn: fetchMySites,
+  });
+}
+
+/** GET /api/me/site-setup: only asked when the user has no site (AUT-3224). */
+export function useSiteSetup() {
+  return useQuery<MeSiteSetup>({
+    queryKey: siteKeys.setup(),
+    queryFn: () => fetchJsonWithAuth<MeSiteSetup>('/api/me/site-setup', 'Failed to load sites'),
+    // Setup happens on other pages; every return here asks again.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
@@ -64,7 +77,11 @@ export function useSiteDirectory(enabled = true) {
  * PATCH /api/me/active-site — switches the session site and emits
  * site:context_updated on user_{firebaseUid} for every other tab.
  */
-export function useSetActiveSite() {
+/**
+ * `beforeRescope` runs once the switch is saved, before the app is remounted for the new site. A page to open there
+ * must be set in this step: the router of the caller is gone once the switch has resolved (AUT-3823).
+ */
+export function useSetActiveSite(options?: { beforeRescope?: () => void }) {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -85,6 +102,7 @@ export function useSetActiveSite() {
     onSuccess: async () => {
       // Every cached query may belong to the site being left, not only the operational families. The same user
       // keeps saved views, the dashboard layout and the push registration across a site switch.
+      options?.beforeRescope?.()
       await resetClientContextAndRescope(queryClient, true)
     },
   });

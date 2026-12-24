@@ -113,7 +113,16 @@ async function mockPlatform(
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 'member-1', userId: 'user-new', email: body.email, role: body.role }),
+      body: JSON.stringify({
+        id: 'member-1',
+        tenantId: id,
+        userId: 'user-new',
+        email: body.email,
+        role: body.role,
+        invitationStatus: 'INVITED',
+        emailSent: true,
+        inviteLink: null,
+      }),
     })
   })
 
@@ -181,7 +190,8 @@ for (const viewport of [
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
       const successToasts = page.locator('[data-sonner-toast]')
       await expect(successToasts.filter({ hasText: T.toast.created })).toBeVisible()
-      await expect(successToasts.filter({ hasText: T.toast.invited })).toBeVisible()
+      const sentText = T.inviteResult.sent.replace('{{email}}', 'chef@gruber.example')
+      await expect(successToasts.filter({ hasText: sentText })).toBeVisible()
       await expect(successToasts.filter({ hasText: T.toast.created })).toHaveCSS('opacity', '1')
       expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {

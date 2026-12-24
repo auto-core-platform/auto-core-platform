@@ -143,7 +143,14 @@
       "vin": "FIN",
       "plate": "Kennzeichen"
     },
-    "newEstimate": "Neuer Kostenvoranschlag"
+    "newEstimate": "Neuer Kostenvoranschlag",
+    "history": {
+      "invoicesCount": "{{shown}} von {{total}} Rechnungen",
+      "ordersCount": "{{shown}} von {{total}} Aufträgen",
+      "loadMore": "Mehr laden",
+      "invoicesLoadFailed": "Weitere Rechnungen konnten nicht geladen werden.",
+      "ordersLoadFailed": "Weitere Aufträge konnten nicht geladen werden."
+    }
   },
   "pickerlDue": {
     "title": "Pickerl fällig",
@@ -184,7 +191,7 @@
     "statusDueSoon": "Bald fällig",
     "statusOverdue": "Abgelaufen",
     "statusInGrace": "In Nachfrist",
-    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft (ab 1 Monat vorher). In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
+    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft oder steht kurz bevor. In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
     "statusInfoAria": "Status erklärt",
     "graceRemaining_one": "noch {{count}} Tag",
     "graceRemaining_other": "noch {{count}} Tage",
@@ -282,7 +289,8 @@
       "confirm": "Wechseln und öffnen",
       "cancel": "Abbrechen",
       "failed": "Standort konnte nicht gewechselt werden."
-    }
+    },
+    "planReason": "§57a-Begutachtung"
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -382,7 +390,20 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
+    "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben",
+    "conflict": {
+      "row": "{{field}}: Ihr Wert „{{mine}}“, gespeichert „{{theirs}}“",
+      "overwrite": "Erneut speichern überschreibt.",
+      "overwriteExceptOwner": "Erneut speichern überschreibt, außer den Halter.",
+      "annual": "Jährlich fällig",
+      "yes": "Ja",
+      "no": "Nein"
+    }
+  },
+  "pickerlAnnual": {
+    "label": "Jährlich fällig (Taxi, Rettung, Lkw/Kastenwagen Klasse N, Bus, Anhänger über 3,5 t)",
+    "classInfoAria": "Hinweis zur Fahrzeugklasse",
+    "classInfo": "Die Klasse steht im Zulassungsschein."
   },
   "pickerlSection": {
     "warnings": {
@@ -431,7 +452,9 @@
     "taskCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden",
     "reason": {
       "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
+      "annualVehicle": "Jährlich fällig: 1 Jahr",
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
+      "cappedAtTenthYear": "Höchstens {{years}} Jahre, danach jährlich",
       "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"
     },
@@ -525,6 +548,17 @@
     "empty": "Keine offenen Fälligkeiten.",
     "dueOn": "Fällig am {{date}}",
     "dueMileage": "Fällig bei {{mileage}}"
+  },
+  "campaign": {
+    "add": "Neue Aktion",
+    "type": "Art",
+    "code": "Code",
+    "title": "Titel",
+    "due": "Frist",
+    "dueInvalid": "Frist ungültig",
+    "missing": "Code und Titel eingeben",
+    "saved": "Aktion gespeichert.",
+    "saveFailed": "Aktion konnte nicht gespeichert werden."
   },
   "notices": {
     "title": "Hinweise",
@@ -671,6 +705,7 @@
     "resubmission": "Wiedervorlage {{date}}",
     "workOrder": "Auftrag {{number}}",
     "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "appointmentMissing": "Termin fehlt",
     "filterLabel": "Stand",
     "filterAria": "Stand filtern",
     "columns": {
@@ -679,7 +714,8 @@
     "stand": {
       "OPEN": "Offen",
       "IN_PROGRESS": "In Bearbeitung",
-      "DONE": "Erledigt"
+      "DONE": "Erledigt",
+      "BOOKED": "Termin gebucht"
     },
     "filter": {
       "ACTIVE": "Offen und in Bearbeitung",

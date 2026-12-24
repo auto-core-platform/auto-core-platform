@@ -83,7 +83,7 @@ test.describe("AUT-1574: purchase order lines on touch devices", () => {
       await card.scrollIntoViewIfNeeded();
       await expectTouchTargets(page, card.getByRole("button", { name: "10", exact: true }));
       await card.getByRole("button", { name: "10", exact: true }).click();
-      const input = card.getByRole("spinbutton");
+      const input = card.getByRole("textbox");
       await input.fill("12");
       await input.press("Enter");
       await expect.poll(() => patches.at(-1)?.quantity).toBe(12);

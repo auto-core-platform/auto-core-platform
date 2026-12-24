@@ -16,9 +16,12 @@ export const EMPTY_TRANSFER_CONTEXT: TransferContextDraft = { note: '', neededBy
 export function TransferContextFields({
   value,
   onChange,
+  presetOrder,
 }: {
   value: TransferContextDraft
   onChange: (patch: Partial<TransferContextDraft>) => void
+  /** Number of a prefilled workshop order, shown while the picker has not loaded it. */
+  presetOrder?: { id: string; number: string }
 }) {
   const { t } = useTranslation(['inventory'])
   return (
@@ -37,6 +40,7 @@ export function TransferContextFields({
         <WorkshopOrderPicker
           id="transfer-workshop-order"
           value={value.workshopOrderId}
+          fallbackLabel={presetOrder?.id === value.workshopOrderId ? presetOrder.number : undefined}
           onChange={(workshopOrderId) => onChange({ workshopOrderId })}
         />
       </div>

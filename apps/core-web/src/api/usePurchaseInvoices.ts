@@ -72,6 +72,37 @@ export interface PurchaseInvoicesResponse {
     }
 }
 
+/** One offset page of the incoming bill list. */
+export async function fetchPurchaseInvoicesPage(params: PurchaseInvoicesParams): Promise<PurchaseInvoicesResponse> {
+    const searchParams = new URLSearchParams()
+    for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
+        const value = params[key]
+        if (value) searchParams.append(key, value)
+    }
+    if (params.page) searchParams.append('page', params.page.toString())
+    if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
+    if (params.sortBy) searchParams.append('sortBy', params.sortBy)
+    if (params.order) searchParams.append('order', params.order)
+
+    const response = await fetchWithAuth(`/api/purchase-invoices?${searchParams.toString()}`)
+    if (!response.ok) throw new Error('Failed to fetch purchase invoices')
+    const data = await response.json()
+
+    // Handle both paginated {data, meta} and legacy bare array responses for backward compatibility
+    if (Array.isArray(data)) {
+        return {
+            data,
+            meta: {
+                total: data.length,
+                page: 1,
+                pageSize: data.length,
+                pageCount: 1,
+            },
+        };
+    }
+    return data;
+}
+
 export function usePurchaseInvoices(
     params: PurchaseInvoicesParams = {},
     /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
@@ -83,35 +114,7 @@ export function usePurchaseInvoices(
         enabled: options?.enabled ?? true,
         ...(options?.fresh ? { staleTime: 0 } : {}),
         placeholderData: keepPreviousData,
-        queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, async () => {
-            const searchParams = new URLSearchParams()
-            for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
-                const value = params[key]
-                if (value) searchParams.append(key, value)
-            }
-            if (params.page) searchParams.append('page', params.page.toString())
-            if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
-            if (params.sortBy) searchParams.append('sortBy', params.sortBy)
-            if (params.order) searchParams.append('order', params.order)
-
-            const response = await fetchWithAuth(`/api/purchase-invoices?${searchParams.toString()}`)
-            if (!response.ok) throw new Error('Failed to fetch purchase invoices')
-            const data = await response.json()
-
-            // Handle both paginated {data, meta} and legacy bare array responses for backward compatibility
-            if (Array.isArray(data)) {
-                return {
-                    data,
-                    meta: {
-                        total: data.length,
-                        page: 1,
-                        pageSize: data.length,
-                        pageCount: 1,
-                    },
-                };
-            }
-            return data;
-        })),
+        queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, () => fetchPurchaseInvoicesPage(params))),
     })
 }
 
@@ -189,6 +192,9 @@ export function useUpdatePurchaseInvoice() {
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {
+            // A save on leave ends with no view of the bill. A form copies the cached bill once, so the old
+            // one must not be shown again; the PATCH answer lacks vendor and payments and cannot replace it.
+            queryClient.removeQueries({ queryKey: purchaseInvoiceKeys.detail(data.id), type: 'inactive' })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
@@ -265,17 +271,35 @@ export function useCancelPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'cancel'],
-        mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
-            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/cancel`, {
-                method: 'PATCH',
+        ...invoiceMutationOptions(queryClient,
+        ({ id, reason }: { id: string; reason: string }) =>
+            patchInvoiceJson(
+                `/api/purchase-invoices/${id}/cancel`,
+                { reason },
+                i18n.t('finance:purchaseBills.cancel.failed'),
+            ),
+        ),
+    })
+}
+
+/** AUT-2878: counter-entry in an open fiscal period for a posted or paid bill. */
+export function useCreatePurchaseInvoiceCounterEntry() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'counter-entry'],
+        ...invoiceMutationOptions(queryClient,
+        async ({ id, invoiceDate, reason }: { id: string; invoiceDate: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/counter-entry`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason }),
+                body: JSON.stringify({ invoiceDate, reason }),
             })
-            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.cancel.failed'))
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.counterEntry.failed'))
             return response.json() as Promise<PurchaseInvoice>
-        },
-        onSuccess: (data) => {
+        }),
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(variables.id) })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     })

@@ -120,7 +120,6 @@
       "noAppointment": "No appointment",
       "value": "Order value (net)"
     },
-    "sellUnsupportedRole": "Selling new and demo vehicles is not possible yet.",
     "unavailableReason": "Only for “In Stock” or “Reserved”.",
     "cost": {
       "add": "Add cost",
@@ -180,6 +179,29 @@
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
     "missingHint": "Required to save: {{fields}}",
+    "reversal": {
+      "action": "Cancel purchase",
+      "title": "Cancel purchase?",
+      "reason": "Reason",
+      "reasonMissing": "Enter a reason",
+      "keep": "Keep",
+      "confirm": "Cancel purchase",
+      "confirmCorrect": "Cancel & correct",
+      "hintLabel": "What cancelling does",
+      "consequences": "Counter-books and takes the car out of stock; the licence plate is cleared. Booked external and workshop costs, equipment and the listing are not carried over to a new purchase.",
+      "done": "Purchase cancelled",
+      "failed": "Cancellation failed",
+      "draftFailed": "Cancelled, but no new draft was created",
+      "draftIncomplete": "Data incomplete, correction not possible",
+      "statusFailed": "Status not loaded. Reload the page.",
+      "blocked": {
+        "tradeIn": "Trade-in: change it on the vehicle sale",
+        "sold": "Vehicle sold or no longer in stock",
+        "inPrep": "Finish the preparation first",
+        "reserved": "Release the reservation first",
+        "periodLocked": "The period is locked"
+      }
+    },
     "leave": {
       "title": "Leave this page?",
       "body": "Your input is not saved and will be lost.",
@@ -213,7 +235,39 @@
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Overwrite and receive",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "owner": "Owner on file: {{owner}}, seller: {{seller}}",
+      "plateKept": "Plate {{plate}} is kept",
+      "openOrders": "Open orders",
+      "confirmTradeIn": "Take over anyway"
+    },
+    "checkHint": "Please check: {{fields}}",
+    "tax": {
+      "vehicleType": "Vehicle type",
+      "types": {
+        "USED": "Used car",
+        "NEW": "New car",
+        "DEMO": "Demo car"
+      },
+      "basis": "Tax case of the purchase",
+      "basisPlaceholder": "Select…",
+      "bases": {
+        "VAT_SHOWN": "Invoice with shown VAT",
+        "DEALER_MARGIN": "Dealer invoice with margin-scheme note",
+        "EXEMPT_NO_VAT": "No VAT: small business / exempt",
+        "EU_TAX_FREE": "Tax-free from an EU country"
+      },
+      "invoiceNumber": "Seller's invoice number",
+      "saleScheme": "On sale: {{scheme}}",
+      "hintLabel": "About the tax type",
+      "info": "“Invoice without VAT” is not enough: choose the reason and record the invoice number. Standard-taxed cars stay standard-taxed. A private purchase gives no input VAT.",
+      "novaHint": "Calculate NoVA outside ACP.",
+      "reasonBasis": "Select the seller's tax case",
+      "reasonInvoice": "Seller's invoice number is missing",
+      "confirm": "Save tax case",
+      "confirmed": "Tax case saved",
+      "confirmFailed": "Tax case not saved",
+      "unanswered": "Tax case open: save it before the sale."
     }
   },
   "seller": {
@@ -233,9 +287,20 @@
     "backGenericAria": "Back",
     "vinLine": "VIN: {{vin}}",
     "viewStock": "View stock",
-    "unsupportedRole": {
-      "title": "Sale not possible",
-      "body": "New and demo vehicles (standard taxation) cannot be sold yet. Only used vehicles can be sold."
+    "deposit": {
+      "rest": "Remaining {{amount}}",
+      "notOnInvoice": "Not on the invoice: collect only the remainder."
+    },
+    "buyerBlocked": "Customer blocked",
+    "buyerBlockedReason": "Customer blocked: {{reason}}",
+    "buyerBlockedFinalize": "Customer blocked – no invoice possible",
+    "loan": {
+      "onLoanTitle": "Vehicle is on loan",
+      "reservedTitle": "Open loaner reservations",
+      "onLoan": "With {{name}} · return {{date}}",
+      "reservation": "Reserved for {{name}}: {{from}} – {{to}}",
+      "reservationHint": "No hand-over is possible after the sale.",
+      "finalizeBlocked": "Vehicle is on loan – take it back first"
     },
     "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
@@ -256,11 +321,10 @@
     "kaufvertragIncomplete": "Enter sale price and buyer before generating the PDF.",
     "finalizeFailed": "Failed to finalize sale",
     "saveFailed": "Failed to save",
+    "changedNotice": "The sale was changed. Check the values and confirm again.",
     "invoicedSuccess": "Sale invoiced",
-    "subtitleMargin": "Margin scheme",
-    "subtitleFallback": "Sell a used stock vehicle on the margin scheme.",
+    "subtitleFallback": "Sell a vehicle from stock.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",
-    "vehicleSummaryPlain": "{{year}} {{make}} {{model}}",
     "invoiceLink": "Invoice {{number}}",
     "openInvoice": "Open invoice",
     "saveStatus": {
@@ -290,7 +354,12 @@
       "costBasis": "Cost basis",
       "marginVat": "Margin VAT",
       "taxMode": "Tax mode",
-      "taxModeMarginScheme": "Margin scheme"
+      "purchasePrice": "Purchase price (tax)",
+      "net": "Net",
+      "vat": "VAT",
+      "vatRate": "VAT {{rate}}%",
+      "gross": "Gross",
+      "grossProfit": "Gross profit (net)"
     },
     "tradeIn": {
       "title": "Trade-in",
@@ -332,8 +401,23 @@
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
-      "openNotice": "Warning: {{label}} “{{title}}” open."
-    }
+      "openNotice": "Warning: {{label}} “{{title}}” open.",
+      "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}."
+    },
+    "purchasePriceMissing": "Blocked: no purchase price recorded",
+    "priceUnclear": "Check the sale price.",
+    "waiver": {
+      "apply": "Use standard VAT",
+      "revert": "Back to margin scheme",
+      "title": "Waive the margin scheme?",
+      "warning": "VAT is then due on the whole sale price, not only on the margin. A private purchase gives no input VAT.",
+      "confirm": "Waive",
+      "failed": "Tax type not changed"
+    },
+    "taxUnconfirmed": "The purchase has no tax case yet.",
+    "taxUnconfirmedLink": "Open purchase",
+    "blockedTaxUnconfirmed": "Tax case of the purchase is open",
+    "blockedTradeIn": "No trade-in on a standard VAT sale"
   },
   "reports": {
     "title": "Vehicle reports",
@@ -410,7 +494,8 @@
       "grossAverage": "Avg. gross margin",
       "netRevenue": "Net revenue",
       "grossAveragePercent": "Avg. gross margin %",
-      "daysToSell": "Avg. days to sell"
+      "daysToSell": "Avg. days to sell",
+      "byTaxScheme": "By tax type"
     },
     "ageTable": {
       "vehicle": "Vehicle",
@@ -425,7 +510,7 @@
       "location": "Parking spot"
     },
     "marginTable": {
-      "invoiceDate": "Invoice date",
+      "invoiceDate": "Document date",
       "saleNumber": "Sale number",
       "buyer": "Buyer",
       "seller": "Salesperson",
@@ -459,7 +544,7 @@
       "location": "Parking spot"
     },
     "csvMargin": {
-      "invoiceDate": "Invoice date",
+      "invoiceDate": "Document date",
       "saleNumber": "Sale number",
       "make": "Make",
       "model": "Model",
@@ -471,7 +556,8 @@
       "grossMarginEur": "Gross margin (EUR)",
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
-      "marginTaxation": "Taxation"
+      "marginTaxation": "Taxation",
+      "creditNote": "Credit note"
     },
     "site": "Site",
     "siteAll": "All my sites",
@@ -484,7 +570,23 @@
     "sortLabel": "Sort",
     "sortDefault": "Default order",
     "sortHighest": "{{column}}: highest first",
-    "sortLowest": "{{column}}: lowest first"
+    "sortLowest": "{{column}}: lowest first",
+    "vatCorrections": "VAT correction list",
+    "vatCorrectionsEmpty": "No affected sales",
+    "csvVatFilename": "vat-corrections.csv",
+    "csvVat": {
+      "invoice": "Invoice",
+      "date": "Date",
+      "salePriceEur": "Sale price (EUR)",
+      "purchasePriceEur": "Purchase price (EUR)",
+      "taxOldEur": "Old VAT (EUR)",
+      "taxNewEur": "New VAT (EUR)",
+      "differenceEur": "Difference (EUR)",
+      "exported": "Exported",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "creditNoteRow": "Credit note {{credit}} for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",
@@ -659,6 +761,13 @@
     "by": "(by {{name}})",
     "untilShort": "until {{date}}",
     "depositLine": "Deposit {{amount}}",
+    "previousDeposit": "before {{amount}}",
+    "conflict": {
+      "taken": "Meanwhile reserved for {{name}}.",
+      "takenBy": "Meanwhile reserved for {{name}} (by {{seller}}).",
+      "released": "Reservation was released meanwhile.",
+      "continue": "Continue"
+    },
     "history": "History",
     "events": {
       "RESERVED": "Reserved for {{name}}",
@@ -677,5 +786,43 @@
         "action": "Release"
       }
     }
+  },
+  "vehiclePhotos": {
+    "title": "Photos",
+    "dropHint": "Drop photos here or choose them",
+    "choose": "Choose photos",
+    "camera": "Take photo",
+    "cover": "Cover",
+    "setCover": "Set as cover",
+    "setCoverA11y": "Set photo {{position}} as cover",
+    "moveEarlier": "Move earlier",
+    "moveLater": "Move later",
+    "moveEarlierA11y": "Move photo {{position}} earlier",
+    "moveLaterA11y": "Move photo {{position}} later",
+    "delete": "Delete",
+    "deleteA11y": "Delete photo {{position}}",
+    "deleteTitle": "Delete photo?",
+    "deleteDescription": "The photo is also removed from the listing.",
+    "alt": "Vehicle photo {{position}}",
+    "previewAlt": "Listing cover photo",
+    "loadFailed": "Photos could not be loaded.",
+    "uploadFailed": "Upload failed",
+    "changeFailed": "Change failed",
+    "tooLarge": "Larger than 20 MB",
+    "state": {
+      "waiting": "waiting",
+      "uploading": "uploading",
+      "done": "done",
+      "failed": "failed"
+    }
+  },
+  "numberField": {
+    "amount": "Unclear amount, e.g. 12,500.00",
+    "integer": "Whole number, e.g. 125,000",
+    "year": "Four-digit year, e.g. 2019"
+  },
+  "tax": {
+    "margin": "Margin scheme",
+    "standard": "Standard VAT"
   }
 }

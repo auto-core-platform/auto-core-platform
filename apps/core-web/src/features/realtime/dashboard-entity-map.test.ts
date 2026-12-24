@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { consentKeys } from "@/api/customer-consent";
@@ -33,18 +34,25 @@ import { invoiceKeys } from "@/api/sales";
 import {
   getDashboardSourceKeysForEntityType,
   getDomainQueryKeysForEntityType,
+  getMappedDashboardSourceKeys,
   getQueryKeysToInvalidateForEntity,
   getQueryKeysToInvalidateForEntityType,
   isEntityUpdatedPayload,
 } from "@/features/realtime/dashboard-entity-map";
+import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
+import { dashboardWidgetSourcesByKey } from "@/features/dashboard-widgets/sources";
+import type { RealtimeEntityType } from "@/features/realtime/types";
 
 describe("dashboard realtime entity mapping", () => {
   it("maps backend entity types to dashboard source keys", () => {
     expect(getDashboardSourceKeysForEntityType("PURCHASE_ORDER")).toEqual([
       "purchase-orders",
+      "parts-shortages",
     ]);
     expect(getDashboardSourceKeysForEntityType("WORKSHOP_ORDER")).toEqual([
       "workshop-orders",
+      "parts-shortages",
+      "workshop-pick-list",
     ]);
     expect(getDashboardSourceKeysForEntityType("CATALOG_ITEM")).toEqual([
       "inventory",
@@ -53,12 +61,14 @@ describe("dashboard realtime entity mapping", () => {
       "vehicles",
       "vehicle-stock",
       "pickerl-due",
+      "gewaehrleistung-due",
     ]);
     expect(getDashboardSourceKeysForEntityType("VEHICLE_PURCHASE")).toEqual([
       "vehicle-stock",
     ]);
     expect(getDashboardSourceKeysForEntityType("VEHICLE_SALE")).toEqual([
       "vehicle-stock",
+      "gewaehrleistung-due",
     ]);
   });
 
@@ -67,6 +77,37 @@ describe("dashboard realtime entity mapping", () => {
       "purchase-bills",
       "purchase-invoices",
     ]);
+  });
+
+  it("AUT-3829: a capacity signal reloads every shown capacity week and the free-slot search", () => {
+    const keys = getQueryKeysToInvalidateForEntity({ type: "WORKSHOP_CAPACITY" });
+
+    expect(keys).toEqual([
+      [...workshopKeys.all, "capacity"],
+      [...workshopKeys.all, "free-slots"],
+      workshopKeys.holidaysAll(),
+    ]);
+    const client = new QueryClient();
+    const week = workshopKeys.capacity("2027-01-04", "site-a");
+    const slots = workshopKeys.freeSlots({ hours: 3 });
+    client.setQueryData(week, {});
+    client.setQueryData(slots, {});
+    const holidays = workshopKeys.holidays("2027-01-01", "2027-12-31");
+    client.setQueryData(holidays, {});
+    client.setQueryData(workshopKeys.settings(), {});
+    for (const queryKey of keys) void client.invalidateQueries({ queryKey });
+    expect(client.getQueryState(week)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(slots)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(holidays)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(workshopKeys.settings())?.isInvalidated).toBe(false);
+    expect(
+      isEntityUpdatedPayload({
+        type: "WORKSHOP_CAPACITY",
+        action: "UPDATED",
+        bulk: true,
+        timestamp: new Date().toISOString(),
+      }),
+    ).toBe(true);
   });
 
   it("maps WORKSHOP_ORDER to workshop domain query keys", () => {
@@ -120,8 +161,8 @@ describe("dashboard realtime entity mapping", () => {
     );
   });
 
-  it("maps ESTIMATE events to the estimate, communication and follow-up queries only (AUT-2530)", () => {
-    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual([]);
+  it("maps ESTIMATE events to the estimate, communication and follow-up queries and the estimates widget (AUT-2530, AUT-2865)", () => {
+    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual(["estimates"]);
     expect(getDomainQueryKeysForEntityType("ESTIMATE")).toEqual([
       workshopEstimateKeys.all,
       workshopCommunicationKeys.all,
@@ -140,6 +181,7 @@ describe("dashboard realtime entity mapping", () => {
   it("maps stock transfer events to transfer and inventory query keys", () => {
     expect(getDashboardSourceKeysForEntityType("STOCK_TRANSFER")).toEqual([
       "stock-transfers",
+      "parts-shortages",
     ]);
     expect(getDomainQueryKeysForEntityType("STOCK_TRANSFER")).toEqual([
       stockTransferKeys.all,
@@ -293,4 +335,35 @@ describe("open items and bank reconciliation follow finance events (AUT-2663)", 
       expect(keys).toContainEqual(bankReconciliationKeys.all);
     },
   );
+});
+
+describe("dashboard widget sources follow realtime events (AUT-2870)", () => {
+  function reloadsRows(type: RealtimeEntityType, sourceKey: string) {
+    const client = new QueryClient();
+    const rows = dashboardWidgetKeys.rows(sourceKey, `/api/${sourceKey}`);
+    client.setQueryData(rows, []);
+    for (const queryKey of getQueryKeysToInvalidateForEntity({ type })) {
+      void client.invalidateQueries({ queryKey });
+    }
+    return client.getQueryState(rows)?.isInvalidated;
+  }
+
+  it.each([
+    ["VEHICLE_SALE", "gewaehrleistung-due"],
+    ["VEHICLE", "gewaehrleistung-due"],
+    ["CREDIT_NOTE", "invoices"],
+  ] as const)("%s reloads the loaded %s widget rows", (type, sourceKey) => {
+    expect(reloadsRows(type, sourceKey)).toBe(true);
+  });
+
+  it("leaves the invoice widget rows alone for an unrelated event", () => {
+    expect(reloadsRows("VENDOR", "invoices")).toBe(false);
+  });
+
+  it("has at least one event for every source in sources.ts", () => {
+    const mapped = getMappedDashboardSourceKeys();
+    expect(
+      Object.keys(dashboardWidgetSourcesByKey).filter((key) => !mapped.has(key)),
+    ).toEqual([]);
+  });
 });

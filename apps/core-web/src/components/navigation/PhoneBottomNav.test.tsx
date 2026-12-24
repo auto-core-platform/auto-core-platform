@@ -10,6 +10,14 @@ import { MechanicPhoneNav } from './MechanicPhoneNav'
 registerGermanUiForTests()
 
 const accessMock = vi.hoisted(() => ({ role: 'OWNER' as 'OWNER' | 'SALES' | 'ADMIN' | 'DEMO' | 'ACCOUNTING' | null }))
+vi.mock('@/api/hr-attendance-requests', () => ({
+  useMyAttendanceRequests: () => ({ data: [] }),
+  usePendingAttendanceRequests: () => ({ data: [] }),
+  useMyAttendanceEntries: () => ({ data: [] }),
+  useCreateAttendanceRequest: () => ({ mutate: vi.fn(), isPending: false }),
+  useDecideAttendanceRequest: () => ({ mutateAsync: vi.fn() }),
+}))
+
 vi.mock('@/access/use-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useAccess: () => forRole(accessMock.role) }
@@ -19,6 +27,7 @@ vi.mock('@/api/mechanic', () => ({
   useMechanicQueue: vi.fn(),
 }))
 vi.mock('@/api/hr', () => ({
+  useHrMe: vi.fn(() => ({ data: undefined })),
   useHrMeClock: vi.fn(),
   usePunchClock: vi.fn(),
 }))
@@ -67,7 +76,7 @@ function renderMechanic(onOpenSearch = vi.fn(), path = '/mechanic/queue') {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
-        <MechanicPhoneNav onOpenSearch={onOpenSearch} />
+        <MechanicPhoneNav onOpenSearch={onOpenSearch} onSignOut={vi.fn()} />
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -160,14 +169,15 @@ describe('admin phone bottom navigation', () => {
 })
 
 describe('mechanic phone bottom navigation', () => {
-  it('shows My tasks, Punch, + Finding, Search', () => {
+  it('shows My tasks, Punch, + Finding, Storage, Search', () => {
     mockMechanicApis([queueItem('t1', 'NOT_STARTED')])
     renderMechanic()
 
     expect(within(screen.getByRole('navigation', { name: 'Schnellzugriff' })).getByRole('button', { name: 'Befund' })).toHaveTextContent('Befund')
 
-    expect(barLabels()).toEqual(['Aufgaben', 'Stempeln', 'Befund', 'Suche'])
+    expect(barLabels()).toEqual(['Aufgaben', 'Stempeln', 'Befund', 'Lager', 'Suche'])
     expect(screen.getByRole('link', { name: 'Aufgaben' })).toHaveAttribute('href', '/mechanic/queue')
+    expect(screen.getByRole('link', { name: 'Lager' })).toHaveAttribute('href', '/workshop/tyre-storage')
   })
 
   it('stays visible on tablets (no md:hidden) and keeps 44px targets', () => {

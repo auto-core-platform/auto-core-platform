@@ -60,10 +60,15 @@ describe('VehicleSaleService characterization', () => {
     vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleListingChannel: { update: jest.fn() },
     customer: { findFirst: jest.fn() },
+    loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { count: jest.fn() },
     vehicleLedgerEntry: { findMany: jest.fn() },
     invoiceSequence: { upsert: jest.fn() },
-    invoice: { create: jest.fn(), updateMany: jest.fn() },
+    invoice: {
+      count: jest.fn().mockResolvedValue(0),
+      create: jest.fn(),
+      updateMany: jest.fn(),
+    },
     user: { findFirst: jest.fn() },
     ...invoiceNumberTableMocks(),
     site: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -181,12 +186,26 @@ describe('VehicleSaleService characterization', () => {
     prisma.vehicle.findFirst.mockResolvedValue(sale.vehicle);
     prisma.customer.findFirst.mockResolvedValue(sale.customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('8000'),
+        posting_date: new Date(),
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
+    prisma.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: 'AT' },
+    });
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
     // setOwnerInTx: a vehicle without an OWNER party yet.
     prisma.vehicleParty.findMany.mockResolvedValue([]);
     prisma.vehicleParty.create.mockImplementation(async ({ data }) => data);
-    prisma.vehiclePurchase.findFirst.mockResolvedValue(options.purchase ?? null);
+    // The tax case is looked up by vehicle, the trade-in by its id.
+    prisma.vehiclePurchase.findFirst.mockImplementation(async ({ where }) =>
+      where.vehicle_id ? null : (options.purchase ?? null),
+    );
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.invoice.create.mockImplementation(async ({ data }) => ({
       id: 'invoice-1',
@@ -225,6 +244,8 @@ describe('VehicleSaleService characterization', () => {
       lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
       prepareV2Snapshot: jest.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
+        ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        supplyTo: new Date(),
       }),
       persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
     };
@@ -279,14 +300,16 @@ describe('VehicleSaleService characterization', () => {
     });
 
     it.each([VehicleInventoryRole.NEW, VehicleInventoryRole.DEMO])(
-      'refuses a %s vehicle with its own error code instead of HTTP_409',
+      'AUT-3579: accepts a %s vehicle as sellable dealer stock',
       async (inventory_role) => {
-        prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture({ inventory_role }));
-        const error = await rejectionOf(service.create(createDto()));
-        expect(error).toBeInstanceOf(ConflictException);
-        expect((error as ConflictException).getResponse()).toMatchObject({
-          code: 'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
-        });
+        prisma.vehicle.findFirst.mockResolvedValue(
+          vehicleFixture({ inventory_role }),
+        );
+        prisma.workshopOrder.count.mockResolvedValue(0);
+        prisma.customer.findFirst.mockResolvedValue(customerFixture());
+        await expect(
+          service.assertSellable(tenantId, vehicleId, customerId),
+        ).resolves.toMatchObject({ id: customerId });
       },
     );
 
@@ -316,22 +339,35 @@ describe('VehicleSaleService characterization', () => {
     });
 
     it.each([
-      [{ first_name: 'Susi', last_name: 'Sorglos', company_name: null }, 'Susi Sorglos'],
-      [{ first_name: 'Susi', last_name: 'Sorglos', company_name: 'Sorglos GmbH' }, 'Sorglos GmbH'],
-    ])('names the reserving customer %j in the error code body', async (reserved, customerName) => {
-      prisma.vehicle.findFirst.mockResolvedValue({
-        ...vehicleFixture({
-          stock_status: VehicleStockStatus.RESERVED,
-          reserved_for_customer_id: 'customer-2',
-        }),
-        reserved_for_customer: reserved,
-      });
-      const error = await rejectionOf(service.create(createDto()));
-      expect((error as ConflictException).getResponse()).toMatchObject({
-        code: 'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
-        customerName,
-      });
-    });
+      [
+        { first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+        'Susi Sorglos',
+      ],
+      [
+        {
+          first_name: 'Susi',
+          last_name: 'Sorglos',
+          company_name: 'Sorglos GmbH',
+        },
+        'Sorglos GmbH',
+      ],
+    ])(
+      'names the reserving customer %j in the error code body',
+      async (reserved, customerName) => {
+        prisma.vehicle.findFirst.mockResolvedValue({
+          ...vehicleFixture({
+            stock_status: VehicleStockStatus.RESERVED,
+            reserved_for_customer_id: 'customer-2',
+          }),
+          reserved_for_customer: reserved,
+        });
+        const error = await rejectionOf(service.create(createDto()));
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+          customerName,
+        });
+      },
+    );
 
     it('lets the reserved buyer past the sellability checks', async () => {
       prisma.vehicle.findFirst.mockResolvedValue(
@@ -468,7 +504,10 @@ describe('VehicleSaleService characterization', () => {
       prisma.workshopOrder.count.mockResolvedValue(0);
       prisma.vehicleSale.create.mockImplementation(async ({ data }) => data);
 
-      await service.create({ ...createDto(), seller_employee_id: 'employee-2' });
+      await service.create({
+        ...createDto(),
+        seller_employee_id: 'employee-2',
+      });
 
       expect(prisma.employee.count).toHaveBeenCalledWith({
         where: { id: 'employee-2', tenant_id: tenantId, is_active: true },
@@ -499,11 +538,13 @@ describe('VehicleSaleService characterization', () => {
       expect(error).toMatchObject({
         message: `Vehicle sale ${saleId} not found`,
       });
-      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where).toMatchObject({
-        id: saleId,
-        tenant_id: tenantId,
-        site_id: { in: ['site-1'] },
-      });
+      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where).toMatchObject(
+        {
+          id: saleId,
+          tenant_id: tenantId,
+          site_id: { in: ['site-1'] },
+        },
+      );
     });
 
     it('adds the cost basis, margin VAT and amount due previews, netting an attached trade-in', async () => {
@@ -550,7 +591,9 @@ describe('VehicleSaleService characterization', () => {
       prisma.vehicleSale.findFirst.mockResolvedValue(sale);
       prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
 
-      const detail = await transitions.updateDraft(saleId, { sale_price: 12000 });
+      const detail = await transitions.updateDraft(saleId, {
+        sale_price: 12000,
+      });
 
       expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith({
         where: {
@@ -632,12 +675,14 @@ describe('VehicleSaleService characterization', () => {
         }),
       );
       expect(error).toBeInstanceOf(NotFoundException);
-      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where).toMatchObject({
-        id: saleId,
-        tenant_id: tenantId,
-        site_id: { in: ['site-1'] },
-        status: VehicleSaleStatus.INVOICED,
-      });
+      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where).toMatchObject(
+        {
+          id: saleId,
+          tenant_id: tenantId,
+          site_id: { in: ['site-1'] },
+          status: VehicleSaleStatus.INVOICED,
+        },
+      );
     });
 
     it('refuses a buyer change while a trade-in is attached', async () => {
@@ -717,9 +762,9 @@ describe('VehicleSaleService characterization', () => {
           message:
             'Vehicle sale state or site changed concurrently. Please refresh.',
         });
-        expect(prisma.vehicleSale.findFirst.mock.calls[1][0].where).toMatchObject(
-          { status: VehicleSaleStatus.DRAFT },
-        );
+        expect(
+          prisma.vehicleSale.findFirst.mock.calls[1][0].where,
+        ).toMatchObject({ status: VehicleSaleStatus.DRAFT });
         expect(prisma.invoice.create).not.toHaveBeenCalled();
       },
     );
@@ -789,7 +834,10 @@ describe('VehicleSaleService characterization', () => {
       });
       expect(prisma.vehicleParty.create).toHaveBeenCalledTimes(1);
       expect(prisma.vehicleParty.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ role: 'OWNER', customer_id: customerId }),
+        data: expect.objectContaining({
+          role: 'OWNER',
+          customer_id: customerId,
+        }),
       });
     });
 
@@ -860,6 +908,38 @@ describe('VehicleSaleService characterization', () => {
       );
     });
 
+    it('keeps the reservation deposit on the sale and guards it at the stock write (AUT-3575)', async () => {
+      const deposit = new Prisma.Decimal(1000);
+      const sale = saleFixture();
+      const reserved = {
+        ...sale,
+        vehicle: {
+          ...sale.vehicle,
+          reserved_for_customer_id: customerId,
+          reservation_deposit: deposit,
+        },
+      };
+      primeFinalize(reserved as unknown as ReturnType<typeof saleFixture>);
+
+      await finalizer.finalize(saleId);
+
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            reservation_deposit_snapshot: deposit,
+          }),
+        }),
+      );
+      expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            reserved_for_customer_id: customerId,
+            reservation_deposit: deposit,
+          }),
+        }),
+      );
+    });
+
     it('refuses to finalize when the vehicle is no longer sellable at the stock guard', async () => {
       primeFinalize(saleFixture(), { stockGuardCount: 0 });
       const error = await rejectionOf(finalizer.finalize(saleId));
@@ -897,21 +977,17 @@ describe('VehicleSaleService characterization', () => {
       ],
       ['sits at another site', tradeInFixture({ site_id: 'site-2' })],
       ['has no VIN', tradeInFixture({ vin: null })],
-    ])(
-      'refuses to finalize when the trade-in %s',
-      async (_label, purchase) => {
-        primeFinalize(
-          saleFixture({ trade_in_purchase_id: 'purchase-1' }),
-          { purchase },
-        );
-        const error = await rejectionOf(finalizer.finalize(saleId));
-        expect(error).toBeInstanceOf(ConflictException);
-        expect(error).toMatchObject({
-          message:
-            'The trade-in vehicle is no longer valid for this sale. Please refresh.',
-        });
-      },
-    );
+    ])('refuses to finalize when the trade-in %s', async (_label, purchase) => {
+      primeFinalize(saleFixture({ trade_in_purchase_id: 'purchase-1' }), {
+        purchase,
+      });
+      const error = await rejectionOf(finalizer.finalize(saleId));
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(error).toMatchObject({
+        message:
+          'The trade-in vehicle is no longer valid for this sale. Please refresh.',
+      });
+    });
 
     it('refuses a trade-in whose VIN is the vehicle being sold', async () => {
       primeFinalize(saleFixture({ trade_in_purchase_id: 'purchase-1' }), {

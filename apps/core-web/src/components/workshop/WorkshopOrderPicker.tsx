@@ -23,8 +23,11 @@ export type WorkshopOrderPickerProps = {
   onChange: (orderId: string, order?: WorkshopOrder) => void
   preselectToday?: boolean
   disabled?: boolean
+  required?: boolean
   id?: string
   ariaLabel?: string
+  /** Shown for a preset value whose order is not loaded yet, instead of its id. */
+  fallbackLabel?: string
 }
 
 function getAppointmentDate(order: WorkshopOrder): string | null {
@@ -39,10 +42,14 @@ function findTodayOrder(orders: WorkshopOrder[]): WorkshopOrder | undefined {
   })
 }
 
-function formatTriggerLabel(selectedOrder: WorkshopOrder | undefined, value: string, placeholder: string): string {
-  if (!selectedOrder) return value || placeholder
+function formatTriggerLabel(selectedOrder: WorkshopOrder | undefined, value: string, placeholder: string, fallbackLabel = value): string {
+  if (!selectedOrder) return value ? fallbackLabel : placeholder
   const appointment = getAppointmentDate(selectedOrder)
   return appointment ? `${selectedOrder.order_number} · ${formatDate(appointment)}` : selectedOrder.order_number
+}
+
+function TriggerLabel({ label, muted }: { label: string; muted: boolean }) {
+  return <span className={cn('truncate', muted && 'text-muted-foreground')}>{label}</span>
 }
 
 function useBayNameMap() {
@@ -185,8 +192,10 @@ export function WorkshopOrderPicker({
   onChange,
   preselectToday = false,
   disabled = false,
+  required,
   id,
   ariaLabel,
+  fallbackLabel,
 }: WorkshopOrderPickerProps) {
   const { t } = useTranslation(['workshop', 'common'])
   useEffect(() => {
@@ -204,9 +213,7 @@ export function WorkshopOrderPicker({
   })
 
   const selectedOrder = orders.find((order) => order.id === value)
-  const triggerLabel = formatTriggerLabel(selectedOrder, value, t('workshop:orderPicker.placeholder'))
-  const hasSelection = Boolean(selectedOrder || value)
-
+  const triggerLabel = formatTriggerLabel(selectedOrder, value, t('workshop:orderPicker.placeholder'), fallbackLabel)
   return (
     <div className="flex min-w-0 items-center gap-1">
       <Popover open={open} onOpenChange={setOpen}>
@@ -217,13 +224,12 @@ export function WorkshopOrderPicker({
             variant="outline"
             role="combobox"
             aria-expanded={open}
+            aria-required={required}
             aria-label={ariaLabel ?? t('workshop:orderPicker.label')}
             disabled={disabled}
             className="min-h-11 min-w-0 flex-1 justify-between font-normal"
           >
-            <span className={cn('truncate', !hasSelection && 'text-muted-foreground')}>
-              {triggerLabel}
-            </span>
+            <TriggerLabel label={triggerLabel} muted={!value} />
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>

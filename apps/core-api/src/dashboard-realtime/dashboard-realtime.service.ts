@@ -31,9 +31,10 @@ export class DashboardRealtimeService {
     this.dashboardGateway.emitEntityUpdated(tenantId, payload, techRecipients);
   }
 
-  emitClaimsUpdated(firebaseUid: string): void {
+  emitClaimsUpdated(firebaseUid: string, activeTenantId?: string): void {
     const payload: AuthClaimsUpdatedPayload = {
       reason: 'membership-updated',
+      ...(activeTenantId ? { activeTenantId } : {}),
       timestamp: new Date().toISOString(),
     };
 
@@ -49,9 +50,11 @@ export class DashboardRealtimeService {
     firebaseUid: string,
     siteId: string | null,
     tenantId: string,
+    options: { tenantSwitched?: boolean } = {},
   ): void {
     const payload: SiteContextUpdatedPayload = {
       siteId,
+      ...(options.tenantSwitched ? { switchedTenantId: tenantId } : {}),
       timestamp: new Date().toISOString(),
     };
     void this.dashboardGateway.emitSiteContextUpdated(

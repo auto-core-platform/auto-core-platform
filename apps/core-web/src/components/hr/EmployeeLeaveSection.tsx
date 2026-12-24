@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
 import { EmployeeLeaveProrationNote } from '@/components/hr/EmployeeLeaveProrationNote'
+import { EmployeeLeaveServiceSection } from '@/components/hr/EmployeeLeaveServiceSection'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +19,7 @@ type EmployeeLeaveSectionProps = {
   onCarryoverChange: (value: string) => void
   dirty: boolean
   onSave: () => void
+  onServiceDateDirtyChange: (dirty: boolean) => void
 }
 
 /** Allowance and carryover are stored together by one button. */
@@ -32,6 +34,7 @@ export function EmployeeLeaveSection({
   onCarryoverChange,
   dirty,
   onSave,
+  onServiceDateDirtyChange,
 }: EmployeeLeaveSectionProps) {
   const { t } = useTranslation('hr')
 
@@ -53,10 +56,15 @@ export function EmployeeLeaveSection({
         <EmployeeLeaveProrationNote
           hiredOn={employee.hiredOn}
           leaveBalanceYear={employee.leaveBalanceYear}
-          entitledLeaveMinutes={employee.entitledLeaveMinutes}
+          leaveEntitlementMonths={employee.leaveEntitlementMonths}
+          annualLeaveMinutes={employee.annualLeaveMinutes}
           avgMinutes={avgMinutes}
         />
       </div>
+
+      {canEdit ? (
+        <EmployeeLeaveServiceSection key={employee.id} employee={employee} onDirtyChange={onServiceDateDirtyChange} />
+      ) : null}
 
       {canEdit ? (
         <div className='space-y-2'>

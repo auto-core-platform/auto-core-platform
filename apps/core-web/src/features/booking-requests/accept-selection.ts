@@ -3,7 +3,20 @@ import type { AcceptBookingRequestPayload, BookingRequestMatch } from '@/api/onl
 export type CustomerSelection = { kind: 'existing'; id: string; name: string } | { kind: 'new' } | null
 export type VehicleSelection = { kind: 'existing'; id: string; label: string } | { kind: 'new' } | null
 
-export type AcceptSelection = { customer: CustomerSelection; vehicle: VehicleSelection; company?: boolean }
+export type AcceptSelection = { customer: CustomerSelection; vehicle: VehicleSelection; company?: boolean; savePhone?: boolean }
+
+/** Same rule as the server's phone key: digits only, +43 / 0043 read as a leading 0. */
+function phoneKey(phone: string | null | undefined): string {
+  return (phone ?? '').replace(/\D/g, '').replace(/^(00)?43(?=\d)/, '0').replace(/^00/, '')
+}
+
+/** AUT-3778: saving the number is offered for an existing customer who does not already have it (unknown counts). */
+export function offersPhoneSave(requestPhone: string | null, match: BookingRequestMatch, selection: AcceptSelection): boolean {
+  const chosen = selection.customer?.kind === 'existing' ? selection.customer.id : null
+  if (!chosen || !phoneKey(requestPhone)) return false
+  const known = [match.customer, ...match.candidates].find((customer) => customer?.id === chosen)
+  return !known || phoneKey(known.phone) !== phoneKey(requestPhone)
+}
 
 export function customerName(customer: { firstName: string; lastName: string }): string {
   return `${customer.firstName} ${customer.lastName}`.trim()
@@ -33,11 +46,12 @@ export function isSelectionComplete(selection: AcceptSelection): boolean {
 }
 
 /** The IDs staff chose land in the request; a new customer is only created on the explicit flag. */
-export function buildAcceptPayload(selection: AcceptSelection): AcceptBookingRequestPayload {
+export function buildAcceptPayload(selection: AcceptSelection, phoneSaveOffered = false): AcceptBookingRequestPayload {
   const payload: AcceptBookingRequestPayload = {}
   if (selection.customer?.kind === 'existing') payload.customerId = selection.customer.id
   if (selection.customer?.kind === 'new') payload.createCustomer = true
   if (selection.customer?.kind === 'new' && selection.company) payload.newCustomerCompany = true
   if (selection.vehicle?.kind === 'existing') payload.vehicleId = selection.vehicle.id
+  if (phoneSaveOffered && selection.savePhone) payload.savePhoneToCustomer = true
   return payload
 }

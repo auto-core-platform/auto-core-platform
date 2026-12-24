@@ -17,6 +17,7 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  CreateVehicleCampaignDto,
   CreateVehicleNoticeDto,
   ListOpenVehicleNoticesQueryDto,
   ResolveVehicleNoticeDto,
@@ -37,6 +38,11 @@ import {
   buildNoticeMakeOptions,
   noticeMakeKey,
 } from './vehicle-notice-make-options.js';
+import { dayToDate } from './vehicle-party-date.util.js';
+import {
+  assertCampaignCodeFree,
+  toCampaignConflict,
+} from './vehicle-notice-campaign.js';
 
 export const VEHICLE_NOTICE_ERROR_CODES = {
   WRITE_FORBIDDEN: 'VEHICLE_NOTICE_WRITE_FORBIDDEN',
@@ -325,6 +331,38 @@ export class VehicleNoticeService {
       });
       return row;
     });
+    return toNoticeResponse(created);
+  }
+
+  /** A recall or campaign entered by hand. The permission is checked by the route guard. */
+  async createCampaign(vehicleId: string, dto: CreateVehicleCampaignDto) {
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    const tenantId = await this.tenantContext.getTenantId();
+    const created = await this.prisma
+      .$transaction(async (tx) => {
+        await assertCampaignCodeFree(tx, tenantId, vehicleId, dto.external_ref);
+        const row = await tx.vehicleNotice.create({
+          data: {
+            tenant_id: tenantId,
+            vehicle_id: vehicleId,
+            type: dto.type,
+            title: dto.title,
+            external_ref: dto.external_ref,
+            due_date: dayToDate(dto.due_date ?? null),
+            source: VehicleRecordSource.MANUAL,
+            created_by_user_id: userId,
+          },
+          include: NOTICE_ORDER_SELECT,
+        });
+        await writeNoticeAudit(tx, {
+          tenantId,
+          noticeId: row.id,
+          action: AuditLogAction.CREATE,
+          after: row,
+        });
+        return row;
+      })
+      .catch(toCampaignConflict);
     return toNoticeResponse(created);
   }
 

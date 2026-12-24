@@ -55,7 +55,7 @@ describe('WorkshopCopyFromSite (AUT-2155)', () => {
   afterEach(cleanup)
 
   it('copies opening hours from the chosen other site', async () => {
-    state.hours.mockResolvedValue({})
+    state.hours.mockResolvedValue({ leaveRecalc: { recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 } })
     render(<WorkshopCopyFromSite kind='hours' />)
     openDialog()
 
@@ -71,7 +71,7 @@ describe('WorkshopCopyFromSite (AUT-2155)', () => {
   })
 
   it('hands the copied settings to the caller so its form can reset', async () => {
-    const copied = { slotMinutes: 30 }
+    const copied = { slotMinutes: 30, leaveRecalc: { recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 } }
     state.hours.mockResolvedValue(copied)
     const onHoursCopied = vi.fn()
     render(<WorkshopCopyFromSite kind='hours' onHoursCopied={onHoursCopied} />)
@@ -84,7 +84,7 @@ describe('WorkshopCopyFromSite (AUT-2155)', () => {
   })
 
   it('copies holidays and reports copied and skipped days', async () => {
-    state.holidays.mockResolvedValue({ copied: 7, skipped: 2 })
+    state.holidays.mockResolvedValue({ copied: 7, skipped: 2, recalculatedLeaves: 2, refundedMinutes: -1020, skippedLeaves: 0 })
     render(<WorkshopCopyFromSite kind='holidays' />)
     openDialog()
 
@@ -93,6 +93,7 @@ describe('WorkshopCopyFromSite (AUT-2155)', () => {
 
     await waitFor(() => expect(state.holidays).toHaveBeenCalledWith('site-wien'))
     expect(toast.success).toHaveBeenCalledWith('7 Feiertage von Wien Werkstatt übernommen (2 übersprungen)')
+    expect(toast.success).toHaveBeenCalledWith('2 Urlaubsbuchungen neu berechnet')
   })
 
   it('keeps the dialog open and shows an error toast when copying fails', async () => {

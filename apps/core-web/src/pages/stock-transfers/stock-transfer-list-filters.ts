@@ -3,7 +3,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
-import { missingQty, outstandingQty, receiptProgress } from './stock-transfer-progress'
+import { hasOutstanding, missingQty, receiptProgress, returningQty } from './stock-transfer-progress'
 import { stockTransferMatchesSearch } from './stock-transfer-search'
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
@@ -23,20 +23,21 @@ export function effectiveTransferStatuses(statusFilter: string | undefined): str
 }
 
 /**
- * Release/ship for the source site, receive for the destination site. A "not arrived" report is a step of the source
- * site (AUT-3542); the destination keeps a step only while something else is still on the way.
+ * Release, ship and settle what comes back for the source site, receive for the destination site. A return to accept
+ * (AUT-3543) and a "not arrived" clarification (AUT-3542) are steps of the source site.
  */
 export function hasStepForSite(
-  transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId' | 'lines'>,
+  transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId'> & { lines?: StockTransfer['lines'] },
   siteId: string | null,
 ) {
   if (!siteId) return false
   if (transfer.status === 'REQUESTED' || transfer.status === 'APPROVED') return transfer.fromSiteId === siteId
   if (transfer.status !== 'SHIPPED') return false
-  const clarification = transfer.lines.some((line) => missingQty(line) > 0)
-  if (!clarification) return transfer.toSiteId === siteId
-  if (transfer.fromSiteId === siteId) return true
-  return transfer.toSiteId === siteId && transfer.lines.some((line) => outstandingQty(line) > 0)
+  const sourceWaiting =
+    transfer.fromSiteId === siteId &&
+    Boolean(transfer.lines?.some((line) => returningQty(line) > 0 || missingQty(line) > 0))
+  const receiveWaiting = transfer.toSiteId === siteId && hasOutstanding({ lines: transfer.lines ?? [] })
+  return receiveWaiting || sourceWaiting
 }
 
 export function isTodoFilterActive(filters: readonly Pick<FilterParam, 'field' | 'value'>[]) {

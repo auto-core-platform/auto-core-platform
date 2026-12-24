@@ -38,12 +38,15 @@ const {
   sessionCapabilities: { value: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } as { nova: boolean, pickerl57a: boolean, kaufvertragAt: boolean, willhabenExport: boolean } | null },
 }))
 
+const buyerRecord = vi.hoisted(() => ({ value: undefined as { block_level: string; block_reason: string | null } | undefined }))
+
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => ({ data: id ? buyerRecord.value : undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: listingState.value }) }))
@@ -370,7 +373,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(finalizeButton).toBeEnabled()
     clickFinalizeAndConfirm()
     await act(async () => { await Promise.resolve() })
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith(expect.objectContaining({ id: 'sale-1' }))
   })
 
   it('defaults a private buyer to consumer and requires explicit agreement for shortening', () => {
@@ -796,7 +799,10 @@ describe('VehicleSalePage trade-in', () => {
       id: 'sale-1',
       data: expect.objectContaining({ allowance: 5000, vin: 'TRDNB000000000001' }),
     })
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      confirmed: expect.objectContaining({ trade_in: { vin: 'TRDNB000000000001', allowance: 5000 } }),
+    })
     expect(upsertTradeIn.mock.invocationCallOrder[0]).toBeLessThan(finalizeSale.mock.invocationCallOrder[0])
   })
 
@@ -861,7 +867,7 @@ describe('VehicleSalePage trade-in', () => {
 
     expect(upsertTradeIn).not.toHaveBeenCalled()
     expect(removeTradeIn).toHaveBeenCalledWith('sale-1')
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith(expect.objectContaining({ id: 'sale-1' }))
     expect(removeTradeIn.mock.invocationCallOrder[0]).toBeLessThan(finalizeSale.mock.invocationCallOrder[0])
   })
 
@@ -1366,22 +1372,24 @@ describe('VehicleSalePage new and demo vehicles', () => {
     )
   }
 
-  it.each(['NEW', 'DEMO'])('WHEN a %s vehicle is opened by direct link THEN the sale page explains it and never autosaves', async (role) => {
+  it.each(['NEW', 'DEMO'])('WHEN a %s vehicle is opened by direct link THEN it can be sold with standard VAT', async (role) => {
     renderDirectLink(role)
     fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '15000' } })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(750)
     })
 
-    expect(screen.getByTestId('sale-unsupported-role')).toHaveTextContent(deVehicleStock.sale.unsupportedRole.title)
-    expect(screen.getByTestId('sale-unsupported-role')).toHaveTextContent(deVehicleStock.sale.unsupportedRole.body)
-    expect(createSale).not.toHaveBeenCalled()
+    expect(screen.getByText(deVehicleStock.sale.preview.taxMode).nextElementSibling).toHaveTextContent(
+      deVehicleStock.tax.standard,
+    )
   })
 
-  it('WHEN a used vehicle is opened THEN no notice is shown', () => {
+  it('WHEN a used vehicle is opened THEN the margin scheme applies', () => {
     renderDirectLink('USED')
 
-    expect(screen.queryByTestId('sale-unsupported-role')).not.toBeInTheDocument()
+    expect(screen.getByText(deVehicleStock.sale.preview.taxMode).nextElementSibling).toHaveTextContent(
+      deVehicleStock.tax.margin,
+    )
   })
 })
 
@@ -1415,7 +1423,7 @@ describe('VehicleSalePage listing price prefill', () => {
         <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue(20000)
+    expect(screen.getByLabelText(deVehicleStock.sale.salePriceGross)).toHaveValue('20000')
   })
 
   it('keeps showing deviation and margin once the saved draft replaces the new route', () => {
@@ -1431,5 +1439,43 @@ describe('VehicleSalePage listing price prefill', () => {
     expect(within(insight).getByText(deVehicleStock.sale.priceInsight.discount)).toBeInTheDocument()
     expect(within(insight).getByText(formattedCurrencyPattern(2000))).toBeInTheDocument()
     expect(screen.queryByText(deVehicleStock.sale.priceInsight.fromListing)).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleSalePage blocked buyer (AUT-3573)', () => {
+  afterEach(() => {
+    buyerRecord.value = undefined
+  })
+
+  function renderSale() {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: existingSale })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+    return screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
+  }
+
+  it.each(['INVOICING', 'ALL'])('WHEN the buyer is blocked with %s THEN the reason shows and invoicing is disabled', (blockLevel) => {
+    buyerRecord.value = { block_level: blockLevel, block_reason: 'Offene Posten' }
+    const button = renderSale()
+    expect(screen.getByTestId('buyer-blocked')).toHaveTextContent('Kunde gesperrt: Offene Posten')
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(deVehicleStock.sale.buyerBlockedFinalize)
+  })
+
+  it('WHEN the block has no reason THEN the notice shows without one', () => {
+    buyerRecord.value = { block_level: 'ALL', block_reason: null }
+    renderSale()
+    expect(screen.getByTestId('buyer-blocked').textContent).toBe(deVehicleStock.sale.buyerBlocked)
+  })
+
+  it('WHEN the buyer is not blocked THEN no notice shows and invoicing stays enabled', () => {
+    buyerRecord.value = { block_level: 'NONE', block_reason: null }
+    const button = renderSale()
+    expect(screen.queryByTestId('buyer-blocked')).not.toBeInTheDocument()
+    expect(screen.queryByText(deVehicleStock.sale.buyerBlockedFinalize)).not.toBeInTheDocument()
+    expect(button).toBeEnabled()
   })
 })

@@ -10,6 +10,10 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
+import {
+  computeInvoiceBalance,
+  invoiceBalanceSelect,
+} from '../finance/receivables/invoice-balance.js';
 import { SETTLEABLE_INVOICE_STATUSES } from './settlement.constants.js';
 import type { FiskalySignAtProviderResult } from './fiskaly-sign-at.types.js';
 
@@ -104,6 +108,13 @@ export async function markFiscalReceiptSignedAndPaid(
     data: { status: PaymentStatus.SETTLED },
   });
 
+  // A part payment leaves the invoice open until the rest is collected.
+  const invoice = await tx.invoice.findFirstOrThrow({
+    where: { id: params.invoiceId, tenant_id: params.tenantId },
+    select: invoiceBalanceSelect(params.tenantId),
+  });
+  if (computeInvoiceBalance(invoice).outstanding.gt(0)) return;
+
   await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
     id: params.invoiceId,
     tenantId: params.tenantId,
@@ -185,6 +196,40 @@ export async function markFiscalReceiptUnknown(
   }
 }
 
+const OPEN_RECEIPT_STATES = [
+  FiscalReceiptState.PENDING,
+  FiscalReceiptState.UNKNOWN,
+];
+
+/** Matches a payment whose signing or Storno has not been answered by the provider yet. */
+export function openFiscalReceiptWhere(tenantId: string) {
+  return {
+    fiscal_receipts: {
+      some: { tenant_id: tenantId, state: { in: OPEN_RECEIPT_STATES } },
+    },
+  } satisfies Prisma.PaymentWhereInput;
+}
+
+/** No further payment may be booked on the invoice until this is reconciled. */
+export async function hasUnfinishedPayment(
+  db: Pick<Prisma.TransactionClient, 'payment'>,
+  tenantId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  const unfinished = await db.payment.findFirst({
+    where: {
+      tenant_id: tenantId,
+      invoice_id: invoiceId,
+      OR: [
+        { status: { in: [PaymentStatus.PENDING, PaymentStatus.UNKNOWN] } },
+        openFiscalReceiptWhere(tenantId),
+      ],
+    },
+    select: { id: true },
+  });
+  return unfinished !== null && unfinished !== undefined;
+}
+
 export async function markCancellationSignedAndReverse(
   tx: Prisma.TransactionClient,
   params: {
@@ -220,6 +265,13 @@ export async function markCancellationSignedAndReverse(
     },
     data: { status: PaymentStatus.REVERSED },
   });
+  // A partly paid invoice was never PAID: nothing to reopen.
+  const { status } = await tx.invoice.findFirstOrThrow({
+    where: { id: params.invoiceId, tenant_id: params.tenantId },
+    select: { status: true },
+  });
+  if ((SETTLEABLE_INVOICE_STATUSES as readonly string[]).includes(status))
+    return;
   await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
     id: params.invoiceId,
     tenantId: params.tenantId,

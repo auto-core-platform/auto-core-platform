@@ -20,23 +20,29 @@ export function invoiceTaxRateOptions(current: number, allowedRates: readonly nu
 export interface InvoiceLineErrors {
   description: boolean
   quantity: boolean
+  /** Unreadable price text (NaN); a negative price is allowed while the total is not. */
+  price: boolean
 }
 
-export function invoiceLineErrors(line: Pick<ValidatableLine, 'description' | 'quantity'>): InvoiceLineErrors {
+type CheckedLine = Pick<ValidatableLine, 'description' | 'quantity'> & { unit_price?: number }
+
+export function invoiceLineErrors(line: CheckedLine): InvoiceLineErrors {
   return {
     description: line.description.trim() === '',
     quantity: !(line.quantity > 0),
+    price: line.unit_price !== undefined && !Number.isFinite(line.unit_price),
   }
 }
 
 export function invoiceLineHasError(
-  line: Pick<ValidatableLine, 'description' | 'quantity'> & { tax_rate?: number },
+  line: CheckedLine & { tax_rate?: number },
   allowedRates: readonly number[] = DEFAULT_INVOICE_TAX_RATES,
 ): boolean {
   const errors = invoiceLineErrors(line)
   return (
     errors.description ||
     errors.quantity ||
+    errors.price ||
     (line.tax_rate !== undefined && invoiceTaxRateInvalid(line.tax_rate, allowedRates))
   )
 }

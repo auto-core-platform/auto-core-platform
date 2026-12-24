@@ -1,0 +1,134 @@
+import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
+
+const NOW = new Date('2026-12-10T10:00:00Z');
+const PHONE = '+43 699 11122233';
+
+const HELD = {
+  id: 'r-1',
+  customer_name: 'Petra Mustermann',
+  email_normalized: 'max@example.at',
+  phone: PHONE,
+  plate: 'W 1 AB',
+  plate_normalized: 'W1AB',
+  message: 'Wann fertig?',
+  appointment_type_id: 'type-1',
+  bay_id: 'bay-1',
+  scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
+  scheduled_end_at: new Date('2026-12-14T09:00:00Z'),
+};
+
+const CUSTOMER = {
+  id: 'cust-max',
+  first_name: 'Max',
+  last_name: 'Mustermann',
+  company_name: null,
+  phone: '0664 1234567',
+};
+
+function setup(callbackPhone: string | null, permissions: string[] = []) {
+  const tx = {
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
+    workshopBookingRequest: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: jest.fn().mockResolvedValue(HELD),
+    },
+    workshopAppointmentType: {
+      findFirst: jest.fn().mockResolvedValue({ name: 'Service' }),
+    },
+    workshopOrder: {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'order-1',
+        order_number: 'WO-1',
+        notes: null,
+        scheduled_start_at: null,
+        callback_phone: callbackPhone,
+        customer: CUSTOMER,
+      }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
+  const service = new OnlineBookingDecisionService(
+    {
+      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    } as never,
+    {
+      getTenantId: () => Promise.resolve('t-1'),
+      getAuthenticatedUser: () => ({ userId: 'u-1' }),
+    } as never,
+    { getSiteId: () => Promise.resolve('s-1') } as never,
+    {} as never,
+    {} as never,
+    {
+      enqueueAcceptedInTx: jest.fn().mockResolvedValue({}),
+      wakeUp: jest.fn(),
+    } as never,
+    { recordTenantMutation: jest.fn() } as never,
+    {
+      resolve: jest
+        .fn()
+        .mockResolvedValue({ permissions: new Set(permissions) }),
+    } as never,
+  );
+  return { service, tx };
+}
+
+const attachData = (tx: ReturnType<typeof setup>['tx']) =>
+  tx.workshopOrder.updateMany.mock.calls[0][0] as {
+    where: object;
+    data: { notes: string; callback_phone?: string };
+  };
+
+describe('OnlineBookingDecisionService attach keeps the requester (AUT-3778)', () => {
+  it('writes name and number into the note and fills an empty callback number, scoped by tenant and site', async () => {
+    const { service, tx } = setup(null);
+    await service.accept('r-1', { attachToOrderId: 'order-1' }, NOW);
+    expect(attachData(tx).where).toMatchObject({
+      tenant_id: 't-1',
+      site_id: 's-1',
+    });
+    expect(attachData(tx).data).toEqual({
+      notes: `Online-Buchungsanfrage: Service: Wann fertig? · Angefragt von Petra Mustermann · ${PHONE}`,
+      callback_phone: PHONE,
+    });
+  });
+
+  it('never overwrites an existing callback number', async () => {
+    const { service, tx } = setup('0660 999');
+    await service.accept('r-1', { attachToOrderId: 'order-1' }, NOW);
+    expect(attachData(tx).data).not.toHaveProperty('callback_phone');
+    expect(attachData(tx).data.notes).toContain(PHONE);
+  });
+});
+
+describe('OnlineBookingDecisionService.accept save number permission (AUT-3778)', () => {
+  it('answers 403 without customer.update and writes neither customer nor order', async () => {
+    const { service, tx } = setup(null, ['online_booking.request.decide']);
+    const customer = { findFirst: jest.fn(), updateMany: jest.fn() };
+    customer.findFirst.mockResolvedValue({ ...CUSTOMER, block_level: 'NONE' });
+    const create = jest.fn();
+    Object.assign(tx, {
+      customer,
+      vehicle: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'veh-1', customer_id: CUSTOMER.id }),
+      },
+      workshopOrder: { ...tx.workshopOrder, create },
+    });
+
+    await expect(
+      service.accept(
+        'r-1',
+        {
+          customerId: CUSTOMER.id,
+          vehicleId: 'veh-1',
+          savePhoneToCustomer: true,
+        },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(customer.updateMany).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+});

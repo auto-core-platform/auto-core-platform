@@ -20,6 +20,7 @@ import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverl
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
+import { PlannerMoveAppointmentProvider } from '@/components/workshop/planner/PlannerMoveAppointmentProvider'
 import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
@@ -269,11 +270,10 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         onOpenChange={createSheet.setCreateOpen}
         prefill={createSheet.createPrefill}
         bays={bays}
+        baysLoading={isLoading || hasLoadError}
         timezone={plannerTimezone}
         openings={openings}
         holidays={holidays}
-        bookings={bookings}
-        employeesAway={employeesAway}
       />
     </div>
   )
@@ -434,7 +434,9 @@ export default function WorkshopPlannerPage() {
   const page = useWorkshopPlannerPage()
   return (
     <PlannerRescheduleNoticeContext.Provider value={page.rescheduleNotice.open}>
-      <WorkshopPlannerPageContent {...page} />
+      <PlannerMoveAppointmentProvider>
+        <WorkshopPlannerPageContent {...page} />
+      </PlannerMoveAppointmentProvider>
     </PlannerRescheduleNoticeContext.Provider>
   )
 }

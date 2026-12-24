@@ -6,6 +6,11 @@ import { trackErrors } from './utils/track-errors'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 const PHONE = { width: 375, height: 812 }
 
 /** A server that stores an order the moment a POST arrives (like the real one) and answers after `delayMs`. */
@@ -75,7 +80,7 @@ test.describe('New sales order on a slow connection (AUT-3351)', () => {
       await pickCustomerAndPart(page)
       await expect.poll(() => server.created.length).toBe(1)
 
-      const quantity = page.locator('input[type="number"]').first()
+      const quantity = page.locator('input[inputmode="decimal"]').first()
       await quantity.fill('3')
       await expect.poll(() => server.patches.length, { timeout: delayMs + 10000 }).toBe(1)
       await page.waitForTimeout(2500)

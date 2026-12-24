@@ -5,7 +5,10 @@ import {
   IsString,
   IsUUID,
   Matches,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { VehicleExpectedValuesDto } from './vehicle-expected-values.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TrimText } from '../../common/validation/trimmed-text.js';
 import {
@@ -20,9 +23,9 @@ import {
   VehicleMaxLength,
   VehiclePlate,
 } from './vehicle-text-limits.js';
-import { VehicleRegulatoryFieldsDto } from './vehicle-regulatory-fields.dto.js';
+import { VehicleMasterDataFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
-export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
+export class UpdateVehicleDto extends VehicleMasterDataFieldsDto {
   @ApiProperty({ required: false })
   @TrimText()
   @IsString()
@@ -73,6 +76,12 @@ export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsOptional()
   owner_valid_from?: string;
+
+  @ApiPropertyOptional({ type: () => VehicleExpectedValuesDto })
+  @ValidateNested()
+  @Type(() => VehicleExpectedValuesDto)
+  @IsOptional()
+  expected_values?: VehicleExpectedValuesDto;
 
   @ApiPropertyOptional({
     type: Object,

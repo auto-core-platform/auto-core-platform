@@ -6,6 +6,7 @@ import { LedgerService } from '../inventory/ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  AcceptReturnStockTransferDto,
   ApproveStockTransferDto,
   CancelStockTransferDto,
   CreateStockTransferDto,
@@ -16,6 +17,7 @@ import type {
   ShipStockTransferDto,
   WriteOffStockTransferDto,
 } from './dto/stock-transfer.dto.js';
+import type { StockTransferAcceptReturnService } from './stock-transfer-accept-return.service.js';
 import { SerializedStockTransfer } from './stock-transfer-serializer.js';
 import { wireStockTransferServiceForUnitTest } from './stock-transfer-service.test-wiring.js';
 import { StockTransferMutationService } from './stock-transfer-mutation.service.js';
@@ -26,6 +28,7 @@ import type { StockTransferClarificationService } from './stock-transfer-clarifi
 export class StockTransferService {
   private readonly queryService: StockTransferQueryService;
   private readonly mutationService: StockTransferMutationService;
+  private readonly acceptReturnService: StockTransferAcceptReturnService;
   private readonly clarificationService: StockTransferClarificationService;
 
   constructor(
@@ -47,6 +50,7 @@ export class StockTransferService {
     );
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;
+    this.acceptReturnService = wired.acceptReturnService;
     this.clarificationService = wired.clarificationService;
   }
 
@@ -120,5 +124,12 @@ export class StockTransferService {
     dto: WriteOffStockTransferDto,
   ): Promise<SerializedStockTransfer> {
     return this.clarificationService.writeOff(id, dto);
+  }
+
+  acceptReturn(
+    id: string,
+    dto: AcceptReturnStockTransferDto,
+  ): Promise<SerializedStockTransfer> {
+    return this.acceptReturnService.acceptReturn(id, dto);
   }
 }

@@ -7,6 +7,7 @@ import { CommonModule } from '../common/index.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PushModule } from '../push/push.module.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
@@ -41,6 +42,9 @@ import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopCheckInController } from './workshop-check-in.controller.js';
+import { WorkshopCheckInProtocolController } from './workshop-check-in-protocol.controller.js';
+import { WorkshopCheckInProtocolService } from './workshop-check-in-protocol.service.js';
+import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
 import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import { WorkshopCheckInMediaService } from './workshop-check-in-media.service.js';
 import { WorkshopCheckInOrphanUploadCleanupService } from './workshop-check-in-orphan-upload-cleanup.service.js';
@@ -55,6 +59,7 @@ import { WorkshopEstimateDecidedConsumerWorkerController } from './workshop-esti
 import { WorkshopEstimateDecisionTriageService } from './workshop-estimate-decision-triage.service.js';
 import { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
+import { WorkshopExtraWorkResolutionService } from './workshop-extra-work-resolution.service.js';
 import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js';
 import { WorkshopWaitingTasksController } from './workshop-waiting-tasks.controller.js';
 import { WorkshopAppointmentConfirmationController } from './workshop-appointment-confirmation.controller.js';
@@ -128,6 +133,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     CustomerConsentModule,
     SignatureModule,
     AutosignModule,
+    NotificationSenderModule,
   ],
   controllers: [
     PublicEstimateApprovalController,
@@ -148,9 +154,12 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderRescheduleNoticeController,
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
+    WorkshopCheckInProtocolController,
     WorkshopEstimateDecidedConsumerWorkerController,
   ],
   providers: [
+    // AUT-3784: stateless; OnlineBookingModule imports this module, so it cannot be imported back.
+    OnlineBookingNotificationService,
     PublicEstimateApprovalService,
     PublicEstimateApprovalLookup,
     PublicEstimateApprovalRateLimiter,
@@ -162,6 +171,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateSiteVersionListService,
     WorkshopMechanicFindingService,
     WorkshopCheckInService,
+    WorkshopCheckInProtocolService,
     WorkshopCheckInMediaService,
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,
@@ -174,6 +184,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     DomainEventConsumerRecoveryService,
     WorkshopEstimateOverrunService,
     WorkshopOverrunNoticeService,
+    WorkshopExtraWorkResolutionService,
     WorkshopWaitingTasksService,
     WorkshopNoticeTaskService,
     WorkshopLaborEntryService,

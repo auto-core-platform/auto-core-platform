@@ -118,6 +118,7 @@
     "INSPECTED": "Inspected",
     "IMPORT_BASELINE": "Imported",
     "PENDING": "Pending",
+    "PROPOSED": "Proposed",
     "EXECUTED": "Executed",
     "FAILED": "Failed",
     "EXPIRED": "Expired",
@@ -206,6 +207,17 @@
   "agent": {
     "genericName": "Agent"
   },
+  "importAmountField": {
+    "original_amount": "Original amount",
+    "remaining_amount": "Remaining amount",
+    "net_total": "Net total",
+    "vat_total": "VAT total",
+    "gross_total": "Gross total",
+    "unit_price": "Unit price",
+    "net": "Net",
+    "vat": "VAT",
+    "gross": "Gross"
+  },
   "importEntityType": {
     "CUSTOMER": "Customer",
     "VEHICLE": "Vehicle",
@@ -226,6 +238,23 @@
     "STOCK_OPENING_BALANCE": "Opening stock"
   },
   "importField": {
+    "legacyOpenItem": {
+      "external_id": "Item no.",
+      "document_external_id": "Document ref.",
+      "customer_external_id": "Customer no.",
+      "legal_entity_code": "Legal entity",
+      "site_code": "Site code",
+      "doc_type": "Document type",
+      "doc_no": "Document no.",
+      "doc_date": "Document date",
+      "due_date": "Due date",
+      "currency": "Currency",
+      "original_amount": "Original amount",
+      "remaining_amount": "Remaining amount",
+      "balance_as_of": "As of date",
+      "instalments": "Instalments (JSON)",
+      "legal_hold": "Retention hold"
+    },
     "customer": {
       "external_id": "Customer number",
       "type": "Type",
@@ -259,6 +288,7 @@
       "description": "Description",
       "brand": "Brand",
       "cost_price": "Cost Price",
+      "retail_price": "Retail price",
       "rrp": "RRP",
       "unit": "Unit"
     },
@@ -291,6 +321,14 @@
       "model": "Model",
       "dimension": "Dimension",
       "positions_json": "Positions (JSON)",
+      "tread_depth_fl": "Tread depth front left",
+      "tread_depth_fr": "Tread depth front right",
+      "tread_depth_rl": "Tread depth rear left",
+      "tread_depth_rr": "Tread depth rear right",
+      "dot_code_fl": "DOT front left",
+      "dot_code_fr": "DOT front right",
+      "dot_code_rl": "DOT rear left",
+      "dot_code_rr": "DOT rear right",
       "condition_notes": "Condition notes",
       "status": "Status",
       "stored_since": "Stored since",
@@ -588,6 +626,10 @@
     "generic": "Unknown"
   },
   "auditField": {
+    "credit_number": "Credit note number",
+    "reason": "Reason",
+    "original_invoice_id": "Original invoice",
+    "lines": "Lines",
     "lock_date": "Lock date",
     "next_invoice_number": "Next invoice number",
     "invoice_prefix": "Invoice prefix",
@@ -728,6 +770,9 @@
       "type": "Customer type"
     },
     "workshoporder": {
+      "part_quantity": "Part quantity",
+      "part_returned": "Returned to stock",
+      "part_still_needed": "Part still needed",
       "order_number": "Order number",
       "purpose": "Order purpose",
       "bill_to_customer_id": "Bill-to customer",
@@ -746,7 +791,16 @@
       "callback_phone": "Callback phone",
       "approval_limit_cents": "Approval limit (cents)",
       "vehicle_handed_over_at": "Vehicle handed over at",
-      "vehicle_handed_over_by": "Vehicle handed over by"
+      "vehicle_handed_over_by": "Vehicle handed over by",
+      "extra_work_answer": "Extra work answer",
+      "agreed_by_name": "Agreed by",
+      "agreed_at": "Agreed at",
+      "channel": "Channel",
+      "amount_gross": "Agreed amount",
+      "removed_lines": "Removed positions",
+      "moved_lines": "Moved lines",
+      "moved_to_cost_bearer": "Now paid by",
+      "move_reason": "Reason for moving"
     },
     "workshoptask": {
       "mechanic_id": "Mechanic",
@@ -792,6 +846,10 @@
       "package_version_id": "Package version",
       "package_group_id": "Package group",
       "customer_share_pct": "Customer share (%)"
+    },
+    "financesettings": {
+      "unlock_reason": "Unlock reason",
+      "legal_entity_name": "Legal entity"
     }
   },
   "bankStatementField": {
@@ -800,5 +858,20 @@
     "VALUE_DATE": "Value date",
     "AMOUNT": "Amount",
     "DIRECTION": "Debit/credit"
+  },
+  "auditValueByField": {
+    "moved_to_cost_bearer": {
+      "GOODWILL": "Goodwill",
+      "INTERNAL": "Internal"
+    },
+    "extra_work_answer": {
+      "LIMIT_TO_APPROVED": "Limited to the approved amount",
+      "CUSTOMER_AGREED": "Customer agreed"
+    },
+    "channel": {
+      "PHONE": "Phone",
+      "IN_PERSON": "In person",
+      "EMAIL": "Email"
+    }
   }
 }

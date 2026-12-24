@@ -146,7 +146,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
   })
 
-  test('WHEN the due date is before the invoice date THEN a field error shows, issuing is disabled with its reason and nothing is sent', async ({ page }, testInfo) => {
+  test('WHEN the due date is before the issue day (today) THEN a field error shows, issuing is disabled with its reason and nothing is sent', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { patches, errors } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
@@ -166,25 +166,69 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     })
   })
 
-  test('WHEN the invoice date changes THEN the due date follows until it was set by hand', async ({ page }, testInfo) => {
+  for (const locale of ['de', 'en'] as const) {
+    test(`WHEN an old draft is opened (${locale}) THEN the invoice date is set on issue and the due date is automatic`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const { patches, errors } = await mockDraftApi(page, locale)
+      const copy = locale === 'de' ? deSales : enSales
+      await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+
+      await expect(page.getByTestId('invoice-draft-date')).toHaveText(copy.invoices.draft.setOnIssue)
+      await expect(page.getByLabel(copy.invoices.draft.invoiceDate, { exact: true })).toHaveCount(0)
+      const dueDate = page.getByLabel(copy.invoices.draft.dueDate, { exact: true })
+      await expect(dueDate).toHaveValue('')
+      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeEnabled()
+      const hint = page.getByRole('button', { name: copy.invoices.draft.dueDateHintLabel })
+      const box = (await hint.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+      expect(patches.filter((patch) => 'dueDate' in patch)).toEqual([])
+      expect(errors).toEqual([])
+      await testInfo.attach(`invoice-draft-date-set-on-issue-${locale}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN a due date is set by hand THEN it is saved, and clearing it returns to the automatic term', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { patches, errors } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
-    const invoiceDate = page.getByLabel(deSales.invoices.draft.invoiceDate, { exact: true })
     const dueDate = page.getByLabel(deSales.invoices.draft.dueDate, { exact: true })
 
-    await invoiceDate.fill('01.10.2026')
-    await expect(dueDate).toHaveValue('15.10.2026')
-    await testInfo.attach('invoice-draft-due-follows-invoice-date-de-375', {
+    await dueDate.fill('31.12.2099')
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: '2099-12-31' })
+    await dueDate.fill('')
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: null })
+    await expect(dueDate).toHaveValue('')
+    expect(errors).toEqual([])
+    await testInfo.attach('invoice-draft-due-date-back-to-automatic-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
 
-    await dueDate.fill('20.10.2026')
-    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: '2026-10-20' })
-    await invoiceDate.fill('02.10.2026')
-    await expect(dueDate).toHaveValue('20.10.2026')
-    expect(errors).toEqual([])
+  test('WHEN a workshop draft is shown on the detail page THEN no stale invoice or due date is printed', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockDraftApi(page, 'de')
+    // Sales drafts open the editor; a workshop draft stays on the detail page.
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, {
+      ...makeDraft(),
+      sales_order_id: null,
+      workshop_order_id: 'wo-3315',
+    })
+    await page.goto(`/sales/invoices/${INVOICE_ID}`)
+
+    const label = page.getByText(deSales.invoices.detail.date, { exact: true })
+    await expect(label.locator('xpath=following-sibling::div')).toHaveText(deSales.invoices.draft.setOnIssue)
+    await expect(page.getByText(deSales.invoices.draft.setOnIssue, { exact: true })).toHaveCount(2)
+    await label.scrollIntoViewIfNeeded()
+    await testInfo.attach('invoice-detail-draft-date-set-on-issue-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   for (const [locale, width] of [['de', 375]] as const) {

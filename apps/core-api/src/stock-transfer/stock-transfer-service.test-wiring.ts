@@ -4,6 +4,7 @@ import type { LedgerService } from '../inventory/ledger.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { StockTransferAcceptReturnService } from './stock-transfer-accept-return.service.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import { StockTransferClarificationService } from './stock-transfer-clarification.service.js';
 import { StockTransferCommandService } from './stock-transfer-command.service.js';
@@ -24,6 +25,7 @@ export function wireStockTransferServiceForUnitTest(
 ): {
   queryService: StockTransferQueryService;
   mutationService: StockTransferMutationService;
+  acceptReturnService: StockTransferAcceptReturnService;
   clarificationService: StockTransferClarificationService;
 } {
   const accessService = new StockTransferAccessService(prisma, tenantContext);
@@ -52,6 +54,14 @@ export function wireStockTransferServiceForUnitTest(
     commandService,
     commitService,
   );
+  const acceptReturnService = new StockTransferAcceptReturnService(
+    accessService,
+    queryService,
+    siteLockService,
+    ledgerPostingService,
+    commandService,
+    commitService,
+  );
   const clarificationService = new StockTransferClarificationService(
     accessService,
     queryService,
@@ -60,5 +70,10 @@ export function wireStockTransferServiceForUnitTest(
     commandService,
     commitService,
   );
-  return { queryService, mutationService, clarificationService };
+  return {
+    queryService,
+    mutationService,
+    acceptReturnService,
+    clarificationService,
+  };
 }

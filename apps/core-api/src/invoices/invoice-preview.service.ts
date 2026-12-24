@@ -126,6 +126,8 @@ export class InvoicePreviewService {
           sourceIdentity: draft,
           authorizedSiteIds,
           ownership,
+          // AUT-3315: the preview shows the document as it would be issued now.
+          issueDate: new Date(),
         },
       });
       const renderable = toRenderableInvoiceSnapshot(

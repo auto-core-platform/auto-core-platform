@@ -76,6 +76,10 @@ describe('Prisma Audit Extension', () => {
     mockModelFindFirst = jest.fn();
     mockModelFindMany = jest.fn();
     mockContext = {
+      revenueGroup: {
+        findFirst: mockModelFindFirst,
+        findMany: mockModelFindMany,
+      },
       auditLog: {
         create: mockAuditLogCreate,
         createMany: mockAuditLogCreateMany,
@@ -833,6 +837,29 @@ describe('Prisma Audit Extension', () => {
             redacted_fields: [],
           },
         ],
+      });
+    });
+
+    it('AUT-3465: re-reads Int-keyed rows with their raw number ids', async () => {
+      mockModelFindMany
+        .mockResolvedValueOnce([{ id: 1, is_default: true }])
+        .mockResolvedValueOnce([{ id: 1, is_default: false }]);
+
+      await runWithContext(undefined, undefined, () =>
+        applyAuditUpdateMany.call(
+          mockContext,
+          mockContext,
+          'RevenueGroup',
+          { where: { is_default: true }, data: { is_default: false } },
+          jest.fn().mockResolvedValue({ count: 1 }),
+        ),
+      );
+
+      expect(mockModelFindMany).toHaveBeenNthCalledWith(2, {
+        where: { id: { in: [1] } },
+      });
+      expect(mockAuditLogCreateMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ entity_id: '1' })],
       });
     });
 

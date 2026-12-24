@@ -5,6 +5,7 @@ import type { components } from '@/api/generated/openapi'
 import { useTyreStorageSettings, useUpdateTyreSet, type TyreSet } from '@/api/tyre-storage'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
+import { guardDateSave } from '@/components/ui/date-guard'
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { RimTypeChoice } from './RimTypeChoice'
 import { suggestPlannedSwapOn } from './tyre-einlagern-model'
 
 type Props = {
@@ -31,7 +33,7 @@ type Props = {
   existing: TyreSet | null
 }
 
-/** Edits label, season, planned swap date, bin and dimension of a stored set. Creating and storing a set is the Einlagern flow. */
+/** Edits label, season, rim type, planned swap date, bin and dimension of a stored set. Creating and storing a set is the Einlagern flow. */
 export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
@@ -39,10 +41,12 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   }, [])
 
   const updateTyreSet = useUpdateTyreSet()
-  const settings = useTyreStorageSettings().data
+  // Customer and vehicle pages mount the closed dialog; only the open one needs the settings.
+  const settings = useTyreStorageSettings({ enabled: open }).data
   const [label, setLabel] = useState('')
   const [season, setSeason] = useState<components['schemas']['TyreSeason']>('WINTER')
   const [binLabel, setBinLabel] = useState('')
+  const [rimType, setRimType] = useState<components['schemas']['TyreRimType'] | ''>('')
   const [dimension, setDimension] = useState('')
   const [plannedSwapOn, setPlannedSwapOn] = useState('')
   const [plannedSwapEdited, setPlannedSwapEdited] = useState(false)
@@ -52,6 +56,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
     setLabel(existing?.label ?? '')
     setSeason(existing?.season ?? 'WINTER')
     setBinLabel(existing?.binLabel ?? '')
+    setRimType(existing?.rimType ?? '')
     setDimension(existing?.dimension ?? '')
     setPlannedSwapOn(existing?.plannedSwapOn ?? '')
     setPlannedSwapEdited(false)
@@ -78,6 +83,10 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
     try {
       if (!existing) return
       const body: Record<string, unknown> = { label, season }
+      // Unchanged is not sent, so an unknown rim type stays unknown.
+      if (rimType !== (existing.rimType ?? '')) {
+        body.rimType = rimType
+      }
       if (binLabel !== (existing.binLabel ?? '')) {
         body.binLabel = binLabel || null
       }
@@ -126,6 +135,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
               </SelectContent>
             </Select>
           </div>
+          <RimTypeChoice id="tyre-set-form-rim" value={rimType} onChange={setRimType} />
           <div className="space-y-2">
             <Label htmlFor="tyre-set-form-planned-swap">{t('inventory:tyreStorage.form.plannedSwapOn')}</Label>
             <DateField
@@ -154,7 +164,7 @@ export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
           </div>
         </div>
         <DialogFooter>
-          <Button className="min-h-11" onClick={() => void submit()} disabled={!label.trim()}>
+          <Button className="min-h-11" onClick={guardDateSave(submit)} disabled={!label.trim()}>
             {t('common:actions.save')}
           </Button>
         </DialogFooter>

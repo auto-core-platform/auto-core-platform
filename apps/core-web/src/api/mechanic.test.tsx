@@ -436,6 +436,8 @@ describe('mechanic api hooks', () => {
         expect.objectContaining({
           method: 'PATCH',
           body: JSON.stringify({ mechanicNotes: 'Oil was dark.' }),
+          // AUT-3187: a hung save ends, so it can be retried and does not block leaving the task.
+          timeoutMs: 15_000,
         }),
       )
       expect(data.mechanicNotes).toBe('Oil was dark.')

@@ -8,14 +8,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Vendor } from '@/api/types'
 import { isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
-
-type VendorContact = NonNullable<Vendor['contacts']>[number]
-
-export type VendorContactsSave = {
-  email: string | null
-  phone: string | null
-  contacts: Array<{ name: string; role: string | null; phone: string | null; email: string | null }>
-}
+import { diffVendorFields, useVendorConflict } from './vendor-concurrent-edit'
+import { VendorConflictNotice } from './VendorConflictNotice'
+import {
+  buildContactsPayload,
+  mergeContactRows,
+  toContactsDraft,
+  type VendorContact,
+  type VendorContactsSave,
+} from './vendor-contacts-draft'
 
 const LINK_CLASS =
   'inline-flex items-center gap-2 break-all text-sm text-primary underline-offset-2 hover:underline max-sm:min-h-11 pointer-coarse:min-h-11'
@@ -23,31 +24,6 @@ const LINK_CLASS =
 /** `tel:` target without spaces, dashes or brackets. */
 export function toTelHref(phone: string) {
   return `tel:${phone.replace(/[^\d+]/g, '')}`
-}
-
-function blankToNull(value: string | null | undefined) {
-  const trimmed = (value ?? '').trim()
-  return trimmed ? trimmed : null
-}
-
-/** Drops empty rows and blank optional fields before the contact list is sent. */
-export function buildContactsPayload(
-  email: string,
-  phone: string,
-  rows: VendorContact[],
-): VendorContactsSave {
-  return {
-    email: blankToNull(email),
-    phone: blankToNull(phone),
-    contacts: rows
-      .filter((row) => row.name.trim() !== '')
-      .map((row) => ({
-        name: row.name.trim(),
-        role: blankToNull(row.role),
-        phone: blankToNull(row.phone),
-        email: blankToNull(row.email),
-      })),
-  }
 }
 
 function ContactLink({ kind, value }: { kind: 'tel' | 'mailto'; value: string }) {
@@ -82,15 +58,27 @@ const BLANK_ROW: VendorContact = { name: '', role: '', phone: '', email: '' }
 
 function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps & { onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation('finance')
-  const [email, setEmail] = useState(vendor.email ?? '')
-  const [phone, setPhone] = useState(vendor.phone ?? '')
-  const [rows, setRows] = useState<VendorContact[]>(vendor.contacts ?? [])
+  const [base, setBase] = useState(() => toContactsDraft(vendor))
+  const [email, setEmail] = useState(base.email)
+  const [phone, setPhone] = useState(base.phone)
+  const [rows, setRows] = useState<VendorContact[]>(base.rows)
+  const conflicts = useVendorConflict(vendor.id)
   const [saving, setSaving] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
   const [rowEmailErrors, setRowEmailErrors] = useState<Record<number, string>>({})
 
   const setRow = (index: number, patch: Partial<VendorContact>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+
+  /** After a conflict: keeps the input, adds what the other person saved and bases the next save on it. */
+  const takeOver = (current: Vendor) => {
+    const fresh = toContactsDraft(current)
+    setEmail((value) => (value === base.email ? fresh.email : value))
+    setPhone((value) => (value === base.phone ? fresh.phone : value))
+    setRows((mine) => mergeContactRows(base.rows, mine, fresh.rows))
+    setRowEmailErrors({})
+    setBase(fresh)
+  }
 
   const invalid = t('vendors.detail.emailInvalid')
   const submit = async (event: React.FormEvent) => {
@@ -103,11 +91,21 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
     setEmailError(emailOk ? null : invalid)
     setRowEmailErrors(rowErrors)
     if (!emailOk || Object.keys(rowErrors).length > 0) return
+    const changes = diffVendorFields(
+      buildContactsPayload(email, phone, rows),
+      buildContactsPayload(base.email, base.phone, base.rows),
+    )
+    conflicts.clear()
+    if (changes.isEmpty) {
+      onOpenChange(false)
+      return
+    }
     setSaving(true)
     try {
-      await onSave(buildContactsPayload(email, phone, rows))
+      await onSave({ ...changes.data, expected: changes.expected })
       onOpenChange(false)
     } catch (error: unknown) {
+      if (await conflicts.handle(error, takeOver)) return
       // The caller shows the error toast; the dialog stays open with the entries. A 400 for the vendor e-mail is named at the e-mail field.
       if (isVendorEmailRefused(error)) setEmailError(invalid)
     } finally {
@@ -147,6 +145,16 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
           {t('vendors.detail.contacts.add')}
         </button>
       </div>
+      {conflicts.conflict && (
+        <VendorConflictNotice
+          actor={conflicts.conflict.actor}
+          loadFailed={!conflicts.conflict.current}
+          values={conflicts.conflict.fields
+            .filter((field) => field === 'email' || field === 'phone')
+            .map((field) => ({ label: t(`vendors.detail.contacts.${field}`), value: conflicts.conflict?.current?.[field] }))}
+          hint={t(conflicts.conflict.fields.includes('contacts') ? 'vendors.detail.conflict.mergedHint' : 'vendors.detail.conflict.resaveHint')}
+        />
+      )}
       <DialogFooter>
         <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>{t('actions.cancel')}</Button>
         <Button type='submit' disabled={saving}>{t('actions.save')}</Button>

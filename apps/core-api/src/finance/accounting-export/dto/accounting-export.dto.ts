@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  Max,
   Min,
   MinLength,
 } from 'class-validator';
@@ -87,6 +88,31 @@ export class AccountingExportTotalsBucketDto {
   gross!: string;
 }
 
+export class AccountingExportDocumentRefDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: ACCOUNTING_EXPORT_DOCUMENT_KINDS })
+  kind!: AccountingExportDocumentKind;
+
+  @ApiProperty({ type: String, nullable: true })
+  number!: string | null;
+
+  @ApiProperty({ example: '2026-01-15' })
+  date!: string;
+}
+
+export class AccountingExportChangesDto {
+  @ApiProperty({ type: [AccountingExportDocumentRefDto] })
+  added!: AccountingExportDocumentRefDto[];
+
+  @ApiProperty({ type: [AccountingExportDocumentRefDto] })
+  changed!: AccountingExportDocumentRefDto[];
+
+  @ApiProperty({ type: [AccountingExportDocumentRefDto] })
+  cancelled!: AccountingExportDocumentRefDto[];
+}
+
 export class AccountingExportOverlapSummaryDto {
   @ApiProperty()
   id!: string;
@@ -105,6 +131,14 @@ export class AccountingExportOverlapSummaryDto {
 
   @ApiProperty()
   documentCount!: number;
+
+  @ApiPropertyOptional({
+    type: AccountingExportChangesDto,
+    nullable: true,
+    description:
+      'Differences since this run; null without access to all its sites.',
+  })
+  changesSinceRun?: AccountingExportChangesDto | null;
 }
 
 export class AccountingExportLeftOutDocumentDto {
@@ -235,11 +269,12 @@ export class AccountingExportListQueryDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ default: 25 })
+  @ApiPropertyOptional({ default: 25, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number;
 
   @ApiPropertyOptional()
@@ -292,6 +327,46 @@ export class AccountingExportSummaryDto {
 
   @ApiProperty({ type: String, nullable: true })
   createdByUserId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Display name of the creator in this tenant, never the e-mail.',
+  })
+  createdByName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'ACP-RZL-AT-EUR-1' })
+  profileCode!: string | null;
+
+  @ApiProperty({
+    type: AccountingExportChangesDto,
+    nullable: true,
+    description:
+      'Differences since this run; null without access to all its sites.',
+  })
+  changesSinceRun!: AccountingExportChangesDto | null;
+}
+
+export class AccountingExportRunDocumentDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: ACCOUNTING_EXPORT_DOCUMENT_KINDS })
+  kind!: AccountingExportDocumentKind;
+
+  @ApiProperty({ type: String, nullable: true })
+  number!: string | null;
+
+  @ApiProperty()
+  date!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Signed gross amount; null for stock adjustments.',
+  })
+  grossTotal!: string | null;
 }
 
 export class AccountingExportDetailDto extends AccountingExportSummaryDto {
@@ -300,6 +375,16 @@ export class AccountingExportDetailDto extends AccountingExportSummaryDto {
 
   @ApiProperty()
   documentManifest!: Record<string, unknown>;
+
+  @ApiProperty({ type: [AccountingExportRunDocumentDto] })
+  documents!: AccountingExportRunDocumentDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Signed gross sum of the documents in the file.',
+  })
+  grossTotal!: string | null;
 
   @ApiProperty({ type: [AccountingExportLeftOutDocumentDto] })
   leftOutDocuments!: AccountingExportLeftOutDocumentDto[];

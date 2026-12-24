@@ -71,6 +71,57 @@ describe('CheckInSignaturePad', () => {
     expect(screen.getByTestId('check-in-signature-canvas')).toHaveClass('theme-light', 'bg-card')
   })
 
+  // AUT-3905: the flow keeps the strokes, so reopening the pad must bring them back, unless the entries changed.
+  it.each([
+    { basis: 'same', kept: true },
+    { basis: 'changed', kept: false },
+  ])('reopens with kept strokes only for $basis entries', ({ basis, kept }) => {
+    const inkRef = { current: { strokes: [[{ x: 1, y: 1 }, { x: 9, y: 9 }]], basis: 'same' } }
+    const padRef = createRef<CheckInSignaturePadHandle | null>()
+    const onInkChange = vi.fn()
+    render(
+      <I18nextProvider i18n={i18n}>
+        <CheckInSignaturePad
+          readOnly={false}
+          signedByName=""
+          onSignedByNameChange={vi.fn()}
+          acknowledged={false}
+          onAcknowledgedChange={vi.fn()}
+          padRef={padRef}
+          inkRef={inkRef}
+          inkBasis={basis}
+          onInkChange={onInkChange}
+        />
+      </I18nextProvider>,
+    )
+    expect(padRef.current?.hasInk()).toBe(kept)
+    expect(onInkChange.mock.calls).toEqual([[kept]])
+    expect(inkRef.current.strokes).toHaveLength(kept ? 1 : 0)
+  })
+
+  it('drops ink as soon as the entries change while the pad is open', () => {
+    const inkRef = { current: { strokes: [[{ x: 1, y: 1 }, { x: 9, y: 9 }]], basis: 'signed' } }
+    const padRef = createRef<CheckInSignaturePadHandle | null>()
+    const pad = (basis: string) => (
+      <I18nextProvider i18n={i18n}>
+        <CheckInSignaturePad
+          readOnly={false}
+          signedByName=""
+          onSignedByNameChange={vi.fn()}
+          acknowledged={false}
+          onAcknowledgedChange={vi.fn()}
+          padRef={padRef}
+          inkRef={inkRef}
+          inkBasis={basis}
+        />
+      </I18nextProvider>
+    )
+    const { rerender } = render(pad('signed'))
+    expect(padRef.current?.hasInk()).toBe(true)
+    rerender(pad('changed'))
+    expect(padRef.current?.hasInk()).toBe(false)
+  })
+
   it('updates signer name on input', () => {
     const { onName } = renderPad()
     fireEvent.change(screen.getByTestId('check-in-signed-by-name'), {

@@ -17,6 +17,20 @@ export class ImportUndoCountsDto {
   blocked!: number;
 }
 
+export class ImportUndoPriceChangeDto {
+  @ApiProperty({ type: Number, nullable: true })
+  currentCost!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  currentRetail!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  previousCost!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  previousRetail!: number | null;
+}
+
 export class ImportUndoRowPreviewDto {
   @ApiProperty()
   rowNumber!: number;
@@ -41,6 +55,12 @@ export class ImportUndoRowPreviewDto {
 
   @ApiPropertyOptional()
   displayName?: string;
+
+  @ApiPropertyOptional({
+    type: ImportUndoPriceChangeDto,
+    description: 'Supplier price lists only: prices now and after the undo',
+  })
+  priceChange?: ImportUndoPriceChangeDto;
 }
 
 export class ImportUndoPreviewResponseDto {

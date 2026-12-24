@@ -36,6 +36,7 @@ describe('AgentProposalService approve execution', () => {
     it('returns already EXECUTED proposal idempotently even after expiration without throwing 422', async () => {
       const expiredExecutedProposal = createMockProposal({
         status: AgentProposalStatus.EXECUTED,
+        decided_by: userId,
         expires_at: new Date(Date.now() - 1000 * 60 * 60), // expired 1 hour ago
       });
       mockPrisma.agentProposal.findFirst.mockResolvedValue(
@@ -52,6 +53,7 @@ describe('AgentProposalService approve execution', () => {
     it('returns already APPROVED proposal idempotently even after expiration without throwing 422', async () => {
       const expiredApprovedProposal = createMockProposal({
         status: AgentProposalStatus.APPROVED,
+        decided_by: userId,
         expires_at: new Date(Date.now() - 1000 * 60 * 60),
       });
       mockPrisma.agentProposal.findFirst.mockResolvedValue(
@@ -99,6 +101,8 @@ describe('AgentProposalService approve execution', () => {
         data: {
           status: AgentProposalStatus.FAILED,
           reason: 'Dispatch failure',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });
@@ -374,6 +378,8 @@ describe('AgentProposalService approve execution', () => {
           status: AgentProposalStatus.FAILED,
           reason:
             'Unsupported action type for automatic execution: unsupported.action_type',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });

@@ -14,11 +14,15 @@ describe("dueBeforeInvoiceDate", () => {
 })
 
 describe("dueDatePayload", () => {
-  const date = new Date(2026, 11, 14)
-  it("sends the due day only when set by hand and not before the invoice day", () => {
-    expect(dueDatePayload(true, date, new Date(2026, 11, 20))).toEqual({ dueDate: "2026-12-20" })
-    expect(dueDatePayload(false, date, new Date(2026, 11, 20))).toEqual({})
-    expect(dueDatePayload(true, date, new Date(2026, 11, 1))).toEqual({})
-    expect(dueDatePayload(true, date, null)).toEqual({})
+  const today = new Date(2026, 11, 14)
+  it("sends the due day only when set by hand and not before today", () => {
+    expect(dueDatePayload(true, new Date(2026, 11, 20), today)).toEqual({ dueDate: "2026-12-20" })
+    expect(dueDatePayload(false, new Date(2026, 11, 20), today)).toEqual({})
+    expect(dueDatePayload(true, new Date(2026, 11, 1), today)).toEqual({})
+  })
+
+  it("sends null for a cleared hand-set date, nothing for one never set", () => {
+    expect(dueDatePayload(true, null, today)).toEqual({ dueDate: null })
+    expect(dueDatePayload(false, null, today)).toEqual({})
   })
 })

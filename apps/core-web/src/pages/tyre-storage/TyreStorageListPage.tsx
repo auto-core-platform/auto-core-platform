@@ -13,6 +13,7 @@ import { triggerBlobDownload } from '@/lib/download'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
+import { useTyreFeeColumn } from '@/features/tyre-storage/use-tyre-fee-column'
 import { createTyreStorageListColumns } from '@/features/tyre-storage/tyre-storage-list-columns'
 import {
   exportDueTyreSetsCsv,
@@ -62,9 +63,10 @@ export default function TyreStorageListPage() {
     access,
   } = useTyreStorageListPage()
 
+  const feeColumn = useTyreFeeColumn(fee, access)
   const columns = useMemo(
-    () => createTyreStorageListColumns({ t, emDash, viewMode }),
-    [emDash, viewMode, t],
+    () => createTyreStorageListColumns({ t, emDash, viewMode, feeCell: feeColumn.feeCell }),
+    [emDash, viewMode, t, feeColumn.feeCell],
   )
 
   const exportDueCsv = useCallback(async () => {
@@ -202,6 +204,7 @@ export default function TyreStorageListPage() {
         onOpenChange={setCreateOpen}
         customerId={customerFilter?.id}
       />
+      {feeColumn.dialog}
     </div>
   )
 }

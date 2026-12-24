@@ -64,6 +64,7 @@ describe('warranty claim access for technicians', () => {
     ['get', () => service.get('order-1', 'claim-1')],
     ['create', () => service.create('order-1', { type: 'GARANTIE' })],
     ['update', () => service.update('order-1', 'claim-1', {})],
+    ['delete', () => service.delete('order-1', 'claim-1')],
     ['download the PDF', () => pdf.getPdf('order-1', 'claim-1')],
     [
       'enqueue PDF generation',

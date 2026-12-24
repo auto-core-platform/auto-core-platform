@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type { BankTransaction } from '@prisma/client';
 import {
+  findPaymentsWithRecordedTransfer,
   hasRecordedTransferOfAmount,
   loadRecordedTransfers,
   recordedTransferWhere,
@@ -95,5 +96,59 @@ describe('hasRecordedTransferOfAmount', () => {
       tenant_id: 't1',
       invoice_id: 'i1',
     });
+  });
+});
+
+describe('findPaymentsWithRecordedTransfer (AUT-2924)', () => {
+  const amount = new Prisma.Decimal('400.00');
+  const row = {
+    invoice_id: 'i1',
+    amount,
+    legal_entity_id: 'le1',
+    invoice: { invoice_number: 'RE-1', legal_entity_id: 'le1' },
+  };
+  const payment = (
+    id: string,
+    reference: string,
+    over: { invoiceId?: string; available?: Prisma.Decimal } = {},
+  ) => ({
+    transfer: { ...transfer(reference), id },
+    available: over.available ?? amount,
+    invoiceId: over.invoiceId,
+  });
+  const find = (findMany: jest.Mock, payments: ReturnType<typeof payment>[]) =>
+    findPaymentsWithRecordedTransfer({ payment: { findMany } } as never, {
+      tenantId: 't1',
+      siteIds: ['s1'],
+      payments,
+    });
+
+  it('finds named and suggested invoices of all payments with one query', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+
+    const found = await find(findMany, [
+      payment('named', 'Zahlung RE-1'),
+      payment('suggested', 'ohne Nummer', { invoiceId: 'i1' }),
+      payment('other', 'Zahlung RE-2'),
+      // Partly allocated and not suggested for the invoice: cannot take the transfer over.
+      payment('partial', 'RE-1', { available: new Prisma.Decimal('100.00') }),
+    ]);
+
+    expect([...found]).toEqual(['named', 'suggested']);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 't1',
+      site_id: { in: ['s1'] },
+      bank_transaction_id: null,
+    });
+  });
+
+  it('skips the query without a number or a suggestion', async () => {
+    const findMany = jest.fn();
+
+    await expect(find(findMany, [payment('a', 'Miete')])).resolves.toEqual(
+      new Set(),
+    );
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

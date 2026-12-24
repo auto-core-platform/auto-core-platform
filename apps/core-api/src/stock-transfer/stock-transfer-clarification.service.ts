@@ -27,6 +27,7 @@ import type {
   SerializedStockTransfer,
   StockTransferWithSitesAndLines,
 } from './stock-transfer-serializer.js';
+import { allocateReturn } from './stock-transfer-source-bins.js';
 import type { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
 
 type TransferLine = StockTransferWithSitesAndLines['lines'][number];
@@ -34,7 +35,9 @@ type Resolution = { line: TransferLine; quantity: number };
 
 interface Outcome {
   action: StockTransferCommandAction;
-  data: (quantity: number) => Prisma.StockTransferLineUncheckedUpdateManyInput;
+  data: (
+    resolution: Resolution,
+  ) => Prisma.StockTransferLineUncheckedUpdateManyInput;
   post: (
     tx: Prisma.TransactionClient,
     access: CallerAccess,
@@ -63,30 +66,35 @@ export class StockTransferClarificationService {
   ): Promise<SerializedStockTransfer> {
     return this.resolve(id, dto, {
       action: StockTransferCommandAction.FOUND,
-      data: (quantity) => ({
-        missing_qty: { decrement: quantity },
-        returned_qty: { increment: quantity },
-      }),
+      // A line shipped from several bins goes back to those bins (AUT-3547).
+      data: ({ line, quantity }) => {
+        const { sourceBins } = allocateReturn(line, quantity);
+        return {
+          missing_qty: { decrement: quantity },
+          returned_qty: { increment: quantity },
+          ...(sourceBins
+            ? { source_bins: sourceBins as unknown as Prisma.InputJsonValue }
+            : {}),
+        };
+      },
       post: async (tx, access, transfer, resolutions) => {
+        const movements = resolutions.flatMap(({ line, quantity }) =>
+          allocateReturn(line, quantity).parts.map((part) => ({
+            line: { ...line, source_location_id: part.locationId },
+            quantity: part.quantity,
+            inLocationId: part.locationId,
+          })),
+        );
         await assertSourceBinsValid(
           tx,
           access.tenantId,
           transfer.from_site_id,
-          resolutions.flatMap(({ line }) =>
-            line.source_location_id ? [line.source_location_id] : [],
-          ),
+          movements.map((movement) => movement.inLocationId),
         );
         await this.ledgerPostingService.writeSettlementLedgerPairs(
           tx,
           access.tenantId,
-          {
-            transfer,
-            movements: resolutions.map(({ line, quantity }) => ({
-              line,
-              quantity,
-              inLocationId: line.source_location_id!,
-            })),
-          },
+          { transfer, movements },
         );
       },
     });
@@ -98,7 +106,7 @@ export class StockTransferClarificationService {
   ): Promise<SerializedStockTransfer> {
     return this.resolve(id, dto, {
       action: StockTransferCommandAction.WRITE_OFF,
-      data: (quantity) => ({
+      data: ({ quantity }) => ({
         missing_qty: { decrement: quantity },
         lost_qty: { increment: quantity },
       }),
@@ -203,10 +211,13 @@ export class StockTransferClarificationService {
       tx,
       access.tenantId,
       id,
-      resolutions.map(({ line, quantity }) => ({
-        lineId: line.id,
-        guard: { missing_qty: line.missing_qty },
-        data: outcome.data(quantity),
+      resolutions.map((resolution) => ({
+        lineId: resolution.line.id,
+        guard: {
+          missing_qty: resolution.line.missing_qty,
+          returned_qty: resolution.line.returned_qty,
+        },
+        data: outcome.data(resolution),
       })),
       (lineId) =>
         `Line ${lineId} changed during the clarification. Refresh and retry.`,

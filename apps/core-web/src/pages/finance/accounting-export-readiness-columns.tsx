@@ -1,16 +1,32 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { AccountingExportReadinessDocument } from '@/api/useAccountingExportReadiness'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { csvDecimal } from '@/lib/csv'
 import { formatCurrency, formatDateShort } from '@/lib/format'
-import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readiness-actions'
+import type { CreditorAccountVendor } from '@/features/actions/accounting-export-readiness-actions'
+import { BlockerAction } from './accounting-export-creditor-account'
+import { useWhatToDoTexts } from './accounting-export-readiness-actions'
+
+/** Readiness documents carry no currency of their own; every amount is booked in euros. */
+const GROSS_CURRENCY = 'EUR'
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
+function exportedText(row: AccountingExportReadinessDocument, t: TFunction<'finance'>): string {
+  return row.exportedAt
+    ? t('accountingExportReadiness.exportStatus.exportedAt', { date: formatDateShort(row.exportedAt) })
+    : t('accountingExportReadiness.exportStatus.NOT_EXPORTED')
+}
+
 /** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden on tablets only and stays in the CSV. */
-export function useReadinessColumns(legalEntityId: string): ColumnDef<AccountingExportReadinessDocument>[] {
+export function useReadinessColumns(
+  legalEntityId: string,
+  onSetCreditorAccount: (vendor: CreditorAccountVendor) => void,
+): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
   const whatToDo = useWhatToDoTexts()
@@ -56,9 +72,22 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
                     <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
                   </details>
                   </div>
-                  <span data-csv-skip className="block pointer-coarse:mt-2">
-                    <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
-                  </span>
+                  <div
+                    role="presentation"
+                    data-csv-skip
+                    className="block pointer-coarse:mt-2"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+                    }}
+                  >
+                    <BlockerAction
+                      code={blocker.code}
+                      row={row.original}
+                      legalEntityId={legalEntityId}
+                      onSetCreditorAccount={onSetCreditorAccount}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -69,6 +98,21 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         meta: { mobile: 'status' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      },
+      {
+        id: 'exported',
+        meta: { mobile: 'additional' },
+        enableSorting: false,
+        accessorFn: (row) => exportedText(row, t),
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('accountingExportReadiness.exportStatus.column')} />,
+        cell: ({ row }) => (
+          <div>
+            <div>{exportedText(row.original, t)}</div>
+            {row.original.changedSinceExport ? (
+              <div className="text-xs font-medium text-warning">{t('accountingExportReadiness.exportStatus.changed')}</div>
+            ) : null}
+          </div>
+        ),
       },
       {
         accessorKey: 'date',
@@ -95,7 +139,16 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
       },
       {
         id: 'gross',
-        meta: { mobile: 'trailing' },
+        // Excel (de) sums the CSV only as plain numbers, so the amount and its currency are separate cells.
+        meta: {
+          mobile: 'trailing',
+          csv: {
+            parts: [
+              { id: 'gross', header: t('accountingExportReadiness.grossColumn') },
+              { id: 'currency', header: t('legacyOpenItems.csv.currency') },
+            ],
+          },
+        },
         accessorFn: (row) => Number(row.grossTotal ?? 0),
         header: ({ column }) => (
           <DataTableColumnHeader
@@ -107,6 +160,8 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         cell: ({ row }) => (
           <div className="text-right tabular-nums">
             {row.original.grossTotal === null ? <span className="max-md:hidden">{missing}</span> : formatCurrency(row.original.grossTotal)}
+            <span hidden data-csv-part="gross" data-csv-value={csvDecimal(row.original.grossTotal)} />
+            <span hidden data-csv-part="currency" data-csv-value={row.original.grossTotal === null ? '' : GROSS_CURRENCY} />
           </div>
         ),
       },
@@ -118,6 +173,6 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
     ],
-    [t, missing, whatToDo, legalEntityId],
+    [t, missing, whatToDo, legalEntityId, onSetCreditorAccount],
   )
 }

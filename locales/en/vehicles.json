@@ -143,7 +143,14 @@
       "vin": "VIN",
       "plate": "License plate"
     },
-    "newEstimate": "New estimate"
+    "newEstimate": "New estimate",
+    "history": {
+      "invoicesCount": "{{shown}} of {{total}} invoices",
+      "ordersCount": "{{shown}} of {{total}} orders",
+      "loadMore": "Load more",
+      "invoicesLoadFailed": "Could not load more invoices.",
+      "ordersLoadFailed": "Could not load more orders."
+    }
   },
   "pickerlDue": {
     "title": "Pickerl due",
@@ -184,7 +191,7 @@
     "statusDueSoon": "Due soon",
     "statusOverdue": "Expired",
     "statusInGrace": "In grace period",
-    "statusInfo": "Due soon: due month running (from 1 month before). In grace period: month over, tolerance runs until “Latest by”. Expired: no valid sticker, the vehicle must not be driven.",
+    "statusInfo": "Due soon: due month running or about to start. In grace period: month over, tolerance runs until “Latest by”. Expired: no valid sticker, the vehicle must not be driven.",
     "statusInfoAria": "Status explained",
     "graceRemaining_one": "{{count}} day left",
     "graceRemaining_other": "{{count}} days left",
@@ -282,7 +289,8 @@
       "confirm": "Switch and open",
       "cancel": "Cancel",
       "failed": "Could not switch the site."
-    }
+    },
+    "planReason": "§57a inspection"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -382,7 +390,20 @@
     "moreDetails": "More details",
     "requiredNote": "* Required",
     "yearRequired": "Enter a year",
-    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
+    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600",
+    "conflict": {
+      "row": "{{field}}: yours “{{mine}}”, saved “{{theirs}}”",
+      "overwrite": "Saving again overwrites.",
+      "overwriteExceptOwner": "Saving again overwrites, except the owner.",
+      "annual": "Due every year",
+      "yes": "Yes",
+      "no": "No"
+    }
+  },
+  "pickerlAnnual": {
+    "label": "Due every year (taxi, ambulance, class N truck/van, bus, trailer over 3.5 t)",
+    "classInfoAria": "Vehicle class hint",
+    "classInfo": "The class is on the registration certificate."
   },
   "pickerlSection": {
     "warnings": {
@@ -431,7 +452,9 @@
     "taskCompleteFailed": "Could not complete the task",
     "reason": {
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
+      "annualVehicle": "Due every year: 1 year",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
+      "cappedAtTenthYear": "At most {{years}} years, then yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
     },
@@ -525,6 +548,17 @@
     "empty": "No open due dates.",
     "dueOn": "Due on {{date}}",
     "dueMileage": "Due at {{mileage}}"
+  },
+  "campaign": {
+    "add": "New action",
+    "type": "Type",
+    "code": "Code",
+    "title": "Title",
+    "due": "Due date",
+    "dueInvalid": "Invalid due date",
+    "missing": "Enter code and title",
+    "saved": "Action saved.",
+    "saveFailed": "Could not save the action."
   },
   "notices": {
     "title": "Notices",
@@ -671,6 +705,7 @@
     "resubmission": "Resubmit {{date}}",
     "workOrder": "Order {{number}}",
     "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "appointmentMissing": "Appointment missing",
     "filterLabel": "Status",
     "filterAria": "Filter by status",
     "columns": {
@@ -679,7 +714,8 @@
     "stand": {
       "OPEN": "Open",
       "IN_PROGRESS": "In progress",
-      "DONE": "Done"
+      "DONE": "Done",
+      "BOOKED": "Appointment booked"
     },
     "filter": {
       "ACTIVE": "Open and in progress",

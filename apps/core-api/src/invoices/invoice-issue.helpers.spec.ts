@@ -71,6 +71,8 @@ describe('invoice-issue.helpers', () => {
       lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
       prepareV2Snapshot: jest.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
+        ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        supplyTo: new Date(),
       }),
       persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
     };
@@ -248,7 +250,8 @@ describe('invoice-issue.helpers', () => {
         });
       mockTx.invoice.updateMany.mockResolvedValue({ count: 1 });
       mockTx.invoiceSequence.upsert.mockResolvedValue({ current: 6 });
-      mockTx.invoice.count.mockResolvedValueOnce(1);
+      // The first count is the number check of the issuance, then the sibling drafts.
+      mockTx.invoice.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
 
       await executeIssueInvoice(mockTx as any, {
         authorizedSiteIds: ['site-1'],

@@ -65,6 +65,17 @@ The Dashboard does **not** have dedicated backend API endpoints. It consumes the
 | Vendors | `GET /vendors` | `name`, `email`, `account_number` |
 | Vehicles | `GET /vehicles` | `make`, `model`, `plate`, `year` |
 
+### Parts clerk template (AUT-2861)
+
+`GET /dashboard-widgets` returns `employeeRole` of the member's own active employee record in the active tenant. A new `PARTS_CLERK` gets these count widgets instead of the general role templates (each only with its read permission); an existing or adjusted dashboard is not changed. "Reset to default" puts the same function templates back. "Reifen vorbereiten" stays the separate tyre card.
+
+| Widget | Endpoint | Target list |
+|--------|----------|-------------|
+| Fehlteile | `GET /parts-requisitions/shortages` | `/purchase-orders/shortages` |
+| Bestellungen überfällig | `GET /purchase-orders?status=OVERDUE` | `/purchase-orders?filter_status=OVERDUE` |
+| Heute zu kommissionieren | `GET /workshop/pick-list?when=today` | `/workshop/pick-list?when=today` |
+| Umlagerungen offen | `GET /stock-transfers` (list filter for the active site) | `/stock-transfers?filter_todo=1` |
+
 ### WebSocket Events
 
 The Dashboard subscribes to the `entity_updated` WebSocket event on the `/dashboard-realtime` namespace (ADR-0001):
@@ -102,7 +113,7 @@ Not applicable — Dashboard consumes existing endpoints only.
 |------|---------|-------------|
 | **List** | Top 5 rows with configured preview fields. | Click widget → navigate to source list with filter applied. |
 | **Metric** | Single number — count of items or sum of a currency field. | Click → navigate to source list. |
-| **Donut** | Pie chart grouped by a field (e.g., status). | Click segment → navigate to source list filtered by that value. |
+| **Donut** | Pie chart grouped by a field (e.g., status). | Click segment or legend entry → navigate to source list filtered by that value. At most six segments: with more values the five largest stay and the rest are summed as "Weitere (n)", which lists them below. A value the list cannot filter by (also: rows without a value) shows a hint with a link to the whole list. |
 
 ### Widget Card
 

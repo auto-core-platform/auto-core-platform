@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
+  CorrectLoanerReturnDto,
   CreateLoanerBookingDto,
   HandOverLoanerBookingDto,
   LoanerBookingListQueryDto,
@@ -28,6 +29,7 @@ import {
   ReturnLoanerBookingDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
+import { LoanerBookingDamagesResponseDto } from './dto/loaner-damage.dto.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
@@ -60,6 +62,12 @@ export class LoanerBookingsController {
   @ApiOkResponse({ type: LoanerBookingResponseDto })
   getOne(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.getBooking(id);
+  }
+
+  @Get(':id/damages')
+  @ApiOkResponse({ type: LoanerBookingDamagesResponseDto })
+  damages(@Param('id', ResourceIdPipe) id: string) {
+    return this.loanerService.getBookingDamages(id);
   }
 
   @Post()
@@ -117,5 +125,15 @@ export class LoanerBookingsController {
     @Body() dto: ReturnLoanerBookingDto,
   ) {
     return this.loanerService.returnBooking(id, dto);
+  }
+
+  @Post(':id/return-correction')
+  @HttpCode(201)
+  @ApiCreatedResponse({ type: LoanerBookingResponseDto })
+  correctReturn(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: CorrectLoanerReturnDto,
+  ) {
+    return this.loanerService.correctReturn(id, dto);
   }
 }

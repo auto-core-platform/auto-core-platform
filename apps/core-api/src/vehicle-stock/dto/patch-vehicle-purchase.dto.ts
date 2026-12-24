@@ -2,18 +2,24 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
 import { MaxVehiclePrice } from './vehicle-price-limit.js';
 import { Transform, Type } from 'class-transformer';
-import { VehiclePurchaseSellerType } from '@prisma/client';
+import {
+  VehicleInventoryRole,
+  VehiclePurchaseSellerType,
+  VehiclePurchaseTaxBasis,
+} from '@prisma/client';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -72,50 +78,51 @@ export class PatchVehiclePurchaseDto {
   @IsString()
   engine_code?: string;
 
-  @ApiPropertyOptional()
+  /** `null` clears an optional vehicle detail; a missing key leaves it unchanged. */
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  plate?: string;
+  plate?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  color?: string;
+  color?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @Type(() => Number)
   @IsOptional()
   @IsInt()
   @Min(0)
-  mileage?: number;
+  mileage?: number | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  key_number?: string;
+  key_number?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  registration_certificate_no?: string;
+  registration_certificate_no?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date' })
+  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @IsOptional()
   @IsDateString()
-  first_registration_date?: string;
+  first_registration_date?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
-  fuel_type?: string;
+  fuel_type?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @Type(() => Number)
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(2000)
-  power_kw?: number;
+  power_kw?: number | null;
 
   @ApiPropertyOptional()
   @Type(() => Number)
@@ -124,6 +131,28 @@ export class PatchVehiclePurchaseDto {
   @Min(0.01)
   @MaxVehiclePrice()
   purchase_price?: number;
+
+  @ApiPropertyOptional({
+    enum: VehiclePurchaseTaxBasis,
+    nullable: true,
+    description:
+      'AUT-3579: how the car was bought; required to receive it from a business.',
+  })
+  @IsOptional()
+  @IsEnum(VehiclePurchaseTaxBasis)
+  tax_basis?: VehiclePurchaseTaxBasis | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 100 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  seller_invoice_number?: string | null;
+
+  @ApiPropertyOptional({ enum: ['USED', 'NEW', 'DEMO'] })
+  @IsOptional()
+  @IsIn(['USED', 'NEW', 'DEMO'])
+  inventory_role?: VehicleInventoryRole;
 
   @ApiPropertyOptional()
   @IsOptional()

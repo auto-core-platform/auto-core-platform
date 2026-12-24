@@ -44,18 +44,40 @@ function customer(id: string, email: string | null) {
   };
 }
 
-function setRow(id: string, customerId: string, email: string | null) {
+function setRow(
+  id: string,
+  customerId: string,
+  email: string | null,
+  extra: { blockLevel?: string; vehicleId?: string } = {},
+) {
   return {
     id,
     label: `Winter ${id.slice(0, 2)}`,
-    customer: customer(customerId, email),
+    customer: {
+      ...customer(customerId, email),
+      block_level: extra.blockLevel ?? 'NONE',
+    },
+    vehicle_id: extra.vehicleId ?? null,
     vehicle: { plate: 'W-1A' },
   };
 }
 
-function buildService(options: { role?: string; booking?: boolean } = {}) {
+function buildService(
+  options: {
+    role?: string;
+    booking?: boolean;
+    sets?: unknown[];
+    orders?: unknown[];
+    reminded?: unknown[];
+    created?: boolean;
+  } = {},
+) {
   const tx = {
-    legalEntity: { findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({ id: 'le-1' }) },
+    legalEntity: {
+      findFirst: jest
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValue({ id: 'le-1' }),
+    },
     customer: {
       findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({
         contact_email_ok: true,
@@ -73,16 +95,37 @@ function buildService(options: { role?: string; booking?: boolean } = {}) {
           where.customer_id === 'c-no-consent' ? [] : [SOFT_OPT_IN_EVENT],
         ),
     },
-    tyreSet: { updateMany: jest.fn<(args: object) => Promise<unknown>>().mockResolvedValue({ count: 1 }) },
+    tyreSet: {
+      updateMany: jest
+        .fn<(args: object) => Promise<unknown>>()
+        .mockResolvedValue({ count: 1 }),
+    },
   };
   const prisma = {
-    $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+    $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<unknown>) =>
+      fn(tx),
+    ),
     tyreSet: {
-      findMany: jest.fn<(args: object) => Promise<unknown[]>>().mockResolvedValue([
-        setRow(SET_OK, 'c-ok', 'anna@example.test'),
-        setRow(SET_NO_MAIL, 'c-no-mail', null),
-        setRow(SET_NO_CONSENT, 'c-no-consent', 'bob@example.test'),
-      ]),
+      findMany: jest
+        .fn<
+          (args: {
+            where: { swap_reminded_at?: unknown };
+          }) => Promise<unknown[]>
+        >()
+        .mockImplementation(async ({ where }) =>
+          where.swap_reminded_at
+            ? (options.reminded ?? [])
+            : (options.sets ?? [
+                setRow(SET_OK, 'c-ok', 'anna@example.test'),
+                setRow(SET_NO_MAIL, 'c-no-mail', null),
+                setRow(SET_NO_CONSENT, 'c-no-consent', 'bob@example.test'),
+              ]),
+        ),
+    },
+    workshopOrder: {
+      findMany: jest
+        .fn<(args: object) => Promise<unknown[]>>()
+        .mockResolvedValue(options.orders ?? []),
     },
     site: {
       findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({
@@ -96,29 +139,49 @@ function buildService(options: { role?: string; booking?: boolean } = {}) {
       }),
     },
     workshopOnlineBookingSettings: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({ public_slug: 'shop-ab12' }),
+      findFirst: jest
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValue({ public_slug: 'shop-ab12' }),
     },
     workshopAppointmentType: {
-      findFirst: jest.fn<() => Promise<unknown>>().mockResolvedValue({ id: 'type-tyre' }),
+      findFirst: jest
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValue({ id: 'type-tyre' }),
     },
   };
   const outbox = {
     enqueueInTx: jest
-      .fn<(t: unknown, input: { recipientKey: string }, now?: Date) => Promise<unknown>>()
+      .fn<
+        (
+          t: unknown,
+          input: { recipientKey: string },
+          now?: Date,
+        ) => Promise<unknown>
+      >()
       .mockImplementation(async (_t, input) =>
         input.recipientKey === 'customer:c-no-consent'
           ? { blocked: true, reason: 'MARKETING_PERMISSION_MISSING' }
-          : { blocked: false, id: `outbox-${input.recipientKey}`, created: true },
+          : {
+              blocked: false,
+              id: `outbox-${input.recipientKey}`,
+              created: options.created ?? true,
+            },
       ),
   };
-  const wakeUps = { enqueueWakeUp: jest.fn<(args: object) => Promise<void>>().mockResolvedValue() };
+  const wakeUps = {
+    enqueueWakeUp: jest
+      .fn<(args: object) => Promise<void>>()
+      .mockResolvedValue(),
+  };
   const clock = new TyreStorageClock();
   clock.setOverride(NOW);
   const tenantContext = {
     getTenantId: jest.fn<() => Promise<string>>().mockResolvedValue(TENANT),
     getAuthenticatedUser: jest.fn(() => ({ role: options.role ?? 'SALES' })),
   };
-  const siteContext = { getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE) };
+  const siteContext = {
+    getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE),
+  };
   const service = new TyreSwapReminderService(
     prisma as never,
     tenantContext as never,
@@ -183,7 +246,7 @@ describe('TyreSwapReminderService (AUT-2100)', () => {
       expect.objectContaining({
         tenantId: TENANT,
         eventType: 'TYRE_SWAP_REMINDER',
-        occurrenceId: `${SET_OK}:2026-12-11`,
+        occurrenceId: 'c-ok:2026-12-11',
         recipientKey: 'customer:c-ok',
         sourceEntityType: 'TyreSet',
         sourceEntityId: SET_OK,
@@ -194,7 +257,7 @@ describe('TyreSwapReminderService (AUT-2100)', () => {
     );
     expect(tx.tyreSet.updateMany).toHaveBeenCalledTimes(1);
     expect(tx.tyreSet.updateMany).toHaveBeenCalledWith({
-      where: { id: SET_OK, tenant_id: TENANT },
+      where: { id: { in: [SET_OK] }, tenant_id: TENANT },
       data: { swap_reminded_at: NOW },
     });
     expect(wakeUps.enqueueWakeUp).toHaveBeenCalledWith({
@@ -228,11 +291,127 @@ describe('TyreSwapReminderService (AUT-2100)', () => {
     expect(result.sample?.text).not.toContain('/book/');
   });
 
-  it.each(['TECH', 'ACCOUNTING'])('refuses %s with 403 on preview and send', async (role) => {
-    const { service, outbox } = buildService({ role });
+  it.each(['TECH', 'ACCOUNTING'])(
+    'refuses %s with 403 on preview and send',
+    async (role) => {
+      const { service, outbox } = buildService({ role });
 
-    await expect(service.preview({ tyreSetIds: [SET_OK] })).rejects.toThrow(ForbiddenException);
-    await expect(service.send({ tyreSetIds: [SET_OK] })).rejects.toThrow(ForbiddenException);
+      await expect(service.preview({ tyreSetIds: [SET_OK] })).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.send({ tyreSetIds: [SET_OK] })).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sends one mail per customer listing all of their sets', async () => {
+    const { service, outbox, tx } = buildService({
+      sets: [
+        setRow(SET_OK, 'c-ok', 'anna@example.test'),
+        setRow(SET_NO_MAIL, 'c-ok', 'anna@example.test'),
+      ],
+    });
+
+    const result = await service.send({ tyreSetIds: [SET_OK, SET_NO_MAIL] });
+
+    expect(result).toMatchObject({
+      sentIds: [SET_OK, SET_NO_MAIL],
+      sentCount: 1,
+      skipped: [],
+    });
+    expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
+    expect(outbox.enqueueInTx).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        email: expect.objectContaining({
+          subject: 'Erinnerung: Reifenwechsel für 2 Reifensätze',
+          text: expect.stringContaining(
+            '- Winter 11 (Kennzeichen W-1A)\n- Winter 22 (Kennzeichen W-1A)',
+          ),
+        }),
+      }),
+      NOW,
+    );
+    expect(tx.tyreSet.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [SET_OK, SET_NO_MAIL] }, tenant_id: TENANT },
+      data: { swap_reminded_at: NOW },
+    });
+  });
+
+  it('skips booked, fully blocked and recently reminded customers with reason and date', async () => {
+    const appointment = new Date('2026-12-14T08:00:00.000Z');
+    const reminded = new Date('2026-12-09T08:00:00.000Z');
+    const { service, prisma, outbox } = buildService({
+      sets: [
+        setRow(SET_OK, 'c-booked', 'a@example.test', { vehicleId: 'v-1' }),
+        setRow(SET_NO_MAIL, 'c-blocked', 'b@example.test', {
+          blockLevel: 'ALL',
+        }),
+        setRow(SET_NO_CONSENT, 'c-reminded', 'c@example.test'),
+      ],
+      orders: [
+        {
+          id: 'o-1',
+          order_number: 'WO-1',
+          vehicle_id: 'v-1',
+          scheduled_start_at: appointment,
+        },
+      ],
+      reminded: [{ customer_id: 'c-reminded', swap_reminded_at: reminded }],
+    });
+
+    const result = await service.send({
+      tyreSetIds: [SET_OK, SET_NO_MAIL, SET_NO_CONSENT],
+    });
+
+    expect(result).toEqual({
+      sentIds: [],
+      sentCount: 0,
+      skipped: [
+        {
+          tyreSetId: SET_OK,
+          reason: 'HAS_APPOINTMENT',
+          date: appointment.toISOString(),
+        },
+        { tyreSetId: SET_NO_MAIL, reason: 'CUSTOMER_BLOCKED' },
+        {
+          tyreSetId: SET_NO_CONSENT,
+          reason: 'RECENTLY_REMINDED',
+          date: reminded.toISOString(),
+        },
+      ],
+    });
     expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+    expect(prisma.tyreSet.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT,
+          swap_reminded_at: { gte: new Date('2026-11-27T09:00:00.000Z') },
+        }),
+      }),
+    );
+    expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: TENANT, site_id: SITE }),
+      }),
+    );
+  });
+
+  it('does not count or stamp a mail the outbox had already written', async () => {
+    const { service, tx, wakeUps } = buildService({ created: false });
+
+    const result = await service.send({ tyreSetIds: [SET_OK] });
+
+    expect(result.sentIds).toEqual([]);
+    expect(result.sentCount).toBe(0);
+    expect(result.skipped).toContainEqual({
+      tyreSetId: SET_OK,
+      reason: 'RECENTLY_REMINDED',
+      date: NOW.toISOString(),
+    });
+    expect(tx.tyreSet.updateMany).not.toHaveBeenCalled();
+    expect(wakeUps.enqueueWakeUp).not.toHaveBeenCalled();
   });
 });

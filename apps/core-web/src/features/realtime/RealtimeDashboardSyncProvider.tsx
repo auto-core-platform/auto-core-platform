@@ -3,14 +3,17 @@ import { useQueryClient } from '@tanstack/react-query'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import { consumeLocalSiteSwitch } from '@/api/local-site-switch'
+import { reportTenantMoved } from '@/api/tenant-write-context'
 import { siteKeys } from '@/api/sites'
 import { stockTransferKeys } from '@/api/stock-transfers'
+import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import { inventoryKeys } from '@/api/inventory'
 import { API_BASE_URL } from '@/api/client'
 import { useAuth } from '@/auth/AuthProvider'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
 import { getQueryKeysToInvalidateForEntity, getRealtimeInvalidationWindowMs, isEntityUpdatedPayload } from '@/features/realtime/dashboard-entity-map'
 import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
+import { announceLegacyOpenItemSnapshot } from '@/features/realtime/legacy-open-item-snapshot-notice'
 import { createRealtimeResync } from '@/features/realtime/realtime-resync'
 import { buildRealtimeSocketOptions, createHandshakeRetry } from '@/features/realtime/realtime-socket-options'
 import {
@@ -178,6 +181,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
       for (const queryKey of getQueryKeysToInvalidateForEntity(payload)) {
         echoSafeInvalidatorRef.current?.invalidate(queryKey)
       }
+      void announceLegacyOpenItemSnapshot(queryClient, payload)
     }
 
     const onStockTransferUpdated = (payload: unknown) => {
@@ -191,6 +195,8 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
         queryKey: inventoryKeys.all,
         refetchType: 'active',
       })
+      // All widget rows, also inactive ones: a dashboard opened later must not show the cached number.
+      void queryClient.invalidateQueries({ queryKey: dashboardWidgetKeys.source('stock-transfers') })
       window.dispatchEvent(new CustomEvent(STOCK_TRANSFER_NOTICE_EVENT, { detail: payload }))
     }
 
@@ -198,6 +204,8 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
     // data is stale at once. Both reset through the same cancel + clear + loading path as an in-tab switch.
     const onClaimsUpdated = (payload: unknown) => {
       if (!isClaimsUpdatedPayload(payload)) return
+      // A tenant switch: the shell decides, so typed input is not dropped without a notice (AUT-3221).
+      if (payload.activeTenantId) return reportTenantMoved(payload.activeTenantId)
 
       void (async () => {
         const currentUser = firebaseAuth?.currentUser
@@ -217,6 +225,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
 
     const onSiteContextUpdated = (payload: unknown) => {
       if (!isSiteContextUpdatedPayload(payload)) return
+      if (payload.switchedTenantId) return reportTenantMoved(payload.switchedTenantId)
       // Only the tab that switched the site holds its data already; any other tab refetches, even when its session
       // already shows the new site (a null site included).
       if (consumeLocalSiteSwitch(payload.siteId)) return

@@ -17,11 +17,27 @@ export function lostQty(line: Partial<Pick<TransferLine, 'lostQty'>>): number {
   return Number(line.lostQty ?? 0)
 }
 
-/** Shipped minus everything that is booked, under clarification or written off: what is still on the way. */
-export function outstandingQty(line: QtyLine): number {
-  const open =
-    Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty) - missingQty(line) - lostQty(line)
-  return Math.round(open * 1000) / 1000
+/** Announced return that the source site has not accepted yet. */
+export function returningQty(line: { returningQty?: string }): number {
+  return Number(line.returningQty ?? 0)
+}
+
+/** Shipped minus everything booked, on the way back, under clarification or written off: what is still on the way. */
+export function outstandingQty(line: QtyLine & { returningQty?: string }): number {
+  const rest =
+    Number(line.shippedQty) -
+    Number(line.receivedQty) -
+    Number(line.returnedQty) -
+    returningQty(line) -
+    missingQty(line) -
+    lostQty(line)
+  // Quantities have three decimals; rounding drops float remainders such as 0.8 - 0.7 - 0.1.
+  return Math.round(rest * 1000) / 1000
+}
+
+/** True while the destination still has something to receive or report (AUT-3543). */
+export function hasOutstanding(transfer: { lines: readonly (QtyLine & { returningQty?: string })[] }): boolean {
+  return transfer.lines.some((line) => outstandingQty(line) > 0)
 }
 
 function isBooked(line: QtyLine) {

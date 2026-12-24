@@ -4,12 +4,17 @@ import { useTranslation } from "react-i18next"
 import { CustomerSearch } from "@/components/sales/CustomerSearch"
 import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
 import { DateField } from "@/components/ui/date-field"
+import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
+import type { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
+import type { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
+
+type InvalidDraftDates = ReturnType<typeof useInvalidDateFields<(typeof DRAFT_DATE_FIELDS)[number]>>
 
 const toIso = (date: Date | null) => (date ? format(date, "yyyy-MM-dd") : "")
 const fromIso = (iso: string) => {
@@ -17,41 +22,48 @@ const fromIso = (iso: string) => {
   return parsed && isValid(parsed) ? parsed : null
 }
 
-/** One date input of the draft; an empty value stays empty and shows a field error instead of crashing. */
-function DraftDateField({ id, label, value, onChange, optional = false, error }: {
+const LABEL_CLASS = "text-muted-foreground uppercase text-xs font-bold tracking-wider"
+const FIELD_CLASS = "flex flex-col items-start gap-2 @2xl:items-end"
+
+/** One optional date input of the draft. */
+function DraftDateField({ id, label, value, onChange, hint, error, invalid, onInvalidChange }: {
   id: string
   label: string
   value: Date | null
   onChange: (date: Date | null) => void
-  /** An optional field may stay empty without an error. */
-  optional?: boolean
-  /** A specific error that replaces the required message. */
+  /** Explains what an empty field means, behind the info icon. */
+  hint?: { label: string; text: string }
   error?: string
+  /** The field holds a text that is no date; it shows its own reason. */
+  invalid?: boolean
+  onInvalidChange?: (invalid: boolean) => void
 }) {
-  const { t } = useTranslation("sales")
-  const errorId = `${id}-error`
   return (
-    <div className="flex flex-col items-start gap-2 @2xl:items-end">
-      <Label htmlFor={id} className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
-        {label}
-      </Label>
+    <div className={FIELD_CLASS}>
+      <div className="flex items-center gap-1">
+        <Label htmlFor={id} className={LABEL_CLASS}>
+          {label}
+        </Label>
+        {hint && <InfoHint label={hint.label}>{hint.text}</InfoHint>}
+      </div>
       <DateField
         id={id}
         className="@2xl:text-right"
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
+        onInvalidChange={onInvalidChange}
       />
-      {(error || (!value && !optional)) && (
-        <p id={errorId} role="alert" className="text-xs text-destructive">
-          {error ?? t("invoices.draft.dateRequired")}
+      {!invalid && error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+          {error}
         </p>
       )}
     </div>
   )
 }
 
-/** The bill-to customer with its address, and the invoice and due dates. */
-export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
+/** The bill-to customer with its address, and the invoice dates. The invoice date is set on issue. */
+export function InvoiceDraftParties({ editor, dates }: { editor: InvoiceEditor; dates?: InvalidDraftDates }) {
   const { t } = useTranslation("sales")
 
   return (
@@ -74,32 +86,35 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
       </div>
 
       <div className="space-y-4 @2xl:text-right">
-        <DraftDateField
-          id="invoice-draft-date"
-          label={t("invoices.draft.invoiceDate")}
-          value={editor.date}
-          onChange={editor.setDate}
-        />
+        <div className={FIELD_CLASS}>
+          <p className={LABEL_CLASS}>{t("invoices.draft.invoiceDate")}</p>
+          <p className="text-sm" data-testid="invoice-draft-date">{t("invoices.draft.setOnIssue")}</p>
+        </div>
         <DraftDateField
           id="invoice-draft-due-date"
+          invalid={dates?.invalid.dueDate}
+          onInvalidChange={dates?.report.dueDate}
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
           onChange={editor.setDueDate}
-          error={dueBeforeInvoiceDate(editor.date, editor.dueDate) ? t("invoices.draft.dueBeforeInvoiceDate") : undefined}
+          hint={{ label: t("invoices.draft.dueDateHintLabel"), text: t("invoices.draft.dueDateHint") }}
+          error={dueBeforeInvoiceDate(new Date(), editor.dueDate) ? t("invoices.draft.dueBeforeInvoiceDate") : undefined}
         />
         <DraftDateField
           id="invoice-draft-supply-date"
+          invalid={dates?.invalid.supplyDate}
+          onInvalidChange={dates?.report.supplyDate}
           label={t("invoices.draft.supplyDate")}
           value={editor.supplyDate}
           onChange={editor.setSupplyDate}
-          optional
         />
         <DraftDateField
           id="invoice-draft-supply-date-to"
+          invalid={dates?.invalid.supplyDateTo}
+          onInvalidChange={dates?.report.supplyDateTo}
           label={t("invoices.draft.supplyDateTo")}
           value={editor.supplyDateTo}
           onChange={editor.setSupplyDateTo}
-          optional
           error={
             supplyDateRangeError(editor.supplyDate, editor.supplyDateTo)
               ? t("invoices.draft.supplyRangeInvalid")

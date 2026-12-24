@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent, LeaveRequest } from '@/api/hr'
-import { buildTeamAttendanceRows, formatMinutes, isOnLeaveOn } from './team-attendance'
+import { formatMinutes } from './format-minutes'
+import { buildTeamAttendanceRows, isOnLeaveOn } from './team-attendance'
 
 const base = { source: 'SELF', createdAt: '2026-08-23T00:00:00Z', voided: false, needsReview: false } as const
 
@@ -10,7 +11,7 @@ function ev(id: string, employeeId: string, type: AttendanceEvent['type'], at: s
 }
 
 const dayTotal = (employeeId: string, day: string, workMinutes: number, pauseMinutes = 0): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes, doctorMinutes: 0, incomplete: false,
+  employeeId, day, workMinutes, pauseMinutes, doctorMinutes: 0, breakMissing: false, incomplete: false, shifts: [],
 })
 
 const people = [{ id: 'b', name: 'Bea' }, { id: 'a', name: 'Anna' }]
@@ -57,12 +58,23 @@ describe('buildTeamAttendanceRows', () => {
   })
 
   it('flags auto-closed shifts and leave', () => {
-    const events = [ev('1', 'a', 'CLOCK_OUT', '2026-08-23T21:59:00Z', { needsReview: true })]
+    const events = [ev('1', 'a', 'CLOCK_OUT', '2026-08-23T21:59:00Z', { needsReview: true, source: 'AUTO_SHIFT_CLOSE' })]
     const leave = [{ employeeId: 'b', status: 'BOOKED', startOn: '2026-08-23', endOn: '2026-08-23' }] as LeaveRequest[]
     const rows = buildTeamAttendanceRows(people, events, leave, '2026-08-23', [])
 
-    expect(rows[0].autoClosed).toBe(true)
+    expect(rows[0].review).toMatchObject({ reason: 'AUTO' })
     expect(rows[1]).toMatchObject({ status: 'ON_LEAVE', onLeave: true })
+  })
+})
+
+describe('review reason (AUT-3011)', () => {
+  it('calls a self-ended long shift long, not auto-closed', () => {
+    const events = [
+      ev('1', 'a', 'CLOCK_IN', '2026-08-23T04:00:00Z', { needsReview: true }),
+      ev('2', 'a', 'CLOCK_OUT', '2026-08-23T19:00:00Z', { needsReview: true }),
+    ]
+
+    expect(buildTeamAttendanceRows(people, events, [], '2026-08-23', [])[0].review).toMatchObject({ reason: 'LONG', minutes: 900 })
   })
 })
 

@@ -345,6 +345,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
+  'StockTransferController.acceptReturn': op(
+    'stock.transfer.receive',
+    BACK_OFFICE,
+    'site',
+    ['site_membership'],
+  ),
   'StockTransferController.found': op(
     'stock.transfer.return',
     BACK_OFFICE,

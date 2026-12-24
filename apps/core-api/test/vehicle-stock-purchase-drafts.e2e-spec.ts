@@ -47,6 +47,7 @@ describe('Vehicle stock trading (e2e)', () => {
     const validBody = () => ({
       seller_type: 'VENDOR',
       vendor_id: vendorId,
+      tax_basis: 'DEALER_MARGIN',
       vin: vin('IDENT1'),
       make: 'Volkswagen',
       model: 'Passat',
@@ -105,6 +106,56 @@ describe('Vehicle stock trading (e2e)', () => {
     });
   });
 
+  it('clears optional details of a draft sent as null and keeps omitted ones (AUT-3572)', async () => {
+    const details = {
+      plate: 'W-123TT',
+      color: 'Rot',
+      mileage: 1000,
+      key_number: 'K-1',
+      registration_certificate_no: 'ZB-1',
+      first_registration_date: new Date().toISOString().slice(0, 10),
+      fuel_type: 'DIESEL',
+      power_kw: 110,
+    };
+    const created = await request(app.getHttpServer())
+      .post('/api/vehicle-purchases')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        seller_type: 'VENDOR',
+        vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
+        vin: vin('CLEAR1'),
+        make: 'Volkswagen',
+        model: 'Passat',
+        year: 2016,
+        purchase_price: 8000,
+        ...details,
+      })
+      .expect(201);
+    const url = `/api/vehicle-purchases/${created.body.id}`;
+
+    const kept = await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ make: 'VW' })
+      .expect(200);
+    expect(kept.body).toMatchObject({ plate: 'W-123TT', power_kw: 110 });
+
+    const cleared = Object.fromEntries(
+      Object.keys(details).map((key) => [key, null]),
+    );
+    await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(cleared)
+      .expect(200);
+    const stored = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(stored.body).toMatchObject(cleared);
+  });
+
   it('keeps draft purchases off the default list and lists them under PURCHASE_DRAFT', async () => {
     const draftVin = vin('DRAFT1');
     const createRes = await request(app.getHttpServer())
@@ -113,6 +164,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: draftVin,
         make: 'Volkswagen',
         model: 'Passat',
@@ -163,6 +215,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('DEL01'),
         make: 'Volkswagen',
         model: 'Polo',
@@ -205,6 +258,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: draftVin,
         make: 'Volkswagen',
         model: 'Tiguan',
@@ -244,6 +298,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('PGMX1'),
         make,
         model: 'DraftOne',
@@ -257,6 +312,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('PGMX2'),
         make,
         model: 'DraftTwo',
@@ -275,12 +331,22 @@ describe('Vehicle stock trading (e2e)', () => {
 
     const page1 = await request(app.getHttpServer())
       .get('/api/vehicle-stock')
-      .query({ search: make, stock_status: 'PURCHASE_DRAFT', limit: '1', page: '1' })
+      .query({
+        search: make,
+        stock_status: 'PURCHASE_DRAFT',
+        limit: '1',
+        page: '1',
+      })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     const page2 = await request(app.getHttpServer())
       .get('/api/vehicle-stock')
-      .query({ search: make, stock_status: 'PURCHASE_DRAFT', limit: '1', page: '2' })
+      .query({
+        search: make,
+        stock_status: 'PURCHASE_DRAFT',
+        limit: '1',
+        page: '2',
+      })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     const vehicles = await request(app.getHttpServer())
@@ -309,6 +375,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('LEDGR1'),
         make: 'Volkswagen',
         model: 'Caddy',

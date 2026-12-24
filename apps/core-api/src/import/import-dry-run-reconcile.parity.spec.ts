@@ -1,5 +1,5 @@
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
-import { parseCsvFile, rowToRecord, serializeCsv } from './csv-parse.util.js';
+import { parseCsvFile, serializeCsv } from './csv-parse.util.js';
 import { planCustomerDryRun } from './customer-import.dry-run.js';
 import { planVehiclePartyDryRun } from './vehicle-party-import.dry-run.js';
 import { planVehicleDryRun } from './vehicle-import.dry-run.js';
@@ -69,13 +69,10 @@ async function replanUnit(
   const rowNos = [...unit.replan_row_nos].sort((a, b) => a - b);
   const records = rowNos.map((rowNo) => ({
     rowNo,
-    record: rowToRecord(parsed.headers, parsed.rows[rowNo - 1]),
+    headers: parsed.headers,
+    cells: parsed.rows[rowNo - 1],
   }));
-  const sparse = toParsedCsvFromRecords(
-    parsed.headers,
-    records,
-    parsed.sha256 ?? 'test-sha',
-  );
+  const sparse = toParsedCsvFromRecords(records, parsed.sha256 ?? 'test-sha');
   const replanned = await plan(
     {
       ...input,
@@ -181,6 +178,83 @@ describe('dry-run reconcile parity (sync vs batched + range replan)', () => {
     );
     expect(signatures(batched)).toEqual(signatures(sync));
   });
+
+  it.each([
+    ['upload', [] as string[], [] as string[], 6],
+    [
+      're-imported error report',
+      ['row_no'],
+      ['error_field', 'error_message', 'error_code'],
+      7,
+    ],
+  ])(
+    'keeps the picked one of two repeated headings through the replan (%s)',
+    async (_variant, before, after, position) => {
+      const mapping = {
+        external_id: 'id',
+        type: 'type',
+        first_name: 'first',
+        last_name: 'last',
+        email: 'email',
+        phone: `Telefon (Spalte ${position})`,
+      };
+      const source = [
+        ['c1', 'PRIVATE', 'A', 'One', 'dup@example.com', '111', '222'],
+        ['c2', 'PRIVATE', 'B', 'Two', '', '333', '444'],
+        ['c3', 'PRIVATE', 'C', 'Three', '', '555', '666'],
+        ['c4', 'PRIVATE', 'D', 'Four', 'dup@example.com', '777', '888'],
+      ];
+      const parsed = parseCsvFile(
+        Buffer.from(
+          serializeCsv(
+            [
+              ...before,
+              'id',
+              'type',
+              'first',
+              'last',
+              'email',
+              'Telefon',
+              'Telefon',
+              ...after,
+            ],
+            source.map((cells) => [
+              ...before.map(() => '1'),
+              ...cells,
+              ...after.map(() => ''),
+            ]),
+          ),
+          'utf8',
+        ),
+      );
+      const input = {
+        tenantId: 'tenant-1',
+        sourceSystem: 'legacy',
+        mapping,
+        options: {},
+      };
+      const plan = (dryRunInput: ImportDryRunInput, slice: ParsedCsv) =>
+        planCustomerDryRun(prisma as never, dryRunInput, slice);
+      const sync = await plan(input, parsed);
+      const batched = await planBatched(plan, input, parsed);
+      await replanUnit(
+        plan,
+        input,
+        parsed,
+        {
+          context_from_row: 1,
+          context_to_row: 4,
+          replan_row_nos: [1, 4],
+        },
+        batched,
+      );
+      expect(batched[0].normalized).toMatchObject({ phone: '111' });
+      expect(signatures(batched)).toEqual(signatures(sync));
+      expect(batched.map((row) => row.normalized)).toEqual(
+        sync.map((row) => row.normalized),
+      );
+    },
+  );
 
   it('customer duplicate email across four batch windows (batch size 2) matches sync', async () => {
     const mapping = {

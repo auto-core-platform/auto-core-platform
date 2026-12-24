@@ -230,7 +230,7 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
       <div className="col-span-2 flex items-end gap-2 xl:col-span-1">
         <div className="min-w-0 flex-1 space-y-1 xl:flex-none">
           <Label>{t('tyreStorage.list.filters.plateVin')}</Label>
-          <Input
+          <Input data-list-filter
             className="max-w-md min-h-11 text-base"
             placeholder={t('tyreStorage.list.filters.searchPlateVin')}
             value={props.search}

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { MissingCustomerField } from '@/lib/customer-identity-error'
+import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import type { Invoice } from '@/api/types'
 import type { IssueInvoiceTotals } from '../components/IssueInvoiceConfirmDialog'
 
@@ -8,6 +9,7 @@ export function useIssueConfirmState() {
   const [isOpen, setIsOpen] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
   const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
+  const [numberTaken, setNumberTaken] = useState<InvoiceNumberTakenNotice | null>(null)
   const requestRunning = useRef(false)
   /** The save-then-confirm request is a single flight: false when one already runs (a second click joins it). */
   const beginRequest = useCallback(() => {
@@ -18,7 +20,7 @@ export function useIssueConfirmState() {
   const endRequest = useCallback(() => {
     requestRunning.current = false
   }, [])
-  return { isOpen, setIsOpen, isConfirming, setIsConfirming, missingFields, setMissingFields, beginRequest, endRequest }
+  return { isOpen, setIsOpen, isConfirming, setIsConfirming, missingFields, setMissingFields, numberTaken, setNumberTaken, beginRequest, endRequest }
 }
 
 /**
@@ -50,6 +52,7 @@ export function buildIssueDialogProps(params: {
   invoice: Invoice | null | undefined
   totals: IssueInvoiceTotals
   missingFields: MissingCustomerField[]
+  numberTaken: InvoiceNumberTakenNotice | null
   onCancel: () => void
   onConfirm: () => Promise<void>
 }) {
@@ -59,6 +62,7 @@ export function buildIssueDialogProps(params: {
     totals: params.totals,
     isIssuing: params.isConfirming || params.issuePending,
     missingFields: params.missingFields,
+    numberTaken: params.numberTaken,
     onCancel: params.onCancel,
     onConfirm: () => void params.onConfirm(),
   }

@@ -28,6 +28,10 @@
       "subject": "Erinnerung: Reifenwechsel für {{setLabel}}",
       "body": "Ihr bei uns eingelagerter Reifensatz {{setLabel}} (Kennzeichen {{plate}}) ist demnächst für den saisonalen Wechsel fällig.",
       "bodyNoPlate": "Ihr bei uns eingelagerter Reifensatz {{setLabel}} ist demnächst für den saisonalen Wechsel fällig.",
+      "subjectMany": "Erinnerung: Reifenwechsel für {{setCount}} Reifensätze",
+      "bodyMany": "Ihre bei uns eingelagerten Reifensätze sind demnächst für den saisonalen Wechsel fällig:",
+      "setLine": "- {{setLabel}} (Kennzeichen {{plate}})",
+      "setLineNoPlate": "- {{setLabel}}",
       "booking": "Buchen Sie Ihren Termin für den Reifenwechsel online: {{bookingUrl}}",
       "call": "Gerne vereinbaren wir Ihren Termin für den Reifenwechsel auch telefonisch. {{contactSentence}}"
     },
@@ -73,13 +77,17 @@
       "subject": "Terminbestätigung {{when}}",
       "intro": "Ihr Termin bei {{workshop}} ist bestätigt.",
       "when": "Termin: {{when}}",
+      "movedSubject": "Neuer Termin {{when}} statt {{requested}}",
+      "movedIntro": "Ihr Wunschtermin am {{requested}} ist bei {{workshop}} nicht möglich. Wir haben stattdessen den Termin am {{when}} für Sie reserviert.",
       "type": "Art: {{type}}",
       "place": "Adresse: {{address}}",
       "phone": "Telefon: {{phone}}",
       "cancel": "Zum Absagen oder Ändern rufen Sie uns an oder antworten Sie auf diese E-Mail.",
       "note": "Dies ist eine Terminbestätigung, keine Auftragserteilung.",
       "addedSubject": "Ihre Anfrage bei {{workshop}}",
-      "addedIntro": "Ihre Anfrage wurde zu Ihrem bestehenden Auftrag bei {{workshop}} hinzugefügt. Den Termin stimmen wir mit Ihnen ab."
+      "addedIntro": "Ihre Anfrage wurde zu Ihrem bestehenden Auftrag bei {{workshop}} hinzugefügt. Den Termin stimmen wir mit Ihnen ab.",
+      "addedToAppointment": "Wir erledigen {{type}} bei Ihrem Termin am {{when}} mit.",
+      "wishDropped": "Ihr Wunschtermin am {{when}} entfällt."
     },
     "rejected": {
       "subject": "Ihre Terminanfrage bei {{workshop}}",
@@ -94,6 +102,10 @@
         "EXPIRED": "Die Reservierung ist abgelaufen.",
         "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist derzeit nicht verfügbar."
       }
+    },
+    "cancelled": {
+      "subject": "Termin abgesagt: {{when}}",
+      "intro": "Ihr Termin bei {{workshop}} wurde abgesagt."
     },
     "otp": {
       "subject": "Ihr Bestätigungscode für {{workshop}}",

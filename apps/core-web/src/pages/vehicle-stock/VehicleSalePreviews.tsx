@@ -3,9 +3,80 @@ import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { formatCurrency } from '@/lib/utils'
+import { formatNumber } from '@/lib/format'
 import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
+import type { SaleDeposit } from './sale-deposit'
+import { previewVatRate, saleTaxScheme, type SaleTaxScheme } from './sale-tax'
 
-/** Cost basis, margin VAT and tax mode the invoice will use. */
+function PreviewValue({ label, value, testId }: { label: string; value: string; testId?: string }) {
+  return (
+    <div data-testid={testId}>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="font-medium">{value}</div>
+    </div>
+  )
+}
+
+/** Net, VAT and gross of a standard-VAT sale, as the invoice will show them. */
+function StandardAmounts({ sale }: { sale: VehicleSale | undefined }) {
+  const { t } = useTranslation('vehicleStock')
+  const money = useMoneyOrDash()
+  const rate = previewVatRate(sale?.net_price_preview, sale?.vat_preview)
+  return (
+    <>
+      <PreviewValue testId="sale-preview-net" label={t('sale.preview.net')} value={money(sale?.net_price_preview)} />
+      <PreviewValue
+        testId="sale-preview-vat"
+        label={rate === null ? t('sale.preview.vat') : t('sale.preview.vatRate', { rate: formatNumber(rate) })}
+        value={money(sale?.vat_preview)}
+      />
+      <PreviewValue testId="sale-preview-gross" label={t('sale.preview.gross')} value={money(sale?.sale_price)} />
+    </>
+  )
+}
+
+function useMoneyOrDash() {
+  const { t } = useTranslation('vehicleStock')
+  return (value: string | number | null | undefined) => (value != null ? formatCurrency(value) : t('shared.emDash'))
+}
+
+/** The internal figures; the API omits them without the cost right. */
+function CostAmounts({
+  sale,
+  vehicle,
+  scheme,
+}: {
+  sale: VehicleSale | undefined
+  vehicle: VehicleStockDetail | undefined
+  scheme: SaleTaxScheme
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const money = useMoneyOrDash()
+  return (
+    <>
+      <PreviewValue
+        testId="sale-preview-purchase-price"
+        label={t('sale.preview.purchasePrice')}
+        value={money(sale?.purchase_price_preview)}
+      />
+      <PreviewValue label={t('sale.preview.costBasis')} value={money(sale?.cost_basis_preview ?? (scheme === 'margin' ? vehicle?.cost_basis : undefined))} />
+      {scheme === 'margin' ? (
+        <PreviewValue
+          testId="sale-preview-margin-vat"
+          label={t('sale.preview.marginVat')}
+          value={money(sale?.margin_vat_preview)}
+        />
+      ) : null}
+      <PreviewValue
+        testId="sale-preview-gross-profit"
+        label={t('sale.preview.grossProfit')}
+        value={money(sale?.gross_profit_preview)}
+      />
+    </>
+  )
+}
+
+/** The amounts and the tax type the invoice will use. */
 export function VehicleSaleTaxPreview({
   sale,
   vehicle,
@@ -15,29 +86,14 @@ export function VehicleSaleTaxPreview({
 }) {
   const { t } = useTranslation('vehicleStock')
   const access = useAccess()
-  const emDash = t('shared.emDash')
-  const vatPreview = sale?.margin_vat_preview
-  const costPreview = sale?.cost_basis_preview ?? vehicle?.cost_basis
+  const scheme = saleTaxScheme(sale, vehicle)
   // Cost and margin VAT are internal: hidden for members without the cost right (the API omits them too).
   const showCost = can(access, 'vehicle_stock.cost.read')
   return (
-    <div className="rounded-lg border p-4 grid gap-3 md:grid-cols-3">
-      {showCost && (
-        <>
-          <div>
-            <div className="text-xs text-muted-foreground">{t('sale.preview.costBasis')}</div>
-            <div className="font-medium">{costPreview != null ? formatCurrency(costPreview) : emDash}</div>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">{t('sale.preview.marginVat')}</div>
-            <div className="font-medium">{vatPreview != null ? formatCurrency(vatPreview) : emDash}</div>
-          </div>
-        </>
-      )}
-      <div>
-        <div className="text-xs text-muted-foreground">{t('sale.preview.taxMode')}</div>
-        <div className="font-medium">{t('sale.preview.taxModeMarginScheme')}</div>
-      </div>
+    <div className="rounded-lg border p-4 grid gap-3 md:grid-cols-4">
+      {scheme === 'standard' ? <StandardAmounts sale={sale} /> : null}
+      {showCost ? <CostAmounts sale={sale} vehicle={vehicle} scheme={scheme} /> : null}
+      <PreviewValue label={t('sale.preview.taxMode')} value={t(`tax.${scheme}`)} />
     </div>
   )
 }
@@ -65,6 +121,21 @@ export function VehicleSaleTradeInSummary({ sale }: { sale: VehicleSale | undefi
           {sale.amount_due_preview != null ? formatCurrency(sale.amount_due_preview) : t('shared.emDash')}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** The reservation deposit and what is left to collect; the invoice itself still shows the full amount. */
+export function VehicleSaleDepositNotice({ deposit }: { deposit: SaleDeposit | null }) {
+  const { t } = useTranslation('vehicleStock')
+  if (!deposit) return null
+  return (
+    <div className="space-y-1 rounded-lg border p-4" data-testid="sale-deposit">
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm font-medium">
+        <span>{t('reservation.depositLine', { amount: formatCurrency(deposit.amount) })}</span>
+        {deposit.rest === null ? null : <span>{t('sale.deposit.rest', { amount: formatCurrency(deposit.rest) })}</span>}
+      </div>
+      {deposit.rest === null ? null : <p className="text-sm text-destructive">{t('sale.deposit.notOnInvoice')}</p>}
     </div>
   )
 }

@@ -145,3 +145,27 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe('SalesPickService.findScope (AUT-3356)', () => {
+  const build = (siteId: string | null) =>
+    new SalesPickService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { resolveSiteId: jest.fn().mockResolvedValue(siteId) } as never,
+    );
+
+  it('returns the tenant and the active site', async () => {
+    await expect(build('site-1').findScope()).resolves.toEqual({
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+    });
+  });
+
+  it('returns nothing without an active site', async () => {
+    await expect(build(null).findScope()).resolves.toBeUndefined();
+  });
+});

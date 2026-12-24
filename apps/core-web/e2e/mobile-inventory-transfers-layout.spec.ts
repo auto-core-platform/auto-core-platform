@@ -99,8 +99,8 @@ for (const width of [375, 390, 1280] as const) {
         const card = page.getByText('TR-2026-0001')
         await expect(card).toBeVisible()
         await expect(page.getByText('Vienna Workshop → Graz Branch')).toBeVisible()
-        const box = await card.boundingBox()
-        expect(box!.y + box!.height).toBeLessThanOrEqual(900)
+        // Retries across a re-render of the list, unlike a one-off boundingBox() read.
+        await expect(card).toBeInViewport({ ratio: 1 })
       }
       if (width >= 768) {
         // Desktop: the chips must not slide under the toolbar buttons.

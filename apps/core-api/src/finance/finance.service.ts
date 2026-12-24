@@ -1,4 +1,12 @@
 import {
+  assertSeriesPrefixesDistinct,
+  assertCreditNotePrefixFree,
+  assertCreditNoteSeriesFree,
+  nextCreditNoteNumber,
+  seriesYear,
+  withNormalizedCreditNotePrefix,
+} from '../credit-notes/credit-note-series.helpers.js';
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -14,14 +22,15 @@ import {
   listActiveLegalEntities,
   loadLegalEntityLockDate,
   INVOICE_PREFIX_IN_USE_CODE,
+  INVOICE_PREFIX_USED_BY_CREDIT_NOTES_CODE,
   mirrorPrimaryToTenantSettings,
+  primaryLegalEntityId,
   resolveLegalEntityId,
   type LegalEntityFinanceSettingsRow,
 } from './legal-entity-finance-settings.helpers.js';
-import {
-  INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
-  withNormalizedInvoicePrefix,
-} from './finance-invoice-prefix.helpers.js';
+import { recordEntityLockDateAudit } from './finance-lock-date-audit.js';
+import { withNormalizedInvoicePrefix } from './finance-invoice-prefix.helpers.js';
+import { setNextInvoiceNumber } from './invoice-number-series.helpers.js';
 import type { RevenueGroupWarningDto as RevenueGroupWarning } from './dto/finance-response.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import {
@@ -41,6 +50,7 @@ import {
   assertTenantOwner,
 } from '../site/site.authorization.js';
 import {
+  assertInvoiceSeriesFree,
   calendarDateInTimeZone,
   calendarYearInTimeZone,
   DEFAULT_INVOICE_PREFIX,
@@ -64,6 +74,11 @@ import {
   previousComparisonPeriod,
 } from './finance-revenue-report.period.js';
 import { assertDefaultRevenueGroupsValid } from './default-revenue-groups.helpers.js';
+import {
+  clearDefaultRevenueGroup,
+  runRevenueGroupWrite,
+  writeRevenueGroupUpdate,
+} from './revenue-group-default.js';
 import type { RevenueReportResult } from './finance-revenue-report.types.js';
 
 const MAX_REPORT_DAYS = 366;
@@ -83,53 +98,9 @@ export type GetRevenueReportParams = {
   /** Site-scoped (default) or tenant-wide across all sites. */
   scope?: 'site' | 'tenant';
   enforce_report_role?: boolean;
+  /** Adds the per-document amounts behind the totals (AUT-4415). */
+  include_documents?: boolean;
 };
-
-async function advanceInvoiceSequence(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  legalEntityId: string,
-  sequenceYear: number,
-  nextInvoiceNumber: number,
-): Promise<void> {
-  const scope = { tenant_id: tenantId, legal_entity_id: legalEntityId };
-  const existing = await tx.invoiceSequence.findFirst({
-    where: { ...scope, year: sequenceYear },
-    select: { current: true },
-  });
-
-  if (!existing) {
-    await tx.invoiceSequence.create({
-      data: { ...scope, year: sequenceYear, current: nextInvoiceNumber - 1 },
-    });
-    return;
-  }
-
-  if (nextInvoiceNumber <= existing.current) {
-    throw new ConflictException({
-      code: INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
-      message: `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number (${existing.current}) for ${sequenceYear}.`,
-      highestIssued: String(existing.current),
-    });
-  }
-
-  const updated = await tx.invoiceSequence.updateMany({
-    where: { ...scope, year: sequenceYear, current: { lt: nextInvoiceNumber } },
-    data: { current: nextInvoiceNumber - 1 },
-  });
-  if (updated.count === 0) {
-    // A concurrent invoice raised the counter: report the value as it is now.
-    const latest = await tx.invoiceSequence.findFirst({
-      where: { ...scope, year: sequenceYear },
-      select: { current: true },
-    });
-    throw new ConflictException({
-      code: INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
-      message: `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number for ${sequenceYear}.`,
-      highestIssued: String((latest ?? existing).current),
-    });
-  }
-}
 
 /** A lock date must lie strictly before today (site time zone); it cannot be undone. */
 function assertLockDateBeforeToday(
@@ -206,34 +177,106 @@ async function assertLockDateUpdate(
   assertValidLockDateTransition(existingLockDate, nextLockDate);
 }
 
-async function maybeAdvanceInvoiceSequence(
+/** A new credit note prefix must be free and must not lead into issued credit numbers (AUT-2948). */
+async function assertCreditNotePrefixChange(
   tx: Prisma.TransactionClient,
-  tenantId: string,
-  legalEntityId: string,
+  current: LegalEntityFinanceSettingsRow,
+  input: EntitySettingsUpdate,
+): Promise<void> {
+  const { tenantId, legalEntityId, siteId, creditNotePrefix } = input;
+  if (
+    creditNotePrefix === undefined ||
+    creditNotePrefix === current.credit_note_prefix
+  ) {
+    return;
+  }
+  // Same row lock as issuing, so no credit note is numbered between this check and the write.
+  await tx.legalEntityFinanceSettings.update({
+    where: { id: current.id },
+    data: { updatedAt: new Date() },
+  });
+  await assertCreditNotePrefixFree(
+    tx,
+    tenantId,
+    legalEntityId,
+    creditNotePrefix,
+  );
+  const year = calendarYearInTimeZone(
+    new Date(),
+    await resolveSiteTimeZone(tx, tenantId, siteId),
+  );
+  await assertCreditNoteSeriesFree(tx, tenantId, {
+    legalEntityId,
+    prefix: creditNotePrefix,
+    year,
+    nextNumber: await nextCreditNoteNumber(
+      tx,
+      tenantId,
+      legalEntityId,
+      seriesYear(creditNotePrefix, year),
+    ),
+  });
+}
+
+async function applyInvoiceSeriesChange(
+  tx: Prisma.TransactionClient,
   activeSiteId: string | null,
-  currentPrefix: string | undefined,
+  current: LegalEntityFinanceSettingsRow & { id: string },
+  series: { tenantId: string; legalEntityId: string },
   data: Pick<
     UpdateFinanceSettingsDto,
     'invoice_prefix' | 'next_invoice_number'
   >,
 ): Promise<void> {
-  if (data.next_invoice_number === undefined) {
+  const prefix = data.invoice_prefix ?? current.invoice_prefix;
+  const nextNumber = data.next_invoice_number;
+  if (nextNumber === undefined) {
     return;
   }
-  const effectivePrefix =
-    data.invoice_prefix ?? currentPrefix ?? DEFAULT_INVOICE_PREFIX;
-  const timeZone = await resolveSiteTimeZone(tx, tenantId, activeSiteId);
-  const sequenceYear = effectivePrefix.includes('{YYYY}')
-    ? calendarYearInTimeZone(new Date(), timeZone)
-    : 0;
-
-  await advanceInvoiceSequence(
+  const timeZone = await resolveSiteTimeZone(tx, series.tenantId, activeSiteId);
+  await setNextInvoiceNumber(
     tx,
-    tenantId,
-    legalEntityId,
-    sequenceYear,
-    data.next_invoice_number,
+    {
+      ...series,
+      settingsId: current.id,
+      storedPrefix: current.invoice_prefix,
+      prefix,
+      sequenceYear: prefix.includes('{YYYY}')
+        ? calendarYearInTimeZone(new Date(), timeZone)
+        : 0,
+    },
+    nextNumber,
   );
+}
+
+/** A new prefix or next number must not lead into already issued numbers (AUT-3468). */
+async function assertNewSeriesFree(
+  tx: Prisma.TransactionClient,
+  current: LegalEntityFinanceSettingsRow,
+  input: EntitySettingsUpdate,
+): Promise<void> {
+  const { tenantId, legalEntityId, siteId, nextInvoiceNumber } = input;
+  const prefix = input.invoicePrefix ?? current.invoice_prefix;
+  if (nextInvoiceNumber === undefined && prefix === current.invoice_prefix) {
+    return;
+  }
+  await assertInvoiceSeriesFree(tx, tenantId, {
+    legalEntityId,
+    prefix,
+    year: calendarYearInTimeZone(
+      new Date(),
+      await resolveSiteTimeZone(tx, tenantId, siteId),
+    ),
+    nextNumber:
+      nextInvoiceNumber ??
+      (await currentNextInvoiceNumber(
+        tx,
+        tenantId,
+        legalEntityId,
+        { ...current, invoice_prefix: prefix },
+        siteId,
+      )),
+  });
 }
 
 /**
@@ -262,12 +305,45 @@ async function currentNextInvoiceNumber(
   return sequence ? sequence.current + 1 : DEFAULT_NEXT_INVOICE_NUMBER;
 }
 
+/** Next credit note number with and without {YYYY}, so the preview fits whatever prefix is typed. */
+async function currentNextCreditNoteNumbers(
+  db: Pick<Prisma.TransactionClient, 'creditNoteSequence' | 'site'>,
+  tenantId: string,
+  legalEntityId: string,
+  siteId: string | null,
+) {
+  const year = calendarYearInTimeZone(
+    new Date(),
+    await resolveSiteTimeZone(db, tenantId, siteId),
+  );
+  return {
+    next_credit_note_number: await nextCreditNoteNumber(
+      db,
+      tenantId,
+      legalEntityId,
+      year,
+    ),
+    next_credit_note_number_without_year: await nextCreditNoteNumber(
+      db,
+      tenantId,
+      legalEntityId,
+      0,
+    ),
+  };
+}
+
 function withEntitySettings<T extends object>(
   tenantSettings: T,
   entity: LegalEntityFinanceSettingsRow,
   legalEntities: Array<{ id: string; name: string }>,
+  creditNoteNumbers: {
+    next_credit_note_number: number;
+    next_credit_note_number_without_year: number;
+  },
 ) {
   return {
+    ...creditNoteNumbers,
+    credit_note_prefix: entity.credit_note_prefix,
     ...tenantSettings,
     legal_entities: legalEntities,
     legal_entity_id: entity.legal_entity_id,
@@ -284,6 +360,16 @@ async function assertInvoicePrefixFree(
   legalEntityId: string,
   prefix: string,
 ): Promise<void> {
+  const creditClash = await tx.legalEntityFinanceSettings.findFirst({
+    where: { tenant_id: tenantId, credit_note_prefix: prefix },
+    select: { id: true },
+  });
+  if (creditClash) {
+    throw new ConflictException({
+      code: INVOICE_PREFIX_USED_BY_CREDIT_NOTES_CODE,
+      message: 'Credit notes already use this prefix.',
+    });
+  }
   const clash = await tx.legalEntityFinanceSettings.findFirst({
     where: {
       tenant_id: tenantId,
@@ -308,6 +394,7 @@ type EntitySettingsUpdate = {
   lockDate: string | null | undefined;
   invoicePrefix: string | undefined;
   nextInvoiceNumber: number | undefined;
+  creditNotePrefix: string | undefined;
 };
 
 /** Validates and applies prefix, next number and lock date of one legal entity (and mirrors the primary one). */
@@ -328,18 +415,21 @@ async function updateEntitySettings(
     current.lock_date,
     input.lockDate,
   );
+  assertSeriesPrefixesDistinct(current, input);
   if (invoicePrefix !== undefined && invoicePrefix !== current.invoice_prefix) {
     await assertInvoicePrefixFree(tx, tenantId, legalEntityId, invoicePrefix);
   }
-  await maybeAdvanceInvoiceSequence(
+  await applyInvoiceSeriesChange(
     tx,
-    tenantId,
-    legalEntityId,
     input.siteId,
-    current.invoice_prefix,
+    current,
+    { tenantId, legalEntityId },
     { invoice_prefix: invoicePrefix, next_invoice_number: nextInvoiceNumber },
   );
+  await assertNewSeriesFree(tx, current, input);
+  await assertCreditNotePrefixChange(tx, current, input);
 
+  const creditNotePrefix = input.creditNotePrefix;
   const entityData = {
     ...(invoicePrefix !== undefined && { invoice_prefix: invoicePrefix }),
     ...(nextInvoiceNumber !== undefined && {
@@ -357,7 +447,22 @@ async function updateEntitySettings(
     data: entityData,
   });
   await mirrorPrimaryToTenantSettings(tx, tenantId, legalEntityId, entityData);
-  return updated;
+  // Credit note prefixes live on the entity row only, not on the tenant-wide one.
+  if (creditNotePrefix === undefined) return updated;
+  return tx.legalEntityFinanceSettings.update({
+    where: { id: current.id },
+    data: { credit_note_prefix: creditNotePrefix },
+  });
+}
+
+/** Takes the finance-settings row lock, then resolves the legal entity the write applies to. */
+async function lockAndResolveEntity(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  options: { legalEntityId?: string; siteId?: string },
+): Promise<string | null> {
+  await lockFinanceSettings(tx, tenantId);
+  return resolveLegalEntityId(tx, tenantId, options);
 }
 
 /** Settings only the tenant owner may change. */
@@ -375,7 +480,7 @@ export class FinanceService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  private async ensureTenantSettings(tenantId: string) {
+  async ensureTenantSettings(tenantId: string) {
     return this.prisma.financeSettings.upsert({
       where: { tenant_id: tenantId },
       update: {},
@@ -423,6 +528,12 @@ export class FinanceService {
         ),
       },
       await listActiveLegalEntities(this.prisma, tenantId),
+      await currentNextCreditNoteNumbers(
+        this.prisma,
+        tenantId,
+        entityId,
+        activeSite?.id ?? null,
+      ),
     );
   }
 
@@ -432,11 +543,14 @@ export class FinanceService {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
-    const normalized = withNormalizedInvoicePrefix(data);
+    const normalized = withNormalizedCreditNotePrefix(
+      withNormalizedInvoicePrefix(data),
+    );
     const {
       lock_date: rawLockDate,
       invoice_prefix,
       next_invoice_number,
+      credit_note_prefix,
       ...tenantWide
     } = normalized;
     // One calendar day (yyyy-MM-dd) drives both the rules and the stored value.
@@ -451,9 +565,9 @@ export class FinanceService {
       manual: tenantWide.default_revenue_group_manual_id,
     });
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
+    const activeSiteId = activeSite?.id ?? null;
     return this.prisma.$transaction(async (tx) => {
-      await lockFinanceSettings(tx, tenantId);
-      const entityId = await resolveLegalEntityId(tx, tenantId, {
+      const entityId = await lockAndResolveEntity(tx, tenantId, {
         legalEntityId,
         siteId: activeSite?.id,
       });
@@ -468,10 +582,11 @@ export class FinanceService {
       const updated = await updateEntitySettings(tx, {
         tenantId,
         legalEntityId: entityId,
-        siteId: activeSite?.id ?? null,
+        siteId: activeSiteId,
         lockDate: lock_date,
         invoicePrefix: invoice_prefix,
         nextInvoiceNumber: next_invoice_number,
+        creditNotePrefix: credit_note_prefix,
       });
       const tenantRow = await tx.financeSettings.update({
         where: { tenant_id: tenantId },
@@ -486,11 +601,62 @@ export class FinanceService {
             tenantId,
             entityId,
             updated,
-            activeSite?.id ?? null,
+            activeSiteId,
           ),
         },
         await listActiveLegalEntities(tx, tenantId),
+        await currentNextCreditNoteNumbers(
+          tx,
+          tenantId,
+          entityId,
+          activeSiteId,
+        ),
       );
+    });
+  }
+
+  /**
+   * Moves the lock date of one legal entity forward and nothing else (AUT-2891): the close-month step of
+   * ACCOUNTING. Never rewinds; the role is checked by `finance.lock_date.advance`.
+   */
+  async advanceLockDate(rawLockDate: string, legalEntityId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const lockDate = rawLockDate.slice(0, 10);
+    await this.ensureTenantSettings(tenantId);
+    const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
+    return this.prisma.$transaction(async (tx) => {
+      const entityId = await lockAndResolveEntity(tx, tenantId, {
+        legalEntityId,
+        siteId: activeSite?.id,
+      });
+      if (!entityId) {
+        throw new NotFoundException('Legal entity not found.');
+      }
+      const before = await ensureLegalEntityFinanceSettings(
+        tx,
+        tenantId,
+        entityId,
+      );
+      // Read before the update: the row object may be updated in place.
+      const previousLockDate = before.lock_date;
+      const updated = await updateEntitySettings(tx, {
+        tenantId,
+        legalEntityId: entityId,
+        siteId: activeSite?.id ?? null,
+        lockDate,
+        invoicePrefix: undefined,
+        nextInvoiceNumber: undefined,
+        creditNotePrefix: undefined,
+      });
+      if ((await primaryLegalEntityId(tx, tenantId)) !== entityId) {
+        await recordEntityLockDateAudit(tx, {
+          settingsId: updated.id,
+          legalEntityId: entityId,
+          before: previousLockDate,
+          after: updated.lock_date,
+        });
+      }
+      return { legal_entity_id: entityId, lock_date: lockDate };
     });
   }
 
@@ -539,13 +705,8 @@ export class FinanceService {
     });
     if (existing) throw taken();
     try {
-      const created = await this.prisma.$transaction(async (tx) => {
-        if (data.is_default) {
-          await tx.revenueGroup.updateMany({
-            where: { tenant_id: tenantId, is_default: true },
-            data: { is_default: false },
-          });
-        }
+      const created = await runRevenueGroupWrite(this.prisma, async (tx) => {
+        if (data.is_default) await clearDefaultRevenueGroup(tx, tenantId);
         return tx.revenueGroup.create({
           data: {
             tenant_id: tenantId,
@@ -633,32 +794,10 @@ export class FinanceService {
 
   async updateRevenueGroup(id: number, data: UpdateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    const existing = await this.prisma.revenueGroup.findFirst({
-      where: { id, tenant_id: tenantId },
-      select: { id: true, is_default: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(`Revenue group with ID ${id} not found`);
-    }
-    if (data.is_active === false && existing.is_default) {
-      throw new ConflictException(
-        'The default revenue group cannot be deactivated',
-      );
-    }
     try {
-      const updated = await this.prisma.revenueGroup.update({
-        where: { id: existing.id, tenant_id: tenantId },
-        data: {
-          ...(data.name !== undefined ? { name: data.name } : {}),
-          ...(data.account_number !== undefined
-            ? { account_number: data.account_number }
-            : {}),
-          ...(data.is_active !== undefined
-            ? { is_active: data.is_active }
-            : {}),
-        },
-        include: REVENUE_GROUP_COUNTS,
-      });
+      const updated = await runRevenueGroupWrite(this.prisma, (tx) =>
+        writeRevenueGroupUpdate(tx, tenantId, id, data),
+      );
       return toRevenueGroupResponse(updated);
     } catch (error) {
       if (
@@ -694,6 +833,7 @@ export class FinanceService {
       to: params.to,
       range,
       subtractCreditNotes,
+      includeDocuments: params.include_documents,
     });
     if (!params.compare_previous) {
       return core;
@@ -821,6 +961,7 @@ export class FinanceService {
     from: string;
     to: string;
     subtractCreditNotes: boolean;
+    includeDocuments?: boolean;
     range: {
       start: Date;
       end: Date;
@@ -855,6 +996,7 @@ export class FinanceService {
       invoices,
       creditNotes,
       groupNames: new Map(groups.map((group) => [group.id, group.name])),
+      includeDocuments: input.includeDocuments,
     });
   }
 

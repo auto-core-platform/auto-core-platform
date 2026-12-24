@@ -29,6 +29,7 @@ type Row = {
     follow_up_on: string | null;
   } | null;
   work_order: { id: string; order_number: string; status: string } | null;
+  stand: 'OPEN' | 'IN_PROGRESS' | 'DONE';
 };
 
 describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
@@ -228,7 +229,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
   it('keeps the history and moves the stand on with the latest entry; done cases leave the active view', async () => {
     await record({
       subject_id: saleIds[0],
-      outcome: 'APPOINTMENT_BOOKED',
+      outcome: 'DECLINED',
     }).expect(201);
     const history = await request(app.getHttpServer())
       .get(
@@ -238,7 +239,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       .expect(200);
     expect(
       history.body.data.map((e: { outcome: string }) => e.outcome),
-    ).toEqual(['APPOINTMENT_BOOKED', 'NO_ANSWER']);
+    ).toEqual(['DECLINED', 'NO_ANSWER']);
     expect(
       history.body.data.filter((e: { is_current: boolean }) => e.is_current),
     ).toHaveLength(1);
@@ -403,6 +404,232 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
     expect(history.body.data[0]).toMatchObject({
       outcome: 'NO_ANSWER',
       actor_name: null,
+    });
+  });
+
+  describe('the stand follows the real appointment (AUT-3663)', () => {
+    let orderSeq = 0;
+
+    async function book(
+      saleId: string,
+      data: {
+        dayOffset: number;
+        status?: 'SCHEDULED' | 'COMPLETED';
+        atSiteId?: string;
+        /** Exact instant the order was created and scheduled, instead of the day offset. */
+        at?: Date;
+      },
+    ) {
+      const scoped = createTenantAwarePrisma(prisma, tenantId);
+      const sale = await scoped.vehicleSale.findFirstOrThrow({
+        where: { id: saleId },
+        select: { vehicle_id: true, customer_id: true },
+      });
+      orderSeq += 1;
+      return scoped.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: data.atSiteId ?? siteId,
+          customer_id: sale.customer_id,
+          vehicle_id: sale.vehicle_id,
+          order_number: `WO-3663-${orderSeq}`,
+          status: data.status ?? 'SCHEDULED',
+          odometer: 0,
+          fuel_level: 50,
+          scheduled_start_at:
+            data.at ??
+            new Date(`${addIsoDays(today, data.dayOffset)}T09:00:00.000Z`),
+          ...(data.at ? { createdAt: data.at } : {}),
+        },
+      });
+    }
+
+    const rowOf = async (saleId: string, stand = 'ALL') =>
+      ((await list(`&followUpStand=${stand}`)).body.data as Row[]).find(
+        (r) => r.id === saleId,
+      );
+
+    it('keeps "Termin vereinbart" without an appointment in progress and in the work list', async () => {
+      const saleId = await seedSale(tenantId, siteId, 11);
+      const created = await record({
+        subject_id: saleId,
+        outcome: 'APPOINTMENT_BOOKED',
+      }).expect(201);
+      expect(created.body.status).toBe('IN_PROGRESS');
+      expect((await rowOf(saleId, 'ACTIVE'))?.stand).toBe('IN_PROGRESS');
+      expect(await rowOf(saleId, 'IN_PROGRESS')).toBeDefined();
+      expect(await rowOf(saleId, 'DONE')).toBeUndefined();
+    });
+
+    it('closes the case on booking without a second step and reopens it on cancel', async () => {
+      const saleId = await seedSale(tenantId, siteId, 12);
+      expect((await rowOf(saleId, 'OPEN'))?.stand).toBe('OPEN');
+
+      const order = await book(saleId, { dayOffset: 3 });
+      expect(await rowOf(saleId, 'ACTIVE')).toBeUndefined();
+      expect(await rowOf(saleId, 'OPEN')).toBeUndefined();
+      expect((await rowOf(saleId, 'DONE'))?.stand).toBe('DONE');
+
+      await request(app.getHttpServer())
+        .post(`/api/workshop/orders/${order.id}/cancel`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect((await rowOf(saleId, 'ACTIVE'))?.stand).toBe('OPEN');
+      expect(await rowOf(saleId, 'DONE')).toBeUndefined();
+    });
+
+    it('returns "Termin vereinbart" as done with a booked appointment', async () => {
+      const saleId = await seedSale(tenantId, siteId, 13);
+      await book(saleId, { dayOffset: 2 });
+      const created = await record({
+        subject_id: saleId,
+        outcome: 'APPOINTMENT_BOOKED',
+      }).expect(201);
+      expect(created.body.status).toBe('DONE');
+    });
+
+    it('ignores a missed booking and a booking of a site outside the list', async () => {
+      const saleId = await seedSale(tenantId, siteId, 14);
+      const scoped = createTenantAwarePrisma(prisma, tenantId);
+      const mainSite = await scoped.site.findFirstOrThrow({
+        where: { id: siteId },
+        select: { legal_entity_id: true },
+      });
+      const otherSite = await scoped.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: mainSite.legal_entity_id,
+          name: 'Second site',
+          code: 'S3663',
+        },
+      });
+      await book(saleId, { dayOffset: -2 });
+      await book(saleId, { dayOffset: 4, atSiteId: otherSite.id });
+      expect((await rowOf(saleId, 'ACTIVE'))?.stand).toBe('OPEN');
+    });
+
+    it('is not closed by a visit that was over before the appointment was agreed', async () => {
+      const saleId = await seedSale(tenantId, siteId, 16);
+      await book(saleId, {
+        dayOffset: 0,
+        status: 'COMPLETED',
+        at: new Date(),
+      });
+      await record({
+        subject_id: saleId,
+        outcome: 'APPOINTMENT_BOOKED',
+      }).expect(201);
+      expect((await rowOf(saleId, 'ACTIVE'))?.stand).toBe('IN_PROGRESS');
+      expect(await rowOf(saleId, 'DONE')).toBeUndefined();
+    });
+
+    it('stays done once the agreed appointment took place', async () => {
+      const saleId = await seedSale(tenantId, siteId, 15);
+      await record({
+        subject_id: saleId,
+        outcome: 'APPOINTMENT_BOOKED',
+      }).expect(201);
+      await book(saleId, { dayOffset: 0, status: 'COMPLETED' });
+      expect((await rowOf(saleId, 'DONE'))?.stand).toBe('DONE');
+      expect(await rowOf(saleId, 'ACTIVE')).toBeUndefined();
+    });
+  });
+
+  describe('across sites (AUT-3658)', () => {
+    let grazSiteId: string;
+    let grazSaleId: string;
+    let foreignSaleId: string;
+    let advisorToken: string;
+
+    beforeAll(async () => {
+      const scoped = createTenantAwarePrisma(prisma, tenantId);
+      const { legal_entity_id } = await scoped.site.findFirstOrThrow({
+        where: { id: siteId, tenant_id: tenantId },
+        select: { legal_entity_id: true },
+      });
+      const createSite = async (code: string) =>
+        (
+          await scoped.site.create({
+            data: {
+              tenant_id: tenantId,
+              legal_entity_id,
+              code,
+              name: code,
+            },
+          })
+        ).id;
+      grazSiteId = await createSite('GRZ');
+      // The advisor has no membership on this site.
+      const foreignSiteId = await createSite('LNZ');
+      grazSaleId = await seedSale(tenantId, grazSiteId, 4);
+      foreignSaleId = await seedSale(tenantId, foreignSiteId, 5);
+
+      const uid = `e2e-advisor-follow-up-${Date.now()}`;
+      const advisor = await prisma.user.create({
+        data: { firebaseUid: uid, email: `${uid}@test.local` },
+      });
+      await seedTestTenantMember(prisma, {
+        tenantId,
+        userId: advisor.id,
+        role: 'SALES',
+      });
+      for (const site_id of [siteId, grazSiteId]) {
+        await scoped.siteMembership.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: advisor.id,
+            site_id,
+            is_active: true,
+          },
+        });
+      }
+      await prisma.user.update({
+        where: { id: advisor.id },
+        data: { active_site_id: siteId },
+      });
+      advisorToken = app.get(AuthService).createTestToken({
+        sub: uid,
+        email: advisor.email,
+        tenantId,
+        role: 'SALES',
+      });
+    });
+
+    const historyOf = (saleId: string) =>
+      request(app.getHttpServer())
+        .get(
+          `/api/follow-ups?subject_type=GEWAEHRLEISTUNG_SALE&subject_id=${saleId}`,
+        )
+        .set('Authorization', `Bearer ${advisorToken}`);
+
+    it('records and reads a sale of another authorized site while the active site is MAIN', async () => {
+      const listed = (await list('&siteId=ALL', advisorToken)).body
+        .data as Row[];
+      expect(listed.map((r) => r.id)).toContain(grazSaleId);
+      const selected = (await list(`&siteId=${grazSiteId}`, advisorToken)).body
+        .data as Row[];
+      expect(selected.map((r) => r.id)).toEqual([grazSaleId]);
+
+      await historyOf(grazSaleId).expect(200, { data: [] });
+      await record(
+        { subject_id: grazSaleId, outcome: 'NO_ANSWER', note: 'Graz' },
+        advisorToken,
+      ).expect(201);
+      const history = await historyOf(grazSaleId).expect(200);
+      expect(history.body.data).toHaveLength(1);
+      expect(history.body.data[0]).toMatchObject({ note: 'Graz' });
+    });
+
+    it('answers 404 for a sale of a site without a membership', async () => {
+      const listed = (await list('&siteId=ALL', advisorToken)).body
+        .data as Row[];
+      expect(listed.map((r) => r.id)).not.toContain(foreignSaleId);
+
+      await historyOf(foreignSaleId).expect(404);
+      await record(
+        { subject_id: foreignSaleId, outcome: 'REACHED' },
+        advisorToken,
+      ).expect(404);
     });
   });
 });

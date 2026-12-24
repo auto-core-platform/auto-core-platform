@@ -1,43 +1,55 @@
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAccess } from "@/access/use-access";
 import { usePurchaseOrderReceipts } from "@/api/purchase-orders";
-import type { PurchaseOrder, PurchaseReceipt } from "@/api/types";
+import type { PurchaseOrder } from "@/api/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatDate } from "@/lib/format";
+import { canReceivePurchaseOrder } from "@/features/actions/action-role-predicates";
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
+import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
+import { PurchaseOrderReceiptRow } from "./PurchaseOrderReceiptRow";
+import { CorrectReceiptDialog, ReverseReceiptDialog } from "./ReceiptDialogs";
 
-function quantitiesLabel(receipt: PurchaseReceipt, po: PurchaseOrder): string {
-  return receipt.lines
-    .map((line) => {
-      const item = po.items.find((candidate) => candidate.id === line.purchase_order_item_id);
-      return `${line.quantity} × ${item?.catalog_item?.sku ?? line.purchase_order_item_id}`;
-    })
-    .join(", ");
-}
+type OpenDialog = { kind: "reverse" | "correct"; receiptId?: string };
 
-function ReceiptRow({ receipt, po }: { receipt: PurchaseReceipt; po: PurchaseOrder }) {
-  const { t } = useTranslation("finance");
-  return (
-    <li className="grid min-w-0 gap-1 break-words py-3 text-sm sm:grid-cols-[7rem_1fr_1fr_10rem] sm:gap-4">
-      <span className="font-medium">{formatDate(receipt.received_on)}</span>
-      <span>{receipt.delivery_note_number ?? t("purchaseOrders.detail.receipts.noDeliveryNote")}</span>
-      <span>
-        {quantitiesLabel(receipt, po)}
-        {receipt.note ? (
-          <span className="block text-muted-foreground">{receipt.note}</span>
-        ) : null}
-      </span>
-      <span className="text-muted-foreground">{receipt.received_by
-          ? (receipt.received_by.name ?? t("purchaseOrders.detail.history.unknownActor"))
-          : t("purchaseOrders.detail.history.system")}</span>
-    </li>
+/** The open receipt dialog, from a row button or from Cmd+K (`?action=`). */
+function useReceiptDialogs(ready: boolean) {
+  const [open, setOpen] = useState<OpenDialog | null>(null);
+  const dispatch = useCallback(
+    (actionId: string) => {
+      const kinds: Record<string, OpenDialog["kind"]> = {
+        [ENTITY_ACTION_IDS.purchaseOrderReverseReceipt]: "reverse",
+        [ENTITY_ACTION_IDS.purchaseOrderCorrectReceipt]: "correct",
+      };
+      const kind = kinds[actionId];
+      if (!kind || !ready) return false;
+      setOpen({ kind });
+      return true;
+    },
+    [ready],
   );
+  useActionParamDispatch(dispatch);
+  const actions = useMemo(
+    () => ({
+      onReverse: (receiptId: string) => setOpen({ kind: "reverse", receiptId }),
+      onCorrect: (receiptId: string) => setOpen({ kind: "correct", receiptId }),
+    }),
+    [],
+  );
+  const close = useCallback(() => setOpen(null), []);
+  return { open, actions, close };
 }
 
 /** Goods receipts of the order, oldest first: date, delivery note, quantities, who. */
 export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
   const { t } = useTranslation("finance");
   const { data: receipts = [], isLoading, isError } = usePurchaseOrderReceipts(po.id);
+  const access = useAccess();
+  const mayChange = canReceivePurchaseOrder(access);
+  const dialogs = useReceiptDialogs(mayChange && !isLoading);
+  const actions = mayChange ? dialogs.actions : null;
   return (
-    <Card>
+    <Card data-testid="purchase-order-receipts-card">
       <CardHeader>
         <CardTitle className="text-base font-semibold">{t("purchaseOrders.detail.receipts.title")}</CardTitle>
       </CardHeader>
@@ -59,12 +71,28 @@ export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
             </div>
             <ul className="divide-y" data-testid="purchase-order-receipts">
               {receipts.map((receipt) => (
-                <ReceiptRow key={receipt.id} receipt={receipt} po={po} />
+                <PurchaseOrderReceiptRow key={receipt.id} receipt={receipt} po={po} actions={actions} />
               ))}
             </ul>
           </>
         )}
       </CardContent>
+      {dialogs.open?.kind === "reverse" && (
+        <ReverseReceiptDialog
+          po={po}
+          receipts={receipts}
+          receiptId={dialogs.open.receiptId}
+          onClose={dialogs.close}
+        />
+      )}
+      {dialogs.open?.kind === "correct" && (
+        <CorrectReceiptDialog
+          po={po}
+          receipts={receipts}
+          receiptId={dialogs.open.receiptId}
+          onClose={dialogs.close}
+        />
+      )}
     </Card>
   );
 }

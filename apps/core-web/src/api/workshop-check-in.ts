@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { fetchWithAuth } from '@/api/client'
+import { CHECK_IN_INSPECTION_SAVE_KEY } from '@/api/workshop-check-in-inspection-save'
 import { workshopKeys } from '@/api/workshop'
 import { createCheckInHttpError } from '@/features/workshop/check-in/check-in-errors'
 import { CHECK_IN_ACKNOWLEDGEMENT_VERSION } from '@/features/workshop/check-in/check-in-signature'
@@ -136,6 +137,9 @@ export type WorkshopCheckInMediaUploadResult = {
   httpStatus: number
 }
 
+/** One upload attempt, for a photo on a slow connection. Repeating is safe: the server knows the upload by its id. */
+const UPLOAD_TIMEOUT_MS = 180_000
+
 export async function uploadWorkshopCheckInMedia(
   orderId: string,
   input: {
@@ -156,6 +160,7 @@ export async function uploadWorkshopCheckInMedia(
     {
       method: 'POST',
       body: form,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
     },
   )
   if (!response.ok) {
@@ -207,8 +212,11 @@ export function useCreateWorkshopCheckIn() {
   return useMutation({
     mutationFn: (payload: { orderId: string; checkInId: string }) =>
       createWorkshopCheckInRecord(payload.orderId, payload.checkInId),
-    onSuccess: (data, payload) => {
-      queryClient.setQueryData(workshopCheckInKeys.record(payload.orderId), data)
+    onSuccess: async (data, payload) => {
+      const queryKey = workshopCheckInKeys.record(payload.orderId)
+      // A read sent before the create still answers "no check-in" and would replace the new record.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
     },
   })
 }
@@ -217,6 +225,8 @@ export function useUpdateWorkshopCheckInDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...workshopCheckInKeys.all, 'draft', 'update'],
+    // A paused mutation never settles and several would share one expected_revision (AUT-3901).
+    networkMode: 'always',
     mutationFn: (payload: {
       orderId: string
       body: UpdateWorkshopCheckInPayload
@@ -287,6 +297,9 @@ export function useWorkshopCheckInMedia(orderId: string, enabled = true) {
 export function useUpdateWorkshopCheckInInspection() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: CHECK_IN_INSPECTION_SAVE_KEY,
+    // Like the draft: answers are queued by the caller, never paused here (AUT-3901).
+    networkMode: 'always',
     mutationFn: async (payload: {
       orderId: string
       expectedRevision: number
@@ -312,6 +325,7 @@ export function useUpdateWorkshopCheckInInspection() {
         queryFn: () => fetchWorkshopCheckInRecord(payload.orderId),
         // The PATCH bumped the revision; never serve the cached (stale) record.
         staleTime: 0,
+        networkMode: 'always',
       })
       return inspection
     },
@@ -320,6 +334,33 @@ export function useUpdateWorkshopCheckInInspection() {
         workshopCheckInKeys.inspection(payload.orderId),
         data,
       )
+    },
+  })
+}
+
+export async function fetchCheckInProtocolPdf(orderId: string): Promise<Blob> {
+  const response = await fetchWithAuth(
+    `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/pdf`,
+    { headers: { Accept: 'application/pdf' }, cache: 'no-store' },
+  )
+  if (!response.ok) {
+    return parseCheckInErrorResponse(response)
+  }
+  return response.blob()
+}
+
+export function useSendCheckInProtocolEmail() {
+  return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'protocol', 'email'],
+    mutationFn: async (orderId: string): Promise<{ sentTo: string }> => {
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/email`,
+        { method: 'POST' },
+      )
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return response.json()
     },
   })
 }

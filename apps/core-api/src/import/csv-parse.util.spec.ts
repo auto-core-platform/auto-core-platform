@@ -131,3 +131,32 @@ describe('csv-parse.util', () => {
     });
   });
 });
+
+describe('rowToRecord with repeated headings', () => {
+  it('reads each repeated column by its position and lists each heading once', () => {
+    const record = rowToRecord(
+      ['ID', 'Telefon', 'Telefon'],
+      ['A-1', '111', '222'],
+    );
+    expect(record['Telefon (Spalte 2)']).toBe('111');
+    expect(record['Telefon (Spalte 3)']).toBe('222');
+    expect(record.Telefon).toBe('222');
+    expect(Object.keys(record)).toEqual(['ID', 'Telefon']);
+  });
+
+  it('counts positions of the uploaded file for a re-imported error report', () => {
+    const record = rowToRecord(
+      [
+        'row_no',
+        'Telefon',
+        'Telefon',
+        'error_field',
+        'error_message',
+        'error_code',
+      ],
+      ['1', '111', '222', '', '', ''],
+    );
+    expect(record['Telefon (Spalte 2)']).toBe('111');
+    expect(record['Telefon (Spalte 3)']).toBe('222');
+  });
+});

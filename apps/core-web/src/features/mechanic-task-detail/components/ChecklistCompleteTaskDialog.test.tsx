@@ -26,6 +26,7 @@ function renderDialog(overrides: Partial<Parameters<typeof ChecklistCompleteTask
     taskId: 't1',
     open: true,
     pending: false,
+    savingNotes: false,
     onOpenChange: vi.fn<(open: boolean) => void>(),
     onConfirm: vi.fn<() => void>(),
     notesValue: 'Alte Notiz',

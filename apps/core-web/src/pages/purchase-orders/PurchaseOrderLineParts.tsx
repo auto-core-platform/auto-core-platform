@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
+import { usePurchaseOrderReceipts } from "@/api/purchase-orders";
 import type { PurchaseOrderItem } from "@/api/types";
 import { can } from "@/access/access";
 import { useAccess } from "@/access/use-access";
@@ -10,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motionDurationMs } from "@/lib/motion-tokens";
 import { LineJobTarget } from "./JobReservationLink";
+import { fieldInvalidProps } from "@/components/ui/field-error";
+import { formatQuantity } from "@/lib/format";
+import { QuantityErrorMessage } from "./QuantityError";
 import { lineQuantityName } from "./receive-quantities";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
@@ -29,7 +33,7 @@ export function QuantityCell({
   const {
     editingItemId,
     editingQty,
-    editingQtyInvalid,
+    editingQtyError,
     editingQtyInputRef,
     startEditing,
     cancelEditing,
@@ -45,19 +49,18 @@ export function QuantityCell({
       className="origin-center"
     >
       {!editable ? (
-        <span>{item.quantity}</span>
+        <span>{formatQuantity(item.quantity)}</span>
       ) : editingItemId === item.id ? (
         <Input
           ref={editingQtyInputRef}
-          type="number"
-          min="1"
+          type="text"
+          inputMode="decimal"
           aria-label={t("purchaseOrders.detail.quantityLabel", {
             item: lineQuantityName(item, t("shared.unknownItem")),
           })}
-          aria-invalid={editingQtyInvalid || undefined}
-          aria-describedby={editingQtyInvalid ? errorId : undefined}
+          {...fieldInvalidProps(errorId, editingQtyError)}
           value={editingQty}
-          onChange={(e) => changeEditingQty(item, e.target.value)}
+          onChange={(e) => changeEditingQty(e.target.value)}
           onBlur={() => blurEditingQty(item)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -66,7 +69,7 @@ export function QuantityCell({
               cancelEditing();
             }
           }}
-          className="w-16 text-right"
+          className="w-20 text-right"
         />
       ) : (
         <button
@@ -74,13 +77,11 @@ export function QuantityCell({
           onClick={() => startEditing(item)}
           className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end hover:text-primary"
         >
-          {item.quantity}
+          {formatQuantity(item.quantity)}
         </button>
       )}
-      {editable && editingItemId === item.id && editingQtyInvalid ? (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
-          {t("purchaseOrders.detail.quantityInvalid")}
-        </p>
+      {editable && editingItemId === item.id ? (
+        <QuantityErrorMessage id={errorId} error={editingQtyError} className="mt-1" />
       ) : null}
     </motion.div>
   );
@@ -97,7 +98,7 @@ export function DeleteItemButton({
   label: string;
   /** No delete for lines that cannot change (completed order). */
   disabled: boolean;
-  /** Received lines keep their record: no delete icon. */
+  /** Lines with received goods or a receipt, also a reversed one, keep their record: no delete icon. */
   isReceived: boolean;
   onDelete: (itemId: string) => void;
 }) {
@@ -152,6 +153,13 @@ export interface LineViewProps {
   editing: PurchaseOrderLineEditing;
   editable: boolean;
   onDelete: (itemId: string) => void;
+  /** A goods receipt names this line, also a reversed one. */
+  hasReceipts: boolean;
+}
+
+export function useReceiptedItemIds(orderId: string): ReadonlySet<string> {
+  const { data: receipts = [] } = usePurchaseOrderReceipts(orderId);
+  return new Set(receipts.flatMap((receipt) => receipt.lines.map((line) => line.purchase_order_item_id)));
 }
 
 /** SKU, name and received flag of a line, shared by the table row and the phone card. */

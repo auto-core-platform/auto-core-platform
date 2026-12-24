@@ -3,6 +3,7 @@ import {
   formatMoneyFromCents,
   parseMoneyToCents,
 } from '../import/migration-money.util.js';
+import { daysOverdue } from '../finance/receivables/receivables-bucket.js';
 
 export type LegacyOpenItemRow = {
   id: string;
@@ -41,23 +42,13 @@ export type LegacyOpenItemView = {
   original_amount: string;
   remaining_amount: string;
   overdue: boolean;
+  /** Days since the earliest open instalment, else the due date; 0 when not overdue. */
+  days_overdue: number;
   /** Next instalment still to come; the earliest one when all are past. Falls back to due_date. */
   next_due_date: string | null;
   instalments: LegacyOpenItemInstalmentView[];
   overdue_instalment_count: number;
   overdue_amount: string;
-};
-
-export type LegacyOpenItemCustomerTotal = {
-  customer_id: string | null;
-  customer_name: string;
-  count: number;
-  remaining_amount: string;
-};
-
-export type LegacyOpenItemCustomerOption = {
-  customer_id: string;
-  customer_name: string;
 };
 
 const day = (value: Date | null): string | null =>
@@ -66,7 +57,9 @@ const day = (value: Date | null): string | null =>
 const money = (value: Prisma.Decimal | null): string =>
   value ? value.toFixed(2) : '0.00';
 
-export function openItemCustomerName(row: LegacyOpenItemRow): string {
+export function openItemCustomerName(
+  row: Pick<LegacyOpenItemRow, 'customer'>,
+): string {
   const customer = row.customer;
   if (!customer) {
     return '';
@@ -126,6 +119,25 @@ export function instalmentOverdueState(
   };
 }
 
+/** Overdue money: the overdue instalments, or the whole remaining amount of an overdue item without open instalments. */
+function overdueCents(
+  overdue: boolean,
+  remaining: string,
+  instalments: Instalment[],
+  overdueInstalments: Instalment[],
+): bigint {
+  if (!overdue) {
+    return 0n;
+  }
+  if (instalments.length === 0) {
+    return parseMoneyToCents(remaining);
+  }
+  return overdueInstalments.reduce(
+    (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
+    0n,
+  );
+}
+
 export function toLegacyOpenItemView(
   row: LegacyOpenItemRow,
   today: string,
@@ -145,12 +157,9 @@ export function toLegacyOpenItemView(
       )
     : instalments;
   const state = instalmentOverdueState(deciding, today);
-  const overdueCents = receivable
-    ? state.overdue.reduce(
-        (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
-        0n,
-      )
-    : 0n;
+  const decidingDay =
+    state.overdue[0]?.due_date ?? (deciding.length ? null : due);
+  const overdue = isOpenItemOverdue(decidingDay, remaining, today);
   return {
     id: row.id,
     customer_id: row.customer_id,
@@ -162,11 +171,8 @@ export function toLegacyOpenItemView(
     currency: row.currency,
     original_amount: money(row.gross_total),
     remaining_amount: remaining,
-    overdue: isOpenItemOverdue(
-      state.overdue[0]?.due_date ?? (deciding.length ? null : due),
-      remaining,
-      today,
-    ),
+    overdue,
+    days_overdue: overdue && decidingDay ? daysOverdue(decidingDay, today) : 0,
     next_due_date: deciding.length ? state.next : due,
     instalments: instalments.map((entry) => ({
       ...entry,
@@ -176,8 +182,30 @@ export function toLegacyOpenItemView(
         entry.due_date < today,
     })),
     overdue_instalment_count: receivable ? state.overdue.length : 0,
-    overdue_amount: formatMoneyFromCents(overdueCents),
+    overdue_amount: formatMoneyFromCents(
+      overdueCents(overdue, remaining, deciding, state.overdue),
+    ),
   };
+}
+
+/**
+ * Overdue part of an item the SQL overdue filter matched, in cents: its past instalments, or the whole
+ * remaining amount when it has no open instalments.
+ */
+export function overdueCentsOf(
+  row: Pick<LegacyOpenItemRow, 'remaining_amount' | 'payload_json'>,
+  today: string,
+): bigint {
+  const open = readInstalments(
+    (row.payload_json ?? {}) as { instalments?: unknown },
+  ).filter((entry) => parseMoneyToCents(entry.remaining_amount) > 0n);
+  const due = open.length
+    ? open.filter((entry) => entry.due_date < today)
+    : [{ remaining_amount: money(row.remaining_amount) }];
+  return due.reduce(
+    (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
+    0n,
+  );
 }
 
 /** Decimal sum from the database as a two-decimal string; no rows sum to zero. */

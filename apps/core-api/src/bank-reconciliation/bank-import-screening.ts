@@ -1,5 +1,8 @@
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
-import type { ParsedCamt053Entry } from './camt053.parser.js';
+import type {
+  ParsedCamt053Entry,
+  ParsedCamt053Statement,
+} from './camt053.parser.js';
 
 export type BankImportWarningCode = 'future_date';
 
@@ -29,6 +32,31 @@ function addDays(isoDate: string, days: number): string {
  */
 export function latestAcceptedBookingDate(now: Date = new Date()): string {
   return addDays(viennaToday(now), 1);
+}
+
+/**
+ * Booking days the file covers: statement `FrToDt` plus every entry date
+ * (duplicates included). Days after the latest accepted booking date are left
+ * out: nothing from them was taken over (AUT-2927).
+ */
+export function statementBookingPeriod(
+  statements: ParsedCamt053Statement[],
+  now: Date = new Date(),
+): { from: Date; to: Date } | null {
+  const latest = latestAcceptedBookingDate(now);
+  const days = statements
+    .flatMap((stmt) => [
+      stmt.periodFrom,
+      stmt.periodTo,
+      ...stmt.entries.map((entry) => entry.bookingDate),
+    ])
+    .filter((day): day is string => day !== null && day <= latest)
+    .sort();
+  if (days.length === 0) return null;
+  return {
+    from: new Date(`${days[0]}T00:00:00.000Z`),
+    to: new Date(`${days[days.length - 1]}T00:00:00.000Z`),
+  };
 }
 
 /**

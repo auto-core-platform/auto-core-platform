@@ -94,6 +94,8 @@ export async function commitSendVersionInTx(
     mode: 'send',
     validUntilOverride: options.validUntilOverride,
   });
+  // The order rows are locked now, so this total is exactly what would be frozen.
+  assertExpectedTotal(options.expectedTotalGross, totals.total_gross);
 
   // The highest earlier version that really went out, whatever became of it (approved, declined, expired).
   const replaced =
@@ -209,6 +211,19 @@ export async function commitSendVersionInTx(
         : null,
   });
   return { outboxId, signatureRequest };
+}
+
+function assertExpectedTotal(
+  expected: string | undefined,
+  actual: Prisma.Decimal.Value,
+): void {
+  if (expected === undefined || new Prisma.Decimal(expected).equals(actual)) {
+    return;
+  }
+  throw new ConflictException({
+    code: 'ESTIMATE_TOTAL_CHANGED',
+    message: 'The estimate total changed. Check the amount and send it again.',
+  });
 }
 
 function sendChannelOf(options: EstimateSendOptions): EstimateSendChannel {

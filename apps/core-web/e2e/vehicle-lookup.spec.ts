@@ -80,7 +80,7 @@ test.describe('Vehicle lookup in purchase (AUT-1690)', () => {
     await expect(page.getByLabel(deVehicleStock.purchase.model)).toHaveValue('Golf VII');
     await expect(page.getByLabel(new RegExp(`^${deVehicleStock.purchase.year}`))).toHaveValue('2018');
     await expect(page.getByLabel(deVehicleStock.purchase.plate)).toHaveValue('W-12345AB');
-    await expect(page.getByLabel(deVehicleStock.purchase.mileage)).toHaveValue('98000');
+    await expect(page.getByLabel(deVehicleStock.purchase.mileage)).toHaveValue('98.000');
     await expect(page.getByLabel(deVehicleStock.purchase.color)).toHaveValue('Schwarz');
     await expect(page.getByRole('status').filter({ hasText: deVehicleStock.lookup.applied })).toBeVisible();
     await expectNoPageScroll(page);
@@ -160,7 +160,7 @@ test.describe('Vehicle lookup in trade-in (AUT-1690)', () => {
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.year)).toHaveValue('2018');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.firstRegistration)).toHaveValue('04.05.2018');
     await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.plateOptional)).toHaveValue('W-12345AB');
-    await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.mileage)).toHaveValue('98000');
+    await expect(tradeIn.getByLabel(deVehicleStock.sale.tradeIn.mileage)).toHaveValue('98.000');
     await expect(tradeIn.getByRole('status').filter({ hasText: deVehicleStock.lookup.applied })).toBeVisible();
     await tradeIn.scrollIntoViewIfNeeded();
     await testInfo.attach('aut1690-tradein-customer-vehicle-picked-de-375', {

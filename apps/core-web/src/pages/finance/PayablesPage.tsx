@@ -1,20 +1,33 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import type { ColumnFiltersState } from '@tanstack/react-table'
+import type { ColumnFiltersState, OnChangeFn } from '@tanstack/react-table'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import { purchaseInvoiceDetailQueryOptions } from '@/api/usePurchaseInvoices'
-import { purchaseInvoiceDueFilter, purchaseInvoiceVendorFilter } from '@/api/purchase-invoice-filters'
+import {
+  purchaseInvoiceDueFilter,
+  purchaseInvoiceVendorFilter,
+  type PurchaseInvoiceDueFilter,
+} from '@/api/purchase-invoice-filters'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTable } from '@/components/data-table/DataTable'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
-import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { buildUpdatedSearchParams, useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { listOriginState } from '@/lib/list-origin'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
+import { PayablesSkontoSortButton } from '@/components/finance/payables-skonto-sort-button'
 import { usePayablesColumns } from './payables-columns'
+import { PayablesSummary } from './PayablesSummary'
+import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
+import { usePageWithinList } from './use-page-within-list'
+
+const DEFAULT_PAGE_SIZE = 10
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
   const rest = previous.filter((filter) => filter.id !== id)
@@ -28,33 +41,72 @@ export default function PayablesPage() {
     void ensureNamespaceLoaded('finance')
   }, [])
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
-  const columns = usePayablesColumns()
   const { queryParams, ...tableState } = useDataTableQuery({
-    defaultPageSize: 10,
+    defaultPageSize: DEFAULT_PAGE_SIZE,
     initialSorting: [{ id: 'due_date', desc: false }],
   })
+  const due = purchaseInvoiceDueFilter(queryParams)
+  const columns = usePayablesColumns(due === 'pay_week')
   const list = usePurchaseInvoiceListState({
     ...queryParams,
     filters: [...queryParams.filters.filter((filter) => filter.field !== 'status'), { field: 'status', value: 'POSTED' }],
   })
+  usePageWithinList(queryParams.page, list.tableProps)
+  // Another set of bills starts on page 1 (due filter, vendor, search). A URL change (Back) keeps its own page.
+  const toFirstPage = () => tableState.setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+  const setColumnFilters: OnChangeFn<ColumnFiltersState> = (updater) => {
+    tableState.setColumnFilters(updater)
+    toFirstPage()
+  }
+  const setGlobalFilter: OnChangeFn<string> = (updater) => {
+    tableState.setGlobalFilter(updater)
+    toFirstPage()
+  }
   const setFilter = (id: string, value: string | undefined) =>
-    tableState.setColumnFilters((previous) => withColumnFilter(previous, id, value))
+    setColumnFilters((previous) => withColumnFilter(previous, id, value))
+  const setDueFilter = (value: PurchaseInvoiceDueFilter | undefined) => {
+    // "Pay this week" starts in the order of the next pay date, whatever column was sorted before.
+    if (value === 'pay_week') tableState.setSorting([{ id: 'due_date', desc: false }])
+    setFilter('due', value)
+  }
+  // Built from the table state: the address bar follows it only after a delay.
+  const openBill = (bill: PurchaseInvoice) => {
+    const search = buildUpdatedSearchParams(new URLSearchParams(location.search), {
+      ...tableState,
+      defaultPageSize: DEFAULT_PAGE_SIZE,
+    }).toString()
+    navigate(`/purchase-bills/${bill.id}`, {
+      state: listOriginState({
+        path: APP_ROUTE_PATHS.payables,
+        search: search ? `?${search}` : '',
+        ids: list.bills.map((row) => row.id),
+      }),
+    })
+  }
 
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
-        <h1 className='min-w-0 text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
+        <div className='min-w-0'>
+          <h1 className='text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
+          <ListSiteScopeNote />
+        </div>
       </div>
+      <PayablesSummary query={queryParams} onSelectDue={setDueFilter} />
       <DataTable
         columns={columns}
         data={list.bills}
         saveViewTitle={t('payables.saveViewTitle')}
         emptyStateMessage={t('payables.empty')}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
         {...list.tableProps}
+        exportAllRows={list.exportAllRows}
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>
-            <PayablesDueFilter active={purchaseInvoiceDueFilter(queryParams)} onChange={(due) => setFilter('due', due)} />
+            <PayablesDueFilter active={due} onChange={setDueFilter} />
+            <PayablesSkontoSortButton sorting={tableState.sorting} onChange={tableState.setSorting} />
             <VendorCombobox
               value={purchaseInvoiceVendorFilter(queryParams)}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}
@@ -64,10 +116,12 @@ export default function PayablesPage() {
           </div>
         }
         rowBehaviour={{
-          onRowClick: (bill: PurchaseInvoice) => navigate(`/purchase-bills/${bill.id}`),
+          onRowClick: openBill,
           onRowPrefetch: (bill: PurchaseInvoice) => scheduleDetailPrefetch(queryClient, purchaseInvoiceDetailQueryOptions(bill.id)),
         }}
         {...tableState}
+        setColumnFilters={setColumnFilters}
+        setGlobalFilter={setGlobalFilter}
       />
     </>
   )
