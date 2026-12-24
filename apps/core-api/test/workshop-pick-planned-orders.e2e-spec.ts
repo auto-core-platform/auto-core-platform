@@ -1,0 +1,304 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { resolvePickWindow } from '../src/workshop/workshop-pick-window.js';
+import { createRoleBearer } from './helpers/role-session.js';
+import {
+  createWorkshopInvoicingSuite,
+  createWorkshopVehicle,
+} from './helpers/workshop-invoicing-suite.js';
+import { teardownTestApp } from './test-lifecycle.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+} from './tenant-test-utils.js';
+
+const HOUR = 3_600_000;
+
+describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let authToken: string;
+  let customerId: string;
+  let tenantId: string;
+  let siteId: string;
+  let binId: string;
+  let window: Awaited<ReturnType<typeof resolvePickWindow>>;
+  let sequence = 0;
+
+  beforeAll(async () => {
+    ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
+      await createWorkshopInvoicingSuite());
+    siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    binId = (
+      await prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: 'PLAN-BIN',
+          name: 'Planned bin',
+          type: 'bin',
+        },
+      })
+    ).id;
+    // Same clock and calendar as the API, so the fixtures never drift across midnight or a weekend.
+    window = await resolvePickWindow(prisma, tenantId, siteId);
+  });
+
+  // No tenant cleanup: picked stock leaves immutable ledger rows that point at the reservations.
+  afterAll(async () => {
+    await teardownTestApp(app, basePrisma);
+  });
+
+  const tomorrow = () => new Date(window.tomorrowStart.getTime() + 12 * HOUR);
+  const afterWindow = () => new Date(window.end.getTime() + 36 * HOUR);
+  const api = () => request(app.getHttpServer());
+  const bearer = () => `Bearer ${authToken}`;
+
+  async function createPlannedOrder(start: Date) {
+    const stamp = `${Date.now()}-${(sequence += 1)}`;
+    const vehicleId = await createWorkshopVehicle(prisma, customerId);
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `PLAN-${stamp}`,
+        status: 'SCHEDULED',
+        customer_id: customerId,
+        vehicle_id: vehicleId,
+        scheduled_start_at: start,
+      },
+    });
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: 'Brakes',
+      },
+    });
+    const catalogItem = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `PLAN-SKU-${stamp}`,
+        name: 'Brake pad',
+        cost_price: 10,
+        retail_price: 20,
+      },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: 'PART',
+        part_execution_status: 'PENDING_PICK',
+        item_no: catalogItem.sku,
+        description: catalogItem.name,
+        quantity: 1,
+        unit_price: 20,
+        catalog_item_id: catalogItem.id,
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: catalogItem.id,
+        site_id: siteId,
+        location_id: binId,
+        quantity_on_hand: 5,
+      },
+    });
+    const tote = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: `PLAN-TOTE-${stamp}`,
+        name: 'Planned tote',
+        type: 'staging_tote',
+      },
+    });
+    return {
+      orderId: order.id,
+      taskId: task.id,
+      lineId: line.id,
+      toteId: tote.id,
+    };
+  }
+
+  type Fixture = Awaited<ReturnType<typeof createPlannedOrder>>;
+
+  const pick = (fixture: Fixture, toteId = fixture.toteId) =>
+    api()
+      .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+      .set('Authorization', bearer())
+      .send({
+        destinationLocationId: toteId,
+        items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
+      });
+
+  async function listRow(orderId: string, when?: string) {
+    const res = await api()
+      .get('/api/workshop/pick-list')
+      .query({ pageSize: 100, ...(when ? { when } : {}) })
+      .set('Authorization', bearer())
+      .expect(200);
+    return res.body.data.find((row: { id: string }) => row.id === orderId) as
+      { pick_stage: string | null; status: string } | undefined;
+  }
+
+  const toteOf = async (orderId: string) =>
+    (
+      await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId, tenant_id: tenantId },
+        select: { staging_location_id: true },
+      })
+    ).staging_location_id;
+
+  it('lists tomorrow as planned and filters by today and tomorrow', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_stage: 'PLANNED',
+    });
+    expect(await listRow(fixture.orderId, 'tomorrow')).toBeDefined();
+    expect(await listRow(fixture.orderId, 'today')).toBeUndefined();
+    await api()
+      .get('/api/workshop/pick-list')
+      .query({ when: 'next-week' })
+      .set('Authorization', bearer())
+      .expect(400);
+  });
+
+  it('keeps orders beyond the next working day out and refuses to pick them', async () => {
+    const fixture = await createPlannedOrder(afterWindow());
+
+    expect(await listRow(fixture.orderId)).toBeUndefined();
+    const res = await pick(fixture).expect(422);
+    expect(res.body.code).toBe('WORKSHOP_PICK_ORDER_NOT_ELIGIBLE');
+  });
+
+  it('stages a planned order into a box that stays with it, then reports a moved appointment', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    await pick(fixture).expect(201);
+    expect(await toteOf(fixture.orderId)).toBe(fixture.toteId);
+    const other = await createPlannedOrder(tomorrow());
+    const occupied = await pick(other, fixture.toteId).expect(409);
+    expect(occupied.body.code).toBe('STAGING_TOTE_OCCUPIED');
+    expect(await listRow(fixture.orderId)).toBeUndefined();
+
+    await prisma.workshopOrder.updateMany({
+      where: { id: fixture.orderId, tenant_id: tenantId },
+      data: { scheduled_start_at: afterWindow() },
+    });
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_stage: 'RETURN',
+    });
+
+    await api()
+      .post(
+        `/api/workshop/orders/${fixture.orderId}/tasks/${fixture.taskId}/line-items/${fixture.lineId}/return-staged`,
+      )
+      .set('Authorization', bearer())
+      .send({ returnLocationId: binId })
+      .expect(200);
+    expect(await listRow(fixture.orderId)).toBeUndefined();
+
+    // The job still needs the part; only the box is free again.
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: fixture.lineId, tenant_id: tenantId },
+    });
+    expect(line.quantity.toNumber()).toBe(1);
+    expect(line.part_execution_status).toBe('PENDING_PICK');
+    const open = await prisma.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: fixture.lineId,
+        status: 'OPEN',
+      },
+    });
+    expect(open).toHaveLength(1);
+    expect(open[0].location_id).toBe(binId);
+    expect(await toteOf(fixture.orderId)).toBeNull();
+    await pick(other, fixture.toteId).expect(201);
+
+    await prisma.workshopOrder.updateMany({
+      where: { id: fixture.orderId, tenant_id: tenantId },
+      data: { scheduled_start_at: tomorrow() },
+    });
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_stage: 'PLANNED',
+    });
+    const freeTote = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: `PLAN-TOTE-AGAIN-${Date.now()}`,
+        name: 'Second planned tote',
+        type: 'staging_tote',
+      },
+    });
+    await pick(fixture, freeTote.id).expect(201);
+  });
+
+  it('reports the box of a cancelled order until the desk confirms it', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    await pick(fixture).expect(201);
+
+    await api()
+      .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
+      .set('Authorization', bearer())
+      .send({})
+      .expect(200);
+
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_stage: 'RETURN',
+      status: 'CANCELLED',
+    });
+    expect(await toteOf(fixture.orderId)).toBe(fixture.toteId);
+
+    const confirm = () =>
+      api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-box-returned`)
+        .set('Authorization', bearer())
+        .expect(200);
+    await confirm();
+    await confirm();
+    expect(await toteOf(fixture.orderId)).toBeNull();
+    expect(await listRow(fixture.orderId)).toBeUndefined();
+  });
+
+  it('refuses the box confirmation for a live order, a mechanic and another tenant', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    const url = `/api/workshop/orders/${fixture.orderId}/pick-box-returned`;
+
+    const live = await api()
+      .post(url)
+      .set('Authorization', bearer())
+      .expect(422);
+    expect(live.body.code).toBe('WORKSHOP_PICK_ORDER_NOT_ELIGIBLE');
+
+    const tech = await createRoleBearer(
+      app,
+      basePrisma,
+      { tenantId } as Parameters<typeof createRoleBearer>[2],
+      siteId,
+      'TECH',
+    );
+    await api().post(url).set('Authorization', `Bearer ${tech}`).expect(403);
+
+    const foreign = await createTestTenant(basePrisma);
+    const foreignToken = createTestAuthToken(app.get(AuthService), foreign);
+    await api()
+      .post(url)
+      .set('Authorization', `Bearer ${foreignToken}`)
+      .expect(404);
+    await cleanupTestTenantGraph(
+      createTenantAwarePrisma(basePrisma, foreign.tenantId),
+      foreign.tenantId,
+    ).catch(() => undefined);
+  });
+});

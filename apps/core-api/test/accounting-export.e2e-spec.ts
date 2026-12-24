@@ -1080,6 +1080,64 @@ describe('Accounting export (e2e)', () => {
     expect(csv2).not.toContain(bvNumber(unvaluedTx));
   });
 
+  it('AUT-2893: ACCOUNTING sees creator name, file name, profile, documents and sum; other tenants see nothing', async () => {
+    // Years ahead of the clock, so no other scenario's period holds documents here.
+    const month = `${new Date().getUTCFullYear() + 10}-10`;
+    await openFinancePeriod();
+    const invoice = await finalizeSalesInvoice(1, 100, `${month}-10`);
+    await closeFinancePeriod(prisma, tenantA.tenantId, `${month}-31`);
+    const period = {
+      legalEntityId: deEntityId,
+      dateFrom: `${month}-01`,
+      dateTo: `${month}-31`,
+    };
+    const preview = await previewExport(period).expect(200);
+    const generated = await generateExport({
+      ...period,
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `aut2893-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { firstName: 'Ada', lastName: 'Admin' },
+    });
+    const token = await seedAccountingMemberToken();
+    const get = (path: string, bearer = token) =>
+      request(app.getHttpServer())
+        .get(`/api/finance/accounting-exports${path}`)
+        .set('Authorization', `Bearer ${bearer}`);
+
+    const list = await get('')
+      .query({ search: generated.body.filename })
+      .expect(200);
+    expect(list.body.data).toEqual([
+      expect.objectContaining({
+        id: generated.body.id,
+        filename: generated.body.filename,
+        createdByName: 'Ada Admin',
+        profileCode: 'ACP-DATEV-DE-EUR-1',
+      }),
+    ]);
+
+    const detail = await get(`/${generated.body.id}`).expect(200);
+    const stored = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id },
+      select: { total_gross: true },
+    });
+    const gross = stored.total_gross.toFixed(2);
+    expect(detail.body.createdByName).toBe('Ada Admin');
+    expect(detail.body.documents).toEqual([
+      expect.objectContaining({ id: invoice.id, grossTotal: gross }),
+    ]);
+    expect(detail.body.grossTotal).toBe(gross);
+
+    await get(`/${generated.body.id}`, authTokenB).expect(404);
+    const foreign = await get('', authTokenB).expect(200);
+    expect(foreign.body.data).toEqual([]);
+  });
+
   // The month boundary depends only on the season, so the year follows the clock.
   const year = new Date().getUTCFullYear() + 1;
 

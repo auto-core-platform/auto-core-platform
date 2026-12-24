@@ -71,6 +71,8 @@ async function installExportMocks(page: Page) {
     ...run(),
     profileSnapshot: {},
     documentManifest: [],
+    documents: [],
+    grossTotal: null,
     leftOutDocuments: [],
     siteIds: [],
   }));

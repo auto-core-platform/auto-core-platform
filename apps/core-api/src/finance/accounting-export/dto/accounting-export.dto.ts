@@ -329,6 +329,17 @@ export class AccountingExportSummaryDto {
   createdByUserId!: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Display name of the creator in this tenant, never the e-mail.',
+  })
+  createdByName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'ACP-RZL-AT-EUR-1' })
+  profileCode!: string | null;
+
+  @ApiProperty({
     type: AccountingExportChangesDto,
     nullable: true,
     description:
@@ -337,12 +348,43 @@ export class AccountingExportSummaryDto {
   changesSinceRun!: AccountingExportChangesDto | null;
 }
 
+export class AccountingExportRunDocumentDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: ACCOUNTING_EXPORT_DOCUMENT_KINDS })
+  kind!: AccountingExportDocumentKind;
+
+  @ApiProperty({ type: String, nullable: true })
+  number!: string | null;
+
+  @ApiProperty()
+  date!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Signed gross amount; null for stock adjustments.',
+  })
+  grossTotal!: string | null;
+}
+
 export class AccountingExportDetailDto extends AccountingExportSummaryDto {
   @ApiProperty()
   profileSnapshot!: Record<string, unknown>;
 
   @ApiProperty()
   documentManifest!: Record<string, unknown>;
+
+  @ApiProperty({ type: [AccountingExportRunDocumentDto] })
+  documents!: AccountingExportRunDocumentDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Signed gross sum of the documents in the file.',
+  })
+  grossTotal!: string | null;
 
   @ApiProperty({ type: [AccountingExportLeftOutDocumentDto] })
   leftOutDocuments!: AccountingExportLeftOutDocumentDto[];

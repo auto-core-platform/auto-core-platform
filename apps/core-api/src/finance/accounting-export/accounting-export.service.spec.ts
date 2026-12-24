@@ -318,10 +318,21 @@ describe('AccountingExportService.list (characterisation)', () => {
     site: { findMany: jest.fn<() => Promise<unknown>>() },
     siteMembership: { findMany: jest.fn<() => Promise<unknown>>() },
     legalEntityAccountingProfile: { findMany: async () => [] },
+    tenantMember: { findMany: jest.fn<() => Promise<unknown>>() },
   };
 
   beforeEach(() => {
     mockLoadCandidates.mockResolvedValue([]);
+    prisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user: {
+          id: 'user-1',
+          firstName: 'Ada',
+          lastName: 'Admin',
+          email: 'a@example.com',
+        },
+      },
+    ]);
     prisma.accountingExport.findMany.mockResolvedValue(runs);
     prisma.site.findMany.mockResolvedValue([
       { id: 's1', code: 'S1', name: 'One', is_active: true },
@@ -342,6 +353,27 @@ describe('AccountingExportService.list (characterisation)', () => {
     } as never,
   );
   const list = (query: Record<string, unknown>) => listService.list(query);
+
+  it('AUT-2893: names the creator and the profile and searches the file name', async () => {
+    prisma.accountingExport.findMany.mockResolvedValue([
+      {
+        ...runs[0],
+        file_name: 'RZL_Default-Workshop_2025-01_0001.csv',
+      },
+      runs[1],
+    ]);
+
+    const result = await list({ search: 'default-workshop' });
+
+    expect(result.data).toEqual([
+      expect.objectContaining({
+        id: 'run-ok-1',
+        filename: 'RZL_Default-Workshop_2025-01_0001.csv',
+        createdByName: 'Ada Admin',
+        profileCode: 'ACP-DATEV-DE-SKR03-1',
+      }),
+    ]);
+  });
 
   it('drops runs with inactive or uncovered sites', async () => {
     const result = await list({});

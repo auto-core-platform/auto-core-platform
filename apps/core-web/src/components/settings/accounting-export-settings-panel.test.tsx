@@ -66,7 +66,9 @@ const historyRun = {
   leftOutCount: 2,
   leftOutGross: '16675.20',
   createdAt: '2026-09-21T12:00:00.000Z',
-  createdByUserId: 'user-admin-1',
+  createdByUserId: '3f1a2b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b',
+  createdByName: 'Ada Admin',
+  profileCode: 'ACP-RZL-AT-EUR-1',
 }
 
 const secondEntity = { ...mockEntity, id: 'legal-entity-2', name: 'Zweite GmbH' }
@@ -88,28 +90,6 @@ vi.mock('@/api/site-admin', () => ({
 
 vi.mock('@/api/useFinance', () => ({
   useFinanceSettings: () => ({ data: { fiscal_year_start_month: 1 } }),
-}))
-
-vi.mock('@/api/tenant-members', () => ({
-  useTenantMembers: () => ({
-    data: {
-      data: [
-        {
-          id: 'member-1',
-          tenantId: 'tenant-1',
-          userId: 'user-admin-1',
-          email: 'admin@example.com',
-          firstName: 'Ada',
-          lastName: 'Admin',
-          role: 'ADMIN',
-          isActive: true,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ],
-      meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
-    },
-  }),
 }))
 
 vi.mock('@/api/useAccountingExports', () => ({
@@ -158,14 +138,70 @@ describe('AccountingExportSettingsPanel', () => {
     expect(screen.getByText(deSettings.accountingExport.noAccess.description)).toBeInTheDocument()
   })
 
-  it('renders generated-by actor label in run history', async () => {
+  it.each([false, true])(
+    'AUT-2893: history names file and creator, never an id or checksum (hideProfile %s)',
+    async (hideProfile) => {
+      render(
+        <MemoryRouter>
+          <AccountingExportSettingsPanel canManageExports hideProfile={hideProfile} />
+        </MemoryRouter>,
+      )
+
+      expect(await screen.findByRole('cell', { name: 'Ada Admin' })).toBeInTheDocument()
+      expect(screen.getByRole('cell', { name: 'export.csv' })).toBeInTheDocument()
+      expect(screen.queryByText(historyRun.createdByUserId)).not.toBeInTheDocument()
+      expect(screen.queryByText(historyRun.sha256)).not.toBeInTheDocument()
+      expect(screen.getByPlaceholderText(deSettings.accountingExport.history.searchPlaceholder)).toBeInTheDocument()
+    },
+  )
+
+  const runDetail = {
+    ...historyRun,
+    profileSnapshot: {},
+    documentManifest: {},
+    siteIds: [],
+    leftOutCount: 0,
+    leftOutDocuments: [],
+    documents: [
+      { id: 'inv-1', kind: 'INVOICE', number: 'RE-2026-0001', date: '2026-01-10', grossTotal: '119.00' },
+      { id: 'adj-1', kind: 'STOCK_ADJUSTMENT', number: null, date: '2026-01-11', grossTotal: null },
+    ],
+    grossTotal: '119.00',
+  }
+
+  async function openRunDetail() {
     render(
       <MemoryRouter>
-        <AccountingExportSettingsPanel canManageExports={true} />
+        <AccountingExportSettingsPanel canManageExports />
       </MemoryRouter>,
     )
+    fireEvent.click(await screen.findByRole('cell', { name: 'export.csv' }))
+    return screen.findByRole('dialog')
+  }
 
-    expect(await screen.findByRole('cell', { name: 'Ada Admin' })).toBeInTheDocument()
+  it('AUT-2893: detail shows profile, documents, sum and the creator name', async () => {
+    detailState.data = runDetail
+    const dialog = await openRunDetail()
+
+    expect(within(dialog).getByText('RZL')).toBeInTheDocument()
+    expect(within(dialog).getByText('Ada Admin', { exact: false })).toBeInTheDocument()
+    const list = within(dialog).getByTestId('accounting-export-run-documents')
+    expect(within(list).getByText('RE-2026-0001')).toBeInTheDocument()
+    expect(within(list).getByText(deSettings.accountingExport.leftOut.noNumber)).toBeInTheDocument()
+    expect(within(dialog).getByText(deSettings.accountingExport.detail.total).parentElement).toHaveTextContent('119,00')
+    expect(within(dialog).queryByText(historyRun.createdByUserId)).not.toBeInTheDocument()
+    detailState.data = null
+  })
+
+  it('AUT-2893: detail shows a dash for unknown creator, profile and sum and no empty list', async () => {
+    detailState.data = { ...runDetail, createdByName: null, profileCode: null, grossTotal: null, documents: [] }
+    const dialog = await openRunDetail()
+
+    for (const label of ['generatedBy', 'profile', 'total'] as const) {
+      expect(within(dialog).getByText(deSettings.accountingExport.detail[label]).parentElement).toHaveTextContent('—')
+    }
+    expect(within(dialog).queryByTestId('accounting-export-run-documents')).not.toBeInTheDocument()
+    detailState.data = null
   })
 
   it('preselects the legal entity from the legalEntityId deep link (AUT-1295)', async () => {
@@ -262,6 +298,30 @@ describe('AccountingExportSettingsPanel', () => {
     },
   ]
 
+  it.each([
+    ['links to the field', false, 1],
+    ['offers no link without profile access', true, 0],
+  ])('AUT-2898: a missing rounding account blocker %s', async (_label, hideProfile, links) => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      canGenerate: false,
+      blockers: [{ code: 'ROUNDING_ACCOUNT_MISSING', message: 'rounding', documentId: 'inv-1' }],
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports hideProfile={hideProfile} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    expect(await screen.findByText(deErrors.codes.ROUNDING_ACCOUNT_MISSING)).toBeInTheDocument()
+    const found = screen.queryAllByRole('link', { name: deSettings.accountingExport.settingsLinks.roundingAccount })
+    expect(found).toHaveLength(links)
+    for (const link of found) expect(link).toHaveAttribute('href', '#profile-rounding-account')
+  })
+
   it('AUT-2876: names count, numbers and amount of left-out documents and keeps Generate enabled', async () => {
     previewMutateAsync.mockResolvedValue({
       ...previewResult,
@@ -346,6 +406,8 @@ describe('AccountingExportSettingsPanel', () => {
       profileSnapshot: {},
       documentManifest: {},
       siteIds: [],
+      documents: [],
+      grossTotal: null,
       leftOutDocuments,
     }
     render(
@@ -355,7 +417,7 @@ describe('AccountingExportSettingsPanel', () => {
     )
 
     expect(await screen.findByRole('columnheader', { name: deSettings.accountingExport.history.columns.leftOut })).toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('cell', { name: 'Ada Admin' }))
+    fireEvent.click(await screen.findByRole('cell', { name: 'export.csv' }))
 
     const list = await screen.findByTestId('accounting-export-left-out-list')
     expect(within(list).getByText('RE-2026-0075')).toBeInTheDocument()
@@ -372,7 +434,15 @@ describe('AccountingExportSettingsPanel', () => {
 
   it('AUT-2888: run history marks a changed run and the detail names the document', async () => {
     Object.assign(historyRun, { changesSinceRun: changes })
-    detailState.data = { ...historyRun, profileSnapshot: {}, documentManifest: {}, siteIds: [], leftOutDocuments: [] }
+    detailState.data = {
+      ...historyRun,
+      grossTotal: null,
+      documents: [],
+      profileSnapshot: {},
+      documentManifest: {},
+      siteIds: [],
+      leftOutDocuments: [],
+    }
     render(
       <MemoryRouter>
         <AccountingExportSettingsPanel canManageExports />
