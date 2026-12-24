@@ -15,7 +15,10 @@ import type { Request } from 'express';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { SuperAdminGuard } from '../auth/super-admin.guard.js';
 import { AllowPlatformAdmin } from '../common/decorators/allow-platform-admin.decorator.js';
-import { TenantMemberInviteResponseDto } from '../tenant-member/dto/tenant-member.dto.js';
+import {
+  TenantMemberInviteResponseDto,
+  TenantMemberResponseDto,
+} from '../tenant-member/dto/tenant-member.dto.js';
 import {
   CreatePlatformTenantDto,
   InvitePlatformTenantAdminDto,
@@ -74,6 +77,20 @@ export class PlatformAdminController {
     @Req() request: Request & { user: AuthenticatedUser },
   ) {
     return this.platformAdminService.resendInvite(id, memberId, request.user);
+  }
+
+  @Post(':id/members/:memberId/reactivate')
+  @ApiCreatedResponse({ type: TenantMemberResponseDto })
+  reactivateMember(
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('memberId', ResourceIdPipe) memberId: string,
+    @Req() request: Request & { user: AuthenticatedUser },
+  ) {
+    return this.platformAdminService.reactivateMember(
+      id,
+      memberId,
+      request.user,
+    );
   }
 
   @Patch(':id')

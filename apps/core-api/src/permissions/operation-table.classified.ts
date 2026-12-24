@@ -120,6 +120,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'platform_admin',
     'Platform super-admin only. Resends an open invitation of one explicit tenant, role unchanged.',
   ),
+  'PlatformAdminController.reactivateMember': classified(
+    'platform_admin',
+    'Platform super-admin only. Reactivates a deactivated member of an explicit tenant.',
+  ),
   'PlatformAdminController.update': classified(
     'platform_admin',
     'Platform super-admin only. Tenant provisioning, outside tenant roles.',

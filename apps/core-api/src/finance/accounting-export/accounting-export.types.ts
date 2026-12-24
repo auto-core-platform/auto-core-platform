@@ -32,6 +32,15 @@ export type AccountingExportBlocker = {
   documentId?: string;
   documentKind?: AccountingExportDocumentKind;
   documentNumber?: string | null;
+  /** Set when an invoice line has no frozen account and can get one later (AUT-2899). */
+  line?: AccountingExportBlockedLine;
+};
+
+export type AccountingExportBlockedLine = {
+  itemId: string;
+  /** 1-based position on the document. */
+  lineNumber: number;
+  description: string;
 };
 
 export type AccountingExportLeftOutDocument = {

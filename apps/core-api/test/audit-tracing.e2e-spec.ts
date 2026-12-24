@@ -1219,7 +1219,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     expect(res.body.memberId).toBe(membership.id);
   });
 
-  it('AUT-1010: re-inviting an inactive member with another role writes one audit diff', async () => {
+  it('AUT-3222: inviting an inactive member with another role answers 409 and writes nothing', async () => {
     stubFirebaseAdminAuthForCustomClaimsE2e();
     const { user, membership } = await seedTenantMember(
       TenantMemberRole.TECH,
@@ -1242,18 +1242,17 @@ describe('Audit Tracing and Governance (e2e)', () => {
       .post('/tenant-members/invite')
       .set('Authorization', authHeaderA)
       .send({ email: user.email, role: TenantMemberRole.ADMIN })
-      .expect(201);
+      .expect(409);
 
-    const log = await oneMembershipUpdateAudit(membership.id);
     expect(
-      (log.diff as { role?: { before: string; after: string } }).role,
-    ).toEqual({
-      before: TenantMemberRole.TECH,
-      after: TenantMemberRole.ADMIN,
-    });
+      await prismaA.tenantMember.findFirstOrThrow({
+        where: { id: membership.id },
+      }),
+    ).toMatchObject({ role: TenantMemberRole.TECH, is_active: false });
     expect(
-      (log.diff as { is_active?: { before: boolean; after: boolean } })
-        .is_active,
-    ).toEqual({ before: false, after: true });
+      await prismaA.auditLog.findMany({
+        where: { entity_type: 'TenantMember', entity_id: membership.id },
+      }),
+    ).toHaveLength(0);
   });
 });

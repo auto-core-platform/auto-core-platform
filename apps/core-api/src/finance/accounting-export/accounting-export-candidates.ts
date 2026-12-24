@@ -212,7 +212,11 @@ export function collectBlockersForInvoice(
     legal_entity_id: string | null;
     tax_mode: InvoiceTaxMode;
     snapshot: unknown;
-    items: { id: string; accounting_snapshot: unknown }[];
+    items: {
+      id: string;
+      accounting_snapshot: unknown;
+      description?: string;
+    }[];
   },
   rules: AccountingExportAllocationRules,
 ): AccountingExportBlocker[] {
@@ -276,7 +280,7 @@ export function collectBlockersForInvoice(
     });
   }
 
-  for (const item of invoice.items) {
+  for (const [index, item] of invoice.items.entries()) {
     const allocation =
       parseAllocation(item.accounting_snapshot) ??
       parseAllocation(
@@ -290,6 +294,11 @@ export function collectBlockersForInvoice(
         documentId: invoice.id,
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
+        line: {
+          itemId: item.id,
+          lineNumber: index + 1,
+          description: item.description ?? '',
+        },
       });
       continue;
     }

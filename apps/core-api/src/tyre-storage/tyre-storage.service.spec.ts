@@ -1009,6 +1009,7 @@ describe('TyreStorageService', () => {
       mockPrisma.workshopTaskLineItem = {
         create: jest.fn().mockResolvedValue({ id: 'line-1' }),
       };
+      mockPrisma.invoice = { findMany: jest.fn().mockResolvedValue([]) };
     });
 
     afterEach(() => clock.setOverride(null));

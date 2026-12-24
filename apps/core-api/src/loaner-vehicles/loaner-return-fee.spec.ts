@@ -49,7 +49,9 @@ function setup(options: {
     vehicle: { updateMany: vehicleUpdateMany },
     loanerBooking: {
       updateMany,
-      findFirstOrThrow: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
+      findFirstOrThrow: jest
+        .fn()
+        .mockResolvedValue(bookingRow(options.orderId)),
       findFirst: jest.fn().mockResolvedValue(null),
     },
     loanerVehicle: {
@@ -70,15 +72,22 @@ function setup(options: {
       findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
       create: jest.fn(),
     },
+    invoice: {
+      findMany: jest.fn().mockResolvedValue([] as unknown[]),
+    },
     workshopTaskLineItem: { create: lineCreate },
     loanerVehicleDamage: {
-      createMany: jest.fn().mockImplementation(({ data }: { data: unknown[] }) =>
-        Promise.resolve({ count: data.length }),
-      ),
+      createMany: jest
+        .fn()
+        .mockImplementation(({ data }: { data: unknown[] }) =>
+          Promise.resolve({ count: data.length }),
+        ),
     },
   };
   const prisma = {
-    loanerBooking: { findFirst: jest.fn().mockResolvedValue(bookingRow(options.orderId)) },
+    loanerBooking: {
+      findFirst: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
+    },
     loanerVehicle: {
       findFirst: jest.fn().mockResolvedValue({ daily_rate_cents: 3900 }),
     },
@@ -229,11 +238,18 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
   it('writes no line for 0 with reason, without order, or on an invoiced order', async () => {
     const zero = setup({ orderId: 'o-1' });
     expect(
-      (await zero.service.returnBooking('b-1', { ...dto, feeCents: 0, feeReason: 'Kulanz' }))
-        .feeOutcome,
+      (
+        await zero.service.returnBooking('b-1', {
+          ...dto,
+          feeCents: 0,
+          feeReason: 'Kulanz',
+        })
+      ).feeOutcome,
     ).toBe('NOT_CHARGED');
     const none = setup({ orderId: null });
-    expect((await none.service.returnBooking('b-1', dto)).feeOutcome).toBe('NO_ORDER');
+    expect((await none.service.returnBooking('b-1', dto)).feeOutcome).toBe(
+      'NO_ORDER',
+    );
     const invoiced = setup({ orderId: 'o-1', orderStatus: 'INVOICED' });
     expect((await invoiced.service.returnBooking('b-1', dto)).feeOutcome).toBe(
       'ORDER_INVOICED',
@@ -241,6 +257,17 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     for (const s of [zero, none, invoiced]) {
       expect(s.lineCreate).not.toHaveBeenCalled();
     }
+  });
+
+  it('AUT-4050: adds no fee line once the invoice of its cost bearer is issued', async () => {
+    const { service, lineCreate, tx } = setup({ orderId: 'o-1' });
+    tx.invoice.findMany.mockResolvedValue([
+      { cost_bearer: CostBearer.CUSTOMER, items: [] },
+    ]);
+    expect((await service.returnBooking('b-1', dto)).feeOutcome).toBe(
+      'ORDER_INVOICED',
+    );
+    expect(lineCreate).not.toHaveBeenCalled();
   });
 
   it('rejects goodwill/warranty when split invoicing is off and books nothing', async () => {
@@ -261,7 +288,9 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
 
   it('still books a customer line when split invoicing is off', async () => {
     const { service } = setup({ orderId: 'o-1', split: false });
-    expect((await service.returnBooking('b-1', dto)).feeOutcome).toBe('ATTACHED');
+    expect((await service.returnBooking('b-1', dto)).feeOutcome).toBe(
+      'ATTACHED',
+    );
   });
 
   it('keeps an unchanged return valid when the day boundary passes after the preview', async () => {
