@@ -109,6 +109,12 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "drafts": {
+      "title_one": "{{count}} Entwurf im Zeitraum ist noch nicht gebucht",
+      "title_other": "{{count}} Entwürfe im Zeitraum sind noch nicht gebucht",
+      "purchaseInvoices": "Eingangsrechnungen: {{count}}",
+      "creditNotes": "Gutschriften: {{count}}"
+    },
     "title": "Buchhaltungsexport-Bereitschaft",
     "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
@@ -856,7 +862,9 @@
       "quickCost": {
         "freight": "Fracht",
         "packaging": "Verpackung",
-        "deposit": "Pfand"
+        "deposit": "Pfand",
+        "depositReturn": "Pfand retour",
+        "discount": "Rabatt"
       },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
@@ -897,7 +905,33 @@
       "changeVendorAction": "Wechseln",
       "addLineAction": "Position hinzufügen",
       "removeLineAction": "Position entfernen",
-      "lineOption": "Position {{index}}: {{label}}"
+      "lineOption": "Position {{index}}: {{label}}",
+      "quantityIssue": {
+        "required": "Menge fehlt",
+        "unreadable": "Menge nicht lesbar",
+        "zero": "Menge darf nicht 0 sein",
+        "minusWithOrder": "Minus nur ohne Bestellbezug"
+      },
+      "quantityBlocked": "Bitte die Menge der Positionen prüfen.",
+      "totalNotPositive": "Summe muss größer als 0 sein.",
+      "minusInPrice": "Minus bitte bei der Menge eingeben",
+      "discount": {
+        "mode": "Art",
+        "percent": "Prozent",
+        "amount": "Betrag",
+        "percentValue": "Prozent",
+        "amountValue": "Betrag (netto, €)",
+        "base": "von {{amount}} netto",
+        "preview": "Zeile: {{amount}} netto",
+        "submit": "Rabatt hinzufügen",
+        "issue": {
+          "noPositions": "Zuerst eine Position mit Preis erfassen",
+          "required": "Wert eingeben",
+          "unreadable": "Bitte eine Zahl größer 0 eingeben",
+          "percentTooHigh": "Höchstens 100 %",
+          "totalNotPositive": "Summe muss größer als 0 sein"
+        }
+      }
     },
     "payment": {
       "title": "Zahlung erfassen",
@@ -1594,7 +1628,8 @@
       "no": "Nein",
       "nextDue": "Nächste Fälligkeit",
       "overdueInstalments": "Überfällige Raten",
-      "overdueAmount": "Überfälliger Betrag"
+      "overdueAmount": "Überfälliger Betrag",
+      "daysOverdue": "Tage überfällig"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
@@ -1603,6 +1638,23 @@
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
+    },
+    "overdueSince_one": "Überfällig seit {{count}} Tag",
+    "overdueSince_other": "Überfällig seit {{count}} Tagen",
+    "firstPage": "Erste Seite",
+    "lastPage": "Letzte Seite",
+    "aging": {
+      "region": "Altersgruppen"
+    },
+    "sort": {
+      "label": "Sortierung",
+      "default": "Standard",
+      "customerAsc": "Kunde A–Z",
+      "customerDesc": "Kunde Z–A",
+      "dueDateAsc": "Älteste zuerst",
+      "dueDateDesc": "Neueste zuerst",
+      "remainingDesc": "Größter Rest",
+      "remainingAsc": "Kleinster Rest"
     }
   },
   "payables": {

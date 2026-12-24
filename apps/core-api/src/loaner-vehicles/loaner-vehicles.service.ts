@@ -492,7 +492,12 @@ export class LoanerVehiclesService {
     const limit = filters.limit;
     const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.loanerBooking.findMany({
-      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
+      where: buildLoanerBookingListWhere(
+        tenantId,
+        siteId,
+        filters,
+        getLoanerNow(),
+      ),
       include: bookingListInclude(canReadCustomer),
       orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
       ...(limit ? { take: limit + 1 } : {}),

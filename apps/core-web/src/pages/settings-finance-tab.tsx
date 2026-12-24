@@ -44,7 +44,8 @@ import {
 import { CreditNotePrefixField } from './settings-finance-credit-note-field'
 import { useCreditNotePrefix } from './settings-finance-credit-note-prefix'
 import { InvoiceNumberJumpDialog } from './settings-finance-jump-dialog'
-import { formatLockDate, isLockDateNotPast, latestLockDate, previousMonthEnd } from './settings-finance-lock-date'
+import { formatLockDate, isLockDateNotPast, latestLockDate, newlyLockedRange, previousMonthEnd } from './settings-finance-lock-date'
+import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 
 /** Field messages the API returned for the number series; cleared when the user edits the field or switches entity. */
 function useInvoiceServerErrors(fallbackMessage: string) {
@@ -396,6 +397,10 @@ export function LockDateAlertDialog({ form }: { form: FinanceSettingsForm }) {
                         {t('finance.lockDialog.lockedUntil', { date: formatLockDate(form.formState.lock_date) })}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
+                <AccountingExportDraftNotice
+                    legalEntityId={form.selectedLegalEntityId}
+                    {...newlyLockedRange(form.initialLockDate, form.formState.lock_date)}
+                />
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction onClick={form.handleSave} className="bg-warning hover:bg-warning/90">

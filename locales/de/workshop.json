@@ -2373,6 +2373,45 @@
       "success": "Rückgabe korrigiert",
       "failed": "Korrektur fehlgeschlagen",
       "costHint": "Die Leihkosten bleiben unverändert."
+    },
+    "actual": {
+      "planned": "Geplant: {{from}} – {{to}}",
+      "handedOver": "Übergeben: {{time}}",
+      "returned": "Zurück: {{time}}",
+      "stillOut": "Noch nicht zurück"
+    },
+    "whoHad": {
+      "title": "Wer hatte den Wagen?",
+      "back": "Ersatzfahrzeuge",
+      "vehicle": "Kennzeichen",
+      "vehiclePlaceholder": "Wagen wählen",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "search": "Suchen",
+      "reason": {
+        "missing": "Wagen, Datum und Uhrzeit wählen",
+        "future": "Zeitpunkt liegt in der Zukunft"
+      },
+      "unknownVehicle": "Wagen gehört nicht zu diesem Standort.",
+      "notLent": "Der Wagen war nicht verliehen.",
+      "loading": "Lädt…",
+      "failed": "Abfrage fehlgeschlagen.",
+      "fleetFailed": "Fahrzeuge konnten nicht geladen werden.",
+      "protocol": "Protokoll öffnen",
+      "noHistory": "Noch keine Leihen für diesen Wagen.",
+      "exportFailed": "Export fehlgeschlagen.",
+      "csv": {
+        "fileName": "leihverlauf",
+        "plate": "Kennzeichen",
+        "customer": "Kunde",
+        "plannedFrom": "Geplant von",
+        "plannedTo": "Geplant bis",
+        "handedOver": "Übergeben",
+        "returned": "Zurück",
+        "odometerOut": "Km Übergabe",
+        "odometerIn": "Km Rückgabe",
+        "order": "Auftrag"
+      }
     }
   },
   "taskList": {
@@ -3328,6 +3367,9 @@
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
     "loanerCorrectReturn": "Rückgabe korrigieren",
+    "loanerWhoHad": "Wer hatte den Wagen?",
+    "loanerHistoryPrint": "Antwort drucken",
+    "loanerHistoryExport": "Verlauf als CSV",
     "bookingRequestRetentionHold": "Sperrvermerk für Buchungsanfrage",
     "bookingRequestHoldSet": "Sperrvermerk setzen: {{request}}",
     "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}"

@@ -1399,6 +1399,79 @@ describe('Loaner vehicles (e2e)', () => {
     });
   });
 
+  describe('who had the car at a given time (AUT-3984)', () => {
+    function queryAt(at: string, token = authToken) {
+      return request(app.getHttpServer())
+        .get('/api/workshop/loaner-bookings')
+        .query({
+          loanerVehicleId,
+          from: at,
+          to: at,
+          status: 'HANDED_OVER,RETURNED',
+        })
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    async function idsAt(at: string) {
+      const response = await queryAt(at).expect(200);
+      return response.body.data.map((row: { id: string }) => row.id);
+    }
+
+    async function handOver(booking: { id: string; plannedFrom: string }) {
+      moveClockToStart(booking);
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerOut: 1000, fuelOut: 50, driverLicenceChecked: true })
+        .expect(201);
+    }
+
+    it('finds a late return on every day it was out, by real hand-over and return', async () => {
+      const booking = await createReservedBooking();
+      await handOver(booking);
+      setLoanerNowForTests(new Date('2026-10-20T09:00:00.000Z'));
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerIn: 1500, fuelIn: 50 })
+        .expect(201);
+
+      for (let day = 13; day <= 19; day += 1) {
+        expect(await idsAt(`2026-10-${day}T14:00:00.000Z`)).toEqual([
+          booking.id,
+        ]);
+      }
+      expect(await idsAt('2026-10-10T07:59:00.000Z')).toEqual([]);
+      expect(await idsAt('2026-10-20T09:01:00.000Z')).toEqual([]);
+    });
+
+    it('counts an open loan until now and ignores a booking that was never handed over', async () => {
+      const booking = await createReservedBooking();
+      expect(await idsAt('2026-10-11T14:00:00.000Z')).toEqual([]);
+      await handOver(booking);
+      setLoanerNowForTests(new Date('2026-10-18T12:00:00.000Z'));
+
+      expect(await idsAt('2026-10-17T14:00:00.000Z')).toEqual([booking.id]);
+      expect(await idsAt('2026-10-18T12:01:00.000Z')).toEqual([]);
+    });
+
+    it('stays within the active site and answers 403 to the mechanic', async () => {
+      const booking = await createReservedBooking();
+      await handOver(booking);
+      const at = '2026-10-10T08:00:00.000Z';
+
+      await queryAt(at, mechanicToken).expect(403);
+
+      await runWithTenantContext(tenant.tenantId, async () => {
+        await basePrisma.user.update({
+          where: { id: adminUserId },
+          data: { active_site_id: otherSiteId },
+        });
+      });
+      expect(await idsAt(at)).toEqual([]);
+    });
+  });
+
   it('lists overdue bookings using injected clock via asOf', async () => {
     const overdueBooking = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',

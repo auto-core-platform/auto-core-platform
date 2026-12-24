@@ -570,6 +570,38 @@ for (const viewport of [
       })
     }
 
+    if (viewport.width === 375) {
+      test('AUT-3012 WHEN the manager taps "Stimmt so" THEN the shift leaves the review list, also after a reload', async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        const day = isoOffset(-1)
+        const events: Row[] = [
+          row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(day, '07:30') }),
+          row({ id: 'auto', type: 'CLOCK_OUT', source: 'AUTO_SHIFT_CLOSE', occurredAt: atVienna(day, '23:59'), needsReview: true }),
+        ]
+        await mockHr(page, events)
+        await page.route(/\/api\/hr\/attendance\/auto\/confirm-review$/, async (route) => {
+          events[1] = { ...events[1], needsReview: false }
+          await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[1] }))
+        })
+        await openClock(page)
+
+        const review = page.getByTestId('auto-closed-review')
+        const confirm = review.getByRole('button', { name: 'Stimmt so' })
+        await expect.poll(async () => (await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        await expectNoPageScroll(page)
+        await attach(page, testInfo, `attendance-review-confirm-offered-de-${w}`)
+        await confirm.click()
+        await expect(page.getByText('Schicht bestätigt')).toBeVisible()
+        await expect(review).toHaveCount(0)
+
+        await page.reload()
+        await expect(page.getByRole('heading', { name: 'Team-Anwesenheit' })).toBeVisible()
+        await expect(review).toHaveCount(0)
+        await attach(page, testInfo, `attendance-review-confirmed-after-reload-de-${w}`)
+        expect(problems).toEqual([])
+      })
+    }
+
     if (viewport.width !== 375) {
       test('AUT-1379 WHEN another employee is selected THEN one history names them and the own timeline is gone', async ({ page }, testInfo) => {
         const problems = watchForErrors(page)

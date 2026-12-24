@@ -62,6 +62,7 @@ const FLEET_ROW_HIDDEN_ACTION_IDS: (string | undefined)[] = [
   ENTITY_ACTION_IDS.loanerVehicleAdd,
   ENTITY_ACTION_IDS.loanerVehicleBook,
   ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
+  ENTITY_ACTION_IDS.loanerVehicleWhoHad,
 ]
 
 type UseLoanerPageActionsOptions = {

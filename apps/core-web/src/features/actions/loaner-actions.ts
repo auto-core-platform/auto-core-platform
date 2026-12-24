@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
@@ -108,6 +108,12 @@ function loanerPagePath(params: Record<string, string>, actionId: string): strin
 
 export function loanerBookingProtocolPath(bookingId: string): string {
   return APP_ROUTE_PATHS.workshopLoanerBookingPrint.replace(':id', bookingId)
+}
+
+/** The "who had the car" search, with the vehicle preselected when one is given. */
+function loanerWhoHadPath(vehicleId: string | undefined): string {
+  const search = vehicleId ? `?${new URLSearchParams({ [LOANER_VEHICLE_SEARCH_PARAM]: vehicleId })}` : ''
+  return `${APP_ROUTE_PATHS.workshopLoanerWhoHad}${search}`
 }
 
 /** The child id of an action for one booking, e.g. `loanerBooking.handOver.<booking>`. */
@@ -352,6 +358,15 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
           loanerPagePath({ [LOANER_VEHICLE_SEARCH_PARAM]: record.vehicle.id }, ENTITY_ACTION_IDS.loanerVehicleBook),
         )
       },
+    },
+    {
+      id: ENTITY_ACTION_IDS.loanerVehicleWhoHad,
+      kind: 'navigate',
+      label: t('registryActions.loanerWhoHad'),
+      icon: History,
+      isAllowed: (access) => can(access, 'loaner.booking.read'),
+      isEnabled: () => true,
+      run: (record, context) => context.navigate(loanerWhoHadPath(record.vehicle?.id)),
     },
     ...createLoanerVehicleManageActions(t),
   ]
