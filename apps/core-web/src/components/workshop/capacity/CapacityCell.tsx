@@ -32,6 +32,16 @@ type CapacityCellProps = {
   onMove?: (request: CapacityMoveRequest) => void
 }
 
+/** An overbooked bay can still have free time on other hours of the day (AUT-3824). */
+function CapacityOverbookedFreeLine({ cell }: { cell: WorkshopCapacityCell }) {
+  if (!cell.isOverbooked || cell.freeHours <= 0) return null
+  return (
+    <p className="text-xs font-medium text-muted-foreground">
+      {i18n.t('capacity.cell.free', { ns: 'workshop', hours: formatHours(cell.freeHours) })}
+    </p>
+  )
+}
+
 function CapacityCellStatus({
   cell,
   bayName,
@@ -54,6 +64,7 @@ function CapacityCellStatus({
       >
         {describeCellHours(cell, cell.orders.length)}
       </p>
+      <CapacityOverbookedFreeLine cell={cell} />
       {cell.capacityHours > 0 ? (
         <div
           role="meter"
@@ -82,7 +93,7 @@ function CapacityPastStatus({ cell }: { cell: WorkshopCapacityCell }) {
   if (cell.bookedHours <= 0) return null
   return (
     <p className="text-xs font-medium text-muted-foreground">
-      {i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formatHours(cell.bookedHours) })}
+      {i18n.t('capacity.cell.dayOccupied', { ns: 'workshop', hours: formatHours(cell.bookedHours) })}
     </p>
   )
 }
@@ -167,7 +178,7 @@ export function CapacityCell(props: CapacityCellProps) {
   const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
   const isClosedConflict = !isPast && !inactive && cell.capacityHours === 0 && cell.orders.length > 0
   const isAlert = !isPast && (cell.isOverbooked || isClosedConflict)
-  const canPlan = !isPast && !inactive && !!bayId && cell.capacityHours > 0 && !cell.isOverbooked
+  const canPlan = !isPast && !inactive && !!bayId && cell.freeHours > 0
 
   return (
     <div

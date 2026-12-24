@@ -15,6 +15,11 @@
     "open": "Open",
     "retry": "Try again"
   },
+  "discardChanges": {
+    "title": "Discard input?",
+    "keep": "Keep editing",
+    "confirm": "Discard"
+  },
   "peek": {
     "openInFull": "Open",
     "moreActions": "More actions"
@@ -120,7 +125,38 @@
       "countUnavailable": "Count unavailable"
     }
   },
+  "siteScope": {
+    "all": "All sites",
+    "mine": "My sites"
+  },
   "dashboard": {
+    "revenue": {
+      "title": "Revenue this month (net)",
+      "infoLabel": "About these figures",
+      "info": "Issued invoices of all your sites, credit notes deducted. Compared with the same days of the previous month.",
+      "total": "Total",
+      "kind": "Type",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "labor": "Labor",
+      "parts": "Parts",
+      "vehicles": "Vehicles",
+      "other": "Other",
+      "period": "{{from}}–{{to}} vs. {{previousFrom}}–{{previousTo}}",
+      "empty": "No revenue yet"
+    },
+    "receivables": {
+      "title": "Receivables",
+      "open": "Open",
+      "overdue": "Overdue",
+      "empty": "No open invoices",
+      "nonEur_one": "{{count}} foreign currency invoice left out",
+      "nonEur_other": "{{count}} foreign currency invoices left out"
+    },
+    "sites": {
+      "title": "Workshop by site",
+      "period": "{{from}}–{{to}}"
+    },
     "title": "Dashboard",
     "description": "Your overview built from lists with filters.",
     "addToDashboard": "Add to dashboard",
@@ -144,9 +180,13 @@
     "nameSearch": "Search “{{term}}”",
     "widgetDuplicateHint": "This widget is already on the dashboard",
     "widgetDuplicateLink": "Open dashboard",
+    "widgetLimitReached": "{{current}} of {{max}} widgets. Remove one first.",
+    "widgetSaving": "Saving widget…",
     "groupByRequired": "Select a Group By field.",
     "sumColumnRequired": "Select a column to sum.",
     "widgetAdded": "Widget added to dashboard.",
+    "widgetAddedToast": "Widget added",
+    "widgetPositionName": "{{name}} (position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",
@@ -155,8 +195,12 @@
       "metricCount": "{{sourceLabel}} total",
       "metricSum": "{{sourceLabel}} Sum"
     },
+    "dueOn": "due {{date}}",
+    "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
+    "donutOther": "Other ({{count}})",
+    "donutNoFilter": "{{name}}: no filter available",
     "editWidgetTitle": "Edit widget",
     "editWidgetDescription": "Change the name and display of this widget.",
     "saveWidget": "Save",
@@ -179,6 +223,8 @@
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
+    "partialSumWithheld": "No sum: only {{count}} of {{total}} loaded",
+    "partialChartWithheld": "No chart: only {{count}} of {{total}} loaded",
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
@@ -189,9 +235,21 @@
     "emptyWidgetsInfoAria": "Show note on adding widgets",
     "hiddenWidgets_one": "{{count}} widget is hidden because the Pickerl module is not active.",
     "hiddenWidgets_other": "{{count}} widgets are hidden because the Pickerl module is not active.",
+    "finance": {
+      "dueOn": "due on {{date}}",
+      "skonto_one": "Discount ends soon: {{count}} · {{amount}}",
+      "skonto_other": "Discount ends soon: {{count}} · {{amount}}",
+      "nonEur_one": "+ {{count}} in foreign currency",
+      "nonEur_other": "+ {{count}} in foreign currency",
+      "dunningInvoices_one": "{{count}} invoice",
+      "dunningInvoices_other": "{{count}} invoices"
+    },
     "sourceUnavailable": "Widget source is no longer available.",
     "unknownGroup": "Unknown",
     "sources": {
+      "credit-notes": "Credit notes",
+      "estimates": "Cost estimates",
+      "stock-transfers": "Stock transfers",
       "workshop-orders": "Workshop orders",
       "purchase-bills": "Purchase bills",
       "purchase-orders": "Purchase orders",
@@ -202,9 +260,16 @@
       "vendors": "Vendors",
       "vehicles": "Vehicles",
       "gewaehrleistung-due": "Warranty ending",
-      "pickerl-due": "Pickerl due"
+      "pickerl-due": "Pickerl due",
+      "parts-shortages": "Missing parts",
+      "workshop-pick-list": "Picking"
     },
     "fields": {
+      "creditNoteNumber": "Credit note no.",
+      "estimateNumber": "Estimate no.",
+      "fromSite": "From",
+      "toSite": "To",
+      "transferNumber": "Transfer no.",
       "warrantyEnds": "Ends on",
       "orderNumber": "Order No.",
       "orderNumberShort": "Order #",
@@ -356,6 +421,7 @@
       "partsReady": "Parts are ready: {{title}}"
     },
     "loading": "Loading…",
+    "rateLimited": "Too many requests. Retrying in {{seconds}} s.",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {
       "description": "Sign-in could not be completed. Please reload the page or sign in again.",
@@ -504,6 +570,7 @@
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
     "invalid": "Please enter a valid date as DD.MM.YYYY.",
+    "nonexistent": "Date does not exist",
     "outOfRange": "The date is outside the allowed range.",
     "previousDay": "Previous day",
     "nextDay": "Next day",

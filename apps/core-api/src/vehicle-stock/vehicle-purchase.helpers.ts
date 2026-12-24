@@ -16,8 +16,14 @@ import {
   VehiclePurchaseStatus,
   VehicleRecordSource,
   VehicleStockStatus,
-  VehicleTaxScheme,
+  type VehiclePurchaseTaxBasis,
 } from '@prisma/client';
+import {
+  assertPurchaseTaxAnswer,
+  isNewOrDemo,
+  purchaseTaxScheme,
+} from './vehicle-tax.js';
+import { DEALER_INVENTORY_ROLES } from '../site/site.constants.js';
 import {
   assertActiveTargetSiteMembership,
   assertPersistedSiteId,
@@ -43,6 +49,7 @@ import {
 } from './vehicle-stock-ref.validator.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const ACTIVE_STOCK_STATUSES: VehicleStockStatus[] = [
   VehicleStockStatus.ON_ORDER,
@@ -73,8 +80,20 @@ export async function findStockVehicleIdByVin(
     where: {
       tenant_id: tenantId,
       vin,
-      inventory_role: VehicleInventoryRole.USED,
       stock_status: { in: ACTIVE_STOCK_STATUSES },
+      // A new or demo car counts only once a purchase recorded it; imported ones may still be received.
+      OR: [
+        { inventory_role: VehicleInventoryRole.USED },
+        {
+          inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
+          purchases: {
+            some: {
+              tenant_id: tenantId,
+              status: VehiclePurchaseStatus.RECEIVED,
+            },
+          },
+        },
+      ],
     },
     select: { id: true },
   });
@@ -206,6 +225,9 @@ export function prepareDraftUpdateData(
         ? new Prisma.Decimal(dto.purchase_price)
         : undefined,
     location_id: dto.location_id,
+    tax_basis: dto.tax_basis,
+    seller_invoice_number: dto.seller_invoice_number,
+    inventory_role: dto.inventory_role,
   };
 }
 
@@ -260,6 +282,8 @@ export function buildLotStockPayload(
     location_id?: string | null;
     purchase_price: Prisma.Decimal;
     received_at: Date | null;
+    inventory_role: VehicleInventoryRole;
+    tax_basis: VehiclePurchaseTaxBasis | null;
   },
   existingVehicle?: { plate: string | null } | null,
 ) {
@@ -286,11 +310,12 @@ export function buildLotStockPayload(
     ...registrationDataForVehicle(purchase),
     site_id: purchase.site_id,
     location_id: purchase.location_id,
-    inventory_role: VehicleInventoryRole.USED,
+    inventory_role: purchase.inventory_role,
     stock_status: VehicleStockStatus.IN_STOCK,
     stock_received_at: purchase.received_at,
     stock_cost_basis: purchase.purchase_price,
-    tax_scheme: VehicleTaxScheme.MARGIN,
+    // The receipt stores the answer first, so it is never null here.
+    tax_scheme: purchaseTaxScheme(purchase.inventory_role, purchase.tax_basis!),
     ...(resetIdentity
       ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
       : {}),
@@ -303,6 +328,7 @@ export interface LinkPurchaseParams {
   siteId: string;
   purchaseId: string;
   vehicleId: string;
+  taxBasis?: VehiclePurchaseTaxBasis;
 }
 
 export async function linkPurchaseToVehicleHelper(
@@ -314,7 +340,7 @@ export async function linkPurchaseToVehicleHelper(
       tenant_id: params.tenantId,
       site_id: params.siteId,
     },
-    data: { vehicle_id: params.vehicleId },
+    data: { vehicle_id: params.vehicleId, tax_basis: params.taxBasis },
   });
   if (linkedPurchase.count === 0) {
     throw new ConflictException(
@@ -395,15 +421,41 @@ export function assertStockDataOverwriteConfirmed(
   });
 }
 
+/** Used stock, or a new or demo car that a purchase already recorded (an imported one has none). */
+async function isRecordedDealerStock({
+  tx,
+  tenantId,
+  existing,
+}: UpdateStockVehicleParams): Promise<boolean> {
+  if (
+    !existing.stock_status ||
+    !ACTIVE_STOCK_STATUSES.includes(existing.stock_status)
+  ) {
+    return false;
+  }
+  if (existing.inventory_role === VehicleInventoryRole.USED) return true;
+  if (!isNewOrDemo(existing.inventory_role)) return false;
+  // Read through the vehicle: the car is in stock once, whichever site's purchase recorded it.
+  const recorded = await tx.vehicle.count({
+    where: {
+      id: existing.id,
+      tenant_id: tenantId,
+      purchases: {
+        some: {
+          tenant_id: tenantId,
+          status: VehiclePurchaseStatus.RECEIVED,
+        },
+      },
+    },
+  });
+  return recorded > 0;
+}
+
 export async function updateExistingStockVehicleHelper(
   params: UpdateStockVehicleParams,
 ): Promise<void> {
   // Already dealer stock: that is a refusal, not something to confirm.
-  if (
-    params.existing.inventory_role === VehicleInventoryRole.USED &&
-    params.existing.stock_status &&
-    ACTIVE_STOCK_STATUSES.includes(params.existing.stock_status)
-  ) {
+  if (await isRecordedDealerStock(params)) {
     throw vinInStockException(params.existing.id);
   }
   assertStockDataOverwriteConfirmed(
@@ -448,6 +500,7 @@ export async function updateExistingStockVehicleHelper(
   if (flipped.count === 0) {
     throw vinInStockException(params.existing.id);
   }
+  await recordPreviousOwnerHelper(params);
   // Dealer stock has no owner: the previous owner's OWNER party ends with the stock intake.
   await setOwnerInTx(
     params.tx,
@@ -456,6 +509,23 @@ export async function updateExistingStockVehicleHelper(
     null,
     VehicleRecordSource.MANUAL,
   );
+}
+
+/** Keeps the main contact the intake is about to clear, for a later cancellation (AUT-3576). */
+async function recordPreviousOwnerHelper({
+  tx,
+  tenantId,
+  existing,
+  purchase,
+}: UpdateStockVehicleParams): Promise<void> {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: existing.id, tenant_id: tenantId },
+    select: { customer_id: true },
+  });
+  await tx.vehiclePurchase.updateMany({
+    where: { id: purchase.id, tenant_id: tenantId, site_id: purchase.site_id },
+    data: { previous_owner_customer_id: vehicle?.customer_id ?? null },
+  });
 }
 
 export interface ExecuteDraftUpdateParams {
@@ -773,6 +843,9 @@ export function buildVehiclePurchaseCreateData(
     ...registrationDataFromDto(dto),
     purchase_price: new Prisma.Decimal(dto.purchase_price),
     location_id: dto.location_id,
+    tax_basis: dto.tax_basis,
+    seller_invoice_number: dto.seller_invoice_number,
+    inventory_role: dto.inventory_role,
   };
 }
 
@@ -852,6 +925,25 @@ export interface ExecuteReceivePurchaseParams {
   }) => Promise<unknown>;
 }
 
+/** AUT-3579: a purchase from a business is only completed with its tax type; a private one is margin. */
+async function withPurchaseTaxAnswer(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  purchase: Prisma.VehiclePurchaseGetPayload<object>,
+) {
+  const customer = purchase.customer_id
+    ? await tx.customer.findFirst({
+        where: { id: purchase.customer_id, tenant_id: tenantId },
+        select: { type: true },
+      })
+    : null;
+  const tax_basis = assertPurchaseTaxAnswer({
+    ...purchase,
+    customer_type: customer?.type ?? null,
+  });
+  return { ...purchase, tax_basis };
+}
+
 export async function executeReceivePurchaseTx(
   params: ExecuteReceivePurchaseParams,
 ): Promise<Prisma.VehiclePurchaseGetPayload<object>> {
@@ -872,15 +964,21 @@ export async function executeReceivePurchaseTx(
   );
   await lockSitesAndAssertActive(params.tx, params.tenantId, [persistedSiteId]);
 
-  const purchase = await validatePurchaseForReceiptHelper(
+  const received = await validatePurchaseForReceiptHelper(
     params.tx,
     params.tenantId,
     params.id,
     persistedSiteId,
   );
-  if (purchase.acquisition_kind !== VehicleAcquisitionKind.TRADE_IN) {
-    assertPurchaseIdentityForReceipt(purchase);
+  if (received.acquisition_kind !== VehicleAcquisitionKind.TRADE_IN) {
+    assertPurchaseIdentityForReceipt(received);
   }
+  // Inside the transaction: a refused answer leaves the purchase a draft.
+  const purchase = await withPurchaseTaxAnswer(
+    params.tx,
+    params.tenantId,
+    received,
+  );
   const vehicleId = await upsertLotVehicleHelper(
     params.tx,
     params.tenantId,
@@ -899,6 +997,7 @@ export async function executeReceivePurchaseTx(
     siteId: persistedSiteId,
     purchaseId: purchase.id,
     vehicleId,
+    taxBasis: purchase.tax_basis,
   });
 }
 
@@ -1027,7 +1126,7 @@ export async function executeFindAllPurchases(
   const [data, total] = await Promise.all([
     prisma.vehiclePurchase.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: withIdTieBreak({ createdAt: 'desc' }),
       skip: (page - 1) * limit,
       take: limit,
     }),

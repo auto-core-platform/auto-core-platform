@@ -8,6 +8,7 @@ import {
   Prisma,
   VehicleInventoryRole,
   VehiclePurchaseSellerType,
+  VehiclePurchaseTaxBasis,
   VehiclePurchaseStatus,
   VehicleStockStatus,
   VehicleTaxScheme,
@@ -32,6 +33,8 @@ import {
   assertStockDataOverwriteConfirmed,
   validateRetargetingLot,
 } from './vehicle-purchase.helpers.js';
+import { createGlobalValidationPipe } from '../common/validation.pipe.js';
+import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 
 describe('vehicle-purchase.helpers', () => {
   describe('ACTIVE_STOCK_STATUSES', () => {
@@ -109,6 +112,22 @@ describe('vehicle-purchase.helpers', () => {
       expect(prepareDraftUpdateData(cleared)).toMatchObject(cleared);
     });
 
+    it('keeps those nulls through request validation', async () => {
+      const body = {
+        plate: null,
+        mileage: null,
+        first_registration_date: null,
+        power_kw: null,
+      };
+
+      const dto: unknown = await createGlobalValidationPipe().transform(body, {
+        type: 'body',
+        metatype: PatchVehiclePurchaseDto,
+      });
+
+      expect(dto).toMatchObject(body);
+    });
+
     it('leaves undefined fields as undefined', () => {
       const data = prepareDraftUpdateData({});
 
@@ -184,6 +203,8 @@ describe('vehicle-purchase.helpers', () => {
       site_id: 'site-1',
       purchase_price: new Prisma.Decimal('10000.00'),
       received_at: new Date('2026-10-01T00:00:00Z'),
+      inventory_role: VehicleInventoryRole.USED,
+      tax_basis: VehiclePurchaseTaxBasis.DEALER_MARGIN,
     };
 
     it('constructs stock data for new vehicle', () => {
@@ -205,6 +226,24 @@ describe('vehicle-purchase.helpers', () => {
         stock_cost_basis: basePurchase.purchase_price,
       });
       expect(stockData).not.toHaveProperty('identity_resolution_generation');
+    });
+
+    it('AUT-3579: shown VAT and new or demo cars become standard-VAT stock', () => {
+      expect(
+        buildLotStockPayload(
+          { ...basePurchase, tax_basis: VehiclePurchaseTaxBasis.VAT_SHOWN },
+          null,
+        ),
+      ).toMatchObject({ tax_scheme: VehicleTaxScheme.STANDARD });
+      expect(
+        buildLotStockPayload(
+          { ...basePurchase, inventory_role: VehicleInventoryRole.DEMO },
+          null,
+        ),
+      ).toMatchObject({
+        inventory_role: VehicleInventoryRole.DEMO,
+        tax_scheme: VehicleTaxScheme.STANDARD,
+      });
     });
 
     it('hands first registration, fuel and power to the vehicle on receipt', () => {

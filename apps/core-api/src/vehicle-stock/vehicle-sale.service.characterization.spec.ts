@@ -60,6 +60,7 @@ describe('VehicleSaleService characterization', () => {
     vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleListingChannel: { update: jest.fn() },
     customer: { findFirst: jest.fn() },
+    loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { count: jest.fn() },
     vehicleLedgerEntry: { findMany: jest.fn() },
     invoiceSequence: { upsert: jest.fn() },
@@ -185,13 +186,25 @@ describe('VehicleSaleService characterization', () => {
     prisma.vehicle.findFirst.mockResolvedValue(sale.vehicle);
     prisma.customer.findFirst.mockResolvedValue(sale.customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('8000'),
+        posting_date: new Date(),
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
+    prisma.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: 'AT' },
+    });
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
     // setOwnerInTx: a vehicle without an OWNER party yet.
     prisma.vehicleParty.findMany.mockResolvedValue([]);
     prisma.vehicleParty.create.mockImplementation(async ({ data }) => data);
-    prisma.vehiclePurchase.findFirst.mockResolvedValue(
-      options.purchase ?? null,
+    // The tax case is looked up by vehicle, the trade-in by its id.
+    prisma.vehiclePurchase.findFirst.mockImplementation(async ({ where }) =>
+      where.vehicle_id ? null : (options.purchase ?? null),
     );
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.invoice.create.mockImplementation(async ({ data }) => ({
@@ -231,6 +244,8 @@ describe('VehicleSaleService characterization', () => {
       lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
       prepareV2Snapshot: jest.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
+        ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        supplyTo: new Date(),
       }),
       persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
     };
@@ -285,16 +300,16 @@ describe('VehicleSaleService characterization', () => {
     });
 
     it.each([VehicleInventoryRole.NEW, VehicleInventoryRole.DEMO])(
-      'refuses a %s vehicle with its own error code instead of HTTP_409',
+      'AUT-3579: accepts a %s vehicle as sellable dealer stock',
       async (inventory_role) => {
         prisma.vehicle.findFirst.mockResolvedValue(
           vehicleFixture({ inventory_role }),
         );
-        const error = await rejectionOf(service.create(createDto()));
-        expect(error).toBeInstanceOf(ConflictException);
-        expect((error as ConflictException).getResponse()).toMatchObject({
-          code: 'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
-        });
+        prisma.workshopOrder.count.mockResolvedValue(0);
+        prisma.customer.findFirst.mockResolvedValue(customerFixture());
+        await expect(
+          service.assertSellable(tenantId, vehicleId, customerId),
+        ).resolves.toMatchObject({ id: customerId });
       },
     );
 
@@ -890,6 +905,38 @@ describe('VehicleSaleService characterization', () => {
           vehicleSaleId: saleId,
         }),
         prisma,
+      );
+    });
+
+    it('keeps the reservation deposit on the sale and guards it at the stock write (AUT-3575)', async () => {
+      const deposit = new Prisma.Decimal(1000);
+      const sale = saleFixture();
+      const reserved = {
+        ...sale,
+        vehicle: {
+          ...sale.vehicle,
+          reserved_for_customer_id: customerId,
+          reservation_deposit: deposit,
+        },
+      };
+      primeFinalize(reserved as unknown as ReturnType<typeof saleFixture>);
+
+      await finalizer.finalize(saleId);
+
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            reservation_deposit_snapshot: deposit,
+          }),
+        }),
+      );
+      expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            reserved_for_customer_id: customerId,
+            reservation_deposit: deposit,
+          }),
+        }),
       );
     });
 

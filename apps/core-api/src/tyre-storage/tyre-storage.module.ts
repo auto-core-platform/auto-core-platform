@@ -1,3 +1,4 @@
+import { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
@@ -24,6 +25,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 import { TyreDisposalService } from './tyre-disposal.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
+import { TyreSwapService } from './tyre-swap.service.js';
 
 @Module({
   imports: [
@@ -44,10 +46,12 @@ import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
     TyreStorageService,
     TyreDisposalService,
     MechanicMediaStorage,
+    TyreSwapService,
     TyreSwapReminderService,
     TyrePrepareService,
     TyreOutboundAssignmentService,
     TyreSetResolveService,
+    TyreSetMechanicService,
     TyreSetResolveThrottlerGuard,
     TyreSetListReadService,
     TyreSetCursorListService,

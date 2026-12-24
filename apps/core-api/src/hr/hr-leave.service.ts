@@ -70,12 +70,18 @@ import {
   validateDateRange,
   validateLeaveTransition,
 } from './hr-leave.helpers.js';
+import {
+  accruedLeaveMinutes,
+  loadLeaveCountry,
+  type LeaveCountry,
+} from './hr-leave.entitlement.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
 function entitledBalance(
   balance: { allowance_minutes: number; carryover_minutes: number },
   hiredOn: Date | null | undefined,
   year: number,
+  country: LeaveCountry,
 ) {
   return {
     ...balance,
@@ -83,8 +89,30 @@ function entitledBalance(
       balance.allowance_minutes,
       hiredOn,
       year,
+      country,
     ),
   };
+}
+
+/** Hint only: earned leave when the booked total goes beyond it in the first six months, else null. */
+function exceededAccrual(input: {
+  annualMinutes: number;
+  allowanceMinutes: number;
+  hiredOn: Date | null;
+  startOn: Date;
+  country: LeaveCountry;
+  usage: { bookedMinutes: number; carryoverMinutes: number };
+}): number | null {
+  const accrued = accruedLeaveMinutes(
+    input.annualMinutes,
+    input.hiredOn,
+    input.startOn,
+    input.country,
+  );
+  if (accrued === null) return null;
+  const available =
+    Math.min(accrued, input.allowanceMinutes) + input.usage.carryoverMinutes;
+  return input.usage.bookedMinutes > available ? available : null;
 }
 
 type LeaveDb = Prisma.TransactionClient | PrismaService;
@@ -152,6 +180,7 @@ export class HrLeaveService {
       balance.allowance_minutes,
       me.hired_on,
       year,
+      await loadLeaveCountry(this.prisma, tenantId),
     );
     const carryoverMinutes = balance.carryover_minutes;
     const remainingMinutes = calculateRemainingLeaveMinutes(
@@ -273,6 +302,8 @@ export class HrLeaveService {
     const dayPart = resolveDayPart(query.dayPart, query.startOn, query.endOn);
     const calendar = await this.workdayService.loadTenantCalendar(tenantId);
 
+    const country = await loadLeaveCountry(this.prisma, tenantId);
+
     const parts: LeavePreviewPartDto[] = [];
     for (const range of ranges) {
       const counted = await this.workdayService.countChargeable(
@@ -309,6 +340,7 @@ export class HrLeaveService {
         },
         target.hired_on,
         range.year,
+        country,
       );
       const remainingBeforeMinutes = calculateRemainingLeaveMinutes(
         entitled.allowance_minutes,
@@ -322,6 +354,23 @@ export class HrLeaveService {
         remainingBeforeMinutes,
         remainingAfterMinutes: remainingBeforeMinutes - minutes,
         bookable: minutes <= remainingBeforeMinutes,
+        accruedMinutes: exceededAccrual({
+          annualMinutes:
+            balance?.allowance_minutes ?? target.annual_leave_minutes,
+          allowanceMinutes: entitled.allowance_minutes,
+          hiredOn: target.hired_on,
+          startOn: range.startOnDate,
+          country,
+          usage: await this.usageAgainstAccrual({
+            tenantId,
+            employeeId: target.id,
+            hiredOn: target.hired_on,
+            year: range.year,
+            bookedMinutes: alreadyBooked + minutes,
+            carryoverMinutes: entitled.carryover_minutes,
+            earlierParts: parts,
+          }),
+        }),
       });
     }
 
@@ -538,6 +587,7 @@ export class HrLeaveService {
     );
 
     const actorUserId = await this.resolvePostgresUserId();
+    const country = await loadLeaveCountry(this.prisma, tenantId);
     const updated = await this.prisma.$transaction(async (tx) => {
       await lockEmployeeForLeave(tx, tenantId, existing.employee_id);
 
@@ -573,7 +623,12 @@ export class HrLeaveService {
           tenantId,
           existing.employee_id,
           range.year,
-          entitledBalance(balance, existing.employee.hired_on, range.year),
+          entitledBalance(
+            balance,
+            existing.employee.hired_on,
+            range.year,
+            country,
+          ),
           minutesCharged,
           existing.id,
         );
@@ -867,6 +922,7 @@ export class HrLeaveService {
       hiredOn,
     } = input;
 
+    const country = await loadLeaveCountry(this.prisma, tenantId);
     return this.prisma.$transaction(async (tx) => {
       // Same lock order as bookings and the schedule conversion: employee first, then balance.
       const annualMinutes = await lockAnnualLeaveMinutes(
@@ -920,7 +976,12 @@ export class HrLeaveService {
         year,
       );
       const remainingMinutes = calculateRemainingLeaveMinutes(
-        entitledAllowanceMinutes(balance.allowance_minutes, hiredOn, year),
+        entitledAllowanceMinutes(
+          balance.allowance_minutes,
+          hiredOn,
+          year,
+          country,
+        ),
         balance.carryover_minutes,
         booked,
       );
@@ -1119,6 +1180,39 @@ export class HrLeaveService {
     return aggregate._sum.minutes_charged ?? 0;
   }
 
+  /**
+   * What counts against the leave earned since hire. In the year after the hire year that includes the
+   * vacation of the hire year and of earlier parts of this request; its carryover is that same leave.
+   */
+  private async usageAgainstAccrual(input: {
+    tenantId: string;
+    employeeId: string;
+    hiredOn: Date | null;
+    year: number;
+    bookedMinutes: number;
+    carryoverMinutes: number;
+    earlierParts: LeavePreviewPartDto[];
+  }): Promise<{ bookedMinutes: number; carryoverMinutes: number }> {
+    const { hiredOn, year, bookedMinutes, carryoverMinutes } = input;
+    if (!hiredOn || year !== hiredOn.getUTCFullYear() + 1) {
+      return { bookedMinutes, carryoverMinutes };
+    }
+    const hireYearMinutes = await this.sumBookedMinutes(
+      this.prisma,
+      input.tenantId,
+      input.employeeId,
+      year - 1,
+    );
+    const requestedMinutes = input.earlierParts.reduce(
+      (sum, part) => sum + part.minutesCharged,
+      0,
+    );
+    return {
+      bookedMinutes: bookedMinutes + hireYearMinutes + requestedMinutes,
+      carryoverMinutes: 0,
+    };
+  }
+
   private async createLeaveBooking(
     input: CreateLeaveBookingInput,
   ): Promise<LeaveRequestResponseDto> {
@@ -1146,6 +1240,7 @@ export class HrLeaveService {
       dayPart,
     );
 
+    const country = await loadLeaveCountry(this.prisma, tenantId);
     const created = await this.prisma.$transaction(async (tx) => {
       await lockEmployeeForLeave(tx, tenantId, employeeId);
 
@@ -1167,7 +1262,7 @@ export class HrLeaveService {
             tenantId,
             employeeId,
             range.year,
-            entitledBalance(balance, hiredOn, range.year),
+            entitledBalance(balance, hiredOn, range.year, country),
             minutesCharged,
           );
         }

@@ -1080,6 +1080,133 @@ describe('Accounting export (e2e)', () => {
     expect(csv2).not.toContain(bvNumber(unvaluedTx));
   });
 
+  it('AUT-2893: ACCOUNTING sees creator name, file name, profile, documents and sum; other tenants see nothing', async () => {
+    // Years ahead of the clock, so no other scenario's period holds documents here.
+    const month = `${new Date().getUTCFullYear() + 10}-10`;
+    await openFinancePeriod();
+    const invoice = await finalizeSalesInvoice(1, 100, `${month}-10`);
+    await closeFinancePeriod(prisma, tenantA.tenantId, `${month}-31`);
+    const period = {
+      legalEntityId: deEntityId,
+      dateFrom: `${month}-01`,
+      dateTo: `${month}-31`,
+    };
+    const preview = await previewExport(period).expect(200);
+    const generated = await generateExport({
+      ...period,
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `aut2893-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { firstName: 'Ada', lastName: 'Admin' },
+    });
+    const token = await seedAccountingMemberToken();
+    const get = (path: string, bearer = token) =>
+      request(app.getHttpServer())
+        .get(`/api/finance/accounting-exports${path}`)
+        .set('Authorization', `Bearer ${bearer}`);
+
+    const list = await get('')
+      .query({ search: generated.body.filename })
+      .expect(200);
+    expect(list.body.data).toEqual([
+      expect.objectContaining({
+        id: generated.body.id,
+        filename: generated.body.filename,
+        createdByName: 'Ada Admin',
+        profileCode: 'ACP-DATEV-DE-EUR-1',
+      }),
+    ]);
+
+    const detail = await get(`/${generated.body.id}`).expect(200);
+    const stored = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id },
+      select: { total_gross: true },
+    });
+    const gross = stored.total_gross.toFixed(2);
+    expect(detail.body.createdByName).toBe('Ada Admin');
+    expect(detail.body.documents).toEqual([
+      expect.objectContaining({ id: invoice.id, grossTotal: gross }),
+    ]);
+    expect(detail.body.grossTotal).toBe(gross);
+
+    await get(`/${generated.body.id}`, authTokenB).expect(404);
+    const foreign = await get('', authTokenB).expect(200);
+    expect(foreign.body.data).toEqual([]);
+  });
+
+  // The month boundary depends only on the season, so the year follows the clock.
+  const year = new Date().getUTCFullYear() + 1;
+
+  it.each([
+    {
+      season: 'winter time',
+      // 30.11. 23:30 and 01.12. 00:30 Vienna
+      before: `${year}-11-30T22:30:00.000Z`,
+      after: `${year}-11-30T23:30:00.000Z`,
+      earlier: { dateFrom: `${year}-11-01`, dateTo: `${year}-11-30` },
+      later: { dateFrom: `${year}-12-01`, dateTo: `${year}-12-31` },
+      earlierDay: '3011',
+      laterDay: '0112',
+    },
+    {
+      season: 'summer time',
+      // 30.06. 23:30 and 01.07. 00:30 Vienna
+      before: `${year}-06-30T21:30:00.000Z`,
+      after: `${year}-06-30T22:30:00.000Z`,
+      earlier: { dateFrom: `${year}-06-01`, dateTo: `${year}-06-30` },
+      later: { dateFrom: `${year}-07-01`, dateTo: `${year}-07-31` },
+      earlierDay: '3006',
+      laterDay: '0107',
+    },
+  ])(
+    'AUT-2895: stock adjustments around midnight export in their Vienna month ($season)',
+    async ({ before, after, earlier, later, earlierDay, laterDay }) => {
+      await openFinancePeriod();
+      const beforeTx = await bookValuedAdjustment({
+        quantity: '1.000',
+        costBasis: '5.0000',
+        createdAt: before,
+      });
+      const afterTx = await bookValuedAdjustment({
+        quantity: '2.000',
+        costBasis: '5.0000',
+        createdAt: after,
+      });
+      await closeFinancePeriod(prisma, tenantA.tenantId, later.dateTo);
+
+      for (const [period, included, excluded, day] of [
+        [earlier, beforeTx, afterTx, earlierDay],
+        [later, afterTx, beforeTx, laterDay],
+      ] as const) {
+        const preview = await previewExport({
+          legalEntityId: deEntityId,
+          ...period,
+        }).expect(200);
+        const generated = await generateExport({
+          legalEntityId: deEntityId,
+          ...period,
+          previewHash: preview.body.previewHash,
+          profileVersion: preview.body.profileVersion,
+          idempotencyKey: `aut2895-${randomUUID()}`,
+          acknowledgeOverlap: true,
+        }).expect(201);
+        const csv = decodeDatevCsv(
+          (await downloadExport(generated.body.id)).body as Buffer,
+        );
+        const line = csv
+          .split('\r\n')
+          .find((entry) => entry.includes(bvNumber(included)));
+
+        expect(line?.split(';')[9]).toBe(day);
+        expect(csv).not.toContain(bvNumber(excluded));
+      }
+    },
+  );
+
   it('AUT-1102 scenario 1: overlapping preview counts include already-exported adjustments and lists the prior run', async () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 100, '2027-05-10');
@@ -1280,7 +1407,8 @@ describe('Accounting export (e2e)', () => {
     expect(response.body.fiscalYearStartMonth).toBe('1');
   });
 
-  it('AUT-2879: creates the export for a bill with a return line instead of failing with 500', async () => {
+  /** Posts one bill with a return line in August and returns the exported DATEV rows. */
+  async function exportPostedBill(billNumber: string): Promise<string[][]> {
     await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntityId, {
       isEnabled: true,
       serializerParams: {
@@ -1290,7 +1418,6 @@ describe('Accounting export (e2e)', () => {
     });
     const augustDay = (day: number) =>
       new Date(Date.UTC(2026, 7, day)).toISOString().slice(0, 10);
-    const billNumber = `ER-2879-${randomUUID().slice(0, 8)}`;
     const vendor = await tenantPrisma.vendor.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -1371,15 +1498,148 @@ describe('Accounting export (e2e)', () => {
     }).expect(201);
 
     const download = await downloadExport(generated.body.id);
-    const lines = decodeDatevCsv(download.body as Buffer)
+    return decodeDatevCsv(download.body as Buffer)
       .trimEnd()
       .split('\r\n')
       .slice(2)
-      .map((line) => line.split(';'))
-      .filter((fields) => fields.includes(`"${billNumber}"`));
+      .map((line) => line.split(';'));
+  }
+
+  it('AUT-2879: creates the export for a bill with a return line instead of failing with 500', async () => {
+    const billNumber = `ER-2879-${randomUUID().slice(0, 8)}`;
+    const lines = (await exportPostedBill(billNumber)).filter((fields) =>
+      fields.includes(`"${billNumber}"`),
+    );
     expect(lines.map((fields) => [fields[1], fields[0]])).toEqual([
       ['"S"', '32,10'],
       ['"H"', '238,00'],
     ]);
+  });
+
+  it('AUT-2888: names documents changed since a run and marks each exported document', async () => {
+    // A March years ahead of the clock: no other case in this file books there.
+    const march = `${new Date().getUTCFullYear() + 5}-03`;
+    const monthEnd = `${march}-31`;
+    await openFinancePeriod();
+    const kept = await finalizeSalesInvoice(1, 10, `${march}-05`);
+    const cancelled = await finalizeSalesInvoice(1, 20, `${march}-06`);
+    const edited = await finalizeSalesInvoice(1, 30, `${march}-07`);
+    await closeFinancePeriod(prisma, tenantA.tenantId, monthEnd);
+
+    const period = {
+      legalEntityId: deEntityId,
+      dateFrom: `${march}-01`,
+      dateTo: monthEnd,
+    };
+    const preview = await previewExport(period).expect(200);
+    const run = await generateExport({
+      ...period,
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `changes-${randomUUID()}`,
+    }).expect(201);
+
+    const get = (path: string, token = authTokenA) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`);
+    const detailPath = `/api/finance/accounting-exports/${run.body.id}`;
+    const unchanged = await get(detailPath).expect(200);
+    expect(unchanged.body.changesSinceRun).toEqual({
+      added: [],
+      changed: [],
+      cancelled: [],
+    });
+
+    await tenantPrisma.invoice.updateMany({
+      where: { id: cancelled.id },
+      data: { status: 'CANCELLED' },
+    });
+    const stored = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: edited.id },
+    });
+    await tenantPrisma.invoice.updateMany({
+      where: { id: edited.id },
+      data: {
+        snapshot: {
+          ...(stored.snapshot as Record<string, unknown>),
+          footer_note: 'corrected',
+        },
+      },
+    });
+    await openFinancePeriod();
+    const added = await finalizeSalesInvoice(1, 40, `${march}-08`);
+    await closeFinancePeriod(prisma, tenantA.tenantId, monthEnd);
+
+    const expected = {
+      added: [expect.objectContaining({ id: added.id })],
+      changed: [expect.objectContaining({ id: edited.id })],
+      cancelled: [expect.objectContaining({ id: cancelled.id })],
+    };
+    const detail = await get(detailPath).expect(200);
+    expect(detail.body.changesSinceRun).toEqual(expected);
+
+    const list = await get('/api/finance/accounting-exports')
+      .query({ legalEntityId: deEntityId })
+      .expect(200);
+    expect(
+      list.body.data.find((row: { id: string }) => row.id === run.body.id)
+        .changesSinceRun,
+    ).toEqual(expected);
+
+    const second = await previewExport(period).expect(200);
+    expect(second.body.overlaps).toEqual([
+      expect.objectContaining({
+        id: run.body.id,
+        changesSinceRun: expected,
+      }),
+    ]);
+
+    const readiness = (query: Record<string, string> = {}) =>
+      get('/api/finance/accounting-export-readiness')
+        .query({ ...period, ...query })
+        .expect(200);
+    const rows: Array<{
+      id: string;
+      exportedAt: string | null;
+      changedSinceExport: boolean;
+    }> = (await readiness()).body.data;
+    const state = new Map(
+      rows.map((row) => [
+        row.id,
+        [row.exportedAt, row.changedSinceExport] as const,
+      ]),
+    );
+    expect(state.get(kept.id)).toEqual([run.body.createdAt, false]);
+    expect(state.get(edited.id)).toEqual([run.body.createdAt, true]);
+    expect(state.get(added.id)).toEqual([null, false]);
+
+    const open = await readiness({ exportStatus: 'NOT_EXPORTED' });
+    expect(open.body.data.map((row: { id: string }) => row.id)).toEqual([
+      added.id,
+    ]);
+    const done = await readiness({ exportStatus: 'EXPORTED' });
+    expect(done.body.meta.total).toBe(3);
+
+    // Another tenant can neither read the run nor learn which documents changed.
+    await get(detailPath, authTokenB).expect(404);
+    const foreignList = await get(
+      '/api/finance/accounting-exports',
+      authTokenB,
+    ).expect(200);
+    expect(foreignList.body.data).toEqual([]);
+  });
+
+  it('AUT-2900: writes a long vendor number with umlauts shortened to Belegfeld 1 and in full to the booking text', async () => {
+    const billNumber = 'DE-Größe/2026-0000012345678901234567890';
+    const lines = (await exportPostedBill(billNumber)).filter((fields) =>
+      fields.includes(`"ER ${billNumber}"`),
+    );
+    expect(lines).toHaveLength(2);
+    for (const fields of lines) {
+      expect(fields[10]).toMatch(
+        /^"DE-Groesse\/2026-00000123456-[0-9A-F]{8}"$/,
+      );
+    }
   });
 });

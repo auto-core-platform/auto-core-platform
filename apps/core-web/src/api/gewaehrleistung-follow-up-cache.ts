@@ -53,7 +53,7 @@ export function applyFollowUpToCachedLists(queryClient: QueryClient, saleId: str
     queryClient.setQueryData(
       key,
       standIncludesEntry(stand, entry.status)
-        ? patchRecordInCache(cache, saleId, { follow_up: entry } satisfies Row)
+        ? patchRecordInCache(cache, saleId, { follow_up: entry, stand: entry.status } satisfies Row)
         : removeRow(cache, saleId),
     )
   }

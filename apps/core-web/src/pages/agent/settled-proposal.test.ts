@@ -35,6 +35,8 @@ describe('describeSettledProposal (AUT-2787)', () => {
     ['rejection without person and reason', { status: 'REJECTED' }, none, /^Bereits abgelehnt$/],
     ['long rejection reason is shortened', { status: 'REJECTED', reason: LONG }, none, /^Bereits abgelehnt – Grund: x{79}…$/],
     ['approved proposal', { status: 'APPROVED', decided_by_name: 'Max' }, none, /^Bereits genehmigt von Max$/],
+    ['manual completion names the person', { status: 'EXECUTED', tier: 'HUMAN_ONLY', decided_by_name: 'Max' }, none, /^Bereits manuell erledigt von Max$/],
+    ['manual completion without a name', { status: 'EXECUTED', tier: 'HUMAN_ONLY' }, none, /^Bereits manuell erledigt$/],
     ['expired proposal', { status: 'EXPIRED' }, none, /^Abgelaufen am .*2026/],
     ['failed without known reason is neutral', { status: 'FAILED', reason: 'Unsupported action type for automatic execution: x' }, none, /^Ausführung fehlgeschlagen$/],
     ['failed with a localized reason', { status: 'FAILED', reason_code: 'AGENT_PROPOSAL_TARGET_CHANGED' }, () => 'Auftrag geändert', /^Auftrag geändert$/],

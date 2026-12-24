@@ -23,10 +23,11 @@ import {
   useWorkshopCheckIn,
   useWorkshopCheckInInspection,
   useWorkshopCheckInMedia,
+  type WorkshopCheckInInspection,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
 import { waitForInspectionSave } from '@/api/workshop-check-in-inspection-save'
-import { describeWorkshopCheckInError } from './check-in-errors'
+import { describeWorkshopCheckInError, resolveWorkshopCheckInErrorCode } from './check-in-errors'
 import { CheckInSaveIndicator } from './CheckInSaveIndicator'
 import { CheckInVehicleStep } from './CheckInVehicleStep'
 import { CheckInConditionStep } from './CheckInConditionStep'
@@ -35,20 +36,30 @@ import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasur
 import { CheckInReviewStep } from './CheckInReviewStep'
 import { createSignatureInk } from './signature-ink'
 import { checkInSignatureBasis } from './check-in-signature-basis'
-import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
+import { CheckInFooterReasonLine, checkInCompletionGate, checkInFooterDescription } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
-import { CheckInConflictDialog } from './CheckInConflictDialog'
-import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
-import { buildUpdatePayload } from './check-in-draft'
+import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
+import { withChecklistAnswers } from './check-in-checklist'
+import { useCompleteOnce } from './useCompleteOnce'
+import { useColleagueChanges } from './useColleagueChanges'
+import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
+import { useCheckInConflict } from './useCheckInConflict'
+import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
+import { checkInPhotoState, liveSessionMedia } from './check-in-review-photos'
 import {
   buildOrderOfflineScopeKey,
   clearPendingCheckInCreate,
   loadPendingCheckInCreate,
   savePendingCheckInCreate,
 } from './check-in-offline-store'
-import { useCheckInOffline } from './useCheckInOffline'
+import type { CheckInChecklistAnswers } from './check-in-offline-store'
+import type { DraftBasis, LocalCheckInDraft } from './check-in-draft-sync'
+import { useCheckInOffline, type CheckInHydrateConflict } from './useCheckInOffline'
+import { splitQueuedPhotos } from './check-in-queued-photos'
+import { useDropRefusedPhotoLinks } from './useDropRefusedPhotoLinks'
+import { createCheckInSendTurn, isUnanswered } from './check-in-send'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useAuthSession } from '@/api/auth-session'
 
 const STEPS = ['vehicle', 'condition', 'review'] as const
@@ -122,13 +133,6 @@ function CheckInTyreStep({
   )
 }
 
-async function resolveSignatureMediaId({
-  existingMediaId,
-  ...upload
-}: Parameters<typeof uploadPadSignature>[0] & { existingMediaId: string | null }): Promise<string | null> {
-  return upload.signaturePad?.hasInk() ? uploadPadSignature(upload) : existingMediaId
-}
-
 async function uploadPadSignature({
   signaturePad,
   orderId,
@@ -163,10 +167,6 @@ function getAcknowledgementLocale(language: string): 'en' | 'de' {
   return language.toLowerCase().startsWith('en') ? 'en' : 'de'
 }
 
-function hasSignatureInkOrMedia(hasInk: boolean, signatureMediaId: string | null): boolean {
-  return hasInk || Boolean(signatureMediaId)
-}
-
 function useCheckInTyrePhotos(enqueueOfflinePhoto: (file: File, id: string) => Promise<unknown>) {
   const [localPreviewUrls, setLocalPreviewUrls] = useState<Record<string, string>>({})
   const previewUrlsRef = useRef(new Set<string>())
@@ -176,6 +176,7 @@ function useCheckInTyrePhotos(enqueueOfflinePhoto: (file: File, id: string) => P
   }, [])
 
   const registerPreview = (mediaId: string, objectUrl: string) => {
+    previewUrlsRef.current.add(objectUrl)
     setLocalPreviewUrls((previous) => ({ ...previous, [mediaId]: objectUrl }))
   }
 
@@ -225,71 +226,29 @@ function getCheckInMediaList(
   return [...checkInExisting, ...newSession]
 }
 
-function CheckInConflictDialogHost({
-  open,
-  completedRemotely,
-  orderId,
-  localDraftRef,
-  checkInQuery,
-  replaceDraft,
-  offline,
-  onClose,
-}: {
-  open: boolean
-  completedRemotely: boolean
-  orderId: string
-  localDraftRef: React.MutableRefObject<CheckInDraftSnapshot | null>
-  checkInQuery: ReturnType<typeof useWorkshopCheckIn>
-  replaceDraft: (draft: CheckInDraftSnapshot, revision: number) => void
-  offline: ReturnType<typeof useCheckInOffline>
-  onClose: () => void
-}) {
-  const onKeepServer = async () => {
-    onClose()
-    localDraftRef.current = null
-    const fresh = await checkInQuery.refetch()
-    if (fresh.data) {
-      replaceDraft(draftFromCheckIn(fresh.data), fresh.data.revision)
-    }
-    await offline.discardLocalDraft()
-  }
+/** The signature covers what the screen shows, so sending a queued answer later is not a change. */
+function answeredInspection(inspection: WorkshopCheckInInspection | undefined, answers: CheckInChecklistAnswers) {
+  return inspection && { ...inspection, items: withChecklistAnswers(inspection.items, answers) }
+}
 
-  const onReapplyLocal = async () => {
-    onClose()
-    const snapshot = localDraftRef.current
-    const fresh = await checkInQuery.refetch()
-    if (!snapshot || !fresh.data) return
-    try {
-      const updated = await updateWorkshopCheckInDraft(orderId, {
-        ...buildUpdatePayload(fresh.data.revision, snapshot),
-      })
-      replaceDraft(draftFromCheckIn(updated), updated.revision)
-      localDraftRef.current = null
-      await offline.markDraftSynced(snapshot)
-      await checkInQuery.refetch()
-    } catch (error: unknown) {
-      toast.error(describeWorkshopCheckInError(error))
-    }
-  }
+function completionWaitMessageKey() {
+  return navigator.onLine ? 'checkIn.errors.generic' : 'checkIn.complete.offline'
+}
 
-  const onDiscardLocal = async () => {
-    onClose()
-    localDraftRef.current = null
-    await offline.discardLocalDraft()
-    const fresh = await checkInQuery.refetch()
-    if (fresh.data) {
-      replaceDraft(draftFromCheckIn(fresh.data), fresh.data.revision)
-    }
-  }
-
-  return (
-    <CheckInConflictDialog
-      open={open}
-      completedRemotely={completedRemotely}
-      onKeepServer={onKeepServer}
-      onReapplyLocal={onReapplyLocal}
-      onDiscardLocal={onDiscardLocal}
-    />
+/**
+ * Completion needs the checklist answers and the draft on the server, and a colleague's changes on the screen; undefined
+ * while something is missing, `merged` when the page shows more now than the customer signed.
+ */
+async function flushForCompletion(
+  flushChecklist: () => Promise<boolean>,
+  flushDraft: () => Promise<number | 'merged' | undefined>,
+  loadUnseen: (revision: number) => Promise<boolean>,
+) {
+  const revision = (await flushChecklist()) ? await flushDraft() : undefined
+  if (typeof revision !== 'number') return revision
+  return loadUnseen(revision).then(
+    (changed) => (changed ? ('merged' as const) : revision),
+    () => undefined,
   )
 }
 
@@ -301,11 +260,12 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
   const createStartedRef = useRef(false)
-  const [conflictOpen, setConflictOpen] = useState(false)
+  const { conflict, openConflict, closeConflict, isConflictOpen } = useCheckInConflict()
+  const [sendTurn] = useState(createCheckInSendTurn)
+  const online = useOnlineStatus()
   const [nextAttempted, setNextAttempted] = useState(false)
   const [odometerPending, setOdometerPending] = useState(false)
-  const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
-  const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
+  const localDraftRef = useRef<LocalCheckInDraft | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
   const createCheckIn = useCreateWorkshopCheckIn()
@@ -314,8 +274,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const signaturePadRef = useRef<CheckInSignaturePadHandle | null>(null)
   const [signedByName, setSignedByName] = useState('')
   const [acknowledged, setAcknowledged] = useState(false)
-  const [signatureMediaId, setSignatureMediaId] = useState<string | null>(null)
   const signatureInkRef = useRef(createSignatureInk())
+  const signatureUnansweredRef = useRef(false)
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -329,9 +289,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     orderId,
     Boolean(checkInQuery.data?.inspection_id),
   )
-  const requiredChecksOpen = (inspectionQuery.data?.items ?? []).filter(
-    (item) => item.is_required === true && item.passed === null,
-  ).length
   const mediaQuery = useWorkshopCheckInMedia(
     orderId,
     Boolean(checkInQuery.data?.id),
@@ -346,9 +303,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     if (checkInQuery.data.signed_by_name) {
       setSignedByName(checkInQuery.data.signed_by_name)
     }
-    if (checkInQuery.data.signature_media_id) {
-      setSignatureMediaId(checkInQuery.data.signature_media_id)
-    }
     if (checkInQuery.data.status === 'COMPLETED') {
       setAcknowledged(true)
     }
@@ -356,7 +310,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
   const offlineRef = useRef<ReturnType<typeof useCheckInOffline> | null>(null)
   const replaceDraftRef = useRef<
-    (snapshot: CheckInDraftSnapshot, revision?: number) => void
+    (snapshot: CheckInDraftSnapshot, revision: number) => void
   >(() => {})
 
   const persistDraftLocally = useCallback(
@@ -364,49 +318,51 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       snapshot: CheckInDraftSnapshot,
       dirty: boolean,
       announce = false,
+      baseRevision?: number,
+      basis?: DraftBasis,
     ) => {
-      localDraftRef.current = snapshot
+      if (!isConflictOpen()) localDraftRef.current = { draft: snapshot, basis }
       await offlineRef.current?.persistDraftLocally(snapshot, dirty, {
         announce,
+        baseRevision,
+        basis,
       })
     },
-    [],
+    [isConflictOpen],
   )
 
   const onServerDraftSaved = useCallback(
-    async (syncedSnapshot: CheckInDraftSnapshot) => {
-      await offlineRef.current?.markDraftSynced(syncedSnapshot)
+    async (syncedSnapshot: CheckInDraftSnapshot, revision: number) => {
+      await offlineRef.current?.markDraftSynced(syncedSnapshot, revision)
     },
     [],
   )
 
   const refetchCheckInRef = useRef(checkInQuery.refetch)
 
-  const onRevisionConflict = useCallback(async () => {
+  /** The page may show the server version while a conflict is open; the typed values are only in this ref then. */
+  const keepLocalDraft = useCallback((basis: DraftBasis) => {
+    if (isConflictOpen() || !latestDraftRef.current) return
+    localDraftRef.current = { draft: latestDraftRef.current, basis }
+  }, [isConflictOpen])
+
+  const onRevisionConflict = useCallback(async (basis: DraftBasis) => {
     const result = await refetchCheckInRef.current()
     const fresh = result.data ?? null
-    localDraftRef.current = latestDraftRef.current
-    setConflictCompletedRemotely(fresh?.status === 'COMPLETED')
-    setConflictOpen(true)
+    keepLocalDraft(basis)
+    openConflict(fresh?.status === 'COMPLETED')
     return fresh
-  }, [])
+  }, [keepLocalDraft, openConflict])
 
-  const onHydrateConflict = useCallback(
-    (conflict: {
-      draft: CheckInDraftSnapshot
-      serverBaseRevision: number
-      serverRevision: number
-    }) => {
-      localDraftRef.current = conflict.draft
-      setConflictCompletedRemotely(checkInQuery.data?.status === 'COMPLETED')
-      setConflictOpen(true)
-    },
-    [checkInQuery.data?.status],
-  )
+  const pendingMediaIds = useCallback(async () => (await offlineRef.current?.pendingPhotoIds()) ?? [], [])
 
   const {
     draft,
+    sendUnsent,
     replaceDraft,
+    restoreLocalDraft,
+    reapplyLocalDraft,
+    settleWithoutServer,
     patchDraft,
     patchCondition,
     saveStatus,
@@ -419,14 +375,30 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     persistDraftLocally,
     onServerDraftSaved,
     orderPrefill: orderPrefillFrom(orderQuery.data),
+    sendTurn,
+    pendingMediaIds,
+    givenUpMediaIds: () => checkInPhotoState(offlineRef.current?.queuedPhotos ?? [], mediaQuery).givenUp,
   })
 
   const onApplyLocalDraft = useCallback(
-    (snapshot: CheckInDraftSnapshot, baseRevision: number) => {
-      localDraftRef.current = snapshot
-      replaceDraft(snapshot, baseRevision)
+    (snapshot: CheckInDraftSnapshot, baseRevision: number, basis?: DraftBasis) => {
+      localDraftRef.current = { draft: snapshot, basis }
+      if (!restoreLocalDraft(localDraftRef.current, baseRevision)) openConflict(false)
     },
-    [replaceDraft],
+    [openConflict, restoreLocalDraft],
+  )
+
+  /** The server has a newer record than the draft stored on the device: asks only when both changed a field. */
+  const onHydrateConflict = useCallback(
+    ({ draft: snapshot, basis, serverBaseRevision }: CheckInHydrateConflict) => {
+      if (!readOnly) {
+        onApplyLocalDraft(snapshot, serverBaseRevision, basis)
+        return
+      }
+      localDraftRef.current = { draft: snapshot, basis }
+      openConflict(true)
+    },
+    [onApplyLocalDraft, openConflict, readOnly],
   )
 
   const onRevisionSynced = useCallback(() => {
@@ -446,15 +418,19 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           : [...previous, media],
       )
       void mediaQuery.refetch()
+      sendUnsent()
     },
-    [mediaQuery.refetch],
+    [mediaQuery.refetch, sendUnsent],
   )
 
-  const onUploadConflict = useCallback(() => {
-    localDraftRef.current = latestDraftRef.current
-    setConflictCompletedRemotely(false)
-    setConflictOpen(true)
-  }, [])
+  const onPhotoRejected = useCallback(() => {
+    toast.error(t('checkIn.media.rejected', { count: 1 }))
+  }, [t])
+
+  /** The dialog offers to discard what the server no longer takes. */
+  const onCompletedRemotely = useCallback(() => {
+    void refetchCheckInRef.current().finally(() => openConflict(true))
+  }, [openConflict])
 
   const offline = useCheckInOffline({
     orderId,
@@ -467,8 +443,25 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onRevisionSynced,
     onRefreshRevision,
     onPhotoUploaded,
-    onUploadConflict,
+    sendTurn,
+    onPhotoRejected,
+    onCompletedRemotely,
   })
+  const { waitingPhotoIds, rejectedPhotos, rejectedPhotoIds } = useMemo(
+    () => splitQueuedPhotos(offline.queuedPhotos),
+    [offline.queuedPhotos],
+  )
+  useDropRefusedPhotoLinks(draft, rejectedPhotoIds, patchDraft)
+  const completion = useCompleteOnce()
+  const colleagueChanges = useColleagueChanges({ orderId, revision: checkInQuery.data?.revision, turn: sendTurn })
+  const removeRejectedPhotos = async () => {
+    setSessionMedia((previous) => previous.filter((item) => !rejectedPhotoIds.includes(item.id)))
+    await offline.removePhotos(rejectedPhotoIds)
+  }
+  const checklist = useCheckInChecklistSync({ orderId, turn: sendTurn, scope: offline.scope })
+  const requiredChecksOpen = withChecklistAnswers(inspectionQuery.data?.items ?? [], checklist.answers).filter(
+    (item) => item.is_required === true && item.passed === null,
+  ).length
   const { localPreviewUrls, registerPreview, onEnqueuePhoto: handleEnqueueTyrePhoto } = useCheckInTyrePhotos(offline.enqueuePhoto)
   useEffect(() => {
     refetchCheckInRef.current = checkInQuery.refetch
@@ -555,12 +548,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sessionQuery.data,
   ])
 
+  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery)
+
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
-  const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, signatureMediaId)
+  const signaturePreviewUrl = getSignaturePreviewUrl(mediaQuery.data, checkInQuery.data?.signature_media_id ?? null)
   const checkInMedia = useMemo(
-    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, sessionMedia),
-    [mediaQuery.isError, mediaQuery.data, sessionMedia],
+    () => getCheckInMediaList(mediaQuery.isError, mediaQuery.data, liveSessionMedia(sessionMedia, offline.queuedPhotos)),
+    [mediaQuery.isError, mediaQuery.data, sessionMedia, offline.queuedPhotos],
   )
 
   if (checkInQuery.isError) {
@@ -639,24 +634,46 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const goToStep = async (next: CheckInStep) => {
     await flushBeforeNavigate()
     // The signature is compared with the checklist, so a running save has to land first.
-    await waitForInspectionSave(queryClient)
+    // Offline nothing lands, so the step change does not wait.
+    if (navigator.onLine) await waitForInspectionSave(queryClient)
     setNextAttempted(false)
     setStep(next)
   }
 
-  const { missingFields, nextBlocked, reason } = checkInCompletionGate({
+  const { missingFields, nextBlocked, reason, uploadRefusal } = checkInCompletionGate({
     draft,
     requiredChecksOpen,
     acknowledged,
     signedByName,
-    hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
+    // Only the ink on the pad counts. A draft may name an uploaded signature, but not which version was signed.
+    hasSignature: padHasInk,
     step,
     readOnly,
+    online,
     odometerPending,
+    photoBlock: photos.block,
+    uploadRefusal: offline.uploadRefusal,
   })
 
   const handleNext = () =>
     attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
+
+  const askToSignAgain = (message = t('checkIn.complete.changed')) => {
+    signaturePadRef.current?.clear()
+    toast.error(message)
+  }
+
+  /** Someone else saved while the customer signed: loads their version, or every further try fails the same way. */
+  const loadChangedCheckIn = async (error: unknown) => {
+    const { data, isError } = await checkInQuery.refetch()
+    if (isError || data?.status === 'COMPLETED') {
+      toast.error(data?.status === 'COMPLETED' ? t('checkIn.errors.CHECK_IN_COMPLETED') : describeWorkshopCheckInError(error))
+      return
+    }
+    // Without an answer to the signature upload, the newer version may be the own one.
+    askToSignAgain(signatureUnansweredRef.current ? t('checkIn.complete.changedUnknown') : undefined)
+    signatureUnansweredRef.current = false
+  }
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -665,7 +682,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       draft,
       acknowledged,
       signedByName,
-      hasSignature: hasSignatureInkOrMedia(signaturePadRef.current?.hasInk() ?? false, signatureMediaId),
+      hasSignature: signaturePadRef.current?.hasInk() ?? false,
     })
     if (blocker) {
       toast.error(t(blocker.messageKey))
@@ -673,243 +690,259 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
 
-    const revision = await flushBeforeNavigate()
+    const revision = await flushForCompletion(checklist.flush, flushBeforeNavigate, colleagueChanges.loadUnseen)
     if (revision === undefined) {
+      toast.error(t(completionWaitMessageKey()))
+      return
+    }
+    if (revision === 'merged') {
+      askToSignAgain()
       return
     }
 
     try {
-      const mediaId = await resolveSignatureMediaId({
+      const mediaId = await uploadPadSignature({
         signaturePad: signaturePadRef.current,
-        existingMediaId: signatureMediaId,
         orderId,
         revision,
         uploadMedia: uploadCheckInMedia.mutateAsync,
+      }).catch((error: unknown) => {
+        if (isUnanswered(error)) signatureUnansweredRef.current = true
+        throw error
       })
       if (!mediaId) {
         toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
         return
       }
-      setSignatureMediaId(mediaId)
 
-      const latestRevision =
-        (await checkInQuery.refetch()).data?.revision ?? revision
+      // The upload moved the revision one up. Not the newest one: a colleague may have saved since, unseen by the signer.
+      signatureUnansweredRef.current = false
+      sendTurn.noteRevision(revision)
+      const signedRevision = revision + 1
 
       const acknowledgementLocale = getAcknowledgementLocale(i18n.language)
 
       await completeCheckIn.mutateAsync({
         orderId,
-        expectedRevision: latestRevision,
+        expectedRevision: signedRevision,
         signatureMediaId: mediaId,
         signedByName: trimmedName,
         acknowledgementLocale,
       })
+      sendTurn.noteRevision(signedRevision)
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
     } catch (error: unknown) {
-      toast.error(describeWorkshopCheckInError(error))
+      if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') await loadChangedCheckIn(error)
+      else toast.error(describeWorkshopCheckInError(error))
     }
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pb-10 pt-2">
-      <PageHeader
-        className="mb-0 gap-1"
-        breadcrumbs={<p className="text-sm text-muted-foreground">{t('checkIn.flowLabel')}</p>}
-        title={orderQuery.data.order_number}
-        description={vehicleLabel}
-        actions={
-          <div className="flex items-center gap-1">
-            <CheckInSaveIndicator
-              held={odometerPending}
-              status={saveStatus}
-              offlineStatus={offline.localSaveStatus}
-            />
-            <CheckInStorageInfoPopover />
-          </div>
-        }
-      />
-
-      {readOnly && (
-        <p
-          className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
-          role="status"
-        >
-          {t('checkIn.completedBanner')}
-        </p>
-      )}
-
-      {offline.draftExpiryWarning && (
-        <p
-          className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
-          role="status"
-          data-testid="check-in-draft-expiry-warning"
-        >
-          {t('checkIn.offline.draftExpiryWarning')}
-        </p>
-      )}
-
-      <nav aria-label={t('checkIn.stepNavAria')} className="flex flex-wrap gap-2">
-        {STEPS.map((id) => (
-          <Button
-            data-action-exempt="ui-state"
-            key={id}
-            type="button"
-            variant={step === id ? 'default' : 'outline'}
-            className="min-h-11"
-            aria-current={step === id ? 'step' : undefined}
-            disabled={nextBlocked && id !== 'vehicle'}
-            onClick={() => void goToStep(id)}
-          >
-            {t(`checkIn.steps.${id}.nav`)}
-          </Button>
-        ))}
-      </nav>
-
-      {step === 'vehicle' && orderQuery.data?.vehicle?.id ? (
-        <VehicleNoticeBanner vehicleId={orderQuery.data.vehicle.id} orderId={orderId} />
-      ) : null}
-      {step === 'vehicle' && (
-        <CheckInVehicleStep
-          orderId={orderId}
-          vehicleId={orderQuery.data.vehicle_id}
-          draft={draft}
-          readOnly={readOnly}
-          showChecklistErrors={nextAttempted}
-          onPatch={patchDraft}
-          onOdometerPendingChange={setOdometerPending}
-          onPatchCondition={patchCondition}
-        />
-      )}
-      <CheckInFlowMediaAlert
-        show={step === 'condition' && mediaQuery.isError}
-        error={mediaQuery.error}
-      />
-      {step === 'condition' && (
-        <CheckInConditionStep
-          orderId={orderId}
-          draft={draft}
-          readOnly={readOnly}
-          expectedRevision={checkInQuery.data.revision}
-          media={checkInMedia}
-          localPreviewUrls={localPreviewUrls}
-          onRegisterPreview={registerPreview}
-          onMediaUploaded={(item) =>
-            setSessionMedia((previous) =>
-              previous.some((entry) => entry.id === item.id)
-                ? previous
-                : [...previous, item],
-            )
-          }
-          onPatch={patchDraft}
-          onRevisionBump={() => {
-            void checkInQuery.refetch()
-          }}
-          onQueuePhoto={async (file, clientUploadId) => {
-            await offline.enqueuePhoto(file, clientUploadId)
-          }}
-          pendingUploadIds={offline.queuedPhotos.map(
-            (photo) => photo.clientUploadId,
-          )}
-          onRetryUploads={offline.retryFailedUploads}
-        />
-      )}
-      <CheckInTyreStep
-        hidden={step !== 'condition'}
-        checkInId={checkInQuery.data.id}
-        orderId={orderId}
-        readOnly={readOnly}
-        onFormStateChange={setTyreFormState}
-        mediaList={mediaQuery.data}
-        localPreviewUrls={localPreviewUrls}
-        queuedUploadIds={offline.queuedPhotos.map((photo) => photo.clientUploadId)}
-        onEnqueuePhoto={handleEnqueueTyrePhoto}
-      />
-      {step === 'review' && (
-        <CheckInReviewStep
-          orderId={orderId}
-          orderNumber={orderQuery.data.order_number ?? orderId}
-          vehicleLabel={vehicleLabel}
-          draft={draft}
-          record={checkInQuery.data}
-          readOnly={readOnly}
-          signedByName={signedByName}
-          onSignedByNameChange={setSignedByName}
-          acknowledged={acknowledged}
-          onAcknowledgedChange={setAcknowledged}
-          signaturePadRef={signaturePadRef}
-          signaturePreviewUrl={signaturePreviewUrl}
-          onSignatureCanvasClear={() => setSignatureMediaId(null)}
-          onInkChange={setPadHasInk}
-          missing={missingFields}
-          signatureInkRef={signatureInkRef}
-          signatureBasis={checkInSignatureBasis(draft, inspectionQuery.data, [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
-          media={checkInMedia}
-          localPreviewUrls={localPreviewUrls}
-        />
-      )}
-
-      <CheckInUnsavedTyreNotice
-        show={step === 'review' && !readOnly && tyreMeasurementPending}
-        message={t('tyreReport.unsavedCheckIn')}
-      />
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <Button variant="outline" className="min-h-11" asChild>
-          <Link to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)}>
-            {t('checkIn.actions.exit')}
-          </Link>
-        </Button>
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex flex-wrap justify-end gap-2">
-            {stepIndex > 0 && (
-              <Button
-                data-action-exempt="ui-state"
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => void goToStep(STEPS[stepIndex - 1])}
-              >
-                {t('checkIn.actions.back')}
-              </Button>
-            )}
-            {stepIndex < STEPS.length - 1 && (
-              <Button
-                data-action-exempt="ui-state"
-                type="button"
-                className="min-h-11 aria-disabled:opacity-50"
-                data-testid="check-in-next"
-                aria-disabled={nextBlocked || undefined}
-                aria-describedby={reason ? 'check-in-footer-reason' : undefined}
-                onClick={handleNext}
-              >
-                {t('checkIn.actions.next')}
-              </Button>
-            )}
-            {step === 'review' && !readOnly && (
-              <CheckInCompleteButton
-                orderId={orderId}
-                onComplete={() => void handleComplete()}
-                disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
-                pending={completeCheckIn.isPending}
-                describedBy={reason ? 'check-in-footer-reason' : undefined}
+    <CheckInChecklistContext value={checklist}>
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pb-10 pt-2">
+        <PageHeader
+          className="mb-0 gap-1"
+          breadcrumbs={<p className="text-sm text-muted-foreground">{t('checkIn.flowLabel')}</p>}
+          title={orderQuery.data.order_number}
+          description={vehicleLabel}
+          actions={
+            <div className="flex items-center gap-1">
+              <CheckInSaveIndicator
+                held={odometerPending}
+                status={saveStatus}
+                offlineStatus={offline.localSaveStatus}
               />
-            )}
-          </div>
-          <CheckInFooterReasonLine reason={reason} />
-        </div>
-      </footer>
+              <CheckInStorageInfoPopover />
+            </div>
+          }
+        />
 
-      <CheckInConflictDialogHost
-        open={conflictOpen}
-        completedRemotely={conflictCompletedRemotely}
-        orderId={orderId}
-        localDraftRef={localDraftRef}
-        checkInQuery={checkInQuery}
-        replaceDraft={replaceDraft}
-        offline={offline}
-        onClose={() => setConflictOpen(false)}
-      />
-    </div>
+        {readOnly && (
+          <p
+            className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
+            role="status"
+          >
+            {t('checkIn.completedBanner')}
+          </p>
+        )}
+
+        {offline.draftExpiryWarning && (
+          <p
+            className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
+            role="status"
+            data-testid="check-in-draft-expiry-warning"
+          >
+            {t('checkIn.offline.draftExpiryWarning')}
+          </p>
+        )}
+
+        <nav aria-label={t('checkIn.stepNavAria')} className="flex flex-wrap gap-2">
+          {STEPS.map((id) => (
+            <Button
+              data-action-exempt="ui-state"
+              key={id}
+              type="button"
+              variant={step === id ? 'default' : 'outline'}
+              className="min-h-11"
+              aria-current={step === id ? 'step' : undefined}
+              disabled={nextBlocked && id !== 'vehicle'}
+              onClick={() => void goToStep(id)}
+            >
+              {t(`checkIn.steps.${id}.nav`)}
+            </Button>
+          ))}
+        </nav>
+
+        {step === 'vehicle' && orderQuery.data?.vehicle?.id ? (
+          <VehicleNoticeBanner vehicleId={orderQuery.data.vehicle.id} orderId={orderId} />
+        ) : null}
+        {step === 'vehicle' && (
+          <CheckInVehicleStep
+            orderId={orderId}
+            vehicleId={orderQuery.data.vehicle_id}
+            draft={draft}
+            readOnly={readOnly}
+            showChecklistErrors={nextAttempted}
+            onPatch={patchDraft}
+            onOdometerPendingChange={setOdometerPending}
+            onPatchCondition={patchCondition}
+          />
+        )}
+        <CheckInFlowMediaAlert
+          show={step === 'condition' && mediaQuery.isError}
+          error={mediaQuery.error}
+        />
+        {step === 'condition' && (
+          <CheckInConditionStep
+            orderId={orderId}
+            draft={draft}
+            readOnly={readOnly}
+            expectedRevision={checkInQuery.data.revision}
+            media={checkInMedia}
+            localPreviewUrls={localPreviewUrls}
+            onRegisterPreview={registerPreview}
+            onMediaUploaded={(item) =>
+              setSessionMedia((previous) =>
+                previous.some((entry) => entry.id === item.id)
+                  ? previous
+                  : [...previous, item],
+              )
+            }
+            onPatch={patchDraft}
+            onRevisionBump={() => {
+              void checkInQuery.refetch()
+            }}
+            onQueuePhoto={async (file, clientUploadId) => {
+              await offline.enqueuePhoto(file, clientUploadId)
+            }}
+            pendingUploadIds={waitingPhotoIds}
+            onRetryUploads={offline.retryFailedUploads}
+            rejected={{ photos: rejectedPhotos, onRemove: () => void removeRejectedPhotos() }}
+          />
+        )}
+        <CheckInTyreStep
+          hidden={step !== 'condition'}
+          checkInId={checkInQuery.data.id}
+          orderId={orderId}
+          readOnly={readOnly}
+          onFormStateChange={setTyreFormState}
+          mediaList={mediaQuery.data}
+          localPreviewUrls={localPreviewUrls}
+          queuedUploadIds={waitingPhotoIds}
+          onEnqueuePhoto={handleEnqueueTyrePhoto}
+        />
+        {step === 'review' && (
+          <CheckInReviewStep
+            orderId={orderId}
+            orderNumber={orderQuery.data.order_number ?? orderId}
+            vehicleLabel={vehicleLabel}
+            draft={draft}
+            record={checkInQuery.data}
+            readOnly={readOnly}
+            signedByName={signedByName}
+            onSignedByNameChange={setSignedByName}
+            acknowledged={acknowledged}
+            onAcknowledgedChange={setAcknowledged}
+            signaturePadRef={signaturePadRef}
+            signaturePreviewUrl={signaturePreviewUrl}
+            onInkChange={setPadHasInk}
+            missing={missingFields}
+            signatureInkRef={signatureInkRef}
+            signatureBasis={checkInSignatureBasis(draft, answeredInspection(inspectionQuery.data, checklist.answers), [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
+            media={checkInMedia}
+            localPreviewUrls={localPreviewUrls}
+            {...photos.summary}
+          />
+        )}
+
+        <CheckInUnsavedTyreNotice
+          show={step === 'review' && !readOnly && tyreMeasurementPending}
+          message={t('tyreReport.unsavedCheckIn')}
+        />
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <Button variant="outline" className="min-h-11" asChild>
+            <Link to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)}>
+              {t('checkIn.actions.exit')}
+            </Link>
+          </Button>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {stepIndex > 0 && (
+                <Button
+                  data-action-exempt="ui-state"
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => void goToStep(STEPS[stepIndex - 1])}
+                >
+                  {t('checkIn.actions.back')}
+                </Button>
+              )}
+              {stepIndex < STEPS.length - 1 && (
+                <Button
+                  data-action-exempt="ui-state"
+                  type="button"
+                  className="min-h-11 aria-disabled:opacity-50"
+                  data-testid="check-in-next"
+                  aria-disabled={nextBlocked || undefined}
+                  aria-describedby={reason ? 'check-in-footer-reason' : undefined}
+                  onClick={handleNext}
+                >
+                  {t('checkIn.actions.next')}
+                </Button>
+              )}
+              {step === 'review' && !readOnly && (
+                <CheckInCompleteButton
+                  orderId={orderId}
+                  onComplete={() => void completion.start(handleComplete)}
+                  disabled={completion.running || tyreMeasurementPending || reason !== null}
+                  pending={completion.running}
+                  describedBy={checkInFooterDescription(reason, uploadRefusal)}
+                />
+              )}
+            </div>
+            <CheckInFooterReasonLine
+              reason={reason}
+              uploadRefusal={uploadRefusal}
+              orderId={orderId}
+              onRetryUploads={offline.retryFailedUploads}
+            />
+          </div>
+        </footer>
+
+        <CheckInConflictDialogHost
+          conflict={conflict}
+          orderId={orderId}
+          localDraftRef={localDraftRef}
+          replaceDraft={replaceDraft}
+          reapplyLocalDraft={reapplyLocalDraft}
+          settleWithoutServer={settleWithoutServer}
+          offline={offline}
+          onClose={closeConflict}
+        />
+      </div>
+    </CheckInChecklistContext>
   )
 }

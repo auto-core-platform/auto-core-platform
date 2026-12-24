@@ -18,8 +18,8 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
-import { costBasisOfCurrentCycle, marginVatGross } from './vehicle-cost.js';
 import { netAmountDue } from './vehicle-trade-in.js';
+import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
@@ -30,7 +30,10 @@ import {
   toGewaehrleistungReadFields,
 } from './vehicle-sale.warranty.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
-import { DEFAULT_VAT_RATE } from './vehicle-sale.finalize.js';
+import { loadSiteVatRate } from './vehicle-sale-vat.js';
+import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
+import { taxPurchasePrice } from './vehicle-cost.js';
+import { buildSalePreview, type PreviewSale } from './vehicle-sale-preview.js';
 
 /**
  * Creates and reads vehicle sales and decides whether a vehicle can be sold at all.
@@ -172,28 +175,47 @@ export class VehicleSaleService {
       authorizedSiteIds,
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
-    // A sale past DRAFT froze its figures; a draft reads the current stock cycle (AUT-2946).
-    const basis =
-      sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot
-        ? sale.cost_basis_snapshot
-        : costBasisOfCurrentCycle(entries, sale.vehicle.stock_received_at);
-    const vat =
-      sale.status !== VehicleSaleStatus.DRAFT && sale.margin_vat_snapshot
-        ? sale.margin_vat_snapshot
-        : marginVatGross(sale.sale_price, basis, DEFAULT_VAT_RATE);
+    const figures = await this.previewFigures(sale, tenantId, entries);
     return {
       ...omitKaufvertragArchiveInternals(sale),
       ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       invoice: sale.invoice ? omitInvoiceSnapshot(sale.invoice) : sale.invoice,
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
-      cost_basis_preview: basis,
-      margin_vat_preview: vat,
+      ...figures,
+      reservation_deposit: saleReservationDeposit(sale),
       amount_due_preview: netAmountDue(
         sale.sale_price,
         tradeIn?.purchase_price ?? null,
       ),
     };
+  }
+
+  /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
+  private async previewFigures(
+    sale: PreviewSale,
+    tenantId: string,
+    entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
+  ) {
+    const draft = sale.status === VehicleSaleStatus.DRAFT;
+    const purchase =
+      sale.site_id && draft
+        ? await loadSalePurchaseTax(
+            this.prisma,
+            tenantId,
+            sale.vehicle_id,
+            sale.site_id,
+          )
+        : null;
+    // The rate is only needed where a VAT figure can be shown.
+    const vatRate =
+      sale.site_id &&
+      draft &&
+      (isStandardSale(sale.vehicle, sale.margin_waived) ||
+        taxPurchasePrice(entries) !== null)
+        ? await loadSiteVatRate(this.prisma, tenantId, sale.site_id)
+        : null;
+    return buildSalePreview({ sale, entries, purchase, vatRate });
   }
 
   async hasOpenStockPrep(

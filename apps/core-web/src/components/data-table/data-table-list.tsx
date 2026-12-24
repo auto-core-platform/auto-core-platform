@@ -1,7 +1,7 @@
 import { flexRender } from '@tanstack/react-table'
 import { Link } from 'react-router-dom'
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
-import { useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type HTMLAttributes, type MouseEvent, type Ref, type ReactNode } from 'react'
 
 import { DataTableRowActions } from './data-table-row-actions'
 import { cn } from '@/lib/utils'
@@ -28,6 +28,7 @@ type DataTableListProps<TData extends object> = {
 
 const rowPrimaryClassName = 'flex min-h-14 min-w-40 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left'
 
+// Keyboard entry of the card; taps and clicks are handled by the whole card (see `getCardTapProps`).
 function TappableRow({ onActivate, children }: { onActivate: () => void; children: ReactNode }) {
   return (
     <div
@@ -35,10 +36,6 @@ function TappableRow({ onActivate, children }: { onActivate: () => void; childre
       tabIndex={0}
       data-row-primary
       className={cn(rowPrimaryClassName, 'cursor-pointer')}
-      onClick={(event) => {
-        // Controls rendered inside a cell keep their own behaviour.
-        if (!(event.target as Element).closest('button, a, input, select, textarea')) onActivate()
-      }}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
           event.preventDefault()
@@ -49,6 +46,29 @@ function TappableRow({ onActivate, children }: { onActivate: () => void; childre
       {children}
     </div>
   )
+}
+
+const cardControlSelector =
+  'a, button, input, select, textarea, label, summary, [role="button"]:not([data-row-primary]), [role="menuitem"], [role="checkbox"], [role="switch"], [role="combobox"]'
+
+/**
+ * The whole card opens the row, also the details and additional fields below the title (AUT-2770).
+ * Controls keep their own behaviour; a list with only a detail link follows that link.
+ */
+function getCardTapProps<TData extends object>(record: TData, rowBehaviour: DataTableRowBehaviour<TData> | undefined) {
+  const onRowClick = rowBehaviour?.onRowClick
+  if (!onRowClick && !rowBehaviour?.getRowHref?.(record)) return {}
+  return {
+    'data-tappable': true,
+    onClick: (event: MouseEvent<HTMLLIElement>) => {
+      const card = event.currentTarget
+      const target = event.target as Element
+      // Portaled menus and dialogs bubble through React but are not part of the card.
+      if (!card.contains(target) || target.closest(cardControlSelector)) return
+      if (onRowClick) onRowClick(record)
+      else card.querySelector<HTMLAnchorElement>('a[data-row-primary]')?.click()
+    },
+  }
 }
 
 function ListRowContent({ title, subtitle, status, trailing }: Record<'title' | 'subtitle' | 'status' | 'trailing', ReactNode>) {
@@ -114,6 +134,7 @@ function listRowClassName(interactionLocked: boolean, isPending: boolean, extra:
     interactionLocked && 'opacity-60',
     isPending && 'bg-muted/40 text-muted-foreground',
     'data-[state=selected]:bg-muted',
+    'data-[tappable]:cursor-pointer',
     extra,
   )
 }
@@ -139,6 +160,11 @@ function ListRowAdditionalFields({ row }: { row: DataTableBodyRowModel<object> }
   )
 }
 
+function ListRowDetail<TData extends object>({ record, rowBehaviour }: { record: TData; rowBehaviour?: DataTableRowBehaviour<TData> }) {
+  const detail = rowBehaviour?.renderRowDetail?.(record)
+  return detail ? <div className="w-full">{detail}</div> : null
+}
+
 function DataTableListRow<TData extends object>({
   row,
   slots,
@@ -159,6 +185,8 @@ function DataTableListRow<TData extends object>({
   const actionsCell = rowBehaviour?.hasOwnActionsColumn && rowBehaviour.getRowContextActions ? null : slot('actions')
   const selectCell = slot('select')
   const detailsCell = slot(slots.details)
+  const activeBehaviour = interactionLocked || isPending ? undefined : rowBehaviour
+  const tapProps = getCardTapProps(record, activeBehaviour)
 
   return (
     <li
@@ -166,14 +194,12 @@ function DataTableListRow<TData extends object>({
       data-table-row="true"
       data-row-id={getTableRowId(record)}
       {...getListRowSelectionProps(rowBehaviour, record)}
+      {...tapProps}
       className={listRowClassName(interactionLocked, isPending, itemProps?.className)}
     >
       {/* A visible 44px select control, so selecting never depends on long-press (ADR-0036 R5). */}
       {selectCell ? <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">{selectCell}</label> : null}
-      <ListRowPrimary
-        record={record}
-        rowBehaviour={interactionLocked || isPending ? undefined : rowBehaviour}
-      >
+      <ListRowPrimary record={record} rowBehaviour={activeBehaviour}>
         <ListRowContent title={slot(slots.title)} subtitle={slot(slots.subtitle)} status={slot(slots.status)} trailing={slot(slots.trailing)} />
       </ListRowPrimary>
       {actionsCell ? (
@@ -182,6 +208,7 @@ function DataTableListRow<TData extends object>({
       {/* Wide content (controls, notes) needs its own line: inside the slots it would be truncated or squeeze the row. */}
       {detailsCell ? <div className="w-full px-3 pb-2">{detailsCell}</div> : null}
       <ListRowAdditionalFields row={row} />
+      <ListRowDetail record={record} rowBehaviour={rowBehaviour} />
       {!interactionLocked && !isPending ? (
         <DataTableRowActions row={record} rowBehaviour={rowBehaviour} />
       ) : null}

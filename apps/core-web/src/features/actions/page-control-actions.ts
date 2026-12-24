@@ -4,7 +4,9 @@ import {
   CheckCheck,
   CircleCheck,
   FilePlus,
+  Mail,
   Plus,
+  Printer,
   RotateCw,
   Star,
   Trash2,
@@ -55,6 +57,40 @@ export function createCompleteCheckInAction(
     label: t('checkIn.complete.action'),
     paletteLabel: t('checkIn.complete.paletteAction'),
     icon: CircleCheck,
+    isAllowed: (access) => can(access, 'workshop.check_in.complete'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.printCheckInProtocol`: prints the customer copy of the completed check-in. */
+export function createPrintCheckInProtocolAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderPrintCheckInProtocol,
+    kind: 'run',
+    label: t('checkIn.protocol.print'),
+    paletteLabel: t('checkIn.protocol.printPalette'),
+    icon: Printer,
+    isAllowed: (access) => can(access, 'workshop.check_in.read'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.emailCheckInProtocol`: opens the question whether to mail the customer copy. */
+export function createEmailCheckInProtocolAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderEmailCheckInProtocol,
+    kind: 'dialog',
+    label: t('checkIn.protocol.email'),
+    paletteLabel: t('checkIn.protocol.emailPalette'),
+    icon: Mail,
     isAllowed: (access) => can(access, 'workshop.check_in.complete'),
     isEnabled: (record) => record.enabled,
     whenUnavailable: 'disable',
@@ -113,6 +149,23 @@ export function createRetryCheckInUploadsAction(
   }
 }
 
+/** `workOrder.removeRejectedCheckInPhotos`: discards the queued photos the API refused. */
+export function createRemoveRejectedCheckInPhotosAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderRemoveRejectedCheckInPhotos,
+    kind: 'run',
+    label: t('checkIn.actions.removeRejectedPhotos'),
+    paletteLabel: t('checkIn.actions.removeRejectedPhotosPalette'),
+    icon: Trash2,
+    isAllowed: (access) => can(access, 'workshop.check_in.media.upload'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
 function createFormAction(
   id: string,
   label: string,
@@ -164,6 +217,18 @@ export function createSalesOrderFinishAction(
     t('orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
+  )
+}
+
+/** `salesOrder.retrySave`: sends the lines of the order again after a failed save. */
+export function createSalesOrderRetrySaveAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderRetrySave,
+    t('orders.detail.retrySave'),
+    RotateCw,
+    (access) => can(access, 'sales.order.update'),
   )
 }
 
@@ -294,7 +359,7 @@ function createDecisionAction(
   }
 }
 
-/** `agentProposal.approve` and `agentProposal.reject`: children are the pending proposals that can be decided. */
+/** `agentProposal.approve`, `.reject` and `.complete` (manual-only): children are the pending proposals that can be decided. */
 export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
   return {
     approve: createDecisionAction(
@@ -308,6 +373,12 @@ export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
       t('approvals.rejectProposalAction'),
       X,
       (access) => can(access, 'agent.proposal.reject'),
+    ),
+    complete: createDecisionAction(
+      ENTITY_ACTION_IDS.agentProposalComplete,
+      t('approvals.completeProposalAction'),
+      CheckCheck,
+      (access) => can(access, 'agent.proposal.apply'),
     ),
   }
 }

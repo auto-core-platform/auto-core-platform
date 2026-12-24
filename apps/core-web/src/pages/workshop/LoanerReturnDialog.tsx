@@ -9,7 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
+import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
@@ -31,6 +33,8 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
+  const discard = useLoanerDiscardGuard(form.dirty, onClose)
+  const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
     preview,
@@ -46,7 +50,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   return (
     <>
       <LoanerDamageFollowUpDialog followUp={followUp} onClose={onClose} />
-      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && discard.requestClose()}>
         <DialogContent className='max-w-lg'>
           <DialogHeader>
             <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
@@ -62,11 +66,20 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
                   {t('actions.cancel')}
                 </Button>
               </DialogClose>
-              <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
-                {t('loaner.saveReturn')}
-              </Button>
+              <div className='flex flex-col gap-1 sm:items-end'>
+                <Button
+                  type='submit'
+                  className='h-11 px-6 text-base'
+                  disabled={isPending || previewFailed || form.damage.photoPending}
+                  aria-describedby={disabledReasonDescribedBy('return-save-reason', photoReason)}
+                >
+                  {t('loaner.saveReturn')}
+                </Button>
+                <DisabledReason id='return-save-reason' reason={photoReason} />
+              </div>
             </DialogFooter>
           </form>
+          <LoanerDiscardPrompt guard={discard} />
         </DialogContent>
       </Dialog>
     </>

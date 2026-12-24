@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { EffectiveHours } from './workshop-planner.hours.js';
 import { WORKSHOP_DATE_OUT_OF_RANGE } from './workshop-board-handover.helpers.js';
 import {
@@ -142,4 +143,44 @@ export function breakWindow(
     ),
     end: zonedWallClockToUtc(timeZone, year, month, day, end.hour, end.minute),
   };
+}
+
+/** The parts of `span` inside the day's opening hours, without the break; none on a closed day. */
+export function openSegments(
+  timeZone: string,
+  isoDate: string,
+  hours: EffectiveHours,
+  span: TimeWindow,
+): TimeWindow[] {
+  if (hours.isClosed || !hours.openTime || !hours.closeTime) {
+    return [];
+  }
+  const open = syntheticWindow(timeZone, isoDate, hours);
+  const pause = breakWindow(timeZone, isoDate, hours);
+  const parts = pause
+    ? [
+        { start: open.start, end: pause.start },
+        { start: pause.end, end: open.end },
+      ]
+    : [open];
+  return parts
+    .map((part) => ({
+      start: part.start > span.start ? part.start : span.start,
+      end: part.end < span.end ? part.end : span.end,
+    }))
+    .filter((part) => part.start < part.end);
+}
+
+/** Hours covered by the windows; overlapping windows count once. */
+export function occupiedHours(windows: TimeWindow[]): Prisma.Decimal {
+  const sorted = [...windows].sort(
+    (a, b) => a.start.getTime() - b.start.getTime(),
+  );
+  let covered = 0;
+  let until = Number.NEGATIVE_INFINITY;
+  for (const { start, end } of sorted) {
+    covered += Math.max(0, end.getTime() - Math.max(start.getTime(), until));
+    until = Math.max(until, end.getTime());
+  }
+  return new Prisma.Decimal(covered).div(3_600_000);
 }

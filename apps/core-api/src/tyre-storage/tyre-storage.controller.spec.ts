@@ -5,10 +5,12 @@ import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessibl
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import type { TyreDisposalService } from './tyre-disposal.service.js';
+import type { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
 import type { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
+import type { TyreSwapService } from './tyre-swap.service.js';
 
 describe('TyreStorageController mechanic access', () => {
   it.each([
@@ -19,13 +21,19 @@ describe('TyreStorageController mechanic access', () => {
     'tickPreparation',
     'untickPreparation',
     'byVehicle',
+    'search',
+    'racks',
+    'binOccupancy',
+    'checkIn',
+    'checkOut',
+    'move',
   ] as const)('permits mechanics to %s', (method) => {
     expect(
       Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController.prototype[method]),
     ).toBe(true);
   });
 
-  it.each(['create', 'update', 'remove', 'checkIn', 'checkOut', 'move', 'dispose', 'getDisposal', 'completeDisposal', 'objectDisposal', 'revertDisposal', 'uploadDocument', 'updateSettings'] as const)(
+  it.each(['create', 'update', 'remove', 'dispose', 'getDisposal', 'completeDisposal', 'objectDisposal', 'revertDisposal', 'uploadDocument', 'updateSettings', 'list'] as const)(
     'keeps %s restricted to office sessions',
     (method) => {
       expect(
@@ -45,6 +53,8 @@ describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {
     {} as unknown as TyrePrepareService,
     {} as unknown as TyreSwapReminderService,
     {} as unknown as TyreDisposalService,
+    {} as unknown as TyreSwapService,
+    {} as unknown as TyreSetMechanicService,
   );
 
   function requestWithLanguage(acceptLanguage?: string): Request {

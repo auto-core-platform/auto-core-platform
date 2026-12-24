@@ -1,3 +1,4 @@
+import { EmployeeRole } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -131,6 +132,20 @@ export class ImportDashboardWidgetsDto {
   widgets!: ImportDashboardWidgetItemDto[];
 }
 
+export class ReplaceDashboardWidgetsDto {
+  @ApiProperty({
+    type: [CreateDashboardWidgetDto],
+    maxItems: DASHBOARD_WIDGET_LIMIT,
+    description:
+      "The caller's complete list afterwards, in display order; an empty list removes every widget.",
+  })
+  @IsArray()
+  @ArrayMaxSize(DASHBOARD_WIDGET_LIMIT)
+  @ValidateNested({ each: true })
+  @Type(() => CreateDashboardWidgetDto)
+  widgets!: CreateDashboardWidgetDto[];
+}
+
 export class OfferDashboardWidgetDefaultsDto {
   @ApiProperty({
     type: [ImportDashboardWidgetItemDto],
@@ -193,6 +208,13 @@ export class DashboardWidgetsListResponseDto {
       'True once the role templates were offered to this user in this tenant (on any device).',
   })
   defaultsOffered!: boolean;
+
+  @ApiPropertyOptional({
+    enum: EmployeeRole,
+    description:
+      'Function of the active employee record linked to this user in this tenant; picks the role templates.',
+  })
+  employeeRole?: EmployeeRole;
 }
 
 export class ImportDashboardWidgetsResponseDto {

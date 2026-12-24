@@ -447,7 +447,13 @@ describe('CatalogService Search (Mocked)', () => {
       location: {
         tenant_id: 'test-tenant-id',
         site_id: 'test-site-id',
-        type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+        type: {
+          notIn: [
+            LocationType.staging_tote,
+            LocationType.in_transit,
+            LocationType.blocked,
+          ],
+        },
       },
     });
     expect(args.select.stocks.orderBy).toEqual([{ location: { code: 'asc' } }]);

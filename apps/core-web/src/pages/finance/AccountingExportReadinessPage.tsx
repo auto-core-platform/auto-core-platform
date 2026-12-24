@@ -11,7 +11,9 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
+import { CreditorAccountDialog, useCreditorAccountDialog } from './accounting-export-creditor-account'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
   ReadinessFilters,
@@ -76,6 +78,7 @@ export default function AccountingExportReadinessPage() {
             fiscalYearStartMonth={state.fiscalYearStartMonth}
             reason={state.reason}
             documentKind={state.documentKind}
+            exportStatus={state.exportStatus}
             periodReversed={state.periodReversed}
             onEntityChange={(id) => {
               state.setSelectedEntityId(id)
@@ -91,6 +94,10 @@ export default function AccountingExportReadinessPage() {
             }}
             onDocumentKindChange={(next) => {
               state.setDocumentKind(next)
+              resetToFirstPage()
+            }}
+            onExportStatusChange={(next) => {
+              state.setExportStatus(next)
               resetToFirstPage()
             }}
           />
@@ -109,8 +116,9 @@ export default function AccountingExportReadinessPage() {
 function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExportReadinessState> }) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
-  const columns = useReadinessColumns(state.legalEntityId)
   const { readiness, resetToFirstPage, filters } = state
+  const creditorDialog = useCreditorAccountDialog(readiness.data?.data)
+  const columns = useReadinessColumns(state.legalEntityId, creditorDialog.open)
   const csvFileName = readinessCsvFileName(
     state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name,
     state.period,
@@ -123,7 +131,15 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
 
   return (
     <>
-      <ReadinessSummary response={response} />
+      <ReadinessSummary
+        response={response}
+        selectedStatus={state.status}
+        onStatusToggle={(next) => {
+          state.showStatus(next)
+          if (next && state.tableState.globalFilter) state.changeSearch('')
+          resetToFirstPage()
+        }}
+      />
       <ReasonChips
         reasons={response?.summary.reasons ?? []}
         selectedReason={state.reason}
@@ -133,6 +149,7 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         }}
       />
       <ReadinessNotices response={response} />
+      <AccountingExportDraftNotice legalEntityId={state.legalEntityId} {...state.period} className="mb-6" />
 
       <DataTable
         columns={columns}
@@ -150,6 +167,14 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         setGlobalFilter={state.changeSearch}
       />
       {resetAction}
+      {creditorDialog.vendor ? (
+        <CreditorAccountDialog
+          key={creditorDialog.vendor.id}
+          vendor={creditorDialog.vendor}
+          onClose={creditorDialog.close}
+          onSaved={resetToFirstPage}
+        />
+      ) : null}
     </>
   )
 }

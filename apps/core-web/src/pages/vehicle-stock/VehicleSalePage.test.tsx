@@ -373,7 +373,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(finalizeButton).toBeEnabled()
     clickFinalizeAndConfirm()
     await act(async () => { await Promise.resolve() })
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith(expect.objectContaining({ id: 'sale-1' }))
   })
 
   it('defaults a private buyer to consumer and requires explicit agreement for shortening', () => {
@@ -799,7 +799,10 @@ describe('VehicleSalePage trade-in', () => {
       id: 'sale-1',
       data: expect.objectContaining({ allowance: 5000, vin: 'TRDNB000000000001' }),
     })
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      confirmed: expect.objectContaining({ trade_in: { vin: 'TRDNB000000000001', allowance: 5000 } }),
+    })
     expect(upsertTradeIn.mock.invocationCallOrder[0]).toBeLessThan(finalizeSale.mock.invocationCallOrder[0])
   })
 
@@ -864,7 +867,7 @@ describe('VehicleSalePage trade-in', () => {
 
     expect(upsertTradeIn).not.toHaveBeenCalled()
     expect(removeTradeIn).toHaveBeenCalledWith('sale-1')
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith(expect.objectContaining({ id: 'sale-1' }))
     expect(removeTradeIn.mock.invocationCallOrder[0]).toBeLessThan(finalizeSale.mock.invocationCallOrder[0])
   })
 
@@ -1369,22 +1372,24 @@ describe('VehicleSalePage new and demo vehicles', () => {
     )
   }
 
-  it.each(['NEW', 'DEMO'])('WHEN a %s vehicle is opened by direct link THEN the sale page explains it and never autosaves', async (role) => {
+  it.each(['NEW', 'DEMO'])('WHEN a %s vehicle is opened by direct link THEN it can be sold with standard VAT', async (role) => {
     renderDirectLink(role)
     fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '15000' } })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(750)
     })
 
-    expect(screen.getByTestId('sale-unsupported-role')).toHaveTextContent(deVehicleStock.sale.unsupportedRole.title)
-    expect(screen.getByTestId('sale-unsupported-role')).toHaveTextContent(deVehicleStock.sale.unsupportedRole.body)
-    expect(createSale).not.toHaveBeenCalled()
+    expect(screen.getByText(deVehicleStock.sale.preview.taxMode).nextElementSibling).toHaveTextContent(
+      deVehicleStock.tax.standard,
+    )
   })
 
-  it('WHEN a used vehicle is opened THEN no notice is shown', () => {
+  it('WHEN a used vehicle is opened THEN the margin scheme applies', () => {
     renderDirectLink('USED')
 
-    expect(screen.queryByTestId('sale-unsupported-role')).not.toBeInTheDocument()
+    expect(screen.getByText(deVehicleStock.sale.preview.taxMode).nextElementSibling).toHaveTextContent(
+      deVehicleStock.tax.margin,
+    )
   })
 })
 

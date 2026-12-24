@@ -123,7 +123,7 @@ describe('getErrorMessage', () => {
     )
 
     expect(message).toBe(
-      'Das Fahrzeugfoto ist größer als 10 MB.',
+      'Das Fahrzeugfoto ist größer als 20 MB.',
     )
   })
 
@@ -351,5 +351,41 @@ describe('getPermissionAwareErrorMessage', () => {
 
   it('keeps the caller text for an error without a status', () => {
     expect(getPermissionAwareErrorMessage(new Error('Network down'), 'own wording')).toBe('own wording')
+  })
+
+  it('getLockAwareErrorMessage appends the caller hint only for FISCAL_PERIOD_LOCKED (AUT-2878)', async () => {
+    const { getLockAwareErrorMessage } = await import('./error-utils')
+    const { i18n, changeUiLanguage } = await import('@/lib/i18n')
+    const locked = { response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' } } }
+    expect(getLockAwareErrorMessage(locked, 'fallback', 'Hinweis.')).toBe(
+      'Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Hinweis.',
+    )
+    expect(getLockAwareErrorMessage(locked, 'fallback', 'Hinweis.', () => 'Custom base.')).toBe(
+      'Custom base. Hinweis.',
+    )
+    const other = { response: { status: 409, data: { code: 'PURCHASE_INVOICE_NOT_CANCELLABLE' } } }
+    expect(getLockAwareErrorMessage(other, 'fallback', 'Hinweis.')).toBe(
+      'Nur gebuchte, nicht bezahlte Rechnungen lassen sich stornieren.',
+    )
+
+    // Verify both DE and EN purchase-bill hints render cleanly with the lock date.
+    expect(
+      getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' })),
+    ).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Rechnungsdatum im offenen Monat wählen.')
+    expect(
+      getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.cancel.periodLockedHint', { ns: 'finance' })),
+    ).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Stattdessen Gegenbuchung im offenen Monat erstellen.')
+
+    await changeUiLanguage('en')
+    try {
+      expect(
+        getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' })),
+      ).toBe('Fiscal period locked (lock date 30/11/2026). Use an invoice date in the open month.')
+      expect(
+        getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.cancel.periodLockedHint', { ns: 'finance' })),
+      ).toBe('Fiscal period locked (lock date 30/11/2026). Create a counter-entry in the open month instead.')
+    } finally {
+      await changeUiLanguage('de')
+    }
   })
 })

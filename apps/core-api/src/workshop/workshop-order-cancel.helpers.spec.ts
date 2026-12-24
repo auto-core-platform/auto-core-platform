@@ -16,9 +16,11 @@ function createServices(overrides?: {
   defaultBinId?: string | null;
 }) {
   const bins = new Map(
-    (overrides?.bins ?? [{ id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' }]).map(
-      (b) => [b.id, b],
-    ),
+    (
+      overrides?.bins ?? [
+        { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+      ]
+    ).map((b) => [b.id, b]),
   );
   const tx = {
     workshopOrder: {
@@ -34,8 +36,20 @@ function createServices(overrides?: {
     invoice: { findFirst: jest.fn().mockResolvedValue(null) },
     loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopEstimateVersion: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     partsReservation: {
       findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
+      count: jest
+        .fn()
+        .mockResolvedValue(
+          (overrides?.reservations ?? []).filter(
+            (r) => Number(r.quantity_staged) > 0,
+          ).length,
+        ),
     },
     storageLocation: {
       findFirst: jest.fn().mockImplementation(({ where }) => {
@@ -62,6 +76,7 @@ function createServices(overrides?: {
       findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
     },
     storageLocation: tx.storageLocation,
+    workshopEstimateVersion: tx.workshopEstimateVersion,
     $transaction: jest.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
   };
 
@@ -120,9 +135,17 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
         description: 'Bremsbelagsatz',
         quantity: 2,
         unit: 'pcs',
-        originLocation: { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+        originLocation: {
+          id: 'bin-a1',
+          code: 'A-01',
+          name: 'Regal A, Fach 01',
+        },
         defaultLocation: null,
-        resolvedLocation: { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+        resolvedLocation: {
+          id: 'bin-a1',
+          code: 'A-01',
+          name: 'Regal A, Fach 01',
+        },
         resolutionSource: 'origin',
       },
     ]);
@@ -153,8 +176,16 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
 
     expect(preview.stagedParts[0]).toMatchObject({
       originLocation: null,
-      defaultLocation: { id: 'bin-def', code: 'DEF-01', name: 'Standardfach 01' },
-      resolvedLocation: { id: 'bin-def', code: 'DEF-01', name: 'Standardfach 01' },
+      defaultLocation: {
+        id: 'bin-def',
+        code: 'DEF-01',
+        name: 'Standardfach 01',
+      },
+      resolvedLocation: {
+        id: 'bin-def',
+        code: 'DEF-01',
+        name: 'Standardfach 01',
+      },
       resolutionSource: 'default',
     });
   });
@@ -191,6 +222,17 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       },
       select: { id: true, code: true, name: true },
     });
+    // AUT-4079: the box is physically still full, so the order keeps its tote until the desk confirms.
+    expect(tx.workshopOrder.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { staging_location_id: null } }),
+    );
+  });
+
+  it('frees the tote on cancel when nothing was staged (AUT-4079)', async () => {
+    const { services, tx } = createServices({ reservations: [] });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
     expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith({
       where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
       data: { staging_location_id: null },
@@ -234,7 +276,9 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       defaultBinId: null,
     });
 
-    await expect(executeCancelWorkshopOrder(services, 'wo-1')).rejects.toMatchObject({
+    await expect(
+      executeCancelWorkshopOrder(services, 'wo-1'),
+    ).rejects.toMatchObject({
       response: { code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED' },
     });
     expect(releaseReservation).not.toHaveBeenCalled();
@@ -256,5 +300,36 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
     await executeCancelWorkshopOrder(services, 'wo-1');
 
     expect(releaseReservation).toHaveBeenCalledWith('res-open', {}, tx);
+  });
+});
+
+describe('cancellation ends sent estimate versions (AUT-3873)', () => {
+  it('expires every sent version and cancels its signature requests', async () => {
+    const { services, tx } = createServices();
+    tx.workshopEstimateVersion.findMany.mockResolvedValue([{ id: 'ver-1' }]);
+    const cancelWithdrawnInTx = jest.fn().mockResolvedValue(undefined);
+    Object.assign(services, { estimateSignatures: { cancelWithdrawnInTx } });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
+    expect(tx.workshopEstimateVersion.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'ver-1', status: 'SENT' },
+      data: { status: 'EXPIRED' },
+    });
+    expect(cancelWithdrawnInTx).toHaveBeenCalledWith(tx, {
+      tenantId: 'tenant-1',
+      versionId: 'ver-1',
+    });
+  });
+
+  it('refuses the cancellation when a version it saw as sent was approved meanwhile', async () => {
+    const { services, tx } = createServices();
+    tx.workshopEstimateVersion.findMany.mockResolvedValueOnce([{ id: 'ver-1' }]);
+    tx.workshopEstimateVersion.findFirst.mockResolvedValue({ id: 'ver-1' });
+
+    await expect(executeCancelWorkshopOrder(services, 'wo-1')).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
   });
 });

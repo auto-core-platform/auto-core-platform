@@ -34,6 +34,11 @@ export type FindWorkshopSlotsInput = {
   orders: PlannerBookableOrder[];
   /** Verified online holds; they occupy their bay like a booked order (ADR-0041 §6.1). */
   holds?: { bayId: string; start: Date; end: Date }[];
+  /**
+   * Free mechanic minutes per site-local date (AUT-3825). A day with fewer than the duration offers no slot;
+   * absent means the site has no mechanics and only the bays count.
+   */
+  mechanicFreeMinutes?: ReadonlyMap<string, number>;
   now: Date;
 };
 
@@ -169,6 +174,15 @@ function addHoldOccupancies(
   }
 }
 
+/** The range's local dates on which the mechanics can still take the appointment. */
+function staffedDates(input: FindWorkshopSlotsInput): string[] {
+  const dates = eachLocalDate(input.range.from, input.range.to, input.timeZone);
+  const free = input.mechanicFreeMinutes;
+  return free
+    ? dates.filter((date) => (free.get(date) ?? 0) >= input.durationMinutes)
+    : dates;
+}
+
 /**
  * Lists free bay windows of at least `durationMinutes` inside site opening hours,
  * aligned to `slotMinutes`, using the same occupancy rules as the planner grid.
@@ -206,11 +220,7 @@ export function findWorkshopSlots(
 
   addHoldOccupancies(occupanciesByBay, input.holds);
 
-  const localDates = eachLocalDate(
-    input.range.from,
-    input.range.to,
-    input.timeZone,
-  );
+  const localDates = staffedDates(input);
   const slots: WorkshopSlotCandidate[] = [];
 
   const sortedBays = [...input.bays].sort(

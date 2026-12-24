@@ -47,7 +47,13 @@ async function loadContext(
     loadLaborMakeLookup(prisma, tenantId),
   ]);
   const fitmentByKey: StandardTimeMatchContext['fitmentByKey'] = new Map();
+  const qualifiersByOperation: StandardTimeMatchContext['qualifiersByOperation'] =
+    new Map();
   for (const fitment of fitments) {
+    if (fitment.standard_aw !== null) {
+      const list = qualifiersByOperation.get(fitment.labor_operation_id) ?? [];
+      qualifiersByOperation.set(fitment.labor_operation_id, [...list, fitment]);
+    }
     fitmentByKey.set(
       standardTimeKey(fitment.labor_operation_id, fitment, canonicalMakeByKey),
       {
@@ -69,6 +75,7 @@ async function loadContext(
     ),
     brandIdByMake,
     fitmentByKey,
+    qualifiersByOperation,
     fitmentIds: new Set(fitments.map((f) => f.id)),
     canonicalMakeByKey,
     makePrefixes: normalizeLaborMakePrefixes(options.labor_make_prefixes),

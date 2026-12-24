@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import deFinance from "../../../locales/de/finance.json" with { type: "json" };
+import { AutoCorePage } from "./pom/AutoCorePage";
 import {
   bankSuggestion,
   bankTransaction,
@@ -99,6 +101,83 @@ test.describe("Bank reconciliation phone detail (AUT-1330)", () => {
   });
 });
 
+test.describe("Bank reconciliation phone invoice facts (AUT-2918)", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("390px: card and search hit with dates fit, the number opens a new tab and keeps the selection", async ({
+    page,
+    context,
+  }, testInfo) => {
+    const problems = await open(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/transactions/tx-m-1/candidates"), (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              invoiceId: "inv-2",
+              invoiceNumber: "RE-2026-0004",
+              customerName: "Johanna Huber-Obermayer Karosseriebau",
+              invoiceDate: "2026-11-01",
+              dueDate: "2026-11-15",
+              outstandingAmount: "300.00",
+              suggestedAmount: "251.40",
+            },
+          ],
+        },
+      }),
+    );
+    await page.getByRole("option", { name: /Moser Karosserie/i }).tap();
+
+    const checkbox = page.locator('[data-suggestion-check="0"]');
+    await checkbox.check();
+    const link = page.getByRole("link", {
+      name: deFinance.bankReconciliation.facts.openInNewTab.replace("{{number}}", "RE-2026-0010"),
+    });
+    await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    const popupPromise = context.waitForEvent("page");
+    await link.tap();
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(/\/sales\/invoices\/inv-1$/);
+    await popup.close();
+    await expect(checkbox).toBeChecked();
+
+    await page.getByRole("searchbox", { name: deFinance.bankReconciliation.manual.searchLabel }).fill("Huber");
+    const row = page.getByRole("button", { name: /RE-2026-0004/ });
+    await expect(row).toContainText("Johanna Huber-Obermayer Karosseriebau");
+    // At the end of the sheet the pinned actions sit below the hit, not on top of it.
+    const sheet = page.getByTestId("bank-detail-sheet");
+    await sheet.locator("[data-detail-scroll]").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect(async () => {
+      const hit = await row.boundingBox();
+      const actions = await sheet.locator("[data-detail-actions]").boundingBox();
+      expect((hit?.y ?? 999) + (hit?.height ?? 0)).toBeLessThanOrEqual(actions?.y ?? 0);
+    }).toPass();
+    await expect(row).toContainText("01.11.2026");
+    await expect(row).toContainText("15.11.2026");
+    await expect(row).toContainText("300,00");
+    const fits = () =>
+      page.evaluate(() =>
+        [
+          document.documentElement,
+          ...document.querySelectorAll<HTMLElement>(
+            "[data-detail-scroll], [data-suggestion-card], [data-candidate-row], [data-invoice-facts]",
+          ),
+        ].every((node) => node.scrollWidth <= node.clientWidth),
+      );
+    await expect.poll(fits).toBe(true);
+    await testInfo.attach("bank-invoice-facts-phone-de-390", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe("Bank reconciliation desktop keeps shortcut hints and inline detail", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -110,6 +189,49 @@ test.describe("Bank reconciliation desktop keeps shortcut hints and inline detai
     await expect(page.getByText(/Umsatz wählen/)).toBeVisible();
     await expect(page.getByTestId("bank-detail-sheet")).toHaveCount(0);
     await testInfo.attach("bank-reconciliation-desktop-inline-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe("Bank reconciliation bulk review (AUT-2924)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("375px: the review dialog shows payment and invoice before anything is booked", async ({
+    page,
+  }, testInfo) => {
+    const problems = await open(page);
+    await page.route("**/api/bank-reconciliation/transactions/match-overview*", (route) =>
+      route.fulfill({
+        json: {
+          data: txs.slice(0, 2).map((tx, i) => ({
+            transactionId: tx.id,
+            version: 1,
+            quality: "UNAMBIGUOUS",
+            bookingDate: "2026-11-10",
+            remitterName: tx.remitter_name,
+            referenceText: tx.reference_text,
+            isCredit: true,
+            amount: "251.40",
+            match: {
+              invoiceId: `inv-${i + 1}`,
+              invoiceNumber: tx.reference_text,
+              customerName: tx.remitter_name,
+              outstandingAmount: "251.40",
+            },
+          })),
+        },
+      }),
+    );
+    await page.reload();
+
+    await page.locator('[data-action-id="bankTransaction.reviewMatches"]').click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+    await expect(page.locator('[data-action-id="bankTransaction.bookMatches"]')).toBeInViewport();
+    await testInfo.attach("bank-bulk-review-de-375", {
       body: await page.screenshot(),
       contentType: "image/png",
     });

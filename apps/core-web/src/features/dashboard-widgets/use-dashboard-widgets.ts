@@ -10,12 +10,12 @@ import {
 import type { components } from '@/api/generated/openapi'
 import { generateId } from '@/lib/id'
 import { i18n } from '@/lib/i18n'
-import { defaultsRejectedKey } from '@/features/dashboard-widgets/default-widget-templates'
+import { defaultsRejectedKey, withCurrentTemplateHref } from '@/features/dashboard-widgets/default-widget-templates'
 import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
 const STORAGE_PREFIX = 'acp:dashboard-widgets:'
-const MAX_WIDGETS = 30
+export const MAX_WIDGETS = 30
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 type CreateDashboardWidgetInput = Omit<DashboardWidget, 'id' | 'createdAt'>
@@ -28,17 +28,27 @@ type ImportResult = components['schemas']['ImportDashboardWidgetsResponseDto']
 
 type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
-  addWidget: (input: CreateDashboardWidgetInput) => void
+  /** Returns the id of the new widget. */
+  addWidget: (input: CreateDashboardWidgetInput) => string
+  /** Like `addWidget`, but the list changes only once the server accepted the widget; rejects otherwise. */
+  createWidget: (input: CreateDashboardWidgetInput) => Promise<void>
   removeWidget: (id: string) => void
   updateWidget: (id: string, changes: DashboardWidgetChanges) => void
   /** Swaps a widget with another one (the visible neighbour when moving up/down). */
   swapWidgets: (idA: string, idB: string) => void
   restoreWidget: (widget: DashboardWidget, index: number) => void
   /**
+   * Replaces the whole list in one step (reset to the role templates, and its undo). `keepPosition` sends the stored
+   * creation times; otherwise the given order decides. Resolves false, with the old list back, when saving failed.
+   */
+  replaceWidgets: (next: DashboardWidget[], keepPosition: boolean, errorMessage: string) => Promise<boolean>
+  /**
    * Server mode only: true once the role templates were offered to this user in this tenant (on any device);
    * undefined while loading and without a tenant (then the browser marker decides).
    */
   defaultsOffered?: boolean
+  /** Server mode only: function of the member's employee record; picks the role templates. */
+  employeeRole?: DashboardWidgetsListResponseDto['employeeRole']
   /** Server mode only: offers the templates once, in the given order; an empty list only records the offer. */
   offerDefaults?: (templates: CreateDashboardWidgetInput[]) => void
   /** Where the widgets are stored; nothing is stored for a never-configured dashboard (role defaults go in then). */
@@ -151,6 +161,17 @@ function postWidget(widget: DashboardWidget, keepPosition = false): Promise<Dash
   })
 }
 
+/** The server replaces the caller's list in one transaction, in the given order. */
+function postReplace(widgets: DashboardWidget[], keepPosition: boolean): Promise<void> {
+  return fetchJsonWithAuth<void>('/api/dashboard-widgets/replace', 'Failed to replace dashboard widgets', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({
+      widgets: widgets.map((widget) => ({ id: widget.id, ...widgetFields(widget), ...(keepPosition ? { createdAt: widget.createdAt } : {}) })),
+    }),
+  })
+}
+
 /** Takes over the widgets this browser kept before they moved to the server (additive, deduplicated by the server; the local copy is removed only after success). */
 async function importLegacyWidgets(legacy: DashboardWidget[]): Promise<boolean> {
   try {
@@ -190,8 +211,8 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     (update: (list: DashboardWidgetDto[]) => DashboardWidgetDto[]) => {
       const cached = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data
       const next = update(cached ?? (tenantId ? [] : loadWidgets(storageKey)))
-      const offered = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.defaultsOffered ?? true
-      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { data: next, defaultsOffered: offered })
+      const current = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)
+      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { ...current, data: next, defaultsOffered: current?.defaultsOffered ?? true })
       if (!tenantId) writeLocalWidgets(storageKey, next)
     },
     [queryClient, queryKey, tenantId, storageKey],
@@ -217,10 +238,24 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     (input: CreateDashboardWidgetInput) => {
       const widget: DashboardWidget = { ...input, id: generateId(), createdAt: new Date().toISOString() }
       patchList((list) => [...list, widget].slice(-MAX_WIDGETS))
-      if (!tenantId) return
-      settle(postWidget(widget), (error) => rollbackWidget(widget.id, error))
+      if (tenantId) settle(postWidget(widget), (error) => rollbackWidget(widget.id, error))
+      return widget.id
     },
     [patchList, rollbackWidget, settle, tenantId],
+  )
+
+  const createWidget = React.useCallback(
+    async (input: CreateDashboardWidgetInput) => {
+      const widget: DashboardWidget = { ...input, id: generateId(), createdAt: new Date().toISOString() }
+      try {
+        if (tenantId) await postWidget(widget)
+        patchList((list) => [...list, widget])
+      } finally {
+        // After a refusal too: the refetched list shows a limit reached on another device.
+        if (tenantId) void queryClient.invalidateQueries({ queryKey })
+      }
+    },
+    [patchList, queryClient, queryKey, tenantId],
   )
 
   const offerDefaults = React.useCallback(
@@ -231,6 +266,7 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
       const widgets = templates.map((input, index) => ({ ...input, id: generateId(), createdAt: new Date(base + index).toISOString() }))
       // Templates are shown at once and replaced by the refetch; without templates the list on screen stays as it is.
       queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, {
+        ...previous,
         data: templates.length > 0 ? widgets : (previous?.data ?? []),
         defaultsOffered: true,
       })
@@ -268,11 +304,32 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     [patchList, rollbackWidget, settle, tenantId],
   )
 
+  const replaceWidgets = React.useCallback(
+    async (next: DashboardWidget[], keepPosition: boolean, errorMessage: string) => {
+      const previous = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []
+      patchList(() => next)
+      if (!tenantId) return true
+      try {
+        await postReplace(next, keepPosition)
+        return true
+      } catch (error) {
+        patchList(() => previous)
+        toast.error(getErrorMessage(error, errorMessage))
+        return false
+      } finally {
+        void queryClient.invalidateQueries({ queryKey })
+      }
+    },
+    [patchList, queryClient, queryKey, tenantId],
+  )
+
   /** Edits in place on the server: the widget keeps its id, link and slot. */
   const updateWidget = React.useCallback(
     (id: string, changes: DashboardWidgetChanges) => {
-      const original = (queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []).find((widget) => widget.id === id)
-      if (!original) return
+      const stored = (queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []).find((widget) => widget.id === id)
+      if (!stored) return
+      // A new name must not bring an outdated template link back (AUT-2849).
+      const original = withCurrentTemplateHref(stored)
       const updated = { ...original, ...changes }
       patchList((list) => list.map((widget) => (widget.id === id ? updated : widget)))
       if (!tenantId) return
@@ -336,12 +393,13 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     })
   }, [loaded, tenantId, userKey, storageKey, queryClient, queryKey])
 
-  const widgets = React.useMemo(() => query.data?.data ?? [], [query.data])
+  const widgets = React.useMemo(() => (query.data?.data ?? []).map(withCurrentTemplateHref), [query.data])
   const defaultsOffered = tenantId ? query.data?.defaultsOffered : undefined
+  const employeeRole = query.data?.employeeRole
   const reload = React.useCallback(() => void query.refetch(), [query])
 
   return React.useMemo(
-    () => ({ widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
-    [widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
+    () => ({ widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, employeeRole, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
+    [widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, replaceWidgets, storageKey, defaultsOffered, employeeRole, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
   )
 }

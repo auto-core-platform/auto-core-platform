@@ -33,6 +33,7 @@ import {
 } from './dto/review-inspector-evidence.dto.js';
 import type { StoredEvidenceRevision } from './inspection-evidence.types.js';
 import { INSPECTOR_EVIDENCE_SCHEMA_VERSION } from './inspection-evidence.types.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const MAX_LIST_LIMIT = 50;
 
@@ -267,7 +268,7 @@ export class InspectorEvidenceService {
     const [rows, total] = await Promise.all([
       this.prisma.inspectorEvidenceRevision.findMany({
         where: { tenant_id: tenantId, employee_id: employeeId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: withIdTieBreak({ createdAt: 'desc' }),
         skip: (boundedPage - 1) * boundedLimit,
         take: boundedLimit,
       }),

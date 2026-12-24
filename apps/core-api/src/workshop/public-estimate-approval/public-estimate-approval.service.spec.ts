@@ -81,7 +81,11 @@ function versionRow(overrides: Record<string, unknown> = {}) {
   return {
     status: 'SENT',
     total_gross: '192.00',
-    estimate: { workshop_order_id: 'order-1', site_id: 'site-1' },
+    estimate: {
+      workshop_order_id: 'order-1',
+      site_id: 'site-1',
+      workshop_order: { status: 'INTAKE' },
+    },
     valid_until: VALID_UNTIL,
     snapshot: snapshotFixture(),
     snapshot_sha256: 'snapshot-sha',
@@ -94,6 +98,10 @@ function versionRow(overrides: Record<string, unknown> = {}) {
 
 function build() {
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
+    workshopOrder: {
+      findFirstOrThrow: jest.fn().mockResolvedValue({ status: 'INTAKE' }),
+    },
     workshopEstimateApprovalToken: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -820,5 +828,48 @@ describe('PublicEstimateApprovalService.decide', () => {
 
       expect(mediaStorage.generateSignedReadUrl).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('PublicEstimateApprovalService on a closed order (AUT-3873)', () => {
+  const closedVersion = (status: string, orderStatus: string) =>
+    versionRow({
+      status,
+      estimate: {
+        workshop_order_id: 'order-1',
+        site_id: 'site-1',
+        workshop_order: { status: orderStatus },
+      },
+    });
+
+  it.each(['CANCELLED', 'INVOICED'])(
+    'answers ESTIMATE_ORDER_CLOSED for an undecided version of a %s order',
+    async (orderStatus) => {
+      const { service, prisma, tx } = build();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        closedVersion('SENT', orderStatus),
+      );
+
+      const error = await failureOf(service.decide(TOKEN, approval(), REQUEST, NOW));
+
+      expect(error).toBeInstanceOf(GoneException);
+      expect((error as GoneException).getResponse()).toMatchObject({
+        code: 'ESTIMATE_ORDER_CLOSED',
+      });
+      expect(tx.workshopEstimateApproval.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses when the order closes between the link check and the transaction', async () => {
+    const { service, tx } = build();
+    tx.workshopOrder.findFirstOrThrow.mockResolvedValue({ status: 'CANCELLED' });
+
+    const error = await failureOf(service.decide(TOKEN, approval(), REQUEST, NOW));
+
+    expect((error as GoneException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_ORDER_CLOSED',
+    });
+    expect(tx.workshopEstimateApprovalToken.updateMany).not.toHaveBeenCalled();
+    expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@ import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-tim
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
@@ -57,6 +58,7 @@ export const vehicleStockKeys = {
   detail: (id: string) => [...vehicleStockKeys.all, 'detail', id] as const,
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
+  purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
@@ -215,6 +217,26 @@ export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginR
   }, maxRows)
 }
 
+export type VehicleMarginVatCorrectionRow = {
+  sale_id: string
+  invoice_number: string | null
+  invoice_date: string
+  sale_price: string
+  purchase_price: string | null
+  tax_old: string
+  tax_new: string | null
+  difference: string | null
+  exported: boolean
+}
+
+/** Invoiced sales whose stored margin VAT differs from sale price minus purchase price (AUT-3568). */
+export async function fetchVehicleMarginVatCorrections(): Promise<VehicleMarginVatCorrectionRow[]> {
+  const response = await fetchWithAuth('/api/vehicle-stock/reports/margin-vat-corrections')
+  if (!response.ok) throw new Error('Failed to fetch margin VAT corrections')
+  const body: { data: VehicleMarginVatCorrectionRow[] } = await response.json()
+  return body.data
+}
+
 export type VehicleStockRow = {
   id: string
   make: string
@@ -236,6 +258,8 @@ export type VehicleStockRow = {
   created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
+  /** The cover photo, shown as a thumbnail in the list. */
+  cover_photo_id?: string | null
   location?: { id: string; name: string } | null
   reserved_for_customer?: {
     id: string
@@ -296,7 +320,17 @@ export type VehicleReservationEntry = {
 export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
 export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
 
+/** An open loaner booking of a stock vehicle: reserved, or handed over and not yet back. */
+export type VehicleLoanerBooking = {
+  id: string
+  status: 'RESERVED' | 'HANDED_OVER'
+  planned_from: string
+  planned_to: string
+  customer: { id: string; first_name: string; last_name: string; company_name?: string | null }
+}
+
 export type VehicleStockDetail = VehicleStockRow & {
+  loaner_bookings?: VehicleLoanerBooking[]
   /** Absent without `vehicle_stock.cost.read`. */
   cost_basis?: string | number
   key_number: string | null
@@ -326,6 +360,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }
 
+export type VehiclePurchaseTaxBasis = NonNullable<components['schemas']['ConfirmVehiclePurchaseTaxDto']['tax_basis']>
+
 export type VehiclePurchase = {
   id: string
   purchase_number: string
@@ -348,6 +384,11 @@ export type VehiclePurchase = {
   power_kw: number | null
   /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
   purchase_price?: string | number
+  /** AUT-3579: answer to the tax case; null while a business seller has not answered. */
+  tax_basis?: VehiclePurchaseTaxBasis | null
+  seller_invoice_number?: string | null
+  inventory_role?: 'USED' | 'NEW' | 'DEMO'
+  acquisition_kind?: 'DIRECT' | 'TRADE_IN'
   location_id: string | null
   vehicle_id: string | null
   customer?: {
@@ -409,8 +450,26 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Responsible salesperson (employee); null for sales without one. */
   seller_employee_id?: string | null
   cost_basis_preview?: string | number
-  margin_vat_preview?: string | number
+  margin_vat_preview?: string | number | null
+  /** Einkaufspreis the margin VAT deducts; absent without the cost right. */
+  purchase_price_preview?: string | number | null
+  /** Draft without a recorded purchase price: it cannot be invoiced. */
+  purchase_price_missing?: boolean
+  /** AUT-3579: the tax type this sale is (or was) invoiced with. */
+  tax_scheme_preview?: 'STANDARD' | 'MARGIN'
+  /** Tax type of the stock vehicle itself; a margin car may be waived to standard per sale. */
+  vehicle_tax_scheme?: 'STANDARD' | 'MARGIN'
+  /** Set while the car's business purchase has no tax answer yet; the sale cannot be finalized. */
+  tax_unconfirmed_purchase_id?: string | null
+  margin_waived?: boolean
+  net_price_preview?: string | number
+  /** Standard-VAT sales only. */
+  vat_preview?: string | number | null
+  /** Net sale minus net cost; absent without the cost right. */
+  gross_profit_preview?: string | number | null
   amount_due_preview?: string | number
+  /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
+  reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
   vehicle?: VehicleSaleVehicle | null
@@ -444,6 +503,9 @@ export type CreateVehiclePurchaseInput = {
   power_kw?: number
   purchase_price: number
   location_id?: string
+  tax_basis?: VehiclePurchaseTaxBasis
+  seller_invoice_number?: string
+  inventory_role?: 'USED' | 'NEW' | 'DEMO'
 }
 
 /** Optional vehicle details of a purchase; an update clears one by sending `null`. */
@@ -456,6 +518,8 @@ type ClearablePurchaseField =
   | 'first_registration_date'
   | 'fuel_type'
   | 'power_kw'
+  | 'tax_basis'
+  | 'seller_invoice_number'
 
 export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput, ClearablePurchaseField>> & {
   [Field in ClearablePurchaseField]?: CreateVehiclePurchaseInput[Field] | null
@@ -677,11 +741,11 @@ export function useCreateVehiclePurchase() {
   })
 }
 
-export function useUpdateVehiclePurchase(id: string) {
+export function useUpdateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'update'],
-    mutationFn: async (data: PatchVehiclePurchaseInput) => {
+    mutationFn: async ({ id, data }: { id: string; data: PatchVehiclePurchaseInput }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -721,6 +785,47 @@ export function useReceiveVehiclePurchase() {
   })
 }
 
+/** AUT-3579: answers the tax case of a stored purchase that has none yet (old stock, trade-in). */
+export function useConfirmVehiclePurchaseTax() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'tax-basis'],
+    mutationFn: async ({ id, data }: { id: string; data: components['schemas']['ConfirmVehiclePurchaseTaxDto'] }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/tax-basis`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!response.ok) await parseError(response, 'Failed to save the tax case')
+      return response.json() as Promise<VehiclePurchase>
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
+/** AUT-3579: tax the whole price of a margin car at the standard rate, per sale. */
+export function useSetVehicleSaleMarginWaiver() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'margin-waiver'],
+    mutationFn: async ({ id, waived }: { id: string; waived: boolean }) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/margin-waiver`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ waived }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to change the tax type of the sale')
+      return response.json() as Promise<VehicleSale>
+    },
+    onSuccess: (sale) => {
+      queryClient.setQueryData(vehicleStockKeys.sale(sale.id), sale)
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.sale(sale.id) })
+    },
+  })
+}
+
 export function useDeleteVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -733,6 +838,41 @@ export function useDeleteVehiclePurchase() {
       return id
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
+export type VehiclePurchaseReversalStatus = components['schemas']['VehiclePurchaseReversalStatusDto']
+
+/** Whether a received purchase may be cancelled, and why not (AUT-3576). */
+export function useVehiclePurchaseReversal(purchaseId: string, enabled: boolean) {
+  return useQuery<VehiclePurchaseReversalStatus>({
+    // Below the vehicle-stock root: stock and sale mutations refresh it.
+    queryKey: vehicleStockKeys.purchaseReversal(purchaseId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${purchaseId}/reversal`)
+      if (!response.ok) await parseError(response, 'Failed to check the purchase cancellation')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    enabled,
+  })
+}
+
+export function useReverseVehiclePurchase() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'reverse'],
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle purchase')
+      return response.json() as Promise<VehiclePurchaseReversalStatus>
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })
@@ -821,17 +961,23 @@ export function useReverseVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+      refreshReceivables(queryClient)
     },
   })
 }
+
+/** What the invoice confirmation showed; the server refuses to invoice a draft that differs (AUT-4398). */
+export type ConfirmedVehicleSale = components['schemas']['ConfirmedVehicleSaleDto']
 
 export function useFinalizeVehicleSale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'finalize'],
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, confirmed }: { id: string; confirmed: ConfirmedVehicleSale }) => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${id}/finalize`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmed }),
       })
       if (!response.ok) await parseError(response, 'Failed to finalize vehicle sale')
       return response.json() as Promise<VehicleSale>

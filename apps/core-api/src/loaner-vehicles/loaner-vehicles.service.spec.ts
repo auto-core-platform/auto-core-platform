@@ -10,6 +10,7 @@ import {
 } from './loaner.constants.js';
 import { getLoanerNow, setLoanerNowForTests } from './loaner-clock.js';
 import { loanerOverlapException } from './loaner.errors.js';
+import { fleetListHolderFilter } from './loaner-fleet-holder.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 describe('LoanerVehiclesService.createFleetVehicle duplicate (AUT-2518)', () => {
@@ -315,6 +316,10 @@ describe('LoanerVehiclesService', () => {
 
     it('throws the real period from the pre-check in the transactional create', async () => {
       const tx = {
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerVehicle: {
           findFirst: jest.fn().mockResolvedValue({
             id: 'lv-1',
@@ -663,6 +668,7 @@ describe('LoanerVehiclesService', () => {
             createdAt: created,
             planned_from: new Date('2026-10-02T08:00:00.000Z'),
             planned_to: new Date('2026-10-06T08:00:00.000Z'),
+            loaner_vehicle_id: 'loaner-9',
             loaner_vehicle: { site_id: 'site-1' },
           },
         ]),
@@ -681,6 +687,9 @@ describe('LoanerVehiclesService', () => {
       asOf,
     );
 
+    expect(rows[1]?.record_link).toBe(
+      '/workshop/loaner-vehicles?vehicle=loaner-9',
+    );
     expect(rows.map((row) => [row.entity_id, row.reason, row.due_at])).toEqual([
       ['handed', 'LOANER_RETURN_OVERDUE', new Date('2026-10-04T08:00:00.000Z')],
       [
@@ -841,6 +850,10 @@ describe('LoanerVehiclesService', () => {
     it('createReservedBookingInTransaction rejects an overdue vehicle', async () => {
       const { svc } = buildService(null);
       const tx = {
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
         loanerBooking: {
           findFirst: jest.fn().mockResolvedValue({ id: 'handed-over' }),
@@ -901,6 +914,11 @@ describe('LoanerVehiclesService', () => {
       setLoanerNowForTests(new Date('2026-12-20T00:00:00.000Z')),
     );
     afterEach(() => setLoanerNowForTests(undefined));
+
+    // The booking period is fixed, so "now" must be too (LOANER_PERIOD_END_IN_PAST).
+    beforeEach(() =>
+      setLoanerNowForTests(new Date('2026-12-21T06:00:00.000Z')),
+    );
 
     function build(order: object | null, existing?: object) {
       const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
@@ -1073,6 +1091,10 @@ describe('LoanerVehiclesService', () => {
     it('createReservedBookingInTransaction rejects an order of another customer', async () => {
       const { svc } = build(null);
       const tx = {
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
         workshopOrder: {
@@ -1147,6 +1169,10 @@ describe('LoanerVehiclesService', () => {
       async ({ userId, employee, explicitId, expected }) => {
         const updateMany = jest.fn().mockResolvedValue({ count: 1 });
         const tx = {
+          vehicle: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
           loanerBooking: {
             updateMany,
             findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
@@ -1206,6 +1232,10 @@ describe('LoanerVehiclesService', () => {
       };
       const createMany = jest.fn().mockResolvedValue({ count: 1 });
       const tx = {
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerBooking: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
@@ -1281,6 +1311,10 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
     };
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
+      vehicle: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       loanerBooking: {
         updateMany,
         findFirst: jest.fn().mockResolvedValue(overlap),
@@ -1454,7 +1488,12 @@ describe('LoanerVehiclesService.listFleet scope (AUT-3977)', () => {
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { tenant_id: 't-1', site_id: 's-1', active: true },
+        where: {
+          tenant_id: 't-1',
+          site_id: 's-1',
+          active: true,
+          ...fleetListHolderFilter('t-1'),
+        },
       }),
     );
   });

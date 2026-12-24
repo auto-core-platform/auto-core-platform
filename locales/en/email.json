@@ -34,6 +34,10 @@
       "subject": "Reminder: tyre change for {{setLabel}}",
       "body": "Your tyre set {{setLabel}} (plate {{plate}}) stored with us is due for its seasonal change soon.",
       "bodyNoPlate": "Your tyre set {{setLabel}} stored with us is due for its seasonal change soon.",
+      "subjectMany": "Reminder: tyre change for {{setCount}} tyre sets",
+      "bodyMany": "Your tyre sets stored with us are due for their seasonal change soon:",
+      "setLine": "- {{setLabel}} (plate {{plate}})",
+      "setLineNoPlate": "- {{setLabel}}",
       "booking": "Book your tyre change appointment online: {{bookingUrl}}",
       "call": "We are also happy to arrange your tyre change appointment by phone. {{contactSentence}}"
     },

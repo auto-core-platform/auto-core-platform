@@ -12,6 +12,7 @@ const base: BankImportResult = {
   duplicateCount: 0,
   skippedZeroCount: 0,
   rejectedFutureCount: 0,
+  skippedPendingCount: 0,
   deduplicated: false,
 }
 
@@ -93,6 +94,21 @@ const CASES: ReadonlyArray<{
     expected: { kind: 'info', message: '1 future-dated entry rejected.' },
   },
   {
+    name: 'counts pending entries in the summary line (AUT-2927)',
+    lng: 'de',
+    result: { ...base, importedCount: 1, importedCreditCount: 1, importedDebitCount: 0, skippedPendingCount: 1 },
+    expected: { kind: 'success', message: '1 Zahlungseingang zum Abgleich, 1 Vormerkung nicht übernommen.', showOpen: true },
+  },
+  {
+    name: 'names what is still left out on a re-upload (AUT-2927)',
+    lng: 'en',
+    result: { ...base, importedCount: 0, deduplicated: true, rejectedFutureCount: 1, skippedPendingCount: 2 },
+    expected: {
+      kind: 'info',
+      message: 'This statement was already uploaded. No new transactions. 1 future-dated entry rejected, 2 pending entries not imported.',
+    },
+  },
+  {
     name: 'reports a re-upload of the same file as info',
     lng: 'de',
     result: { ...base, importedCount: 0, importedCreditCount: 0, importedDebitCount: 0, duplicateCount: 8, deduplicated: true },
@@ -109,5 +125,22 @@ const CASES: ReadonlyArray<{
 describe('bankImportToast (AUT-1325)', () => {
   it.each(CASES)('$name', async ({ lng, result, expected }) => {
     expect(bankImportToast(await tFor(lng), result)).toEqual(expected)
+  })
+})
+
+describe('bankImportToast balances (AUT-2926)', () => {
+  it.each(['de', 'en'] as const)('warns with the amount and keeps the summary (%s)', async (lng) => {
+    const t = await tFor(lng)
+    const toast = bankImportToast(t, { ...base, balanceDifference: '3900.00' })
+    expect(toast.kind).toBe('warning')
+    expect(toast.message).toMatch(lng === 'de' ? /^Differenz im Auszug: .*3\.900,00/ : /^Statement difference: .*3[.,]900/)
+    expect(toast.message).toContain(bankImportToast(t, base).message)
+  })
+
+  it('stays a normal success when balances add up or are absent, and on a re-upload', async () => {
+    const t = await tFor('de')
+    expect(bankImportToast(t, { ...base, balanceDifference: '0.00' }).kind).toBe('success')
+    expect(bankImportToast(t, { ...base, balanceDifference: null }).kind).toBe('success')
+    expect(bankImportToast(t, { ...base, deduplicated: true, balanceDifference: '5.00' }).kind).toBe('info')
   })
 })

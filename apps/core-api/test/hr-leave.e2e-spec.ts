@@ -190,6 +190,91 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     await teardownTestApp(app);
   });
 
+  describe('Hire year and 25 years of service (AUT-4241)', () => {
+    let newHireId: string;
+    // Far more than 25 service years before the booking year, whenever the suite runs.
+    const longServiceFrom = () =>
+      `${Number(bookingStart.slice(0, 4)) - 35}-01-01`;
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const newHire = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'New Hire AUT-4241',
+          role: 'PARTS_CLERK',
+          annualLeaveMinutes: 12000,
+          // Hired on the first Monday of next year: the booking below is in the first six months.
+          hiredOn: new Date(`${bookingStart}T00:00:00.000Z`),
+        });
+        newHireId = newHire.id;
+      });
+    });
+
+    it('books beyond the earned leave with a hint only', async () => {
+      const range = {
+        employeeId: newHireId,
+        startOn: bookingStart,
+        endOn: addDays(bookingStart, 11),
+      };
+      const preview = await request(app.getHttpServer())
+        .get('/api/hr/leave/preview')
+        .query(range)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+
+      expect(preview.body.bookable).toBe(true);
+      expect(preview.body.parts[0].accruedMinutes).toBeLessThan(
+        preview.body.parts[0].minutesCharged,
+      );
+      await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send(range)
+        .expect(201);
+    });
+
+    it('forbids the service date for SALES (403)', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/employees/${deskEmployeeId}`)
+        .set('Authorization', `Bearer ${salesAuthToken}`)
+        .send({ leaveServiceFrom: longServiceFrom() })
+        .expect(403);
+    });
+
+    it('suggests the raise for an old service date and drops it once confirmed', async () => {
+      const patched = await request(app.getHttpServer())
+        .patch(`/api/employees/${newHireId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ leaveServiceFrom: longServiceFrom() })
+        .expect(200);
+      expect(patched.body.leaveServiceFrom).toBe(longServiceFrom());
+
+      const before = await request(app.getHttpServer())
+        .get(`/api/employees/${newHireId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(before.body.leaveRaiseMinutes).toBeGreaterThan(
+        before.body.annualLeaveMinutes,
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/api/hr/employees/${newHireId}/leave-balance`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          year: before.body.leaveBalanceYear,
+          allowanceMinutes: before.body.leaveRaiseMinutes,
+        })
+        .expect(200);
+
+      const after = await request(app.getHttpServer())
+        .get(`/api/employees/${newHireId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(after.body.annualLeaveMinutes).toBe(before.body.leaveRaiseMinutes);
+      expect(after.body.leaveRaiseMinutes).toBeNull();
+    });
+  });
+
   describe('Self Leave Management (/api/hr/me/leave)', () => {
     it('GET /api/hr/me/leave initializes yearly balance and returns full annual allowance remaining', async () => {
       const res = await request(app.getHttpServer())

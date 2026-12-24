@@ -1,4 +1,4 @@
-import type { Access } from '@/access/access'
+import { isMechanicProfile, type Access } from '@/access/access'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -24,13 +24,21 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
-import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/action-role-predicates'
+import {
+  canCheckInTyreSet,
+  canCheckOutTyreSet,
+  canDisposeTyreSet,
+  canMoveTyreSet,
+  canRecordTyreMeasurement,
+  canWriteTyreSet,
+} from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
 import { TyreDisposalCard } from '@/features/tyre-storage/disposal/TyreDisposalCard'
 import { TyreDisposeDialog } from '@/features/tyre-storage/disposal/TyreDisposeDialog'
 import { TyreSetMoreMenu } from '@/features/tyre-storage/disposal/TyreSetMoreMenu'
 import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
+import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
 import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
@@ -193,6 +201,7 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
           variant="secondary"
           className="min-h-11"
         />
+        <TyreSetFeeAction tyreSet={tyreSet} access={access} />
         <TyreSetMoreMenu action={disposeAction} tyreSet={tyreSet} context={detailContext} access={access} />
       </div>
     </div>
@@ -236,6 +245,7 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
   type DetailFieldKey =
     | 'tyreStorage.detail.bin'
     | 'tyreStorage.detail.location'
+    | 'tyreStorage.detail.rim'
     | 'tyreStorage.detail.storedSince'
     | 'tyreStorage.detail.plannedSwap'
     | 'tyreStorage.detail.checkedOutAt'
@@ -283,6 +293,8 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
             </p>
           ) : null}
           <p>{fieldDate('tyreStorage.detail.plannedSwap', tyreSet.plannedSwapOn)}</p>
+          {/* Without a measurement the recorded data above already shows the rim. */}
+          {tyreSet.latestMeasurement ? <p>{field('tyreStorage.detail.rim', t(`tyreStorage.detail.rimType.${tyreSet.rimType ?? 'UNKNOWN'}`))}</p> : null}
         </CardContent>
       </Card>
       <Card>
@@ -329,31 +341,40 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
 type TyreSetActionDialogHostProps = {
   action: ActionKind | null
   canInspect: boolean
-  canWrite: boolean
+  access: Access
   onClose: () => void
   tyreSet: TyreSet
+}
+
+const ACTION_PERMITTED: Record<Exclude<ActionKind, 'inspect'>, (access: Access) => boolean> = {
+  'check-in': canCheckInTyreSet,
+  'check-out': canCheckOutTyreSet,
+  move: canMoveTyreSet,
+  dispose: canDisposeTyreSet,
+}
+
+function isTyreSetActionAllowed(action: ActionKind, canInspect: boolean, access: Access): boolean {
+  return action === 'inspect' ? canInspect : ACTION_PERMITTED[action](access)
 }
 
 function tyreSetActionNeedsWorkshopLocale(action: ActionKind): boolean {
   return action === 'check-in' || action === 'check-out' || action === 'inspect'
 }
 
-function mayOpenAction(action: ActionKind, canInspect: boolean, canWrite: boolean): boolean {
-  return action === 'inspect' ? canInspect : canWrite
-}
-
 function TyreSetActionDialogHost({
   action,
   canInspect,
-  canWrite,
+  access,
   onClose,
   tyreSet,
 }: TyreSetActionDialogHostProps) {
-  if (!action || !mayOpenAction(action, canInspect, canWrite)) return null
+  if (!action || !isTyreSetActionAllowed(action, canInspect, access)) return null
 
   if (action === 'dispose') return <TyreDisposeDialog tyreSet={tyreSet} onClose={onClose} />
 
-  if (action === 'check-in' && tyreSet.vehicleId) {
+  // The guided Einlagern flow reads swap settings and workshop orders, which a technician cannot (AUT-4182).
+  const floor = isMechanicProfile(access)
+  if (action === 'check-in' && tyreSet.vehicleId && !floor) {
     return <TyreSetEinlagernFlow open onOpenChange={(open) => { if (!open) onClose() }} existing={tyreSet} />
   }
 
@@ -367,13 +388,14 @@ function TyreSetActionDialogHost({
       tyreSetId={tyreSet.id}
       action={action}
       currentLocationId={tyreSet.locationId}
-      currentBinLabel={tyreSet.binLabel}
+      currentSet={tyreSet}
       vehicleId={tyreSet.vehicleId}
       customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
       season={tyreSet.season}
       lastMeasuredAt={tyreSet.latestMeasurement?.measuredAt}
       outboundWarning={tyreOutboundWarning(action, tyreSet)}
+      floor={floor}
     />
   )
 
@@ -476,7 +498,7 @@ function TyreSetDetailView({
       <TyreSetActionDialogHost
         action={activeAction}
         canInspect={canInspect}
-        canWrite={canWrite}
+        access={access}
         onClose={onCloseAction}
         tyreSet={tyreSet}
       />

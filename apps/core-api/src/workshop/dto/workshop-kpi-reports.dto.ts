@@ -48,6 +48,22 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty({ type: String, nullable: true }) mechanic_id!: string | null;
   @ApiProperty({ type: String, nullable: true }) mechanic_name!: string | null;
   @ApiProperty() mechanic_inactive!: boolean;
+  @ApiProperty({
+    description: 'Apprentice at the end of the row period (effective-dated).',
+  })
+  mechanic_apprentice!: boolean;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Productive share at the end of the row period; null for rows without a person.',
+  })
+  mechanic_productive_percent!: number | null;
+  @ApiProperty({
+    description:
+      'Clocked hours of days with a productive share: the basis of utilisation_percent.',
+  })
+  utilisation_clocked_hours!: string;
   @ApiProperty() period!: string;
   @ApiProperty({
     description:
@@ -229,7 +245,7 @@ export class WorkshopKpiReportMetaDto {
   @ApiProperty({
     type: [WorkshopKpiUnassignedMechanicDto],
     description:
-      'Active mechanics without a site in their work schedule: their hours are missing from available hours.',
+      'Productive employees without a site in their work schedule: their hours are missing from available hours.',
   })
   unassigned_mechanics!: WorkshopKpiUnassignedMechanicDto[];
   @ApiProperty({

@@ -69,6 +69,11 @@ vi.mock("@/api/useFinance", () => ({
     mockUseUpdateFinanceSettings(legalEntityId),
 }));
 
+// Needs a session and a query client; covered by e2e/settings-finance-period-unlock.spec.ts.
+vi.mock("./settings-finance-period-unlock", () => ({
+  FinancePeriodUnlock: () => null,
+}));
+
 vi.mock("@/components/settings/default-revenue-groups-settings", () => ({
   DefaultRevenueGroupsSettings: () => (
     <div data-testid="default-revenue-groups-settings" />
@@ -93,6 +98,15 @@ vi.mock("@/components/settings/accounting-export-settings-panel", () => ({
 }));
 vi.mock("@/components/settings/split-invoicing-settings", () => ({
   SplitInvoicingSettings: () => <div data-testid="split-invoicing-settings" />,
+}));
+
+// The notice queries on its own; here only the range handed to it matters.
+const draftNoticeProps = vi.fn();
+vi.mock("@/components/finance/accounting-export-draft-notice", () => ({
+  AccountingExportDraftNotice: (props: object) => {
+    draftNoticeProps(props);
+    return null;
+  },
 }));
 
 registerGermanUiForTests();
@@ -479,6 +493,24 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     },
   );
 
+  it("asks for the drafts of the days the new lock date locks (AUT-2894)", async () => {
+    render(<FinanceTabHarness canEdit={true} />);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: deSettings.finance.fiscal.previousMonthEnd,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: deSettings.finance.saveChanges }),
+    );
+    await screen.findByRole("alertdialog");
+    expect(draftNoticeProps).toHaveBeenLastCalledWith({
+      legalEntityId: "le-1",
+      dateFrom: "2026-01-01",
+      dateTo: "2026-11-30",
+    });
+  });
+
   it("names the chosen lock date in the confirmation dialog", async () => {
     mockSettings.lock_date = null;
     render(<FinanceTabHarness canEdit={true} />);
@@ -493,7 +525,7 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
 
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(
-      "Alle Buchungen bis einschließlich 30.11.2026 werden dauerhaft gesperrt.",
+      "Alle Buchungen bis einschließlich 30.11.2026 werden gesperrt.",
     );
   });
 
