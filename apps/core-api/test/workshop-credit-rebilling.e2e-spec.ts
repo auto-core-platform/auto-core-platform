@@ -478,19 +478,20 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
         data: { split_invoicing_enabled: enabled },
       });
     const { orderId, taskId } = await createPickedAndFinishedOrder();
-    await changeLines(orderId, taskId, (items) => [
-      ...items,
-      {
-        type: 'LABOR',
-        itemNo: 'LAB-INT',
-        description: 'Internal check',
-        qty: 1,
-        unitPrice: 30,
-        costBearer: 'INTERNAL',
-      },
-    ]);
+    // The line editor only takes an internal line while split invoicing is on.
     await setSplitInvoicing(true);
     try {
+      await changeLines(orderId, taskId, (items) => [
+        ...items,
+        {
+          type: 'LABOR',
+          itemNo: 'LAB-INT',
+          description: 'Internal check',
+          qty: 1,
+          unitPrice: 30,
+          costBearer: 'INTERNAL',
+        },
+      ]);
       const first = await issueInvoiceFor(orderId);
       const note = await credit(first.id);
 
