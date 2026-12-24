@@ -86,6 +86,15 @@ import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
 import { LegalEntitySectionNav } from './LegalEntitySectionNav'
 import type { LegalEntitySection } from './legal-entity-sections'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
+import {
+  chartAfterSystemChange,
+  keepSavedInvalidFields,
+  mappingInputIds,
+  profileSaveIndicatorStatus,
+  useProfileFieldValidation,
+  type ProfileFieldErrors,
+} from './accounting-profile-field-validation'
+import { ProfileInput } from './accounting-profile-input'
 import { Textarea } from '@/components/ui/textarea'
 
 type SellerFormState = {
@@ -478,9 +487,11 @@ function supportsPurchaseExpenseAccount(profileCode: string, countryIso: string)
 
 function PurchaseExpenseAccountField({
   value,
+  errors: fieldErrors,
   onChange,
 }: {
   value: string
+  errors: ProfileFieldErrors
   onChange: (value: string) => void
 }) {
   const { t } = useTranslation('settings')
@@ -494,7 +505,8 @@ function PurchaseExpenseAccountField({
           {t('legalEntities.profile.purchaseExpenseAccount.info')}
         </InfoHint>
       </div>
-      <Input
+      <ProfileInput
+        errors={fieldErrors}
         id="profile-purchase-expense-account"
         inputMode="numeric"
         pattern="[0-9]{1,9}"
@@ -510,11 +522,13 @@ function StockAdjustmentAccountFields({
   profileCode,
   stockAccount,
   counterAccount,
+  errors: fieldErrors,
   onChange,
 }: {
   profileCode: string
   stockAccount: string
   counterAccount: string
+  errors: ProfileFieldErrors
   onChange: (patch: { stockAdjustmentStockAccount?: string; stockAdjustmentAccount?: string }) => void
 }) {
   const { t } = useTranslation('settings')
@@ -531,7 +545,8 @@ function StockAdjustmentAccountFields({
         <Label htmlFor="profile-stock-adjustment-stock-account">
           {t('legalEntities.profile.stockAccounts.stockLabel')}
         </Label>
-        <Input
+        <ProfileInput
+          errors={fieldErrors}
           id="profile-stock-adjustment-stock-account"
           inputMode="numeric"
           pattern="[0-9]{1,9}"
@@ -544,7 +559,8 @@ function StockAdjustmentAccountFields({
         <Label htmlFor="profile-stock-adjustment-account">
           {t('legalEntities.profile.stockAccounts.counterLabel')}
         </Label>
-        <Input
+        <ProfileInput
+          errors={fieldErrors}
           id="profile-stock-adjustment-account"
           inputMode="numeric"
           pattern="[0-9]{1,9}"
@@ -762,9 +778,16 @@ export function LegalEntityAccountingProfileForm({
   const [form, setForm] = React.useState<ProfileFormState | null>(null)
   const [version, setVersion] = React.useState(1)
   const lastSavedRef = React.useRef('')
+  // The stored form for rendering; `lastSavedRef` serves the save callback.
+  const [savedForm, setSavedForm] = React.useState<ProfileFormState | null>(null)
   const updateMutationRef = React.useRef(updateMutation)
   const versionRef = React.useRef(1)
   const previousEntityIdRef = React.useRef(entity.id)
+  const { fieldErrors, hasInvalidInput, toFieldError, clearRejected } = useProfileFieldValidation(
+    form,
+    entity.country_iso,
+    savedForm,
+  )
 
   React.useEffect(() => {
     updateMutationRef.current = updateMutation
@@ -781,6 +804,7 @@ export function LegalEntityAccountingProfileForm({
       setVersion(profile.version)
       versionRef.current = profile.version
       lastSavedRef.current = JSON.stringify(nextForm)
+      setSavedForm(nextForm)
       previousEntityIdRef.current = entity.id
       return
     }
@@ -791,38 +815,50 @@ export function LegalEntityAccountingProfileForm({
       setVersion(profile.version)
       versionRef.current = profile.version
       lastSavedRef.current = JSON.stringify(nextForm)
+      setSavedForm(nextForm)
     }
   }, [entity.id, form, profile])
 
   const saveProfile = React.useCallback(
     async (snapshot: ProfileFormState, signal: AbortSignal) => {
-      const serialized = JSON.stringify(snapshot)
+      const sendable = keepSavedInvalidFields(snapshot, JSON.parse(lastSavedRef.current) as ProfileFormState)
+      const serialized = JSON.stringify(sendable)
       if (serialized === lastSavedRef.current) {
         return
       }
 
-      const updated = await updateMutationRef.current.mutateAsync(
-        buildProfileUpdatePayload(entity.id, versionRef.current, snapshot),
-      )
+      const updated = await updateMutationRef.current
+        .mutateAsync(buildProfileUpdatePayload(entity.id, versionRef.current, sendable))
+        .catch((error: unknown) => {
+          throw toFieldError(error, sendable)
+        })
       if (signal.aborted) {
         return
       }
 
+      clearRejected()
       lastSavedRef.current = serialized
+      setSavedForm(sendable)
       versionRef.current = updated.version
       setVersion(updated.version)
     },
-    [entity.id],
+    [clearRejected, entity.id, toFieldError],
   )
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, setUnsaveableInput } = useDebouncedAutoSave({
     save: saveProfile,
     shouldSave: () => true,
   })
 
+  // After every change: the change itself resets the mark.
   React.useEffect(() => {
-    onSaveStatusChange?.(saveStatus)
-  }, [onSaveStatusChange, saveStatus])
+    setUnsaveableInput(hasInvalidInput)
+  }, [form, hasInvalidInput, setUnsaveableInput])
+
+  const shownStatus = profileSaveIndicatorStatus(saveStatus, fieldErrors)
+  React.useEffect(() => {
+    onSaveStatusChange?.(shownStatus)
+  }, [onSaveStatusChange, shownStatus])
 
   const updateForm = (updater: (current: ProfileFormState) => ProfileFormState) => {
     setForm((current) => {
@@ -867,7 +903,7 @@ export function LegalEntityAccountingProfileForm({
         <div>
           <h2 className="font-medium">{t('legalEntities.profile.title')}</h2>
         </div>
-        <DocumentSaveIndicator status={saveStatus} />
+        <DocumentSaveIndicator status={shownStatus} />
       </div>
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
@@ -880,7 +916,9 @@ export function LegalEntityAccountingProfileForm({
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="profile-advisor-number">{t('legalEntities.profile.fields.advisorNumber')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={32}
             id="profile-advisor-number"
             value={form.advisorNumber}
             onChange={(event) =>
@@ -890,7 +928,9 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-client-number">{t('legalEntities.profile.fields.clientNumber')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={32}
             id="profile-client-number"
             value={form.clientNumber}
             onChange={(event) =>
@@ -900,7 +940,8 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-account-length">{t('legalEntities.profile.fields.accountLength')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
             id="profile-account-length"
             type="number"
             min={1}
@@ -913,7 +954,9 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-debtor-account">{t('legalEntities.profile.fields.defaultDebtorAccount')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={16}
             id="profile-debtor-account"
             value={form.defaultDebtorAccount}
             onChange={(event) =>
@@ -926,7 +969,8 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-fiscal-year-start">{t('legalEntities.profile.fields.fiscalYearStartMonth')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
             id="profile-fiscal-year-start"
             type="number"
             min={1}
@@ -942,7 +986,9 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-chart">{t('legalEntities.profile.fields.chart')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={32}
             id="profile-chart"
             value={form.chart}
             onChange={(event) =>
@@ -956,6 +1002,7 @@ export function LegalEntityAccountingProfileForm({
             updateForm((current) => ({
               ...current,
               profileCode,
+              chart: chartAfterSystemChange(profileCode, current.chart, savedForm),
               formatVersion: findAccountingSystem(profileCode)?.formatVersion ?? current.formatVersion,
               isEnabled: current.profileCode === profileCode ? current.isEnabled : false,
             }))
@@ -980,6 +1027,7 @@ export function LegalEntityAccountingProfileForm({
             legalEntityId={entity.id}
             purchaseExpenseAccount={form.purchaseExpenseAccount}
             values={form.datevPurchaseTax}
+            errors={fieldErrors}
             onChange={(patch) =>
               updateForm((current) => ({
                 ...current,
@@ -1016,7 +1064,8 @@ export function LegalEntityAccountingProfileForm({
             <div className="grid gap-4 md:grid-cols-4">
               <div className="grid gap-2">
                 <Label htmlFor="profile-rzl-firm-number">{t('legalEntities.profile.rzl.firmNumber')}</Label>
-                <Input
+                <ProfileInput
+                  errors={fieldErrors}
                   id="profile-rzl-firm-number"
                   maxLength={32}
                   value={form.rzlFirmNumber}
@@ -1027,7 +1076,8 @@ export function LegalEntityAccountingProfileForm({
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="profile-rzl-steuercode-20">{t('legalEntities.profile.rzl.steuercode20')}</Label>
-                <Input
+                <ProfileInput
+                  errors={fieldErrors}
                   id="profile-rzl-steuercode-20"
                   inputMode="numeric"
                   maxLength={4}
@@ -1039,7 +1089,8 @@ export function LegalEntityAccountingProfileForm({
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="profile-rzl-steuercode-13">{t('legalEntities.profile.rzl.steuercode13')}</Label>
-                <Input
+                <ProfileInput
+                  errors={fieldErrors}
                   id="profile-rzl-steuercode-13"
                   inputMode="numeric"
                   maxLength={4}
@@ -1051,7 +1102,8 @@ export function LegalEntityAccountingProfileForm({
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="profile-rzl-steuercode-10">{t('legalEntities.profile.rzl.steuercode10')}</Label>
-                <Input
+                <ProfileInput
+                  errors={fieldErrors}
                   id="profile-rzl-steuercode-10"
                   inputMode="numeric"
                   maxLength={4}
@@ -1101,6 +1153,7 @@ export function LegalEntityAccountingProfileForm({
       {supportsPurchaseExpenseAccount(form.profileCode, entity.country_iso) ? (
         <PurchaseExpenseAccountField
           value={form.purchaseExpenseAccount}
+          errors={fieldErrors}
           onChange={(purchaseExpenseAccount) =>
             updateForm((current) => ({ ...current, purchaseExpenseAccount }))
           }
@@ -1118,6 +1171,7 @@ export function LegalEntityAccountingProfileForm({
         profileCode={form.profileCode}
         stockAccount={form.stockAdjustmentStockAccount}
         counterAccount={form.stockAdjustmentAccount}
+        errors={fieldErrors}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 
@@ -1153,6 +1207,7 @@ export function LegalEntityAccountingProfileForm({
           )}
           optionalCategories={profile.optional_source_categories}
           mappingRules={form.mappingRules}
+          errors={fieldErrors}
           onUpdateMappingField={updateMappingField}
         />
       </div>
@@ -1163,13 +1218,13 @@ export function LegalEntityAccountingProfileForm({
 }
 
 function RevenueAccountField({
-  id,
   category,
   rule,
   optional = false,
+  errors,
   onUpdateMappingField,
 }: {
-  id?: string
+  errors: ProfileFieldErrors
   category: SourceCategoryDefinition
   /** Optional extra-rate rows may stay empty: no missing styling or text. */
   optional?: boolean
@@ -1186,9 +1241,11 @@ function RevenueAccountField({
 
   return (
     <div className="grid gap-1">
-      <Input
-        id={id}
+      <ProfileInput
+        errors={errors}
+        id={mappingInputIds(category).revenue}
         value={value}
+        maxLength={9}
         aria-label={t('legalEntities.profile.mappings.revenueAccount')}
         aria-invalid={isMissing}
         className={cn('min-h-11', isMissing && 'border-destructive italic')}
@@ -1213,8 +1270,10 @@ function AccountingMappingRuleCard({
   category,
   rule,
   optional,
+  errors,
   onUpdateMappingField,
 }: {
+  errors: ProfileFieldErrors
   category: SourceCategoryDefinition
   rule: AccountingMappingRule | undefined
   optional: boolean
@@ -1225,6 +1284,7 @@ function AccountingMappingRuleCard({
 }) {
   const { t } = useTranslation('settings')
   const rowKey = `${category.key}:${category.taxMode}:${category.taxRate}`
+  const inputIds = mappingInputIds(category)
   const treatment = rule?.taxTreatment ?? 'automatic'
 
   return (
@@ -1239,9 +1299,9 @@ function AccountingMappingRuleCard({
       </div>
       <div className="grid gap-3">
         <div className="grid gap-1.5">
-          <Label htmlFor={`mapping-rev-${rowKey}`}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
+          <Label htmlFor={inputIds.revenue}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
           <RevenueAccountField
-            id={`mapping-rev-${rowKey}`}
+            errors={errors}
             category={category}
             rule={rule}
             optional={optional}
@@ -1269,10 +1329,12 @@ function AccountingMappingRuleCard({
           </Select>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`mapping-bu-${rowKey}`}>{t('legalEntities.profile.mappings.buKey')}</Label>
-          <Input
-            id={`mapping-bu-${rowKey}`}
+          <Label htmlFor={inputIds.buKey}>{t('legalEntities.profile.mappings.buKey')}</Label>
+          <ProfileInput
+            errors={errors}
+            id={inputIds.buKey}
             value={rule?.buKey ?? ''}
+            maxLength={8}
             disabled={treatment !== 'manual_bu'}
             onChange={(event) =>
               onUpdateMappingField(category, { buKey: event.target.value })
@@ -1288,8 +1350,10 @@ function AccountingMappingRulesList({
   categories,
   optionalCategories,
   mappingRules,
+  errors,
   onUpdateMappingField,
 }: {
+  errors: ProfileFieldErrors
   categories: SourceCategoryDefinition[]
   optionalCategories: SourceCategoryDefinition[]
   mappingRules: AccountingMappingRule[]
@@ -1312,6 +1376,7 @@ function AccountingMappingRulesList({
             category={category}
             rule={findMappingRule(mappingRules, category)}
             optional={isOptional(category)}
+            errors={errors}
             onUpdateMappingField={onUpdateMappingField}
           />
         ))}
@@ -1346,6 +1411,7 @@ function AccountingMappingRulesList({
                   category={category}
                   rule={rule}
                   optional={isOptional(category)}
+                  errors={errors}
                   onUpdateMappingField={onUpdateMappingField}
                 />
               </TableCell>
@@ -1369,8 +1435,12 @@ function AccountingMappingRulesList({
                 </Select>
               </TableCell>
               <TableCell>
-                <Input
+                <ProfileInput
+                  errors={errors}
+                  id={mappingInputIds(category).buKey}
+                  aria-label={t('legalEntities.profile.mappings.buKey')}
                   value={rule?.buKey ?? ''}
+                  maxLength={8}
                   disabled={(rule?.taxTreatment ?? 'automatic') !== 'manual_bu'}
                   onChange={(event) =>
                     onUpdateMappingField(category, { buKey: event.target.value })

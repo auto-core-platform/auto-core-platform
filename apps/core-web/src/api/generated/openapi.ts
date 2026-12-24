@@ -3297,6 +3297,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/match-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_matchOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions": {
         parameters: {
             query?: never;
@@ -4605,7 +4621,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["WorkshopEstimateController_findIssuedExtraWork"];
         put?: never;
         post: operations["WorkshopEstimateController_resolveExtraWork"];
         delete?: never;
@@ -6550,6 +6566,22 @@ export interface paths {
         get: operations["CreditNotesController_getPdf"];
         put?: never;
         post: operations["CreditNotesController_generatePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/stock-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNotesController_getStockReturns"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11824,7 +11856,7 @@ export interface components {
         /** @enum {string} */
         TransactionType: "PURCHASE_RECEIPT" | "SALE_ISSUE" | "ADJUSTMENT" | "TRANSFER_IN" | "TRANSFER_OUT" | "INITIAL_BALANCE" | "WORKSHOP_CONSUMPTION";
         /** @enum {string} */
-        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
+        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
         InventoryTransactionReferenceDto: {
             kind: components["schemas"]["LedgerReferenceKind"];
             number: string | null;
@@ -16029,6 +16061,37 @@ export interface components {
             /** @description Matched credits with an open remainder not yet handled in accounting (follow-up). */
             followUpCount: number;
         };
+        BankMatchOverviewInvoiceDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            /** @description Customer, or vendor for a debit. */
+            customerName: string;
+            outstandingAmount: string;
+        };
+        BankMatchOverviewItemDto: {
+            /** Format: uuid */
+            transactionId: string;
+            /** @description Version to pass to confirm. */
+            version: number;
+            /**
+             * @description UNAMBIGUOUS: invoice number and amount match and no other hit is equally good.
+             * @enum {string}
+             */
+            quality: "UNAMBIGUOUS" | "REVIEW" | "NONE";
+            /** @example 2026-11-10 */
+            bookingDate: string;
+            remitterName: string | null;
+            referenceText: string | null;
+            isCredit: boolean;
+            /** @description Amount still to allocate. */
+            amount: string;
+            /** @description Set only when the match is unambiguous. */
+            match: components["schemas"]["BankMatchOverviewInvoiceDto"] | null;
+        };
+        BankMatchOverviewDto: {
+            data: components["schemas"]["BankMatchOverviewItemDto"][];
+        };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
         BankTransactionAllocationDto: {
@@ -18821,9 +18884,30 @@ export interface components {
             customer_reaction: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             note: string;
         };
+        WorkshopExtraWorkIssuedLineDto: {
+            line_id: string;
+            task_id: string;
+            description: string;
+            /** @description True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone. */
+            movable: boolean;
+        };
+        WorkshopExtraWorkIssuedDto: {
+            /** @description Goodwill and internal can only be chosen with split invoicing. */
+            split_invoicing_enabled: boolean;
+            /** @description Goodwill is invoiced to a payer: false when none is set for the vehicle brand. */
+            goodwill_payer_configured: boolean;
+            issued_lines: components["schemas"]["WorkshopExtraWorkIssuedLineDto"][];
+        };
         ResolveWorkshopExtraWorkDto: {
             /** @enum {string} */
             mode: "LIMIT_TO_APPROVED" | "CUSTOMER_AGREED";
+            /**
+             * @description LIMIT_TO_APPROVED only: moves issued extra parts to this cost bearer instead of removing them.
+             * @enum {string}
+             */
+            issued_lines_bearer?: "GOODWILL" | "INTERNAL";
+            /** @description Required with issued_lines_bearer. */
+            reason?: string;
             /** @description Who agreed. Required for CUSTOMER_AGREED, like the fields below. */
             agreed_by_name?: string;
             /** Format: date-time */
@@ -20712,6 +20796,22 @@ export interface components {
         CreditNoteCursorPageResponseDto: {
             data: components["schemas"]["CreditNoteResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        CreditNoteStockReturnLineDto: {
+            /**
+             * Format: uuid
+             * @description Catalog (stock) item
+             */
+            itemId: string;
+            creditedQuantity: string;
+            bookedQuantity: string;
+            remainingQuantity: string;
+            /** Format: date-time */
+            lastBookedAt: string | null;
+        };
+        CreditNoteStockReturnsResponseDto: {
+            creditNumber: string | null;
+            lines: components["schemas"]["CreditNoteStockReturnLineDto"][];
         };
         CreditNotePartialLineDto: {
             originalItemId: string;
@@ -32518,7 +32618,7 @@ export interface operations {
                 overdue?: boolean;
                 page?: number;
                 pageSize?: number;
-                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
                 search?: string;
                 /** @description Sort column over all pages; also orders the CSV export */
                 sort?: "customer" | "dueDate" | "remaining";
@@ -32550,7 +32650,7 @@ export interface operations {
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
-                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
                 search?: string;
                 /** @description Sort column over all pages; also orders the CSV export */
                 sort?: "customer" | "dueDate" | "remaining";
@@ -32974,6 +33074,35 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_matchOverview: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                legal_entity_id?: string;
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
+                q?: string;
+                /** @description AUT-2922: only transactions of this receiving account. */
+                receiving_iban?: string;
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankMatchOverviewDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listTransactions: {
         parameters: {
             query?: {
@@ -32988,6 +33117,8 @@ export interface operations {
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
+                /** @description AUT-2924: with status UNMATCHED, only open payments of this match quality. */
+                match?: "UNAMBIGUOUS" | "REVIEW" | "NONE";
                 /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
@@ -34085,10 +34216,10 @@ export interface operations {
                 cursor?: string;
                 /** @description When set, only orders for this customer are returned (open workshop statuses unless statuses is set). */
                 customerId?: string;
-                /** @description AUT-4022: only orders scheduled or promised for pickup before this instant (ISO 8601). */
-                dueBefore?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
+                /** @description AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day. */
+                includeDue?: "true";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
@@ -34121,6 +34252,8 @@ export interface operations {
                 vehicleId?: string;
                 /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
+                /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
+                workshopDay?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -34177,10 +34310,10 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses unless statuses is set). */
                 customerId?: string;
-                /** @description AUT-4022: only orders scheduled or promised for pickup before this instant (ISO 8601). */
-                dueBefore?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
+                /** @description AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day. */
+                includeDue?: "true";
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
                 matchExactNumber?: "true";
                 /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
@@ -34201,6 +34334,8 @@ export interface operations {
                 vehicleId?: string;
                 /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
+                /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
+                workshopDay?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -35592,6 +35727,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOverrunNoticeDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_findIssuedExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopExtraWorkIssuedDto"];
                 };
             };
         };
@@ -39073,6 +39229,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    CreditNotesController_getStockReturns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteStockReturnsResponseDto"];
                 };
             };
         };

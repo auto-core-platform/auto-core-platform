@@ -47,7 +47,8 @@ const rows = [
 type Row = (typeof rows)[number]
 
 function filterLikeServer(all: Row[], params: URLSearchParams) {
-  const dueBefore = params.get('dueBefore')
+  // The API resolves the day of the site; with the clock fixed at 10:00 UTC its end is the next UTC midnight or close.
+  const dueBefore = params.get('includeDue') === 'true' ? at(12) : null
   const waiting = params.get('waitingTasks') === 'true'
   const due = (value: unknown) => typeof value === 'string' && value < dueBefore!
   const matching = all.filter(
@@ -96,7 +97,8 @@ test.describe('AUT-4022: orders that hang', () => {
     for (const id of ['LATE', 'TODAY', 'MISSED', 'PLANNED']) await expect(row(page, id)).toBeVisible()
     await expect(page.getByText('WO-KVA')).toHaveCount(0)
     await expect(page.getByText('WO-PARTS')).toHaveCount(0)
-    expect(requests.list.at(-1)?.searchParams.get('dueBefore')).not.toBeNull()
+    expect(requests.list.at(-1)?.searchParams.get('includeDue')).toBe('true')
+    expect(requests.list.at(-1)?.searchParams.get('workshopDay')).toBe('today')
     expect(requests.list.at(-1)?.searchParams.get('scheduledFrom')).toBeNull()
     await shot(page, testInfo, 'aut-4022-due-today-de-1600')
     expect(errors).toEqual([])

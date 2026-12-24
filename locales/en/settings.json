@@ -2139,6 +2139,14 @@
         "stockLabel": "Inventory account",
         "counterLabel": "Counter account for stock change"
       },
+      "fieldErrors": {
+        "digits": "Digits only, at most {{max}}.",
+        "range": "Whole number from {{min}} to {{max}}.",
+        "rejected": "Not saved: check the value.",
+        "chart": "Allowed: {{options}}.",
+        "buKey": "BU key is missing.",
+        "otherField": "another setting"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Note on the expense account",
         "label": "Expense account for incoming bills",
@@ -2441,6 +2449,7 @@
     "generateReason": {
       "period": "Fix the period first.",
       "previewFirst": "Create the preview first.",
+      "profileInvalid": "Check the invalid value in the accounting profile.",
       "profileSaving": "Profile is still saving.",
       "blocked": "Preview has blockers."
     },

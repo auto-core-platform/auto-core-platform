@@ -19,10 +19,47 @@ describe('resolveWorkshopOrderDays', () => {
   })
 })
 
-describe('resolveWorkshopOrderDays due filter (AUT-4022)', () => {
-  it('WHEN due_before holds tomorrow THEN it becomes the next Vienna midnight', () => {
-    const resolved = resolveWorkshopOrderDays({ page: 1, pageSize: 10, filters: [{ field: 'due_before', value: 'tomorrow' }] }, '2026-12-20')
-    expect(resolved.filters[0].value).toBe('2026-12-20T23:00:00.000Z')
+describe('workshop day filter (AUT-2872)', () => {
+  const query = (filters: { field: string; value: string }[]) => ({ page: 1, pageSize: 10, filters })
+
+  it('WHEN the link says today THEN the API gets "today": only it knows the date of the site', () => {
+    expect(resolveWorkshopOrderDays(query([{ field: 'workshop_day', value: 'today' }]), '2026-12-20').filters).toEqual([
+      { field: 'workshop_day', value: 'today' },
+    ])
+  })
+
+  it('WHEN the dashboard link is opened THEN "today" is pressed, no mark shows and "all" drops the day', () => {
+    const linked = query([{ field: 'status', value: 'today' }])
+    const resolved = resolveWorkshopOrderQuickFilter(linked).filters
+    expect(resolved).toContainEqual({ field: 'workshop_day', value: 'today' })
+    expect(activeWorkshopOrderQuickFilter(linked.filters)).toBe('today')
+    expect(unpressedWorkshopOrderFilters(linked.filters)).toEqual([])
+    expect(allViewWorkshopOrderQuery(query(resolved)).filters).toEqual([])
+  })
+})
+
+describe('the old "due today" link (AUT-2872)', () => {
+  const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
+  const query = (filters: { field: string; value: string }[]) => ({ page: 1, pageSize: 10, filters })
+  const old = [
+    { field: 'statuses', value: 'IN_PROGRESS,SCHEDULED,INTAKE' },
+    { field: 'scheduled_from', value: 'today' },
+    { field: 'scheduled_before', value: 'tomorrow' },
+  ]
+
+  it('WHEN it is opened THEN it asks for the workshop day, so walk-ins are in the list', () => {
+    expect(resolveWorkshopOrderQuickFilter(query([{ field: 'customer_id', value: 'c1' }, ...old])).filters).toEqual([
+      { field: 'customer_id', value: 'c1' },
+      { field: 'statuses', value: OPEN },
+      { field: 'workshop_day', value: 'today' },
+      { field: 'include_due', value: 'true' },
+    ])
+  })
+
+  it('WHEN a schedule link names other statuses or one bound THEN it keeps its own filters', () => {
+    for (const filters of [[{ field: 'statuses', value: 'SCHEDULED' }, ...old.slice(1)], old.slice(0, 2)]) {
+      expect(resolveWorkshopOrderQuickFilter(query(filters)).filters).toEqual(filters)
+    }
   })
 })
 
@@ -35,11 +72,12 @@ describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
     ['no status filter: open orders', [], [{ field: 'statuses', value: OPEN }]],
     ['an unknown value: open orders', [{ field: 'status', value: 'bogus' }], [{ field: 'statuses', value: OPEN }]],
     [
-      'today: open orders planned or promised up to the end of today (AUT-4022)',
+      'today: the workshop day of today plus everything still owed (AUT-2872, AUT-4022)',
       [{ field: 'status', value: 'today' }],
       [
         { field: 'statuses', value: OPEN },
-        { field: 'due_before', value: 'tomorrow' },
+        { field: 'workshop_day', value: 'today' },
+        { field: 'include_due', value: 'true' },
       ],
     ],
     [
@@ -79,22 +117,13 @@ describe('activeWorkshopOrderQuickFilter (AUT-2034)', () => {
     ['explicit statuses of a stored widget', [{ field: 'statuses', value: 'COMPLETED' }], 'ready'],
     ['explicit open statuses in another order', [{ field: 'statuses', value: 'IN_PROGRESS,SCHEDULED,INTAKE' }], 'open'],
     [
-      'the "due today" filters',
-      [
-        { field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' },
-        { field: 'due_before', value: 'tomorrow' },
-      ],
-      'today',
-    ],
-    [
-      // AUT-4022: "due today" also lists overdue orders and pickups, so it no longer stands for this link.
-      'a "planned today" link',
+      'the old "due today" link (AUT-2872)',
       [
         { field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' },
         { field: 'scheduled_from', value: 'today' },
         { field: 'scheduled_before', value: 'tomorrow' },
       ],
-      undefined,
+      'today',
     ],
     ['statuses no quick filter has', [{ field: 'statuses', value: 'CANCELLED' }], undefined],
     ['an explicit schedule', [{ field: 'scheduled_before', value: 'today' }], undefined],

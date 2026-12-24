@@ -32,7 +32,7 @@ const DESCRIPTIONS: Partial<Record<string, Describe>> = {
   statuses: status,
   scheduled_from: (value, t) => t('orders.list.filterMarks.scheduledFrom', { value: dayText(t, value) }),
   scheduled_before: (value, t) => t('orders.list.filterMarks.scheduledBefore', { value: dayText(t, value) }),
-  due_before: (value, t) => t('orders.list.filterMarks.dueBefore', { value: dayText(t, value) }),
+  include_due: (_value, t) => t('orders.list.quickFilters.today'),
   waiting_tasks: (_value, t) => t('orders.list.quickFilters.waiting'),
   pickup_ready: (_value, t) => t('orders.list.quickFilters.pickup'),
   estimate_state: (value, t, labels) =>

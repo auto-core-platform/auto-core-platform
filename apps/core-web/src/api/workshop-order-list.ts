@@ -50,11 +50,12 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
     estimateStates: valueOf('estimate_state'),
     scheduledFrom: valueOf('scheduled_from'),
     scheduledBefore: valueOf('scheduled_before'),
+    workshopDay: valueOf('workshop_day'),
     pickupFrom: valueOf('pickup_from'),
     pickupBefore: valueOf('pickup_before'),
     waitingTasks: valueOf('waiting_tasks'),
     readyForPickup: valueOf('pickup_ready'),
-    dueBefore: valueOf('due_before'),
+    includeDue: valueOf('include_due'),
   }
 }
 

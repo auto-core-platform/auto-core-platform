@@ -67,6 +67,8 @@ export const CANONICAL_EN_MESSAGES = {
     "This bay is held by an online request.",
   WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
   INVENTORY_MUTATION_FORBIDDEN: "You do not have permission for this.",
+  CREDIT_NOTE_STOCK_RETURN_EXCEEDED:
+    "Only {{remaining}} left open on this credit note.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   CATALOG_ITEM_VALIDATION_FAILED: "Some fields are invalid.",
   CATALOG_ITEM_SKU_BLANK: "The part number is required.",

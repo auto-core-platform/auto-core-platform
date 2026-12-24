@@ -9,21 +9,24 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   estimate_state: 'estimateStates',
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
+  workshop_day: 'workshopDay',
   waiting_tasks: 'waitingTasks',
-  due_before: 'dueBefore',
+  include_due: 'includeDue',
   pickup_from: 'pickupFrom',
   pickup_before: 'pickupBefore',
   pickup_ready: 'readyForPickup',
   match_exact_number: 'matchExactNumber',
 }
 
-/** The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna midnight. */
+/**
+ * The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna
+ * midnight. `workshop_day=today` stays: only the API knows the date in the time zone of the site (AUT-2872).
+ */
 export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, today?: string): DataTableQueryParams {
   return {
     ...queryParams,
     filters: queryParams.filters.map((filter) =>
-      /^(scheduled|pickup|due)_/.test(filter.field) ? { ...filter, value: resolveRelativeDay(filter.value, today) } : filter,
-    ),
+      /^(scheduled|pickup)_/.test(filter.field) ? { ...filter, value: resolveRelativeDay(filter.value, today) } : filter),
   }
 }
 
@@ -46,8 +49,9 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
     case 'today':
       return [
         { field: 'statuses', value: OPEN_STATUSES },
-        // AUT-4022: everything planned or promised for pickup up to the end of today, overdue included.
-        { field: 'due_before', value: 'tomorrow' },
+        { field: 'workshop_day', value: 'today' },
+        // AUT-4022: with everything still owed from before today, and the pickups promised for today.
+        { field: 'include_due', value: 'true' },
       ]
     case 'waiting':
       return [
@@ -67,7 +71,7 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
 const WORKSHOP_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']
 
 /** Filters that decide which order statuses or days the list shows: a quick filter replaces them, they replace the default. */
-export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'pickup_from', 'pickup_before', 'waiting_tasks', 'pickup_ready', 'due_before']
+export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'workshop_day', 'include_due', 'pickup_from', 'pickup_before', 'waiting_tasks', 'pickup_ready']
 
 function hasStatusScope(filters: FilterParam[]): boolean {
   return filters.some((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
@@ -108,6 +112,23 @@ export function unpressedWorkshopOrderFilters(filters: FilterParam[]): FilterPar
   })
 }
 
+/** The "today" link from before the workshop day: its filters name appointments only. */
+const DUE_TODAY_LINK_FILTERS: FilterParam[] = [
+  { field: 'statuses', value: OPEN_STATUSES },
+  { field: 'scheduled_from', value: 'today' },
+  { field: 'scheduled_before', value: 'tomorrow' },
+]
+
+/**
+ * Reads exactly that stored link or bookmark as the "today" view, so it keeps pressing its chip (AUT-2869) and
+ * holds the walk-ins too (AUT-2872). Any other schedule filter stays as it is.
+ */
+export function upgradeDueTodayLink(queryParams: DataTableQueryParams): DataTableQueryParams {
+  if (statusScopeSignature(queryParams.filters) !== statusScopeSignature(DUE_TODAY_LINK_FILTERS)) return queryParams
+  const others = queryParams.filters.filter((filter) => !WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+  return { ...queryParams, filters: [...others, ...quickFilterApiFilters('today')] }
+}
+
 /**
  * Turns the `status` quick filter of the URL into the API filters. Explicit API filters (dashboard links with
  * `filter_statuses`, an order status from the donut) win: the default "open" never narrows them.
@@ -115,7 +136,7 @@ export function unpressedWorkshopOrderFilters(filters: FilterParam[]): FilterPar
 export function resolveWorkshopOrderQuickFilter(queryParams: DataTableQueryParams): DataTableQueryParams {
   const rest = queryParams.filters.filter((filter) => filter.field !== 'status')
   const orderStatus = orderStatusValue(queryParams.filters)
-  if (hasStatusScope(rest)) return { ...queryParams, filters: rest }
+  if (hasStatusScope(rest)) return upgradeDueTodayLink({ ...queryParams, filters: rest })
   const added = orderStatus
     ? [{ field: 'statuses', value: orderStatus }]
     : quickFilterApiFilters(parseWorkshopOrderQuickFilter(queryParams.filters.find((filter) => filter.field === 'status')?.value))

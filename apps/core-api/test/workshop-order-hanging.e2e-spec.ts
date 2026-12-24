@@ -27,7 +27,7 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
   let bearer: string;
   const now = Date.now();
   const at = (hours: number) => new Date(now + hours * HOUR);
-  const dueBefore = at(12).toISOString();
+  const dueToday = { workshopDay: 'today', includeDue: 'true' };
 
   async function seed(
     number: string,
@@ -156,7 +156,7 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
     });
 
     await seed('WO-PICKUP-LATE', { pickup: at(-18) });
-    await seed('WO-PICKUP-TODAY', { pickup: at(5) });
+    await seed('WO-PICKUP-TODAY', { pickup: at(0) });
     await seed('WO-PLANNED-PAST', { scheduledStartAt: at(-30) });
     // Booked three weeks ago for later: nothing waits yet.
     await seed('WO-FUTURE', {
@@ -195,8 +195,8 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
-  it('lists past appointments and pickups up to the instant as due, for this site only', async () => {
-    const { body } = await list({ dueBefore });
+  it('lists past appointments and pickups up to today as due, for this site only', async () => {
+    const { body } = await list(dueToday);
     expect(numbers(body).sort()).toEqual([
       'WO-PICKUP-LATE',
       'WO-PICKUP-TODAY',
@@ -274,10 +274,10 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
     });
   });
 
-  it('rejects a malformed due instant', async () => {
+  it('rejects a malformed due flag', async () => {
     await request(app.getHttpServer())
       .get(ORDERS)
-      .query({ dueBefore: 'today' })
+      .query({ includeDue: 'yes' })
       .set('Authorization', bearer)
       .expect(400);
   });

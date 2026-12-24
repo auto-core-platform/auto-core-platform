@@ -1107,6 +1107,7 @@
         "ready": "Done – not invoiced",
         "all": "All"
       },
+      "noAppointment": "No appointment",
       "emptyFiltered": "No orders in this view.",
       "blocker": {
         "overApproval": "Clarify extra costs with customer",
@@ -1133,7 +1134,6 @@
         "status": "Status: {{value}}",
         "scheduledFrom": "Scheduled from: {{value}}",
         "scheduledBefore": "Scheduled before: {{value}}",
-        "dueBefore": "Due before: {{value}}",
         "today": "today",
         "tomorrow": "tomorrow",
         "estimate": "Estimate: {{value}}",
@@ -3989,6 +3989,22 @@
       "EMAIL": "Email"
     },
     "amount": "Amount (gross, €)",
+    "issued": {
+      "title": "Already issued",
+      "hintLabel": "About issued parts",
+      "info": "The part stays booked out. Internal: the workshop carries the cost, no invoice. Goodwill: invoiced to the configured payer. Otherwise undo the issue and return the part to stock.",
+      "undo": "Undo issue",
+      "undoAria": "Undo issue: {{part}}",
+      "bearer": "Cost goes to",
+      "reason": "Reason",
+      "splitOff": "Goodwill/internal: “Split invoicing” is off",
+      "noGoodwillPayer": "Goodwill: no payer set up",
+      "undoFirst": "Undo the issue first",
+      "reasonMissing": "Enter a reason",
+      "loading": "Checking issued parts",
+      "loadFailed": "Issued parts not loaded",
+      "retry": "Reload"
+    },
     "fieldsMissing": "Fill in name, date, time and amount",
     "cancel": "Cancel",
     "confirm": "Apply",

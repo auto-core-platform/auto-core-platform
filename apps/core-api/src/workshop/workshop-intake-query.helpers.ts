@@ -39,6 +39,11 @@ import {
   WORKSHOP_ORDER_BLOCKER_SELECT,
   findBlockerSortedOrderIds,
 } from './workshop-order-blocker-sort.js';
+import {
+  resolveWorkshopDayWindow,
+  workshopDayWhere,
+  type WorkshopDayWindow,
+} from './workshop-order-day-filter.js';
 import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
@@ -210,6 +215,8 @@ export interface FindAllWorkshopOrdersParams {
   scheduledFrom?: string;
   /** Orders scheduled before this instant (ISO 8601). */
   scheduledBefore?: string;
+  /** AUT-2872: site day (`YYYY-MM-DD`): its appointments plus orders taken in without one. */
+  workshopDay?: string;
   /** AUT-2860: promised pickup at or after this instant (ISO 8601), car not handed over. */
   pickupFrom?: string;
   /** AUT-2860: promised pickup before this instant (ISO 8601), car not handed over. */
@@ -218,8 +225,8 @@ export interface FindAllWorkshopOrdersParams {
   estimateStates?: string;
   /** AUT-2034, AUT-4022: `true` keeps orders with a waiting task or a sent, unanswered estimate. */
   waitingTasks?: string;
-  /** AUT-4022: orders scheduled or promised for pickup before this instant (ISO 8601). */
-  dueBefore?: string;
+  /** AUT-4022: `true` adds to `workshopDay` earlier appointments and pickups promised up to that day. */
+  includeDue?: string;
   /** AUT-2849: `true` keeps finished orders whose car was not handed over (same rule as the board). */
   readyForPickup?: string;
   /** AUT-4021: `true` lets an exact order number in `search` pass the status, schedule, KVA and waiting filters. */
@@ -281,11 +288,20 @@ function buildWaitingWhere(scope: {
   };
 }
 
-/** "Due": the appointment or the promised pickup is before the instant (AUT-4022). */
-function buildDueWhere(dueBefore: string): Prisma.WorkshopOrderWhereInput {
-  const lt = new Date(dueBefore);
+/**
+ * AUT-4022: "due today" is the workshop day plus everything still owed from before it: an earlier appointment, or a
+ * pickup promised up to the end of that day.
+ */
+function buildDueDayWhere(
+  window: WorkshopDayWindow,
+): Prisma.WorkshopOrderWhereInput {
+  const upToDayEnd = { lt: window.lt };
   return {
-    OR: [{ scheduled_start_at: { lt } }, { pickup_promised_at: { lt } }],
+    OR: [
+      workshopDayWhere(window),
+      { scheduled_start_at: upToDayEnd },
+      { pickup_promised_at: upToDayEnd },
+    ],
   };
 }
 
@@ -294,13 +310,16 @@ function buildCombinedWhere(
   scope: { tenantId: string; siteId: string },
   params: Pick<
     FindAllWorkshopOrdersParams,
-    'waitingTasks' | 'dueBefore' | 'readyForPickup'
+    'waitingTasks' | 'includeDue' | 'readyForPickup'
   >,
+  dayWindow: WorkshopDayWindow | undefined,
 ): Prisma.WorkshopOrderWhereInput {
+  const dayWhere =
+    params.includeDue === 'true' ? buildDueDayWhere : workshopDayWhere;
   const conditions = [
+    ...(dayWindow ? [dayWhere(dayWindow)] : []),
     ...(params.readyForPickup === 'true' ? [boardPickupWhere()] : []),
     ...(params.waitingTasks === 'true' ? [buildWaitingWhere(scope)] : []),
-    ...(params.dueBefore ? [buildDueWhere(params.dueBefore)] : []),
   ];
   return conditions.length > 0 ? { AND: conditions } : {};
 }
@@ -446,10 +465,11 @@ export function buildWorkshopOrderListWhere(
     | 'pickupBefore'
     | 'estimateStates'
     | 'waitingTasks'
-    | 'dueBefore'
+    | 'includeDue'
     | 'readyForPickup'
     | 'matchExactNumber'
   >,
+  dayWindow?: WorkshopDayWindow,
 ): Prisma.WorkshopOrderWhereInput {
   const estimateStates = parseEstimateStates(params.estimateStates);
   const estimateFilter = estimateStates
@@ -472,8 +492,8 @@ export function buildWorkshopOrderListWhere(
     ...buildScheduledStartFilter(params),
     ...buildPromisedPickupFilter(params),
     ...estimateFilter,
-    // `AND`: the pickup rule, the waiting and due filters and the search each bring their own `OR`.
-    ...buildCombinedWhere({ tenantId, siteId }, params),
+    // `AND`: the day, the pickup rule, the waiting filter and the search each bring their own `OR`.
+    ...buildCombinedWhere({ tenantId, siteId }, params, dayWindow),
   };
   const exactNumber =
     params.matchExactNumber === 'true' ? params.search?.trim() : undefined;
@@ -618,13 +638,25 @@ export async function executeFindAllWorkshopOrders(
     params.page,
     params.pageSize,
   );
+  const dayWindow = await resolveWorkshopDayWindow(
+    prisma,
+    tenantId,
+    siteId,
+    params.workshopDay,
+  );
+  const where = buildWorkshopOrderListWhere(
+    tenantId,
+    siteId,
+    params,
+    dayWindow,
+  );
   const [data, total] = await Promise.all([
-    findWorkshopOrderListPage(prisma, { tenantId, siteId }, params, {
+    findWorkshopOrderListPage(prisma, { tenantId, siteId }, where, params, {
       skip,
       pageSize,
     }),
     prisma.workshopOrder.count({
-      where: buildWorkshopOrderListWhere(tenantId, siteId, params),
+      where: { ...where, tenant_id: tenantId, site_id: siteId },
     }),
   ]);
 
@@ -644,10 +676,10 @@ export async function executeFindAllWorkshopOrders(
 async function findWorkshopOrderListPage(
   prisma: PrismaService,
   { tenantId, siteId }: { tenantId: string; siteId: string },
+  where: Prisma.WorkshopOrderWhereInput,
   params: FindAllWorkshopOrdersParams,
   { skip, pageSize }: { skip: number; pageSize: number },
 ) {
-  const where = buildWorkshopOrderListWhere(tenantId, siteId, params);
   if (params.sortField !== BLOCKER_SORT_FIELD) {
     return prisma.workshopOrder.findMany({
       where: { AND: [where], tenant_id: tenantId, site_id: siteId },

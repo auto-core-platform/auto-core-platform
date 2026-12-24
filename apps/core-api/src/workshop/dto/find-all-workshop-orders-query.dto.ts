@@ -41,6 +41,14 @@ export class WorkshopOrderStatusScheduleFilterDto {
 
   @ApiPropertyOptional({
     description:
+      'AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED).',
+  })
+  @IsOptional()
+  @Matches(/^(today|\d{4}-\d{2}-\d{2})$/)
+  workshopDay?: string;
+
+  @ApiPropertyOptional({
+    description:
       'Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).',
   })
   @IsOptional()
@@ -72,12 +80,13 @@ export class WorkshopOrderStatusScheduleFilterDto {
   waitingTasks?: 'true';
 
   @ApiPropertyOptional({
+    enum: ['true'],
     description:
-      'AUT-4022: only orders scheduled or promised for pickup before this instant (ISO 8601).',
+      'AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day.',
   })
   @IsOptional()
-  @IsISO8601()
-  dueBefore?: string;
+  @IsIn(['true'])
+  includeDue?: 'true';
 
   @ApiPropertyOptional({
     enum: ['true'],
