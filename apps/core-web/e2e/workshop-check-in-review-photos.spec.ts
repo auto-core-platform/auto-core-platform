@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Page, type Route } from './fixtures/test'
 import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
@@ -26,10 +26,15 @@ async function openCheckIn(page: Page, onUpload: (route: Route, accept: Accept) 
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-site-id', 'e2e-site-1'))
   // The app shell and the tyre section of step 2 ask these; unanswered they would show up as errors.
   await page.route(/\/api\/(me\/sites|workshop\/resources)/, (r) => r.fulfill(json([])))
-  await page.route(/\/api\/(saved-views|vehicles\/[^/]+\/notices|workshop-check-ins\/[^/]+\/tyre-measurements)/, (r) =>
+  await page.route(/\/api\/(saved-views|vehicles\/[^/]+\/notices|workshop-(check-ins|orders)\/[^/]+\/tyre-measurements)/, (r) =>
     r.fulfill(json({ data: [] })),
   )
-  await page.route(route(''), (r) => r.fulfill(json(createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-3918', status: 'INTAKE' }))))
+  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-3918', status: 'INTAKE' })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (r) => r.fulfill(json(order.vehicle)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/last-odometer'), (r) =>
+    r.fulfill(json({ odometer: null, recordedAt: null, orderNumber: null, source: null })),
+  )
+  await page.route(route(''), (r) => r.fulfill(json(order)))
   await page.route(route('/check-in'), (r) => r.fulfill(json(checkIn())))
   await page.route(route('/check-in/inspection'), (r) => r.fulfill(json({ title: '', items: [] })))
   await page.route(route('/check-in/media'), async (r) => {
