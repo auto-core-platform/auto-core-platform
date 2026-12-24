@@ -870,6 +870,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
     test('each card opens its filtered list with one click', async ({ page }, testInfo) => {
       const mocks = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS, finance: FINANCE })
+      // The count of the bill list, which the bill card opens.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/capped-count'), (route) => route.fulfill(json({ count: 0, isCapped: false })))
       await page.goto('/dashboard')
       await expect.poll(mocks.storedWidgetsServed).toBe(true)
 
