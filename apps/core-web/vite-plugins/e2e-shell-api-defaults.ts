@@ -12,6 +12,8 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/dashboard-widgets/hidden-cards': { hidden: [] },
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  // The customer dialog asks for duplicates before every create with a phone number or UID (AUT-2822).
+  '/api/customers/duplicate-check': { data: [] },
   '/api/me/sites': [],
   // AUT-2866: cards and lists that are not per site ask how many sites the tenant has.
   '/api/sites': [],

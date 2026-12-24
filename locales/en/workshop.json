@@ -803,6 +803,7 @@
         "vehicle": "Choose a vehicle",
         "noCustomer": "Customer missing",
         "bay": "Choose a bay",
+        "windowMissing": "Choose start and end",
         "window": "End must be after the start",
         "collision": "Bay is taken: choose another time",
         "checking": "Check still running"
@@ -975,6 +976,20 @@
           "open": "Open",
           "partial": "Partial"
         }
+      },
+      "when": {
+        "label": "Appointment day",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "all": "All"
+      },
+      "stage": {
+        "planned": "Planned",
+        "return": "Return to stock",
+        "confirmReturn": "Put back",
+        "confirmReturnFor": "Put back: {{orderNo}}",
+        "returned": "Box is free again",
+        "returnFailed": "Confirmation failed"
       }
     },
     "drawer": {
@@ -1105,6 +1120,7 @@
         "ready": "Done – not invoiced",
         "all": "All"
       },
+      "noAppointment": "No appointment",
       "emptyFiltered": "No orders in this view.",
       "emptyOpenElsewhere_one": "No open orders. {{formatted}} match in all orders.",
       "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
@@ -1318,6 +1334,11 @@
     "loading": "Loading workshop order...",
     "notFoundTitle": "Workshop order not found",
     "notFoundDescription": "The selected workshop order does not exist.",
+    "loadFailedTitle": "Could not be loaded",
+    "loadFailedDescription": "Check the connection and reload.",
+    "reload": "Reload",
+    "otherSiteTitle": "Order at {{site}}",
+    "switchSite": "Switch to {{site}}",
     "backToOrders": "Back to workshop orders",
     "finishOrder": {
       "title": "Mark order {{number}} as finished?",
@@ -2358,6 +2379,60 @@
       "photoShow": "Show photo",
       "photoLoadFailed": "Photo not available",
       "orderFailed": "Order could not be created"
+    },
+    "returnJump_one": "{{km}} km in {{count}} day, is that right?",
+    "returnJump_other": "{{km}} km in {{count}} days, is that right?",
+    "returnJumpUnconfirmed": "Please confirm the reading is correct",
+    "correction": {
+      "title": "Correct return",
+      "loading": "Loading …",
+      "loadFailed": "Could not load the last return",
+      "empty": "No return recorded yet",
+      "reason": "Reason *",
+      "reasonMissing": "Reason missing",
+      "save": "Save correction",
+      "success": "Return corrected",
+      "failed": "Correction failed",
+      "costHint": "The loan cost stays unchanged."
+    },
+    "actual": {
+      "planned": "Planned: {{from}} – {{to}}",
+      "handedOver": "Handed over: {{time}}",
+      "returned": "Returned: {{time}}",
+      "stillOut": "Not returned yet"
+    },
+    "whoHad": {
+      "title": "Who had the car?",
+      "back": "Loaner vehicles",
+      "vehicle": "Number plate",
+      "vehiclePlaceholder": "Choose a car",
+      "date": "Date",
+      "time": "Time",
+      "search": "Search",
+      "reason": {
+        "missing": "Choose car, date and time",
+        "future": "That time is in the future"
+      },
+      "unknownVehicle": "Car does not belong to this site.",
+      "notLent": "The car was not on loan.",
+      "loading": "Loading…",
+      "failed": "Search failed.",
+      "fleetFailed": "Could not load the vehicles.",
+      "protocol": "Open protocol",
+      "noHistory": "No loans for this car yet.",
+      "exportFailed": "Export failed.",
+      "csv": {
+        "fileName": "loan-history",
+        "plate": "Number plate",
+        "customer": "Customer",
+        "plannedFrom": "Planned from",
+        "plannedTo": "Planned to",
+        "handedOver": "Handed over",
+        "returned": "Returned",
+        "odometerOut": "Km at hand-over",
+        "odometerIn": "Km at return",
+        "order": "Order"
+      }
     }
   },
   "taskList": {
@@ -3312,6 +3387,10 @@
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
     "orderLoanerBook": "Book loaner",
+    "loanerCorrectReturn": "Correct return",
+    "loanerWhoHad": "Who had the car?",
+    "loanerHistoryPrint": "Print answer",
+    "loanerHistoryExport": "History as CSV",
     "bookingRequestRetentionHold": "Legal hold on booking request",
     "bookingRequestHoldSet": "Set legal hold: {{request}}",
     "bookingRequestHoldLift": "Lift legal hold: {{request}}"
@@ -3613,11 +3692,20 @@
   },
   "dashboard": {
     "addWidget": "Add widget",
+    "resetWidgets": "Reset to default",
+    "resetWidgetsTitle": "Reset to default?",
+    "resetWidgetsDescription": "Your role's templates replace all widgets.",
+    "resetWidgetsCancel": "Cancel",
+    "resetWidgetsConfirm": "Reset",
+    "widgetOptionsAria": "Widget options",
+    "widgetsReset": "Widgets reset",
+    "resetWidgetsFailed": "Reset failed.",
+    "restoreWidgetsFailed": "Restore failed.",
     "pickSourceTitle": "Add widget",
     "pickSourceDescription": "Pick a source. Change filters later in the list.",
     "pickSourceEmpty": "No source available.",
     "templates": {
-      "workshopToday": "Planned today",
+      "workshopToday": "In the workshop today",
       "workshopReady": "Ready for pickup",
       "workshopPickupToday": "Pickup promised today",
       "workshopEstimatePending": "Estimate awaiting reply",
@@ -3927,6 +4015,22 @@
       "EMAIL": "Email"
     },
     "amount": "Amount (gross, €)",
+    "issued": {
+      "title": "Already issued",
+      "hintLabel": "About issued parts",
+      "info": "The part stays booked out. Internal: the workshop carries the cost, no invoice. Goodwill: invoiced to the configured payer. Otherwise undo the issue and return the part to stock.",
+      "undo": "Undo issue",
+      "undoAria": "Undo issue: {{part}}",
+      "bearer": "Cost goes to",
+      "reason": "Reason",
+      "splitOff": "Goodwill/internal: “Split invoicing” is off",
+      "noGoodwillPayer": "Goodwill: no payer set up",
+      "undoFirst": "Undo the issue first",
+      "reasonMissing": "Enter a reason",
+      "loading": "Checking issued parts",
+      "loadFailed": "Issued parts not loaded",
+      "retry": "Reload"
+    },
     "fieldsMissing": "Fill in name, date, time and amount",
     "cancel": "Cancel",
     "confirm": "Apply",

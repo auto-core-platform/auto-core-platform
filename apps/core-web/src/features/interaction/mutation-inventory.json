@@ -334,6 +334,12 @@
       "serverConfirmedReason": "Lifting a legacy GDPR restriction requires server-side audit logging and role authorization."
     },
     {
+      "operationId": "customer.erase",
+      "owningHook": "useEraseCustomer",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "GDPR erasure is irreversible and guarded by the server (loaner out, open reservations, roles); the client cannot predict or roll it back."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",
@@ -818,6 +824,13 @@
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
     },
     {
+      "operationId": "loaner.correct-return",
+      "owningHook": "useCorrectLoanerReturn",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
+    },
+    {
       "operationId": "loaner.noShow",
       "owningHook": "useNoShowLoanerBooking",
       "sourceFile": "api/loaner-vehicles.ts",
@@ -977,6 +990,13 @@
       "sourceFile": "api/online-booking.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Updating an appointment type enforces role, the online_booking flag and per-tenant name uniqueness on the server."
+    },
+    {
+      "operationId": "tyreStorage.billStorageFee",
+      "owningHook": "useBillTyreStorageFee",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
     },
     {
       "operationId": "tyreStorage.updateSettings",
@@ -1431,7 +1451,7 @@
       "owningHook": "useResolveWorkshopExtraWork",
       "sourceFile": "api/workshop-extra-work.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations or records the customer's consent; completion and invoicing unlock only after the server confirms."
+      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations, moves issued lines to another cost bearer or records the customer's consent; completion and invoicing unlock only after the server confirms."
     },
     {
       "operationId": "workshop.warranty-claim.delete",

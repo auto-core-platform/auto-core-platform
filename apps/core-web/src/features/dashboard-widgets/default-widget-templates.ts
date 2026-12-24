@@ -21,6 +21,7 @@ const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
 /** A finished or invoiced car can still be waiting for its owner; the pickup filter drops handed over cars. */
 const NOT_CANCELLED_STATUSES = `${OPEN_ORDER_STATUSES},COMPLETED,INVOICED`
 const READY_HREF = '/workshop/orders?filter_status=pickup'
+const TODAY_HREF = '/workshop/orders?filter_status=today'
 
 /**
  * Role defaults in display order. A role gets exactly the templates whose read permission it holds. Today, ready and
@@ -32,7 +33,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'workshop.order.read',
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
-    href: '/workshop/orders?filter_status=today',
+    href: TODAY_HREF,
     displayType: 'metric',
     metricCalculation: 'count',
   },
@@ -126,9 +127,9 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
 ]
 
 /**
- * Links role defaults were stored with before: all completed orders, handed over or not (AUT-2849), and every order
- * ever invoiced (AUT-2863). `names` are the template key and the DE/EN titles the edit dialog stored as the name.
- * The API repairs the same links on edit.
+ * Links role defaults were stored with before: all completed orders, handed over or not (AUT-2849), every order ever
+ * invoiced (AUT-2863), and today's appointments without the walk-ins (AUT-2872). `names` are the template key and the
+ * DE/EN titles the edit dialog stored as the name. The API repairs the same links on edit.
  */
 const OUTDATED_TEMPLATE_LINKS: readonly { names: readonly string[]; href: string; current: string }[] = [
   {
@@ -140,6 +141,11 @@ const OUTDATED_TEMPLATE_LINKS: readonly { names: readonly string[]; href: string
     names: ['workshopByStatus', 'Aufträge nach Status', 'Orders by status'],
     href: '/workshop/orders',
     current: OPEN_ORDERS_BY_STATUS_HREF,
+  },
+  {
+    names: ['workshopToday', 'Heute geplant', 'Planned today'],
+    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`,
+    current: TODAY_HREF,
   },
 ]
 

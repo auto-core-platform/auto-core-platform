@@ -117,6 +117,29 @@ export function parseVehicleSupervisionChanges(
     .map((change) => ({ ...change, fields }))
 }
 
+export type CustomerProposalDuplicate = {
+  customerId: string
+  initials: string
+  reason: 'phone' | 'vat_id'
+}
+
+/** The existing customers a proposal shares the phone number or UID with (AUT-2822), as the dialog warns. */
+export function parseCustomerProposalDuplicates(previewJson: unknown): CustomerProposalDuplicate[] {
+  if (!isRecord(previewJson)) return []
+  for (const key of ['result', 'preview']) {
+    const section = previewJson[key]
+    if (!isRecord(section) || !Array.isArray(section.duplicate_candidates)) continue
+    return section.duplicate_candidates.flatMap((entry: unknown) => {
+      if (!isRecord(entry) || typeof entry.customer_id !== 'string' || !Array.isArray(entry.match_reasons)) return []
+      const reasons: unknown[] = entry.match_reasons
+      const reason = (['phone', 'vat_id'] as const).find((candidate) => reasons.includes(candidate))
+      if (!reason) return []
+      return [{ customerId: entry.customer_id, initials: optionalString(entry.display_name_initials) ?? '', reason }]
+    })
+  }
+  return []
+}
+
 export function formatCustomerProposalFieldName(field: string): string {
   const key = `changePreview.fields.${field}`
   if (i18n.exists(key, { ns: NS })) {

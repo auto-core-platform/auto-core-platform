@@ -17,7 +17,7 @@ export default function DashboardPage() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   return (
-    <div className="space-y-8 max-sm:space-y-4">
+    <div className="space-y-8 max-sm:space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('dashboard.title')}</h1>

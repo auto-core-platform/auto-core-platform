@@ -58,8 +58,14 @@ describe('slot create link', () => {
 })
 
 describe('bay-only prefill', () => {
-  it('prefills only the bay from a capacity cell link', () => {
-    expect(parseCreatePrefillParams(new URLSearchParams('date=2026-10-15&bayId=b&action=create'))).toEqual({ bayId: 'b' })
+  it('asks for a time suggestion on the day of a capacity cell link', () => {
+    expect(parseCreatePrefillParams(new URLSearchParams('date=2026-10-15&bayId=b&action=create'))).toEqual({ bayId: 'b', suggestDate: '2026-10-15' })
+  })
+
+  it('suggests nothing without a usable day or with half a window', () => {
+    for (const query of ['bayId=b', 'bayId=b&date=morgen', `bayId=b&date=2026-10-15&start=${slot.startAt}`]) {
+      expect(parseCreatePrefillParams(new URLSearchParams(query))).toEqual({ bayId: 'b' })
+    }
   })
 })
 

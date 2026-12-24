@@ -106,13 +106,13 @@ describe('invoice default widget requests', () => {
 describe('workshop default widget requests', () => {
   const workshopTemplates = DASHBOARD_WIDGET_TEMPLATES.filter((template) => template.sourceKey === 'workshop-orders')
 
-  it('WHEN the today widget loads THEN the API gets statuses and the Vienna day range, nothing is filtered twice on the client', () => {
+  it('WHEN the today widget loads THEN the API gets statuses and "today" for the site, nothing is filtered twice on the client (AUT-2872)', () => {
     const today = workshopTemplates.find((template) => template.templateKey === 'workshopToday')
     const request = resolveWidgetRequest(today?.href ?? '', '2026-12-20')
     const url = new URL(request?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
-    expect(url.searchParams.get('scheduledFrom')).toBe('2026-12-19T23:00:00.000Z')
-    expect(url.searchParams.get('scheduledBefore')).toBe('2026-12-20T23:00:00.000Z')
+    expect(url.searchParams.get('workshopDay')).toBe('today')
+    expect(url.searchParams.get('scheduledFrom')).toBeNull()
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)
   })
@@ -136,6 +136,15 @@ describe('workshop default widget requests', () => {
     const params = new URL(resolveWidgetRequest(ready?.href ?? '')?.apiUrl ?? '', 'http://localhost').searchParams
     expect(params.get('readyForPickup')).toBe('true')
     expect(params.get('statuses')).toBeNull()
+  })
+
+  it('WHEN a today widget was stored before AUT-2872 THEN it is read with the today view, which holds walk-ins; own names stay', () => {
+    const open = '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS'
+    const old = `${open}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`
+    for (const name of ['workshopToday', 'Heute geplant', 'Planned today']) {
+      expect(withCurrentTemplateHref({ name, href: old }).href).toBe('/workshop/orders?filter_status=today')
+    }
+    expect(withCurrentTemplateHref({ name: 'Meine Termine', href: old }).href).toBe(old)
   })
 
   it('WHEN a ready widget was stored before AUT-2849 THEN it is read with the pickup link; own names stay', () => {

@@ -66,6 +66,11 @@ function matchesDuplicateCheckWhere(
     if (Array.isArray(where.OR)) {
       const phone = asString(row.phone);
       const matched = where.OR.some((clause) => {
+        const digits = (clause as { phone_digits?: { contains?: string } })
+          .phone_digits?.contains;
+        if (typeof digits === 'string') {
+          return asString(row.phone_digits).includes(digits);
+        }
         const contains = (clause as { phone?: { contains?: string } }).phone
           ?.contains;
         return (

@@ -8,6 +8,7 @@ import deSettings from '../../../../../locales/de/settings.json'
 import { AccountingExportSettingsPanel } from './accounting-export-settings-panel'
 
 const updateProfile = vi.hoisted(() => vi.fn())
+const previewExport = vi.hoisted(() => vi.fn())
 
 const data = vi.hoisted(() => {
   const entity = (id: string, name: string) => ({
@@ -56,7 +57,7 @@ vi.mock('@/api/site-admin', async (importOriginal) => ({
 vi.mock('@/api/useFinance', () => ({ useFinanceSettings: () => ({ data: undefined }) }))
 vi.mock('@/api/tenant-members', () => ({ useTenantMembers: () => ({ data: undefined }) }))
 vi.mock('@/api/useAccountingExports', () => ({
-  usePreviewAccountingExport: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  usePreviewAccountingExport: () => ({ mutateAsync: previewExport, isPending: false }),
   useGenerateAccountingExport: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAccountingExports: () => ({ data: data.emptyHistory, isLoading: false }),
   useAccountingExportDetail: () => ({ data: null, isLoading: false }),
@@ -83,5 +84,42 @@ describe('Accounting export settings entity switch (AUT-3322)', () => {
     unmount()
 
     expect(updateProfile.mock.calls.every(([payload]) => payload.legalEntityId === 'le-a')).toBe(true)
+  })
+
+  it('AUT-2896: keeps Generate disabled while the profile shows an invalid account', async () => {
+    previewExport.mockResolvedValue({
+      legalEntityId: 'le-a',
+      dateFrom: '2026-01-01',
+      dateTo: '2026-01-31',
+      profileVersion: 1,
+      previewHash: 'hash',
+      documentCount: 1,
+      rowCount: 1,
+      totals: [],
+      blockers: [],
+      overlaps: [],
+      leftOut: { documentCount: 0, grossTotal: '0.00', documents: [] },
+      canGenerate: true,
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports={true} />
+      </MemoryRouter>,
+    )
+    const texts = deSettings.accountingExport
+    fireEvent.change(screen.getByLabelText(texts.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(texts.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: texts.actions.preview }))
+    const generate = screen.getByRole('button', { name: texts.actions.generate })
+    await waitFor(() => expect(generate).toBeEnabled())
+
+    const account = deSettings.legalEntities.profile.purchaseExpenseAccount.label
+    fireEvent.change(screen.getByLabelText(account), { target: { value: '12a' } })
+
+    await waitFor(() => expect(generate).toBeDisabled())
+    expect(generate).toHaveAccessibleDescription(texts.generateReason.profileInvalid)
+    // Past the autosave debounce, where the save of the valid part reports success.
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(generate).toBeDisabled()
   })
 })

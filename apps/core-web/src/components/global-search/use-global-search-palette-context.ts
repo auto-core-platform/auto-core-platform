@@ -9,7 +9,7 @@ import { useDueTyreSets } from '@/api/tyre-storage'
 import { createAutosignPageActions } from '@/features/actions/autosign-connection-actions'
 import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-privacy-actions'
 import { useCanToggleDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
-import { createDashboardAddWidgetAction, createDashboardToggleCardsAction } from '@/features/actions/dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction, createDashboardToggleCardsAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createInvoiceListActions } from '@/features/actions/invoice-actions'
@@ -116,13 +116,18 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
   [APP_ROUTE_PATHS.dashboard]: (c) => {
-    const action = createDashboardAddWidgetAction(c.translations.workshop)
+    const add = createDashboardAddWidgetAction(c.translations.workshop)
     const cards = createDashboardToggleCardsAction(c.translations.workshop, c.canToggleDashboardCards)
+    const reset = createDashboardResetWidgetsAction(c.translations.workshop)
     return mapRegistryActionsToPalette(
-      [action, cards],
+      [add, cards, reset],
       c.access,
       {},
-      { openSourcePicker: () => openDialog(c, action.id), openCardsMenu: () => openDialog(c, cards.id) },
+      {
+        openSourcePicker: () => openDialog(c, add.id),
+        openCardsMenu: () => openDialog(c, cards.id),
+        openResetConfirm: () => openDialog(c, reset.id),
+      },
       () => '',
     )
   },
