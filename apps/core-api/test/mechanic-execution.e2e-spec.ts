@@ -941,6 +941,75 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(line.item_no).toBe('');
   });
 
+  it('PATCH line-items adds, changes and deletes other lines beside an open request without a number (AUT-4399)', async () => {
+    const task = await runWithTenantContext(tenantId, async () =>
+      basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title: 'Open request replace',
+          sequence: 98,
+        },
+      }),
+    );
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const description = 'Dichtung ohne Nummer';
+    const requested = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ description, qty: 2 })
+      .expect(201);
+    const requestLine = {
+      id: requested.body.id as string,
+      type: 'PART',
+      itemNo: '',
+      description,
+      qty: 2,
+      unitPrice: 0,
+    };
+    const fee = (itemNo: string, qty = 1) => ({
+      type: 'FEE',
+      itemNo,
+      description: itemNo,
+      qty,
+      unitPrice: 5,
+    });
+    const replace = (expectedLineItemsVersion: number, items: object[]) =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}/tasks/${task.id}/line-items`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ expectedLineItemsVersion, items });
+    const lines = () =>
+      prisma.workshopTaskLineItem.findMany({
+        where: { tenant_id: tenantId, workshop_task_id: task.id },
+      });
+    const idOf = async (itemNo: string) =>
+      (await lines()).find((line) => line.item_no === itemNo)!.id;
+
+    await replace(0, [requestLine, fee('KEEP'), fee('DROP')]).expect(200);
+    const keep = { ...fee('KEEP', 3), id: await idOf('KEEP') };
+    await replace(1, [requestLine, keep]).expect(200);
+
+    expect(await lines()).toHaveLength(2);
+    expect(
+      (await lines()).find((line) => line.id === requestLine.id),
+    ).toMatchObject({
+      item_no: '',
+      description,
+      quantity: new Prisma.Decimal(2),
+      part_execution_status: 'REQUESTED',
+    });
+    expect(
+      (await lines()).find((line) => line.id === keep.id)?.quantity,
+    ).toEqual(new Prisma.Decimal(3));
+
+    // A normal part line still needs a number, new or stored.
+    const noNumber = { ...fee(''), type: 'PART', description: 'No number' };
+    await replace(2, [requestLine, keep, noNumber]).expect(400);
+    await replace(2, [requestLine, { ...keep, itemNo: '' }]).expect(400);
+    expect(await lines()).toHaveLength(2);
+  });
+
   it('GET /tasks/:taskId/part-suggestions returns no prices and rejects non-TECH with 403 (AUT-1484)', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/mechanic/tasks/${taskCId}/part-suggestions`)
