@@ -53,6 +53,7 @@ type OrderRowForPdfGeneration = {
   id: string;
   order_number: string;
   status: string;
+  purpose: WorkshopOrderForPdf['purpose'];
   odometer: number | null;
   fuel_level: number | null;
   reported_issue: string | null;
@@ -258,6 +259,7 @@ export class WorkshopPdfService {
         id: true,
         order_number: true,
         status: true,
+        purpose: true,
         odometer: true,
         fuel_level: true,
         reported_issue: true,
@@ -302,6 +304,7 @@ export class WorkshopPdfService {
       id: order.id,
       order_number: order.order_number,
       status: order.status,
+      purpose: order.purpose,
       odometer: order.odometer,
       fuel_level: order.fuel_level,
       reported_issue: order.reported_issue,

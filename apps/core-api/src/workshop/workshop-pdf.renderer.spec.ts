@@ -350,12 +350,25 @@ describe('WorkshopPdfRenderer', () => {
     expect(await printedText(order)).toContain('Links \uFFFD rechts');
   });
 
-  it('refuses the same character on a job card without a signed check-in', async () => {
+  it('refuses the same character on a job card that can still be edited', async () => {
     const order = buildWorkshopPdfFixtureOrder({
       reported_issue: 'Links → rechts',
     });
 
     await expect(render(order)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it.each([
+    { status: 'INVOICED' },
+    { status: 'CANCELLED' },
+    { status: 'COMPLETED', purpose: 'STOCK_PREP' as const },
+  ])('prints a locked order with a substitute: %o', async (locked) => {
+    const order = buildWorkshopPdfFixtureOrder({
+      reported_issue: 'Links → rechts',
+      ...locked,
+    });
+
+    expect(await printedText(order)).toContain('Links \uFFFD rechts');
   });
 
   it('leaves out an undecodable photo but refuses an undecodable signature', async () => {

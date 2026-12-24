@@ -1,4 +1,4 @@
-import type { DisplayLanguage } from '@prisma/client';
+import type { DisplayLanguage, WorkshopOrderStatus } from '@prisma/client';
 import { createDocumentNumberFormatter } from '../common/format/document-number-format.js';
 import { formatLocaleForDisplayLanguage } from '../common/i18n/display-language.js';
 import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
@@ -26,6 +26,7 @@ import {
   workshopOdometerText,
   workshopVehicleHeading,
 } from './workshop-pdf.content.js';
+import { isOrderEditable } from './workshop-order.helpers.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
 
 export type WorkshopDocumentOptions = {
@@ -228,8 +229,13 @@ export async function buildWorkshopOrderDocument(
   return {
     logoPng: branding?.logo ? options.logoPng : undefined,
     images: checkIn.images,
-    // A signed check-in is frozen: nobody can correct its text, and it is archived as evidence.
-    substituteUnsupported: Boolean(order.check_in),
+    // Text nobody can correct any more: a signed check-in, or an order that can no longer be edited.
+    substituteUnsupported:
+      Boolean(order.check_in) ||
+      !isOrderEditable({
+        status: order.status as WorkshopOrderStatus,
+        purpose: order.purpose,
+      }),
     snapshot: {
       schema_version: 2,
       tenant_id: options.tenantId,

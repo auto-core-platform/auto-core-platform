@@ -115,9 +115,14 @@ describe('Kaufvertrag document', () => {
   const render = async (
     snapshot: ReturnType<typeof buildKaufvertragSnapshot>,
     logo?: Buffer,
+    saleStatus: 'DRAFT' | 'INVOICED' = 'DRAFT',
   ) => {
     const { pages } = await inspectPdf(
-      await renderer.render(snapshot, { tenantId: TENANT, logoPng: logo }),
+      await renderer.render(snapshot, {
+        tenantId: TENANT,
+        logoPng: logo,
+        saleStatus,
+      }),
     );
     return { pages, text: pages.map((page) => page.text).join(' ') };
   };
@@ -183,6 +188,18 @@ describe('Kaufvertrag document', () => {
     expect(text).toContain('Gewährleistung');
   });
 
+  it('prints an invoiced sale with a substitute, but refuses the character in a draft', async () => {
+    const snapshot = buildKaufvertragSnapshot({
+      ...BASE_INPUT,
+      garantie: { months: 12, terms: 'Verschleiß ≥ 3 mm' },
+    });
+
+    const { text } = await render(snapshot, undefined, 'INVOICED');
+
+    expect(text).toContain('Verschleiß \uFFFD 3 mm');
+    await expect(render(snapshot)).rejects.toMatchObject({ status: 422 });
+  });
+
   it('uses the frozen logo and fails closed when its bytes differ', async () => {
     const snapshot = buildKaufvertragSnapshot({
       ...BASE_INPUT,
@@ -207,6 +224,7 @@ describe('Kaufvertrag document', () => {
       renderer.render(snapshot, {
         tenantId: TENANT,
         logoPng: Buffer.from('other'),
+        saleStatus: 'DRAFT',
       }),
     ).rejects.toMatchObject({
       response: { code: 'BRAND_RENDER_INPUT_UNAVAILABLE' },
@@ -219,10 +237,15 @@ describe('Kaufvertrag document', () => {
       seller: { ...BASE_INPUT.seller, name: 'A'.repeat(400) },
     });
 
-    const document = buildKaufvertragDocument(TENANT, snapshot, undefined);
+    const document = buildKaufvertragDocument(
+      TENANT,
+      snapshot,
+      undefined,
+      'DRAFT',
+    );
 
-    expect(
-      document.snapshot.branding.tokens.header_text.length,
-    ).toBeLessThan(400);
+    expect(document.snapshot.branding.tokens.header_text.length).toBeLessThan(
+      400,
+    );
   });
 });

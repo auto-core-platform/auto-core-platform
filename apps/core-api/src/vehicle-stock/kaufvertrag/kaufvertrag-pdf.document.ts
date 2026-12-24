@@ -1,3 +1,4 @@
+import type { VehicleSaleStatus } from '@prisma/client';
 import { resolveDocumentLanguage } from '../../common/i18n/locale-resolution.js';
 import { createPdfTranslator } from '../../common/i18n/pdf-i18n.js';
 import { DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS } from '../../document-branding/document-branding-limits.js';
@@ -132,12 +133,15 @@ export function buildKaufvertragDocument(
   tenantId: string,
   snapshot: KaufvertragSnapshot,
   logoPng: Buffer | undefined,
+  saleStatus: VehicleSaleStatus,
 ): TypstDocument {
   const { sale } = snapshot;
   const { t, label } = kaufvertragWording(snapshot);
   const meta = `${label('contractNumberLabel')} ${sale.sale_number} · ${label('contractDateLabel')} ${formatDeDay(sale.contract_concluded_at)} · ${label('handoverLabel')} ${formatDeDay(sale.handed_over_at)}`;
   return {
     logoPng: snapshot.branding.logo ? logoPng : undefined,
+    // The guarantee terms can only be edited while the sale is a draft.
+    substituteUnsupported: saleStatus !== 'DRAFT',
     snapshot: {
       schema_version: 2,
       tenant_id: tenantId,

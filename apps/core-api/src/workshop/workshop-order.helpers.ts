@@ -201,6 +201,18 @@ export function assertOrderEditable(order: {
   }
 }
 
+/** False once the order's texts are locked: invoiced, cancelled or a completed stock-prep order. */
+export function isOrderEditable(
+  order: Parameters<typeof assertOrderEditable>[0],
+): boolean {
+  try {
+    assertOrderEditable(order);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type LineWithReservations = {
   parts_reservations?: (BlockingPartReservationInput & {
     quantity_consumed: Prisma.Decimal;

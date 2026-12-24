@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import type { VehicleSaleStatus } from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import { brandRenderInputUnavailable } from '../../invoices/invoice-pdf-branding.helpers.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
@@ -12,13 +13,18 @@ export class KaufvertragPdfRenderer {
 
   async render(
     snapshot: KaufvertragSnapshot,
-    assets: { tenantId: string; logoPng?: Buffer },
+    assets: {
+      tenantId: string;
+      saleStatus: VehicleSaleStatus;
+      logoPng?: Buffer;
+    },
   ): Promise<Buffer> {
     this.assertFrozenLogo(snapshot, assets.logoPng);
     const document = buildKaufvertragDocument(
       assets.tenantId,
       snapshot,
       assets.logoPng,
+      assets.saleStatus,
     );
     return Sentry.startSpan(
       { name: 'Render Kaufvertrag PDF', op: 'pdf.render' },

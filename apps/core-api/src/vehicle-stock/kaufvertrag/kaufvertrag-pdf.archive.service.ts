@@ -75,6 +75,7 @@ export class KaufvertragPdfArchiveService {
     const pdf = await this.renderer.render(prepared.snapshot, {
       tenantId,
       logoPng,
+      saleStatus: prepared.saleStatus,
     });
 
     try {

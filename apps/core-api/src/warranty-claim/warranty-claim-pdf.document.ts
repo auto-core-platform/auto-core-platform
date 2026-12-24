@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isWarrantyClaimContentEditable } from './warranty-claim.rules.js';
 import { DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS } from '../document-branding/document-branding-limits.js';
 import { formatViennaDateTime } from '../common/i18n/vienna-date-time.js';
 import {
@@ -147,6 +148,8 @@ export function buildWarrantyClaimDocument(
   const sellerText = decorative(seller.name);
   return {
     logoPng: logo?.bytes,
+    // Complaint, cause and lines are frozen once the claim leaves DRAFT.
+    substituteUnsupported: !isWarrantyClaimContentEditable(claim.status),
     snapshot: {
       schema_version: 2,
       tenant_id: tenantId,

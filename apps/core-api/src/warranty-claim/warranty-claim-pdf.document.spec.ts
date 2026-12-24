@@ -163,6 +163,18 @@ describe('warranty claim PDF document', () => {
     expect(JSON.stringify(snapshot.blocks)).toContain('<Lang');
   });
 
+  it('prints a submitted claim with a substitute, but refuses the character in a draft', async () => {
+    const complaint = 'Widerstand 5 Ω';
+
+    const submitted = await textOf(content({ claim: claim({ complaint }) }));
+    const draft = textOf(
+      content({ claim: claim({ complaint, status: 'DRAFT' }) }),
+    );
+
+    await expect(draft).rejects.toMatchObject({ status: 422 });
+    expect(JSON.stringify(submitted)).toContain('Widerstand 5 \uFFFD');
+  });
+
   it('no longer loads a browser', () => {
     const source = readFileSync(
       new URL('./warranty-claim-pdf.renderer.ts', import.meta.url),
