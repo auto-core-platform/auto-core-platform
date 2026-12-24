@@ -52,6 +52,22 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_MANUAL_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ORDER_CANCELLED": {
       "public": true,
       "params": []
@@ -4067,6 +4083,10 @@
       "public": true,
       "params": []
     },
+    "ROUNDING_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "RRP_MISSING_FOR_MARGIN_RULE": {
       "public": true,
       "params": []
@@ -4777,6 +4797,10 @@
       "params": []
     },
     "TYRE_FEE_ORDER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_FEE_SET_NOT_STORED": {
       "public": true,
       "params": []
     },
