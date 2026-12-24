@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Customer } from '@prisma/client';
 import { ZodError } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { resolveCompanyCountry } from './customer-company-country.js';
 import { assertValidDefaultBillTo } from './customer-bill-to.helpers.js';
 import {
   findBlockingDuplicateCandidates,
@@ -62,6 +63,9 @@ type ProposalContext = {
   tenantId: string;
 };
 
+const companyOf = (context: ProposalContext): Promise<string> =>
+  resolveCompanyCountry(context.prisma, context.tenantId);
+
 /** Builds the proposal payload of a create proposal. */
 export async function enrichCustomerCreateProposal(
   context: ProposalContext,
@@ -69,7 +73,7 @@ export async function enrichCustomerCreateProposal(
 ): Promise<CustomerCreateProposalPayload> {
   const parsed = proposeCustomerCreateInputSchema.parse(input);
   const fields = pickSubmittedFields(parsed) as CustomerCreateFields;
-  assertCustomerProposalFieldsValid(null, fields);
+  assertCustomerProposalFieldsValid(null, fields, await companyOf(context));
   const candidates = await findDuplicateCandidates(
     context.prisma,
     context.tenantId,
@@ -102,7 +106,11 @@ export async function enrichCustomerUpdateProposal(
         'CUSTOMER_NO_CHANGES: the submitted changes match the current customer data',
     });
   }
-  assertCustomerProposalFieldsValid(customer, changes);
+  assertCustomerProposalFieldsValid(
+    customer,
+    changes,
+    await companyOf(context),
+  );
   const candidates = await findDuplicateCandidates(
     context.prisma,
     context.tenantId,
@@ -189,7 +197,11 @@ export async function applyCustomerCreateProposal(
     proposal.fields.email,
     proposal.fields.vat_id,
   );
-  const data = toCustomerCreateData(proposal.fields, context.tenantId);
+  const data = toCustomerCreateData(
+    proposal.fields,
+    context.tenantId,
+    await companyOf(context),
+  );
   const created = await context.prisma.customer.create({ data });
   return proposalOutcome(context, 'create', created, {}, proposal.fields);
 }
@@ -216,7 +228,11 @@ export async function applyCustomerUpdateProposal(
       proposal.changes.default_bill_to_customer_id,
     );
   }
-  const data = toCustomerUpdateData(customer, proposal.changes);
+  const data = toCustomerUpdateData(
+    customer,
+    proposal.changes,
+    await companyOf(context),
+  );
   const updated = await context.prisma.customer.update({
     where: { id: customer.id },
     data,

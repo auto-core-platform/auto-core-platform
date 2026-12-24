@@ -44,6 +44,7 @@ const e2eAuthSession: AuthSession = {
   defaultLocale: 'de',
   formatLocale: 'de-AT',
   effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+  companyCountryIso: 'AT',
   bankReconciliationEnabled: false,
   dunningEnabled: false,
   tyreQrScanEnabled: false,

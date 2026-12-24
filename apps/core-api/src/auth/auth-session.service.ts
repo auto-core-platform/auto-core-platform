@@ -29,6 +29,7 @@ import { resolveUserLanguage } from '../common/i18n/locale-resolution.js';
 import { isMembershipCurrentlyValid } from './membership-validity.js';
 import {
   resolveCountryPack,
+  type CountryIso,
   type CountryCapabilities,
 } from '../common/country-pack/country-pack.registry.js';
 
@@ -100,6 +101,8 @@ export type AuthSession = {
   defaultLocale: DisplayLanguage;
   formatLocale: string;
   effectiveCapabilities: CountryCapabilities | null;
+  /** AUT-4404: country of the active site's company; new customers start with it. */
+  companyCountryIso?: CountryIso | null;
   bankReconciliationEnabled: boolean;
   dunningEnabled: boolean;
   tyreQrScanEnabled: boolean;
@@ -160,6 +163,16 @@ function financeModuleFlags(
   return {
     bankReconciliationEnabled: settings?.bank_reconciliation_enabled ?? false,
     dunningEnabled: settings?.dunning_enabled ?? false,
+  };
+}
+
+/** The session fields that follow from the country of the active site's company. */
+function companyFields(country: CountryIso | undefined) {
+  return {
+    effectiveCapabilities: country
+      ? resolveCountryPack(country).capabilities
+      : null,
+    companyCountryIso: country ?? null,
   };
 }
 
@@ -331,10 +344,7 @@ export class AuthSessionService {
     ]);
     return {
       ...session,
-      effectiveCapabilities: membership
-        ? resolveCountryPack(membership.site.legal_entity.country_iso)
-            .capabilities
-        : null,
+      ...companyFields(membership?.site.legal_entity.country_iso),
       ...financeModuleFlags(financeSettings),
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
       onlineBookingEnabled: tenantFlags?.online_booking_enabled ?? false,

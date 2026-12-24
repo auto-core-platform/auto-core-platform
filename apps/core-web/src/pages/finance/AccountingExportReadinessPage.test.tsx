@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -105,6 +105,10 @@ function SettingsLocationProbe() {
   return <div>{`${location.pathname}${location.search}`}</div>
 }
 
+function UrlProbe() {
+  return <div data-testid="readiness-url">{useLocation().search}</div>
+}
+
 function renderPage(initialPath: string = APP_ROUTE_PATHS.accountingExportReadiness) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -116,7 +120,12 @@ function renderPage(initialPath: string = APP_ROUTE_PATHS.accountingExportReadin
         <Routes>
           <Route
             path={APP_ROUTE_PATHS.accountingExportReadiness}
-            element={<AccountingExportReadinessPage />}
+            element={
+              <>
+                <AccountingExportReadinessPage />
+                <UrlProbe />
+              </>
+            }
           />
           <Route
             path={APP_ROUTE_PATHS.salesInvoiceDetail}
@@ -382,11 +391,103 @@ describe('AccountingExportReadinessPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('sends the default date sort to the API', () => {
+  it('sends the blocked-first status sort to the API by default', () => {
     renderPage()
 
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sortField: 'date', sortDirection: 'asc' }),
+      expect.objectContaining({ sortField: 'status', sortDirection: 'asc' }),
+    )
+  })
+
+  it.each([
+    ['blocked', 'BLOCKED'],
+    ['exportable', 'EXPORTABLE'],
+  ] as const)(
+    'AUT-2889: the %s card filters by status, drops the other list filters and toggles off again',
+    async (card, status) => {
+      renderPage(
+        `${APP_ROUTE_PATHS.accountingExportReadiness}?reason=CANCELLED_DOCUMENT&documentKind=INVOICE&search=RE-2026&page=2`,
+      )
+      const button = () => screen.getByRole('button', { name: deFinance.accountingExportReadiness[card] })
+      expect(button()).toHaveAttribute('aria-pressed', 'false')
+
+      fireEvent.click(button())
+
+      expect(button()).toHaveAttribute('aria-pressed', 'true')
+      // The search term leaves with the table's debounce.
+      await waitFor(() =>
+        expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status, reason: undefined, documentKind: undefined, search: undefined, page: 1 }),
+        ),
+      )
+
+      fireEvent.click(button())
+
+      expect(button()).toHaveAttribute('aria-pressed', 'false')
+      expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: undefined }),
+      )
+    },
+  )
+
+  it('AUT-2889: choosing a reason leaves the status filter, so an exportable filter cannot empty the list', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=EXPORTABLE`)
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: new RegExp(`^${deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY} \\d`),
+      }),
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined, reason: 'UNSUPPORTED_EXPORT_COUNTRY' }),
+    )
+  })
+
+  it('AUT-2889: the card filter is written to the URL, and a reload with it shows the card pressed', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.blocked }))
+    const search = screen.getByTestId('readiness-url').textContent ?? ''
+    expect(search).toContain('status=BLOCKED')
+
+    cleanup()
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}${search}`)
+    expect(screen.getByRole('button', { name: deFinance.accountingExportReadiness.blocked })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'BLOCKED' }),
+    )
+  })
+
+  it('AUT-2889: a status filter that matches nothing says so and can be reset', () => {
+    mockReadiness({ data: { ...readinessResponse, data: [], meta: { total: 0, page: 1, limit: 25, pageCount: 1 } } })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=BLOCKED`)
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.emptyState)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.accountingExportReadiness.resetFilters }))
+
+    expect(screen.getByTestId('readiness-url').textContent).not.toContain('status=')
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined }),
+    )
+  })
+
+  it('AUT-2889: a filtered list that cannot be loaded shows the error', () => {
+    mockReadiness({ error: new Error('boom') })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=BLOCKED`)
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('RE-2026-0002')).not.toBeInTheDocument()
+  })
+
+  it('AUT-2889: ignores an unknown status in the URL', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?status=NOPE`)
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined }),
     )
   })
 

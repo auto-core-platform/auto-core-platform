@@ -358,6 +358,11 @@ export function canManageCustomerConsent(access: Access | null | undefined): boo
   return can(access, 'customer.consent.record')
 }
 
+/** Lifting an Art. 21 objection is for owner and admin only. */
+export function canLiftCustomerPrivacyObjection(access: Access | null | undefined): boolean {
+  return can(access, 'customer.privacy_objection.lift')
+}
+
 /** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */
 export function canManagePrivacyTemplates(access: Access | null | undefined): boolean {
   return can(access, 'settings.integrations.autosign.manage') && canManageCustomerConsent(access)

@@ -125,6 +125,7 @@ describe('AuthSessionService effective capabilities', () => {
       });
       expect(session).toMatchObject({
         formatLocale: 'de-AT',
+        companyCountryIso: countryIso,
         effectiveCapabilities: {
           nova: enabled,
           pickerl57a: enabled,
