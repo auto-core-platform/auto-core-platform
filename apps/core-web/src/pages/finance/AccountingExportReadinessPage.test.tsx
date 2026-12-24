@@ -174,6 +174,35 @@ describe('AccountingExportReadinessPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('AUT-2888: each document shows its export status', () => {
+    const [first, second] = readinessResponse.data
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...first, exportedAt: '2026-04-05T10:00:00.000Z', changedSinceExport: true },
+          { ...second, exportedAt: null, changedSinceExport: false },
+        ],
+      },
+    })
+    renderPage()
+
+    expect(screen.getAllByText(/^Exportiert am /).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.exportStatus.changed).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.exportStatus.NOT_EXPORTED).length).toBeGreaterThan(0)
+  })
+
+  it('AUT-2888: the export status filter from the URL reaches the query', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?exportStatus=NOT_EXPORTED`)
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ exportStatus: 'NOT_EXPORTED' }),
+    )
+    expect(
+      screen.getByRole('combobox', { name: deFinance.accountingExportReadiness.exportStatus.label }),
+    ).toHaveTextContent(deFinance.accountingExportReadiness.exportStatus.NOT_EXPORTED)
+  })
+
   it('AUT-1307: the page hint next to the heading explains the page', async () => {
     renderPage()
 

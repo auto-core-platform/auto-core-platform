@@ -46,6 +46,8 @@ type MockOptions = {
   transaction: { id: string } & Record<string, unknown>
   suggestions: unknown[]
   referencedInvoices?: unknown[]
+  /** Open items of the previous system named in the reference (AUT-2978). */
+  legacyOpenItems?: unknown[]
   /** Transfers recorded by hand that the statement line can take over (AUT-2913). */
   recordedTransfers?: unknown[]
   onLink?: (body: unknown) => void
@@ -85,7 +87,7 @@ export async function mockBankTransactionSummary(page: Page, unmatchedCount = 1,
 }
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
-  const { transaction, suggestions, referencedInvoices = [], recordedTransfers = [], onConfirm, onUndo, onLink } = options
+  const { transaction, suggestions, referencedInvoices = [], recordedTransfers = [], legacyOpenItems = [], onConfirm, onUndo, onLink } = options
   // A validated scope, as in production: without it the list offers "Liste aktualisieren" and shifts the rows.
   await ensureDefaultScopeContextHandshake(page)
   await mockBankMatchOverview(page)
@@ -113,7 +115,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/suggestions`),
     (route) => {
       options.onSuggestions?.()
-      return route.fulfill(json({ data: suggestions, referencedInvoices, recordedTransfers }))
+      return route.fulfill(json({ data: suggestions, referencedInvoices, recordedTransfers, legacyOpenItems }))
     },
   )
   await page.route(
@@ -243,6 +245,7 @@ export async function mockFilterableBankList(
             last_import: lastImport,
             booked_until: '2026-11-30',
             gaps: [],
+            balance_issues: [],
           },
         ],
       }),

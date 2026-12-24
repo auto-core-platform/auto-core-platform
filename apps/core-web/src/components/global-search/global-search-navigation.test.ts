@@ -250,8 +250,11 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(found).not.toContain('/workshop/capacity?hours=3&action=find-slot')
   })
 
-  it('gives mechanics no navigation or create entries', () => {
-    expect(getPaletteSections(context('TECH'), '')).toEqual([])
+  it('gives mechanics only the tyre storage search, no navigation or create entries (AUT-4182)', () => {
+    expect(getPaletteSections(context('TECH'), '').flatMap((section) => hrefs(section))).toEqual(['/workshop/tyre-storage'])
+    expect(getPaletteSections(context('TECH'), 'kennzeichen').flatMap((section) => hrefs(section))).toEqual(['/workshop/tyre-storage'])
+    expect(getPaletteSections(context('TECH'), 'k:abc')).toEqual([])
+    expect(getPaletteSections(context('TECH'), 'rechnung')).toEqual([])
     const sectionItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
     expect(sectionItems).not.toContain('/workshop/intake')
     expect(sectionItems).not.toContain('/workshop/planner?action=create')
@@ -335,9 +338,9 @@ describe('permission parity with the former role rules', () => {
     expect(managers).toEqual(['OWNER', 'ADMIN'])
   })
 
-  it('offers palette sections to every role but TECH', () => {
+  it('offers palette sections to every role with access', () => {
     const offered = ROLES.filter((role) => getPaletteSections(context(role), '').length > 0)
-    expect(offered).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])
+    expect(offered).toEqual(['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO', 'ACCOUNTING'])
     expect(getPaletteSections({ access: accessForRole(null), platformRole: null }, '')).toEqual([])
   })
 })

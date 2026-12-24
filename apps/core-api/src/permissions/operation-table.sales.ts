@@ -281,6 +281,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-2921: the controller's filter answers a refusal with FISCAL_PERIOD_UNLOCK_FORBIDDEN.
+  'FiscalPeriodUnlockController.preview': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FiscalPeriodUnlockController.unlock': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
   'FinanceController.getSettings': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -421,6 +433,16 @@ export const SALES_OPERATIONS: OperationTable = {
   'AccountingExportController.download': op(
     'accounting_export.download',
     ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.closurePreview': op(
+    'legacy_open_item.close',
+    ADMINS,
+    'tenant',
+  ),
+  'LegacyOpenItemController.close': op(
+    'legacy_open_item.close',
+    ADMINS,
     'tenant',
   ),
   'LegacyOpenItemController.list': op(
@@ -598,6 +620,26 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerAdvertisingBlockController.get': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.set': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.remove': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.liftPrivacyObjection': op(
+    'customer.privacy_objection.lift',
+    ADMINS,
+    'tenant',
+  ),
   'CustomerPrivacyDeclarationController.create': op(
     'customer.privacy.signature.request',
     BACK_OFFICE,
@@ -697,6 +739,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileLegacy': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

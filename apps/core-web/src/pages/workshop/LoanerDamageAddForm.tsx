@@ -1,15 +1,23 @@
 import { Camera } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Label } from '@/components/ui/label'
 import { LoanerFormButton } from './LoanerFormButton'
-import { downscalePhoto, LOANER_DAMAGE_SKETCH_ROWS, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
+import { downscalePhoto, LOANER_DAMAGE_SKETCH_ROWS, type LoanerDamageZone } from './loaner-damage'
+import type { LoanerDamageCapture } from './use-loaner-damage-capture'
 
-function ZoneSketch({ zone, onSelect }: { zone: LoanerDamageZone | null; onSelect: (zone: LoanerDamageZone) => void }) {
+type SketchProps = {
+  zone: LoanerDamageZone | null
+  errorId: string | undefined
+  groupRef: React.Ref<HTMLDivElement>
+  onSelect: (zone: LoanerDamageZone) => void
+}
+
+function ZoneSketch({ zone, errorId, groupRef, onSelect }: SketchProps) {
   const { t } = useTranslation('workshop')
   return (
-    <div role='group' aria-label={t('loaner.damage.sketchLabel')} className='mx-auto grid max-w-xs grid-cols-3 gap-2'>
+    <div ref={groupRef} role='group' aria-label={t('loaner.damage.sketchLabel')} aria-describedby={errorId} className='mx-auto grid max-w-xs grid-cols-3 gap-2'>
       {LOANER_DAMAGE_SKETCH_ROWS.flat().map((cell) => (
         <LoanerFormButton
           key={cell}
@@ -26,14 +34,14 @@ function ZoneSketch({ zone, onSelect }: { zone: LoanerDamageZone | null; onSelec
   )
 }
 
-function PhotoPicker({ photo, onPhoto }: { photo: string | undefined; onPhoto: (photo: string) => void }) {
+function PhotoPicker({ photo, onFile }: { photo: string | undefined; onFile: (processing: Promise<string>) => Promise<void> }) {
   const { t } = useTranslation('workshop')
   const fileInput = useRef<HTMLInputElement>(null)
 
   async function handleFile(file: File | undefined) {
     if (!file) return
     try {
-      onPhoto(await downscalePhoto(file))
+      await onFile(downscalePhoto(file))
     } catch {
       toast.error(t('loaner.damage.photoFailed'))
     }
@@ -64,55 +72,72 @@ function PhotoPicker({ photo, onPhoto }: { photo: string | undefined; onPhoto: (
   )
 }
 
+/** Scrolls and focuses the field a save attempt found missing. */
+function useJumpToMissing(jump: LoanerDamageCapture['jump']) {
+  const sketchRef = useRef<HTMLDivElement>(null)
+  const noteRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!jump) return
+    const target = jump.field === 'zone' ? sketchRef.current?.querySelector('button') : noteRef.current
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView?.({ block: 'center' })
+  }, [jump])
+  return { sketchRef, noteRef }
+}
+
 /** Capture of one new damage: position on the sketch, description, optional camera photo. */
-export function LoanerDamageAddForm({ onAdd, full }: { onAdd: (draft: LoanerDamageDraft) => void; full: boolean }) {
+export function LoanerDamageAddForm({ capture }: { capture: LoanerDamageCapture }) {
   const { t } = useTranslation('workshop')
   const noteId = useId()
-  const [zone, setZone] = useState<LoanerDamageZone | null>(null)
-  const [note, setNote] = useState('')
-  const [photo, setPhoto] = useState<string | undefined>()
-  const [error, setError] = useState<'zone' | 'note' | null>(null)
-
-  function handleAdd() {
-    if (!zone) return setError('zone')
-    if (note.trim() === '') return setError('note')
-    onAdd({ key: crypto.randomUUID(), zone, note: note.trim(), photoDataUrl: photo })
-    setZone(null)
-    setNote('')
-    setPhoto(undefined)
-    setError(null)
-  }
+  const errorId = `${noteId}-error`
+  const { entry, error, full, patch } = capture
+  const { sketchRef, noteRef } = useJumpToMissing(capture.jump)
 
   return (
     <div className='space-y-3 rounded-md border border-dashed border-border p-3' data-testid='loaner-damage-add'>
-      <ZoneSketch zone={zone} onSelect={setZone} />
-      {error === 'zone' ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t('loaner.damage.zoneRequired')}
-        </p>
-      ) : null}
-      <div className='space-y-2'>
-        <Label htmlFor={noteId}>{t('loaner.damage.noteLabel')}</Label>
-        <input
-          id={noteId}
-          className='flex h-11 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm'
-          value={note}
-          maxLength={500}
-          aria-invalid={error === 'note'}
-          onChange={(event) => setNote(event.target.value)}
+      <fieldset className='min-w-0 space-y-3' disabled={full}>
+        <ZoneSketch
+          zone={entry.zone}
+          errorId={error === 'zone' ? errorId : undefined}
+          groupRef={sketchRef}
+          onSelect={(zone) => patch({ zone })}
         />
-        {error === 'note' ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {t('loaner.damage.noteRequired')}
+        {error === 'zone' ? (
+          <p id={errorId} role='alert' className='text-sm text-destructive'>
+            {t('loaner.damage.zoneRequired')}
           </p>
         ) : null}
-      </div>
-      <div className='flex flex-wrap items-center gap-2'>
-        <PhotoPicker photo={photo} onPhoto={setPhoto} />
-        <LoanerFormButton className='ml-auto h-11' disabled={full} onClick={handleAdd}>
-          {t('loaner.damage.add')}
+        <div className='space-y-2'>
+          <Label htmlFor={noteId}>{t('loaner.damage.noteLabel')}</Label>
+          <input
+            ref={noteRef}
+            id={noteId}
+            className='flex h-11 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm'
+            value={entry.note}
+            maxLength={500}
+            aria-invalid={error === 'note'}
+            aria-describedby={error === 'note' ? errorId : undefined}
+            onChange={(event) => patch({ note: event.target.value })}
+          />
+          {error === 'note' ? (
+            <p id={errorId} role='alert' className='text-sm text-destructive'>
+              {t('loaner.damage.noteRequired')}
+            </p>
+          ) : null}
+        </div>
+        <div className='flex flex-wrap items-center gap-2'>
+          <PhotoPicker photo={entry.photo} onFile={capture.takePhoto} />
+          <LoanerFormButton className='ml-auto h-11' disabled={full || capture.photoPending} onClick={capture.add}>
+            {t('loaner.damage.add')}
+          </LoanerFormButton>
+        </div>
+      </fieldset>
+      {full ? <p className='text-sm text-muted-foreground'>{t('loaner.damage.full')}</p> : null}
+      {capture.begun ? (
+        <LoanerFormButton variant='ghost' className='h-11' onClick={capture.clear}>
+          {t('loaner.damage.clear')}
         </LoanerFormButton>
-      </div>
+      ) : null}
     </div>
   )
 }

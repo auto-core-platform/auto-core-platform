@@ -13,7 +13,7 @@ import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelA
 import { createWorkshopPickBoxReturnedAction } from './workshop-pick-box-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
-import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
+import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
 import { createRevenueExportAction } from './revenue-actions'
@@ -168,6 +168,7 @@ import { createCustomerPrivacyActions } from './customer-privacy-actions'
 import { createCustomerGdprActions } from './customer-gdpr-actions'
 import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions } from './autosign-privacy-actions'
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
+import { createFinancePeriodUnlockAction } from './finance-period-unlock-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
@@ -377,9 +378,11 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
+      createLegacyOpenItemsCloseAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
       createRevenueExportAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createWorkshopKpiExportActions(passthroughT as TFunction<'reports'>)),
+      createFinancePeriodUnlockAction(passthroughT as TFunction<'settings'>),
       ...createAutosignPageActions(passthroughT as TFunction<'settings'>),
       ...createAutosignConnectionActions(passthroughT as TFunction<'settings'>),
       ...createAutosignPrivacyPageActions(passthroughT as TFunction<'settings'>),

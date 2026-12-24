@@ -1,6 +1,6 @@
 import type { LegacyReactTable as LegacyTable } from '@tanstack/react-table/legacy'
 import type { VirtualItem } from '@tanstack/react-virtual'
-import { useContext, type ReactNode } from 'react'
+import { Fragment, useContext, type ReactNode } from 'react'
 
 import { DataTableSuggestionContext } from './data-table-suggestions'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
@@ -82,7 +82,8 @@ function DataTableGridBodyRows<TData extends object>({
   const renderRow = (row: (typeof bodyRows)[number], virtualIndex?: number) => {
     const bodyRow = row as DataTableBodyRowModel<TData>
     const interaction = getRowInteraction(bodyRow, rowBehaviour)
-    return (
+    const detail = rowBehaviour?.renderRowDetail?.(bodyRow.original)
+    const tableRow = (
       <DataTableBodyRow
         key={row.id}
         row={bodyRow}
@@ -100,6 +101,17 @@ function DataTableGridBodyRows<TData extends object>({
             : undefined
         }
       />
+    )
+    // Always wrapped: a row that gains its detail must stay mounted, or the control that opened it loses focus.
+    return (
+      <Fragment key={row.id}>
+        {tableRow}
+        {detail ? (
+          <TableRow className="hover:bg-transparent">
+            <TableCell colSpan={visibleColumnCount} className="whitespace-normal p-0">{detail}</TableCell>
+          </TableRow>
+        ) : null}
+      </Fragment>
     )
   }
 
