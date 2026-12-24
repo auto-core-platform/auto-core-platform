@@ -5,9 +5,9 @@ import type { InvoiceItem } from '@/api/types'
 import {
   sumAmountPreview,
   toAmountApiLines,
-  validateNetAmount,
+  toQuantityApiLines,
+  validateAmountRow,
   type AmountCreditLine,
-  type AmountCreditUnit,
   type AmountValidation,
 } from '@/lib/credit-note-net-amount'
 
@@ -31,21 +31,11 @@ function buildLines(
   return items.flatMap((item) => {
     const remaining = remainingById.get(item.id)
     if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) <= 0) return []
-    return [
-      {
-        originalItemId: item.id,
-        description: item.description,
-        taxRate: Number(item.tax_rate),
-        remainingNet: remaining.remainingNet,
-        remainingTax: remaining.remainingTax,
-        remainingGross: remaining.remainingGross,
-        value: '',
-      },
-    ]
+    return [{ ...remaining, description: item.description, taxRate: Number(item.tax_rate), value: '', quantity: '' }]
   })
 }
 
-/** State of the amount-credit table (price reduction per line, in euros or percent) and what it sends and previews. */
+/** Rows of the price-reduction table (net reduction or returned quantity per line) and what they send and preview. */
 export function useAmountCreditLines(
   open: boolean,
   enabled: boolean,
@@ -53,12 +43,10 @@ export function useAmountCreditLines(
   items: readonly InvoiceItem[],
   marginScheme: boolean,
 ) {
-  const [unit, setUnit] = React.useState<AmountCreditUnit>('EUR')
   const [lines, setLines] = React.useState<AmountCreditLine[]>([])
 
   React.useEffect(() => {
     if (!open) return
-    setUnit('EUR')
     setLines([])
   }, [open])
 
@@ -72,19 +60,23 @@ export function useAmountCreditLines(
     const result = new Map<string, AmountValidation>()
     if (!enabled) return result
     lines.forEach((line) => {
-      if (!line.value.trim()) return
-      const error = validateNetAmount(line, unit)
+      const error = validateAmountRow(line)
       if (error) result.set(line.originalItemId, error)
     })
     return result
-  }, [enabled, lines, unit])
+  }, [enabled, lines])
 
-  const apiLines = React.useMemo(() => toAmountApiLines(lines, unit), [lines, unit])
-  const previewGross = React.useMemo(() => sumAmountPreview(lines, unit), [lines, unit])
-  const changeUnit = (next: AmountCreditUnit) => {
-    setUnit(next)
-    setLines((current) => current.map((line) => ({ ...line, value: '' })))
+  const apiLines = React.useMemo(() => toAmountApiLines(lines), [lines])
+  const quantityLines = React.useMemo(() => toQuantityApiLines(lines), [lines])
+  const previewGross = React.useMemo(() => sumAmountPreview(lines), [lines])
+
+  return {
+    lines,
+    setLines,
+    errors,
+    apiLines: [...quantityLines, ...apiLines],
+    quantityLines,
+    selectedCount: apiLines.length + quantityLines.length + errors.size,
+    previewGross,
   }
-
-  return { unit, changeUnit, lines, setLines, errors, apiLines, selectedCount: apiLines.length + errors.size, previewGross }
 }

@@ -35,6 +35,8 @@ export type MockReadinessOptions = {
   entity?: ReturnType<typeof createMockLegalEntity>;
   /** Fields merged over the generated readiness response (export profile, blockers, ...). */
   response?: Record<string, unknown>;
+  /** Drafts in the requested range (AUT-2894); default none. */
+  drafts?: { purchaseInvoices: number; creditNotes: number };
 };
 
 async function mockSession(page: Page, { role, locale = 'de' }: { role: string; locale?: string }) {
@@ -148,6 +150,7 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
     });
   });
   for (const [path, body] of [
+    ['/api/finance/accounting-export-readiness/drafts', JSON.stringify(options.drafts ?? { purchaseInvoices: 0, creditNotes: 0 })],
     ['/api/me/sites', '[]'],
     ['/api/saved-views', JSON.stringify({ data: [] })],
     ['/api/finance/settings', JSON.stringify(createMockListResponse([]))],

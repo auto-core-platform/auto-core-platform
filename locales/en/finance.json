@@ -109,6 +109,12 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "drafts": {
+      "title_one": "{{count}} draft in this period is not booked yet",
+      "title_other": "{{count}} drafts in this period are not booked yet",
+      "purchaseInvoices": "Incoming invoices: {{count}}",
+      "creditNotes": "Credit notes: {{count}}"
+    },
     "title": "Accounting export readiness",
     "pageHint": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
@@ -222,10 +228,19 @@
     "lockNoDate": "No lock date set",
     "lockExportRule": "Export only for a locked period",
     "lockHintLabel": "Period lock info",
-    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
+    "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. A lock date cannot be moved back.",
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
-    "lockDateOnly": "Lock date: {{date}}"
+    "lockDateOnly": "Lock date: {{date}}",
+    "askOwnerOrAdmin": "Locking: ask the owner or an admin",
+    "profileOwnerHint": "Export profile: ask the owner or an admin.",
+    "closeMonth": {
+      "label": "Close previous month",
+      "action": "Close {{month}}",
+      "confirm": "Locks all bookings up to {{date}}. This cannot be undone.",
+      "confirmButton": "Close month",
+      "done": "{{month}} is closed"
+    }
   },
   "creditNotes": {
     "list": {
@@ -321,8 +336,6 @@
       "modeFull": "Full credit (remaining lines)",
       "modePartial": "Partial credit (choose quantities)",
       "marginSchemeHint": "Margin scheme: full credit or gross reduction.",
-      "unitEurGross": "Amount (€ gross)",
-      "unitPercentGross": "Percent (of remaining gross)",
       "remainingGross": "Remaining gross",
       "discountAmountGross": "Reduction gross",
       "creditedQuantities": "Credited quantities",
@@ -348,13 +361,21 @@
       "previewGross": "Credit note approx. {{amount}} gross",
       "lineItem": "Line",
       "modeAmount": "Price reduction (amount or %)",
-      "amountUnit": "Input",
-      "unitEur": "Amount (€ net)",
-      "unitPercent": "Percent (of remaining net)",
+      "unitPercent": "%",
       "noAmountLines": "No line with an open amount.",
       "remainingNet": "Remaining net",
       "discountAmount": "Reduction net",
-      "discountPercent": "Reduction in %"
+      "totalDiscount": "Total discount",
+      "discountUnit": "Input type",
+      "unitGross": "€ gross",
+      "unitNet": "€ net",
+      "discountInfoLabel": "About the total discount",
+      "discountInfoText": "Spread in proportion over all lines without a returned quantity. Single lines stay editable.",
+      "discountCleared": "Input cleared. Please enter it again.",
+      "discountInexact": "Exact amount not possible: {{amount}} gross",
+      "discountPending": "Distributing the discount …",
+      "discountBlocked": "Please correct the total discount",
+      "returnQuantity": "Return qty"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
@@ -1242,6 +1263,8 @@
     "uploadZeroSkipped_other": "{{count}} 0 € entries skipped",
     "uploadFutureRejected_one": "{{count}} future-dated entry rejected",
     "uploadFutureRejected_other": "{{count}} future-dated entries rejected",
+    "uploadPendingSkipped_one": "{{count}} pending entry not imported",
+    "uploadPendingSkipped_other": "{{count}} pending entries not imported",
     "uploadAlreadyImported": "This statement was already uploaded. No new transactions.",
     "uploadNothingNew": "No new transactions (all already present).",
     "showFirstOpen": "Show first open transaction",
@@ -1317,10 +1340,12 @@
         "CANCELLED": "{{number}} is cancelled. Clarify the payment.",
         "OTHER_ENTITY": "{{number}} belongs to another legal entity.",
         "FOREIGN_CURRENCY": "{{number}} is not in EUR.",
-        "PAYMENT_PENDING": "{{number}} has a payment under review."
+        "PAYMENT_PENDING": "{{number}} has a payment under review.",
+        "NO_SITE_ACCESS": "{{number}}: no site access. Ask to have it matched."
       }
     },
     "weakNeedsSelection": "Weak suggestion: press 1–3 to pick, then Enter",
+    "tiedSuggestions": "{{count}} invoices match equally well – pick one",
     "reasons": {
       "AMOUNT_EXACT": "Amount {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
@@ -1411,7 +1436,8 @@
       },
       "toBeforeFrom": "To is before From.",
       "account": "Account",
-      "allAccounts": "All accounts"
+      "allAccounts": "All accounts",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",
@@ -1441,19 +1467,25 @@
       "entries": "{{imported}} new, {{duplicates}} duplicates",
       "skipped": "Skipped: {{zero}} with 0 €, {{future}} future-dated",
       "warningFuture": "Entry {{entry}} ({{ref}}): date {{date}} is in the future",
+      "pending_one": "{{count}} pending entry not imported",
+      "pending_other": "{{count}} pending entries not imported",
       "gap": "Gap: {{from}} – {{to}}",
       "gapSingle": "Gap: {{date}}",
       "gapHint": "Booking days are missing between statements.",
       "loadMore": "Load more",
       "unknownUser": "Unknown",
-      "account": "Account {{iban}}"
+      "account": "Account {{iban}}",
+      "gapShort": "Gap",
+      "accountCount_one": "{{count}} account",
+      "accountCount_other": "{{count}} accounts",
+      "summaryUntil": "As of {{date}}"
     },
     "accounting": {
       "open": "Reconciliation export",
       "title": "Reconciliation export",
       "exportHeading": "Exports",
       "exportHintLabel": "About the reconciliation export",
-      "exportHint": "Each export contains all new allocations and reversals since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
+      "exportHint": "Each export contains all new allocations, manually recorded transfers (type “Manuell”) and reversals (negative amount) since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
       "account": "Account {{iban}}",
       "export": "Export reconciliation",
       "exported": "Export {{number}} created",
@@ -1525,6 +1557,10 @@
     "title": "Legacy open items",
     "readOnly": "View only",
     "asOf": "As of {{date}}",
+    "asOfAge_one": "{{count}} day ago",
+    "asOfAge_other": "{{count}} days ago",
+    "asOfToday": "today",
+    "asOfNote": "Payments after this date are not included.",
     "export": "Export CSV",
     "showSettled": "Show settled",
     "settled": "Settled",
@@ -1538,10 +1574,12 @@
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
     "empty": "No open items.",
-    "total": "Total open: {{amount}}",
+    "total": "Open: {{amount}}",
+    "overdueTotal": "of which overdue: {{amount}}",
     "loadFailed": "Could not load open items.",
     "exportFailed": "Export failed.",
     "forbidden": "No access to open items.",
+    "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
       "customer": "Customer",
       "docType": "Type",
@@ -1564,7 +1602,8 @@
       "no": "No",
       "nextDue": "Next due",
       "overdueInstalments": "Overdue instalments",
-      "overdueAmount": "Overdue amount"
+      "overdueAmount": "Overdue amount",
+      "daysOverdue": "Days overdue"
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
@@ -1573,6 +1612,23 @@
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
       "toggle": "Instalments ({{count}})",
       "number": "Instalment {{n}}"
+    },
+    "overdueSince_one": "Overdue by {{count}} day",
+    "overdueSince_other": "Overdue by {{count}} days",
+    "firstPage": "First page",
+    "lastPage": "Last page",
+    "aging": {
+      "region": "Age groups"
+    },
+    "sort": {
+      "label": "Sort order",
+      "default": "Default",
+      "customerAsc": "Customer A–Z",
+      "customerDesc": "Customer Z–A",
+      "dueDateAsc": "Oldest first",
+      "dueDateDesc": "Newest first",
+      "remainingDesc": "Largest balance",
+      "remainingAsc": "Smallest balance"
     }
   },
   "payables": {
@@ -1649,7 +1705,9 @@
       "reset": "Reset",
       "invalidAmount": "Enter a valid amount.",
       "region": "Filters",
-      "customerActive": "Customer selected"
+      "customerActive": "Customer selected",
+      "search": "Search open items",
+      "searchPlaceholder": "Number, customer or amount"
     },
     "columns": {
       "invoiceNumber": "Invoice",

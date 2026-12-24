@@ -87,6 +87,8 @@ function readProposedLine(proposal: AgentProposal): ProposedLine | null {
       description: typeof raw.description === 'string' ? raw.description : '',
       quantity: new Prisma.Decimal(money.quantity),
       unit_price: new Prisma.Decimal(money.unitPrice),
+      // The database sets the rate when the line is written; until then the standard rate.
+      tax_rate: null,
       part_execution_status: null,
       package_version_id: null,
     },

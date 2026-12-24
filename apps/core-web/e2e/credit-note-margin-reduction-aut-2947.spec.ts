@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -120,8 +120,18 @@ for (const lang of ['de', 'en'] as const) {
       await input.fill('300')
 
       await expect(open.dialog.getByText(open.text.marginSchemeHint)).toBeVisible()
-      await expect(open.dialog.getByRole('columnheader', { name: open.text.remainingGross })).toBeVisible()
-      await expect(open.dialog.getByRole('columnheader', { name: open.text.discountAmountGross })).toBeVisible()
+      // A table on a desktop, a card per line on a phone.
+      const card = open.dialog.getByTestId('credit-line-card')
+      if (width === 375) {
+        await expect(card).toContainText(open.text.remainingGross)
+        await expect(card).toContainText(open.text.discountAmountGross)
+      } else {
+        await expect(open.dialog.getByRole('columnheader', { name: open.text.remainingGross })).toBeVisible()
+        await expect(open.dialog.getByRole('columnheader', { name: open.text.discountAmountGross })).toBeVisible()
+      }
+      // No total discount and no returned quantity: a margin-scheme car cannot be split.
+      await expect(open.dialog.getByLabel(open.text.totalDiscount)).toHaveCount(0)
+      await expect(open.dialog.getByLabel(open.text.returnQuantity)).toHaveCount(0)
       await expect(open.dialog.getByTestId('credit-note-preview-gross')).toContainText('300')
       await expect.poll(async () => Math.round((await input.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)

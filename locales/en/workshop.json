@@ -567,7 +567,8 @@
       "clockInStart": {
         "title": "Not clocked in",
         "message": "Clock in now and start the task.",
-        "confirm": "Clock in and start"
+        "confirm": "Clock in and start",
+        "onLeave": "Leave is booked. Please contact the office."
       },
       "complete": {
         "title": "Complete task?",
@@ -1109,7 +1110,19 @@
       "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
       "emptyViewElsewhere_one": "Nothing in this view. {{formatted}} match in all orders.",
       "emptyViewElsewhere_other": "Nothing in this view. {{formatted}} matches in all orders.",
-      "showAll": "Show all"
+      "showAll": "Show all",
+      "filterMarks": {
+        "remove": "{{label}} – remove filter",
+        "status": "Status: {{value}}",
+        "scheduledFrom": "Scheduled from: {{value}}",
+        "scheduledBefore": "Scheduled before: {{value}}",
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "estimate": "Estimate: {{value}}",
+        "customer": "One customer",
+        "vehicle": "One vehicle",
+        "other": "Filter: {{value}}"
+      }
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -2457,6 +2470,12 @@
     "efficiency": "Efficiency {{ratio}}x",
     "quantityAria": "Quantity for item {{name}}",
     "unitPriceAria": "Unit price for item {{name}}",
+    "vatLabel": "VAT",
+    "vatAria": "VAT rate of line {{name}}",
+    "vatReason": "Reason for 0 % *",
+    "vatReasonAria": "Reason for 0 % on line {{name}}",
+    "vatReasonVatGroup": "Intra-group supply, not subject to VAT (VAT group)",
+    "vatReasonPassThrough": "Disbursement passed on without VAT",
     "deleteLineAria": "Remove item {{name}}",
     "newQtyAria": "Quantity of the new item",
     "notAddedYet": "Not added yet: click “+ Add”",
