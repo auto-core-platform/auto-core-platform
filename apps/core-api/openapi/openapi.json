@@ -12611,6 +12611,15 @@
             }
           },
           {
+            "name": "workshopDay",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -12778,6 +12787,15 @@
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "workshopDay",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED).",
+            "schema": {
+              "type": "string"
             }
           },
           {

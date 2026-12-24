@@ -34208,6 +34208,8 @@ export interface operations {
                 vehicleId?: string;
                 /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
                 waitingTasks?: "true";
+                /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
+                workshopDay?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -34286,6 +34288,8 @@ export interface operations {
                 vehicleId?: string;
                 /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
                 waitingTasks?: "true";
+                /** @description AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED). */
+                workshopDay?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;

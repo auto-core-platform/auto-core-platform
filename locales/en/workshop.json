@@ -1105,6 +1105,7 @@
         "ready": "Done – not invoiced",
         "all": "All"
       },
+      "noAppointment": "No appointment",
       "emptyFiltered": "No orders in this view.",
       "emptyOpenElsewhere_one": "No open orders. {{formatted}} match in all orders.",
       "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
@@ -3673,7 +3674,7 @@
     "pickSourceDescription": "Pick a source. Change filters later in the list.",
     "pickSourceEmpty": "No source available.",
     "templates": {
-      "workshopToday": "Planned today",
+      "workshopToday": "In the workshop today",
       "workshopReady": "Ready for pickup",
       "workshopPickupToday": "Pickup promised today",
       "workshopEstimatePending": "Estimate awaiting reply",
