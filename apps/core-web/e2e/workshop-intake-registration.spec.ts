@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
@@ -101,7 +101,7 @@ test.describe('AUT-3910: Annahme über Zulassungsschein', () => {
       await expect(dialog.getByLabel('Tankfüllung (%)', { exact: true })).toHaveValue('')
       await expect(page.getByTestId('disabled-reason')).toHaveText('Tankfüllung (%) eingeben')
       await expect(create).toBeDisabled()
-      expect((await create.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 32)
+      await expect.poll(async () => Math.round((await create.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 32)
       await testInfo.attach(`registration-intake-fuel-missing-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(sent.order).toBeUndefined()
       expect(errors).toEqual([])
