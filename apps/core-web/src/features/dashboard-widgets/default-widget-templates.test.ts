@@ -112,6 +112,8 @@ describe('workshop default widget requests', () => {
     const url = new URL(request?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
     expect(url.searchParams.get('workshopDay')).toBe('today')
+    // AUT-4022: with everything still owed from before today.
+    expect(url.searchParams.get('includeDue')).toBe('true')
     expect(url.searchParams.get('scheduledFrom')).toBeNull()
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)

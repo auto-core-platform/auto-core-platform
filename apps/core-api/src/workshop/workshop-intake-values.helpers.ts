@@ -10,6 +10,10 @@ import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js'
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
+import {
+  assertOrderFieldsNotStale,
+  expectedFieldsWhere,
+} from './workshop-order-field-conflict.helpers.js';
 
 /** Audit rows that make up the order's history of the values taken at intake (AUT-3909). */
 export const INTAKE_VALUES_AUDIT_ENTITY = 'WorkshopOrder';
@@ -178,10 +182,14 @@ export async function executeIntakeValuesUpdate(
     const { columns, before, after } = changedIntakeValues(current, data);
     const scope = { tenantId, siteId, vehicleId: current.vehicle_id };
     await assertOdometerNotLower(tx, scope, current.odometer, dto);
-    await tx.workshopOrder.updateMany({
-      where,
+    const written = await tx.workshopOrder.updateMany({
+      where: { ...where, ...expectedFieldsWhere(dto) },
       data: { ...otherData, ...data },
     });
+    // Locked and found above, so only an outdated known value matches no row (AUT-4018).
+    if (written.count === 0) {
+      await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
+    }
     if (columns.includes('odometer') && dto.odometer !== undefined) {
       await correctVehicleMileage(tx, scope, current.odometer, dto.odometer);
     }

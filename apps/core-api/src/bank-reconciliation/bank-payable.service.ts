@@ -5,6 +5,7 @@ import {
   type BankTransaction,
 } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
+import { NOT_REVERSED_WHERE } from '../purchase/purchase-invoice-payment.helpers.js';
 import {
   bankAllocationExceedsBalance,
   bankForeignCurrency,
@@ -157,7 +158,7 @@ function payableWhere(
     tenant_id: tenantId,
     ...extra,
     OR: [
-      { status: PurchaseInvoiceStatus.POSTED },
+      { status: PurchaseInvoiceStatus.POSTED, ...NOT_REVERSED_WHERE },
       {
         status: PurchaseInvoiceStatus.PAID,
         payments: {

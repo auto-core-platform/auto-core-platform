@@ -27,6 +27,7 @@ import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-s
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { DASHBOARD_WIDGET_SOURCE_INVOICES } from '@/features/dashboard-widgets/sources'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -238,6 +239,7 @@ export default function InvoiceListPage() {
       <DataTable
         columns={columns}
         data={pending.rows}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_INVOICES}
         {...tableProps}
         isLoading={listLoading}
         bypassSkeleton={pending.rows.length !== data.length}

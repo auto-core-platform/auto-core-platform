@@ -77,6 +77,19 @@ describe('buildMonthRows', () => {
     expect(bernd).toMatchObject({ incompleteDays: 1, autoClosedCount: 1 })
   })
 
+  it('AUT-3011: counts a complete long shift as complete, an auto-closed night shift as incomplete on both days', () => {
+    const flag = { needsReview: true }
+    const events = [
+      event(ANNA, 'CLOCK_IN', '2026-11-03T05:00:00Z', flag),
+      event(ANNA, 'CLOCK_OUT', '2026-11-03T20:00:00Z', flag),
+      event(BERND, 'CLOCK_IN', '2026-11-05T17:00:00Z', flag),
+      event(BERND, 'CLOCK_OUT', '2026-11-06T07:00:00Z', { ...flag, source: 'AUTO_SHIFT_CLOSE' }),
+    ]
+    const [anna, bernd] = buildMonthRows(events, names, ZONE, [])
+    expect(anna.incompleteDays).toBe(0)
+    expect(bernd.incompleteDays).toBe(2)
+  })
+
   it('ignores voided events, counts corrections and keeps employees without events', () => {
     const events = [
       ...fullDay(ANNA, '2026-11-03'),
