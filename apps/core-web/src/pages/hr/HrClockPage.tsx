@@ -32,6 +32,7 @@ import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntry
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AddBreakButton } from '@/components/hr/AddBreakButton'
+import { isAttendanceReportOnly, ReportReaderClockPage } from '@/components/hr/AttendanceReportView'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { DayHints } from '@/components/hr/AttendanceHints'
 import { AttendanceRulesSettings } from '@/components/hr/AttendanceRulesSettings'
@@ -520,7 +521,7 @@ function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewPro
       <PendingAttendanceRequests timezone={props.timezone} />
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
-        <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
+        <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} knownNames={props.employeeNames} onOpenDay={openDay} />
       ) : view === 'rules' ? <AttendanceRulesSettings names={activeStaff} /> : dayView}
     </div>
   )
@@ -933,6 +934,11 @@ function ClockPageBody({ view, loadError, ...content }: ClockPageBodyProps) {
 }
 
 export default function HrClockPage() {
+  const access = useAccess()
+  return isAttendanceReportOnly(access) ? <ReportReaderClockPage ownClock={<TimeClockPage />} /> : <TimeClockPage />
+}
+
+function TimeClockPage() {
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 

@@ -4,7 +4,6 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 
-import { useEmployees } from '@/api/employees'
 import { MonthHints } from '@/components/hr/AttendanceHints'
 import { useAttendanceHints } from '@/api/hr-attendance-rules'
 import { useHrAttendance, useHrAttendanceCalendar, useHrAttendanceDayTotals } from '@/api/hr'
@@ -41,8 +40,12 @@ import { ShortBreakDays } from '@/components/hr/ShortBreakDays'
 type MonthAttendanceSectionProps = {
   today: string
   timezone: string
+  /** Active employees: each gets a row, also without entries. */
   employeeNames: ReadonlyMap<string, string>
-  onOpenDay: (employeeId: string, day: string) => void
+  /** Everyone, former employees included, to name their rows. */
+  knownNames: ReadonlyMap<string, string>
+  /** Jumps to the day view of one person; left out for readers without a day view, whose days are not clickable. */
+  onOpenDay?: (employeeId: string, day: string) => void
 }
 
 /** Reads the expanded row itself, so toggling keeps the columns (and with them the focused button) mounted. */
@@ -98,7 +101,7 @@ function payrollColumns({ t, labels, today }: MonthColumnOptions): ColumnDef<Mon
   ]
 }
 
-function useMonthColumns({ t, labels, today }: MonthColumnOptions) {
+function useMonthColumns({ t, labels, today, linked }: MonthColumnOptions & { linked: boolean }) {
   return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
     const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
       id: key,
@@ -135,7 +138,7 @@ function useMonthColumns({ t, labels, today }: MonthColumnOptions) {
         accessorFn: (row) => row.shortBreakDays.length,
         meta: { label: t('clock.month.shortBreakDays'), mobile: 'additional' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.month.shortBreakDays')} />,
-        cell: ({ row }) => <ShortBreakDays employeeId={row.original.employeeId} name={row.original.name} days={row.original.shortBreakDays} />,
+        cell: ({ row }) => <ShortBreakDays employeeId={row.original.employeeId} name={row.original.name} days={row.original.shortBreakDays} linked={linked} />,
       },
       minutes('doctorMinutes', t('clock.summary.doctor'), 'details'),
       count('workDays', t('clock.month.workDays')),
@@ -156,7 +159,7 @@ function useMonthColumns({ t, labels, today }: MonthColumnOptions) {
       count('autoClosedCount', t('clock.month.autoClosed')),
       count('correctionCount', t('clock.month.corrections')),
     ]
-  }, [t, labels, today])
+  }, [t, labels, today, linked])
 }
 
 function daysOfMonth(from: string, to: string): string[] {
@@ -179,7 +182,7 @@ function useMonthData(from: string, to: string) {
 }
 
 /** Month overview for payroll: one row per employee with totals, absences and incomplete days, expandable to its days; the daily CSV has every shift. */
-export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
+export function MonthAttendanceSection({ today, timezone, employeeNames, knownNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)
   const [monthParam, setMonth] = useSearchParamValue('month')
@@ -189,8 +192,6 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
   const { labels } = useMonthExportLabels()
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
-  const { data: allEmployees } = useEmployees({ includeInactive: true, fetchAll: true })
-  const knownNames = useMemo(() => new Map((allEmployees?.data ?? []).map((employee) => [employee.id, employee.name])), [allEmployees])
   const unknownName = t('clock.month.unknownEmployee')
 
   const { data: hints } = useAttendanceHints({ from, to })
@@ -203,7 +204,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
     [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, hints, queryParams.sortField, queryParams.sortDirection],
   )
   const [expandedId] = useExpandedEmployee()
-  const columns = useMonthColumns({ t, labels, today })
+  const columns = useMonthColumns({ t, labels, today, linked: Boolean(onOpenDay) })
   const rowBehaviour = {
     renderRowDetail: (row: MonthEmployeeRow) =>
       row.employeeId === expandedId ? <MonthDayList row={row} today={today} onOpenDay={onOpenDay} /> : null,
@@ -217,7 +218,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         <div>
           <div className='flex items-center gap-2'>
             <h2 id='month-attendance-heading' className='text-lg font-semibold'>{t('clock.month.title')}</h2>
-            <InfoHint label={t('clock.month.hintLabel')}>{t('clock.month.info')}</InfoHint>
+            <InfoHint label={t('clock.month.hintLabel')}>{onOpenDay ? t('clock.month.info') : t('clock.month.infoReadOnly')}</InfoHint>
           </div>
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>
@@ -246,7 +247,8 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
           />
       )}
 
-      <MonthHints from={from} to={to} names={knownNames} />
+      {/* The hint list is for those who act on it; report readers get the break limits in the rows and files. */}
+      {onOpenDay ? <MonthHints from={from} to={to} names={knownNames} /> : null}
     </section>
   )
 }

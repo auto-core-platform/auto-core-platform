@@ -34,6 +34,7 @@ import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { formatCurrency } from '@/lib/utils'
 import { creditNoteDisplayTitle } from './credit-note-title'
+import { creditNoteStatusLabel } from './credit-note-status-label'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
 export function useCreditNoteTitleText(creditNote: CreditNoteResponseDto | undefined, originalInvoice: Invoice | undefined) {
@@ -55,12 +56,13 @@ export function CreditNoteTitle({
   creditNote: CreditNoteResponseDto
   originalInvoice?: Invoice
 }) {
+  const { t } = useTranslation('finance')
   const title = useCreditNoteTitleText(creditNote, originalInvoice)
 
   return (
     <span className="flex items-center gap-3">
       {title}
-      <StatusBadge status={creditNote.status} />
+      <StatusBadge status={creditNote.status} label={creditNoteStatusLabel(t, creditNote.status)} />
     </span>
   )
 }

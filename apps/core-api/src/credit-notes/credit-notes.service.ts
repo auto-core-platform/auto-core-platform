@@ -1549,7 +1549,8 @@ export class CreditNotesService {
     return linesByInvoice;
   }
 
-  private async lockOriginalInvoice(
+  /** Public for the reversal (AUT-2954), which serializes on the same invoice. */
+  async lockOriginalInvoice(
     tx: Prisma.TransactionClient,
     tenantId: string,
     invoiceId: string,
@@ -1655,6 +1656,9 @@ export class CreditNotesService {
       remainingLines,
       pdfGeneratedAt: creditNote.pdf_generated_at?.toISOString() ?? null,
       pdfGenerationError: creditNote.pdf_generation_error ?? null,
+      reversalNumber: creditNote.reversal_number ?? null,
+      reversalDate:
+        creditNote.reversal_date?.toISOString().slice(0, 10) ?? null,
     };
   }
 }

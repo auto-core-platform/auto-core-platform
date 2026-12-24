@@ -589,7 +589,7 @@ describe('VehicleStockReportsService', () => {
       { role: 'USED', net: '10000', cost: '8000' },
       { role: 'NEW', net: '30000', cost: '27000' },
     ]);
-    prisma.creditNote.findMany.mockResolvedValue([
+    prisma.creditNote.findMany.mockResolvedValueOnce([
       creditNote({
         id: 'new',
         net: '1000',
@@ -867,7 +867,7 @@ describe('VehicleStockReportsService', () => {
 
     it('orders credit minus rows together with the sales by gross margin', async () => {
       marginAggregates();
-      prisma.creditNote.findMany.mockResolvedValue([
+      prisma.creditNote.findMany.mockResolvedValueOnce([
         creditNote({ id: 'note', net: '300', invoiceNet: '1000', cost: '900' }),
       ]);
       prisma.vehicleSale.findMany
@@ -991,7 +991,7 @@ describe('VehicleStockReportsService', () => {
 
     it('shows a partial credit as a minus row and keeps the sale row unchanged', async () => {
       mockSale('10000');
-      prisma.creditNote.findMany.mockResolvedValue([
+      prisma.creditNote.findMany.mockResolvedValueOnce([
         creditNote({ id: 'n1', net: '500', invoiceNet: '10000' }),
       ]);
 
@@ -1031,7 +1031,7 @@ describe('VehicleStockReportsService', () => {
 
     it('cancels out a sale and its full credit of the same period in every total', async () => {
       mockSale('10000');
-      prisma.creditNote.findMany.mockResolvedValue([
+      prisma.creditNote.findMany.mockResolvedValueOnce([
         creditNote({
           id: 'n2',
           net: '4000',
@@ -1080,7 +1080,7 @@ describe('VehicleStockReportsService', () => {
         _count: { _all: 0 },
         _sum: { total_net: null },
       });
-      prisma.creditNote.findMany.mockResolvedValue([
+      prisma.creditNote.findMany.mockResolvedValueOnce([
         creditNote({ id: 'n1', net: '10000', invoiceNet: '10000', days: 4 }),
       ]);
 
@@ -1112,7 +1112,7 @@ describe('VehicleStockReportsService', () => {
         invoiceNet: '11666.67',
       });
       note.original_invoice.total_gross = net('12000');
-      prisma.creditNote.findMany.mockResolvedValue([note]);
+      prisma.creditNote.findMany.mockResolvedValueOnce([note]);
 
       const report = await service.margin(period);
 
@@ -1128,7 +1128,7 @@ describe('VehicleStockReportsService', () => {
       const scope = { tenant_id: 'tenant-1', site_id: 'site-1' };
       expect(prisma.creditNote.findMany.mock.calls[0][0].where).toMatchObject({
         ...scope,
-        status: 'FINALIZED',
+        status: { in: ['FINALIZED', 'REVERSED'] },
         date: {
           gte: new Date('2026-10-01T00:00:00.000Z'),
           lte: new Date('2026-10-31T23:59:59.999Z'),

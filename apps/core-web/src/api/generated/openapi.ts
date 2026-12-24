@@ -7190,6 +7190,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credit-notes/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteReversalController_getState"];
+        put?: never;
+        post: operations["CreditNoteReversalController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/reversal/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteReversalController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/credit-note-requests": {
         parameters: {
             query?: never;
@@ -8421,7 +8453,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get team attendance event log for date range (OWNER/ADMIN only, max 31 days) */
+        /** Get team attendance event log for date range (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_getAttendance"];
         put?: never;
         /** Punch attendance or create correction for employee (OWNER/ADMIN only) */
@@ -8439,8 +8471,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days) */
+        /** Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_attendanceDayTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/report-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the tenant time zone and employee names of the month report (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["HrController_attendanceReportContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8456,7 +8505,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days) */
+        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_attendanceCalendarDays"];
         put?: never;
         post?: never;
@@ -8904,7 +8953,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN) */
+        /** Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN; ACCOUNTING gets break hints only) */
         get: operations["HrAttendanceRulesController_getHints"];
         put?: never;
         post?: never;
@@ -16244,8 +16293,11 @@ export interface components {
             /** @example 120.00 */
             gross: string;
             id: string;
-            /** @enum {string} */
-            kind: "invoice" | "credit_note";
+            /**
+             * @description A reversal has the id of the credit note it reverses.
+             * @enum {string}
+             */
+            kind: "invoice" | "credit_note" | "credit_note_reversal";
             number: string;
             /** @description Document day (YYYY-MM-DD). */
             date: string;
@@ -16260,7 +16312,7 @@ export interface components {
             totals: components["schemas"]["RevenueAmountsDto"];
             /** @description Invoices only. */
             invoiced: components["schemas"]["RevenueAmountsDto"];
-            /** @description Credit notes only (negative). */
+            /** @description Credit notes (negative) and their reversals (positive). */
             credited: components["schemas"]["RevenueAmountsDto"];
             by_source: components["schemas"]["RevenueSourceRowDto"][];
             by_revenue_group: components["schemas"]["RevenueGroupRowDto"][];
@@ -16747,7 +16799,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -16779,14 +16831,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -16881,7 +16933,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -16938,7 +16990,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -16982,7 +17034,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -21383,6 +21435,7 @@ export interface components {
             /** @description Set on a credit note minus row (negative amounts). */
             credit_note_id: string | null;
             credit_note_number: string | null;
+            credit_note_reversal?: boolean;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -22398,7 +22451,7 @@ export interface components {
             auditEntriesTruncated: boolean;
         };
         /** @enum {string} */
-        CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID";
+        CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
         CreditNoteItemResponseDto: {
             id: string;
             originalInvoiceItemId: string;
@@ -22433,6 +22486,8 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
+            reversalNumber?: string | null;
+            reversalDate?: string | null;
             customerName?: string | null;
             originalInvoiceNumber?: string | null;
         };
@@ -22552,6 +22607,22 @@ export interface components {
             /** @enum {string} */
             mode: "FULL" | "PARTIAL";
             lines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        CreditNoteReversalStateDto: {
+            /** @enum {string|null} */
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            /** @example 0.00 */
+            paidOutAmount: string;
+            /** @description The credit note is from an earlier month than today. */
+            earlierMonth: boolean;
+        };
+        ReverseCreditNoteDto: {
+            expectedVersion: number;
+            /**
+             * @description Required when money of the credit note was already paid out: that amount, as returned by GET.
+             * @example 120.00
+             */
+            confirmedPayoutAmount?: string;
         };
         CreateCreditNoteRequestDto: {
             reason: string;
@@ -24294,6 +24365,20 @@ export interface components {
             breakMissing: boolean;
             /** @description Past day whose last interval is never closed and not running any more (a shift closed later is complete) */
             incomplete: boolean;
+        };
+        AttendanceReportEmployeeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isActive: boolean;
+        };
+        AttendanceReportContextDto: {
+            /**
+             * @description Tenant time zone of the report days
+             * @example Europe/Vienna
+             */
+            timezone: string;
+            employees: components["schemas"]["AttendanceReportEmployeeDto"][];
         };
         /** @enum {string} */
         LeaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
@@ -35043,7 +35128,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
@@ -42119,7 +42204,7 @@ export interface operations {
             query?: {
                 originalInvoiceId?: string;
                 search?: string;
-                status?: "DRAFT" | "FINALIZED" | "VOID";
+                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -42153,7 +42238,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `createdAt` (default) or `date`. */
                 sortField?: "createdAt" | "date";
-                status?: "DRAFT" | "FINALIZED" | "VOID";
+                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -42402,6 +42487,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditDiscountDistributionResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteReversalStateDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -45063,6 +45215,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceDayTotalsDto"][];
+                };
+            };
+        };
+    };
+    HrController_attendanceReportContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceReportContextDto"];
                 };
             };
         };

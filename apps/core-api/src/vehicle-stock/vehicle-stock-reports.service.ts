@@ -52,6 +52,7 @@ import {
   marginCreditNoteSelect,
   sumCreditEntries,
   toCreditEntry,
+  toReversalEntry,
   type MarginCreditEntry,
 } from './vehicle-stock-reports.credits.js';
 
@@ -686,24 +687,40 @@ export class VehicleStockReportsService {
       ...sellerWhere,
     };
     // AUT-3607: a credit note counts in the period of its own date, as a minus row; the sale stays.
-    const creditNotes = await this.prisma.creditNote.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        status: CreditNoteStatus.FINALIZED,
-        date: { gte: start, lte: end },
-        original_invoice: {
-          is: {
-            tenant_id: tenantId,
-            site_id: siteId,
-            status: periodInvoiceWhere.status,
-            vehicle_sale: { is: saleRelationWhere },
+    // AUT-2954: a reversed note keeps its minus row; its reversal adds a plus row in its own month.
+    const loadCreditNotes = (dated: Prisma.CreditNoteWhereInput) =>
+      this.prisma.creditNote.findMany({
+        where: {
+          ...dated,
+          tenant_id: tenantId,
+          site_id: siteId,
+          original_invoice: {
+            is: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              status: periodInvoiceWhere.status,
+              vehicle_sale: { is: saleRelationWhere },
+            },
           },
         },
-      },
-      select: marginCreditNoteSelect(tenantId),
-    });
-    const credits = creditNotes.map(toCreditEntry);
+        select: marginCreditNoteSelect(tenantId),
+      });
+    const [creditNotes, reversals] = await Promise.all([
+      loadCreditNotes({
+        status: {
+          in: [CreditNoteStatus.FINALIZED, CreditNoteStatus.REVERSED],
+        },
+        date: { gte: start, lte: end },
+      }),
+      loadCreditNotes({
+        status: CreditNoteStatus.REVERSED,
+        reversal_date: { gte: start, lte: end },
+      }),
+    ]);
+    const credits = [
+      ...creditNotes.map(toCreditEntry),
+      ...reversals.map(toReversalEntry),
+    ];
     const saleWhere: Prisma.VehicleSaleWhereInput = {
       ...saleRelationWhere,
       site_id: siteId,
@@ -1041,6 +1058,7 @@ function toCreditReportRow(
     invoice_date: entry.note.date.toISOString(),
     credit_note_id: entry.note.id,
     credit_note_number: entry.note.credit_number,
+    ...(entry.reversal ? { credit_note_reversal: true } : {}),
     sale_price: entry.net.toFixed(2),
     cost_basis_snapshot: entry.cost?.toFixed(2) ?? null,
     gross_margin_eur: creditEntryMargin(entry)?.toFixed(2) ?? null,

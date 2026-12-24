@@ -17,6 +17,26 @@ export interface GenerateCreditNoteNumberOptions {
   timeZone?: string;
 }
 
+/** The entity's credit note prefix; updating its settings row first takes the row lock of the series. */
+export async function lockCreditNotePrefix(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+): Promise<string> {
+  const settings = await ensureLegalEntityFinanceSettings(
+    tx,
+    tenantId,
+    legalEntityId,
+  );
+  // The returned row carries the prefix as committed at that point.
+  const { credit_note_prefix: prefix } =
+    await tx.legalEntityFinanceSettings.update({
+      where: { id: settings.id },
+      data: { updatedAt: new Date() },
+    });
+  return prefix;
+}
+
 /**
  * Next credit note number of the legal entity (AUT-2948): own prefix and gap-free series. The entity
  * settings row is updated first, so concurrent allocations (and prefix changes) queue on its row lock.
@@ -31,17 +51,7 @@ export async function generateCreditNoteNumber(
     creditDate,
     timeZone ?? (await resolveSiteTimeZone(tx, tenantId, siteId)),
   );
-  const settings = await ensureLegalEntityFinanceSettings(
-    tx,
-    tenantId,
-    legalEntityId,
-  );
-  // Takes the row lock; the returned row carries the prefix as committed at that point.
-  const { credit_note_prefix: prefix } =
-    await tx.legalEntityFinanceSettings.update({
-      where: { id: settings.id },
-      data: { updatedAt: new Date() },
-    });
+  const prefix = await lockCreditNotePrefix(tx, tenantId, legalEntityId);
 
   const sequenceYear = seriesYear(prefix, year);
   const sequence = await tx.creditNoteSequence.upsert({

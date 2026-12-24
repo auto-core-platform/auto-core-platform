@@ -639,6 +639,8 @@
   "auditField": {
     "credit_number": "Gutschriftsnummer",
     "reason": "Grund",
+    "reversal_date": "Stornodatum",
+    "reversal_number": "Stornonummer",
     "original_invoice_id": "Originalrechnung",
     "lines": "Positionen",
     "lock_date": "Sperrdatum",

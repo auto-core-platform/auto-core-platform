@@ -42,7 +42,7 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     leaveRequest: { findMany: jest.fn() },
     employeeWorkSchedule: { findMany: jest.fn() },
   };
-  const identity = { assertOwnerAdmin: jest.fn() };
+  const identity = { assertAttendanceReportReader: jest.fn() };
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
   };
@@ -65,7 +65,7 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
   const range = { from: '2025-12-05', to: '2025-12-09' };
 
   beforeEach(() => {
-    identity.assertOwnerAdmin.mockReset();
+    identity.assertAttendanceReportReader.mockReset();
     prisma.employee.findMany.mockResolvedValue([
       { id: 'emp-1', is_active: true, hired_on: null },
     ]);
@@ -142,8 +142,8 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     );
   });
 
-  it('rejects callers who are not owner or admin', async () => {
-    identity.assertOwnerAdmin.mockImplementation(() => {
+  it('rejects callers who are not report readers', async () => {
+    identity.assertAttendanceReportReader.mockImplementation(() => {
       throw new ForbiddenException();
     });
     await expect(service.getCalendarDays(range)).rejects.toThrow(
