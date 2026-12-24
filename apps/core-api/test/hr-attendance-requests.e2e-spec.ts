@@ -26,7 +26,8 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
   let otherTenantId: string;
   let employeeId: string;
   let colleagueEventId: string;
-  let ownerUserId: string;
+  /** The audit log names the actor by sign-in id, not by User.id. */
+  let ownerUid: string;
   const tokens: Record<'tech' | 'owner' | 'sales' | 'otherOwner', string> = {
     tech: '',
     owner: '',
@@ -49,7 +50,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
   async function member(
     tenant: string,
     role: 'TECH' | 'OWNER' | 'SALES',
-  ): Promise<{ token: string; userId: string }> {
+  ): Promise<{ token: string; userId: string; uid: string }> {
     const uid = `e2e-att-req-${role}-${tenant}`;
     const user = await prisma.user.create({
       data: { firebaseUid: uid, email: `${uid}@test.local` },
@@ -65,7 +66,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
       tenantId: tenant,
       role,
     });
-    return { token, userId: user.id };
+    return { token, userId: user.id, uid };
   }
 
   const event = (
@@ -95,7 +96,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
     for (const row of rows) {
       expect(row).toMatchObject({
         source: 'ATTENDANCE_REQUEST_APPROVED',
-        actor_user_id: ownerUserId,
+        actor_user_id: ownerUid,
         after: expect.objectContaining({ reason }),
       });
     }
@@ -114,7 +115,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
       tokens.tech = tech.token;
       const owner = await member(tenantId, 'OWNER');
       tokens.owner = owner.token;
-      ownerUserId = owner.userId;
+      ownerUid = owner.uid;
       tokens.sales = (await member(tenantId, 'SALES')).token;
       employeeId = (
         await seedTestEmployee(prisma, {
@@ -189,7 +190,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
     );
     expect(JSON.stringify(audit)).toContain('Forgot to clock out');
     expect(JSON.stringify(audit)).toContain(employeeId);
-    expect(audit?.actor_user_id).toBe(ownerUserId);
+    expect(audit?.actor_user_id).toBe(ownerUid);
 
     const mine = await send(
       tokens.tech,
