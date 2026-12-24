@@ -147,7 +147,7 @@ test.describe('AUT-3910: Annahme über Zulassungsschein', () => {
       expect(sent.booking?.plannedFrom).toBe(sent.order?.scheduledStartAt)
       expect(sent.booking?.plannedTo).toBe(sent.order?.scheduledEndAt)
       await expect(page).toHaveURL(/\/workshop\/orders\/order-3910\/check-in/)
-      await expect(page.locator('#check-in-odometer')).toHaveValue('84500')
+      await expect(page.locator('#check-in-odometer')).toHaveValue('84.500')
       // Covers the order request, the loaner booking and the check-in page.
       expect(errors).toEqual([])
     })
