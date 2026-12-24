@@ -14170,7 +14170,6 @@ export interface components {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
-            is_shop_supplies?: boolean;
             sku?: string | null;
             description: string;
             /** @example 1.00 */
@@ -14187,6 +14186,8 @@ export interface components {
              */
             net_amount?: string;
             revenue_group_name?: string | null;
+            /** @description The automatic shop supplies surcharge line. */
+            is_shop_supplies?: boolean;
         };
         InvoiceResponseDto: {
             customer_id: string;
