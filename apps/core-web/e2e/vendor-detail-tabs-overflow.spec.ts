@@ -4,6 +4,7 @@ import { pageOverflow } from "./utils/phone-layout";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { trackErrors } from "./utils/track-errors";
 import { createMockVendor } from "./utils/mock-factories";
+import { NO_VENDOR_CREDITS } from "./utils/vendor-credit-mock";
 
 const VENDOR_ID = "vendor-tabs-1";
 const TAB_LABELS = ["Offene Bestellungen", "Rechnungen", "Marken", "Artikel"] as const;
@@ -21,6 +22,7 @@ async function mockVendor(page: Page) {
     route.fulfill({ json: { open_amount: "0.00", overdue_amount: "0.00", open_count: 0, overdue_count: 0 } }),
   );
   await page.route(AutoCorePage.apiRouteMatcher("/api/brands"), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 25, totalPages: 1 } } }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/vendor-credit-notes"), (route) => route.fulfill({ json: NO_VENDOR_CREDITS }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
 }

@@ -187,6 +187,7 @@ import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions }
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
 import { createFinancePeriodUnlockAction } from './finance-period-unlock-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
+import { createVendorCreditNoteActions } from './vendor-credit-note-actions'
 
 type RecordItem = { id: string; status: string }
 type Context = { navigate: (path: string) => void }
@@ -255,6 +256,7 @@ describe('entity action registry helpers', () => {
         createElement(QueryClientProvider, { client: queryClient }, children),
     })
     const allRegistered = [
+      ...Object.values(createVendorCreditNoteActions(passthroughT as TFunction<'finance'>)),
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
       liftRestriction.current,
       createCustomerBillToAction(passthroughT as TFunction<'customers'>),

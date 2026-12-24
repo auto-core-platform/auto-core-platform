@@ -449,6 +449,12 @@ describe('Accounting export readiness (e2e)', () => {
           blockedCount: 0,
         },
         {
+          kind: 'VENDOR_CREDIT_NOTE',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
           kind: 'WRITE_OFF',
           documentCount: 0,
           exportableCount: 0,

@@ -159,6 +159,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       inventoryTransaction: table(),
       purchaseInvoice: table(),
       invoiceWriteOff: table(),
+      vendorCreditNote: table(),
     };
     const month = (
       entity: string,
@@ -189,6 +190,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
     expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.purchaseInvoice.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.invoiceWriteOff.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.vendorCreditNote.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.invoice.findMany.mock.calls[0]?.[0].where).toMatchObject({
       tenant_id: 'tenant-1',
       legal_entity_id: 'le-1',

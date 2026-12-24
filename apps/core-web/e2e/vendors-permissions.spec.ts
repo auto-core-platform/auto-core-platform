@@ -5,6 +5,7 @@ import { createMockVendor } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockVendorDetailApi } from './utils/vendor-detail-mocks'
 import { collectFlowErrors } from './helpers/flow-errors'
+import { NO_VENDOR_CREDITS } from './utils/vendor-credit-mock'
 
 /**
  * AUT-1827: vendors follow vendor.read; DEMO reads but neither creates nor edits. AUT-1826 / AUT-3257: ACCOUNTING
@@ -19,6 +20,7 @@ async function mockAccountingFlow(page: Page) {
   const rows = [vendor]
   await mockVendorDetailApi(page, rows, { deleteMode: 'refuse' })
   let brandRequests = 0
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill({ json: NO_VENDOR_CREDITS }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => {
     brandRequests += 1
     return route.fulfill({ status: 403, contentType: 'application/json', body: '{}' })

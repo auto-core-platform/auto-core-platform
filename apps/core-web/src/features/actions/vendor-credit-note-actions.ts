@@ -1,0 +1,34 @@
+import type { TFunction } from 'i18next'
+import { can } from '@/access/access'
+import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+
+type VendorCreditRecord = {
+    id: string
+    /** Bill status on a bill page; absent on the supplier page. */
+    status?: string
+    /** Open credit notes of the supplier that can be offset against the bill. */
+    openCredits?: number
+}
+
+type VendorCreditRunContext = { open: () => void }
+
+/** "Gutschrift erfassen" (supplier and bill) and "Gutschrift verrechnen" (bill): page button and Cmd+K. */
+export function createVendorCreditNoteActions(t: TFunction<'finance'>) {
+    const record: EntityActionDefinition<VendorCreditRecord, VendorCreditRunContext> = {
+        id: ENTITY_ACTION_IDS.vendorCreditNoteRecord,
+        kind: 'dialog',
+        label: t('vendorCredit.record'),
+        isAllowed: (access) => can(access, 'purchase.invoice.create'),
+        isEnabled: (row) => row.status === undefined || row.status === 'POSTED' || row.status === 'PAID',
+        run: (_row, context) => context.open(),
+    }
+    const offset: EntityActionDefinition<VendorCreditRecord, VendorCreditRunContext> = {
+        id: ENTITY_ACTION_IDS.vendorCreditNoteOffset,
+        kind: 'dialog',
+        label: t('vendorCredit.offset.title'),
+        isAllowed: (access) => can(access, 'purchase.invoice.pay'),
+        isEnabled: (row) => row.status === 'POSTED' && (row.openCredits ?? 0) > 0,
+        run: (_row, context) => context.open(),
+    }
+    return { record, offset }
+}

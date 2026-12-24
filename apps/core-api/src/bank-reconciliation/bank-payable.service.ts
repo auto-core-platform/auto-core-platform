@@ -82,6 +82,7 @@ const PAYABLE_SELECT = {
       discount_amount: true,
       paid_at: true,
       bank_transaction_id: true,
+      vendor_credit_note_id: true,
     },
   },
 } satisfies Prisma.PurchaseInvoiceSelect;
@@ -131,7 +132,9 @@ function toPayableInvoice(
       amount: p.amount,
       discount: p.discount_amount,
       paidAt: p.paid_at,
-      linkedToBank: p.bank_transaction_id !== null,
+      // A supplier credit offset moved no money, so no debit can ever claim it (AUT-2779).
+      linkedToBank:
+        p.bank_transaction_id !== null || p.vendor_credit_note_id != null,
     })),
   };
 }
@@ -166,6 +169,7 @@ function payableWhere(
             tenant_id: tenantId,
             cancelled_at: null,
             bank_transaction_id: null,
+            vendor_credit_note_id: null,
             paid_at: { gte: window.from, lte: window.to },
           },
         },
@@ -549,6 +553,7 @@ export class BankPayableService {
         tenant_id: access.tenantId,
         cancelled_at: null,
         bank_transaction_id: null,
+        vendor_credit_note_id: null,
       },
       data: { bank_transaction_id: transfer.id, bank_linked_existing: true },
     });

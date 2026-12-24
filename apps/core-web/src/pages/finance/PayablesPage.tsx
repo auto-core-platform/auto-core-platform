@@ -20,6 +20,8 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { listOriginState } from '@/lib/list-origin'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
+import { PayablesCreditNotes } from '@/features/vendor-credit-notes/VendorCreditNotesCard'
+import { VendorPayablesSummary } from '@/pages/vendors/vendor-invoices-tab'
 import { PayablesSkontoSortButton } from '@/components/finance/payables-skonto-sort-button'
 import { usePayablesColumns } from './payables-columns'
 import { PayablesSummary } from './PayablesSummary'
@@ -53,6 +55,7 @@ export default function PayablesPage() {
     ...queryParams,
     filters: [...queryParams.filters.filter((filter) => filter.field !== 'status'), { field: 'status', value: 'POSTED' }],
   })
+  const vendorFilter = purchaseInvoiceVendorFilter(queryParams)
   usePageWithinList(queryParams.page, list.tableProps)
   // Another set of bills starts on page 1 (due filter, vendor, search). A URL change (Back) keeps its own page.
   const toFirstPage = () => tableState.setPagination((previous) => ({ ...previous, pageIndex: 0 }))
@@ -108,7 +111,7 @@ export default function PayablesPage() {
             <PayablesDueFilter active={due} onChange={setDueFilter} />
             <PayablesSkontoSortButton sorting={tableState.sorting} onChange={tableState.setSorting} />
             <VendorCombobox
-              value={purchaseInvoiceVendorFilter(queryParams)}
+              value={vendorFilter}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}
               onChange={(vendorId) => setFilter('vendorId', vendorId)}
               onClear={() => setFilter('vendorId', undefined)}
@@ -123,6 +126,10 @@ export default function PayablesPage() {
         setColumnFilters={setColumnFilters}
         setGlobalFilter={setGlobalFilter}
       />
+      <div className='mt-4 space-y-4'>
+        {vendorFilter && <VendorPayablesSummary vendorId={vendorFilter} />}
+        <PayablesCreditNotes vendorId={vendorFilter} />
+      </div>
     </>
   )
 }

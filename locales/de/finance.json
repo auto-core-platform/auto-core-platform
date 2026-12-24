@@ -187,6 +187,7 @@
       "STOCK_ADJUSTMENT": "Bestandsveränderung",
       "PURCHASE_INVOICE": "Eingangsrechnung",
       "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
+      "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
       "WRITE_OFF": "Ausbuchung"
     },
     "missingAccount": {
@@ -1191,6 +1192,8 @@
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "linkPurchaseOrders_one": "{{count}} Bestellung",
       "linkPurchaseOrders_other": "{{count}} Bestellungen",
+      "linkVendorCreditNotes_one": "{{count}} Lieferantengutschrift",
+      "linkVendorCreditNotes_other": "{{count}} Lieferantengutschriften",
       "linkPurchaseInvoices_one": "{{count}} Eingangsrechnung",
       "linkPurchaseInvoices_other": "{{count}} Eingangsrechnungen",
       "linkVehiclePurchases_one": "{{count}} Fahrzeugankauf",
@@ -2121,6 +2124,41 @@
     "transferAlreadyOpen": "Umlagerung schon offen:",
     "transferRequested": "Umlagerung {{number}} angefordert",
     "transferFailed": "Umlagerung konnte nicht angefordert werden."
+  },
+  "vendorCredit": {
+    "title": "Gutschriften",
+    "payablesTitle": "Guthaben: {{amount}}",
+    "empty": "Keine Gutschriften",
+    "record": "Gutschrift erfassen",
+    "forBill": "Zu Rechnung {{number}}",
+    "remaining": "Guthaben: {{amount}}",
+    "document": "Beleg",
+    "documentFailed": "Beleg konnte nicht geladen werden.",
+    "offsetRow": "Gutschrift {{number}}",
+    "included": "Guthaben {{amount}} abgezogen",
+    "balance": "{{amount}} Guthaben",
+    "showMore": "Mehr laden",
+    "form": {
+      "number": "Gutschriftsnummer",
+      "date": "Datum",
+      "amount": "Betrag (brutto)",
+      "taxCode": "Steuerkennzeichen",
+      "taxRate": "Steuersatz",
+      "document": "Beleg",
+      "save": "Speichern",
+      "saved": "Gutschrift erfasst",
+      "saveFailed": "Gutschrift konnte nicht gespeichert werden.",
+      "incomplete": "Nummer, Datum, Betrag und Beleg angeben."
+    },
+    "offset": {
+      "title": "Gutschrift verrechnen",
+      "note": "Gutschrift",
+      "amount": "Betrag",
+      "save": "Verrechnen",
+      "saved": "Gutschrift verrechnet",
+      "saveFailed": "Verrechnung fehlgeschlagen.",
+      "max": "Betrag von 0,01 bis {{amount}} eingeben."
+    }
   },
   "revenue": {
     "title": "Umsatz",

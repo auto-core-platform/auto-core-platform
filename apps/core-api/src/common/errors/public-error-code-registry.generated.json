@@ -6014,6 +6014,48 @@
       "public": true,
       "params": []
     },
+    "VENDOR_CREDIT_NOTE_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_BILL_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_NUMBER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": [
+        "rates"
+      ]
+    },
+    "VENDOR_CREDIT_NOTE_VENDOR_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_EMAIL_IN_USE": {
       "public": true,
       "params": []
@@ -6032,7 +6074,8 @@
         "purchaseOrders",
         "purchaseInvoices",
         "vehiclePurchases",
-        "vendorArticles"
+        "vendorArticles",
+        "vendorCreditNotes"
       ]
     },
     "VENDOR_IBAN_INVALID": {
