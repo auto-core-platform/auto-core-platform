@@ -260,7 +260,9 @@
       "vendors": "Vendors",
       "vehicles": "Vehicles",
       "gewaehrleistung-due": "Warranty ending",
-      "pickerl-due": "Pickerl due"
+      "pickerl-due": "Pickerl due",
+      "parts-shortages": "Missing parts",
+      "workshop-pick-list": "Picking"
     },
     "fields": {
       "creditNoteNumber": "Credit note no.",

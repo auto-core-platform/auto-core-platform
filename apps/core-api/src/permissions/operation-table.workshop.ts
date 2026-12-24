@@ -569,6 +569,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopCheckInProtocolController.getPdf': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCheckInProtocolController.sendByEmail': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'InspectionCatalogController.preview': op(
     'inspection.catalogue.preview',
     BACK_OFFICE,
