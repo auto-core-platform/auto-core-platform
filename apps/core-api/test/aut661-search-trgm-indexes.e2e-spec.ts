@@ -118,6 +118,9 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
             ['customers', 'trgm-cust'],
             ['vehicles', 'trgm-veh'],
             ['catalog_items', 'trgm-part'],
+            ['workshop_orders', 'trgm-wo'],
+            ['invoices', 'trgm-inv'],
+            ['tyre_sets', 'trgm-tyre'],
           ]) {
             await prisma.$executeRawUnsafe(
               `DELETE FROM "${table}" WHERE "tenant_id" = $1 AND "id" LIKE $2 AND "id" NOT LIKE $3`,
