@@ -191,7 +191,7 @@
   "CUSTOMER_BLOCK_FORBIDDEN": "Nur Inhaber oder Administratoren dürfen den Sperrstatus eines Kunden ändern.",
   "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": "Nur Inhaber dürfen eine Kundensperre aufheben.",
   "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": "Bitte geben Sie einen Grund für die Aufhebung der Kundensperre an.",
-  "CUSTOMER_HAS_ACTIVE_REFERENCES": "Dieser Kunde hat verknüpfte Aufträge oder Rechnungen und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung.",
+  "CUSTOMER_HAS_ACTIVE_REFERENCES": "Dieser Kunde hat verknüpfte Aufträge oder Rechnungen und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung (Kundenakte, „Datenschutz“).",
   "CUSTOMER_HAS_VEHICLES": "Dieser Kunde ist noch Fahrzeugen zugeordnet und kann nicht gelöscht werden. Ordnen Sie die Fahrzeuge zuerst neu zu oder entfernen Sie sie.",
   "CUSTOMER_HAS_VEHICLE_PARTIES": "Dieser Kunde ist noch einem Fahrzeug zugeordnet. Beenden Sie zuerst die Zuordnung.",
   "CUSTOMER_MERGE_CHANGED": "Ein Kunde wurde inzwischen geändert. Bitte erneut versuchen.",
