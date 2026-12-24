@@ -70,7 +70,7 @@ export class WorkshopPOM extends AutoCorePage {
 
     // The vehicle card loads the vehicle itself. A context route: a spec's own vehicle mock still wins.
     await this.page.context().route(AutoCorePage.apiRouteMatcher('/api/vehicles/VEH-1'), (route) =>
-      route.fulfill({ json: this.orderPayload(id, vehicle).vehicle }),
+      route.request().method() === 'GET' ? route.fulfill({ json: this.orderPayload(id, vehicle).vehicle }) : route.fallback(),
     );
 
     await this.page.route(

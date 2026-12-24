@@ -53,7 +53,7 @@ function collectErrors(page: Page): string[] {
 
 type MonthData = { events: unknown[]; totals: unknown[] }
 
-async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[], byMonth = undefined as Record<string, MonthData> | undefined } = {}) {
+async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[], byMonth = undefined as Record<string, MonthData> | undefined, daySummary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false } } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
@@ -69,7 +69,7 @@ async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = fal
     route.fulfill(json({ data: [ANNA, BERND].map((member) => ({ ...member, role: 'MECHANIC', isActive: true })), meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
-  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(daySummary)))
   await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => {
     const from = new URL(route.request().url()).searchParams.get('from') ?? ''
     if (fail) return route.fulfill(json({ statusCode: 500, message: 'Auswertung kaputt' }, 500))
@@ -236,3 +236,43 @@ test.describe('Zeiterfassung month days at 375px (AUT-3017)', () => {
     expect(errors).toEqual([])
   })
 })
+
+for (const width of [1280, 375]) {
+  test.describe(`Zeiterfassung month short breaks at ${width}px (AUT-3009)`, () => {
+    test.use({ viewport: { width, height: width === 375 ? 800 : 900 } })
+
+    test('WHEN days have a too short break THEN the month counts and links them and the CSV marks them', async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      await mockHr(page, {
+        daySummary: { workMinutes: 600, pauseMinutes: 1, doctorMinutes: 0, runningSince: null, breakMissing: true },
+        totals: [{ ...total(ANNA.id, 3, 600, 1), breakMissing: true }, { ...total(ANNA.id, 4, 600, 29), breakMissing: true }, total(BERND.id, 3, 600, 30)],
+      })
+      await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+      const hint = page.getByTestId('month-short-break')
+      await expect(hint).toHaveCount(1)
+      await expect(hint.getByRole('link')).toHaveCount(2)
+      await hint.scrollIntoViewIfNeeded()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`hr-clock-month-short-break-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('month-attendance-export').click()])
+      const stream = await download.createReadStream()
+      const chunks: Buffer[] = []
+      for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+      const csv = Buffer.concat(chunks).toString('utf8')
+      expect(csv).toContain('Pausenhinweis')
+      expect(csv).toContain(`Anna Leiter;${prevMonth}-03;07:20;17:00;10:00;0:01;0:00;;Pause zu kurz: 0:01 von 0:30 h`)
+      expect(csv).toContain('Anna Leiter;Summe;;;20:00;0:30;0:00;;2')
+
+      const link = hint.getByRole('link').first()
+      await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await link.click()
+      await expect(page).toHaveURL(new RegExp(`employee=${ANNA.id}&day=${prevMonth}-03`))
+      await expect(page.getByLabel('Anwesenheitstag')).toBeVisible()
+      await expect(page.getByTestId('summary-break-missing').last()).toHaveText('Pause zu kurz: 0:01 von 0:30 h')
+      await page.getByTestId('summary-break-missing').last().scrollIntoViewIfNeeded()
+      await testInfo.attach(`hr-clock-month-short-break-day-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  })
+}

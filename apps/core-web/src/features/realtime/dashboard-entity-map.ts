@@ -4,6 +4,7 @@ import {
   SITE_ROOT,
   EMPLOYEE_ROOT,
   INVENTORY_COUNT_ROOT,
+  LEGACY_OPEN_ITEMS_ROOT,
   LOANER_ROOT,
   LOCATION_ROOT,
   RECEIVABLES_ROOT,
@@ -177,6 +178,11 @@ const entityInvalidationMap: Record<
       estimateQueryRoots.communications,
       estimateQueryRoots.followUps,
     ],
+  },
+  // A new snapshot replaces the list and every customer's sum and overdue hint (AUT-2985).
+  LEGACY_OPEN_ITEM_SNAPSHOT: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [LEGACY_OPEN_ITEMS_ROOT],
   },
   FISCAL_RECEIPT: {
     dashboardSourceKeys: ["invoices"],

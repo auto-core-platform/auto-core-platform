@@ -21,6 +21,7 @@ describe('HrAttendanceService', () => {
   let service: HrAttendanceService;
   let prisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -61,6 +62,7 @@ describe('HrAttendanceService', () => {
       $transaction: jest.fn(async (cb: (tx: any) => Promise<any>) =>
         cb(prisma),
       ),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       attendanceEvent: {
         findFirst: jest.fn(),
         findMany: jest.fn(),
@@ -1266,6 +1268,7 @@ describe('HrAttendanceService', () => {
           employeeId: 'emp-1',
           day: '2026-12-08',
           workMinutes: 120,
+          breakMissing: false,
           incomplete: false,
         }),
         expect.objectContaining({
@@ -1273,6 +1276,7 @@ describe('HrAttendanceService', () => {
           day: '2026-12-09',
           workMinutes: 330,
           pauseMinutes: 30,
+          breakMissing: false,
           incomplete: false,
         }),
       ]);
@@ -1305,6 +1309,7 @@ describe('HrAttendanceService', () => {
         expect.objectContaining({
           day: '2027-01-01',
           workMinutes: 360,
+          breakMissing: false,
           incomplete: false,
         }),
       ]);
@@ -1322,6 +1327,7 @@ describe('HrAttendanceService', () => {
         expect.objectContaining({
           day: '2026-12-31',
           workMinutes: 120,
+          breakMissing: false,
           incomplete: false,
         }),
       ]);

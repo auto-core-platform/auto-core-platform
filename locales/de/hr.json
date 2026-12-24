@@ -292,6 +292,8 @@
         "to": "Gehen",
         "submit": "Nachtragen",
         "success": "Schicht nachgetragen",
+        "nextDay": "+1 Tag ({{date}})",
+        "duration": "Dauer {{duration}} h",
         "blocker": {
           "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
           "order": "Gehen muss nach Kommen liegen.",
@@ -317,6 +319,9 @@
     "review": {
       "title": "Automatisch beendete Schichten ({{count}})",
       "open": "Prüfen",
+      "confirm": "Stimmt so",
+      "confirmed": "Schicht bestätigt",
+      "confirmFailed": "Bestätigen fehlgeschlagen",
       "none": "Keine automatisch beendeten Schichten zu prüfen."
     },
     "team": {
@@ -348,7 +353,7 @@
       "pause": "Pause",
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
-      "breakMissing": "Keine Pause nach 6 h erfasst.",
+      "breakMissing": "Pause zu kurz: {{pause}} von 0:30 h",
       "leaveConflict": "Urlaub + Arbeit an diesem Tag.",
       "unavailable": "Tagessummen nicht verfügbar."
     },
@@ -364,12 +369,14 @@
       "export": "CSV exportieren",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",
+      "shortBreakDays": "Pause zu kurz",
       "autoClosed": "Auto-beendet",
       "corrections": "Korrekturen",
       "csv": {
         "in": "Kommen",
         "out": "Gehen",
         "status": "Status",
+        "breakHint": "Pausenhinweis",
         "total": "Summe",
         "incomplete": "Unvollständig"
       },
@@ -385,6 +392,7 @@
     "clockIn": "Kommen",
     "clockInInactive": "Inaktiv: Kommen gesperrt",
     "clockInOnLeave": "Urlaub gebucht: Kommen nicht möglich.",
+    "noPunchPermission": "Stempeln ist für Ihre Rolle gesperrt",
     "pause": "Pause",
     "doctor": "Arzt",
     "clockOut": "Gehen",
