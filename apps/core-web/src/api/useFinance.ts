@@ -22,9 +22,10 @@ function financeSettingsUrl(legalEntityId: string | undefined) {
 }
 
 /** Without a legal entity the server answers for the one of the active site. */
-export function useFinanceSettings(legalEntityId?: string) {
+export function useFinanceSettings(legalEntityId?: string, options: { enabled?: boolean } = {}) {
     return useQuery<FinanceSettings>({
         queryKey: financeKeys.entitySettings(legalEntityId),
+        enabled: options.enabled ?? true,
         // Switching the legal entity keeps the picker (and its options) on screen while the next entity loads.
         placeholderData: legalEntityId ? keepPreviousData : undefined,
         queryFn: async () => {

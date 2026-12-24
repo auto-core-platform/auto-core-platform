@@ -1527,6 +1527,13 @@
       "sourceFile": "api/warranty-claims.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
+    },
+    {
+      "operationId": "import.openItemSnapshot.restorePrevious",
+      "owningHook": "useRestoreOpenItemSnapshot",
+      "sourceFile": "api/import-snapshot-restore.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
     }
   ]
 }

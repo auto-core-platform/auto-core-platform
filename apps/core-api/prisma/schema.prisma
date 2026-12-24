@@ -7858,6 +7858,8 @@ model WarrantyClaim {
   external_reference String?
   decision_date      DateTime?           @db.Date
   decision_note      String?
+  /// APPROVED or REJECTED once the OEM decided. Stays set after the claim is closed.
+  decision_outcome   WarrantyClaimStatus?
   submitted_at       DateTime?
   closed_at          DateTime?
   lines              WarrantyClaimLine[]

@@ -344,6 +344,7 @@ export const CANONICAL_EN_MESSAGES = {
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
+  CUSTOMER_ERASE_TYRE_SETS_STORED: 'Tyre sets in storage ({{count}}): {{numbers}}. Check out or dispose of them first.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
   REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',

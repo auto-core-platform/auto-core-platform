@@ -969,6 +969,13 @@
         "reservations"
       ]
     },
+    "CUSTOMER_ERASE_TYRE_SETS_STORED": {
+      "public": true,
+      "params": [
+        "count",
+        "numbers"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
@@ -2118,6 +2125,14 @@
       "params": []
     },
     "IMPORT_SNAPSHOT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_NOT_CURRENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SNAPSHOT_NO_PREVIOUS": {
       "public": true,
       "params": []
     },

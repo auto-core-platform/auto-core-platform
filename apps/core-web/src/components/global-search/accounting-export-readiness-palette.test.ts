@@ -1,7 +1,10 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
-import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
+import {
+  createAccountingExportCreateAction,
+  createAccountingExportReadinessEmptyActions,
+} from '@/features/actions/accounting-export-readiness-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { i18n } from '@/lib/i18n'
 import { mapRegistryActionsToPalette } from './global-search-context-actions'
@@ -30,5 +33,19 @@ describe('accounting export readiness Cmd+K actions (AUT-1306)', () => {
       'accountingExportReadiness.currentMonth',
       'accountingExportReadiness.resetFilters',
     ])
+  })
+
+  it('AUT-2892: "Export erstellen" is offered to roles that may create an export', () => {
+    const action = createAccountingExportCreateAction(t)
+    const createExport = vi.fn()
+    const items = (role: 'ACCOUNTING' | 'SALES') =>
+      mapRegistryActionsToPalette([action], accessForRole(role), { exportable: true }, { createExport }, () => '')
+
+    expect(items('SALES')).toEqual([])
+    expect(items('ACCOUNTING').map((item) => [item.id, item.label])).toEqual([
+      [ENTITY_ACTION_IDS.accountingExportReadinessCreateExport, 'Export erstellen'],
+    ])
+    items('ACCOUNTING')[0].onSelect()
+    expect(createExport).toHaveBeenCalledOnce()
   })
 })
