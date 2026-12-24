@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 
@@ -173,18 +173,22 @@ test.describe('Accounting export readiness: add a missing account (AUT-2899)', (
 
     test('WHEN opened at 375px THEN button and dialog fit with 44px targets', async ({ page }, testInfo) => {
       await openMissingAccount(page);
+      const heightOf = (target: Locator) => async () => Math.round((await target.boundingBox())?.height ?? 0);
       const open = page.getByRole('button', { name: 'Konto nachtragen' });
-      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(open)).toBeGreaterThanOrEqual(44);
       await open.tap();
 
       const input = dialog(page).getByLabel('Erlöskonto');
       const submit = dialog(page).getByRole('button', { name: 'Konto nachtragen' });
       for (const target of [input, submit, dialog(page).getByRole('button', { name: 'Abbrechen' })]) {
-        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44);
       }
-      const box = (await dialog(page).boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      await expect
+        .poll(async () => {
+          const box = await dialog(page).boundingBox();
+          return box !== null && box.x >= 0 && box.x + box.width <= 375;
+        })
+        .toBe(true);
       await testInfo.attach('missing-account-dialog-de-375', {
         body: await page.screenshot(),
         contentType: 'image/png',
