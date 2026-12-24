@@ -128,13 +128,14 @@ For a partial credit on a per-rate (AUT-1087) invoice, allocate net per credited
 
 ### Amount credit / price reduction (AUT-1348)
 
-A third correction type credits a **net amount** per invoice line (goodwill, price reduction). The dialog also accepts a percentage of the remaining line net and converts it to a net amount.
+A third correction type credits a **net amount** per invoice line (goodwill, price reduction).
 
 - API: a `PARTIAL` line carries either `quantity` or `netAmount` (two decimals, > 0, ≤ remaining line net). Both or neither is `400 CREDIT_LINE_KIND_INVALID`, a malformed amount `400 CREDIT_AMOUNT_INVALID`, an amount above the remaining net `409 CREDIT_LIMIT_EXCEEDED`. Margin-scheme invoices stay full-credit only.
 - VAT: `half-up(net × line rate)`, capped at the remaining line VAT; crediting the whole remaining net returns the exact remaining VAT. Per-rate buckets are summed from the line nets as for quantity credits. There is no document-level amount: it is entered per line.
 - Stored: the credit item keeps `quantity = 0`, so the line's remaining quantity is unchanged and the rest can still be credited by quantity (net and VAT capped at what is left). The line snapshot carries `credit_amount_net`; no schema change.
 - Document and exports: the line reads "Preisnachlass: <original description>" (EN "Price reduction: …"), 1 × net amount, same VAT rate and revenue group as the original line. PDF and the DATEV/BMD/RZL exports read the credit note's totals, tax breakdown and revenue group, so they need no special case. `tenant_id` scoping is unchanged.
-- UI: correction type "Preisnachlass (Betrag oder %)" with a preview of the expected gross.
+- UI: correction type "Preisnachlass (Betrag oder %)" with a preview of the expected gross. Each line takes either a net reduction or a returned quantity; both kinds can be in one draft.
+- Total discount (AUT-2950): one input in gross euros, net euros or percent. `POST /api/invoices/:id/credit-notes/distribution` (`credit_note.create`, read-only) spreads it in proportion to the remaining net over the open positive lines that are not returned by quantity, never above a line's remainder, and returns the net share per line. A gross total is met to the cent with the same per-rate VAT summary that books the draft. Some values cannot be produced by a single rate (13 %: 99,99 or 100,01, never 100,00); the next lower value is then returned and the dialog says so.
 - Draft editing (AUT-2951): in an open draft the net amount of each price reduction is editable up to the remaining net, and invoice lines can be added or removed (at least one stays; not on margin-scheme invoices). Totals come from the saved draft.
 
 ## API Contract Changes

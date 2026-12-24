@@ -458,7 +458,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
       201,
     );
 
-    expect(first.body.creditNumber).toMatch(/^CN-2026-\d{4}$/);
+    expect(first.body.creditNumber).toMatch(/^GS-2026-\d{4}$/);
 
     const replay = await finalizeCredit(draft.body.id, 'cn-finalize-1').expect(
       201,
@@ -2040,7 +2040,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
       finalizeCredit(draft.body.id, 'aut-1068-midnight-1').expect(201),
     );
 
-    expect(finalized.body.creditNumber).toMatch(/^CN-2027-\d{4}$/);
+    expect(finalized.body.creditNumber).toMatch(/^GS-2027-\d{4}$/);
     expect(finalized.body.date).toBe('2027-01-01');
 
     const readBack = await request(app.getHttpServer())
@@ -2097,8 +2097,8 @@ describe('Legal invoicing credit notes (e2e)', () => {
       .sort();
     expect(new Set(numbers).size).toBe(5);
     const seqValues = numbers.map((num) => {
-      expect(num).toMatch(/^CN-2027-\d{4}$/);
-      return Number(num.slice('CN-2027-'.length));
+      expect(num).toMatch(/^GS-2027-\d{4}$/);
+      return Number(num.slice('GS-2027-'.length));
     });
     for (let i = 1; i < seqValues.length; i += 1) {
       expect(seqValues[i]).toBe(seqValues[i - 1] + 1);

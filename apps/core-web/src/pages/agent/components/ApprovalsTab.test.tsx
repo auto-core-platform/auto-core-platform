@@ -2,6 +2,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -18,6 +19,7 @@ import {
   useCompleteAgentProposal,
 } from '@/api/agent-proposals'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { accessForRole } from '@/access/test-access'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useAgentSupervisionTriage } from '@/api/agent-supervision-triage'
@@ -31,6 +33,9 @@ import {
 import deAgent from '../../../../../../locales/de/agent.json'
 import { formatDefaultSupervisionChangeLabel } from '../agent-proposal-change-preview'
 import { ApprovalsTab } from './ApprovalsTab'
+
+const mutateSeen = vi.hoisted(() => vi.fn())
+const mutateSite = vi.hoisted(() => vi.fn())
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -49,8 +54,19 @@ vi.mock('@/api/agent-proposals', () => ({
   useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('SALES') }
+})
+
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: [{ id: 'site-1' }, { id: 'site-2' }] }),
+  useSetActiveSite: () => ({ mutate: mutateSite, isPending: false }),
+}))
+
 vi.mock('@/api/agent-supervision-triage', () => ({
   useAgentSupervisionTriage: vi.fn(),
+  useMarkTriageSeen: () => ({ mutate: mutateSeen, isPending: false }),
 }))
 
 const mutateApprove = vi.fn()
@@ -480,12 +496,67 @@ describe('ApprovalsTab characterization', () => {
       )
       const link = within(withDue).getByTestId('triage-open-with-due')
       expect(link).toHaveAttribute('href', '/loaners/with-due')
-      expect(link).toHaveTextContent(deAgent.approvals.openRecord)
+      expect(link).toHaveTextContent(deAgent.approvals.openReturn)
       expect(link.className).toContain('pointer-coarse:min-h-11')
 
       const noDue = screen.getByTestId('triage-card-OVERDUE_LOANER-no-due')
       expect(noDue).toHaveTextContent(formatDateTime(createdAt))
       expect(noDue).not.toHaveTextContent(deAgent.approvals.dueAt)
+    })
+
+    const subject = {
+      customer_name: 'Lena Muster',
+      customer_phone: '+43 660 111 22 33',
+      vehicle_plate: 'W-AB 1',
+      order_number: 'WO-1',
+      loaner_name: 'Ersatzwagen 1',
+      loaner_plate: 'W-LO 1',
+    }
+
+    it('names the subject, offers the phone number and labels a not-picked-up loaner', () => {
+      renderTab({
+        triageItems: [
+          triageItem({ reason: 'LOANER_NOT_PICKED_UP', due_at: new Date().toISOString(), subject }),
+        ],
+      })
+
+      const hint = screen.getByTestId('triage-card-OVERDUE_LOANER-loaner-1')
+      for (const text of ['Lena Muster', 'W-AB 1', 'WO-1', 'Ersatzwagen 1 · W-LO 1', deAgent.approvals.triageReason.LOANER_NOT_PICKED_UP, deAgent.approvals.age.notPickedUpToday]) {
+        expect(hint).toHaveTextContent(text)
+      }
+      expect(within(hint).getByRole('link', { name: '+43 660 111 22 33' })).toHaveAttribute('href', 'tel:+436601112233')
+      expect(within(hint).getByTestId('triage-open-loaner-1')).toHaveTextContent(deAgent.approvals.openReservation)
+    })
+
+    it('offers the site switch instead of a dead link for a loaner of another site', () => {
+      renderTab({
+        triageItems: [triageItem({ site_id: 'site-2', subject: { ...subject, other_site_name: 'Graz' } })],
+      })
+
+      const hint = screen.getByTestId('triage-card-OVERDUE_LOANER-loaner-1')
+      expect(hint).toHaveTextContent('Graz')
+      expect(within(hint).queryByTestId('triage-open-loaner-1')).not.toBeInTheDocument()
+      fireEvent.click(within(hint).getByTestId('switch-site-btn-loaner-1'))
+      expect(mutateSite).toHaveBeenCalledWith('site-2', expect.anything())
+    })
+
+    it('marks a hint as seen from the card', () => {
+      renderTab({ triageItems: [triageItem({ kind: 'CUSTOMER_DECISION', entity_id: 'notice-1', reason: 'CUSTOMER_ESTIMATE_APPROVED', subject })] })
+
+      fireEvent.click(screen.getByTestId('triage-seen-notice-1'))
+
+      expect(mutateSeen).toHaveBeenCalledWith({ kind: 'CUSTOMER_DECISION', entity_id: 'notice-1' }, expect.anything())
+    })
+
+    it('publishes "mark as seen" for Cmd+K and runs it for the chosen hint', () => {
+      renderTab({ triageItems: [triageItem({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1', subject })] })
+
+      const palette = renderHook(() => useMountedPageActions())
+      const action = palette.result.current.find((item) => item.id === 'agentSupervision.markSeen')
+      expect(action?.children).toHaveLength(1)
+      action!.children![0]!.onSelect()
+
+      expect(mutateSeen).toHaveBeenCalledWith({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1' }, expect.anything())
     })
 
     it('keeps the triage order and drops a pending approval whose proposal is missing', () => {

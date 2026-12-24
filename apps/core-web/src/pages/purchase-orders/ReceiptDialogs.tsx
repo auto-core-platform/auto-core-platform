@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { guardDateSave } from "@/components/ui/date-guard";
 import { todayInputValue } from "@/lib/date-utils";
 import { getErrorMessage } from "@/lib/error-utils";
 import { formatDate } from "@/lib/format";
@@ -321,7 +322,7 @@ function CorrectionForm({
         label={t("purchaseOrders.detail.receipts.save")}
         pending={correct.isPending}
         disabledReason={disabledReason}
-        onSubmit={submit}
+        onSubmit={guardDateSave(submit)}
       />
     </>
   );

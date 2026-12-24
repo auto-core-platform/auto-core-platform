@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useUpdateCreditNoteDraft, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
+import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
 import { formatQuantityInput } from '@/lib/format'
 import { isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
 import { isBeforeDateInput } from '@/lib/date-utils'
@@ -14,6 +15,55 @@ import {
 import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
 
 type DraftSnapshot = { date: string; reason: string; lines: DraftLineState[]; version: number }
+
+const DATE_FIELDS = ['date'] as const
+
+/**
+ * While the date field holds a text that is no date, nothing is saved (AUT-3256): the latest change is held and sent
+ * once the date is valid again. It also covers a change that was still waiting when the date turned invalid.
+ */
+function useHeldWhileDateInvalid(
+  noteId: string | undefined,
+  triggerAutoSave: (snapshot: DraftSnapshot) => Promise<void>,
+  markInvalid: () => void,
+) {
+  const invalidDates = useInvalidDateFields(DATE_FIELDS)
+  const blocked = invalidDates.hasInvalid
+  const latestRef = React.useRef<DraftSnapshot | null>(null)
+  const heldRef = React.useRef<DraftSnapshot | null>(null)
+
+  React.useEffect(() => {
+    latestRef.current = null
+    heldRef.current = null
+  }, [noteId])
+
+  const trigger = React.useCallback(
+    (snapshot: DraftSnapshot) => {
+      latestRef.current = snapshot
+      if (blocked) {
+        heldRef.current = snapshot
+        markInvalid()
+        return
+      }
+      void triggerAutoSave(snapshot)
+    },
+    [blocked, markInvalid, triggerAutoSave],
+  )
+
+  React.useEffect(() => {
+    if (blocked) {
+      // A snapshot that was saved already is skipped by the save itself, so replaying it costs no request.
+      heldRef.current ??= latestRef.current
+      markInvalid()
+      return
+    }
+    const held = heldRef.current
+    heldRef.current = null
+    if (held) trigger(held)
+  }, [blocked, markInvalid, trigger])
+
+  return { trigger, invalidDates }
+}
 
 /** Editable draft state of a credit note: fields, quantity validation and debounced autosave. */
 export function useCreditNoteDraft({
@@ -132,20 +182,29 @@ export function useCreditNoteDraft({
     shouldSave: isSaveable,
   })
 
+  // Says "not saved" and warns on leave, instead of keeping an earlier "saved" (AUT-2951).
+  const triggerIfSaveable = React.useCallback(
+    async (snapshot: DraftSnapshot) => {
+      if (isSaveable(snapshot)) await triggerAutoSave(snapshot)
+      else markInvalid()
+    },
+    [isSaveable, markInvalid, triggerAutoSave],
+  )
+
+  const held = useHeldWhileDateInvalid(creditNoteId, triggerIfSaveable, markInvalid)
+  const triggerUnlessDateInvalid = held.trigger
+
   const queueAutoSave = React.useCallback(
     (next: { date?: string; reason?: string; lines?: DraftLineState[] }) => {
       if (!canEditDraft) return
-      const snapshot = {
+      triggerUnlessDateInvalid({
         date: next.date ?? date,
         reason: next.reason ?? reason,
         lines: next.lines ?? lines,
         version,
-      }
-      // Says "not saved" and warns on leave, instead of keeping an earlier "saved" (AUT-2951).
-      if (isSaveable(snapshot)) void triggerAutoSave(snapshot)
-      else markInvalid()
+      })
     },
-    [canEditDraft, date, isSaveable, lines, markInvalid, reason, triggerAutoSave, version],
+    [canEditDraft, date, lines, reason, triggerUnlessDateInvalid, version],
   )
 
   return {
@@ -167,6 +226,7 @@ export function useCreditNoteDraft({
     queueAutoSave,
     clearPendingSave,
     abortInFlightSave,
+    invalidDates: held.invalidDates,
   }
 }
 

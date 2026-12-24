@@ -21,14 +21,14 @@ export function formatAmountInput(value: string): string {
 
 export function validateDraftLine(line: DraftLineState, remaining?: DraftLineRemaining): DraftLineError | null {
   if (line.netAmount === undefined) return validateCreditQuantity(line.quantity, remaining?.remainingQuantity)
-  return validateNetAmount({ value: line.netAmount, remainingNet: remaining?.remainingNet ?? 'Infinity' }, 'EUR')
+  return validateNetAmount({ value: line.netAmount, remainingNet: remaining?.remainingNet ?? 'Infinity' })
 }
 
 export function toApiDraftLine(line: DraftLineState) {
   if (line.netAmount === undefined) {
     return { originalItemId: line.originalItemId, quantity: toApiDecimalString(line.quantity) }
   }
-  const net = resolveNetAmount(line.netAmount, 'EUR', '0')
+  const net = resolveNetAmount(line.netAmount)
   return {
     originalItemId: line.originalItemId,
     netAmount: net === null ? toApiDecimalString(line.netAmount) : net.toFixed(2),
