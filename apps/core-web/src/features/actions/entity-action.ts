@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { Access } from '@/access/access'
@@ -146,6 +147,7 @@ export const ENTITY_ACTION_IDS = {
   workshopFindingAdoptLines: 'workshopFinding.adoptLines',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
+  agentSupervisionMarkSeen: 'agentSupervision.markSeen',
   bookingRequestAccept: 'bookingRequest.accept',
   bookingRequestAcceptSeparate: 'bookingRequest.acceptSeparate',
   bookingRequestReschedule: 'bookingRequest.reschedule',
@@ -225,6 +227,9 @@ export const ENTITY_ACTION_IDS = {
   customerPrivacyRefresh: 'customerPrivacy.refresh',
   customerPrivacyWithdraw: 'customerPrivacy.withdraw',
   customerPrivacySignedPdf: 'customerPrivacy.signedPdf',
+  customerPrivacyPrintTemplate: 'customerPrivacy.printTemplate',
+  customerPrivacyPaper: 'customerPrivacy.paper',
+  customerPrivacyPaperProof: 'customerPrivacy.paperProof',
   estimateSignatureTablet: 'estimateSignature.tablet',
   estimateSignatureLinkEmail: 'estimateSignature.linkEmail',
   estimateSignatureLinkHandout: 'estimateSignature.linkHandout',
@@ -237,6 +242,7 @@ export const ENTITY_ACTION_IDS = {
   estimateSignatureEvidence: 'estimateSignature.evidence',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
+  accountingExportReadinessCloseMonth: 'accountingExportReadiness.closeMonth',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',
@@ -327,6 +333,7 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveApprove: 'hrLeave.approve',
   hrLeaveReject: 'hrLeave.reject',
   hrLeaveNoticeDismiss: 'hrLeave.noticeDismiss',
+  hrAttendanceConfirmReview: 'hrAttendance.confirmReview',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
@@ -342,6 +349,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockCostReverse: 'vehicleStock.costReverse',
   vehicleStockReportsStock: 'vehicleStockReports.stock',
   vehicleStockReportsExportCsv: 'vehicleStockReports.exportCsv',
+  vehicleStockReportsVatCorrections: 'vehicleStockReports.vatCorrections',
   vehicleStockReportsShowAge: 'vehicleStockReports.showAge',
   vehicleStockReportsShowMargin: 'vehicleStockReports.showMargin',
   vehicleStockReportsPreviousPage: 'vehicleStockReports.previousPage',
@@ -456,6 +464,8 @@ export type EntityActionConfirmPrompt = {
   title: string
   description: string
   reason?: EntityActionConfirmReason
+  /** Extra content under the description, e.g. a hint with links. */
+  details?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
 }

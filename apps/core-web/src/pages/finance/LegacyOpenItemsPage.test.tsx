@@ -32,6 +32,7 @@ const ITEM = {
   original_amount: '120.00',
   remaining_amount: '70.00',
   overdue: true,
+  days_overdue: 52,
   next_due_date: '2026-10-14',
   instalments: [] as { due_date: string; remaining_amount: string; overdue: boolean }[],
   overdue_instalment_count: 0,
@@ -54,6 +55,15 @@ const INSTALMENT_ITEM = {
   overdue_amount: '300.00',
 }
 
+const AGING = {
+  buckets: [
+    { bucket: 'DAYS_1_30', count: 0, overdue_amount: '0.00' },
+    { bucket: 'DAYS_31_60', count: 1, overdue_amount: '70.00' },
+    { bucket: 'DAYS_61_90', count: 0, overdue_amount: '0.00' },
+    { bucket: 'DAYS_91_PLUS', count: 0, overdue_amount: '0.00' },
+  ],
+}
+
 /** Two pages of a 3-item snapshot; the customer options always list every customer. */
 function listPage(page: number, total = 3) {
   return {
@@ -62,7 +72,8 @@ function listPage(page: number, total = 3) {
     page,
     page_size: 2,
     total,
-    totals: { remaining_amount: '88.00', by_customer: [] },
+    totals: { remaining_amount: '88.00', overdue_amount: '70.00', by_customer: [] },
+    aging: AGING,
     customers: [
       { customer_id: C1, customer_name: 'Muster GmbH' },
       { customer_id: C2, customer_name: 'Beta GmbH' },
@@ -154,6 +165,78 @@ describe('LegacyOpenItemsPage', () => {
     await waitFor(() =>
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true'),
     )
+  })
+
+  const lastUrl = () => String(vi.mocked(fetchWithAuth).mock.lastCall?.[0])
+  const location = () => screen.getByTestId('location')
+  const respond = (total = 3) =>
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(
+        new Response(JSON.stringify(listPage(Number(new URL(String(url), 'http://x').searchParams.get('page')), total))),
+      ),
+    )
+
+  it('sorts from the column head, keeps the sort in the URL, flips it and returns to page 1', async () => {
+    respond()
+    renderPage('/finance/legacy-open-items?page=2')
+    await screen.findByTestId('legacy-open-item-row')
+    const head = () => screen.getByRole('columnheader', { name: deFinance.legacyOpenItems.columns.remaining })
+    expect(head()).toHaveAttribute('aria-sort', 'none')
+
+    fireEvent.click(within(head()).getByRole('button'))
+    await waitFor(() => expect(lastUrl()).toBe('/api/finance/legacy-open-items?page=1&pageSize=50&sort=remaining&direction=desc'))
+    expect(location()).toHaveTextContent('?sort=remaining&dir=desc')
+    await waitFor(() => expect(head()).toHaveAttribute('aria-sort', 'descending'))
+
+    fireEvent.click(within(head()).getByRole('button'))
+    await waitFor(() => expect(lastUrl()).toContain('sort=remaining&direction=asc'))
+    await waitFor(() => expect(head()).toHaveAttribute('aria-sort', 'ascending'))
+  })
+
+  it('reads the sort from the URL and drops a value the API would refuse', async () => {
+    respond()
+    renderPage('/finance/legacy-open-items?sort=dueDate&bucket=DAYS_31_60')
+    await screen.findByTestId('legacy-open-item-row')
+    expect(lastUrl()).toBe('/api/finance/legacy-open-items?page=1&pageSize=50&bucket=DAYS_31_60&sort=dueDate&direction=asc')
+    cleanup()
+    renderPage('/finance/legacy-open-items?sort=doc_no&bucket=NOT_DUE')
+    await screen.findByTestId('legacy-open-item-row')
+    expect(lastUrl()).toBe('/api/finance/legacy-open-items?page=1&pageSize=50')
+  })
+
+  it('shows the days overdue in the table and on the card', async () => {
+    respond(1)
+    renderPage()
+    expect(await screen.findByTestId('legacy-open-item-row')).toHaveTextContent('Überfällig seit 52 Tagen')
+    expect(screen.getByTestId('legacy-open-item-card')).toHaveTextContent('Überfällig seit 52 Tagen')
+  })
+
+  it('shows the age groups with their sums and toggles the filter', async () => {
+    respond()
+    renderPage()
+    expect(await screen.findByTestId('legacy-open-items-overdue-total')).toHaveTextContent(/70,00/)
+    const group = () => screen.getByTestId('legacy-open-items-age-DAYS_31_60')
+    expect(group()).toHaveTextContent('31–60 Tage')
+    expect(group()).toHaveTextContent(/70,00/)
+
+    fireEvent.click(group())
+    await waitFor(() => expect(lastUrl()).toContain('bucket=DAYS_31_60'))
+    await waitFor(() => expect(group()).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(group())
+    await waitFor(() => expect(location()).toHaveTextContent(''))
+    await waitFor(() => expect(group()).toHaveAttribute('aria-pressed', 'false'))
+  })
+
+  it('jumps to the last and back to the first page', async () => {
+    respond(81)
+    renderPage()
+    const status = () => screen.getByTestId('legacy-open-items-page')
+    await screen.findByTestId('legacy-open-items-page')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.lastPage }))
+    await waitFor(() => expect(status()).toHaveTextContent('Seite 41 von 41'))
+    expect(screen.getByRole('button', { name: deFinance.legacyOpenItems.lastPage })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.firstPage }))
+    await waitFor(() => expect(status()).toHaveTextContent('Seite 1 von 41'))
   })
 
   it('hides settled items by default and sends includeSettled with the switch', async () => {
@@ -353,6 +436,39 @@ describe('LegacyOpenItemsPage', () => {
     renderPage()
     await screen.findAllByTestId('legacy-open-item-row')
     expect(screen.queryByTestId('legacy-open-items-page')).not.toBeInTheDocument()
+  })
+
+  describe('age of the snapshot', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T12:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it.each([
+      { asOf: '2026-07-22', age: 'Stand 22. Juli 2026, vor 150 Tagen', stale: 'true' },
+      { asOf: '2026-11-19', age: 'vor 30 Tagen', stale: 'true' },
+      { asOf: '2026-11-20', age: 'vor 29 Tagen', stale: 'false' },
+      { asOf: '2026-12-18', age: 'vor 1 Tag', stale: 'false' },
+      { asOf: '2026-12-19', age: 'heute', stale: 'false' },
+    ])('shows "$age" for $asOf (warning: $stale) with the payments note', async ({ asOf, age, stale }) => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ ...listPage(1, 1), as_of: asOf })))
+      renderPage()
+      const stand = await screen.findByTestId('legacy-open-items-stand')
+      expect(stand).toHaveTextContent(age)
+      expect(stand).toHaveTextContent(deFinance.legacyOpenItems.asOfNote)
+      expect(stand).toHaveAttribute('data-stale', stale)
+    })
+
+    it('shows "view only" and no age without a snapshot', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(
+        new Response(JSON.stringify({ ...listPage(1, 0), as_of: null, items: [] })),
+      )
+      renderPage()
+      expect(await screen.findByText(deFinance.legacyOpenItems.noImport)).toBeInTheDocument()
+      expect(screen.getByText(deFinance.legacyOpenItems.readOnly)).toBeInTheDocument()
+      expect(screen.queryByTestId('legacy-open-items-stand')).not.toBeInTheDocument()
+    })
   })
 
   it('refuses a role without access', () => {

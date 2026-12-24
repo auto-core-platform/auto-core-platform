@@ -445,6 +445,13 @@ function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: stri
   )
 }
 
+/** Delayed focus moves of the drawer: never out of a quantity field someone is already typing or scanning in. */
+function focusUnlessEditing(target: HTMLElement | null) {
+  const active = document.activeElement
+  if (active instanceof HTMLInputElement && active.type === 'number' && active.form === target?.closest('form')) return
+  target?.focus()
+}
+
 function WorkshopOrderPickDrawerBody({
   orderId,
   open,
@@ -539,8 +546,7 @@ function WorkshopOrderPickDrawerBody({
 
     const focusTimer = window.setTimeout(() => {
       // Scanner ready right away when a tote is already set; otherwise start at the tote picker.
-      const target = selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current
-      target?.focus()
+      focusUnlessEditing(selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current)
     }, 20)
 
     return () => window.clearTimeout(focusTimer)
@@ -722,7 +728,7 @@ function WorkshopOrderPickDrawerBody({
           onSelect={(id) => {
             setSelectedStagingLocationId(id)
             setFormError(null)
-            window.setTimeout(() => scanInputRef.current?.focus(), 50)
+            window.setTimeout(() => focusUnlessEditing(scanInputRef.current), 50)
           }}
         />
 

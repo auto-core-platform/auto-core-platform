@@ -3,6 +3,8 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
@@ -265,7 +267,7 @@ async function installImportMocks(
       action: string
       entity_id: string | null
       errors: Array<{ code: string; field?: string; message: string }>
-      warnings: Array<{ code: string; message: string }>
+      warnings: Array<{ code: string; message: string; params?: Record<string, string> }>
       normalized?: Record<string, unknown> | null
     }>
     onApply?: () => void
@@ -1651,6 +1653,72 @@ test('AUT-2966: open-item file with one faulty row shows reason and next step an
     contentType: 'image/png',
   })
 })
+
+for (const { lng, settings, errors } of [
+  { lng: 'de', settings: DE_SETTINGS, errors: deErrors },
+  { lng: 'en', settings: enSettings, errors: enErrors },
+]) {
+  for (const repeated of [true, false]) {
+    const state = repeated ? 'possible-duplicate-warning' : 'partial-items-no-warning'
+    test(`AUT-2976: open-item dry run ${repeated ? 'warns on a repeated document' : 'has no warning for partial items'} and stays applicable (${lng}, 375px)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), lng)
+      await installSettingsShellMocks(page)
+      const job = {
+        ...createMockImportJob({
+          id: 'import-job-open-items-duplicate',
+          file_name: 'open_items.csv',
+          mapping: { external_id: 'external_id', doc_no: 'doc_no' },
+          totals: { rows: 2, create: 2, update: 0, skip: 0, error: 0 },
+        }),
+        entity_type: 'LEGACY_OPEN_ITEM' as const,
+        stalled: false,
+        progress: null,
+      }
+      const code = 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE'
+      const mocks = await installImportMocks(page, {
+        job,
+        rows: [
+          { row_no: 20, external_id: 'OI-1', action: 'CREATE', entity_id: null, errors: [], warnings: [] },
+          {
+            row_no: 21,
+            external_id: 'OI-2',
+            action: 'CREATE',
+            entity_id: null,
+            errors: [],
+            warnings: repeated ? [{ code, message: 'Possible duplicate', params: { row: '20' } }] : [],
+          },
+        ],
+      })
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${job.id}`), async (route) => {
+        await route.fulfill({ json: job })
+      })
+
+      await page.goto(`/settings/data-import?job=${job.id}`)
+
+      const warning = settings.dataImport.dryRun.issueWarning.replace(
+        '{{message}}',
+        errors.codes[code].replace('{{row}}', '20'),
+      )
+      const repeatedRow = page.getByRole('row').filter({ hasText: 'OI-2' })
+      await expect(repeatedRow).toBeVisible()
+      await expect(page.getByText(warning, { exact: true })).toHaveCount(repeated ? 1 : 0)
+      await repeatedRow.getByRole('cell').last().scrollIntoViewIfNeeded()
+      await testInfo.attach(`open-item-${state}-${lng}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const apply = page.getByRole('button', { name: settings.dataImport.dryRun.applyImport })
+      await expect(apply).toBeEnabled()
+      await apply.click()
+      await page.getByRole('button', { name: settings.dataImport.confirm.confirm }).click()
+      await expect.poll(mocks.getApplyCount).toBe(1)
+    })
+  }
+}
 
 test('AUT-636: TYRE_SET wizard step shows returned-history option and localized dry-run issues at 1280 and 375 px', async ({
   page,

@@ -50,5 +50,8 @@ export function useSalesOrderCreateBlock(customer: Customer | null) {
     ? t(override.isOwner ? 'orders.block.overrideNeeded' : 'orders.block.noNewOrder')
     : null
 
-  return { blocked, override, reason, isHeld, overridePayload, release, hold, reset }
+  /** A blocked customer's order is held: only "Done" sends it. */
+  const savesByItself = customer !== null && !blocked
+
+  return { blocked, savesByItself, override, reason, isHeld, overridePayload, release, hold, reset }
 }

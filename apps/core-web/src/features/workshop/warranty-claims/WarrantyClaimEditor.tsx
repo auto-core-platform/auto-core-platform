@@ -57,6 +57,7 @@ import {
   type WarrantyClaimDecisionValues,
 } from "./WarrantyClaimDecisionDialog";
 import { Textarea } from '@/components/ui/textarea'
+import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 type WarrantyClaimEditorProps = {
   orderId: string;
@@ -158,6 +159,7 @@ export function WarrantyClaimEditor({
    * go on: a status change or a PDF would otherwise use a version that lacks the edits.
    */
   const flushPendingChanges = async (): Promise<boolean> => {
+    if (holdsForInvalidDate()) return false;
     clearPendingSave();
     const snapshot = latestDraftRef.current;
     if (!parseClaimedAmount(snapshot.claimedAmount).valid) {

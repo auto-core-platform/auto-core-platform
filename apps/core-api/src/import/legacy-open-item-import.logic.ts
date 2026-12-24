@@ -31,6 +31,7 @@ export const OPEN_ITEM_ISSUE_CODES = {
   LEGAL_ENTITY_MISMATCH: 'IMPORT_LEGAL_ENTITY_MISMATCH',
   SNAPSHOT_DATE_IN_FUTURE: 'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
   SNAPSHOT_OLDER_THAN_CURRENT: 'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT',
+  POSSIBLE_DUPLICATE: 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
 } as const;
 
 export type OpenItemInstalment = { due_date: string; remaining_amount: string };
@@ -321,6 +322,39 @@ export function normalizeOpenItemRow(
 }
 
 /**
+ * Same customer, document and amounts under another external id is probably the same item twice.
+ * Partial items differ in an amount or a due date. Only a warning, so the import stays possible.
+ */
+function possibleDuplicateWarnings(
+  seenDocuments: Map<string, number>,
+  rowNo: number,
+  row: NormalizedOpenItemRow,
+): ImportRowIssue[] {
+  const key = JSON.stringify([
+    row.customer_external_id,
+    row.item_type,
+    row.doc_no,
+    row.doc_date,
+    row.due_date,
+    row.original_amount,
+    row.remaining_amount,
+    row.instalments.map((entry) => entry.due_date).sort(),
+  ]);
+  const first = seenDocuments.get(key);
+  if (first === undefined) {
+    seenDocuments.set(key, rowNo);
+    return [];
+  }
+  return [
+    {
+      code: OPEN_ITEM_ISSUE_CODES.POSSIBLE_DUPLICATE,
+      message: `Possible duplicate document, see row ${first}`,
+      params: { row: String(first) },
+    },
+  ];
+}
+
+/**
  * Plans every row of a snapshot. Each row creates a new snapshot entry (CREATE); all rows share one
  * balance_as_of and one external id space.
  */
@@ -330,6 +364,7 @@ export function planOpenItemRows(
   ctx: OpenItemPlanContext,
 ): DryRunRowResult[] {
   const seen = new Map<string, number>();
+  const seenDocuments = new Map<string, number>();
   const planned = rows.map(({ rowNo, record }) => {
     const issues: ImportRowIssue[] = [];
     const row = normalizeOpenItemRow(record, mapping, ctx, issues);
@@ -375,18 +410,26 @@ export function planOpenItemRows(
       action: ImportRowAction.CREATE,
       entity_id: null,
       errors: [],
-      warnings: current
-        ? [
-            {
-              code: OPEN_ITEM_ISSUE_CODES.SNAPSHOT_OLDER_THAN_CURRENT,
-              message: `Current snapshot is as of ${current}; this file is older`,
-              field: 'balance_as_of',
-            },
-          ]
-        : [],
+      warnings: [
+        ...possibleDuplicateWarnings(seenDocuments, rowNo, row),
+        ...olderSnapshotWarnings(current),
+      ],
       normalized: current ? { ...row, current_as_of: current } : row,
     };
   });
+}
+
+function olderSnapshotWarnings(current: string | null): ImportRowIssue[] {
+  if (!current) {
+    return [];
+  }
+  return [
+    {
+      code: OPEN_ITEM_ISSUE_CODES.SNAPSHOT_OLDER_THAN_CURRENT,
+      message: `Current snapshot is as of ${current}; this file is older`,
+      field: 'balance_as_of',
+    },
+  ];
 }
 
 /** The current snapshot's day when it is newer than the row's, else null. */

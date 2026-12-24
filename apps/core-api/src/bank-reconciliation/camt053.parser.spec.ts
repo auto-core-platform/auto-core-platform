@@ -4,6 +4,7 @@ import {
   Camt053EmptyError,
   parseCamt053,
 } from './camt053.parser.js';
+import { Camt053EncodingError } from './camt053.encoding.js';
 
 const VALID_CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
@@ -73,6 +74,19 @@ const VALID_CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
 </Document>`;
 
 describe('parseCamt053', () => {
+  it('counts pending entries without importing them (AUT-2927)', () => {
+    const [statement] = parseCamt053(VALID_CAMT053).statements;
+    expect(statement.pendingCount).toBe(1);
+    expect(statement.entries.map((e) => e.bankRef)).not.toContain(
+      'PENDING-001',
+    );
+    const coded = VALID_CAMT053.replace(
+      '<Sts>PDNG</Sts>',
+      '<Sts><Cd>PDNG</Cd></Sts>',
+    );
+    expect(parseCamt053(coded).statements[0].pendingCount).toBe(1);
+  });
+
   it('reads the statement period from FrToDt and leaves it null when absent', () => {
     const withPeriod = VALID_CAMT053.replace(
       '<Id>STMT-2026-001</Id>',
@@ -418,5 +432,66 @@ describe('parseCamt053 return debits (AUT-2912)', () => {
           entry('CRDT', '<RvslInd>true</RvslInd>'),
       ),
     ).toEqual([false, false, false]);
+  });
+});
+
+describe('parseCamt053 character encodings (AUT-2928)', () => {
+  const NAME = 'Jürgen Müßig';
+  const statement = (declaration: string, name = NAME) =>
+    `${declaration}${VALID_CAMT053.slice(VALID_CAMT053.indexOf('<Document'))}`.replace(
+      'Muster GmbH',
+      name,
+    );
+  const declare = (encoding: string) =>
+    `<?xml version="1.0" encoding="${encoding}"?>\n`;
+  const remitter = (file: Buffer) =>
+    parseCamt053(file).statements[0].entries[0].remitterName;
+  /** Bytes of a single-byte charset; `special` lists characters that differ from Latin-1. */
+  const singleByte = (xml: string, special: Record<string, number> = {}) =>
+    Buffer.from([...xml].map((char) => special[char] ?? char.charCodeAt(0)));
+
+  it('reads UTF-8', () => {
+    expect(remitter(Buffer.from(statement(declare('UTF-8'))))).toBe(NAME);
+  });
+
+  it('reads UTF-8 with a byte order mark and without a declaration', () => {
+    expect(remitter(Buffer.from(`\uFEFF${statement(declare('utf-8'))}`))).toBe(
+      NAME,
+    );
+    expect(remitter(Buffer.from(statement('')))).toBe(NAME);
+  });
+
+  it('reads ISO-8859-1', () => {
+    const file = singleByte(statement(declare('ISO-8859-1')));
+    expect(remitter(file)).toBe(NAME);
+  });
+
+  it('reads ISO-8859-15', () => {
+    const file = singleByte(statement(declare('ISO-8859-15'), `${NAME} € Š`), {
+      '€': 0xa4,
+      Š: 0xa6,
+    });
+    expect(remitter(file)).toBe(`${NAME} € Š`);
+  });
+
+  it('reads Windows-1252', () => {
+    const file = singleByte(statement(declare('Windows-1252'), `${NAME} € Š`), {
+      '€': 0x80,
+      Š: 0x8a,
+    });
+    expect(remitter(file)).toBe(`${NAME} € Š`);
+  });
+
+  it.each([
+    ['another charset', Buffer.from(statement(declare('KOI8-R')))],
+    ['UTF-16', Buffer.from(`\uFEFF${statement(declare('UTF-16'))}`, 'utf16le')],
+    ['UTF-16 without BOM', Buffer.from(statement(''), 'utf16le')],
+    [
+      'Latin-1 bytes declared as UTF-8',
+      singleByte(statement(declare('UTF-8'))),
+    ],
+    ['Latin-1 bytes without declaration', singleByte(statement(''))],
+  ])('rejects %s', (_label, file) => {
+    expect(() => parseCamt053(file)).toThrow(Camt053EncodingError);
   });
 });

@@ -31,7 +31,7 @@ async function openConsent(page: Page, state: State, viewport: (typeof VIEWPORTS
     signatureOptions: { connection: 'READY', tablets: [], tabletsUnavailable: false, defaultClientId: null, customerHasEmail: true },
     revision: () => state.revision,
     isGranted: (purpose, channel) => state.granted.has(`${purpose}|${channel}`),
-    privacyControllers: () => [{ controllerLegalEntityId: LE_ID, controllerName: 'Demo GmbH', customerType: 'PRIVATE', currentVersion: null, newVersionOpen: false, receipts: [], requests: [] }],
+    privacyControllers: () => [{ controllerLegalEntityId: LE_ID, controllerName: 'Demo GmbH', customerType: 'PRIVATE', currentVersion: null, paperVersions: [], newVersionOpen: false, receipts: [], requests: [] }],
     history: () => [],
   })
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-events`)), async (r) => {
