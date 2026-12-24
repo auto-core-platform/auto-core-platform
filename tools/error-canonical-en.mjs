@@ -395,6 +395,9 @@ export const CANONICAL_EN_MESSAGES = {
     'The import was interrupted. Restart it to continue.',
   IMPORT_ARTICLE_NOT_FOUND:
     'The item was not found. Check the item number or allow new items to be created.',
+  IMPORT_COLUMN_NOT_IMPORTED: 'Not imported: {{columns}}',
+  IMPORT_CUSTOMER_BLOCK_KEPT:
+    'The existing customer block is kept. An import never lowers it.',
   IMPORT_CONSENT_COLUMN_IGNORED:
     'Consent and marketing columns are not imported.',
   IMPORT_CORE_PART_PENDING_TAX_REVIEW:
@@ -464,7 +467,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_INVALID_RETAIL_PRICE:
     'The retail price is invalid. Enter an amount of zero or more.',
   IMPORT_INVALID_STANDARD_AW:
-    'The labor value is invalid. Enter a number of zero or more.',
+    'The standard time is invalid. Enter hours, zero or more.',
   IMPORT_INVALID_SUPPORTED_BRANDS:
     'The brand list is invalid. Check the values.',
   IMPORT_JOB_ALREADY_APPLIED:
@@ -626,6 +629,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
   LABOR_FITMENT_KEY_CONFLICT:
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
+  LABOR_TIME_UNLIKELY:
+    'Unusual time (under 0.05 h or over 20 h). Check the unit: hours, not AW.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
   PRIVACY_TEMPLATE_PDF_REQUIRED:

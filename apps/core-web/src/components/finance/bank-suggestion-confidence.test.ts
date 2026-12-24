@@ -7,6 +7,9 @@ function suggestion(invoiceNumber: string, codes: string[]): BankSuggestion {
   return {
     invoiceId: invoiceNumber,
     invoiceNumber,
+    customerName: 'Gerhard Moser',
+    invoiceDate: '2026-11-01',
+    dueDate: '2026-11-15',
     outstandingAmount: '10.00',
     suggestedAmount: '10.00',
     remainingInvoiceAmount: '0.00',

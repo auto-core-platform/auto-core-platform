@@ -103,8 +103,8 @@ describe('Labor standard time import (e2e)', () => {
         Number(f.standard_aw),
       ]),
     ).toEqual([
-      [operation.id, 'Model A', 2010, 2015, 1.5],
-      [operation.id, 'Model B', null, 2015, 1.5],
+      [operation.id, 'Model A', 2010, 2015, 15],
+      [operation.id, 'Model B', null, 2015, 15],
     ]);
     expect(await times.mappings()).toHaveLength(2);
   });

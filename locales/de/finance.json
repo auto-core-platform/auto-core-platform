@@ -1318,6 +1318,11 @@
     }
   },
   "bankReconciliation": {
+    "facts": {
+      "due": "fällig {{date}}",
+      "overdueSince": "überfällig seit {{date}}",
+      "openInNewTab": "{{number}} in neuem Tab öffnen"
+    },
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",
     "uploadFormatHint": "Kontoauszug als XML-Datei – im Online-Banking unter „Kontoauszug exportieren“",

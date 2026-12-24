@@ -347,7 +347,6 @@
         "PAUSED": "On break",
         "AT_DOCTOR": "At doctor",
         "CLOCKED_OUT": "Left",
-        "ON_LEAVE": "On leave",
         "NOT_PUNCHED": "Not clocked in"
       }
     },
@@ -358,7 +357,7 @@
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "Break too short: {{pause}} of 0:30 h",
-      "leaveConflict": "Leave + work on this day.",
+      "leaveConflict": "Absence + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
     "view": {

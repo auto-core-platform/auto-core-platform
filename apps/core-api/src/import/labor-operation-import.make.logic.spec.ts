@@ -16,6 +16,8 @@ const mapping = {
   code: 'code',
   description: 'description',
   standard_aw: 'standard_aw',
+  fitment_make: 'fitment_make',
+  fitment_model: 'fitment_model',
   hourly_rate: 'hourly_rate',
 };
 
@@ -29,6 +31,7 @@ function context(
     categoryByName: new Map(),
     externalIdSeenInFile: new Map(),
     codeSeenInFile: new Map(),
+    awMinutesFor: () => 6,
     ...overrides,
   };
 }
@@ -37,7 +40,7 @@ function existingOperation(overrides: Record<string, unknown> = {}) {
   return {
     code: 'EX-A123',
     description: 'Oil change',
-    standard_aw: 1.5,
+    standard_aw: 15,
     hourly_rate: 85,
     internal_cost: null,
     category_id: null,
@@ -191,5 +194,55 @@ describe('labor-operation-import make-scoped codes', () => {
       normalizeImportOptions({ labor_make_prefixes: { 'Example Make': 'ex-' } })
         .labor_make_prefixes,
     ).toEqual({ EXAMPLEMAKE: 'EX-' });
+  });
+});
+
+describe('labor-operation-import hours to AW', () => {
+  const minutes = (brandId: number | null) => (brandId === 7 ? 5 : 6);
+
+  it('uses the minutes of the row make', () => {
+    const ctx = context({
+      awMinutesFor: minutes,
+      brandIdByMake: new Map([['EXAMPLEMAKE', 7]]),
+    });
+    const result = plan(ctx, 1, {
+      ...record('1', 'Example Make', 'A1'),
+      standard_aw: '1.00',
+    });
+    expect(result.normalized).toMatchObject({
+      standard_aw: 12,
+      standard_hours: 1,
+    });
+  });
+
+  it('keeps the make of an existing operation when the row has none', () => {
+    const ctx = context({
+      awMinutesFor: minutes,
+      operationByCode: new Map([['ex-a123', 'op-1']]),
+      operationById: new Map([
+        ['op-1', existingOperation({ standard_aw: 12 })],
+      ]),
+    });
+    const result = plan(ctx, 1, {
+      ...record('1', '', 'EX-A123'),
+      standard_aw: '1.00',
+    });
+    expect(result.action).toBe(ImportRowAction.SKIP);
+    expect(result.normalized).toMatchObject({ standard_aw: 12 });
+  });
+
+  it('uses the minutes of the fitment make when the row has no make column', () => {
+    const ctx = context({
+      awMinutesFor: minutes,
+      brandIdByMake: new Map([['EXAMPLEMAKE', 7]]),
+    });
+    const result = plan(ctx, 1, {
+      ...record('1', '', 'A1'),
+      fitment_make: 'Example Make',
+      fitment_model: 'Model A',
+      standard_aw: '1.00',
+    });
+    expect(result.normalized).toMatchObject({ standard_aw: 12 });
+    expect(result.normalized).not.toHaveProperty('make_brand_id');
   });
 });

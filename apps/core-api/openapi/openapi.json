@@ -53447,6 +53447,18 @@
           "invoiceNumber": {
             "type": "string"
           },
+          "customerName": {
+            "type": "string",
+            "description": "Customer of the invoice, or the vendor of an incoming bill."
+          },
+          "invoiceDate": {
+            "type": "string",
+            "example": "2026-12-05"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-19"
+          },
           "outstandingAmount": {
             "type": "string"
           },
@@ -53472,6 +53484,9 @@
         "required": [
           "invoiceId",
           "invoiceNumber",
+          "customerName",
+          "invoiceDate",
+          "dueDate",
           "outstandingAmount",
           "suggestedAmount",
           "remainingInvoiceAmount",
@@ -53768,7 +53783,16 @@
             "type": "string"
           },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Customer of the invoice, or the vendor of an incoming bill."
+          },
+          "invoiceDate": {
+            "type": "string",
+            "example": "2026-12-05"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-19"
           },
           "outstandingAmount": {
             "type": "string"
@@ -53781,6 +53805,8 @@
           "invoiceId",
           "invoiceNumber",
           "customerName",
+          "invoiceDate",
+          "dueDate",
           "outstandingAmount",
           "suggestedAmount"
         ]
@@ -76118,11 +76144,11 @@
               "AFTERNOON"
             ],
             "nullable": true,
-            "description": "Booked vacation on this day (AUT-2685); only set by the day summary of a manager"
+            "description": "Booked absence of any type on this day; only set by the day summary of a manager"
           },
           "leaveConflict": {
             "type": "boolean",
-            "description": "Vacation and worked time on the same day (AUT-2685)"
+            "description": "Absence of any type and worked time on the same day"
           }
         },
         "required": [
