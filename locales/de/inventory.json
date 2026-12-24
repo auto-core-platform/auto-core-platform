@@ -929,7 +929,8 @@
         "season": "Saison",
         "status": "Status",
         "bin": "Regal / Platz",
-        "swapDue": "Wechsel fällig"
+        "swapDue": "Wechsel fällig",
+        "fee": "Gebühr"
       },
       "exportFailed": "CSV-Export fehlgeschlagen",
       "dueCount": "Fällig zum Wechsel ({{count}})",
@@ -1244,7 +1245,14 @@
       "cmdSign": "Einlagerungsschein unterschreiben"
     },
     "fee": {
-      "option": "Einlagerungsgebühr {{amount}} auf Auftrag"
+      "option": "Einlagerungsgebühr {{amount}} auf Auftrag",
+      "bill": "Gebühr verrechnen",
+      "order": "Auftrag",
+      "newOrder": "Neuen Auftrag anlegen",
+      "submit": "Verrechnen",
+      "orderReason": "Bitte einen Auftrag wählen.",
+      "billed": "Gebühr verrechnet",
+      "failed": "Gebühr nicht verrechnet"
     },
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",

@@ -2139,6 +2139,14 @@
         "stockLabel": "Bestandskonto",
         "counterLabel": "Gegenkonto Bestandsveränderung"
       },
+      "fieldErrors": {
+        "digits": "Nur Ziffern, höchstens {{max}}.",
+        "range": "Ganze Zahl von {{min}} bis {{max}}.",
+        "rejected": "Nicht gespeichert: Wert prüfen.",
+        "chart": "Erlaubt: {{options}}.",
+        "buKey": "BU-Schlüssel fehlt.",
+        "otherField": "weitere Einstellung"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
         "label": "Aufwandskonto Eingangsrechnungen",
@@ -2237,6 +2245,13 @@
         "countryDatev": "DATEV nur für Rechtsträger in Deutschland verfügbar ist",
         "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
         "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
+      },
+      "rounding": {
+        "title": "Rundung",
+        "infoAria": "Hinweis zum Rundungskonto",
+        "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
+        "accountLabel": "Rundungskonto",
+        "steuercodeLabel": "Steuercode ohne USt"
       }
     },
     "shopSupplies": {
@@ -2345,7 +2360,8 @@
       "finance": "Finanzeinstellungen öffnen",
       "legalEntities": "Einstellungen für Rechtsträger öffnen",
       "sites": "Standorteinstellungen öffnen",
-      "default": "Einstellungen öffnen"
+      "default": "Einstellungen öffnen",
+      "roundingAccount": "Rundungskonto eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {
@@ -2383,15 +2399,14 @@
       "title": "Exportlauf-Verlauf",
       "info": "Ein Download bestätigt keinen DATEV-Import.",
       "infoAria": "Hinweis zu Export-Downloads anzeigen",
-      "searchPlaceholder": "ID, Rechtsträger, Prüfsumme",
+      "searchPlaceholder": "Dateiname suchen",
       "empty": "Noch keine autorisierten Exportläufe.",
       "columns": {
-        "legalEntity": "Rechtsträger",
+        "filename": "Dateiname",
         "period": "Zeitraum",
         "documents": "Belege",
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
-        "checksum": "Prüfsumme",
         "leftOut": "Ausgelassen"
       }
     },
@@ -2403,7 +2418,11 @@
       "generatedBy": "Erstellt von:",
       "sha256": "SHA-256:",
       "created": "Erstellt:",
-      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus."
+      "selectRun": "Wählen Sie einen Lauf in der Verlaufstabelle aus.",
+      "filename": "Dateiname:",
+      "profile": "Profil:",
+      "total": "Summe (brutto):",
+      "documents": "Belege"
     },
     "toast": {
       "downloaded": "Export heruntergeladen",
@@ -2430,6 +2449,7 @@
     "generateReason": {
       "period": "Zeitraum korrigieren.",
       "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
       "blocked": "Vorschau enthält Blocker."
     },
