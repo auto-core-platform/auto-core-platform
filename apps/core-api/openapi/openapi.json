@@ -67934,7 +67934,7 @@
           },
           "amountCents": {
             "type": "number",
-            "description": "Net amount; omitted without customer.read."
+            "description": "Amount incl. VAT; omitted without customer.read."
           },
           "costBearer": {
             "type": "string",

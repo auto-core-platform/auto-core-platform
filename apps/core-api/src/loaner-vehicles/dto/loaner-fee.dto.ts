@@ -20,7 +20,7 @@ export class OpenLoanerFeeDto {
   booking!: LoanerBookingResponseDto;
 
   @ApiPropertyOptional({
-    description: 'Net amount; omitted without customer.read.',
+    description: 'Amount incl. VAT; omitted without customer.read.',
   })
   amountCents?: number;
 

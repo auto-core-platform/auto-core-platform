@@ -20995,7 +20995,7 @@ export interface components {
         };
         OpenLoanerFeeDto: {
             booking: components["schemas"]["LoanerBookingResponseDto"];
-            /** @description Net amount; omitted without customer.read. */
+            /** @description Amount incl. VAT; omitted without customer.read. */
             amountCents?: number;
             /** @enum {string} */
             costBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";

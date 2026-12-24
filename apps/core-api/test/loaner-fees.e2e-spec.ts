@@ -202,7 +202,8 @@ describe('Open loaner cost (e2e)', () => {
       status: 'DRAFT',
       customer_id: customerId,
     });
-    expect(Number(invoices[0].total_net)).toBe(39);
+    // The daily rate includes VAT: the draft charges exactly that.
+    expect(Number(invoices[0].total_gross)).toBe(39);
     expect(invoices[0].items[0].description).toContain('Pool Fabia');
     await expect(openFees()).resolves.toEqual([]);
     await invoiceFee(id)
@@ -216,6 +217,23 @@ describe('Open loaner cost (e2e)', () => {
     await expect(
       prisma.salesOrder.count({ where: { tenant_id: tenant.tenantId } }),
     ).resolves.toBe(1);
+  });
+
+  it('invoices several days at the agreed amount incl. VAT', async () => {
+    const id = await handOver();
+    // 7 x 35.00: net unit price 29.17 plus 20 % alone would give 245.03.
+    await returnLoan(id).expect(201);
+    await prisma.loanerBooking.update({
+      where: { id },
+      data: { fee_quantity_days: 7, fee_unit_price_cents: 3500 },
+    });
+
+    await invoiceFee(id).expect(201);
+
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+    });
+    expect(Number(invoice.total_gross)).toBe(245);
   });
 
   it('lists a return after the order was invoiced', async () => {

@@ -6185,7 +6185,7 @@ model LoanerBooking {
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
-  /// AUT-3985: loaner cost fixed at return (days x net price); open until on an order line, invoiced or waived.
+  /// AUT-3985: loaner cost fixed at return (days x price incl. VAT); open until on an order line, invoiced or waived.
   fee_quantity_days      Int?
   fee_unit_price_cents   Int?
   fee_cost_bearer        CostBearer?

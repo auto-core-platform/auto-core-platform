@@ -17,6 +17,7 @@ import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
 import { buildInvoiceDueDate } from './invoice-line-items.helpers.js';
 import { ensureSalesOrderInvoiceable } from './invoice-sales-order-transition.helpers.js';
 import { orderIsCancelled } from './sales-order-cancel.helpers.js';
+import { loanerFeeGrossUnitPrices } from './sales-order-loaner-fee.helpers.js';
 
 export const SALES_ORDER_INVOICED_MEANWHILE_CODE =
   'SALES_ORDER_INVOICED_MEANWHILE';
@@ -92,6 +93,7 @@ export async function createDraftInvoiceFromOrder(
     include: {
       items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       invoice: { select: { id: true } },
+      loaner_fee_booking: { select: { fee_unit_price_cents: true } },
     },
   });
   if (!order) {
@@ -124,12 +126,17 @@ export async function createDraftInvoiceFromOrder(
     tenantId,
     order.items.map((item) => item.catalog_item_id),
   );
+  const grossPrices = loanerFeeGrossUnitPrices(
+    order.items,
+    order.loaner_fee_booking?.fee_unit_price_cents,
+  );
   const items = order.items.map((item, index) => ({
     tenant_id: tenantId,
     catalog_item_id: item.catalog_item_id,
     description: item.description,
     quantity: item.quantity,
     unit_price: item.unit_price,
+    gross_unit_price: grossPrices[index],
     tax_rate: item.tax_rate,
     line_discount_type: item.line_discount_type,
     line_discount_value: item.line_discount_value,
@@ -145,10 +152,11 @@ export async function createDraftInvoiceFromOrder(
 
   // Totals use the shared snapshot-parity calculation.
   const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(
-    order.items.map((item) => ({
+    order.items.map((item, index) => ({
       id: item.id,
       quantity: item.quantity,
       unitPrice: item.unit_price,
+      grossUnitPrice: grossPrices[index],
       taxRate: item.tax_rate,
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,

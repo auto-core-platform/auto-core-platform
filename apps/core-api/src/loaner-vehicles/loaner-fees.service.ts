@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CostBearer, SalesOrderStatus } from '@prisma/client';
+import { CostBearer, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
+import { convertGrossUnitPriceToNet } from '../invoices/invoice-snapshot-v2.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -116,7 +118,13 @@ export class LoanerFeesService {
         {
           description: `${LOANER_FEE_DESCRIPTION} ${booking.loaner_vehicle.display_name}, ${day(from)}–${day(to)}`,
           quantity: booking.fee_quantity_days ?? 1,
-          unit_price: (booking.fee_unit_price_cents ?? 0) / 100,
+          // The rate includes VAT, the order stores net; the invoice draft restores the gross price.
+          unit_price: Number(
+            convertGrossUnitPriceToNet(
+              new Prisma.Decimal(booking.fee_unit_price_cents ?? 0).div(100),
+              DEFAULT_VAT_RATE,
+            ),
+          ),
         },
       ],
     });
