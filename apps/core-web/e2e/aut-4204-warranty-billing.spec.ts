@@ -1,0 +1,297 @@
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockFinanceSettings, createMockWorkshopOrder } from './utils/mock-factories'
+import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
+
+/** AUT-4204: a warranty claim's decision reaches the invoice draft. */
+const ORDER_ID = 'ws-aut-4204'
+const CLAIM_ID = 'claim-4204'
+
+type Status = 'SUBMITTED_EXTERNALLY' | 'APPROVED' | 'REJECTED'
+type Scenario = {
+  type: 'GARANTIE' | 'KULANZ'
+  status: Status
+  bearer: string
+  invoices?: Array<{ id: string; status: string; cost_bearer: string }>
+  language?: 'de' | 'en'
+}
+
+async function mockOrderWithClaim(page: Page, scenario: Scenario) {
+  const state = { status: scenario.status, bearer: scenario.bearer, patches: [] as unknown[], drafts: [] as unknown[] }
+  const language = scenario.language ?? 'de'
+  if (language === 'en') {
+    await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
+  }
+
+  const base = () =>
+    createMockWorkshopOrder({
+      id: ORDER_ID,
+      order_number: 'WO-2026-4204',
+      status: 'COMPLETED',
+      tasks: [
+        {
+          id: 'task-pump',
+          title: 'Wasserpumpe aus-/einbauen',
+          done: true,
+          status: 'DONE',
+          lineItems: [{ id: 'line-pump', type: 'LABOR', itemNo: 'LAB-WP', description: 'Wasserpumpe', qty: 1, unitPrice: 360 }],
+          mechanicNotes: '',
+        },
+        {
+          id: 'task-oil',
+          title: 'Ölwechsel',
+          done: true,
+          status: 'DONE',
+          lineItems: [{ id: 'line-oil', type: 'LABOR', itemNo: 'LAB-OIL', description: 'Ölwechsel', qty: 1, unitPrice: 120 }],
+          mechanicNotes: '',
+        },
+      ],
+    })
+  const order = () => {
+    const current = base()
+    return {
+      ...current,
+      invoice: null,
+      invoices: scenario.invoices ?? [],
+      tasks: current.tasks.map((task) => ({ ...task, cost_bearer: task.id === 'task-pump' ? state.bearer : 'CUSTOMER' })),
+    }
+  }
+
+  const claim = () => ({
+    id: CLAIM_ID,
+    workshopOrderId: ORDER_ID,
+    type: scenario.type,
+    status: state.status,
+    complaint: 'Kühlmittelverlust',
+    causeCorrection: null,
+    claimedAmountNet: '360.00',
+    linesNetAmount: '360.00',
+    externalReference: null,
+    decisionDate: state.status === 'SUBMITTED_EXTERNALLY' ? null : '2026-10-10',
+    decisionNote: null,
+    decisionOutcome: state.status === 'SUBMITTED_EXTERNALLY' ? null : state.status,
+    submittedAt: '2026-10-10T08:00:00.000Z',
+    closedAt: null,
+    pdfGenerationError: null,
+    createdAt: '2026-10-10T08:00:00.000Z',
+    updatedAt: '2026-10-10T08:00:00.000Z',
+    lines: [
+      {
+        id: 'wcl-1',
+        workshopTaskLineItemId: 'line-pump',
+        lineType: 'LABOR',
+        itemNo: 'LAB-WP',
+        description: 'Wasserpumpe',
+        quantity: '1.000',
+        unitPrice: '360.00',
+        netAmount: '360.00',
+      },
+    ],
+  })
+
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  const route = (path: string | RegExp) => AutoCorePage.apiRouteMatcher(path)
+
+  // Background reads of the order page that this flow does not look at.
+  const empty: Array<[string | RegExp, unknown]> = [
+    ['/api/me/sites', []],
+    ['/api/saved-views', []],
+    ['/api/settings/catalog-providers', []],
+    [/\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, []],
+    ['/api/vehicles/veh-123', base().vehicle],
+    ['/api/vehicles/veh-123/inspection-records', []],
+    [/\/api\/vehicles\/veh-123\/notices.*/, { data: [] }],
+    ['/api/workshop-orders/inspection-device-sources', { data: [] }],
+    [/\/api\/workshop-orders\/ws-aut-4204\/measurements.*/, { data: [], meta: { total: 0 } }],
+    [`/api/workshop-orders/${ORDER_ID}/tyre-measurements`, { data: [] }],
+    [`/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`, { data: [] }],
+    [`/api/workshop/orders/${ORDER_ID}/check-in`, null],
+    [`/api/workshop/orders/${ORDER_ID}/communications`, { data: [] }],
+    [`/api/workshop/orders/${ORDER_ID}/mechanic-findings`, { data: [] }],
+    ['/api/workshop/resources', { mechanics: [], bays: [] }],
+    ['/api/sales/invoices/inv-draft-1', { id: 'inv-draft-1', status: 'DRAFT', items: [] }],
+  ]
+  for (const [path, body] of empty) await page.route(route(path), (r) => r.fulfill(json(body)))
+
+  await page.route(route(`/api/workshop/orders/${ORDER_ID}`), (r) => r.fulfill(json(order())))
+  await page.route(route(`/api/workshop/orders/${ORDER_ID}/estimates`), (r) => r.fulfill(json([])))
+  await page.route(route(`/api/workshop/orders/${ORDER_ID}/warranty-claims`), (r) =>
+    r.fulfill(json({ data: [claim()], meta: { total: 1 } })),
+  )
+  await page.route(route(`/api/workshop/orders/${ORDER_ID}/warranty-claims/${CLAIM_ID}`), async (r) => {
+    if (r.request().method() === 'PATCH') {
+      const body = r.request().postDataJSON() as { status?: Status }
+      if (body.status) state.status = body.status
+    }
+    await r.fulfill(json(claim()))
+  })
+  await page.route(route(`/api/workshop/orders/${ORDER_ID}/tasks/task-pump`), async (r) => {
+    const body = r.request().postDataJSON() as { costBearer: string }
+    state.patches.push(body)
+    state.bearer = body.costBearer
+    await r.fulfill(json(order()))
+  })
+  await page.route(route('/api/finance/settings'), (r) =>
+    r.fulfill(json({ ...createMockFinanceSettings(), split_invoicing_enabled: true })),
+  )
+  await page.route(route(`/api/invoices/workshop-orders/${ORDER_ID}/cost-bearers`), (r) => {
+    const group = (cost_bearer: string, net: number) => ({
+      cost_bearer,
+      total_net: net.toFixed(2),
+      total_tax: (net * 0.2).toFixed(2),
+      total_gross: (net * 1.2).toFixed(2),
+      payer_missing: false,
+    })
+    const groups = state.bearer === 'CUSTOMER' ? [group('CUSTOMER', 480)] : [group('CUSTOMER', 120), group(state.bearer, 360)]
+    return r.fulfill(json({ split_invoicing: true, groups, internal_net: null }))
+  })
+  await page.route(route('/api/invoices/drafts'), async (r) => {
+    state.drafts.push(r.request().postDataJSON())
+    await r.fulfill(json({ id: 'inv-draft-1', status: 'DRAFT', invoices: [] }, 201))
+  })
+
+  const workshop = language === 'en' ? enWorkshop : deWorkshop
+  const enums = language === 'en' ? enEnums : deEnums
+  return { state, W: workshop, billing: workshop.warranty.billing, bearer: enums.costBearer }
+}
+
+async function openClaim(page: Page) {
+  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+}
+
+async function openCheckout(page: Page, label: string) {
+  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+  await page.getByRole('button', { name: label, exact: true }).click()
+}
+
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+async function recordDecision(page: Page, open: string, confirm: string) {
+  await page.getByRole('button', { name: open, exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: confirm, exact: true }).click()
+}
+
+async function expectPhoneLayout(page: Page, testId: string) {
+  expect(await pageOverflow(page)).toBe(0)
+  expect(await controlsShorterThan44(page.getByTestId(testId))).toEqual([])
+}
+
+for (const width of [375, 1280]) {
+  test.describe(`Warranty claim and billing (AUT-4204, DE ${width}px)`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 })
+    })
+
+    test('approval: one click switches the task and the draft is created without a warning', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const { state, W, billing, bearer } = await mockOrderWithClaim(page, {
+        type: 'GARANTIE',
+        status: 'SUBMITTED_EXTERNALLY',
+        bearer: 'CUSTOMER',
+      })
+
+      await openClaim(page)
+      await recordDecision(page, W.warranty.editor.recordApproval, W.warranty.decisionDialog.approve)
+      const panel = page.getByTestId('claim-payer')
+      await expect(panel).toContainText('Wasserpumpe aus-/einbauen')
+      await expect(panel).toContainText('360,00')
+      await panel.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await attach(page, testInfo, `aut-4204-approved-offer-de-${width}`)
+      if (width === 375) await expectPhoneLayout(page, 'claim-payer')
+
+      await panel.getByRole('button', { name: billing.switchTo.replace('{{payer}}', bearer.WARRANTY) }).click()
+      await expect(panel).toContainText(billing.matches)
+      await expect.poll(() => state.patches).toEqual([{ costBearer: 'WARRANTY', warrantyClaimId: CLAIM_ID }])
+      await attach(page, testInfo, `aut-4204-approved-switched-de-${width}`)
+
+      await openCheckout(page, W.checkout.primaryAction)
+      const create = page.getByRole('button', { name: W.checkoutSummary.createDraft, exact: true })
+      await expect(create).toBeEnabled()
+      await expect(page.getByTestId('claim-billing-warning')).toHaveCount(0)
+      await create.click()
+      await expect.poll(() => state.drafts.length).toBe(1)
+      await attach(page, testInfo, `aut-4204-approved-draft-de-${width}`)
+      expect(errors).toEqual([])
+    })
+
+    test('rejection: ACP asks who pays before the draft', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const { state, W, billing, bearer } = await mockOrderWithClaim(page, {
+        type: 'KULANZ',
+        status: 'SUBMITTED_EXTERNALLY',
+        bearer: 'GOODWILL',
+      })
+
+      await openClaim(page)
+      await recordDecision(page, W.warranty.editor.recordRejection, W.warranty.decisionDialog.reject)
+      const panel = page.getByTestId('claim-payer')
+      await expect(panel.getByRole('heading', { name: billing.rejectedTitle })).toBeVisible()
+      await panel.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await attach(page, testInfo, `aut-4204-rejected-question-de-${width}`)
+      if (width === 375) await expectPhoneLayout(page, 'claim-payer')
+
+      await panel.getByRole('button', { name: bearer.CUSTOMER, exact: true }).click()
+      await expect(panel.getByRole('button', { name: bearer.CUSTOMER, exact: true })).toHaveAttribute('aria-pressed', 'true')
+      await expect.poll(() => state.patches).toEqual([{ costBearer: 'CUSTOMER' }])
+
+      await openCheckout(page, W.checkout.primaryAction)
+      const create = page.getByRole('button', { name: W.checkoutSummary.createDraft, exact: true })
+      await expect(create).toBeEnabled()
+      await expect(page.getByTestId('claim-billing-warning')).toHaveCount(0)
+      await create.click()
+      await expect.poll(() => state.drafts.length).toBe(1)
+      await attach(page, testInfo, `aut-4204-rejected-draft-de-${width}`)
+      expect(errors).toEqual([])
+    })
+
+    for (const [name, scenario, key] of [
+      ['approved-mismatch', { type: 'GARANTIE', status: 'APPROVED', bearer: 'CUSTOMER' }, 'issueApproved'],
+      ['rejected-mismatch', { type: 'KULANZ', status: 'REJECTED', bearer: 'GOODWILL' }, 'issueRejected'],
+      ['open-claim', { type: 'GARANTIE', status: 'SUBMITTED_EXTERNALLY', bearer: 'CUSTOMER' }, 'issueOpen'],
+    ] as const) {
+      test(`warns with task and amount before billing: ${name}`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        const { W, billing, bearer } = await mockOrderWithClaim(page, scenario)
+
+        await openCheckout(page, W.checkout.primaryAction)
+        const warning = page.getByTestId('claim-billing-warning')
+        await expect(warning).toContainText('Wasserpumpe aus-/einbauen')
+        await expect(warning).toContainText('360,00')
+        await expect(warning).toContainText(billing[key].replace('{{payer}}', bearer[scenario.bearer]))
+        await warning.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+        await attach(page, testInfo, `aut-4204-warning-${name}-de-${width}`)
+        if (width === 375) await expectPhoneLayout(page, 'claim-billing-warning')
+        expect(errors).toEqual([])
+      })
+    }
+  })
+}
+
+test('issued invoice: the claim offers no switch (AUT-4204, EN 375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = trackErrors(page)
+  const { state, billing, bearer } = await mockOrderWithClaim(page, {
+    type: 'GARANTIE',
+    status: 'APPROVED',
+    bearer: 'CUSTOMER',
+    invoices: [{ id: 'inv-issued', status: 'ISSUED', cost_bearer: 'CUSTOMER' }],
+    language: 'en',
+  })
+
+  await openClaim(page)
+  const panel = page.getByTestId('claim-payer')
+  await expect(panel).toContainText(billing.billed)
+  await expect(panel.getByRole('button', { name: billing.switchTo.replace('{{payer}}', bearer.WARRANTY) })).toHaveCount(0)
+  expect(state.patches).toEqual([])
+  await panel.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await attach(page, testInfo, 'aut-4204-issued-invoice-locked-en-375')
+  expect(errors).toEqual([])
+})

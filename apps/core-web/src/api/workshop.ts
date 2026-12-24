@@ -971,6 +971,8 @@ type UpdateWorkshopTaskVariables = {
   status?: WorkshopTaskStatus
   mechanicNotes?: string
   costBearer?: CostBearer
+  /** AUT-4204: the claim the task is billed for. */
+  warrantyClaimId?: string
   /** AUT-2023: reason to complete the order although its estimate was not approved. */
   estimateOverrideReason?: string
   /** AUT-2624: true sends the ready email to the confirmed address when this update completes the order. */

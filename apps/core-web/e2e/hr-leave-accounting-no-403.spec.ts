@@ -42,6 +42,9 @@ test('AUT-3019: WHEN ACCOUNTING clicks Personal in the menu THEN the time clock 
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
     route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
   )
+  // AUT-3021: the time clock also loads the own past days.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) => route.fulfill(json([])))
   const forbidden: string[] = []
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
     forbidden.push(route.request().url())
@@ -56,6 +59,7 @@ test('AUT-3019: WHEN ACCOUNTING clicks Personal in the menu THEN the time clock 
   await expect(page).toHaveURL(/\/hr\/clock$/)
   await expect(page.getByRole('button', { name: deHr.punchBar.clockIn })).toBeDisabled()
   await expect(page.getByText(deHr.punchBar.noPunchPermission)).toBeVisible()
+  await expect(page.getByText(deHr.clock.myTimes.empty)).toBeVisible()
   await expect(page.getByRole('link', { name: deHr.layout.tabs.employees })).toHaveCount(0)
   await testInfo.attach('hr-clock-accounting-from-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(forbidden).toEqual([])
