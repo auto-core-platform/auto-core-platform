@@ -3211,6 +3211,7 @@
     "complete": {
       "offline": "Ohne Netz: Abschluss nicht möglich",
       "changed": "Jemand anderes hat die Annahme inzwischen geändert. Die Änderungen wurden übernommen. Bitte prüfen Sie die Angaben und lassen Sie erneut unterschreiben.",
+      "changedUnknown": "Die Annahme hat inzwischen einen neueren Stand. Bitte prüfen Sie die Angaben und lassen Sie erneut unterschreiben.",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {
@@ -3225,7 +3226,9 @@
       "paletteAction": "Annahme abschließen",
       "photosWaiting_one": "{{count}} Foto noch nicht hochgeladen",
       "photosWaiting_other": "{{count}} Fotos noch nicht hochgeladen",
-      "photosUnavailable": "Fotos noch nicht geladen"
+      "photosUnavailable": "Fotos noch nicht geladen",
+      "uploadsRefused401": "Foto-Upload gestoppt: Ihre Anmeldung ist abgelaufen. Bitte laden Sie die Seite neu und melden Sie sich wieder an. Bitte nicht abmelden, sonst werden die wartenden Fotos gelöscht.",
+      "uploadsRefused403": "Foto-Upload gestoppt: Ihnen fehlt die Berechtigung. Bitte wenden Sie sich an eine Person mit Administrationsrechten und versuchen Sie es danach erneut."
     },
     "review": {
       "errors": {

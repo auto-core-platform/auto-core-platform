@@ -3211,6 +3211,7 @@
     "complete": {
       "offline": "Offline: cannot complete check-in",
       "changed": "Someone else changed this check-in in the meantime. The changes were taken over. Please check the entries and have it signed again.",
+      "changedUnknown": "The check-in has a newer version by now. Please check the entries and have it signed again.",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
@@ -3225,7 +3226,9 @@
       "paletteAction": "Complete check-in",
       "photosWaiting_one": "{{count}} photo not uploaded yet",
       "photosWaiting_other": "{{count}} photos not uploaded yet",
-      "photosUnavailable": "Photos not loaded yet"
+      "photosUnavailable": "Photos not loaded yet",
+      "uploadsRefused401": "Photo upload stopped: your sign-in has expired. Please reload the page and sign in again. Do not sign out, or the waiting photos are deleted.",
+      "uploadsRefused403": "Photo upload stopped: you do not have permission. Please ask someone with administrator rights, then try again."
     },
     "review": {
       "errors": {
