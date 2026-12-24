@@ -80,10 +80,10 @@ describe('AgentRulesSettingsTab', () => {
   })
 
   it('says when an action currently runs without approval', () => {
-    state.rules.data = { data: [rule('workshop_order.add_line', { enabled: true, tier: 'AUTO' })] }
+    state.rules.data = { data: [rule('workshop_order.create', { enabled: true, tier: 'AUTO' })] }
     render(<AgentRulesSettingsTab />)
 
-    expect(row('workshop_order.add_line').getByText('Derzeit ohne Freigabe')).toBeInTheDocument()
+    expect(row('workshop_order.create').getByText('Derzeit ohne Freigabe')).toBeInTheDocument()
   })
 
   it('disables the switches without the update permission', () => {
@@ -120,7 +120,7 @@ describe('AgentRulesSettingsTab', () => {
 
     expect(screen.getByText('Regeln konnten nicht geladen werden')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button'))
-    expect(state.rules.refetch).toHaveBeenCalled()
+    expect(state.rules.refetch).toHaveBeenCalledTimes(1)
   })
 
   it('shows an empty state when there is nothing to set', () => {

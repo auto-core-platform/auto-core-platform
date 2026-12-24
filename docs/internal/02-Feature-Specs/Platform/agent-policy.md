@@ -33,5 +33,8 @@ Regardless of table content, actions in these categories evaluate to `HUMAN_ONLY
 - One row per action with a plain name and the choice **Off** (`enabled: false`) or **Propose only** (`tier: PROPOSE`, `enabled: true`). Stored conditions are sent back unchanged.
 - A rule that is enabled with `AUTO` shows "runs without approval" until one of the two choices is saved; the page cannot set `AUTO`.
 - Hard-floor actions are listed as **Manual only** without a switch (`manual_only` in the rule response).
-- Rules that no assistant path asks for are not listed (`workshop_order.read`, `document.sort`, `import.apply`, `sales_order.apply_discount`).
+- Not listed, because a switch would not do what the page says:
+  - No assistant path asks for `workshop_order.read`, `document.sort`, `import.apply` or `sales_order.apply_discount`.
+  - `workshop_order.mechanic_finding` comes from the mechanic's tablet. Submitting does not evaluate the policy, so off would only block approval. The assistant's own tool uses `workshop_order.propose_mechanic_finding`, which is listed.
+  - `workshop_order.add_line` is kept for REST compatibility. An automatic submission is refused, so it never runs without approval.
 - Every change is in the audit log with the rule's tier, enabled state and version.

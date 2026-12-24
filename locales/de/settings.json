@@ -64,7 +64,7 @@
     "scanner": "Scanner-Integration mit autoscan einrichten.",
     "webhooks": "Webhook-Endpunkte für Ereignisse verwalten.",
     "autosign": "Digitale Unterschrift mit autosign einrichten.",
-    "assistant": "Erlaubte Aktionen des Assistenten festlegen"
+    "assistant": "Erlaubte Aktionen des Assistenten festlegen."
   },
   "keywords": {
     "finance": "Rechnungsnummer, Rechnungsnummern, Nummernkreis, Sperrdatum, Buchhaltung, Export, DATEV, Zahlungsziel, Skonto, Mahnung",
@@ -3573,14 +3573,14 @@
   "assistant": {
     "intro": "„Nur Vorschlag“: Ein Mensch gibt frei.",
     "introHintLabel": "Info zu den Regeln",
-    "introHint": "„Aus“: Der Assistent lehnt die Aktion ab. „Nur Vorschlag“: Er legt einen Vorschlag an, der in der Agent-Überwachung freigegeben wird.",
+    "introHint": "„Aus“: Der Assistent lehnt die Aktion ab. „Nur Vorschlag“: Er legt einen Vorschlag an, der in der Agentenüberwachung freigegeben wird.",
     "off": "Aus",
     "propose": "Nur Vorschlag",
     "auto": "Derzeit ohne Freigabe",
     "manualTitle": "Nur manuell",
     "manualLine": "Immer von einem Menschen. Nicht abschaltbar.",
     "manualHintLabel": "Info zu Nur manuell",
-    "manualHint": "Zahlungen, Belege, Löschen, Rollen und Einwilligungen sind gesetzlich oder sicherheitsrelevant. Der Assistent führt sie nie aus.",
+    "manualHint": "Zahlungen, Belege, Löschen, Rollen und Einwilligungen sind gesetzlich vorgeschrieben oder sicherheitsrelevant. Der Assistent führt sie nie aus.",
     "empty": "Keine einstellbaren Aktionen.",
     "saved": "Regel gespeichert",
     "saveFailed": "Regel konnte nicht gespeichert werden",

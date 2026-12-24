@@ -25,6 +25,10 @@ function useAgentNamespace() {
   return ready
 }
 
+/** The choice in force decides what the assistant may do, so it stands out more than the default toggle. */
+const CHOICE_CLASS =
+  'min-h-11 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary data-[state=on]:hover:text-primary-foreground'
+
 function AdjustableRuleRow({ row, canUpdate }: { row: AgentRuleRow; canUpdate: boolean }) {
   const { t } = useTranslation('settings')
   const setRule = useSetAgentPolicyRule()
@@ -56,8 +60,8 @@ function AdjustableRuleRow({ row, canUpdate }: { row: AgentRuleRow; canUpdate: b
         disabled={!canUpdate || setRule.isPending}
         aria-label={row.label}
       >
-        <ToggleGroupItem value="off" className="min-h-11">{t('assistant.off')}</ToggleGroupItem>
-        <ToggleGroupItem value="propose" className="min-h-11">{t('assistant.propose')}</ToggleGroupItem>
+        <ToggleGroupItem value="off" className={CHOICE_CLASS}>{t('assistant.off')}</ToggleGroupItem>
+        <ToggleGroupItem value="propose" className={CHOICE_CLASS}>{t('assistant.propose')}</ToggleGroupItem>
       </ToggleGroup>
     </li>
   )

@@ -45,6 +45,8 @@ test('WHEN an owner follows the link from Agent supervision and allows an action
 
   await expect(page.getByText(text.saved)).toBeVisible()
   await expect(row.getByRole('radio', { name: text.propose })).toBeChecked()
-  await testInfo.attach('agent-rules-allowed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await expect(row.getByRole('radio', { name: text.propose })).toBeEnabled()
+  // Without finished transitions the image can still show the old choice as selected.
+  await testInfo.attach('agent-rules-allowed-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })

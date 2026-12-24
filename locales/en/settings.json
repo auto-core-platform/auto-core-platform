@@ -64,7 +64,7 @@
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events.",
     "autosign": "Set up e-signatures with autosign.",
-    "assistant": "Choose which actions the assistant may take"
+    "assistant": "Choose which actions the assistant may take."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
