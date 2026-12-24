@@ -79,6 +79,7 @@ describe('SalesOrderCreate autosave', () => {
     })
     vi.clearAllMocks()
     mockNavigate.mockReset()
+    asMock(inventoryApi.useInventoryStockAtSite).mockReturnValue({ data: [] })
     customerBlock.level = 'NONE'
     asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(customersApi.useCustomer).mockReturnValue({ data: undefined, isLoading: false })
