@@ -995,6 +995,7 @@
     "SALES_PICK_INVALID_QUANTITY": "Die Menge muss größer als 0 sein.",
     "SALES_PICK_LINE_NOT_PICKABLE": "Nur Positionen mit Artikel können kommissioniert werden.",
     "SALES_PICK_ORDER_CLOSED": "Ein fakturierter Auftrag kann nicht kommissioniert werden.",
+    "SALES_STOCK_INSUFFICIENT": "{{itemNo}}: {{requested}} benötigt, {{available}} verfügbar.",
     "SAVED_VIEW_CHANGED": "Die Ansicht wurde zwischenzeitlich geändert. Bitte neu laden.",
     "SAVED_VIEW_DUPLICATE": "Eine Ansicht mit diesem Namen existiert bereits.",
     "SAVED_VIEW_INVALID": "Ungültige gespeicherte Ansicht.",

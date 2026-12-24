@@ -186,6 +186,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PICK_SOURCE_BIN_MISSING',
   'WORKSHOP_PICK_STOCK_MISSING',
   'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+  'SALES_STOCK_INSUFFICIENT',
   'WORKSHOP_ORDER_NOT_CANCELLABLE',
   'WORKSHOP_CANCEL_NOTICE_UNAVAILABLE',
   'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',
@@ -1735,6 +1736,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
   WORKSHOP_PICK_INSUFFICIENT_STOCK: ['itemNo', 'requested', 'available'],
+  SALES_STOCK_INSUFFICIENT: ['itemNo', 'requested', 'available'],
   // Lets the client open the invoice that already belongs to the sales order.
   SALES_ORDER_HAS_INVOICE: ['invoiceId'],
   // Name of the person who changed the order since the client loaded it (never an e-mail address).

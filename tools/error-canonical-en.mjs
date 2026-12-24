@@ -199,6 +199,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE: "Source bin unavailable.",
   WORKSHOP_PICK_SOURCE_BIN_MISSING: "{{itemNo}}: no source bin.",
   WORKSHOP_PICK_STOCK_MISSING: "{{itemNo}}: no stock in bin.",
+  SALES_STOCK_INSUFFICIENT: "{{itemNo}}: {{requested}} needed, {{available}} available.",
   WORKSHOP_PICK_INSUFFICIENT_STOCK: "{{itemNo}}: {{available}} in stock, {{requested}} needed.",
   WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE: "Source stock unavailable.",
   WORKSHOP_PICK_ORDER_NOT_ELIGIBLE: "Order cannot be picked.",

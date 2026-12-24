@@ -995,6 +995,7 @@
     "SALES_PICK_INVALID_QUANTITY": "Pick quantity must be greater than zero.",
     "SALES_PICK_LINE_NOT_PICKABLE": "Only lines with an article can be picked.",
     "SALES_PICK_ORDER_CLOSED": "An invoiced sales order cannot be picked.",
+    "SALES_STOCK_INSUFFICIENT": "{{itemNo}}: {{requested}} needed, {{available}} available.",
     "SAVED_VIEW_CHANGED": "The saved view has changed. Please reload.",
     "SAVED_VIEW_DUPLICATE": "A saved view with this name already exists.",
     "SAVED_VIEW_INVALID": "Invalid saved view.",
