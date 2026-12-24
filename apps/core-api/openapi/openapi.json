@@ -1849,6 +1849,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body books once; a repeat returns the order.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2996,7 +3005,7 @@
             }
           }
         },
-        "summary": "Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)",
+        "summary": "Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -7114,6 +7123,47 @@
         ]
       }
     },
+    "/api/customers/duplicate-check": {
+      "get": {
+        "operationId": "CustomerController_duplicateCheck",
+        "parameters": [
+          {
+            "name": "phone",
+            "required": false,
+            "in": "query",
+            "description": "Phone number in any spelling",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vat_id",
+            "required": false,
+            "in": "query",
+            "description": "UID, spaces and case are ignored",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDuplicateCheckResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Existing customers with the same phone number (any spelling) or UID",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
     "/api/customers/capped-count": {
       "get": {
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
@@ -9499,6 +9549,7 @@
                 "UNSUPPORTED_EXPORT_COUNTRY",
                 "EXPORT_PROFILE_COUNTRY_MISMATCH",
                 "ACCOUNTING_MAPPING_INCOMPLETE",
+                "ROUNDING_ACCOUNT_MISSING",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
@@ -9655,7 +9706,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "description": "Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount",
             "schema": {
               "maxLength": 100,
               "type": "string"
@@ -9764,7 +9815,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "description": "Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount",
             "schema": {
               "maxLength": 100,
               "type": "string"
@@ -10464,6 +10515,85 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/match-overview": {
+      "get": {
+        "operationId": "BankReconciliationController_matchOverview",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2922: only transactions of this receiving account.",
+            "schema": {
+              "maxLength": 42,
+              "type": "string"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankMatchOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions": {
       "get": {
         "operationId": "BankReconciliationController_listTransactions",
@@ -10543,6 +10673,20 @@
               "maximum": 100,
               "default": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "match",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2924: with status UNMATCHED, only open payments of this match quality.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNAMBIGUOUS",
+                "REVIEW",
+                "NONE"
+              ]
             }
           },
           {
@@ -12488,6 +12632,15 @@
             }
           },
           {
+            "name": "workshopDay",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -12655,6 +12808,15 @@
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "workshopDay",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2872: a day (YYYY-MM-DD, or `today`) in the site time zone: orders with an appointment on it, plus orders created that day without one (not SCHEDULED).",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -15120,6 +15282,34 @@
       }
     },
     "/api/workshop/orders/{id}/extra-work-resolution": {
+      "get": {
+        "operationId": "WorkshopEstimateController_findIssuedExtraWork",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopExtraWorkIssuedDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
       "post": {
         "operationId": "WorkshopEstimateController_resolveExtraWork",
         "parameters": [
@@ -16470,7 +16660,7 @@
             "name": "from",
             "required": false,
             "in": "query",
-            "description": "Only bookings that end at or after this time.",
+            "description": "Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -16519,7 +16709,7 @@
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "Only bookings that start at or before this time.",
+            "description": "Only bookings out at or before this time: real hand-over, planned start if never handed over.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -17375,6 +17565,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeVehicleSaleDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -20137,6 +20337,15 @@
             }
           },
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "next_cursor of the previous page; returns older proposals",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "ids",
             "required": false,
             "in": "query",
@@ -20986,6 +21195,36 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNotes"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/stock-returns": {
+      "get": {
+        "operationId": "CreditNotesController_getStockReturns",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteStockReturnsResponseDto"
                 }
               }
             }
@@ -29180,11 +29419,11 @@
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VEHICLE_NOTICE",
-                      "LEGACY_OPEN_ITEM",
                       "VENDOR",
                       "PART",
                       "STOCK_OPENING_BALANCE",
-                      "TYRE_SET"
+                      "TYRE_SET",
+                      "LEGACY_OPEN_ITEM"
                     ]
                   },
                   "sourceSystem": {
@@ -29242,11 +29481,11 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
-                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
-                "TYRE_SET"
+                "TYRE_SET",
+                "LEGACY_OPEN_ITEM"
               ],
               "type": "string"
             }
@@ -29407,11 +29646,11 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
-                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
-                "TYRE_SET"
+                "TYRE_SET",
+                "LEGACY_OPEN_ITEM"
               ],
               "type": "string"
             }
@@ -30933,6 +31172,47 @@
             }
           }
         },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/storage-fee": {
+      "post": {
+        "operationId": "TyreStorageController_billStorageFee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillTyreStorageFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put the storage fee of the current season on an open work order (AUT-4159)",
         "tags": [
           "tyre-sets"
         ]
@@ -33042,6 +33322,30 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/replace": {
+      "post": {
+        "operationId": "DashboardWidgetsController_replace",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -37501,6 +37805,7 @@
           "PURCHASE_ORDER",
           "INVENTORY_COUNT",
           "INVOICE",
+          "CREDIT_NOTE",
           "DELIVERY_NOTE",
           "WORK_ORDER",
           "OTHER"
@@ -43673,6 +43978,7 @@
           "TOLERANCE_MONTH_KEPT",
           "ANNUAL_BY_VEHICLE_AGE",
           "ANNUAL_VEHICLE",
+          "CAPPED_AT_TENTH_YEAR",
           "INTERVAL_FROM_INSPECTION"
         ]
       },
@@ -46359,6 +46665,56 @@
             "description": "Tenant-defined custom field values keyed by definition key."
           }
         }
+      },
+      "CustomerDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "match_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "phone",
+                "vat_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "phone",
+          "vat_id",
+          "match_reasons"
+        ]
+      },
+      "CustomerDuplicateCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerDuplicateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "CustomerActivityItemDto": {
         "type": "object",
@@ -49701,6 +50057,16 @@
           "createdByUserId": {
             "type": "string",
             "nullable": true
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the creator in this tenant, never the e-mail."
+          },
+          "profileCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "ACP-RZL-AT-EUR-1"
           }
         },
         "required": [
@@ -49716,7 +50082,45 @@
           "leftOutCount",
           "leftOutGross",
           "createdAt",
-          "createdByUserId"
+          "createdByUserId",
+          "createdByName",
+          "profileCode"
+        ]
+      },
+      "AccountingExportRunDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string"
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed gross amount; null for stock adjustments."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "date",
+          "grossTotal"
         ]
       },
       "AccountingExportDetailDto": {
@@ -49763,11 +50167,32 @@
             "type": "string",
             "nullable": true
           },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the creator in this tenant, never the e-mail."
+          },
+          "profileCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "ACP-RZL-AT-EUR-1"
+          },
           "profileSnapshot": {
             "type": "object"
           },
           "documentManifest": {
             "type": "object"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportRunDocumentDto"
+            }
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed gross sum of the documents in the file."
           },
           "leftOutDocuments": {
             "type": "array",
@@ -49796,8 +50221,12 @@
           "leftOutGross",
           "createdAt",
           "createdByUserId",
+          "createdByName",
+          "profileCode",
           "profileSnapshot",
           "documentManifest",
+          "documents",
+          "grossTotal",
           "leftOutDocuments",
           "siteIds"
         ]
@@ -49908,6 +50337,7 @@
               "UNSUPPORTED_EXPORT_COUNTRY",
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
+              "ROUNDING_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -50009,6 +50439,7 @@
               "UNSUPPORTED_EXPORT_COUNTRY",
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
+              "ROUNDING_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -50069,6 +50500,11 @@
             "type": "string",
             "nullable": true
           },
+          "vendorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Supplier of an incoming bill; null for other documents."
+          },
           "grossTotal": {
             "type": "string",
             "nullable": true,
@@ -50101,6 +50537,7 @@
           "date",
           "site",
           "partyName",
+          "vendorId",
           "grossTotal",
           "status",
           "blockers",
@@ -51250,6 +51687,107 @@
           "matchedCount",
           "ignoredCount",
           "followUpCount"
+        ]
+      },
+      "BankMatchOverviewInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string",
+            "description": "Customer, or vendor for a debit."
+          },
+          "outstandingAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "outstandingAmount"
+        ]
+      },
+      "BankMatchOverviewItemDto": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "description": "Version to pass to confirm."
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "UNAMBIGUOUS",
+              "REVIEW",
+              "NONE"
+            ],
+            "description": "UNAMBIGUOUS: invoice number and amount match and no other hit is equally good."
+          },
+          "bookingDate": {
+            "type": "string",
+            "example": "2026-11-10"
+          },
+          "remitterName": {
+            "type": "string",
+            "nullable": true
+          },
+          "referenceText": {
+            "type": "string",
+            "nullable": true
+          },
+          "isCredit": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Amount still to allocate."
+          },
+          "match": {
+            "nullable": true,
+            "description": "Set only when the match is unambiguous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankMatchOverviewInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "transactionId",
+          "version",
+          "quality",
+          "bookingDate",
+          "remitterName",
+          "referenceText",
+          "isCredit",
+          "amount",
+          "match"
+        ]
+      },
+      "BankMatchOverviewDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankMatchOverviewItemDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "BankTransactionStatus": {
@@ -57948,7 +58486,8 @@
             ]
           },
           "itemNo": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty only for an existing line stored without a number (open part request)."
           },
           "description": {
             "type": "string"
@@ -60330,6 +60869,54 @@
           "note"
         ]
       },
+      "WorkshopExtraWorkIssuedLineDto": {
+        "type": "object",
+        "properties": {
+          "line_id": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "movable": {
+            "type": "boolean",
+            "description": "True for an extra part, which can move to another cost bearer. False for an approved line that grew: its issue must be undone."
+          }
+        },
+        "required": [
+          "line_id",
+          "task_id",
+          "description",
+          "movable"
+        ]
+      },
+      "WorkshopExtraWorkIssuedDto": {
+        "type": "object",
+        "properties": {
+          "split_invoicing_enabled": {
+            "type": "boolean",
+            "description": "Goodwill and internal can only be chosen with split invoicing."
+          },
+          "goodwill_payer_configured": {
+            "type": "boolean",
+            "description": "Goodwill is invoiced to a payer: false when none is set for the vehicle brand."
+          },
+          "issued_lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopExtraWorkIssuedLineDto"
+            }
+          }
+        },
+        "required": [
+          "split_invoicing_enabled",
+          "goodwill_payer_configured",
+          "issued_lines"
+        ]
+      },
       "ResolveWorkshopExtraWorkDto": {
         "type": "object",
         "properties": {
@@ -60339,6 +60926,20 @@
               "LIMIT_TO_APPROVED",
               "CUSTOMER_AGREED"
             ]
+          },
+          "issued_lines_bearer": {
+            "type": "string",
+            "enum": [
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "LIMIT_TO_APPROVED only: moves issued extra parts to this cost bearer instead of removing them."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 500,
+            "description": "Required with issued_lines_bearer."
           },
           "agreed_by_name": {
             "type": "string",
@@ -62815,6 +63416,62 @@
             "type": "string",
             "nullable": true,
             "maxLength": 2000
+          }
+        }
+      },
+      "ConfirmedTradeInDto": {
+        "type": "object",
+        "properties": {
+          "vin": {
+            "type": "string",
+            "description": "VIN of the confirmed trade-in vehicle."
+          },
+          "allowance": {
+            "type": "number",
+            "description": "Confirmed trade-in value."
+          }
+        },
+        "required": [
+          "vin",
+          "allowance"
+        ]
+      },
+      "ConfirmedVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "sale_price": {
+            "type": "number"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "trade_in": {
+            "nullable": true,
+            "description": "Null when the user confirmed a sale without a trade-in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedTradeInDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sale_price",
+          "customer_id",
+          "trade_in"
+        ]
+      },
+      "FinalizeVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "description": "What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedVehicleSaleDto"
+              }
+            ]
           }
         }
       },
@@ -66101,10 +66758,22 @@
             "items": {
               "$ref": "#/components/schemas/AgentProposalResponseDto"
             }
+          },
+          "total": {
+            "type": "number",
+            "nullable": true,
+            "description": "All proposals matching the filters. Set on the first page only; null on later pages or when a site-scoped count is too large."
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next (older) page; null on the last page"
           }
         },
         "required": [
-          "data"
+          "data",
+          "total",
+          "next_cursor"
         ]
       },
       "BatchApplyAgentProposalsDto": {
@@ -66805,6 +67474,56 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "CreditNoteStockReturnLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Catalog (stock) item"
+          },
+          "creditedQuantity": {
+            "type": "string"
+          },
+          "bookedQuantity": {
+            "type": "string"
+          },
+          "remainingQuantity": {
+            "type": "string"
+          },
+          "lastBookedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "itemId",
+          "creditedQuantity",
+          "bookedQuantity",
+          "remainingQuantity",
+          "lastBookedAt"
+        ]
+      },
+      "CreditNoteStockReturnsResponseDto": {
+        "type": "object",
+        "properties": {
+          "creditNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteStockReturnLineDto"
+            }
+          }
+        },
+        "required": [
+          "creditNumber",
+          "lines"
         ]
       },
       "CreditNotePartialLineDto": {
@@ -77703,11 +78422,11 @@
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VEHICLE_NOTICE",
-          "LEGACY_OPEN_ITEM",
           "VENDOR",
           "PART",
           "STOCK_OPENING_BALANCE",
-          "TYRE_SET"
+          "TYRE_SET",
+          "LEGACY_OPEN_ITEM"
         ]
       },
       "ImportEntityTypeResponseDto": {
@@ -77857,24 +78576,6 @@
                 ]
               },
               {
-                "entity_type": "LEGACY_OPEN_ITEM",
-                "wizard": false,
-                "required_fields": [
-                  "external_id",
-                  "customer_external_id",
-                  "legal_entity_code",
-                  "doc_type",
-                  "doc_no",
-                  "doc_date",
-                  "currency",
-                  "original_amount",
-                  "remaining_amount",
-                  "balance_as_of",
-                  "instalments",
-                  "legal_hold"
-                ]
-              },
-              {
                 "entity_type": "VENDOR",
                 "wizard": true,
                 "required_fields": [
@@ -77918,6 +78619,22 @@
                   "tyre_count",
                   "rim_type",
                   "status"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_OPEN_ITEM",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "customer_external_id",
+                  "legal_entity_code",
+                  "doc_type",
+                  "doc_no",
+                  "doc_date",
+                  "currency",
+                  "original_amount",
+                  "remaining_amount",
+                  "balance_as_of"
                 ]
               }
             ],
@@ -80006,6 +80723,18 @@
           }
         }
       },
+      "BillTyreStorageFeeDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string",
+            "description": "Open work order that gets the FEE line."
+          }
+        },
+        "required": [
+          "workshopOrderId"
+        ]
+      },
       "TyrePrepareTickDto": {
         "type": "object",
         "properties": {
@@ -81838,6 +82567,22 @@
           "href",
           "displayType",
           "id"
+        ]
+      },
+      "ReplaceDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "description": "The caller's complete list afterwards, in display order; an empty list removes every widget.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateDashboardWidgetDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
         ]
       },
       "SwapDashboardWidgetsDto": {

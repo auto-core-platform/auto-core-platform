@@ -728,7 +728,7 @@ export class PurchaseInvoiceService {
     return result;
   }
 
-  /** Open, overdue and due-soon sums of posted bills, aggregated inside the tenant (AUT-1531). */
+  /** Open, overdue, due-soon and Skonto sums of posted bills, aggregated inside the tenant (AUT-1531, AUT-2767). */
   async summary(filters: { vendorId?: string; search?: string }) {
     const tenantId = await this.tenantContext.getTenantId();
     const rows = await this.prisma.purchaseInvoice.findMany({

@@ -43,6 +43,7 @@ import {
   TyreBinOccupancyResponseDto,
 } from './dto/tyre-bin-occupancy.dto.js';
 import {
+  BillTyreStorageFeeDto,
   CreateTyreSetDto,
   TyreSetLocationActionDto,
   TyreSetResponseDto,
@@ -294,6 +295,17 @@ export class TyreStorageController {
   @ApiOkResponse({ type: TyreSetResponseDto })
   checkIn(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.checkIn(id, dto);
+  }
+
+  @Post(':id/storage-fee')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Put the storage fee of the current season on an open work order (AUT-4159)',
+  })
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  billStorageFee(@Param('id') id: string, @Body() dto: BillTyreStorageFeeDto) {
+    return this.tyreStorageService.billStorageFee(id, dto);
   }
 
   @Post(':id/check-out')

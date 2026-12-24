@@ -803,6 +803,7 @@
         "vehicle": "Fahrzeug wählen",
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
+        "windowMissing": "Beginn und Ende wählen",
         "window": "Ende muss nach dem Beginn liegen",
         "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen",
         "checking": "Prüfung läuft noch"
@@ -1105,6 +1106,7 @@
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
+      "noAppointment": "Ohne Termin",
       "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
       "emptyOpenElsewhere_one": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
@@ -1318,6 +1320,11 @@
     "loading": "Werkstattauftrag wird geladen…",
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
+    "loadFailedTitle": "Konnte nicht geladen werden",
+    "loadFailedDescription": "Verbindung prüfen und erneut laden.",
+    "reload": "Erneut laden",
+    "otherSiteTitle": "Auftrag am Standort {{site}}",
+    "switchSite": "Zu {{site}} wechseln",
     "backToOrders": "Zurück zu Werkstattaufträgen",
     "finishOrder": {
       "title": "Auftrag {{number}} fertigmelden?",
@@ -2358,6 +2365,45 @@
       "photoShow": "Foto anzeigen",
       "photoLoadFailed": "Foto nicht ladbar",
       "orderFailed": "Auftrag konnte nicht angelegt werden"
+    },
+    "actual": {
+      "planned": "Geplant: {{from}} – {{to}}",
+      "handedOver": "Übergeben: {{time}}",
+      "returned": "Zurück: {{time}}",
+      "stillOut": "Noch nicht zurück"
+    },
+    "whoHad": {
+      "title": "Wer hatte den Wagen?",
+      "back": "Ersatzfahrzeuge",
+      "vehicle": "Kennzeichen",
+      "vehiclePlaceholder": "Wagen wählen",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "search": "Suchen",
+      "reason": {
+        "missing": "Wagen, Datum und Uhrzeit wählen",
+        "future": "Zeitpunkt liegt in der Zukunft"
+      },
+      "unknownVehicle": "Wagen gehört nicht zu diesem Standort.",
+      "notLent": "Der Wagen war nicht verliehen.",
+      "loading": "Lädt…",
+      "failed": "Abfrage fehlgeschlagen.",
+      "fleetFailed": "Fahrzeuge konnten nicht geladen werden.",
+      "protocol": "Protokoll öffnen",
+      "noHistory": "Noch keine Leihen für diesen Wagen.",
+      "exportFailed": "Export fehlgeschlagen.",
+      "csv": {
+        "fileName": "leihverlauf",
+        "plate": "Kennzeichen",
+        "customer": "Kunde",
+        "plannedFrom": "Geplant von",
+        "plannedTo": "Geplant bis",
+        "handedOver": "Übergeben",
+        "returned": "Zurück",
+        "odometerOut": "Km Übergabe",
+        "odometerIn": "Km Rückgabe",
+        "order": "Auftrag"
+      }
     }
   },
   "taskList": {
@@ -3312,6 +3358,9 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "loanerWhoHad": "Wer hatte den Wagen?",
+    "loanerHistoryPrint": "Antwort drucken",
+    "loanerHistoryExport": "Verlauf als CSV",
     "bookingRequestRetentionHold": "Sperrvermerk für Buchungsanfrage",
     "bookingRequestHoldSet": "Sperrvermerk setzen: {{request}}",
     "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}"
@@ -3613,11 +3662,20 @@
   },
   "dashboard": {
     "addWidget": "Widget hinzufügen",
+    "resetWidgets": "Auf Standard zurücksetzen",
+    "resetWidgetsTitle": "Auf Standard zurücksetzen?",
+    "resetWidgetsDescription": "Die Vorlagen Ihrer Rolle ersetzen alle Widgets.",
+    "resetWidgetsCancel": "Abbrechen",
+    "resetWidgetsConfirm": "Zurücksetzen",
+    "widgetOptionsAria": "Widget-Optionen",
+    "widgetsReset": "Widgets zurückgesetzt",
+    "resetWidgetsFailed": "Zurücksetzen fehlgeschlagen.",
+    "restoreWidgetsFailed": "Wiederherstellen fehlgeschlagen.",
     "pickSourceTitle": "Widget hinzufügen",
     "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
     "pickSourceEmpty": "Keine Quelle verfügbar.",
     "templates": {
-      "workshopToday": "Heute geplant",
+      "workshopToday": "Heute in der Werkstatt",
       "workshopReady": "Fertig zur Abholung",
       "workshopPickupToday": "Abholung heute zugesagt",
       "workshopEstimatePending": "KVA wartet auf Antwort",
@@ -3918,6 +3976,22 @@
       "EMAIL": "E-Mail"
     },
     "amount": "Betrag (brutto, €)",
+    "issued": {
+      "title": "Bereits entnommen",
+      "hintLabel": "Hinweis zu entnommenen Teilen",
+      "info": "Das Teil bleibt ausgebucht. Intern: Die Werkstatt trägt die Kosten, ohne Rechnung. Kulanz: Rechnung an den hinterlegten Empfänger. Sonst die Entnahme zurücknehmen und das Teil ins Lager zurücklegen.",
+      "undo": "Entnahme zurücknehmen",
+      "undoAria": "Entnahme zurücknehmen: {{part}}",
+      "bearer": "Kosten trägt",
+      "reason": "Grund",
+      "splitOff": "Kulanz/Intern: „Geteilte Rechnungen“ ist aus",
+      "noGoodwillPayer": "Kulanz: kein Empfänger hinterlegt",
+      "undoFirst": "Erst die Entnahme zurücknehmen",
+      "reasonMissing": "Grund eingeben",
+      "loading": "Entnommene Teile werden geprüft",
+      "loadFailed": "Entnommene Teile nicht geladen",
+      "retry": "Erneut laden"
+    },
     "fieldsMissing": "Name, Datum, Uhrzeit und Betrag ausfüllen",
     "cancel": "Abbrechen",
     "confirm": "Übernehmen",

@@ -84,16 +84,14 @@ export type PurchaseInvoiceSummary = {
   open: PurchaseInvoiceSummaryBucket;
   overdue: PurchaseInvoiceSummaryBucket;
   due_soon: PurchaseInvoiceSummaryBucket;
-  /** Bills whose Skonto deadline falls into the next 7 days (matches the `skonto` due filter). */
   skonto: PurchaseInvoiceSummaryBucket;
-  /** Overdue, due soon or Skonto ending soon, each bill once (matches the `pay_week` due filter). */
   pay_week: PurchaseInvoiceSummaryBucket;
 };
 
 type SummaryRow = {
   total_amount: Prisma.Decimal.Value;
   due_date: Date;
-  skonto_deadline: Date | null;
+  skonto_deadline?: Date | null;
   payments: readonly {
     amount: Prisma.Decimal.Value;
     discount_amount: Prisma.Decimal.Value;
@@ -101,10 +99,11 @@ type SummaryRow = {
   }[];
 };
 
-const isWithin = (day: Date | null, from: Date, before: Date): boolean =>
-  day !== null && day >= from && day < before;
-
-/** Open, overdue and due-soon sums of POSTED bills (drafts, paid and cancelled never count). */
+/**
+ * Open, overdue, due-soon and Skonto-ending sums of POSTED bills (drafts, paid and cancelled never count).
+ * `skonto` follows the `skonto` due filter and overlaps the others; its amount is the open amount before discount.
+ * `pay_week` follows the `pay_week` due filter and counts every bill of the others once (AUT-2768).
+ */
 export function summarizePurchaseInvoices(
   rows: readonly SummaryRow[],
   now: Date,
@@ -127,9 +126,10 @@ export function summarizePurchaseInvoices(
     add('open', open);
     if (row.due_date < today) add('overdue', open);
     else if (row.due_date < soonEnd) add('due_soon', open);
-    const skontoEndsSoon = isWithin(row.skonto_deadline, today, soonEnd);
-    if (skontoEndsSoon) add('skonto', open);
-    if (row.due_date < soonEnd || skontoEndsSoon) add('pay_week', open);
+    const deadline = row.skonto_deadline;
+    const skontoSoon = !!deadline && deadline >= today && deadline < soonEnd;
+    if (skontoSoon) add('skonto', open);
+    if (row.due_date < soonEnd || skontoSoon) add('pay_week', open);
   }
   return {
     open: { count: sums.open.count, amount: sums.open.amount.toFixed(2) },
