@@ -359,6 +359,7 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
     mergedRecords,
     privacyReceipts,
     signatureRequests,
+    eInvoiceRequirements,
   ] = await Promise.all([
     prisma.customerCommunicationState.findMany({
       where,
@@ -416,8 +417,20 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
       },
       orderBy: { created_at: 'asc' },
     }),
+    prisma.eInvoiceRecipientRequirement.findMany({
+      where,
+      select: {
+        customer_type: true,
+        established_in_germany: true,
+        required_profile: true,
+        pdf_consent_at: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
   ]);
   return {
+    e_invoice_requirements: eInvoiceRequirements,
     communication_states: communicationStates,
     dunning_blocks: dunningBlocks,
     merged_records: mergedRecords,

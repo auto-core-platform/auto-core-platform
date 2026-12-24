@@ -33,6 +33,7 @@ describe('CustomFieldsGdprService', () => {
         'notificationOutbox',
         'importJobRow',
         'externalIdMapping',
+        'eInvoiceRecipientRequirement',
       ].map((model) => [model, { findMany: jest.fn().mockResolvedValue([]) }]),
     );
 

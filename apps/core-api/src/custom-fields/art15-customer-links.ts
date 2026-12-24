@@ -38,6 +38,9 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
     leftOut:
       'Integration feed that repeats changes to records exported in their own sections.',
   },
+  'EInvoiceRecipientRequirement.customer_id': {
+    section: 'e_invoice_requirements',
+  },
   'ExternalIdMapping.entity_id': { section: 'external_ids' },
   'HttpIdempotencyKey.resource_id': {
     leftOut:
