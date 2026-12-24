@@ -1,8 +1,10 @@
 import { Prisma } from '@prisma/client';
+import { nameWhere } from '../customer/customer-search-where.js';
 import {
-  LegacyOpenItemService,
+  findSimilarCustomerIds,
   legacyOpenItemSearchWhere,
-} from './legacy-open-item.service.js';
+} from './legacy-open-item-search-where.js';
+import { LegacyOpenItemService } from './legacy-open-item.service.js';
 
 describe('legacyOpenItemSearchWhere', () => {
   it('adds no condition for an empty or blank search', () => {
@@ -26,24 +28,98 @@ describe('legacyOpenItemSearchWhere', () => {
     expect(JSON.stringify(where)).toContain('"tenant_id":"t1"');
   });
 
-  it('matches the document number as prefix or every term in the tenant customer names', () => {
-    expect(legacyOpenItemSearchWhere('t1', 'Franz Hub')).toEqual({
+  it('matches the document number as prefix or the name like the customer list', () => {
+    expect(legacyOpenItemSearchWhere('t1', ' Franz   Hub ')).toEqual({
       OR: [
         { doc_no: { startsWith: 'Franz Hub', mode: 'insensitive' } },
-        {
-          customer: {
-            tenant_id: 't1',
-            AND: ['Franz', 'Hub'].map((term) => ({
-              OR: [
-                { company_name: { contains: term, mode: 'insensitive' } },
-                { first_name: { contains: term, mode: 'insensitive' } },
-                { last_name: { contains: term, mode: 'insensitive' } },
-              ],
-            })),
-          },
-        },
+        { customer: { tenant_id: 't1', ...nameWhere('Franz Hub') } },
       ],
     });
+  });
+
+  it.each([
+    ['100', '100'],
+    ['100,00', '100'],
+    ['€ 1.234,56', '1234.56'],
+    ['-12,00', '-12'],
+  ])('also searches %s as remaining or original amount', (term, value) => {
+    const amount = new Prisma.Decimal(value);
+    expect(legacyOpenItemSearchWhere('t1', term).OR).toEqual(
+      expect.arrayContaining([
+        { remaining_amount: amount },
+        { gross_total: amount },
+      ]),
+    );
+  });
+
+  it.each(['RE-100', 'Pölzl', '12345678901'])(
+    'does not read %s as an amount',
+    (term) => {
+      expect(JSON.stringify(legacyOpenItemSearchWhere('t1', term))).not.toMatch(
+        /remaining_amount|gross_total/,
+      );
+    },
+  );
+});
+
+describe('findSimilarCustomerIds', () => {
+  const customer = {
+    id: 'c1',
+    first_name: '',
+    last_name: '',
+    company_name: 'Taxi Pölzl KG',
+  };
+
+  function build(exact: { id: string } | null) {
+    const findFirst = jest.fn(() => Promise.resolve(exact));
+    const findMany = jest.fn(() => Promise.resolve([customer]));
+    const prisma = {
+      legacyDocument: { findFirst },
+      customer: { findMany },
+    } as never;
+    return { prisma, findFirst, findMany };
+  }
+
+  it('finds the customer behind a typo, scoped to the tenant', async () => {
+    const { prisma, findMany } = build(null);
+    await expect(
+      findSimilarCustomerIds(prisma, 't1', 'Pölzll'),
+    ).resolves.toEqual(['c1']);
+    for (const [args] of findMany.mock.calls as unknown as [
+      { where: { tenant_id: string } },
+    ][]) {
+      expect(args.where.tenant_id).toBe('t1');
+    }
+  });
+
+  it('looks for no similar names when something matches as typed', async () => {
+    const { prisma, findMany } = build({ id: 'oi-1' });
+    await expect(
+      findSimilarCustomerIds(prisma, 't1', 'Pölzl'),
+    ).resolves.toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'RE-2026-0012',
+    'AR2024-00123',
+    'AR202400123',
+    'AR/2024/00123',
+    '100,00',
+  ])('never searches the number %s fuzzily', async (term) => {
+    const { prisma, findMany } = build(null);
+    await expect(findSimilarCustomerIds(prisma, 't1', term)).resolves.toEqual(
+      [],
+    );
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing without a search', async () => {
+    const { prisma, findFirst } = build(null);
+    await expect(findSimilarCustomerIds(prisma, 't1', '  ')).resolves.toEqual(
+      [],
+    );
+    expect(findFirst).not.toHaveBeenCalled();
   });
 });
 
@@ -276,5 +352,37 @@ describe('LegacyOpenItemService.customerOverdueFlags', () => {
     await expect(service.customerOverdueFlags(['c1'])).resolves.toEqual({
       customers: [],
     });
+  });
+});
+
+describe('LegacyOpenItemService.list', () => {
+  it('reads rows, overdue sum and age groups over the same typo hits', async () => {
+    const findMany = jest.fn((_args: { where: object }) => Promise.resolve([]));
+    const service = new LegacyOpenItemService(
+      {
+        legacyDocument: {
+          findMany,
+          findFirst: () => Promise.resolve(null),
+          count: () => Promise.resolve(0),
+          aggregate: () => Promise.resolve({ _sum: {} }),
+          groupBy: () => Promise.resolve([]),
+        },
+        customer: {
+          findMany: () =>
+            Promise.resolve([{ id: 'c1', company_name: 'Taxi Pölzl KG' }]),
+        },
+      } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+
+    await service.list({ search: 'Pölzll' }, { page: 1, pageSize: 50 });
+
+    // The page, the overdue sum and the four age groups.
+    expect(findMany).toHaveBeenCalledTimes(6);
+    for (const [args] of findMany.mock.calls) {
+      expect(JSON.stringify(args.where)).toContain(
+        '{"customer_id":{"in":["c1"]}}',
+      );
+    }
   });
 });

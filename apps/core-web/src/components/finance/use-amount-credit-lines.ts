@@ -11,6 +11,18 @@ import {
   type AmountValidation,
 } from '@/lib/credit-note-net-amount'
 
+/**
+ * On a margin-scheme invoice a trade-in line leaves less to credit than the vehicle line shows; its net is
+ * the gross amount, so the rest of the invoice caps each line.
+ */
+function capAtInvoiceRest(lines: AmountCreditLine[], context: InvoiceCreditContextResponseDto): AmountCreditLine[] {
+  const rest = context.remainingLines.reduce((sum, line) => sum + Number(line.remainingNet), 0)
+  return lines.flatMap((line) => {
+    if (Number(line.remainingNet) <= rest) return [line]
+    return rest > 0 ? [{ ...line, remainingNet: rest.toFixed(2), remainingGross: rest.toFixed(2) }] : []
+  })
+}
+
 function buildLines(
   items: readonly InvoiceItem[],
   context: InvoiceCreditContextResponseDto,
@@ -29,6 +41,7 @@ export function useAmountCreditLines(
   enabled: boolean,
   context: InvoiceCreditContextResponseDto | undefined,
   items: readonly InvoiceItem[],
+  marginScheme: boolean,
 ) {
   const [lines, setLines] = React.useState<AmountCreditLine[]>([])
 
@@ -39,8 +52,9 @@ export function useAmountCreditLines(
 
   React.useEffect(() => {
     if (!open || !enabled || !context) return
-    setLines(buildLines(items, context))
-  }, [context, enabled, items, open])
+    const built = buildLines(items, context)
+    setLines(marginScheme ? capAtInvoiceRest(built, context) : built)
+  }, [context, enabled, items, marginScheme, open])
 
   const errors = React.useMemo(() => {
     const result = new Map<string, AmountValidation>()

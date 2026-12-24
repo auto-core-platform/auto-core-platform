@@ -11,8 +11,10 @@ import {
   loanerBookingActionId,
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
+  LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
+import { createLoanerHistoryActions, isWhoHadAnswerShown } from '@/features/actions/loaner-history-actions'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
@@ -33,6 +35,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
+import { createCustomerGdprActions } from '@/features/actions/customer-gdpr-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import {
@@ -419,6 +422,19 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
 }
 
+/** The "who had the car" page: print the answer on screen and export the chosen vehicle's loans. */
+function loanerHistoryItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const vehicleId = new URLSearchParams(window.location.search).get(LOANER_VEHICLE_SEARCH_PARAM)
+  return mapRegistryActionsToPalette(
+    createLoanerHistoryActions(workshop),
+    input.access,
+    { vehicleId, hasAnswer: isWhoHadAnswerShown() },
+    {},
+    () => workshop('loaner.whoHad.title'),
+  )
+}
+
 /** The tote slip page: prints the slip like its page button. */
 function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
   const label = input.translations.workshop('toteSlip.print')
@@ -470,6 +486,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
       privacy,
+      ...createCustomerGdprActions(input.translations.customers),
       grant,
       revoke,
       merge,
@@ -657,6 +674,7 @@ const PALETTE_ITEMS: Record<
   tyre_set: tyreSetItems,
   loaner_vehicle: loanerVehicleItems,
   loaner_booking: loanerBookingItems,
+  loaner_history: loanerHistoryItems,
   pick_tote_slip: toteSlipItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,

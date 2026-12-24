@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
+import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
@@ -114,7 +115,7 @@ function LineRow({
   removal,
   picks,
   allowedRates,
-  available,
+  stock,
   sku,
 }: {
   form: UseFormReturn<SalesOrderForm>
@@ -122,8 +123,8 @@ function LineRow({
   removal: SalesOrderLineRemoval & { lineKey: string }
   picks?: SalesOrderLinePicks
   allowedRates: readonly number[]
-  /** Available stock of the picked part at the order's site; unset for free-text lines. */
-  available?: number
+  /** Stock of the picked part against all lines of it; unset for free-text lines. */
+  stock?: PartStock
   /** Part number of the picked part, shown once under the description. */
   sku?: string
 }) {
@@ -165,7 +166,7 @@ function LineRow({
                   {sku}
                 </p>
               ) : null}
-              {available === undefined ? null : <SalesOrderStockBadge available={available} />}
+              {stock && <SalesOrderStockBadge {...stock} />}
             </>
           )}
         />
@@ -298,6 +299,7 @@ export function SalesOrderLinesCard({
   lines,
   picks,
   initialSkus,
+  siteId,
   orderId,
 }: {
   form: UseFormReturn<SalesOrderForm>
@@ -305,6 +307,8 @@ export function SalesOrderLinesCard({
   picks?: SalesOrderLinePicks
   /** Part numbers of stored lines, by catalog item id. */
   initialSkus?: Record<string, string>
+  /** Site of the stored order; a new order is created at the active site. */
+  siteId?: string | null
   /** Set for a stored order: the part search shows the stock of that order's site. */
   orderId?: string
 }) {
@@ -327,13 +331,14 @@ export function SalesOrderLinesCard({
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
   const discountTotal = calculateOrderDiscount(items)
 
-  const [stock, setStock] = useState<Record<string, number>>({})
   const [addedSkus, setSkus] = useState<Record<string, string>>({})
   // Stored part numbers follow the order: another person's new line brings its own.
   const skus = { ...initialSkus, ...addedSkus }
 
+  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
+
   const addItem = (item: InventoryItem) => {
-    setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
+    rememberPart(item)
     setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
     append({
       catalog_item_id: item.id,
@@ -383,7 +388,7 @@ export function SalesOrderLinesCard({
                 removal={{ ...removal, lineKey: item.id }}
                 picks={picks}
                 allowedRates={allowedRates}
-                available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
+                stock={stocks.get(item.catalog_item_id ?? '')}
                 sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
               />
             ))
