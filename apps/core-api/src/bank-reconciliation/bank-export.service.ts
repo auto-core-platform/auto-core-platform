@@ -18,9 +18,11 @@ import {
   type BankExportLine,
 } from './bank-export-csv.js';
 import {
+  legacyExportLines,
   loadPendingLegacyFilings,
   markLegacyFilingsExported,
 } from './bank-legacy-filing.js';
+import { loadTransferRemainders } from './bank-export-remainders.js';
 import type {
   BankExportBatchDto,
   ListBankExportBatchesResponseDto,
@@ -129,25 +131,6 @@ function pendingWhere(
   };
 }
 
-function remainders(
-  settled: { bank_transaction_id: string | null; amount: Prisma.Decimal }[],
-) {
-  const paid = new Map<string, Prisma.Decimal>();
-  for (const { bank_transaction_id, amount } of settled) {
-    if (!bank_transaction_id) continue;
-    paid.set(
-      bank_transaction_id,
-      (paid.get(bank_transaction_id) ?? new Prisma.Decimal(0)).plus(amount),
-    );
-  }
-  return ({ bank_transaction, bank_transaction_id }: ExportPayment) =>
-    bank_transaction
-      ? bank_transaction.amount
-          .minus(paid.get(bank_transaction_id!) ?? 0)
-          .toFixed(2)
-      : '';
-}
-
 /** The statement fields of a line; a transfer recorded by hand carries its own value date and reference. */
 function sourceFields(payment: ExportPayment) {
   const statement = payment.bank_transaction;
@@ -210,7 +193,8 @@ async function loadPendingLines(
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
   const legacy = await loadPendingLegacyFilings(tx, tenantId, legalEntityId);
-  if (!pending.length && !legacy.lines.length) throw bankExportNothingNew();
+  const legacyCount = legacy.filings.length + legacy.reversals.length;
+  if (!pending.length && !legacyCount) throw bankExportNothingNew();
   // A reversal is exported when the allocation was exported before; the rest never left ACP.
   const reversals = pending
     .filter((payment) => Boolean(payment.bank_export_batch_id))
@@ -222,28 +206,31 @@ async function loadPendingLines(
   const allocations = pending.filter(
     (payment) => !payment.bank_export_batch_id,
   );
-  const settled = await tx.payment.findMany({
-    where: {
-      tenant_id: tenantId,
-      bank_transaction_id: {
-        in: [...new Set(pending.flatMap((p) => p.bank_transaction_id ?? []))],
-      },
-      status: PaymentStatus.SETTLED,
-    },
-    select: { bank_transaction_id: true, amount: true },
-  });
-  const remainderOf = remainders(settled);
+  const remainderOf = await loadTransferRemainders(tx, tenantId, [
+    ...pending.flatMap((p) =>
+      p.bank_transaction
+        ? { id: p.bank_transaction_id!, amount: p.bank_transaction.amount }
+        : [],
+    ),
+    ...[...legacy.filings, ...legacy.reversals].map((filing) => ({
+      id: filing.bank_transaction_id,
+      amount: filing.bank_transaction.amount,
+    })),
+  ]);
   const reversalOf = new Map(
     reversals.map((p) => [p.id, p.bank_export_batch_id!]),
   );
-  const lines = [...allocations, ...reversals].map((payment) =>
-    toLine(payment, remainderOf(payment), reversalOf),
-  );
+  const lines = [...allocations, ...reversals].map((payment) => {
+    const transferId = payment.bank_transaction_id;
+    // A transfer recorded by hand has no statement line and so no remainder.
+    const remainder = transferId ? remainderOf(transferId) : '';
+    return toLine(payment, remainder, reversalOf);
+  });
   return {
     allocations,
     reversals,
     legacy,
-    lines: [...lines, ...legacy.lines],
+    lines: [...lines, ...legacyExportLines(legacy, remainderOf)],
   };
 }
 

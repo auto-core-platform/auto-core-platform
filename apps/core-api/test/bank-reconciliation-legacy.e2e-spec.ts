@@ -211,6 +211,74 @@ describe('Bank reconciliation: open item of the previous system (AUT-2978, e2e)'
     ).toBe(1);
   });
 
+  /** Art and "Rest der Überweisung" of the lines the file carries for one transfer. */
+  const remaindersOf = (csv: string, bankRef: string) =>
+    csv
+      .split('\r\n')
+      .map((row) => row.split(';'))
+      .filter((cells) => cells[6] === bankRef)
+      .map((cells) => [cells[0], cells[7]]);
+  const fileExportUndo = async (number: string) => {
+    const item = await openItem(number);
+    const transfer = await fixture.transfer(number, 450);
+    const filed = await file(transfer.id, item.id).expect(200);
+    await exportCsv();
+    const undone = await post(`/transactions/${transfer.id}/undo`, {
+      expectedVersion: filed.body.version,
+    }).expect(200);
+    return { item, transfer, version: undone.body.version as number };
+  };
+  const confirm = async (transactionId: string, version: number) => {
+    const invoice = await fixture.invoice(
+      `INV-${version}-${transactionId}`,
+      450,
+    );
+    return post(`/transactions/${transactionId}/confirm`, {
+      invoiceId: invoice.id,
+      transactionVersion: version,
+    }).expect(200);
+  };
+
+  it('exports no remainder for an undone filing whose credit is then booked to an invoice', async () => {
+    const { transfer, version } = await fileExportUndo('RE-A-6001');
+    await confirm(transfer.id, version);
+
+    const { csv } = await exportCsv();
+    expect(remaindersOf(csv, transfer.bank_ref)).toEqual([
+      ['Zuordnung', '0,00'],
+      ['Storno', '0,00'],
+    ]);
+  });
+
+  it('exports no remainder for an undone filing that is filed again', async () => {
+    const { item, transfer, version } = await fileExportUndo('RE-A-7001');
+    await file(transfer.id, item.id, version).expect(200);
+
+    const { csv } = await exportCsv();
+    expect(remaindersOf(csv, transfer.bank_ref)).toEqual([
+      ['Altposten Vorsystem', '0,00'],
+      ['Storno', '0,00'],
+    ]);
+  });
+
+  it('exports no remainder for an undone allocation whose credit is then filed', async () => {
+    const item = await openItem('RE-A-8001');
+    const transfer = await fixture.transfer('RE-A-8001', 450);
+    const confirmed = await confirm(transfer.id, 1);
+    await exportCsv();
+    const undone = await post(`/transactions/${transfer.id}/undo`, {
+      expectedVersion: confirmed.body.version,
+      allocationId: confirmed.body.allocations[0].id,
+    }).expect(200);
+    await file(transfer.id, item.id, undone.body.version).expect(200);
+
+    const { csv } = await exportCsv();
+    expect(remaindersOf(csv, transfer.bank_ref)).toEqual([
+      ['Storno', '0,00'],
+      ['Altposten Vorsystem', '0,00'],
+    ]);
+  });
+
   it('answers 403 to a role without access to the open items', async () => {
     const item = await openItem('RE-A-5001');
     const transfer = await fixture.transfer('RE-A-5001', 450);

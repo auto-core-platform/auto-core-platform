@@ -101,7 +101,7 @@ type PendingFiling = Prisma.BankLegacyFilingGetPayload<{
 function toLine(
   filing: PendingFiling,
   customerName: string,
-  settledRemainder: string,
+  transferRemainder: string,
 ): BankExportLine {
   const reversal = Boolean(filing.export_batch_id);
   const transfer = filing.bank_transaction;
@@ -117,7 +117,7 @@ function toLine(
     // Like every Storno line (AUT-2930), so that the column Betrag adds up.
     amount: (reversal ? transfer.amount.negated() : transfer.amount).toFixed(2),
     currency: transfer.currency,
-    transferRemainder: settledRemainder,
+    transferRemainder,
     entryAt: reversal ? filing.reversed_at! : filing.createdAt,
     bookingDate: transfer.booking_date.toISOString().slice(0, 10),
   };
@@ -137,7 +137,7 @@ async function customerNames(
   );
 }
 
-/** Never exported filings, and reversals of exported ones, as export lines. */
+/** Never exported filings, and reversals of exported ones. */
 export async function loadPendingLegacyFilings(
   db: Prisma.TransactionClient,
   tenantId: string,
@@ -168,17 +168,20 @@ export async function loadPendingLegacyFilings(
     : new Map<string, string>();
   const filings = pending.filter((filing) => !filing.export_batch_id);
   const reversals = pending.filter((filing) => filing.export_batch_id);
-  const lines = [...filings, ...reversals].map((filing) =>
+  return { filings, reversals, names };
+}
+
+export function legacyExportLines(
+  pending: Awaited<ReturnType<typeof loadPendingLegacyFilings>>,
+  remainderOf: (transactionId: string) => string,
+): BankExportLine[] {
+  return [...pending.filings, ...pending.reversals].map((filing) =>
     toLine(
       filing,
-      names.get(filing.legacy_document_id) ?? '',
-      // A filed credit is not booked at all; a reversed one is open again in full.
-      filing.export_batch_id
-        ? filing.bank_transaction.amount.toFixed(2)
-        : '0.00',
+      pending.names.get(filing.legacy_document_id) ?? '',
+      remainderOf(filing.bank_transaction_id),
     ),
   );
-  return { filings, reversals, lines };
 }
 
 export async function markLegacyFilingsExported(
