@@ -23880,7 +23880,7 @@ export interface components {
             price_no_markup?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
-            /** @description Dry run of open_order_lines.csv: imported open orders compared with the order file. */
+            /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
             open_orders?: components["schemas"]["ImportOpenOrderCheckDto"];
             custom_field_counts?: {
                 [key: string]: number;

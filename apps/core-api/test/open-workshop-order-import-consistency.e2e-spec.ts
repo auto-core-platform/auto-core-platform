@@ -125,6 +125,55 @@ describe('Open workshop order import: whole orders and changed data (e2e)', () =
     ]);
   });
 
+  it('keeps the bearer of each task, and a line without one is planned and totalled with it', async () => {
+    await configurePayers();
+    // 80.00 is the warranty payer's labor rate: billed to the customer, the first line would stay at 100.00.
+    await run(orders, [orderCells({ expected_net_total: '180.00' })]);
+    const imported = await run(tasks, [
+      taskCells({
+        cost_bearer: 'WARRANTY',
+        payer_customer_external_id: 'C002',
+      }),
+      taskCells({
+        external_id: 'T002',
+        task_no: '2',
+        cost_bearer: 'INTERNAL',
+      }),
+    ]);
+    expect(imported.planned.map(codes)).toEqual([created, created]);
+    const { job, planned } = await run(lines, [
+      laborCells({ cost_bearer: '', payer_customer_external_id: 'C002' }),
+      laborCells({
+        external_id: 'L002',
+        task_external_id: 'T002',
+        cost_bearer: '',
+        payer_customer_external_id: '',
+      }),
+    ]);
+    expect(planned.map(codes)).toEqual([
+      { ...created, warnings: ['IMPORT_ORDER_LINE_PAYER_RATE'] },
+      created,
+    ]);
+    expect(planned[0].warnings[0].params).toEqual({
+      billed: '80.00',
+      imported: '100.00',
+    });
+    expect(job.totals?.open_orders).toEqual({
+      checked: 1,
+      differing: 0,
+      orders: [],
+    });
+    expect(
+      (await loadOrder('O001')).tasks.map((task) => [
+        task.cost_bearer,
+        task.line_items.map((line) => line.cost_bearer),
+      ]),
+    ).toEqual([
+      ['WARRANTY', [null]],
+      ['INTERNAL', [null]],
+    ]);
+  });
+
   it.each([
     ['first', ['L001', 'L002', 'L003']],
     ['last', ['L002', 'L003', 'L001']],

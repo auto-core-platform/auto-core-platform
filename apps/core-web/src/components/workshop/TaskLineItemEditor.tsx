@@ -97,6 +97,8 @@ export interface TaskLineItem {
   blocksCompletion?: boolean
   stagedQty?: number
   consumedQty?: number
+  /** Unit of the catalog item, from the server. */
+  unit?: string
   returnLocationId?: string | null
   returnLocationLabel?: string | null
   onOrderQty?: number

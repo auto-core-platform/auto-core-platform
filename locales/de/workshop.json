@@ -3687,7 +3687,7 @@
     "returnFailed": "Zurückbuchen fehlgeschlagen.",
     "returnDialog": {
       "returnTitle": "Zurück ins Lager",
-      "undoDescription": "{{part}}: {{qty}} Stk. wurden vor der Übernahme entnommen. Wohin kommen sie zurück?",
+      "undoDescription": "{{part}}: {{quantity}} wurden vor der Übernahme entnommen. Wohin kommen sie zurück?",
       "removeTitle": "Position entfernen?",
       "removeDescriptionWithLocation": "{{qty}} Stk. zurück nach {{location}} und Position entfernen?",
       "removeOnOrder": "{{qty}} Stk. sind noch bestellt und werden von der Bestellung gelöst.",

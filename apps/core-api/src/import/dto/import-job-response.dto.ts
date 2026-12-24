@@ -151,7 +151,7 @@ export class ImportJobTotalsDto {
   @ApiPropertyOptional({
     type: () => ImportOpenOrderCheckDto,
     description:
-      'Dry run of open_order_lines.csv: imported open orders compared with the order file.',
+      'Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply.',
   })
   open_orders?: ImportOpenOrderCheckDto;
 

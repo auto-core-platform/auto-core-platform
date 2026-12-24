@@ -195,6 +195,7 @@ Entity type `OPEN_WORKSHOP_ORDER`, API only (no wizard tile). No schema change: 
 | A code named in the option `open_order_tax_codes` | The rate from the option | – |
 | Anything else | ACP chooses the rate as for a new line: revenue group, else the standard rate | `IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN` |
 
+- A rate from the file is stored as it is, whatever revenue group the part or labor has.
 - Option `open_order_tax_codes: {"EXEMPT": 0, "REDUCED": 7}` gives a code its rate in percent. It wins over the codes ACP reads itself. An entry without a usable rate (a number from 0 to 100 with at most two decimals) is ignored.
 - A rate the country of the site's company does not have (AT 20, 13, 10, 0; DE 19, 7, 0) refuses the line with `IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED`, and with it the order. Decide which rate applies today and name it in the option. Apply checks this again.
 - A line with 0 % and an amount warns with `IMPORT_ORDER_LINE_ZERO_RATE`. The file has no column for the reason and the import never makes one up. Until somebody enters it on the line, ACP does not invoice the order (`WORKSHOP_ZERO_RATE_REASON_REQUIRED`).

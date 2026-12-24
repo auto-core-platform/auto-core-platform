@@ -34,7 +34,7 @@ function readExternalId(cells: CanonicalCellReader): string {
   if (usesReservedKeyPrefix(externalId)) {
     cells.reject(
       'external_id',
-      'must not start with task:, line: or number:; ACP uses these prefixes',
+      'must not start with task:, line:, number: or replaced:; ACP uses these prefixes',
     );
   }
   return externalId;

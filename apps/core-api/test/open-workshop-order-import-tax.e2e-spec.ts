@@ -54,6 +54,17 @@ describe('VAT rate of imported workshop lines (AUT-631, AUT-4368, e2e)', () => {
       data: { country_iso },
     });
 
+  /** Puts every part into a revenue group with this rate, which ACP proposes for a line without one. */
+  async function usePartGroup(tax_rate: number) {
+    const group = await suite.prisma.revenueGroup.create({
+      data: { ...tenant(), name: 'Reduced', tax_rate, account_number: '4010' },
+    });
+    await suite.prisma.catalogItem.updateMany({
+      where: tenant(),
+      data: { revenue_group_id: group.id },
+    });
+  }
+
   const storedLines = async () => (await loadOrder('O001')).tasks[0].line_items;
   const storedRates = async () =>
     (await storedLines()).map((item) => [
@@ -134,6 +145,41 @@ describe('VAT rate of imported workshop lines (AUT-631, AUT-4368, e2e)', () => {
     expect((await draftInvoices(orderId)).status).toBe(201);
     expect(await billed()).toEqual([['CUSTOMER', 400, 45, 445]]);
   });
+
+  it.each([
+    ['AT', 'VAT20', 10, '20.00', []],
+    ['AT', 'VAT10', 10, '10.00', []],
+    ['AT', 'OTHER', 10, '10.00', ['IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN']],
+    ['DE', 'VAT19', 7, '19.00', []],
+    ['DE', 'OTHER', 7, '7.00', ['IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN']],
+  ] as const)(
+    'stores for a site in %s and code %s, with a part in a revenue group of %i %%, the rate %s',
+    async (country, vat_code, groupRate, stored, warnings) => {
+      await seedOrder(country, '40.00');
+      await usePartGroup(groupRate);
+      const { planned } = await run(lines, [partCells({ vat_code })]);
+      expect(planned.map(codes)).toEqual([created(...warnings)]);
+      const [item] = await storedLines();
+      expect(item.catalog_item_id).not.toBeNull();
+      expect(item.tax_rate?.toFixed(2)).toBe(stored);
+    },
+  );
+
+  it.each([
+    ['VAT20', 'IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED'],
+    ['', 'IMPORT_VALUE_INVALID'],
+  ])(
+    'refuses code "%s" at a site in Germany instead of storing another rate',
+    async (vat_code, error) => {
+      await seedOrder('DE', '40.00');
+      await usePartGroup(7);
+      const { planned } = await run(lines, [partCells({ vat_code })]);
+      expect(planned.map(codes)).toEqual([
+        { action: 'ERROR', errors: [error], warnings: [] },
+      ]);
+      expect(await storedLines()).toEqual([]);
+    },
+  );
 
   it('refuses an order with a rate its country does not have, until the option names another one', async () => {
     await seedOrder('DE', '300.00');

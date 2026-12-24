@@ -15,6 +15,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { formatLocationLabel } from '@/lib/location-label'
 import { partBlockerLabel, type PartBlockerLine } from '../part-blockers'
 
@@ -72,10 +73,13 @@ function resolveDialogDescription(
   maxQty: number,
   line: PartBlockerLine | null,
   t: TFunction<'workshop'>,
+  quantityWithUnit: ReturnType<typeof useQuantityWithUnit>,
 ): string {
   if (mode === 'return') return line ? partBlockerLabel(line) : ''
   if (mode === 'undo') {
-    return line ? t('partBlockers.returnDialog.undoDescription', { part: partBlockerLabel(line), qty: line.consumedQty ?? 0 }) : ''
+    if (!line) return ''
+    const quantity = quantityWithUnit(line.consumedQty ?? 0, line.unit)
+    return t('partBlockers.returnDialog.undoDescription', { part: partBlockerLabel(line), quantity })
   }
   if (selectedLocationLabel) {
     return t('partBlockers.returnDialog.removeDescriptionWithLocation', {
@@ -161,6 +165,7 @@ export function ReturnStagedPartDialog({
   onConfirm,
 }: ReturnStagedPartDialogProps) {
   const { t } = useTranslation('workshop')
+  const quantityWithUnit = useQuantityWithUnit()
   const { data: locations = [] } = useLocations({ enabled: open })
   const { maxQty, locationId, setLocationId, qtyText, setQtyText } = useReturnFields(open, line)
 
@@ -171,7 +176,7 @@ export function ReturnStagedPartDialog({
   const selectedLocationLabel = resolveLocationLabel(locationId, locations, line)
   const disabledReason = resolveDisabledReason(isLocationValid, isQtyValid, maxQty, t)
   const canSubmit = !isPending && isLocationValid && isQtyValid
-  const description = resolveDialogDescription(mode, selectedLocationLabel, maxQty, line, t)
+  const description = resolveDialogDescription(mode, selectedLocationLabel, maxQty, line, t, quantityWithUnit)
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()

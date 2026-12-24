@@ -77258,7 +77258,7 @@
             }
           },
           "open_orders": {
-            "description": "Dry run of open_order_lines.csv: imported open orders compared with the order file.",
+            "description": "Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ImportOpenOrderCheckDto"

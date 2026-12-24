@@ -85,6 +85,14 @@ describe('return staged dialogs (AUT-3125)', () => {
     })
   })
 
+  it('names the unit of the part, so litres are not shown as pieces (AUT-631)', () => {
+    vi.mocked(partLinesApi.useUndoIssueWorkshopPartLine).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    render(
+      <UndoIssueBinDialog orderId='order-1' taskId='task-1' line={{ ...line, consumedQty: 1.5, unit: 'l' }} onClose={vi.fn()} />,
+    )
+    expect(screen.getByRole('dialog')).toHaveTextContent('1,5 l wurden vor der Übernahme entnommen')
+  })
+
   it('names the quantity still on order before removing a line', () => {
     render(<StagedLineRemoveDialog line={{ ...line, onOrderQty: 3 }} onClose={vi.fn()} onConfirm={vi.fn()} />)
 
