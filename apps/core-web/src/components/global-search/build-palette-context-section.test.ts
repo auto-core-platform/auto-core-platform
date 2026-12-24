@@ -1404,10 +1404,10 @@ describe('vehicle palette context: VIN copy (AUT-1761)', () => {
 })
 
 describe('customer privacy palette entry (AUT-2736)', () => {
-  function customerSection(role: TestRole) {
+  function customerSection(role: TestRole, query = '') {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
-      { entity: 'customer', id: 'customer-1' }, accessForRole(role), '',
+      { entity: 'customer', id: 'customer-1' }, accessForRole(role), query,
       { customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example', vehicles: [] } as never },
       translations,
       {
@@ -1433,5 +1433,18 @@ describe('customer privacy palette entry (AUT-2736)', () => {
 
   it('offers it only to roles that may read the consent ledger', () => {
     expect(customerSection('TECH').section?.items.some((item) => item.id === 'customer.privacy.open')).toBe(false)
+  })
+
+  it('offers the three GDPR actions to administrators, found by "DSGVO" and "Auskunft" (AUT-2820)', () => {
+    expect(customerSection('OWNER', 'Auskunft').section?.items.map((item) => item.id)).toContain('customer.gdprAccess')
+    const { section, navigate } = customerSection('OWNER', 'DSGVO')
+    const items = section?.items.filter((item) => item.id.startsWith('customer.gdpr')) ?? []
+    expect(items.map((item) => item.id)).toEqual(['customer.gdprAccess', 'customer.gdprExport', 'customer.gdprErase'])
+    items[2]!.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/customers/customer-1?action=customer.gdprErase')
+  })
+
+  it.each(['SALES', 'ACCOUNTING', 'TECH'] as const)('offers no GDPR action to %s', (role) => {
+    expect(customerSection(role).section?.items.some((item) => item.id.startsWith('customer.gdpr')) ?? false).toBe(false)
   })
 })
