@@ -200,7 +200,12 @@ export class VehicleSaleService {
     const draft = sale.status === VehicleSaleStatus.DRAFT;
     const purchase =
       sale.site_id && draft
-        ? await loadSalePurchaseTax(this.prisma, tenantId, sale.vehicle_id)
+        ? await loadSalePurchaseTax(
+            this.prisma,
+            tenantId,
+            sale.vehicle_id,
+            sale.site_id,
+          )
         : null;
     // The rate is only needed where a VAT figure can be shown.
     const vatRate =

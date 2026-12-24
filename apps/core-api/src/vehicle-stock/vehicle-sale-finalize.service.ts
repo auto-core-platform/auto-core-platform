@@ -208,7 +208,12 @@ export class VehicleSaleFinalizeService {
       sale,
       persistedSiteId,
     );
-    const purchase = await loadSalePurchaseTax(tx, tenantId, sale.vehicle_id);
+    const purchase = await loadSalePurchaseTax(
+      tx,
+      tenantId,
+      sale.vehicle_id,
+      persistedSiteId,
+    );
     assertTaxConfirmed(purchase);
     const standard = isStandardSale(sale.vehicle, sale.margin_waived);
     assertNoTradeInOnStandardSale(standard, sale.trade_in_purchase_id);
