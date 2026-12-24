@@ -32,10 +32,8 @@ import { CustomerDialogBlockFields } from './CustomerBlockEditorSection'
 import { CustomerAddressFields, CustomerBlockedReason, CustomerRequiredAddressFields, requiredLabelClass } from './CustomerAddressFields'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { CustomerMoreDetails } from './CustomerMoreDetails'
-import { hasMoreDetails } from './customer-more-details'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
-import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 import { useCompanyCountry } from './use-company-country'
@@ -120,7 +118,6 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     }
 
     const role = useAuthSession().data?.activeRole
-    const canEditPaymentTerms = useCanEditPaymentTerms()
     const canEditBlock = canEditCustomerBlock(role)
     const type = form.watch('type')
     const blockLevel = form.watch('block_level')
@@ -282,7 +279,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
 
                         <CustomerRequiredAddressFields control={form.control} />
 
-                        <CustomerMoreDetails control={form.control} setFocus={form.setFocus} defaultOpen={hasMoreDetails(customer, companyCountry, { paymentTerms: canEditPaymentTerms })}>
+                        <CustomerMoreDetails control={form.control} setFocus={form.setFocus} customer={customer} companyCountry={companyCountry}>
                             <CustomerSalutationFields control={form.control} />
                             <CustomerAddressFields control={form.control} />
                             <CustomerPaymentTermsFields control={form.control} />

@@ -1,17 +1,14 @@
 import { INestApplication } from '@nestjs/common';
 import { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
-import { AuthService } from '../src/auth/auth.service.js';
 import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
   vin,
 } from './helpers/vehicle-stock-suite.js';
 import type { VehicleStockSuite } from './helpers/vehicle-stock-suite.js';
-import {
-  createMemberBearer,
-  createTenantAwarePrisma,
-} from './tenant-test-utils.js';
+import { createRoleBearer } from './helpers/role-session.js';
+import { createTenantAwarePrisma } from './tenant-test-utils.js';
 
 jest.setTimeout(120000);
 
@@ -44,22 +41,22 @@ describe('Customer payment terms permission (e2e)', () => {
   beforeAll(async () => {
     suite = await createVehicleStockSuite();
     app = suite.app;
-    const { basePrisma, tenantId } = suite;
     bearers.OWNER = `Bearer ${suite.authToken}`;
-    const owner = await basePrisma.user.findFirstOrThrow({
-      where: { firebaseUid: `e2e-user-${tenantId}` },
-    });
     const tenant = {
-      tenantId,
-      firebaseUid: owner.firebaseUid ?? '',
-      email: owner.email,
+      tenantId: suite.tenantId,
+      firebaseUid: `e2e-user-${suite.tenantId}`,
+      email: '',
       role: TenantMemberRole.OWNER,
     };
+    const { active_site_id } = await suite.basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: tenant.firebaseUid },
+    });
     for (const role of ['ADMIN', 'SALES', 'ACCOUNTING', 'TECH'] as const) {
-      bearers[role] = await createMemberBearer(
-        basePrisma,
-        app.get(AuthService),
+      bearers[role] = await createRoleBearer(
+        app,
+        suite.basePrisma,
         tenant,
+        active_site_id as string,
         role,
       );
     }

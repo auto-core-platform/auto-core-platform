@@ -25,10 +25,10 @@ export function hasMoreDetails(
 ): boolean {
   if (!customer) return false
   const country = customer.address_country
+  // Without the permission the section shows no payment-terms fields (AUT-2827).
+  const shown = paymentTerms ? MORE_DETAILS_FIELDS : MORE_DETAILS_FIELDS.filter((name) => !name.startsWith('payment_terms_'))
   return (
-    MORE_DETAILS_FIELDS.some((name) => {
-      // Without the permission the section shows no payment-terms fields (AUT-2827).
-      if (!paymentTerms && (name === 'payment_terms_days' || name === 'payment_terms_text')) return false
+    shown.some((name) => {
       if (name === 'address_country') return hasText(country) && country !== companyCountry
       if (name === 'block_level') return !!customer.block_level && customer.block_level !== 'NONE'
       if (name === 'payment_terms_days' || name === 'labor_price_group_id') return customer[name] != null
