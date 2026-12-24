@@ -44,6 +44,13 @@ function creditNoteAuditValues(note: AuditedCreditNote, timeZone: string) {
     site_id: note.site_id,
     // Sorted: rewritten item rows come back in no fixed order.
     lines: note.items.map(auditLine).sort().join('; '),
+    // AUT-2954: the counter document, once there is one.
+    ...(note.reversal_number
+      ? {
+          reversal_number: note.reversal_number,
+          reversal_date: note.reversal_date?.toISOString().slice(0, 10),
+        }
+      : {}),
   };
 }
 

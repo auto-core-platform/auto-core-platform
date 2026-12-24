@@ -10145,6 +10145,7 @@
               "enum": [
                 "INVOICE",
                 "CREDIT_NOTE",
+                "CREDIT_NOTE_REVERSAL",
                 "STOCK_ADJUSTMENT",
                 "PURCHASE_INVOICE",
                 "WRITE_OFF"
@@ -22413,7 +22414,8 @@
               "enum": [
                 "DRAFT",
                 "FINALIZED",
-                "VOID"
+                "VOID",
+                "REVERSED"
               ]
             }
           },
@@ -22539,7 +22541,8 @@
               "enum": [
                 "DRAFT",
                 "FINALIZED",
-                "VOID"
+                "VOID",
+                "REVERSED"
               ]
             }
           },
@@ -22934,6 +22937,105 @@
         },
         "tags": [
           "InvoiceCreditNotes"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/reversal": {
+      "get": {
+        "operationId": "CreditNoteReversalController_getState",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteReversalStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
+        ]
+      },
+      "post": {
+        "operationId": "CreditNoteReversalController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseCreditNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/reversal/pdf": {
+      "get": {
+        "operationId": "CreditNoteReversalController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CreditNoteReversal"
         ]
       }
     },
@@ -51471,8 +51573,10 @@
             "type": "string",
             "enum": [
               "invoice",
-              "credit_note"
-            ]
+              "credit_note",
+              "credit_note_reversal"
+            ],
+            "description": "A reversal has the id of the credit note it reverses."
           },
           "number": {
             "type": "string"
@@ -51531,7 +51635,7 @@
             ]
           },
           "credited": {
-            "description": "Credit notes only (negative).",
+            "description": "Credit notes (negative) and their reversals (positive).",
             "allOf": [
               {
                 "$ref": "#/components/schemas/RevenueAmountsDto"
@@ -53128,6 +53232,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53249,6 +53354,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53278,6 +53384,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53628,6 +53735,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -53847,6 +53955,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -54025,6 +54134,7 @@
             "enum": [
               "INVOICE",
               "CREDIT_NOTE",
+              "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "WRITE_OFF"
@@ -68645,6 +68755,9 @@
             "type": "string",
             "nullable": true
           },
+          "credit_note_reversal": {
+            "type": "boolean"
+          },
           "sale_price": {
             "type": "string"
           },
@@ -71860,7 +71973,8 @@
         "enum": [
           "DRAFT",
           "FINALIZED",
-          "VOID"
+          "VOID",
+          "REVERSED"
         ]
       },
       "CreditNoteItemResponseDto": {
@@ -71984,6 +72098,14 @@
             "nullable": true
           },
           "pdfGenerationError": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalDate": {
             "type": "string",
             "nullable": true
           },
@@ -72422,6 +72544,54 @@
           "date",
           "reason",
           "mode"
+        ]
+      },
+      "CreditNoteReversalStateDto": {
+        "type": "object",
+        "properties": {
+          "blockedCode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CREDIT_NOTE_NOT_REVERSIBLE",
+              "CREDIT_NOTE_ALREADY_REVERSED",
+              "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
+              "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
+              "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
+              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED"
+            ]
+          },
+          "paidOutAmount": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "earlierMonth": {
+            "type": "boolean",
+            "description": "The credit note is from an earlier month than today."
+          }
+        },
+        "required": [
+          "blockedCode",
+          "paidOutAmount",
+          "earlierMonth"
+        ]
+      },
+      "ReverseCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "confirmedPayoutAmount": {
+            "type": "string",
+            "description": "Required when money of the credit note was already paid out: that amount, as returned by GET.",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "expectedVersion"
         ]
       },
       "CreateCreditNoteRequestDto": {

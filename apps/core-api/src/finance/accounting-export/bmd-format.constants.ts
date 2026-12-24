@@ -37,6 +37,7 @@ export const BMD_BOOKING_TEXT_MAX_LENGTH = 60;
 export const BMD_SOLLHABEN_BY_DOCUMENT_KIND = {
   INVOICE: 'S',
   CREDIT_NOTE: 'H',
+  CREDIT_NOTE_REVERSAL: 'S',
 } as const;
 
 export type BmdSteuercodeKey = keyof BmdSteuercodes;

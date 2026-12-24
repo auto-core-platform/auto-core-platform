@@ -2513,6 +2513,7 @@
       "kind": {
         "INVOICE": "Invoice",
         "CREDIT_NOTE": "Credit note",
+        "CREDIT_NOTE_REVERSAL": "Credit note reversal",
         "STOCK_ADJUSTMENT": "Stock adjustment",
         "PURCHASE_INVOICE": "Incoming bill",
         "WRITE_OFF": "Write-off"

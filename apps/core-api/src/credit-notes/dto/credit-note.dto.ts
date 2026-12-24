@@ -258,6 +258,13 @@ export class CreditNoteResponseDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   pdfGenerationError?: string | null;
 
+  /** AUT-2954: number of the "Storno der Gutschrift"; set when status is REVERSED. */
+  @ApiProperty({ type: String, nullable: true, required: false })
+  reversalNumber?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  reversalDate?: string | null;
+
   /** List responses only: customer of the original invoice. */
   @ApiProperty({ type: String, nullable: true, required: false })
   customerName?: string | null;

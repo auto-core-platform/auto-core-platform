@@ -13,6 +13,8 @@ function requestState(request: CreditNoteRequest) {
   if (request.status === 'REJECTED') return { tone: 'REJECTED', key: 'rejected' } as const
   if (request.creditNoteStatus === 'FINALIZED') return { tone: 'FINALIZED', key: 'issued' } as const
   if (request.creditNoteStatus === 'VOID') return { tone: 'VOID', key: 'voided' } as const
+  // AUT-2954: a reversed credit note no longer credits anything.
+  if (request.creditNoteStatus === 'REVERSED') return { tone: 'VOID', key: 'reversed' } as const
   return { tone: 'DRAFT', key: 'draft' } as const
 }
 

@@ -586,7 +586,8 @@
       "yes": "Yes",
       "no": "No"
     },
-    "creditNoteRow": "Credit note {{credit}} for {{invoice}}"
+    "creditNoteRow": "Credit note {{credit}} for {{invoice}}",
+    "creditReversalRow": "Reversal {{credit}} for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",

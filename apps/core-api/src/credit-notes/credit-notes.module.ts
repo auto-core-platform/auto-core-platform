@@ -13,6 +13,8 @@ import {
   CreditNotesController,
   InvoiceCreditNotesController,
 } from './credit-notes.controller.js';
+import { CreditNoteReversalController } from './credit-note-reversal.controller.js';
+import { CreditNoteReversalService } from './credit-note-reversal.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
 
 @Module({
@@ -26,6 +28,7 @@ import { CreditNotesService } from './credit-notes.service.js';
   controllers: [
     CreditNotesController,
     InvoiceCreditNotesController,
+    CreditNoteReversalController,
     CreditNoteRequestsController,
   ],
   providers: [
@@ -33,6 +36,7 @@ import { CreditNotesService } from './credit-notes.service.js';
     CreditNoteRequestsService,
     CreditNoteListService,
     CreditNotePdfService,
+    CreditNoteReversalService,
     InvoicePdfRenderer,
   ],
   exports: [CreditNotesService],

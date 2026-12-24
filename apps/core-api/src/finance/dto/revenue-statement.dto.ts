@@ -45,8 +45,11 @@ export class RevenueGroupRowDto extends RevenueAmountsDto {
 
 export class RevenueDocumentRowDto extends RevenueAmountsDto {
   @ApiProperty() id!: string;
-  @ApiProperty({ enum: ['invoice', 'credit_note'] })
-  kind!: 'invoice' | 'credit_note';
+  @ApiProperty({
+    enum: ['invoice', 'credit_note', 'credit_note_reversal'],
+    description: 'A reversal has the id of the credit note it reverses.',
+  })
+  kind!: 'invoice' | 'credit_note' | 'credit_note_reversal';
   @ApiProperty() number!: string;
   @ApiProperty({ description: 'Document day (YYYY-MM-DD).' }) date!: string;
   @ApiProperty() customer_name!: string;
@@ -72,7 +75,7 @@ export class RevenueStatementDto {
   invoiced!: RevenueAmountsDto;
   @ApiProperty({
     type: RevenueAmountsDto,
-    description: 'Credit notes only (negative).',
+    description: 'Credit notes (negative) and their reversals (positive).',
   })
   credited!: RevenueAmountsDto;
   @ApiProperty({ type: [RevenueSourceRowDto] })
