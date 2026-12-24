@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import deFinance from "../../../locales/de/finance.json" with { type: "json" };
+import { AutoCorePage } from "./pom/AutoCorePage";
 import {
   bankSuggestion,
   bankTransaction,
@@ -92,6 +94,70 @@ test.describe("Bank reconciliation phone detail (AUT-1330)", () => {
     await expect(page.locator('[data-action-id="bankTransaction.confirm"]')).toBeVisible();
     expect(confirms).toEqual([]);
     await testInfo.attach("bank-reconciliation-mobile-enter-opens-de-390", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe("Bank reconciliation phone invoice facts (AUT-2918)", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("390px: card and search hit with dates fit, the number opens a new tab and keeps the selection", async ({
+    page,
+    context,
+  }, testInfo) => {
+    const problems = await open(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/transactions/tx-m-1/candidates"), (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              invoiceId: "inv-2",
+              invoiceNumber: "RE-2026-0004",
+              customerName: "Johanna Huber-Obermayer Karosseriebau",
+              invoiceDate: "2026-11-01",
+              dueDate: "2026-11-15",
+              outstandingAmount: "300.00",
+              suggestedAmount: "251.40",
+            },
+          ],
+        },
+      }),
+    );
+    await page.getByRole("option", { name: /Moser Karosserie/i }).tap();
+
+    const checkbox = page.locator('[data-suggestion-check="0"]');
+    await checkbox.check();
+    const link = page.getByRole("link", {
+      name: deFinance.bankReconciliation.facts.openInNewTab.replace("{{number}}", "RE-2026-0010"),
+    });
+    await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    const popupPromise = context.waitForEvent("page");
+    await link.tap();
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(/\/sales\/invoices\/inv-1$/);
+    await popup.close();
+    await expect(checkbox).toBeChecked();
+
+    await page.getByRole("searchbox", { name: deFinance.bankReconciliation.manual.searchLabel }).fill("Huber");
+    const row = page.getByRole("button", { name: /RE-2026-0004/ });
+    await expect(row).toContainText("Johanna Huber-Obermayer Karosseriebau");
+    await row.scrollIntoViewIfNeeded();
+    const fits = () =>
+      page.evaluate(() =>
+        [
+          document.documentElement,
+          ...document.querySelectorAll<HTMLElement>("[data-suggestion-card], [data-invoice-facts]"),
+        ].every((node) => node.scrollWidth <= node.clientWidth),
+      );
+    await expect.poll(fits).toBe(true);
+    await testInfo.attach("bank-invoice-facts-phone-de-390", {
       body: await page.screenshot(),
       contentType: "image/png",
     });
