@@ -16,9 +16,10 @@ import { createInvoiceListActions } from '@/features/actions/invoice-actions'
 import { createCreditNoteListActions } from '@/features/actions/credit-note-row-actions'
 import { createPurchaseOrderListActions, createVendorListActions, PURCHASE_ORDER_OVERDUE_HREF } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsCloseAction, createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
-import { createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
+import { createAccountingExportCreateAction, createAccountingExportReadinessEmptyActions } from '@/features/actions/accounting-export-readiness-actions'
 import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
+import { createPaymentJournalExportAction } from '@/features/actions/payment-journal-actions'
 import { createInventoryCountCreateAction } from '@/features/actions/inventory-count-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
@@ -144,6 +145,10 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
     const action = createReceivablesExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
   },
+  [APP_ROUTE_PATHS.paymentJournal]: (c) => {
+    const action = createPaymentJournalExportAction(c.translations.finance)
+    return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
+  },
   [APP_ROUTE_PATHS.workshopKpiReports]: (c) => {
     const { exportWork, exportStock } = createWorkshopKpiExportActions(c.reportsT)
     return mapRegistryActionsToPalette(
@@ -156,11 +161,13 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   },
   [APP_ROUTE_PATHS.accountingExportReadiness]: (c) => {
     const actions = createAccountingExportReadinessEmptyActions(c.translations.finance)
+    const create = createAccountingExportCreateAction(c.translations.finance)
     return mapRegistryActionsToPalette(
-      [actions.currentMonth, actions.resetFilters],
+      [create, actions.currentMonth, actions.resetFilters],
       c.access,
-      {},
+      { exportable: true },
       {
+        createExport: () => openDialog(c, create.id),
         showCurrentMonth: () => openDialog(c, actions.currentMonth.id),
         resetFilters: () => openDialog(c, actions.resetFilters.id),
       },

@@ -63,6 +63,8 @@ export const hrKeys = {
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
   attendanceReportContext: () => [...hrKeys.all, 'attendance-report-context'] as const,
+  myAttendance: (from: string, to: string) => [...hrKeys.all, 'me-attendance', from, to] as const,
+  myAttendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'me-attendance-day-totals', from, to] as const,
   attendanceSummary: (day: string, employeeId: string) =>
     [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
@@ -208,6 +210,28 @@ export function useHrAttendanceReportContext() {
       const response = await fetchWithAuth(`${HR_API}/attendance/report-context`)
       return parseHrResponse<HrAttendanceReportContext>(response)
     },
+  })
+}
+
+/** Own events (AUT-3021): the server takes the person from the session. */
+export function useHrMyAttendance(from: string, to: string) {
+  return useQuery<AttendanceEvent[], HrApiError>({
+    queryKey: hrKeys.myAttendance(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return parseHrResponse<AttendanceEvent[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance/events`, params)))
+    },
+  })
+}
+
+export function useHrMyAttendanceDayTotals(from: string, to: string, options: { live?: boolean } = {}) {
+  return useQuery<AttendanceDayTotals[], HrApiError>({
+    queryKey: hrKeys.myAttendanceDayTotals(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return parseHrResponse<AttendanceDayTotals[]>(await fetchWithAuth(withQuery(`${HR_API}/me/attendance/day-totals`, params)))
+    },
+    refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
   })
 }
 

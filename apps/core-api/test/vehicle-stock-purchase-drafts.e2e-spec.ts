@@ -47,6 +47,7 @@ describe('Vehicle stock trading (e2e)', () => {
     const validBody = () => ({
       seller_type: 'VENDOR',
       vendor_id: vendorId,
+      tax_basis: 'DEALER_MARGIN',
       vin: vin('IDENT1'),
       make: 'Volkswagen',
       model: 'Passat',
@@ -122,6 +123,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('CLEAR1'),
         make: 'Volkswagen',
         model: 'Passat',
@@ -162,6 +164,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: draftVin,
         make: 'Volkswagen',
         model: 'Passat',
@@ -212,6 +215,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('DEL01'),
         make: 'Volkswagen',
         model: 'Polo',
@@ -254,6 +258,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: draftVin,
         make: 'Volkswagen',
         model: 'Tiguan',
@@ -293,6 +298,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('PGMX1'),
         make,
         model: 'DraftOne',
@@ -306,6 +312,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('PGMX2'),
         make,
         model: 'DraftTwo',
@@ -324,12 +331,22 @@ describe('Vehicle stock trading (e2e)', () => {
 
     const page1 = await request(app.getHttpServer())
       .get('/api/vehicle-stock')
-      .query({ search: make, stock_status: 'PURCHASE_DRAFT', limit: '1', page: '1' })
+      .query({
+        search: make,
+        stock_status: 'PURCHASE_DRAFT',
+        limit: '1',
+        page: '1',
+      })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     const page2 = await request(app.getHttpServer())
       .get('/api/vehicle-stock')
-      .query({ search: make, stock_status: 'PURCHASE_DRAFT', limit: '1', page: '2' })
+      .query({
+        search: make,
+        stock_status: 'PURCHASE_DRAFT',
+        limit: '1',
+        page: '2',
+      })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     const vehicles = await request(app.getHttpServer())
@@ -358,6 +375,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin('LEDGR1'),
         make: 'Volkswagen',
         model: 'Caddy',

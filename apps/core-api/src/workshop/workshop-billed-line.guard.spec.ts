@@ -146,6 +146,7 @@ describe('WorkshopPartLineActionsService billed lines (AUT-4393)', () => {
       await expect(
         service.returnStaged('wo-1', 'task-1', 'li-1', {
           returnLocationId: 'bin-1',
+          stillNeeded: false,
         }),
       ).rejects.toMatchObject(refused);
     },

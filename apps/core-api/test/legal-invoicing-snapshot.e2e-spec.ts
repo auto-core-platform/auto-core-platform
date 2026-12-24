@@ -670,6 +670,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
         model: 'Golf',
         year: 2018,
         purchase_price: 10000,
+        tax_basis: 'DEALER_MARGIN',
       })
       .expect(201);
 

@@ -61,10 +61,55 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'employee_identity',
     'own_record',
   ]),
+  'HrController.myAttendance': op('hr.self.clock.read', EVERY_ROLE, 'self', [
+    'employee_identity',
+    'own_record',
+  ]),
+  'HrController.myAttendanceDayTotals': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.punch': op('hr.self.clock.punch', BACK_OFFICE_TECH, 'self', [
     'employee_identity',
     'own_record',
   ]),
+  'HrController.myAttendanceEntries': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.myAttendanceRequests': op(
+    'hr.self.clock.read',
+    EVERY_ROLE,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.createAttendanceRequest': op(
+    'hr.self.clock.punch',
+    BACK_OFFICE_TECH,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.pendingAttendanceRequests': op(
+    'hr.attendance.read',
+    ADMINS,
+    'tenant',
+  ),
+  'HrController.approveAttendanceRequest': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'HrController.rejectAttendanceRequest': op(
+    'hr.attendance.punch',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
   // Month report and CSV for payroll: ACCOUNTING reads them, but no other attendance route (AUT-3018).
   'HrController.getAttendance': op(
     'hr.attendance.report.read',

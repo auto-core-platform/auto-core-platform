@@ -20,6 +20,7 @@ function summary(overrides: Record<string, unknown> = {}) {
     customer_id: 'c1',
     as_of: '2026-11-01',
     count: 2,
+    debit_count: 2,
     overdue_count: 1,
     net_open_amount: '58.00',
     currency: 'EUR',
@@ -72,6 +73,19 @@ describe('LegacyOpenItemsBadge', () => {
     const badge = await screen.findByTestId('legacy-open-items-badge')
     expect(badge).toHaveClass('bg-secondary')
     expect(badge.querySelector('span:not(.sr-only)')?.textContent).not.toMatch(/überfällig/)
+  })
+
+  it.each([
+    { name: 'a credit with an item to offset', overrides: { net_open_amount: '-485.00', debit_count: 1 }, label: /^Vorsystem: Guthaben .*485,00.*, 1 Posten zu verrechnen$/ },
+    { name: 'a credit with nothing to offset', overrides: { net_open_amount: '-120.00', debit_count: 0, overdue_count: 0 }, label: /^Vorsystem: Guthaben .*120,00$/ },
+    { name: 'a zero balance with an item to offset', overrides: { net_open_amount: '0.00', debit_count: 1 }, label: /^Vorsystem: ausgeglichen, 1 Posten zu verrechnen$/ },
+    { name: 'a zero balance with only settled items', overrides: { net_open_amount: '0.00', debit_count: 0, overdue_count: 0 }, label: /^Vorsystem offen: .*0,00$/ },
+  ])('shows a neutral badge for $name', async ({ overrides, label }) => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary(overrides))))
+    renderBadge()
+    const badge = await screen.findByTestId('legacy-open-items-badge')
+    expect(badge).toHaveClass('bg-secondary')
+    expect(badge.querySelector('span:not(.sr-only)')?.textContent).toMatch(label)
   })
 
   it('renders nothing when the customer has no legacy items', async () => {

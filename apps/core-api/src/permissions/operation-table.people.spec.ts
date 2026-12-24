@@ -68,6 +68,9 @@ describe('people attendance month report (AUT-3018)', () => {
     'cancelAttendance',
     'correctAttendance',
     'confirmAttendanceReview',
+    'pendingAttendanceRequests',
+    'approveAttendanceRequest',
+    'rejectAttendanceRequest',
   ];
 
   it.each([
