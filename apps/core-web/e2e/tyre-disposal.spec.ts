@@ -1,10 +1,11 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from './fixtures/test'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { trackFlowErrors } from './helpers/flow-errors'
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
+import { heightOf } from './utils/height-of'
 import { createMockListResponse } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
@@ -42,6 +43,9 @@ async function mockDisposal(page: Page, scenario: Scenario = {}) {
   for (const path of ['/api/saved-views', '/api/bays', '/api/inventory/locations']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
   }
+  // A stored set asks for the current fee season (AUT-4159).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/settings'), (route) =>
+    route.fulfill({ json: { storageFeeCurrentPeriod: null } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill({ json: [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => route.fulfill({ json: createMockListResponse([]) }))
@@ -141,7 +145,7 @@ test.describe('AUT-4168: Entsorgen nur mit Zustimmung', () => {
     const submit = dialog.getByRole('button', { name: DE_INVENTORY.actions.dispose })
     await expect(submit).toBeDisabled()
     await expect(dialog.getByText(T.blocked.reason)).toBeVisible()
-    expect((await submit.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(submit)).toBeGreaterThanOrEqual(44)
     await shoot(page, testInfo, 'aut-4168-dialog-empty-de-375')
     expect(calls).toEqual([])
     expectCleanFlow(flowErrors)
