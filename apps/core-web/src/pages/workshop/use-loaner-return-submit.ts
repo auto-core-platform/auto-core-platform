@@ -16,7 +16,12 @@ type Input = {
   booking: LoanerReturnTarget | null
   preview: LoanerReturnCostPreview | undefined
   costForm: LoanerReturnCostForm | null
-  values: { odometer: string; fuel: string; damageNotes: string }
+  values: {
+    odometer: string
+    fuel: string
+    damageNotes: string
+    jump: { confirmed: boolean; reject: (message: string) => void }
+  }
   /** The damages to save, or null when the form is not complete. */
   validate: () => LoanerDamageDraft[] | null
   /** The server rejected the reading: shown at the odometer field instead of a toast. */
@@ -37,6 +42,7 @@ function buildReturnPayload(
   const cost = preview && costForm ? buildReturnCostPayload(costForm, preview) : {}
   return {
     odometerIn: parseLoanerKm(values.odometer) as number,
+    confirmOdometerJump: values.jump.confirmed || undefined,
     fuelIn: Number(values.fuel),
     damageNotesIn: values.damageNotes.trim() || undefined,
     newDamages: toDamagePayload(drafts),
@@ -94,12 +100,19 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
       if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, drafts, (zone) => t(`loaner.damage.zone.${zone}`)))
       else onClose()
     } catch (error) {
-      const limits = loanerLimitIssues(error)
-      const message = getErrorMessage(error, t('loaner.toast.returnFailed'))
-      if (limits.odometerIn || getErrorCode(error) === 'LOANER_ODOMETER_IN_INVALID') onOdometerRejected(message)
-      else if (limits.feeCents) onAmountRejected(message)
-      else toast.error(message)
+      showRejection(error)
     }
+  }
+
+  /** A rejection of a field shows at that field, everything else as a toast. */
+  function showRejection(error: unknown) {
+    const limits = loanerLimitIssues(error)
+    const message = getErrorMessage(error, t('loaner.toast.returnFailed'))
+    const code = getErrorCode(error)
+    if (code === 'LOANER_ODOMETER_IN_CONFIRM_REQUIRED') values.jump.reject(message)
+    else if (limits.odometerIn || code === 'LOANER_ODOMETER_IN_INVALID') onOdometerRejected(message)
+    else if (limits.feeCents) onAmountRejected(message)
+    else toast.error(message)
   }
 
   return { handleSubmit, isPending: returnLoaner.isPending }

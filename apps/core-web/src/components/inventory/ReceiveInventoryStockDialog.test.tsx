@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReceiveInventoryStockDialog } from './ReceiveInventoryStockDialog'
 
 const mutateAsync = vi.fn()
@@ -21,12 +22,19 @@ vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: [{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }] }),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+let stockReturns: { data?: unknown; isError: boolean } = { isError: false }
+vi.mock('@/api/useCreditNotes', () => ({
+  creditNoteKeys: { stockReturnsAll: () => ['credit-notes', 'stock-returns'] },
+  useCreditNoteStockReturns: () => stockReturns,
+}))
 
-async function openAndPickBin() {
+async function openAndPickBin(creditNoteId?: string) {
   render(
-    <MemoryRouter>
-      <ReceiveInventoryStockDialog itemId="item-1" open onOpenChange={vi.fn()} defaultQuantity="4" />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <ReceiveInventoryStockDialog itemId="item-1" open onOpenChange={vi.fn()} defaultQuantity="4" creditNoteId={creditNoteId} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   fireEvent.click(await screen.findByRole('combobox'))
   fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
@@ -67,5 +75,54 @@ describe('ReceiveInventoryStockDialog (AUT-1473)', () => {
     fireEvent.change(screen.getByLabelText(/Einstandspreis/), { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+})
+
+describe('ReceiveInventoryStockDialog customer return (AUT-2949)', () => {
+  beforeEach(() => mutateAsync.mockReset().mockResolvedValue(undefined))
+
+  const open = (remainingQuantity: string) => {
+    stockReturns = {
+      isError: false,
+      data: { creditNumber: 'CN-2026-0026', lines: [{ itemId: 'item-1', remainingQuantity }] },
+    }
+    return openAndPickBin('cn-1')
+  }
+  const submit = () => screen.getByRole('button', { name: 'Einbuchen' })
+
+  it('references the credit note read-only and sends its id', async () => {
+    await open('4')
+    const reference = screen.getByLabelText(/Referenz/)
+    expect(reference).toHaveValue('CN-2026-0026')
+    expect(reference).toHaveAttribute('readonly')
+    fireEvent.click(submit())
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ locationId: 'bin-1', quantity: 4, creditNoteId: 'cn-1' }))
+  })
+
+  it('sends a double click only once', async () => {
+    mutateAsync.mockReturnValueOnce(new Promise(() => undefined))
+    await open('4')
+    fireEvent.click(submit())
+    fireEvent.click(submit())
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['2', 'Höchstens 2 offen'],
+    ['0', 'Bereits vollständig eingebucht'],
+  ])('blocks booking when %s is left open', async (remaining, reason) => {
+    await open(remaining)
+    expect(submit()).toBeDisabled()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+  })
+
+  it.each([
+    [false, 'Gutschrift wird geladen'],
+    [true, 'Gutschrift nicht geladen'],
+  ])('blocks booking without the credit note state (error: %s)', async (isError, reason) => {
+    stockReturns = { isError }
+    await openAndPickBin('cn-1')
+    expect(submit()).toBeDisabled()
+    expect(screen.getByText(reason)).toBeInTheDocument()
   })
 })

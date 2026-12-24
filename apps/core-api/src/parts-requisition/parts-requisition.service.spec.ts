@@ -39,9 +39,14 @@ function buildTransactionClient() {
     },
     brand: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     vendor: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    vendorArticle: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     catalogItem: {
       findMany: jest.fn(),
@@ -91,9 +96,6 @@ function buildTransactionClient() {
       findMany: jest.fn(),
     },
     stockTransferLine: {
-      findMany: jest.fn().mockResolvedValue([]),
-    },
-    vendorArticle: {
       findMany: jest.fn().mockResolvedValue([]),
     },
   };
@@ -935,7 +937,8 @@ describe('PartsRequisitionService', () => {
         'vendor-last',
         'vendor-listed',
       ]);
-      expect(tx.purchaseOrderItem.findMany).toHaveBeenLastCalledWith(
+      expect(tx.purchaseOrderItem.findMany).toHaveBeenNthCalledWith(
+        2,
         expect.objectContaining({
           where: expect.objectContaining({
             tenant_id: tenantId,
@@ -949,6 +952,144 @@ describe('PartsRequisitionService', () => {
       expect(tx.vendorArticle.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+    });
+
+    function orderLine(itemId: string, vendor: string, createdAt: Date) {
+      return {
+        catalog_item_id: itemId,
+        purchase_order: { vendor_id: vendor, createdAt },
+      };
+    }
+
+    /** Coverage reads the same delegate; only the history selects the order date. */
+    const isHistoryQuery = (args: {
+      select?: { purchase_order?: { select?: { createdAt?: boolean } } };
+    }) => args.select?.purchase_order?.select?.createdAt === true;
+
+    function mockOrderHistory(rows: unknown[]) {
+      tx.purchaseOrderItem.findMany.mockImplementation((args) =>
+        Promise.resolve(isHistoryQuery(args) ? rows : []),
+      );
+    }
+
+    const historyQueries = () =>
+      tx.purchaseOrderItem.findMany.mock.calls.filter(([args]) =>
+        isHistoryQuery(args),
+      );
+
+    it('reads the order history of several articles in one query, only for lines still short (AUT-2782)', async () => {
+      const line = (itemId: string, reserved: string) => ({
+        ...buildLine({ id: `line-${itemId}` }),
+        catalog_item_id: itemId,
+        parts_reservations: [
+          buildReservation({ quantity: new Prisma.Decimal(reserved) }),
+        ],
+      });
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        line('catalog-1', '0'),
+        line('catalog-2', '0'),
+        line('catalog-3', '1'),
+        line('catalog-covered', '2.500'),
+      ]);
+      mockOrderHistory([]);
+
+      await service.getShortages({});
+
+      expect(historyQueries()).toHaveLength(1);
+      expect(historyQueries()[0]?.[0]).toEqual(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            catalog_item_id: {
+              in: ['catalog-1', 'catalog-2', 'catalog-3'],
+            },
+          }),
+        }),
+      );
+      // Prices and the article listings of the vendor proposal, each in one query.
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('adds the last price per vendor and the order history of active vendors, scoped to the tenant (AUT-2782)', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          ...shortageLine('2.000')[0],
+          catalog_item: { cost_price: null, brand_id: 7, brand: null },
+        },
+      ]);
+      tx.vendorArticle.findMany.mockResolvedValue([
+        {
+          catalog_item_id: 'catalog-1',
+          vendor_id: 'v-1',
+          last_cost: new Prisma.Decimal('11.90'),
+        },
+        {
+          catalog_item_id: 'catalog-1',
+          vendor_id: 'v-1',
+          last_cost: new Prisma.Decimal('9.00'),
+        },
+      ]);
+      const lastOrderedAt = new Date();
+      mockOrderHistory([
+        orderLine('catalog-1', 'v-gone', lastOrderedAt),
+        orderLine('catalog-1', 'v-1', new Date(lastOrderedAt.getTime() - 1000)),
+        orderLine('catalog-1', 'v-1', lastOrderedAt),
+      ]);
+      tx.vendor.findMany.mockResolvedValue([
+        { id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7 }] },
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          vendorCosts: [{ vendorId: 'v-1', unitCost: '11.90' }],
+          vendorHistory: [
+            {
+              vendorId: 'v-1',
+              vendorName: 'Teile Nord',
+              brandIds: [7],
+              lastOrderedAt,
+            },
+          ],
+          brandHasVendor: false,
+        }),
+      );
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+      expect(historyQueries()).toEqual([
+        [
+          expect.objectContaining({
+            where: {
+              tenant_id: tenantId,
+              catalog_item_id: { in: ['catalog-1'] },
+              purchase_order: {
+                tenant_id: tenantId,
+                site_id: siteId,
+                status: { not: PurchaseOrderStatus.CANCELLED },
+              },
+            },
+          }),
+        ],
+      ]);
+      expect(tx.vendor.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            is_active: true,
+          }),
+        }),
+      );
+      expect(tx.brand.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: { in: [7] },
+            vendors: { some: { tenant_id: tenantId, is_active: true } },
+          },
         }),
       );
     });
@@ -969,6 +1110,7 @@ describe('PartsRequisitionService', () => {
       );
       expect(tx.inventoryStock.findMany).not.toHaveBeenCalled();
       expect(tx.purchaseOrderItem.findMany).not.toHaveBeenCalled();
+      expect(tx.vendorArticle.findMany).not.toHaveBeenCalled();
     });
   });
 

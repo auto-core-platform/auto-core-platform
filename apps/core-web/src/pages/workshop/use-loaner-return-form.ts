@@ -6,6 +6,8 @@ import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErr
 import { checkLoanerReturnCost, initialReturnCostForm, isReturnCostEdited, type LoanerReturnCostForm } from './loaner-return-cost'
 import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
+import { findLoanerReturnJump } from './loaner-return-jump'
+import { useLoanerReturnJump } from './use-loaner-return-jump'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
@@ -19,6 +21,8 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
   const [serverAmountError, setServerAmountError] = useState<string | null>(null)
   const [costForm, setCostFormValue] = useState<LoanerReturnCostForm | null>(null)
+
+  const jump = useLoanerReturnJump(odometer, findLoanerReturnJump(odometer, booking?.odometerOut, preview?.actualDays))
 
   function setOdometer(value: string) {
     setErrors((prev) => ({ ...prev, odometer: undefined }))
@@ -55,6 +59,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
     setErrors(fieldErrors)
     if (hasLoanerProtocolErrors(fieldErrors)) return false
+    if (!jump.validate()) return false
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
     if (check !== 'ok') {
       // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
@@ -73,5 +78,5 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
 
   const dirty = [odometer, damageNotes, damage.dirty, fuel !== initialFuel, isReturnCostEdited(costForm, preview)].some(Boolean)
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage, dirty, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage, dirty, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump }
 }

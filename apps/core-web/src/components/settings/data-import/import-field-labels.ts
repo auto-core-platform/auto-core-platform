@@ -405,6 +405,24 @@ export const PART_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'is_core_part', required: false, headerAliases: ['is_core_part', 'pfandteil'] },
 ]
 
+export const LEGACY_OPEN_ITEM_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id'] },
+  { key: 'document_external_id', required: false, headerAliases: ['document_external_id'] },
+  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id'] },
+  { key: 'legal_entity_code', required: true, headerAliases: ['legal_entity_code'] },
+  { key: 'site_code', required: false, headerAliases: ['site_code'] },
+  { key: 'doc_type', required: true, headerAliases: ['doc_type'] },
+  { key: 'doc_no', required: true, headerAliases: ['doc_no'] },
+  { key: 'doc_date', required: true, headerAliases: ['doc_date'] },
+  { key: 'due_date', required: false, headerAliases: ['due_date'] },
+  { key: 'currency', required: true, headerAliases: ['currency'] },
+  { key: 'original_amount', required: true, headerAliases: ['original_amount'] },
+  { key: 'remaining_amount', required: true, headerAliases: ['remaining_amount'] },
+  { key: 'balance_as_of', required: true, headerAliases: ['balance_as_of'] },
+  { key: 'instalments', required: false, headerAliases: ['instalments'] },
+  { key: 'legal_hold', required: false, headerAliases: ['legal_hold'] },
+]
+
 const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[]> = {
   CUSTOMER: CUSTOMER_IMPORT_FIELDS,
   VEHICLE: VEHICLE_IMPORT_FIELDS,
@@ -413,6 +431,7 @@ const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[
   VENDOR: VENDOR_IMPORT_FIELDS,
   PART: PART_IMPORT_FIELDS,
   TYRE_SET: TYRE_SET_IMPORT_FIELDS,
+  LEGACY_OPEN_ITEM: LEGACY_OPEN_ITEM_IMPORT_FIELDS,
 }
 
 export function getImportFieldsForEntity(entityType: ImportEntityTypeUi): ImportFieldDefinition[] {
