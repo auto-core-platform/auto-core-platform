@@ -37,6 +37,7 @@ import { findAuditActorId } from './vehicle-sale.audit.js';
 import {
   VEHICLE_PURCHASE_REVERSAL_BLOCKED,
   findPurchaseReversalBlock,
+  findStockCycleBlock,
   type VehiclePurchaseReversalRuleCode,
 } from './vehicle-purchase.reversal.js';
 import { withoutReversed } from './vehicle-ledger-reversed.js';
@@ -138,15 +139,120 @@ export class VehiclePurchaseReversalService {
       await this.applyReversal(tx, purchase, tenantId, persistedSiteId, reason);
       return { siteId: persistedSiteId, vehicleId: purchase.vehicle!.id };
     });
+    await this.deactivateListing(tenantId, id, stockCycle);
+    return this.getStatus(id);
+  }
+
+  /**
+   * AUT-4418: why the car of a trade-in purchase cannot go back to the customer, or null. A purchase
+   * not yet received has no stock data, so nothing blocks it.
+   */
+  async findTradeInReturnBlock(
+    db: Db,
+    purchase: LoadedPurchase,
+    tenantId: string,
+  ): Promise<VehiclePurchaseReversalRuleCode | 'FISCAL_PERIOD_LOCKED' | null> {
+    if (purchase.status === VehiclePurchaseStatus.DRAFT) return null;
+    if (purchase.status !== VehiclePurchaseStatus.RECEIVED) {
+      return VEHICLE_PURCHASE_REVERSAL_BLOCKED.notReceived;
+    }
+    const salesSinceReceipt = await this.countSalesSinceReceipt(
+      db,
+      purchase,
+      tenantId,
+    );
+    return (
+      findStockCycleBlock({
+        received_at: purchase.received_at,
+        vehicle: purchase.vehicle,
+        salesSinceReceipt,
+      }) ?? (await this.findPeriodBlock(purchase))
+    );
+  }
+
+  /**
+   * AUT-4418: cancels a trade-in purchase inside the sale take-back. Returns the stock cycle whose
+   * marketplace listing must be deactivated after the commit, or null for a purchase never received.
+   */
+  async cancelTradeInTx(
+    tx: Prisma.TransactionClient,
+    purchase: LoadedPurchase,
+    tenantId: string,
+    reason: string,
+  ): Promise<{ siteId: string; vehicleId: string } | null> {
+    const siteId = assertPersistedSiteId(
+      purchase.site_id,
+      'Vehicle purchase site ownership is required',
+    );
+    if (purchase.status === VehiclePurchaseStatus.DRAFT) {
+      await this.cancelDraft(tx, purchase, tenantId, siteId, reason);
+      return null;
+    }
+    // The receipt period must be open, as for a direct purchase.
+    await this.finance.validateTransactionDate(purchase.received_at!, tx);
+    // The customer who traded the car in owns it again, also when the intake knew no earlier owner.
+    await this.applyReversal(
+      tx,
+      {
+        ...purchase,
+        previous_owner_customer_id:
+          purchase.previous_owner_customer_id ?? purchase.customer_id,
+      },
+      tenantId,
+      siteId,
+      reason,
+    );
+    return { siteId, vehicleId: purchase.vehicle!.id };
+  }
+
+  /** After the commit of a cancelled trade-in: takes its listing off the marketplace. */
+  async deactivateListing(
+    tenantId: string,
+    purchaseId: string,
+    stockCycle: { siteId: string; vehicleId: string },
+  ): Promise<void> {
     await this.autoscout24DmsPush
       .deactivateAfterVehicleSale({
         tenantId,
         siteId: stockCycle.siteId,
         vehicleId: stockCycle.vehicleId,
-        stockPurchaseId: id,
+        stockPurchaseId: purchaseId,
       })
       .catch(() => undefined);
-    return this.getStatus(id);
+  }
+
+  private async cancelDraft(
+    tx: Prisma.TransactionClient,
+    purchase: LoadedPurchase,
+    tenantId: string,
+    siteId: string,
+    reason: string,
+  ): Promise<void> {
+    const guarded = await tx.vehiclePurchase.updateMany({
+      where: {
+        id: purchase.id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: VehiclePurchaseStatus.DRAFT,
+      },
+      data: { status: VehiclePurchaseStatus.CANCELLED },
+    });
+    if (guarded.count === 0) {
+      throw blockedException(VEHICLE_PURCHASE_REVERSAL_BLOCKED.notReceived);
+    }
+    await this.auditService.recordTenantMutation(
+      {
+        entityType: 'VehiclePurchase',
+        entityId: purchase.id,
+        action: AuditLogAction.UPDATE,
+        actorUserId: await findAuditActorId(tx, this.tenantContext, tenantId),
+        source: this.requestContext.getSource() ?? 'API',
+        before: { status: VehiclePurchaseStatus.DRAFT },
+        after: { status: VehiclePurchaseStatus.CANCELLED, reason },
+        diff: { status: VehiclePurchaseStatus.CANCELLED },
+      },
+      tx,
+    );
   }
 
   private async scope() {
@@ -178,10 +284,32 @@ export class VehiclePurchaseReversalService {
     purchase: LoadedPurchase,
     tenantId: string,
   ): Promise<VehiclePurchaseReversalRuleCode | null> {
+    const salesSinceReceipt = await this.countSalesSinceReceipt(
+      db,
+      purchase,
+      tenantId,
+    );
+    return findPurchaseReversalBlock({
+      opening: isOpeningBalance(purchase)
+        ? await this.openingFacts(db, purchase, tenantId)
+        : undefined,
+      status: purchase.status,
+      acquisition_kind: purchase.acquisition_kind,
+      received_at: purchase.received_at,
+      vehicle: purchase.vehicle,
+      salesSinceReceipt,
+    });
+  }
+
+  private async countSalesSinceReceipt(
+    db: Db,
+    purchase: LoadedPurchase,
+    tenantId: string,
+  ): Promise<number> {
     // A moved vehicle can have been sold at another of the caller's sites.
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
     const vehicleId = purchase.vehicle_id ?? '';
-    const salesSinceReceipt = await db.vehicleSale.count({
+    return db.vehicleSale.count({
       where: {
         tenant_id: tenantId,
         site_id: { in: siteIds },
@@ -195,16 +323,6 @@ export class VehiclePurchaseReversalService {
             : (purchase.received_at ?? purchase.createdAt),
         },
       },
-    });
-    return findPurchaseReversalBlock({
-      opening: isOpeningBalance(purchase)
-        ? await this.openingFacts(db, purchase, tenantId)
-        : undefined,
-      status: purchase.status,
-      acquisition_kind: purchase.acquisition_kind,
-      received_at: purchase.received_at,
-      vehicle: purchase.vehicle,
-      salesSinceReceipt,
     });
   }
 

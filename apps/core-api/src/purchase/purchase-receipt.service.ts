@@ -55,6 +55,7 @@ import {
   lockWorkshopTaskLineItems,
   lockWorkshopTasks,
 } from './purchase-lock.helpers.js';
+import { claimOrderTote } from '../workshop/workshop-order-tote.js';
 import { assignFreeToteToOrder } from '../workshop/workshop-staging-tote.helpers.js';
 
 import Decimal = Prisma.Decimal;
@@ -564,8 +565,12 @@ export class PurchaseReceiptService {
       const reservation = item?.parts_reservation;
       if (!isAllocatedReservation(reservation)) continue;
       const order = reservationOrder(reservation);
-      if (order.staging_location_id || tried.has(order.id)) continue;
+      if (tried.has(order.id)) continue;
       tried.add(order.id);
+      if (order.staging_location_id) {
+        await claimOrderTote(tx, tenantId, order.id, order.staging_location_id);
+        continue;
+      }
       const tote = await assignFreeToteToOrder(tx, tenantId, siteId, order.id);
       if (tote) assigned.set(order.id, tote.id);
     }

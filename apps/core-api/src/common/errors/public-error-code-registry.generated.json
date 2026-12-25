@@ -5073,6 +5073,10 @@
       "public": true,
       "params": []
     },
+    "STAGING_TOTE_NONE_FREE": {
+      "public": true,
+      "params": []
+    },
     "STAGING_TOTE_OCCUPIED": {
       "public": true,
       "params": [
@@ -6143,10 +6147,6 @@
       "public": true,
       "params": []
     },
-    "VEHICLE_SALE_REVERSAL_TRADE_IN": {
-      "public": true,
-      "params": []
-    },
     "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
       "public": true,
       "params": []
@@ -6160,6 +6160,10 @@
       "params": [
         "purchaseId"
       ]
+    },
+    "VEHICLE_SALE_TRADE_IN_CREDIT_USED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,

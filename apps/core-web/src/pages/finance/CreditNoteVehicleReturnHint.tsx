@@ -12,20 +12,67 @@ import {
   createVehicleSaleReverseAction,
   type VehicleSaleReversalContext,
 } from '@/features/actions/vehicle-sale-reversal-actions'
-import { useReverseVehicleSale, useVehicleSaleReversal, type VehicleSaleReversalStatus } from '@/api/vehicle-stock'
+import {
+  useReverseVehicleSale,
+  useVehicleSaleReversal,
+  type VehicleSaleReversalStatus,
+  type VehicleSaleTradeInChoice,
+} from '@/api/vehicle-stock'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
+import { VehicleReturnDialog } from './VehicleReturnDialog'
 
 function blockedText(t: TFunction<'finance'>, code: NonNullable<VehicleSaleReversalStatus['blockedCode']>): string {
   switch (code) {
-    case 'VEHICLE_SALE_REVERSAL_TRADE_IN':
-      return t('creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_TRADE_IN')
     case 'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK':
       return t('creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK')
     default:
       return t('creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD')
   }
+}
+
+/** The take-back run by the button and Cmd+K; a sale with a trade-in asks in the dialog first (AUT-4418). */
+function useVehicleTakeBack(vehicleSaleId: string | null | undefined, reversal: VehicleSaleReversalStatus | undefined) {
+  const { t } = useTranslation('finance')
+  const reverse = useReverseVehicleSale()
+  const [open, setOpen] = React.useState(false)
+  const eligible = reversal?.eligible === true
+  const tradeIn = reversal?.tradeIn ?? null
+  const asksInDialog = tradeIn !== null
+  const action = React.useMemo(() => createVehicleSaleReverseAction(t, eligible, asksInDialog), [t, eligible, asksInDialog])
+  const takeBack = React.useCallback(
+    async (tradeInChoice?: VehicleSaleTradeInChoice) => {
+      if (!vehicleSaleId) return
+      try {
+        await reverse.mutateAsync({ id: vehicleSaleId, tradeIn: tradeInChoice })
+        setOpen(false)
+        toast.success(t('creditNotes.detail.vehicleReturn.toast.done'))
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t('creditNotes.detail.vehicleReturn.toast.failed')))
+      }
+    },
+    [reverse, t, vehicleSaleId],
+  )
+  const runContext = React.useMemo<VehicleSaleReversalContext>(
+    () => ({
+      onReverse: async () => {
+        if (asksInDialog) setOpen(true)
+        else await takeBack()
+      },
+    }),
+    [asksInDialog, takeBack],
+  )
+  const dialog = tradeIn ? (
+    <VehicleReturnDialog
+      open={open}
+      onOpenChange={setOpen}
+      tradeIn={tradeIn}
+      pending={reverse.isPending}
+      onSubmit={(choice) => void takeBack(choice)}
+    />
+  ) : null
+  return { action, runContext, dialog, pending: reverse.isPending }
 }
 
 type Props = {
@@ -42,25 +89,9 @@ export function CreditNoteVehicleReturnHint({ creditNote, vehicleSaleId, access 
   const { t } = useTranslation('finance')
   const canRead = can(access, 'vehicle_sale.read')
   const { data: reversal } = useVehicleSaleReversal(vehicleSaleId, canRead && creditNote.status === 'FINALIZED')
-  const reverse = useReverseVehicleSale()
   const canReverse = can(access, 'vehicle_sale.reverse')
 
-  const eligible = reversal?.eligible === true
-  const action = React.useMemo(() => createVehicleSaleReverseAction(t, eligible), [t, eligible])
-  const runContext = React.useMemo<VehicleSaleReversalContext>(
-    () => ({
-      onReverse: async () => {
-        if (!vehicleSaleId) return
-        try {
-          await reverse.mutateAsync(vehicleSaleId)
-          toast.success(t('creditNotes.detail.vehicleReturn.toast.done'))
-        } catch (error: unknown) {
-          toast.error(getErrorMessage(error, t('creditNotes.detail.vehicleReturn.toast.failed')))
-        }
-      },
-    }),
-    [reverse, t, vehicleSaleId],
-  )
+  const { action, runContext, dialog, pending } = useVehicleTakeBack(vehicleSaleId, reversal)
   // Offer the palette action only on credit notes that belong to a vehicle sale.
   const hasReversal = reversal !== undefined
   const definitions = React.useMemo(() => (hasReversal ? [action] : []), [action, hasReversal])
@@ -106,9 +137,10 @@ export function CreditNoteVehicleReturnHint({ creditNote, vehicleSaleId, access 
             runContext={runContext}
             variant="outline"
             className="min-h-11"
-            loading={reverse.isPending}
+            loading={pending}
           />
           {vehicleLink}
+          {dialog}
         </div>
       ) : (
         <p className="mt-2 text-sm" data-testid="credit-note-vehicle-return-readonly">

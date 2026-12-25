@@ -22,6 +22,7 @@ const reversal = (over: Record<string, unknown> = {}) => ({
   status: 'INVOICED',
   eligible: true,
   blockedCode: null,
+  tradeIn: null,
   ...over,
 })
 
@@ -53,7 +54,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
     expect(mutateAsync).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: hint.confirm }))
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('sale-1'))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'sale-1', tradeIn: undefined }))
   })
 
   it('WHEN the role may not reverse sales THEN a hint names who does it and no button shows', () => {
@@ -62,15 +63,55 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
     expect(screen.queryByRole('button', { name: hint.action })).not.toBeInTheDocument()
   })
 
-  it('WHEN a trade-in blocks the reversal THEN the reason shows and no button', () => {
-    renderHint(
-      'OWNER',
-      reversal({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_TRADE_IN' }),
-    )
-    expect(screen.getByTestId('credit-note-vehicle-return-blocked')).toHaveTextContent(
-      hint.blocked.VEHICLE_SALE_REVERSAL_TRADE_IN,
-    )
-    expect(screen.queryByRole('button', { name: hint.action })).not.toBeInTheDocument()
+  const withTradeIn = (returnBlockedCode: string | null = null) =>
+    reversal({ tradeIn: { vehicleLabel: '2016 Skoda Octavia', returnBlockedCode } })
+  const openDialog = async () => {
+    fireEvent.click(screen.getByRole('button', { name: hint.action }))
+    return screen.findByRole('dialog')
+  }
+
+  it('WHEN the sale had a trade-in THEN the dialog asks about that car with "keep" preselected', async () => {
+    renderHint('OWNER', withTradeIn())
+    const dialog = await openDialog()
+    expect(dialog).toHaveTextContent('2016 Skoda Octavia')
+    expect(screen.getByRole('radio', { name: hint.tradeIn.keep })).toBeChecked()
+    expect(mutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: hint.confirm }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'sale-1', tradeIn: 'KEEP' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('WHEN "return" is picked THEN the car goes back with the take-back', async () => {
+    renderHint('OWNER', withTradeIn())
+    await openDialog()
+    fireEvent.click(screen.getByRole('radio', { name: hint.tradeIn.return }))
+    fireEvent.click(screen.getByRole('button', { name: hint.confirm }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'sale-1', tradeIn: 'RETURN' }))
+  })
+
+  it.each([
+    ['VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD', hint.tradeIn.blocked.sold],
+    ['VEHICLE_PURCHASE_REVERSAL_IN_PREP', hint.tradeIn.blocked.inPrep],
+    ['VEHICLE_PURCHASE_REVERSAL_RESERVED', hint.tradeIn.blocked.reserved],
+    ['FISCAL_PERIOD_LOCKED', hint.tradeIn.blocked.periodLocked],
+    ['VEHICLE_SALE_TRADE_IN_CREDIT_USED', hint.tradeIn.blocked.creditUsed],
+  ])('WHEN %s blocks the return THEN only keeping is offered, with the reason', async (code, reason) => {
+    renderHint('OWNER', withTradeIn(code))
+    await openDialog()
+    const back = screen.getByRole('radio', { name: hint.tradeIn.return })
+    expect(back).toBeDisabled()
+    expect(back).toHaveAccessibleDescription(reason)
+    expect(screen.getByRole('radio', { name: hint.tradeIn.keep })).toBeChecked()
+  })
+
+  it('WHEN the take-back with a trade-in fails THEN the dialog stays open', async () => {
+    mutateAsync.mockRejectedValue(new Error('nope'))
+    renderHint('OWNER', withTradeIn())
+    await openDialog()
+    fireEvent.click(screen.getByRole('button', { name: hint.confirm }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('WHEN the vehicle was sold again THEN the action is blocked with the resold reason', () => {
