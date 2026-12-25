@@ -162,6 +162,7 @@ async function seedCustomer(prisma: PrismaService, tenant: TestTenantResult) {
       purchase_number: 'AK-4414-PREV',
       seller_type: 'VENDOR',
       previous_owner_customer_id: customer.id,
+      previous_plate: 'W-PREV1',
       make: 'Opel',
       model: 'Astra',
       year: 2016,
@@ -374,6 +375,7 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
       expect.objectContaining({
         customer_role: 'PREVIOUS_OWNER',
         purchase_number: 'AK-4414-PREV',
+        previous_plate: 'W-PREV1',
       }),
     ]);
     expect(body.vehicle_sales).toEqual([
