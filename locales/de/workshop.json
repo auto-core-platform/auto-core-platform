@@ -2802,6 +2802,12 @@
     "notNotified": "Der Auftragsbetrag liegt bei {{current}} brutto, freigegeben waren {{approved}}. Der Kunde wurde noch nicht über die Abweichung informiert.",
     "canStillInvoice": "Die Rechnung kann trotzdem ausgestellt werden."
   },
+  "approvalLimitCheck": {
+    "exceeded": "Grenze {{limit}} · aktuell {{current}} · Rückfrage nötig",
+    "within": "Grenze {{limit}} · aktuell {{current}} · innerhalb der Grenze",
+    "footer": "Grenze {{limit}} überschritten · Rückfrage nötig",
+    "finish": "Freigabegrenze {{limit}} überschritten (aktuell {{current}})."
+  },
   "costFrame": {
     "title": "Kostenrahmen (brutto)",
     "approved": "Freigegeben (KVA)",

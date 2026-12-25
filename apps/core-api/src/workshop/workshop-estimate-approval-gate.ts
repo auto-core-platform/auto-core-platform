@@ -5,6 +5,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import { loadApprovalLimitCheck } from './workshop-approval-limit.js';
 import { assertExtraWorkConfirmed } from './workshop-estimate-extra-work.js';
 
 export const ESTIMATE_NOT_APPROVED_CODE = 'WORKSHOP_ESTIMATE_NOT_APPROVED';
@@ -47,6 +48,7 @@ function findGateEstimate(
           id: true,
           version: true,
           status: true,
+          sent_at: true,
           updatedAt: true,
           approvals: {
             orderBy: { decided_at: 'desc' },
@@ -97,6 +99,7 @@ export async function assertOrderExtraWorkConfirmed(
  * was never approved by the customer. The advisor either records the approval
  * first or proceeds with a reason, which is kept in the audit trail of the order.
  * Orders without an estimate pass; once a reason was recorded for the order, later steps (invoice draft) pass too.
+ * AUT-3894: while no version was sent, the intake approval limit of the customer is the approval.
  * AUT-3871: with an approved version, declined or unconfirmed extra work stops the step instead, and no reason helps.
  */
 export async function assertEstimateApprovedOrAcknowledged(
@@ -114,6 +117,14 @@ export async function assertEstimateApprovedOrAcknowledged(
     )
   ) {
     await assertExtraWorkOf(tx, tenantId, orderId, estimate);
+    return;
+  }
+  const limit = await loadApprovalLimitCheck(tx, {
+    tenantId,
+    orderId,
+    versions: estimate.versions,
+  });
+  if (limit?.covers_approval) {
     return;
   }
 

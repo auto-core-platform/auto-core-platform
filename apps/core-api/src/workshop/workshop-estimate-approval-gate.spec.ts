@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import {
   assertEstimateApprovedOrAcknowledged,
   ESTIMATE_NOT_APPROVED_CODE,
@@ -8,16 +8,41 @@ import {
 
 type Version = { status: string };
 
+function order(limitCents: number) {
+  return {
+    approval_limit_cents: limitCents,
+    site_id: 'site-1',
+    tasks: [
+      {
+        cost_bearer: 'CUSTOMER',
+        line_items: [
+          {
+            id: 'line-1',
+            type: 'LABOR',
+            quantity: new Prisma.Decimal(1),
+            unit_price: new Prisma.Decimal(100),
+            tax_rate: new Prisma.Decimal(20),
+          },
+        ],
+      },
+    ],
+  };
+}
+
 function buildTx(options: {
   versions?: Version[] | null;
   acknowledged?: boolean;
+  /** The order with its intake approval limit and one labor line of 120.00 gross. */
+  limitCents?: number;
 }) {
   const auditCreate = jest.fn().mockResolvedValue({});
-  const estimateFind = jest.fn().mockResolvedValue(
-    options.versions === null || options.versions === undefined
-      ? null
-      : { estimate_number: 'KV-2026-0004', versions: options.versions },
-  );
+  const estimateFind = jest
+    .fn()
+    .mockResolvedValue(
+      options.versions === null || options.versions === undefined
+        ? null
+        : { estimate_number: 'KV-2026-0004', versions: options.versions },
+    );
   const auditFind = jest
     .fn()
     .mockResolvedValue(options.acknowledged ? { id: 'audit-1' } : null);
@@ -28,7 +53,20 @@ function buildTx(options: {
     workshopEstimateVersion: {
       findFirst: jest.fn().mockResolvedValue({ snapshot: null }),
     },
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopOrder: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          options.limitCents === undefined ? null : order(options.limitCents),
+        ),
+    },
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as Prisma.TransactionClient;
   return { tx, estimateFind, auditFind, auditCreate };
 }
@@ -73,6 +111,22 @@ describe('assertEstimateApprovedOrAcknowledged', () => {
       expect(auditCreate).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ['passes a draft estimate within the intake limit', 'DRAFT', 12000, true],
+    ['blocks a draft estimate above the intake limit', 'DRAFT', 11999, false],
+    ['blocks a sent estimate although within the limit', 'SENT', 12000, false],
+  ])('%s (AUT-3894)', async (_name, status, limitCents, passes) => {
+    const { tx, auditCreate } = buildTx({
+      versions: [{ status }],
+      limitCents,
+    });
+    const result = assertEstimateApprovedOrAcknowledged(tx, base);
+    await (passes
+      ? expect(result).resolves.toBeUndefined()
+      : expect(result).rejects.toBeInstanceOf(ConflictException));
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
 
   it('records reason and user in the audit trail when proceeding', async () => {
     const { tx, auditCreate } = buildTx({ versions: [{ status: 'DRAFT' }] });

@@ -32,6 +32,7 @@ export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; 
         orderRevision={JSON.stringify(order.tasks ?? [])}
         customer={order.customer ?? null}
         vehicleId={order.vehicle_id}
+        approvalLimit={order.approvalLimitCheck}
       />
     </>
   )

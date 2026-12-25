@@ -251,6 +251,49 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     );
   });
 
+  it('takes the intake approval limit as approval of a never sent estimate, until the order costs more (AUT-3894)', async () => {
+    const { orderId, taskId } = await createOrderWithLabor(2, 80);
+    await api()
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set(adminAuth())
+      .send({ approvalLimitCents: 20000 })
+      .expect(200);
+    await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(201);
+    const detail = () =>
+      api().get(`/api/workshop/orders/${orderId}`).set(adminAuth()).expect(200);
+    expect((await detail()).body.approvalLimitCheck).toEqual({
+      limit_cents: 20000,
+      current_gross: '192.00',
+      exceeded: false,
+      covers_approval: true,
+    });
+
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set(adminAuth())
+      .send({ status: 'DONE' })
+      .expect(200);
+
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: taskId },
+      data: { quantity: 3 },
+    });
+    expect((await detail()).body.approvalLimitCheck).toMatchObject({
+      current_gross: '288.00',
+      exceeded: true,
+      covers_approval: false,
+    });
+    const blocked = await api()
+      .post('/api/invoices/drafts')
+      .set(adminAuth())
+      .send({ workshopOrderId: orderId })
+      .expect(409);
+    expect(blocked.body.code).toBe('WORKSHOP_ESTIMATE_NOT_APPROVED');
+  });
+
   describe('push to staff (AUT-766)', () => {
     async function staffMember(
       name: string,
