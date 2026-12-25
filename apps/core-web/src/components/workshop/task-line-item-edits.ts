@@ -12,10 +12,14 @@ interface EditableLineItem {
   standardTimeSource?: string | null;
 }
 
-/** Adds a line, or adds its quantity to the line with the same type and item number. */
+/**
+ * Adds a line, or adds its quantity to the line with the same type and item number. With `samePriceOnly` a price
+ * typed for the new line is not dropped: another price makes another line (AUT-4066).
+ */
 export function mergeLineItem<T extends EditableLineItem>(
   lineItems: T[],
   next: T,
+  { samePriceOnly = false }: { samePriceOnly?: boolean } = {},
 ): { items: T[]; mergedId: string | null } {
   // A chosen time stays on its own line: its source and audit belong to it.
   const existing = lineItems.find(
@@ -23,6 +27,7 @@ export function mergeLineItem<T extends EditableLineItem>(
       next.standardTimeSource !== "CHOSEN" &&
       item.standardTimeSource !== "CHOSEN" &&
       item.partExecutionStatus !== 'CANCELLED' &&
+      (!samePriceOnly || item.unitPrice === next.unitPrice) &&
       item.type === next.type &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
   );
@@ -102,5 +107,6 @@ export function buildFreeTextDraft(
     description: text,
     unitPrice: type === "LABOR" ? (laborRate ?? 0) : 0,
     label: text,
+    isFreeText: true,
   };
 }

@@ -551,6 +551,11 @@
     "public": true,
     "note": "AUT-3909: intake values are changed on the order; the field shows both."
   },
+  "WORKSHOP_ORDER_NO_BILLABLE_LINES": {
+    "en": "This order has no line to invoice. Add a line first.",
+    "de": "Der Auftrag hat keine Position zum Verrechnen. Zuerst eine Position anlegen.",
+    "public": true
+  },
   "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
     "en": "Nothing new to invoice. Add a new line for extra parts or hours.",
     "de": "Nichts Neues zu verrechnen. Für Mehrarbeit oder Teile eine neue Position anlegen.",

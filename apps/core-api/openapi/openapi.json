@@ -61798,6 +61798,10 @@
           "unitPrice": {
             "type": "number"
           },
+          "belowCost": {
+            "type": "boolean",
+            "description": "Set when the unit price is above 0 but below the purchase price (AUT-4066)."
+          },
           "grossUnitPrice": {
             "type": "number",
             "nullable": true

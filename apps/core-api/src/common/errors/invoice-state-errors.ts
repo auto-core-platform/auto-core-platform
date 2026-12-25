@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, BadRequestException } from '@nestjs/common';
 
 /** Kept as the exception message so stored agent-proposal failure texts still map to their reason code. */
 export const WORKSHOP_ORDER_ALREADY_INVOICED_MESSAGE =
@@ -42,6 +42,15 @@ export function workshopOrderNothingNewToBill(): ConflictException {
   return new ConflictException({
     code: 'WORKSHOP_ORDER_NOTHING_NEW_TO_BILL',
     message: 'Every line of this order is already invoiced.',
+  });
+}
+
+/** AUT-4066: the order has no line that could go on an invoice (400, own code). */
+export function workshopOrderNoBillableLines(): BadRequestException {
+  return new BadRequestException({
+    code: 'WORKSHOP_ORDER_NO_BILLABLE_LINES',
+    message:
+      'Cannot create invoice because no billable workshop lines exist on tasks',
   });
 }
 

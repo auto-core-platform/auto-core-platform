@@ -19372,6 +19372,8 @@ export interface components {
             /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
+            /** @description Set when the unit price is above 0 but below the purchase price (AUT-4066). */
+            belowCost?: boolean;
             grossUnitPrice?: number | null;
             /** @description VAT rate of the line in percent (AUT-4368). */
             taxRate?: number;

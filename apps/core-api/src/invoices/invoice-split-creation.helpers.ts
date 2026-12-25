@@ -40,6 +40,7 @@ import {
 } from './shop-supplies.helpers.js';
 import {
   workshopOrderAlreadyInvoiced,
+  workshopOrderNoBillableLines,
   workshopOrderNothingNewToBill,
 } from '../common/errors/invoice-state-errors.js';
 import {
@@ -81,9 +82,7 @@ function planSplit(
 ) {
   const taggedLines = taggedBillableLines(order);
   if (taggedLines.length === 0) {
-    throw new BadRequestException(
-      'Cannot create invoice because no billable workshop lines exist on tasks',
-    );
+    throw workshopOrderNoBillableLines();
   }
   const split = splitLinesByCostBearer(taggedLines, { goodwillLaborRate });
   if (split.groups.length === 0) {

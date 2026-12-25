@@ -6,6 +6,8 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useTranslation } from 'react-i18next'
 import { CostBearerTotals } from './CostBearerTotals'
+import { UnpricedLinesNote } from './UnpricedLinesNote'
+import { unpricedCheckoutLines } from './unpriced-lines'
 import type { CostBearerView } from './cost-bearer-view'
 import type { TFunction } from 'i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -69,7 +71,7 @@ export interface CheckoutSummaryProps {
   onIssueInvoice: () => void
   onReopenTask: (taskId: string) => void
   /** A task state (AUT-4051) also shows its reason under the button; `true` is the customer block. */
-  issueBlocked?: boolean | 'openTasks' | 'notCompleted'
+  issueBlocked?: boolean | 'openTasks' | 'notCompleted' | 'noLines'
   /** AUT-4047: set when others than the customer pay a part of the order. */
   costBearers?: CostBearerView | null
   orderInvoices?: WorkshopInvoiceSummary[]
@@ -152,13 +154,14 @@ type PrimaryButtonProps = {
 
 const ISSUE_REASON_ID = 'checkout-issue-disabled-reason'
 
-/** The line under a disabled "Rechnung ausstellen" (AUT-4051). */
+/** The line under a disabled "Rechnung ausstellen" (AUT-4051) or "Entwurf anlegen" (AUT-4066). */
 function useIssueBlockText(kind: CheckoutSummaryProps['issueBlocked']): string | null {
   const { t } = useTranslation('workshop')
   if (typeof kind !== 'string') return null
-  return t(
-    kind === 'openTasks' ? 'checkoutSummary.issueDisabledOpenTasks' : 'checkoutSummary.issueDisabledNotCompleted',
-  )
+  if (kind === 'noLines') return t('checkoutSummary.draftDisabledNoLines')
+  return kind === 'openTasks'
+    ? t('checkoutSummary.issueDisabledOpenTasks')
+    : t('checkoutSummary.issueDisabledNotCompleted')
 }
 
 /** "Rechnungsentwurf anlegen" until an invoice exists, then "Rechnung ausstellen" for a draft. */
@@ -174,7 +177,7 @@ function CheckoutPrimaryInvoiceButton({
   issueBlocked,
 }: PrimaryButtonProps) {
   const creating = !activeInvoiceId
-  const reason = useIssueBlockText(creating ? false : issueBlocked)
+  const reason = useIssueBlockText(creating && issueBlocked !== 'noLines' ? false : issueBlocked)
   if (!creating && fetchedInvoice?.status !== 'DRAFT') return null
   const pending = creating ? createPending : issuePending
   return (
@@ -395,6 +398,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
       <CardContent className='space-y-4'>
         <DraftStaleNote groups={groupedCheckoutTasks} invoice={fetchedInvoice} />
         {invoiceWarning}
+        {!isLocked && <UnpricedLinesNote lines={unpricedCheckoutLines(groupedCheckoutTasks)} testId='checkout-unpriced-lines' />}
         <p className='text-xs text-muted-foreground md:hidden' data-testid='checkout-task-discount-caption'>
           {t('checkoutSummary.taskDiscountCaption')}
         </p>
