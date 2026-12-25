@@ -113,7 +113,8 @@
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests",
     "accountingExportSettings": "Accounting export",
-    "revenueGroups": "Revenue groups"
+    "revenueGroups": "Revenue groups",
+    "vehicleOrders": "Vehicle orders"
   },
   "navReportActions": {
     "age": "Open stock age report",
@@ -361,7 +362,9 @@
     "tyrePrepare": "Prepare tyres",
     "mechanicLeave": "My leave",
     "mechanicTimes": "My times",
-    "workshopLoanerWhoHad": "Who had the car?"
+    "workshopLoanerWhoHad": "Who had the car?",
+    "vehicleOrderNew": "New vehicle order",
+    "vehicleOrderDetail": "Vehicle order"
   },
   "tenantContextMismatch": {
     "title": "Different dealership active",

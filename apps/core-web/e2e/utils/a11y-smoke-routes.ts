@@ -33,6 +33,7 @@ import {
   createMockWorkshopOrder,
 } from './mock-factories';
 import { REVENUE_STATEMENT } from './revenue-mock';
+import { mockVehicleOrders } from './vehicle-order-mocks';
 
 /**
  * AUT-482: the routes the shared a11y smoke spec scans. Each entry mocks the API calls its page
@@ -419,6 +420,24 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockApi(page, '/api/vehicle-stock', createMockListResponse([]));
     },
     ready: titleReady(),
+  },
+  {
+    name: 'vehicle order list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['vehicle order list'],
+    mock: mockVehicleOrders,
+    ready: titleReady(),
+  },
+  {
+    name: 'vehicle order new',
+    path: A11Y_SMOKE_PATHS_BY_NAME['vehicle order new'],
+    mock: mockVehicleOrders,
+    ready: titleReady(),
+  },
+  {
+    name: 'vehicle order detail',
+    path: A11Y_SMOKE_PATHS_BY_NAME['vehicle order detail'],
+    mock: mockVehicleOrders,
+    ready: titleReady('VO-2026-0001'),
   },
   {
     name: 'vendors list',

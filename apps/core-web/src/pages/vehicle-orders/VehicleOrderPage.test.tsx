@@ -1,0 +1,207 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import { executeEntityAction } from '@/features/actions/entity-action'
+import { createVehicleOrderActions } from '@/features/actions/vehicle-order-actions'
+import VehicleOrderPage from './VehicleOrderPage'
+
+const mocks = vi.hoisted(() => ({
+  role: 'ADMIN' as string,
+  order: undefined as object | undefined,
+  isError: false,
+  create: vi.fn(),
+  update: vi.fn(),
+  markOrdered: vi.fn(),
+  changeDate: vi.fn(),
+  refetch: vi.fn(),
+}))
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
+vi.mock('@/features/actions/use-action-access', () => ({
+  useActionAccess: () => accessForRole(mocks.role as FixtureRole),
+}))
+vi.mock('react-i18next', () => {
+  const t = (key: string) => key
+  const value = { t, i18n: { language: 'de' } }
+  return { useTranslation: () => value }
+})
+vi.mock('@/lib/i18n', async (original) => ({
+  ...(await original<typeof import('@/lib/i18n')>()),
+  ensureNamespaceLoaded: vi.fn(),
+}))
+vi.mock('@/pages/vehicle-stock/PurchaseVendorPicker', () => ({
+  PurchaseVendorPicker: ({ onChange }: { onChange: (id: string) => void }) => (
+    <button type="button" onClick={() => onChange('vendor-1')}>
+      pick-vendor
+    </button>
+  ),
+}))
+vi.mock('@/api/vehicle-orders', () => ({
+  useVehicleOrder: () => ({ data: mocks.order, isError: mocks.isError, refetch: mocks.refetch }),
+  useCreateVehicleOrder: () => ({ mutateAsync: mocks.create }),
+  useUpdateVehicleOrder: () => ({ mutateAsync: mocks.update }),
+  useMarkVehicleOrderOrdered: () => ({ mutateAsync: mocks.markOrdered, isPending: false }),
+  useChangeVehicleOrderDate: () => ({ mutateAsync: mocks.changeDate, isPending: false }),
+  useCancelVehicleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCopyVehicleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+
+const order = (overrides: object = {}) => ({
+  id: 'o-1',
+  order_number: 'VO-2026-0001',
+  status: 'DRAFT',
+  make: 'VW',
+  model: 'Golf',
+  variant: null,
+  color: null,
+  interior: null,
+  model_year: null,
+  inventory_role: 'NEW',
+  list_price_net: null,
+  expected_purchase_price_net: null,
+  expected_tax_basis: 'VAT_SHOWN',
+  vendor_id: null,
+  vendor_name: null,
+  supplier_order_number: null,
+  promised_date: '2026-03-02',
+  expected_date: null,
+  overdue: [],
+  at_risk: false,
+  cancel_reason: null,
+  options: [],
+  date_changes: [],
+  ...overrides,
+})
+
+const open = (id: string) =>
+  render(
+    <MemoryRouter initialEntries={[`/vehicle-stock/orders/${id}`]}>
+      <Routes>
+        <Route path="/vehicle-stock/orders/new" element={<VehicleOrderPage />} />
+        <Route path="/vehicle-stock/orders/:id" element={<VehicleOrderPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+
+beforeEach(() => {
+  mocks.role = 'ADMIN'
+  mocks.order = undefined
+  mocks.isError = false
+  for (const mock of [mocks.create, mocks.update, mocks.markOrdered, mocks.changeDate, mocks.refetch]) {
+    mock.mockReset()
+    mock.mockResolvedValue(order())
+  }
+})
+afterEach(cleanup)
+
+const field = (label: string) => screen.getByLabelText(label)
+
+describe('VehicleOrderPage (AUT-4544)', () => {
+  it('WHEN make and model are typed THEN the order is created once, without VIN and price', async () => {
+    mocks.order = undefined
+    open('new')
+    fireEvent.change(field('orders.fields.make'), { target: { value: 'VW' } })
+    expect(mocks.create).not.toHaveBeenCalled()
+    fireEvent.change(field('orders.fields.model'), { target: { value: 'Golf' } })
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ make: 'VW', model: 'Golf', list_price_net: null, vendor_id: null, options: [] }),
+    )
+    expect(screen.queryByLabelText(/vin/i)).not.toBeInTheDocument()
+  })
+
+  it('WHEN a draft has no supplier THEN "ordered" is disabled and says why; with one it saves first', async () => {
+    mocks.order = order()
+    open('o-1')
+    const ordered = await screen.findByRole('button', { name: 'orders.markOrdered' })
+    expect(ordered).toBeDisabled()
+    expect(screen.getByText('orders.vendorMissing')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('pick-vendor'))
+    expect(screen.queryByText('orders.vendorMissing')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'orders.markOrdered' }))
+    await waitFor(() => expect(mocks.markOrdered).toHaveBeenCalledWith('o-1'))
+    expect(mocks.update).toHaveBeenCalledWith({ id: 'o-1', data: expect.objectContaining({ vendor_id: 'vendor-1' }) })
+    expect(mocks.update.mock.invocationCallOrder[0]).toBeLessThan(mocks.markOrdered.mock.invocationCallOrder[0])
+  })
+
+  it('WHEN a promised date is changed THEN a reason is needed before it saves', async () => {
+    mocks.order = order()
+    open('o-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'orders.dates.change: orders.dates.PROMISED' }))
+    const dialog = screen.getByTestId('vehicle-order-date-dialog')
+    const save = within(dialog).getByRole('button', { name: 'orders.dates.save' })
+    expect(save).toBeDisabled()
+    expect(within(dialog).getByText('orders.dates.reasonMissing')).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('orders.dates.reason'), { target: { value: 'Werk' } })
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(mocks.changeDate).toHaveBeenCalledWith({
+        id: 'o-1',
+        data: { kind: 'PROMISED', date: '2026-03-02', reason: 'Werk' },
+      }),
+    )
+  })
+
+  it('WHEN a date is missing THEN the page says so and lists the history with user and reason', async () => {
+    mocks.order = order({
+      date_changes: [
+        {
+          id: 'c-1',
+          kind: 'PROMISED',
+          old_date: null,
+          new_date: '2026-03-02',
+          reason: null,
+          user_name: 'Olga Owner',
+          createdAt: '2026-02-01T08:00:00.000Z',
+        },
+      ],
+    })
+    open('o-1')
+    expect(await screen.findByTestId('order-date-EXPECTED')).toHaveTextContent('orders.noDate')
+    expect(screen.getByTestId('vehicle-order-date-history')).toHaveTextContent('Olga Owner')
+  })
+
+  it('WHEN the order is cancelled THEN it shows the reason and is read-only', async () => {
+    mocks.order = order({ status: 'CANCELLED', cancel_reason: 'Doppelt bestellt' })
+    open('o-1')
+    expect(await screen.findByTestId('vehicle-order-cancel-reason')).toBeInTheDocument()
+    expect(field('orders.fields.make')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'orders.markOrdered' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'orders.cancel' })).not.toBeInTheDocument()
+  })
+
+  it('WHEN accounting opens an order THEN it can read but not change it', async () => {
+    mocks.role = 'ACCOUNTING'
+    mocks.order = order()
+    open('o-1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'VO-2026-0001' })).toBeInTheDocument()
+    expect(field('orders.fields.make')).toBeDisabled()
+    for (const name of ['orders.markOrdered', 'orders.copy', 'orders.cancel']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('WHEN the order cannot be loaded THEN it says so and offers a retry', () => {
+    mocks.isError = true
+    open('o-1')
+    expect(screen.getByRole('alert')).toHaveTextContent('orders.loadFailed')
+    fireEvent.click(screen.getByRole('button', { name: 'orders.retry' }))
+    expect(mocks.refetch).toHaveBeenCalled()
+  })
+
+  it('WHEN cancel is chosen THEN a reason is required and reaches the order', () => {
+    const { cancel } = createVehicleOrderActions(((key: string) => key) as never)
+    const run = vi.fn()
+    expect(cancel.confirm).toMatchObject({ reason: { required: true } })
+    executeEntityAction(
+      { run: (record, context, input) => cancel.run?.(record, context, input) },
+      { id: 'o-1', status: 'ORDERED', hasVendor: true },
+      { navigate: vi.fn(), markOrdered: vi.fn(), copy: vi.fn(), cancel: run },
+    )
+    expect(run).toHaveBeenCalledWith('')
+  })
+})

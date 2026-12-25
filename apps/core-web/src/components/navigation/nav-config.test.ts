@@ -110,6 +110,8 @@ const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO'
 const STOCK_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehicle-stock/reports']
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+/** `/vehicle-stock/orders` follows `vehicle_order.read`: ACCOUNTING holds it, TECH does not (AUT-4544). */
+const ORDER_ROLES: readonly FixtureRole[] = [...VEHICLE_ROLES, 'ACCOUNTING']
 /** `/vendors` follows `vendor.read`: ACCOUNTING holds it (AUT-1826), TECH does not (AUT-1827). */
 const VENDOR_ROLES: readonly FixtureRole[] = [...VEHICLE_ROLES, 'ACCOUNTING']
 
@@ -192,6 +194,7 @@ describe('nav config: no route lost', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
+    expect(routes).toContain('/vehicle-stock/orders')
     expect(routes).toContain('/workshop/estimates')
     expect(routes).toContain('/finance/bank-reconciliation')
     expect(routes).toContain(RECEIVABLES)
@@ -202,7 +205,7 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 15)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 16)
   })
 })
 
@@ -283,11 +286,12 @@ describe('nav config: visibility per role (ticket table)', () => {
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
+    const orders = ORDER_ROLES.includes(roleCase.role) ? ['/vehicle-stock/orders'] : []
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
     const partsDemand = PARTS_DEMAND_ROLES.includes(roleCase.role) ? [PARTS_DEMAND] : []
     const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...partsDemand, ...stockRead, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...orders, ...pick, ...partsDemand, ...stockRead, ...roleCase.gated].sort(),
     )
   })
 

@@ -1720,6 +1720,48 @@
       "sourceFile": "api/import-snapshot-restore.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
+    },
+    {
+      "operationId": "vehicleOrder.create",
+      "owningHook": "useCreateVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server assigns the order number; there is nothing to show before it has."
+    },
+    {
+      "operationId": "vehicleOrder.update",
+      "owningHook": "useUpdateVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Autosave of the form, which already shows the input; the server resolves the brand and can refuse a taken supplier number or a closed order."
+    },
+    {
+      "operationId": "vehicleOrder.markOrdered",
+      "owningHook": "useMarkVehicleOrderOrdered",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A status step the server checks: a supplier is required and the order may have changed."
+    },
+    {
+      "operationId": "vehicleOrder.changeDate",
+      "owningHook": "useChangeVehicleOrderDate",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server writes the date history with user and time; a promised date needs a reason."
+    },
+    {
+      "operationId": "vehicleOrder.cancel",
+      "owningHook": "useCancelVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling is final, so it counts only once the server has stored it."
+    },
+    {
+      "operationId": "vehicleOrder.copy",
+      "owningHook": "useCopyVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates a new order with a new number."
     }
   ]
 }

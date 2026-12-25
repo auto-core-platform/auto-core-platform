@@ -722,6 +722,7 @@ const PALETTE_ITEMS: Record<
   vehicle_purchase: () => [],
   vehicle_listing: () => [],
   vehicle_sale: () => [],
+  vehicle_order: () => [],
   hr_leave: () => [],
   hr_employee: () => [],
   workshop_holiday: () => [],

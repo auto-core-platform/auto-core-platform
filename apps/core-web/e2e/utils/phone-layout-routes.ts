@@ -30,6 +30,7 @@ import { createPlatformMockTenant, mockPlatformTenants } from './platform-tenant
 import { mockPurchaseInvoiceSummary } from './purchase-invoice-summary-mock'
 import { mockVehicleDetailRoutes } from './start-service-mocks'
 import { mockVehicleStockReports } from './vehicle-stock-reports-mocks'
+import { mockVehicleOrders } from './vehicle-order-mocks'
 import { mockVendorDetailApi } from './vendor-detail-mocks'
 import { mockWorkshopOrderPage } from './workshop-order-page-mocks'
 
@@ -134,6 +135,9 @@ const A11Y_ROUTE_CONTENT: Record<string, { mock: PhoneRoute['mock']; ready?: Pho
   'purchase orders list': { mock: list('/api/purchase-orders', [createMockPurchaseOrder({ vendor })]), ready: row },
   'vehicle stock list': { mock: list('/api/vehicle-stock', [createMockVehicleStockRow()]), ready: row },
   'vendors list': { mock: list('/api/vendors', [vendor]), ready: row },
+  'vehicle order list': { mock: mockVehicleOrders, ready: row },
+  'vehicle order new': { mock: mockVehicleOrders },
+  'vehicle order detail': { mock: mockVehicleOrders, ready: text('VO-2026-0001') },
   'inventory list': {
     mock: async (page) => {
       await mockInventoryPageChrome(page)

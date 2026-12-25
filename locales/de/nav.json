@@ -113,7 +113,8 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen",
     "accountingExportSettings": "Buchhaltungsexport",
-    "revenueGroups": "Erlösgruppen"
+    "revenueGroups": "Erlösgruppen",
+    "vehicleOrders": "Fahrzeugbestellungen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
@@ -361,7 +362,9 @@
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub",
     "mechanicTimes": "Meine Zeiten",
-    "workshopLoanerWhoHad": "Wer hatte den Wagen?"
+    "workshopLoanerWhoHad": "Wer hatte den Wagen?",
+    "vehicleOrderNew": "Neue Fahrzeugbestellung",
+    "vehicleOrderDetail": "Fahrzeugbestellung"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

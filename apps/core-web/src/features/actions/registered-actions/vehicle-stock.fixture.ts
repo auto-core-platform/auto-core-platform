@@ -6,6 +6,11 @@ import { createVehiclePurchaseAddPriceAction } from '../vehicle-purchase-price-a
 import { createVehiclePurchaseReverseAction } from '../vehicle-purchase-reversal-actions'
 import { createVehicleSaleReverseAction } from '../vehicle-sale-reversal-actions'
 import {
+  createVehicleOrderActions,
+  createVehicleOrderDateAction,
+  createVehicleOrderListActions,
+} from '../vehicle-order-actions'
+import {
   createVehicleCostActions,
   createVehiclePurchaseActions,
   createVehicleSaleActions,
@@ -25,6 +30,9 @@ const tFinance = ((key: string) => key) as TFunction<'finance'>
 
 export const registeredVehicleStockActions = () => [
   ...Object.values(createVehicleCostActions(tVehicleStock)),
+  ...Object.values(createVehicleOrderListActions(tVehicleStock)),
+  ...Object.values(createVehicleOrderActions(tVehicleStock)),
+  createVehicleOrderDateAction(tVehicleStock),
   ...Object.values(createVehiclePhotoActions(tVehicleStock)),
   ...Object.values(createVehiclePurchaseActions(tVehicleStock)),
   createVehiclePurchaseConfirmTaxAction(tVehicleStock),

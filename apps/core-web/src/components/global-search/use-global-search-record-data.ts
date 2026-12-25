@@ -223,6 +223,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     vehicle_purchase: false,
     vehicle_listing: false,
     vehicle_sale: false,
+    vehicle_order: false,
     hr_leave: false,
     hr_employee: false,
     workshop_holiday: false,
