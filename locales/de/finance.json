@@ -179,6 +179,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
       "ROUNDING_ACCOUNT_MISSING": "Rundungskonto fehlt",
       "TRADE_IN_ACCOUNT_MISSING": "Inzahlungnahme-Konto fehlt",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Fahrzeugbestandskonto fehlt",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Verkäuferkonto fehlt",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
     },
     "documentKind": {
@@ -188,7 +190,9 @@
       "PURCHASE_INVOICE": "Eingangsrechnung",
       "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
       "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
-      "WRITE_OFF": "Ausbuchung"
+      "WRITE_OFF": "Ausbuchung",
+      "VEHICLE_PURCHASE": "Fahrzeugankauf",
+      "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
     },
     "missingAccount": {
       "action": "Konto nachtragen",
@@ -230,6 +234,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
       "ROUNDING_ACCOUNT_MISSING": "Rundungskonto im Exportprofil eintragen (RZL/BMD: auch Steuercode ohne USt).",
       "TRADE_IN_ACCOUNT_MISSING": "Im Exportprofil das Inzahlungnahme-Konto (marginScheme.tradeInAccount) setzen.",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Im Exportprofil das Fahrzeugbestandskonto setzen.",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Im Exportprofil das Verkäuferkonto für private Verkäufer setzen.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
     },
     "profileGaps": {
@@ -552,6 +558,7 @@
       "reversed": "Storniert",
       "sourceTradeIn": "Inzahlungnahme",
       "sourceTransfer": "Überweisung (manuell)",
+      "sourcePurchaseOffset": "Verrechnung Ankauf",
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}",
       "reversedBy": "Storniert von {{name}}"
@@ -1990,7 +1997,8 @@
       "BANK_TRANSFER": "Überweisung",
       "CREDIT_REFUND": "Auszahlung Guthaben",
       "CREDIT_OFFSET": "Verrechnung Guthaben",
-      "TRADE_IN_OFFSET": "Anrechnung Inzahlungnahme"
+      "TRADE_IN_OFFSET": "Anrechnung Inzahlungnahme",
+      "PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
     },
     "totals": {
       "region": "Summen",
@@ -2263,5 +2271,75 @@
     "costUnknown": "unbekannt",
     "documentFigures": "Umsatz {{revenue}} · Kosten {{cost}} · Rohertrag {{profit}}",
     "showMore": "Mehr anzeigen"
+  },
+  "vehiclePayables": {
+    "type": "Fahrzeugankauf",
+    "typeLabel": "Art der Verbindlichkeit",
+    "billsType": "Lieferantenrechnungen",
+    "summary": "Offen {{amount}} ({{count}}) · davon überfällig {{overdue}}",
+    "showAll": "Auch erledigte zeigen",
+    "empty": "Keine offenen Fahrzeugankäufe",
+    "loading": "Lädt …",
+    "loadFailed": "Fahrzeugankäufe konnten nicht geladen werden",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "page": "Seite {{page}} von {{pages}}",
+    "dueOn": "fällig {{date}}",
+    "payments": "Zahlungen",
+    "noPayments": "Noch keine Zahlung",
+    "cancelled": "Zahlung storniert",
+    "contractFile": "Vertragsdatei",
+    "contractSaved": "Vertrag gespeichert",
+    "status": {
+      "OPEN": "Offen",
+      "OVERDUE": "Überfällig",
+      "PAID": "Bezahlt",
+      "SETTLED_BY_SALE": "Verrechnet mit Verkauf",
+      "BOOKED_AS_BILL": "Als Lieferantenrechnung gebucht",
+      "CANCELLED": "Storniert",
+      "REFUND_DUE": "Rückforderung offen"
+    },
+    "facts": {
+      "amount": "Betrag",
+      "paid": "Bezahlt",
+      "open": "Offen",
+      "refund": "Zurückzubekommen",
+      "due": "Fällig"
+    },
+    "method": {
+      "BANK_TRANSFER": "Überweisung",
+      "CASH": "Bar mit Beleg",
+      "OFFSET": "Verrechnung"
+    },
+    "actions": {
+      "recordPayment": "Zahlung erfassen",
+      "cancelPayment": "Zahlung stornieren",
+      "uploadContract": "Vertrag hochladen",
+      "openContract": "Vertrag öffnen"
+    },
+    "form": {
+      "method": "Zahlungsart",
+      "invoice": "Offene Rechnung",
+      "chooseInvoice": "Rechnung wählen",
+      "amount": "Betrag (€)",
+      "paidAt": "Zahlungsdatum",
+      "receiptNumber": "Belegnummer",
+      "note": "Notiz",
+      "save": "Speichern",
+      "discard": "Abbrechen",
+      "saved": "Zahlung erfasst",
+      "cancelReason": "Stornogrund",
+      "confirmCancel": "Stornieren",
+      "reason": {
+        "noInvoice": "Keine offene Rechnung dieser Person",
+        "invoice": "Rechnung wählen",
+        "amount": "Betrag eingeben",
+        "tooHigh": "Betrag ist höher als offen",
+        "date": "Zahlungsdatum eingeben",
+        "receipt": "Belegnummer eingeben",
+        "cancelReason": "Stornogrund eingeben"
+      }
+    }
   }
 }

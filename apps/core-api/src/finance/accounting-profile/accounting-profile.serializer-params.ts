@@ -66,6 +66,9 @@ export type AccountingProfileSerializerParams = {
   stockAdjustmentAccount?: string;
   stockAdjustmentStockAccount?: string;
   purchaseExpenseAccount?: string;
+  /** AUT-4417: vehicle stock account and creditor account of private sellers. */
+  vehiclePurchaseStockAccount?: string;
+  vehiclePurchaseSellerAccount?: string;
 };
 
 /** Request-side shape before parsing: a PATCH may send only some margin fields. */
@@ -79,6 +82,8 @@ export type AccountingProfileSerializerParamsInput = {
   stockAdjustmentAccount?: string | null;
   stockAdjustmentStockAccount?: string | null;
   purchaseExpenseAccount?: string | null;
+  vehiclePurchaseStockAccount?: string | null;
+  vehiclePurchaseSellerAccount?: string | null;
 };
 
 const STEUERCODE_PATTERN = /^[0-9]{1,4}$/;
@@ -106,6 +111,8 @@ export function parseRoundingSerializerParams(
   | 'stockAdjustmentAccount'
   | 'stockAdjustmentStockAccount'
   | 'purchaseExpenseAccount'
+  | 'vehiclePurchaseStockAccount'
+  | 'vehiclePurchaseSellerAccount'
 > {
   if (!isPlainObject(value)) return {};
   const roundingAccount = parseOptionalAccountDigitParam(
@@ -124,6 +131,14 @@ export function parseRoundingSerializerParams(
     value.purchaseExpenseAccount,
     'serializerParams.purchaseExpenseAccount',
   );
+  const vehiclePurchaseStockAccount = parseOptionalAccountDigitParam(
+    value.vehiclePurchaseStockAccount,
+    'serializerParams.vehiclePurchaseStockAccount',
+  );
+  const vehiclePurchaseSellerAccount = parseOptionalAccountDigitParam(
+    value.vehiclePurchaseSellerAccount,
+    'serializerParams.vehiclePurchaseSellerAccount',
+  );
   const steuercode = parseSteuercodeValue(
     value.roundingSteuercode,
     'serializerParams.roundingSteuercode',
@@ -134,6 +149,8 @@ export function parseRoundingSerializerParams(
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
     ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
+    ...(vehiclePurchaseStockAccount ? { vehiclePurchaseStockAccount } : {}),
+    ...(vehiclePurchaseSellerAccount ? { vehiclePurchaseSellerAccount } : {}),
   };
 }
 
@@ -518,6 +535,8 @@ function mergeAccountAndRoundingFields(
     'stockAdjustmentAccount',
     'stockAdjustmentStockAccount',
     'purchaseExpenseAccount',
+    'vehiclePurchaseStockAccount',
+    'vehiclePurchaseSellerAccount',
   ] as const;
   const result: Record<string, unknown> = {};
   for (const key of keys) {

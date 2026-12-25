@@ -259,6 +259,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         errorMessage={finalize.errorMessage}
         errorSettingsPath={finalize.errorSettingsPath}
         onConfirm={finalize.confirm}
+        unbilledLines={finalize.unbilledLines}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}
         isOwner={isLegacyOwner(activeRole)}

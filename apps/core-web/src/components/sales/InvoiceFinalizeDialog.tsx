@@ -14,6 +14,8 @@ import {
 import { isCustomerBlocked } from "@/components/customers/CustomerBlockBadge"
 import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlockOverrideControl"
 import { InvoiceNumberSettingsLink } from "./InvoiceNumberSettingsLink"
+import { UnbilledQuantityNotice } from "./UnbilledQuantityNotice"
+import type { UnbilledLine } from "@/lib/invoice-unbilled-lines"
 
 interface InvoiceFinalizeDialogProps {
   open: boolean
@@ -23,6 +25,8 @@ interface InvoiceFinalizeDialogProps {
   /** Set when the error is fixed in the settings (taken invoice number). */
   errorSettingsPath?: string | null
   onConfirm: () => void
+  /** Set when the invoice bills less than the order; confirming then drops the rest. */
+  unbilledLines?: UnbilledLine[] | null
   customerBlockLevel?: string | null
   customerBlockReason?: string | null
   isOwner?: boolean
@@ -52,6 +56,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
     errorMessage,
     errorSettingsPath,
     onConfirm,
+    unbilledLines,
     customerBlockLevel,
     customerBlockReason,
     isOwner = false,
@@ -82,6 +87,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
               onOverrideReasonChange={(v) => onOverrideReasonChange?.(v)}
             />
           ) : null}
+          {unbilledLines ? <UnbilledQuantityNotice lines={unbilledLines} /> : null}
           {errorMessage ? (
             <p className="text-sm text-destructive" role="alert">
               {errorMessage}
@@ -100,7 +106,9 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
             onClick={onConfirm}
           >
             {isFinalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {t('sales:invoiceEditor.finalizeDialog.confirm')}
+            {unbilledLines
+              ? t('sales:invoiceEditor.finalizeDialog.unbilled.confirm')
+              : t('sales:invoiceEditor.finalizeDialog.confirm')}
             {isFinalizing ? (
               <span className="sr-only">{t('sales:invoiceEditor.finalizeDialog.finalizing')}</span>
             ) : null}
