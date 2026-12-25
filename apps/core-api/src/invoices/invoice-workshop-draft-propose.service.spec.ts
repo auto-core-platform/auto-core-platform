@@ -4,6 +4,7 @@ import {
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderPurpose,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { InvoiceWorkshopDraftProposeService } from './invoice-workshop-draft-propose.service.js';
 import { proposeInvoiceDraftFromOrderInputSchema } from './invoice-workshop-draft-propose.schema.js';
@@ -68,44 +69,59 @@ describe('InvoiceWorkshopDraftProposeService split invoicing guard (AUT-640)', (
 });
 
 describe('InvoiceWorkshopDraftProposeService lines digest (AUT-4354)', () => {
-  const service = new InvoiceWorkshopDraftProposeService(
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-  );
-  const digestOf = (percent?: number): string => {
-    const order = {
-      tasks: [
-        {
-          id: 'task-1',
-          line_items: [
-            {
-              id: 'line-1',
-              type: WorkshopLineItemType.PART,
-              description: 'Brake pad',
-              quantity: 1,
-              unit_price: 100,
-              tax_rate: 20,
-              ...(percent === undefined
-                ? {}
-                : {
-                    line_discount_type: DiscountType.PERCENTAGE,
-                    line_discount_value: percent,
-                  }),
-            },
-          ],
-        },
-      ],
+  const digestOf = async (percent?: number): Promise<unknown> => {
+    const line = {
+      id: 'line-1',
+      type: WorkshopLineItemType.PART,
+      description: 'Brake pad',
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(100),
+      ...(percent === undefined
+        ? {}
+        : {
+            line_discount_type: DiscountType.PERCENTAGE,
+            line_discount_value: new Prisma.Decimal(percent),
+          }),
     };
-    return service['digestBillableLines'](order as never, 'tenant-1', null, {
-      countryRate: new Prisma.Decimal(20),
-    } as never);
+    const prisma = {
+      workshopOrder: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'wo-1',
+          site_id: 'site-1',
+          status: WorkshopOrderStatus.COMPLETED,
+          customer_id: 'customer-1',
+          customer: {
+            id: 'customer-1',
+            first_name: 'Ada',
+            last_name: 'Test',
+            address_street: 'Testweg 1',
+            address_city: 'Wien',
+            address_zip: '1010',
+            address_country: 'AT',
+          },
+          tasks: [{ id: 'task-1', line_items: [line] }],
+        }),
+      },
+      site: { findFirst: jest.fn().mockResolvedValue(null) },
+      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+      revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new InvoiceWorkshopDraftProposeService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      {} as never,
+    );
+    const enriched = await service.enrichInput({
+      workshop_order_id: '00000000-0000-4000-8000-000000000001',
+    });
+    return (enriched as Record<string, unknown>).pinned_billable_digest;
   };
 
-  it('changes the digest when only the line discount changes', () => {
-    expect(digestOf(50)).not.toBe(digestOf(10));
-    expect(digestOf(0)).not.toBe(digestOf(10));
-    expect(digestOf(0)).toBe(digestOf());
+  it('changes the digest when only the line discount changes', async () => {
+    const tenPercent = await digestOf(10);
+    expect(await digestOf(50)).not.toBe(tenPercent);
+    expect(await digestOf(0)).not.toBe(tenPercent);
+    expect(await digestOf(0)).toBe(await digestOf());
   });
 });
