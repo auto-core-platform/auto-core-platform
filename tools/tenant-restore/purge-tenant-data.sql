@@ -79,6 +79,7 @@ VALUES
   ('workshop_estimate_sequences'),
   ('_VendorBrands'),
   ('accounting_exports'),
+  ('accounting_manual_bookings'),
   ('attendance_events'),
   ('autosign_connections'),
   ('bank_export_batches'),
@@ -305,6 +306,9 @@ VALUES
   ('_VendorBrands', 'vendors', 'B', 'id', 'CASCADE', 'CASCADE'),
   ('accounting_exports', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('accounting_exports', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('accounting_manual_bookings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('accounting_manual_bookings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('accounting_manual_bookings', 'users', 'marked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('agent_action_logs', 'agent_action_logs', 'tenant_id,reverted_by_log_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('agent_action_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('agent_policy_rules', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1638,6 +1642,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."autosign_connections"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."attendance_events"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."accounting_manual_bookings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."accounting_exports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

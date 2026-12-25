@@ -10576,6 +10576,195 @@
         ]
       }
     },
+    "/api/finance/accounting-export-not-exported": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_summary",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedRowDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/items": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_items",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STOCK_CORRECTION_NO_COST",
+                "PARTS_ISSUE",
+                "GOODS_RECEIPT",
+                "CUSTOMER_BANK_PAYMENT",
+                "CUSTOMER_CREDIT",
+                "SUPPLIER_PAYMENT",
+                "INTERNAL_WORK",
+                "VEHICLE_PREPARATION_COST",
+                "VEHICLE_COST_OF_SALE",
+                "SALES_DOCUMENT_UNSUPPORTED",
+                "SUPPLIER_DOCUMENT_UNSUPPORTED"
+              ]
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/mark": {
+      "put": {
+        "operationId": "AccountingExportNotExportedController_mark",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotExportedTargetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      },
+      "delete": {
+        "operationId": "AccountingExportNotExportedController_unmark",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STOCK_CORRECTION_NO_COST",
+                "PARTS_ISSUE",
+                "GOODS_RECEIPT",
+                "CUSTOMER_BANK_PAYMENT",
+                "CUSTOMER_CREDIT",
+                "SUPPLIER_PAYMENT",
+                "INTERNAL_WORK",
+                "VEHICLE_PREPARATION_COST",
+                "VEHICLE_COST_OF_SALE",
+                "SALES_DOCUMENT_UNSUPPORTED",
+                "SUPPLIER_DOCUMENT_UNSUPPORTED"
+              ]
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
     "/api/finance/accounting-export-readiness/invoices/{invoiceId}/missing-allocations": {
       "get": {
         "operationId": "AccountingAllocationBackfillController_missing",
@@ -55667,6 +55856,151 @@
           "tenantWideBlockers",
           "data",
           "meta"
+        ]
+      },
+      "ManualBookingMarkDto": {
+        "type": "object",
+        "properties": {
+          "markedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "markedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markedByName",
+          "markedAt"
+        ]
+      },
+      "NotExportedRowDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STOCK_CORRECTION_NO_COST",
+              "PARTS_ISSUE",
+              "GOODS_RECEIPT",
+              "CUSTOMER_BANK_PAYMENT",
+              "CUSTOMER_CREDIT",
+              "SUPPLIER_PAYMENT",
+              "INTERNAL_WORK",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE",
+              "SALES_DOCUMENT_UNSUPPORTED",
+              "SUPPLIER_DOCUMENT_UNSUPPORTED"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "total": {
+            "type": "string",
+            "nullable": true
+          },
+          "withoutCostCount": {
+            "type": "number"
+          },
+          "mark": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ManualBookingMarkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "kind",
+          "count",
+          "total",
+          "withoutCostCount",
+          "mark"
+        ]
+      },
+      "NotExportedItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-01-15"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "discount": {
+            "type": "string",
+            "nullable": true
+          },
+          "href": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "reference",
+          "party",
+          "quantity",
+          "amount",
+          "discount",
+          "href"
+        ]
+      },
+      "NotExportedTargetDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "example": "2026-01"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STOCK_CORRECTION_NO_COST",
+              "PARTS_ISSUE",
+              "GOODS_RECEIPT",
+              "CUSTOMER_BANK_PAYMENT",
+              "CUSTOMER_CREDIT",
+              "SUPPLIER_PAYMENT",
+              "INTERNAL_WORK",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE",
+              "SALES_DOCUMENT_UNSUPPORTED",
+              "SUPPLIER_DOCUMENT_UNSUPPORTED"
+            ]
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "month",
+          "kind"
         ]
       },
       "MissingAllocationLineDto": {

@@ -109,6 +109,48 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "notExported": {
+      "title": "Not in the booking file",
+      "hintLabel": "About this list",
+      "hint": "Accounting has to book these events by hand. Not listed because ACP does not record it: manufacturer support without a supplier credit. The period of supply is not yet in the file.",
+      "nothingMissing": "Nothing missing",
+      "loading": "Loading …",
+      "loadError": "Could not load the list",
+      "entries_one": "{{count}} item",
+      "entries_other": "{{count}} items",
+      "noCost": "no cost",
+      "withoutCost": "{{count}} without cost",
+      "items": "Single items",
+      "mark": "Booked by hand",
+      "unmark": "Remove mark",
+      "markedBy": "Booked by hand · {{name}}, {{date}}",
+      "csv": "CSV",
+      "more": "Load more",
+      "unknownUser": "Unknown",
+      "columns": {
+        "date": "Date",
+        "reference": "Document / part",
+        "party": "Partner",
+        "quantity": "Quantity",
+        "amount": "Amount",
+        "discount": "Discount"
+      },
+      "quantity": "Qty {{value}}",
+      "discount": "Discount {{value}}",
+      "kinds": {
+        "STOCK_CORRECTION_NO_COST": "Stock correction without cost",
+        "PARTS_ISSUE": "Parts issued",
+        "GOODS_RECEIPT": "Goods received and returns",
+        "CUSTOMER_BANK_PAYMENT": "Customer bank payment",
+        "CUSTOMER_CREDIT": "Credit refunded or offset",
+        "SUPPLIER_PAYMENT": "Supplier payment",
+        "INTERNAL_WORK": "Internal work",
+        "VEHICLE_PREPARATION_COST": "Car preparation cost",
+        "VEHICLE_COST_OF_SALE": "Cost of sold car",
+        "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
+        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Supplier document not in format"
+      }
+    },
     "creditorAccount": {
       "action": "Enter creditor account",
       "label": "Creditor # *",

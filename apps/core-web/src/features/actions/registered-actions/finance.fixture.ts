@@ -5,6 +5,7 @@ import {
   createAccountingExportCloseMonthAction,
   createAccountingExportCreateAction,
   createAccountingExportReadinessEmptyActions,
+  createNotExportedActions,
   createSetCreditorAccountAction,
 } from '../accounting-export-readiness-actions'
 import { createBankReconciliationActions } from '../bank-reconciliation-actions'
@@ -34,6 +35,7 @@ export const registeredFinanceActions = () => [
   createAccountingExportCloseMonthAction(t),
   createAccountingExportCreateAction(t),
   ...Object.values(createAccountingExportReadinessEmptyActions(t)),
+  ...Object.values(createNotExportedActions(t)),
   ...createBankReconciliationActions(t),
   ...Object.values(createCreditNoteDraftActions(t)),
   ...Object.values(createCreditNoteListActions(t)),
