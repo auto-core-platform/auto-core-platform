@@ -2,7 +2,7 @@
 title: "Parts Price Groups and Site Prices"
 date: "2026-12-24"
 module: Sales
-status: proposed
+status: accepted
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, parts, pricing, customer, migration]
@@ -12,7 +12,7 @@ tags: [feature-spec, parts, pricing, customer, migration]
 
 ## Summary
 
-Customers can have a parts price group with ordered rules. Every document line gets its price from one function and shows where the price came from. The decision and the reasons are in [ADR-0056](../../01-ADR/2026-12-24-parts-price-groups.md). Status: proposed; nothing here is implemented.
+Customers can have a parts price group with ordered rules. Every document line gets its price from one function and shows where the price came from. The decision and the reasons are in [ADR-0056](../../01-ADR/2026-12-24-parts-price-groups.md). Status: accepted on 2026-12-25; nothing here is implemented yet.
 
 ## User Stories
 
@@ -46,7 +46,7 @@ The import of open workshop orders (AUT-631, in `main` since 24 December 2026) c
 
 Rules: workshop lines accept only `PERCENTAGE` (`DiscountType`) in the first version. On a line with a gross price the percentage applies to the gross line total. When a goodwill line is split, the net after discount is split and the two parts carry no discount of their own.
 
-## Database Impact (proposed)
+## Database Impact
 
 | Table | Fields |
 |---|---|
@@ -99,7 +99,7 @@ A net price below cost is a warning on the line, not a refusal. A user without p
 
 **When prices are calculated.** When a line is created, and on "recalculate prices". Changing the quantity does not change the price. Changing the customer, the bill-to customer or the cost bearer asks whether prices are recalculated. Lines with a manual price stay as they are.
 
-## API (proposed)
+## API
 
 - `POST /api/parts-prices/resolve`: customer, bill-to customer, vehicle (optional, required for warranty and internal lines on a workshop order), site, cost bearer and part ids → price, discount, source, group and "below cost" per part. Used by all screens.
 - `GET/POST/PATCH /api/parts-price-groups`, with nested rules saved as one ordered list

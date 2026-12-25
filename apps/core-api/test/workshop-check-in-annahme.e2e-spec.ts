@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -267,7 +268,7 @@ describe('Workshop check-in Annahme checklist (e2e)', () => {
         status: 'INTAKE',
       },
     });
-    const raceCheckInId = '52500000-0000-4000-8000-000000000565';
+    const raceCheckInId = randomUUID(); // a fixed id would already be taken on a retry of this test
 
     const [first, second] = await Promise.all([
       request(app.getHttpServer())

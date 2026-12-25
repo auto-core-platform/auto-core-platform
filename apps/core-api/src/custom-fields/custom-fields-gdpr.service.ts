@@ -484,6 +484,16 @@ export class CustomFieldsGdprService {
           data: { custom_fields: {} },
         });
 
+        // AUT-4292: the endpoint and buyer reference of the recipient records are personal data.
+        await tx.eInvoiceRecipientRequirement.updateMany({
+          where: { tenant_id: tenantId, customer_id: customerId },
+          data: {
+            electronic_address: null,
+            electronic_address_scheme: null,
+            buyer_reference: null,
+          },
+        });
+
         // Waits for orders and invoices that are being created for this customer, so the re-check below sees them.
         await lockSingleTenantTableRow(tx, 'customers', tenantId, customerId);
         const locked = await tx.customer.findFirst({

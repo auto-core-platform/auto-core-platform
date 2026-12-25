@@ -1,7 +1,7 @@
 ---
 title: "§57a external result exchange: first EBV inbound slice"
 date: "2026-10-16"
-module: "Vehicles"
+module: "Vehicle"
 status: accepted
 linear-project: "Austria Market Roadmap"
 linear-milestone: "E5 — Digital inspection integrations"

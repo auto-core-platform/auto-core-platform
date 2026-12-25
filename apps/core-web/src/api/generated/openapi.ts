@@ -7144,6 +7144,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legal-entities/{id}/e-invoicing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EInvoiceController_getSeller"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["EInvoiceController_updateSeller"];
+        trace?: never;
+    };
+    "/api/customers/{id}/e-invoice-recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EInvoiceController_listRecipients"];
+        put: operations["EInvoiceController_upsertRecipient"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/e-invoice-recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EInvoiceController_getInvoiceRecipient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["EInvoiceController_updateInvoiceRecipient"];
+        trace?: never;
+    };
     "/api/credit-notes/capped-count": {
         parameters: {
             query?: never;
@@ -22656,6 +22704,85 @@ export interface components {
             logsTruncated: boolean;
             /** @description True when more audit rows exist than returned. */
             auditEntriesTruncated: boolean;
+        };
+        EInvoiceSellerResponseDto: {
+            entitled: boolean;
+            enabled: boolean;
+            profile_codes: string[];
+            seller_contact_name: string | null;
+            electronic_address: string | null;
+            electronic_address_scheme: string | null;
+            payment_means_code: string | null;
+            missing_fields: ("name" | "address" | "tax_id" | "payment_means_code" | "iban" | "seller_contact_name" | "phone" | "email" | "electronic_address")[];
+            missing_gates: ("G1_RENDERING" | "G1_PACKAGING" | "G1_VALIDATION" | "G2_BUNDLE" | "G3_ACCEPTANCE")[];
+        };
+        UpdateEInvoiceSellerDto: {
+            electronic_address?: string | null;
+            /** @enum {string|null} */
+            electronic_address_scheme?: "EM" | "0204" | "0088" | "0060" | "9930" | "9914" | null;
+            seller_contact_name?: string | null;
+            /** @enum {string|null} */
+            payment_means_code?: "58" | "30" | "10" | null;
+            profile_codes: ("ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0")[];
+            enabled: boolean;
+        };
+        EInvoiceSellerOptionDto: {
+            id: string;
+            name: string;
+        };
+        EInvoiceRecipientDto: {
+            legal_entity_id: string;
+            /** @enum {string} */
+            customer_type: "B2C" | "B2B" | "B2G";
+            required_profile: string | null;
+            preferred_profile: string | null;
+            electronic_address: string | null;
+            electronic_address_scheme: string | null;
+            buyer_reference: string | null;
+        };
+        EInvoiceRecipientsResponseDto: {
+            /** @description False while no company of the tenant uses e-invoicing. */
+            available: boolean;
+            sellers: components["schemas"]["EInvoiceSellerOptionDto"][];
+            recipients: components["schemas"]["EInvoiceRecipientDto"][];
+        };
+        UpsertEInvoiceRecipientDto: {
+            electronic_address?: string | null;
+            /** @enum {string|null} */
+            electronic_address_scheme?: "EM" | "0204" | "0088" | "0060" | "9930" | "9914" | null;
+            legal_entity_id: string;
+            /** @enum {string} */
+            customer_type: "B2C" | "B2B" | "B2G";
+            /** @enum {string|null} */
+            required_profile?: "ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0" | null;
+            /** @enum {string|null} */
+            preferred_profile?: "ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0" | null;
+            buyer_reference?: string | null;
+        };
+        InvoiceEInvoiceValuesDto: {
+            e_invoice_profile: string | null;
+            electronic_address: string | null;
+            electronic_address_scheme: string | null;
+            buyer_reference: string | null;
+            purchase_order_reference: string | null;
+        };
+        InvoiceEInvoiceResponseDto: {
+            /** @description False while neither the seller nor the draft uses it. */
+            relevant: boolean;
+            /** @enum {string|null} */
+            customer_type: "B2C" | "B2B" | "B2G" | null;
+            overrides: components["schemas"]["InvoiceEInvoiceValuesDto"];
+            /** @description What the recipient record contributes where no override is set. */
+            defaults: components["schemas"]["InvoiceEInvoiceValuesDto"];
+        };
+        UpdateInvoiceEInvoiceDto: {
+            electronic_address?: string | null;
+            /** @enum {string|null} */
+            electronic_address_scheme?: "EM" | "0204" | "0088" | "0060" | "9930" | "9914" | null;
+            /** @enum {string|null} */
+            e_invoice_profile?: "ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0" | null;
+            buyer_reference?: string | null;
+            purchase_order_reference?: string | null;
         };
         /** @enum {string} */
         CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
@@ -42565,6 +42692,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentActionTraceDetailResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_getSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceSellerResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_updateSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEInvoiceSellerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceSellerResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_listRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceRecipientsResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_upsertRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertEInvoiceRecipientDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceRecipientDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_getInvoiceRecipient: {
+        parameters: {
+            query?: {
+                customerId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_updateInvoiceRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInvoiceEInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEInvoiceResponseDto"];
                 };
             };
         };

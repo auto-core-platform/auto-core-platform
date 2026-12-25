@@ -164,6 +164,10 @@ export class WorkshopCheckInService {
     const existingById = await this.prisma.workshopCheckIn.findFirst({
       where: { tenant_id: tenantId, id: dto.id },
     });
+    // The same request sent twice can commit between the two reads: then this is the check-in of this order.
+    if (existingById?.workshop_order_id === orderId) {
+      return this.resolveConcurrentCreate(tenantId, orderId, dto.id);
+    }
     if (existingById) {
       throw new ConflictException({
         code: CHECK_IN_ERROR_CODES.CHECK_IN_EXISTS,
@@ -216,15 +220,23 @@ export class WorkshopCheckInService {
       if (!isCheckInUniqueViolation(error)) {
         throw error;
       }
-      const body = await resolveCreateUniqueViolation(
-        this.prisma,
-        (row) => this.toResponse(row),
-        tenantId,
-        orderId,
-        dto.id,
-      );
-      return { body, created: false };
+      return this.resolveConcurrentCreate(tenantId, orderId, dto.id);
     }
+  }
+
+  private async resolveConcurrentCreate(
+    tenantId: string,
+    orderId: string,
+    requestedId: string,
+  ): Promise<WorkshopCheckInCreateResult> {
+    const body = await resolveCreateUniqueViolation(
+      this.prisma,
+      (row) => this.toResponse(row),
+      tenantId,
+      orderId,
+      requestedId,
+    );
+    return { body, created: false };
   }
 
   async get(orderId: string): Promise<WorkshopCheckInResponseDto | null> {
