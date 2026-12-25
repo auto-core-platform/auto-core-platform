@@ -23,6 +23,27 @@
       "serverConfirmedReason": "The server renders and archives the contract version; there is nothing to show before it is stored."
     },
     {
+      "operationId": "vehiclePayable.recordPayment",
+      "owningHook": "useRecordVehiclePayment",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A payment books money against a purchase; the server checks the open amount under a lock."
+    },
+    {
+      "operationId": "vehiclePayable.cancelPayment",
+      "owningHook": "useCancelVehiclePayment",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a payment reopens the payable and, for an offset, the sales invoice; only the server can decide that."
+    },
+    {
+      "operationId": "vehiclePayable.uploadContract",
+      "owningHook": "useUploadVehicleContract",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
+    },
+    {
       "operationId": "vendorCreditNote.create",
       "owningHook": "useCreateVendorCreditNote",
       "sourceFile": "api/vendor-credit-notes.ts",

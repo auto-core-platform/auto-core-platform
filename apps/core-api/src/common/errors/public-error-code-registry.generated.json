@@ -4384,6 +4384,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
+      "public": true,
+      "params": [
+        "purchaseNumber"
+      ]
+    },
     "PURCHASE_NUMBER_UNWRITABLE": {
       "public": false,
       "params": []
@@ -4840,6 +4846,13 @@
     "SALES_ORDER_NO_ITEMS": {
       "public": true,
       "params": []
+    },
+    "SALES_ORDER_QUANTITY_UNBILLED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "unbilledLines"
+      ]
     },
     "SALES_ORDER_STALE": {
       "public": true,
@@ -6002,6 +6015,38 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PAYABLE_AMOUNT_EXCEEDS_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_CASH_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_NOT_PAYABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_OFFSET_TARGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_RECEIPT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PHOTO_BUSY": {
       "public": true,
       "params": []
@@ -6217,7 +6262,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SELLER_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_STALE_PROPOSAL": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_STOCK_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },

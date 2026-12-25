@@ -2291,6 +2291,13 @@
         "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
         "accountLabel": "Rundungskonto",
         "steuercodeLabel": "Steuercode ohne USt"
+      },
+      "vehicleAccounts": {
+        "title": "Fahrzeugankauf",
+        "infoAria": "Info zu den Konten für Fahrzeugankäufe",
+        "info": "Ankäufe werden auf das Fahrzeugbestandskonto gegen den Verkäufer gebucht. Lieferanten nutzen ihr Kreditorenkonto, private Verkäufer das Verkäuferkonto. Ohne Konto wird der Ankauf nicht exportiert.",
+        "stockLabel": "Fahrzeugbestandskonto",
+        "sellerLabel": "Verkäuferkonto (privat)"
       }
     },
     "shopSupplies": {
@@ -2518,7 +2525,9 @@
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
         "PURCHASE_INVOICE": "Eingangsrechnung",
         "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
-        "WRITE_OFF": "Ausbuchung"
+        "WRITE_OFF": "Ausbuchung",
+        "VEHICLE_PURCHASE": "Fahrzeugankauf",
+        "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
       }
     },
     "changes": {

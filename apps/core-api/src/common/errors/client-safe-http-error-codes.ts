@@ -259,6 +259,32 @@ function sanitizeClientSafeAlreadyOrdered(
   return rows.length > 0 ? rows : undefined;
 }
 
+const UNBILLED_LINE_KEYS = [
+  'description',
+  'ordered',
+  'billed',
+  'missing',
+] as const;
+
+/** Order lines an invoice does not bill in full (AUT-4437): only complete rows with the listed text fields. */
+function sanitizeClientSafeUnbilledLines(
+  value: unknown,
+): Array<Record<string, string | null>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows = value.filter(isRecord).flatMap((row) => {
+    const picked = UNBILLED_LINE_KEYS.flatMap((key) =>
+      typeof row[key] === 'string' ? [[key, row[key]] as const] : [],
+    );
+    const itemNo = typeof row.itemNo === 'string' ? row.itemNo : null;
+    return picked.length === UNBILLED_LINE_KEYS.length
+      ? [{ ...Object.fromEntries(picked), itemNo }]
+      : [];
+  });
+  return rows.length > 0 ? rows : undefined;
+}
+
 const STRUCTURED_DETAIL_SANITIZERS: Record<
   string,
   ((value: unknown) => unknown) | undefined
@@ -269,6 +295,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   candidates: sanitizeClientSafeCustomerCandidates,
   vehicle: sanitizeClientSafeConflictVehicle,
   tyreSets: sanitizeClientSafeTyreSetLinks,
+  unbilledLines: sanitizeClientSafeUnbilledLines,
 };
 
 export function pickClientSafeHttpErrorStructuredDetails(

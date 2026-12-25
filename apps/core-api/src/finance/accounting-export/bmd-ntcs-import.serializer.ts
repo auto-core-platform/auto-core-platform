@@ -1,3 +1,4 @@
+import { isPlainBookingKind } from './accounting-export.types.js';
 import { createHash } from 'node:crypto';
 import {
   buildReadableExportFilename,
@@ -141,7 +142,7 @@ export function buildBmdNtcsBookingFields(
     // Incoming bills are only loaded for DATEV profiles (AUT-1541).
     throw new Error('BMD export does not support incoming bills');
   }
-  if (row.documentKind === 'STOCK_ADJUSTMENT') {
+  if (isPlainBookingKind(row.documentKind)) {
     return buildBmdStockAdjustmentFields(row);
   }
   // A reversal (AUT-2954) debits again, on the open item of the original invoice.

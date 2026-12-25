@@ -24,6 +24,9 @@ import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
+import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
+import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
+import { VehiclePayableService } from './payables/vehicle-payable.service.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { VehicleSaleController } from './vehicle-sale.controller.js';
@@ -67,6 +70,7 @@ import {
   controllers: [
     VehiclePurchaseController,
     AnkaufvertragController,
+    VehiclePayableController,
     VehicleSaleController,
     VehicleStockController,
     VehicleMediaController,
@@ -80,6 +84,8 @@ import {
     VehiclePurchaseReversalService,
     VehiclePurchaseTaxService,
     VehiclePurchaseOpeningService,
+    VehiclePayableService,
+    VehiclePayableContractService,
     VehicleSaleTaxService,
     VehicleSaleService,
     VehicleSaleTransitionService,

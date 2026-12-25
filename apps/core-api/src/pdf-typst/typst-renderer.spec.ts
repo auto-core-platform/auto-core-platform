@@ -8,6 +8,7 @@ import {
   itemTable,
   installTypst,
   logoPng,
+  textRuns,
 } from './typst-pdf.spec.support.js';
 import { TypstRenderer } from './typst-renderer.js';
 
@@ -72,16 +73,39 @@ describe('TypstRenderer', () => {
         await renderer.render({ tenantId: 'tenant-a', snapshot, logoPng }),
       );
 
-      // Bands are the only filled shapes 2 mm high.
-      const bands = (pages[0]?.shapes ?? []).filter(
-        (shape) => Math.abs(shape.height - (2 * 72) / 25.4) < 0.1,
-      );
+      // Bands are the only shapes 2 mm high.
+      const bandHigh = (shape: { height: number }) =>
+        Math.abs(shape.height - (2 * 72) / 25.4) < 0.1;
+      const bands = (pages[0]?.shapes ?? []).filter(bandHigh);
+      // A band set to "none" leaves no empty box behind.
+      expect(pages[0]?.outlines.filter(bandHigh)).toEqual([]);
       const fills = (top: boolean) =>
         bands.filter((band) => band.y > 421 === top).map((band) => band.fill);
       expect(fills(true)).toEqual(headerFills);
       expect(fills(false)).toEqual(footerFills);
     },
   );
+
+  it('keeps the rule above the total clear of the figures', async () => {
+    const blocks = [
+      {
+        type: 'totals' as const,
+        rows: [
+          { label: 'Netto:', value: '€ 100,00' },
+          { label: 'Brutto:', value: '€ 120,00', strong: true },
+        ],
+      },
+    ];
+    const pdf = await render({ blocks });
+
+    const { pages } = await inspectPdf(pdf);
+    const total = (await textRuns(pdf)).find((run) => run.text === '€ 120,00');
+    const rules = pages[0]?.outlines.filter((line) => line.height === 0) ?? [];
+
+    expect(rules).toHaveLength(1);
+    // Figures of the 11 pt total reach about 8 pt above the baseline.
+    expect((rules[0]?.y ?? 0) - (total?.y ?? 0)).toBeGreaterThan(10);
+  });
 
   it.each([
     ['#e5e7eb', '#000000'],

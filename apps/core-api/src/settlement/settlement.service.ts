@@ -128,6 +128,7 @@ export class SettlementService {
               PaymentMethod.CREDIT_REFUND,
               PaymentMethod.CREDIT_OFFSET,
               PaymentMethod.TRADE_IN_OFFSET,
+              PaymentMethod.PURCHASE_OFFSET,
             ],
           },
           ...filter,
@@ -157,7 +158,11 @@ export class SettlementService {
             { method: PaymentMethod.TRADE_IN_OFFSET },
             {
               method: {
-                in: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+                in: [
+                  PaymentMethod.CREDIT_REFUND,
+                  PaymentMethod.CREDIT_OFFSET,
+                  PaymentMethod.PURCHASE_OFFSET,
+                ],
               },
             },
             {
