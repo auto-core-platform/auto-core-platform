@@ -30,6 +30,8 @@ export interface TaskLineItemInput {
   actualHours?: number | null
   internalCostRate?: number | null
   catalogItemId?: string | null
+  standardFeeId?: string | null
+  standardFeeAuto?: boolean
   taxRate?: number
   taxReason?: string | null
   partExecutionStatus?: string | null
@@ -56,6 +58,8 @@ export function buildUiLineItems(
     catalogItemId: item.catalogItemId ?? null,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
+    standardFeeId: item.standardFeeId ?? undefined,
+    standardFeeAuto: item.standardFeeAuto,
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
@@ -76,14 +80,16 @@ function newLineFields({
   catalogItemId,
   standardTimeSource,
   standardTimeFitmentId,
+  standardFeeId,
 }: Pick<
   TaskLineItemInput,
-  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId'
+  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId' | 'standardFeeId'
 >): Partial<ReplaceWorkshopTaskLineItemPayload> {
   return {
     ...(type === 'PART' && catalogItemId ? { catalogItemId } : {}),
     ...(standardTimeSource ? { standardTimeSource } : {}),
     ...(standardTimeFitmentId ? { standardTimeFitmentId } : {}),
+    ...(standardFeeId ? { standardFeeId } : {}),
   }
 }
 
@@ -105,6 +111,7 @@ export function buildApiLineItemsPayload(
       catalogItemId,
       standardTimeSource,
       standardTimeFitmentId,
+      standardFeeId,
       taxRate,
       taxReason,
     }) => {
@@ -127,7 +134,7 @@ export function buildApiLineItemsPayload(
         // Only new lines send these; saved lines keep theirs on the server.
         Object.assign(
           payload,
-          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId }),
+          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, standardFeeId }),
         )
       }
 

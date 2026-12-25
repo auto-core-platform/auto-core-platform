@@ -1,6 +1,7 @@
 import type { LegalEntityRecord } from '@/api/site-admin'
 import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
 import { ShopSuppliesCard } from '../ShopSuppliesCard'
+import { StandardFeesCard } from '../StandardFeesCard'
 import { LegalEntityAccountingSummary } from '../LegalEntityAccountingSummary'
 import { LegalEntitySectionNav } from '../LegalEntitySectionNav'
 import type { LegalEntitySection } from '../legal-entity-sections'
@@ -25,6 +26,7 @@ export function LegalEntityDetail({
       <div hidden={section !== 'shop-supplies'}>
         <ShopSuppliesCard entity={entity} onSaved={onSaved} />
       </div>
+      {section === 'standard-fees' ? <StandardFeesCard entity={entity} /> : null}
       {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
       <div hidden={section !== 'branding'}>
         <DocumentBrandingSettings entity={entity} />

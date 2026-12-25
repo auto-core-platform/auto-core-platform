@@ -65,6 +65,15 @@ Source categories can include revenue groups, labor and workshop services, manua
 Invoice issuance checks both seller identity and accounting mappings before it consumes an invoice number or changes stock. Complete the readiness panels before finalizing or issuing an invoice.
 </Warning>
 
+## Standard fees
+
+**Standard fees** such as old oil, tyre or battery disposal are set up per legal entity: **Name**, **Net price**, **VAT**, **Revenue group** and **Charged** (once per order, per piece or per unit of the part). ACP ships no fees and no prices. Each site can set its own price or switch a fee off.
+
+- With triggers (labour operation, labour category, part or a part's revenue group) the fee appears on the workshop order as its own line marked **automatic**. The quantity follows the trigger until you change it by hand.
+- A removed fee does not come back on that order. If the trigger is removed, the untouched fee goes too.
+- Without a trigger, find the fee in the order's line search.
+- Warranty and internal lines get no fee. A price change does not affect existing orders.
+
 ## What happens after an invoice is issued
 
 ACP snapshots the seller identity, payment and supply terms, and accounting allocation when the invoice is finalized or issued. Later edits to a legal entity do not rewrite the data already stored on that invoice.

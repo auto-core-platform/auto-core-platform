@@ -10,6 +10,7 @@ interface EditableLineItem {
   unitPrice: number;
   partExecutionStatus?: string | null;
   standardTimeSource?: string | null;
+  standardFeeId?: string | null;
 }
 
 /** Adds a line, or adds its quantity to the line with the same type and item number. */
@@ -24,6 +25,8 @@ export function mergeLineItem<T extends EditableLineItem>(
       item.standardTimeSource !== "CHOSEN" &&
       item.partExecutionStatus !== 'CANCELLED' &&
       item.type === next.type &&
+      // All standard fees share one item number, so each only adds up with itself.
+      (item.standardFeeId ?? null) === (next.standardFeeId ?? null) &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
   );
   if (!existing) return { items: [...lineItems, next], mergedId: null };
