@@ -10,7 +10,7 @@ import BurnInReporter from '../e2e-burn-in/reporter.mjs'
 import { UNMOCKED_API_ANNOTATION, recordUnmockedApi } from '../e2e-burn-in/unmocked-api'
 import { describeUnmockedApi } from '../e2e/fixtures/unmocked-api-message'
 import { UNMOCKED_API_HEADER, e2eMarkUnmockedApiPlugin } from '../vite-plugins/e2e-mark-unmocked-api'
-import { planBurnIn, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
+import { mergeResults, planBurnIn, planParts, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
 
 describe('planBurnIn', () => {
   it('takes the shortest specs first and names the ones over the budget', () => {
@@ -31,9 +31,53 @@ describe('planBurnIn', () => {
   })
 })
 
+describe('planParts', () => {
+  it.each([
+    [9, [10]],
+    [19, [10]],
+    [36, [5, 5]],
+    [43, [4, 3, 3]],
+    [94, [2, 2, 2, 2, 2]],
+    [152, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
+    // A single spec over the budget: more than ten parts would run nothing.
+    [370, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
+  ])('splits the ten runs of %i s of test time into %j', (seconds, runs) => {
+    expect(planParts(['e2e/a.spec.ts'], { 'e2e/a.spec.ts': seconds })).toEqual(runs)
+  })
+
+  it('always plans ten runs, also without a spec', () => {
+    for (let seconds = 1; seconds < 250; seconds += 1) {
+      const runs = planParts(['e2e/a.spec.ts'], { 'e2e/a.spec.ts': seconds })
+      expect(runs.reduce((sum, count) => sum + count, 0)).toBe(10)
+      expect(Math.min(...runs)).toBeGreaterThan(0)
+    }
+    expect(planParts([], {})).toEqual([10])
+  })
+})
+
 const passed = { project: 'chromium', file: 'e2e/a.spec.ts', title: 'works', planned: 10, runs: 10, failures: 0, error: null }
 
 const onlyA = { selected: ['e2e/a.spec.ts'], leftOut: [] }
+
+describe('mergeResults', () => {
+  const part = (extra: object = {}) => ({ errors: [], tests: [{ ...passed, planned: 5, runs: 5, unmocked: { 'GET /api/x': 1 }, ...extra }] })
+
+  it('adds up the runs of the same test and keeps the first error', () => {
+    const { errors, tests } = mergeResults([part(), part({ failures: 2, error: 'too early', unmocked: { 'GET /api/x': 2, 'GET /api/y': 1 } })])
+    expect(errors).toEqual([])
+    expect(tests).toEqual([{ ...passed, failures: 2, error: 'too early', unmocked: { 'GET /api/x': 3, 'GET /api/y': 1 } }])
+  })
+
+  it('keeps tests apart that differ only in the project', () => {
+    expect(mergeResults([part(), part({ project: 'chromium-mobile' })]).tests).toHaveLength(2)
+  })
+
+  it('never reports success when a part is missing or broke', () => {
+    const merged = mergeResults([part(), null, { errors: ['Timed out'], tests: [] }])
+    expect(merged.errors).toEqual(['Part 2 wrote no results, see its job log.', 'Part 3: Timed out'])
+    expect(toBurnInSummary(merged, onlyA)).toContain('### UI burn-in incomplete: 5 of 5 runs (advisory)')
+  })
+})
 
 describe('unknownSpecs', () => {
   it('finds misspelled names and accepts both path styles', () => {

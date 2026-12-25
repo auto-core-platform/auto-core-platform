@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 type Step = { name: string; id?: string; if?: string; run?: string; 'continue-on-error'?: boolean; 'timeout-minutes'?: number; env?: Record<string, string> }
-type Job = { name: string; if?: string; needs?: string[]; outputs?: Record<string, string>; steps: Step[]; 'timeout-minutes'?: number; 'continue-on-error'?: boolean }
+type Job = { name: string; if?: string; needs?: string[]; outputs?: Record<string, string>; steps: Step[]; 'timeout-minutes'?: number; 'continue-on-error'?: boolean; strategy?: { matrix: Record<string, string> } }
 type Workflow = { on: Record<string, { paths?: string[] } | null>; permissions: Record<string, string>; jobs: Record<string, Job> }
 
 // js-yaml ships no types.
@@ -17,6 +17,7 @@ const read = (file: string) => load(readFileSync(resolve(workflowsDir, file), 'u
 describe('.github/workflows/ui-burn-in.yaml', () => {
   const workflow = read('ui-burn-in.yaml')
   const burnIn = workflow.jobs['burn-in']
+  const part = workflow.jobs['burn-in-part']
 
   it('names every job "(advisory)", because the orchestrator treats other failed checks as red CI', () => {
     for (const job of Object.values(workflow.jobs)) expect(job.name).toMatch(/ \(advisory\)$/)
@@ -25,18 +26,28 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
   it('runs only for changed UI specs and never in the merge queue or on main', () => {
     expect(Object.keys(workflow.on).sort()).toEqual(['pull_request', 'workflow_dispatch'])
     expect(workflow.on.pull_request?.paths).toContain('apps/core-web/e2e/**/*.spec.ts')
-    expect(burnIn.if).toBe("needs.plan.outputs.specs != ''")
+    expect(part.if).toBe("needs.plan.outputs.specs != ''")
+    expect(burnIn.if).toBe("${{ !cancelled() && needs.plan.outputs.specs != '' }}")
   })
 
-  it('lets only the test run itself fail without failing the job', () => {
-    const tolerant = burnIn.steps.filter((step) => step['continue-on-error'])
-    expect(tolerant.map((step) => step.id)).toEqual(['burn-in'])
+  it('lets only the test run and its summary fail without failing the job', () => {
+    const tolerant = (job: Job) => job.steps.filter((step) => step['continue-on-error']).map((step) => step.name)
+    expect(tolerant(part)).toEqual(['Run the changed UI specs'])
+    expect(tolerant(burnIn)).toEqual(['Download the results of all parts', 'Add up the ten runs of every test'])
+    expect(part['continue-on-error']).toBeUndefined()
     expect(burnIn['continue-on-error']).toBeUndefined()
+  })
+
+  it('gives the parts the runs of the plan, and the summary the same plan', () => {
+    const envOf = (job: Job, name: string) => job.steps.map((step) => step.env?.[name]).find(Boolean)
+    expect(part.strategy?.matrix).toEqual({ part: '${{ fromJSON(needs.plan.outputs.parts) }}' })
+    expect(envOf(part, 'BURN_IN_RUNS')).toBe('${{ matrix.part.runs }}')
+    expect(envOf(burnIn, 'BURN_IN_PARTS')).toBe('${{ needs.plan.outputs.parts }}')
   })
 
   it('compares with the base commit only when a test reached the limit, in a job of its own that stays green', () => {
     const { compare } = workflow.jobs
-    expect(compare.if).toBe("needs.burn-in.outputs.compare == 'true'")
+    expect(compare.if).toBe("${{ !cancelled() && needs.burn-in.outputs.compare == 'true' }}")
     expect(burnIn.outputs?.compare).toBe('${{ steps.burn-in.outputs.compare }}')
     expect(compare['timeout-minutes']).toBeLessThanOrEqual(20)
     const commands = compare.steps.filter((step) => step.run && step.id !== 'base')
@@ -53,7 +64,8 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
   })
 
   it('has a time limit and read-only permissions', () => {
-    expect(burnIn['timeout-minutes']).toBeLessThanOrEqual(25)
+    expect(part['timeout-minutes']).toBeLessThanOrEqual(12)
+    expect(burnIn['timeout-minutes']).toBeLessThanOrEqual(5)
     expect(workflow.permissions).toEqual({ contents: 'read' })
   })
 })

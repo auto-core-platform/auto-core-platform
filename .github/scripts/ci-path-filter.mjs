@@ -227,6 +227,7 @@ function shardList(count) {
 /**
  * How the Playwright UI smoke job runs. Pull requests run the @golden-* and @smoke tests plus every UI spec the PR adds
  * or changes (`pr` mode); merge queue, main, and manual runs run the whole suite (`full`, 18 shards in the queue and 6 elsewhere).
+ * Main skips the suite when the merge queue already passed the same commit; one job then only publishes the bundle baseline.
  * A PR gets 3 shards, and one more per 450 s of test time above that, up to 8.
  * Changed specs are a space-separated list relative to apps/core-web (`e2e/foo.spec.ts`); deleted ones are
  * dropped by the runner.
@@ -234,9 +235,13 @@ function shardList(count) {
  * @param {string} eventName
  * @param {string[]} changedPaths
  * @param {Record<string, number>} [fileWeights]  e2e-shard-weights.json (`e2e/foo.spec.ts` -> seconds)
- * @returns {{ ui_smoke_mode: 'pr' | 'full', ui_smoke_shards: string, ui_smoke_changed_specs: string }}
+ * @param {boolean} [queuePassed]  a merge queue run of this commit succeeded
+ * @returns {{ ui_smoke_mode: 'pr' | 'full' | 'baseline', ui_smoke_shards: string, ui_smoke_changed_specs: string }}
  */
-export function planUiSmoke(eventName, changedPaths, fileWeights = {}) {
+export function planUiSmoke(eventName, changedPaths, fileWeights = {}, queuePassed = false) {
+  if (eventName === 'push' && queuePassed) {
+    return { ui_smoke_mode: 'baseline', ui_smoke_shards: shardList(1), ui_smoke_changed_specs: '' }
+  }
   if (eventName !== 'pull_request') {
     const shards = eventName === 'merge_group' ? UI_SMOKE_QUEUE_SHARDS : UI_SMOKE_SHARDS
     return { ui_smoke_mode: 'full', ui_smoke_shards: shardList(shards), ui_smoke_changed_specs: '' }
@@ -318,9 +323,8 @@ export function runCiPathFilterCli(env = process.env, deps = {}) {
   const fileWeights = deps.fileWeights ?? readShardWeights(repoRoot)
   // A manual run can try out the shards of another event. It still runs every job.
   const shardPlan = env.CI_SHARD_PLAN || eventName
-  const planLines = Object.entries({ ...planUiSmoke(shardPlan, changedPaths, fileWeights), ...planShards(shardPlan) }).map(
-    ([k, v]) => `${k}=${v}`,
-  )
+  const uiSmoke = planUiSmoke(shardPlan, changedPaths, fileWeights, env.CI_QUEUE_PASSED === 'true')
+  const planLines = Object.entries({ ...uiSmoke, ...planShards(shardPlan) }).map(([k, v]) => `${k}=${v}`)
   if (env.GITHUB_OUTPUT) {
     appendFileSync(env.GITHUB_OUTPUT, `${[...lines, ...planLines].join('\n')}\n`, 'utf8')
   }

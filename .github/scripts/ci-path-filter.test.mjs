@@ -116,6 +116,36 @@ test('UI smoke runs the full suite outside pull requests, on more shards in the 
   }
 })
 
+test('main skips the UI suite only after a passed merge queue run of the same commit', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ci-path-filter-'))
+  try {
+    const plan = (env) => {
+      const outputFile = path.join(dir, 'output')
+      rmSync(outputFile, { force: true })
+      assert.deepEqual(runCiPathFilterCli({ ...env, GITHUB_OUTPUT: outputFile }), ALL_TRUE_OUTPUTS)
+      return readFileSync(outputFile, 'utf8').split('\n').filter((line) => /^ui_smoke_(mode|shards)=/.test(line))
+    }
+    assert.deepEqual(plan({ GITHUB_EVENT_NAME: 'push', CI_QUEUE_PASSED: 'true' }), ['ui_smoke_mode=baseline', 'ui_smoke_shards=[1]'])
+    // The lookup failed, found no run, or was skipped.
+    for (const passed of ['false', '', undefined]) {
+      assert.deepEqual(plan({ GITHUB_EVENT_NAME: 'push', CI_QUEUE_PASSED: passed }), ['ui_smoke_mode=full', 'ui_smoke_shards=[1,2,3,4,5,6]'])
+    }
+    assert.equal(plan({ GITHUB_EVENT_NAME: 'merge_group', CI_QUEUE_PASSED: 'true' })[0], 'ui_smoke_mode=full')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('without the UI suite the job still builds and publishes the bundle baseline of main', () => {
+  const { steps } = yaml.load(readFileSync(new URL('../workflows/build.yaml', import.meta.url), 'utf8')).jobs['frontend-e2e']
+  const conditionOf = (name) => steps.find((step) => step.name === name).if
+  assert.equal(conditionOf('Run Playwright UI smoke tests'), "needs.changes.outputs.ui_smoke_mode != 'baseline'")
+  assert.equal(conditionOf('Build the PWA for the startup baseline'), "needs.changes.outputs.ui_smoke_mode == 'baseline'")
+  for (const name of ['Measure main startup baseline (pwa)', 'Publish main startup baseline (pwa)']) {
+    assert.equal(conditionOf(name), "matrix.shard == 1 && github.ref == 'refs/heads/main'")
+  }
+})
+
 test('UI smoke on a pull request lists the changed UI specs, without visual and full-stack specs', () => {
   assert.deepEqual(
     planUiSmoke('pull_request', [
