@@ -9,6 +9,7 @@ import { A11Y_SMOKE_ROUTES, type A11ySmokeRoute } from '../utils/a11y-smoke-rout
 import { mockCursorList } from '../utils/cursor-list-mock';
 import {
   createMockCustomer,
+  createMockFinanceSettings,
   createMockInventoryItem,
   createMockVehicle,
   createMockVehicleListItem,
@@ -47,6 +48,17 @@ const vehicle = {
   customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
 };
 
+const NO_RECEIVABLES = {
+  referenceDate: '2026-06-15',
+  totalOutstanding: '0.00',
+  totalOverdue: '0.00',
+  invoiceCount: 0,
+  nonEurInvoiceCount: 0,
+  totalCustomerCredit: '0.00',
+  creditInvoiceCount: 0,
+  buckets: [],
+};
+
 const PAGES: VisualPage[] = [
   {
     name: 'dashboard',
@@ -75,6 +87,8 @@ const PAGES: VisualPage[] = [
             email: 'office@acme.example',
           }),
         ],
+        // The count of the hidden legacy customers comes from the same endpoint: there are none.
+        filterRows: (rows, params) => (params.get('restricted') === 'true' ? [] : rows),
       });
     },
     ready: async (page) => {
@@ -82,7 +96,7 @@ const PAGES: VisualPage[] = [
       await expect(page.getByText('Acme Motors GmbH')).toBeVisible();
     },
   },
-  a11yRoute('customer detail'),
+  a11yRoute('customer detail', (page) => mockJson(page, '/api/finance/receivables/summary', NO_RECEIVABLES)),
   a11yRoute('workshop order detail', async (page) => {
     // The factory dates the order today, but the page is rendered at the fixed time.
     await mockJson(
@@ -112,7 +126,15 @@ const PAGES: VisualPage[] = [
     await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem()] });
     await mockJson(page, '/api/inventory/price-operations', { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } });
   }),
-  a11yRoute('settings: finance'),
+  a11yRoute('settings: finance', (page) =>
+    // The factory has no value for these selects, they would stay blank.
+    mockJson(page, '/api/finance/settings', {
+      ...createMockFinanceSettings(),
+      estimate_overrun_threshold_pct: '15',
+      write_off_small_amount_limit: '5',
+      write_off_skonto_percent_limit: '3',
+    }),
+  ),
 ];
 
 test.describe('core pages', () => {

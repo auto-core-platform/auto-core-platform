@@ -17,7 +17,7 @@
     "test:e2e:last-failed": "playwright test --last-failed --project=chromium --project=chromium-mobile --project=chromium-dev-server --project=chromium-pwa",
     "test:perf": "npm run build:e2e && playwright test --project=perf",
     "test:visual": "npm run build:e2e && npm run build:pwa && playwright test --project=visual",
-    "test:visual:update": "npm run build:e2e && npm run build:pwa && playwright test --project=visual --update-snapshots",
+    "test:visual:update": "npm run build:e2e && npm run build:pwa && playwright test --project=visual --update-snapshots=all",
     "test:e2e:fullstack": "node ./e2e-fullstack/run-harness.mjs",
     "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "preview": "vite preview",

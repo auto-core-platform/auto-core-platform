@@ -91,7 +91,7 @@ four smoke projects, so the smoke shards never see them.
 
 ```bash
 npm run test:visual          # compare with the baselines
-npm run test:visual:update   # rewrite the baselines (only on purpose, see below)
+npm run test:visual:update   # rewrite all baselines, also those within the tolerance (only on purpose, see below)
 ```
 
 - **Deterministic by setup:** 1440x900 (390x844 for the mobile sheet), `de-AT`, Europe/Vienna, reduced motion, fixed
