@@ -464,9 +464,8 @@
       "confirm": "Finalize",
       "finalizing": "Finalizing…",
       "unbilled": {
-        "title": "Not billed:",
+        "title": "Dropped, never billed:",
         "line": "{{name}}: {{missing}} of {{ordered}} missing",
-        "hint": "Dropped quantities cannot be billed later.",
         "confirm": "Drop rest & finalize"
       }
     },

@@ -23,7 +23,7 @@ describe('InvoiceFinalizeDialog (AUT-4437)', () => {
     renderDialog([{ itemNo: 'BF-100', description: 'Bremsbelag', ordered: '2.5', missing: '1.5' }])
 
     expect(await screen.findByText('BF-100 · Bremsbelag: 1,5 von 2,5 fehlen')).toBeInTheDocument()
-    expect(screen.getByText(deSales.invoiceEditor.finalizeDialog.unbilled.hint)).toBeInTheDocument()
+    expect(screen.getByText(deSales.invoiceEditor.finalizeDialog.unbilled.title)).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.unbilled.confirm }),
     ).toHaveClass('max-sm:min-h-11')

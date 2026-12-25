@@ -464,9 +464,8 @@
       "confirm": "Rechnung ausstellen",
       "finalizing": "Rechnung wird ausgestellt…",
       "unbilled": {
-        "title": "Nicht verrechnet:",
+        "title": "Wird gestrichen und nie verrechnet:",
         "line": "{{name}}: {{missing}} von {{ordered}} fehlen",
-        "hint": "Gestrichene Mengen können nicht mehr verrechnet werden.",
         "confirm": "Rest streichen & ausstellen"
       }
     },

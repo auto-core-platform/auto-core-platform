@@ -22,7 +22,6 @@ export function UnbilledQuantityNotice({ lines }: { lines: UnbilledLine[] }) {
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground">{t('invoiceEditor.finalizeDialog.unbilled.hint')}</p>
     </div>
   )
 }
