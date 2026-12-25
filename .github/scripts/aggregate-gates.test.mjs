@@ -13,10 +13,10 @@ const { jobs } = yaml.load(readFileSync(path.join(REPO_ROOT, '.github/workflows/
 
 const GATES = {
   'Backend Build and Test': {
-    flags: { NEED_BACKEND: ['LINT_BUILD', 'UNIT', 'E2E', 'UI_AUDIT_SEED'], NEED_DOCKER: ['PDF_WORKER_IMAGE'] },
+    flags: { NEED_BACKEND: ['BUILD', 'LINT', 'UNIT', 'E2E', 'E2E_BROWSER', 'UI_AUDIT_SEED'], NEED_DOCKER: ['PDF_WORKER_IMAGE'] },
   },
   'Frontend Build, Lint and UI Smoke': {
-    flags: { NEED_FRONTEND: ['UNIT_RESULT', 'E2E_RESULT'] },
+    flags: { NEED_FRONTEND: ['STATIC_RESULT', 'UNIT_RESULT', 'E2E_RESULT'] },
   },
 }
 
@@ -66,3 +66,9 @@ for (const [name, { flags }] of Object.entries(GATES)) {
     })
   }
 }
+
+test('every job that runs for a path flag is required by one of the gates, except Terraform', () => {
+  const gated = Object.values(jobs).filter((job) => job.name in GATES).flatMap((job) => job.needs)
+  const flagged = Object.entries(jobs).filter(([, job]) => job.if?.startsWith('needs.changes.outputs.')).map(([id]) => id)
+  assert.deepEqual(flagged.filter((id) => !gated.includes(id)), ['infrastructure'])
+})

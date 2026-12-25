@@ -15,9 +15,9 @@ import { planBurnIn, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
 describe('planBurnIn', () => {
   it('takes the shortest specs first and names the ones over the budget', () => {
     const weights = { 'e2e/heavy.spec.ts': 90, 'e2e/a.spec.ts': 20 }
-    // The new spec has no weight yet and counts with the default of 15.
+    // The new spec has no weight yet and counts with the default of 24, more than the 20 of a.spec.ts.
     expect(planBurnIn(['e2e/heavy.spec.ts', 'e2e/a.spec.ts', 'e2e/new.spec.ts'], weights, 100)).toEqual({
-      selected: ['e2e/new.spec.ts', 'e2e/a.spec.ts'],
+      selected: ['e2e/a.spec.ts', 'e2e/new.spec.ts'],
       leftOut: ['e2e/heavy.spec.ts'],
     })
   })

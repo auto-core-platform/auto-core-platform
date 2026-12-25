@@ -24,15 +24,40 @@ const webPort = process.env.E2E_FULLSTACK_WEB_PORT ?? DEFAULT_WEB_PORT
 
 const childPids = []
 
+/** Rejects on a non-zero exit. The child has its own process group, so stopServers() ends it with all its children. */
 function run(command, args, cwd, env = {}) {
-  const result = spawnSync(command, args, {
-    cwd,
-    env: { ...process.env, ...env },
-    stdio: 'inherit',
+  return new Promise((resolveRun, rejectRun) => {
+    const child = spawn(command, args, {
+      cwd,
+      env: { ...process.env, ...env },
+      detached: true,
+      stdio: 'inherit',
+    })
+    if (child.pid) {
+      childPids.push(child.pid)
+    }
+    child.once('error', rejectRun)
+    child.once('exit', (code, signal) => {
+      childPids.splice(childPids.indexOf(child.pid), 1)
+      if (code === 0) {
+        resolveRun()
+      } else {
+        rejectRun(new Error(`${command} ${args.join(' ')} failed (${signal ?? `exit code ${code}`})`))
+      }
+    })
   })
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1)
-  }
+}
+
+async function migrateAndSeed() {
+  await run('npm', ['exec', '--', 'prisma', 'migrate', 'deploy'], apiRoot, {
+    DATABASE_URL: databaseUrl,
+  })
+
+  await run('npm', ['run', 'e2e-fullstack:seed:ci', '--workspace=core-api'], repoRoot, {
+    DATABASE_URL: databaseUrl,
+    NODE_ENV: 'test',
+    TEST_JWT_SECRET: jwtSecret,
+  })
 }
 
 async function waitForUrl(url, timeoutMs = 120_000) {
@@ -129,17 +154,12 @@ try {
   killListenersOnPort(Number(apiPort))
   killListenersOnPort(Number(webPort))
 
-  run('npm', ['run', 'build', '--workspace=core-api'], repoRoot)
-
-  run('npm', ['exec', '--', 'prisma', 'migrate', 'deploy'], apiRoot, {
-    DATABASE_URL: databaseUrl,
-  })
-
-  run('npm', ['run', 'e2e-fullstack:seed:ci', '--workspace=core-api'], repoRoot, {
-    DATABASE_URL: databaseUrl,
-    NODE_ENV: 'test',
-    TEST_JWT_SECRET: jwtSecret,
-  })
+  // The seed runs the TypeScript sources through Jest, so it does not need the build in dist.
+  // On a failure the finally block stops the other child.
+  await Promise.all([
+    run('npm', ['run', 'build', '--workspace=core-api'], repoRoot),
+    migrateAndSeed(),
+  ])
 
   const apiEnv = {
     DATABASE_URL: databaseUrl,

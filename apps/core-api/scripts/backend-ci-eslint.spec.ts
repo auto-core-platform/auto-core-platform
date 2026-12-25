@@ -28,6 +28,7 @@ function extractGithubJob(workflow: string, jobId: string): string {
 
 const workflow = readRepoFile('.github/workflows/build.yaml');
 const backendJob = extractGithubJob(workflow, 'backend');
+const lintJob = extractGithubJob(workflow, 'backend-lint');
 
 describe('npm workspaces (AUT-140)', () => {
   const rootPackage = JSON.parse(readRepoFile('package.json')) as {
@@ -63,8 +64,8 @@ describe('backend PR CI ESLint (AUT-131)', () => {
     'utf8',
   );
 
-  it('runs npm run lint in the backend job', () => {
-    expect(backendJob).toMatch(
+  it('runs npm run lint in the backend lint job', () => {
+    expect(lintJob).toMatch(
       /^        run: npm run lint --workspace=core-api$/m,
     );
   });

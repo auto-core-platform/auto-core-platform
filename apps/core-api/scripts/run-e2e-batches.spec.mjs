@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildDbUrl, parsePrepareDbArgs } from './prepare-e2e-dbs.mjs';
+import { loadE2eTimings, planE2eBatches } from './run-e2e-batches.aut605.mjs';
 import {
   assignBalancedE2eShard,
   buildListTestsArgs,
@@ -10,6 +11,7 @@ import {
   parseJestTestList,
   parseShardOption,
 } from './run-e2e-batches.mjs';
+import { browserE2eSuiteSuffixes, parseGroupOption, selectE2eGroup } from './run-e2e-groups.mjs';
 
 test('chunks E2E files in order without dropping a partial final batch', () => {
   assert.deepEqual(chunkItems(['a', 'b', 'c', 'd', 'e'], 2), [
@@ -91,7 +93,6 @@ test('shards cover every backend E2E suite exactly once', async () => {
   const everySuite = (await discoverE2eBatches()).flat().sort();
   const shardedSuites = [];
 
-  // Mirrors the backend-e2e matrix in .github/workflows/build.yaml.
   for (let index = 1; index <= 4; index += 1) {
     const batches = await discoverE2eBatches(12, { index, count: 4 });
     assert.ok(batches.flat().length > 0, `shard ${index}/4 is empty`);
@@ -130,6 +131,73 @@ test('assignBalancedE2eShard covers every suite exactly once and separates heavy
     return -1;
   });
   assert.deepEqual(heavyBins.sort(), [1, 2, 3, 4]);
+});
+
+test('parses the --group option and rejects an unknown group', () => {
+  assert.equal(parseGroupOption(['--shard=1/7']), null);
+  assert.equal(parseGroupOption(['--shard=1/7', '--group=api']), 'api');
+  assert.equal(parseGroupOption(['--group=browser']), 'browser');
+  for (const args of [['--group=chrome'], ['--group='], ['--group', 'browser']]) {
+    assert.throws(() => parseGroupOption(args), RangeError, args.join(' '));
+  }
+});
+
+test('api and browser groups split the full Jest list without overlap', async () => {
+  const everySuite = (await discoverE2eBatches()).flat().sort();
+  const api = selectE2eGroup(everySuite, 'api');
+  const browser = selectE2eGroup(everySuite, 'browser');
+
+  assert.equal(browser.length, browserE2eSuiteSuffixes.length);
+  assert.deepEqual([...api, ...browser].sort(), everySuite);
+  assert.deepEqual(selectE2eGroup(everySuite, null), everySuite);
+});
+
+test('a browser suite without a file on disk is an error in both groups', () => {
+  for (const group of ['api', 'browser']) {
+    assert.throws(
+      () => selectE2eGroup(['/r/test/a.e2e-spec.ts'], group, ['test/a.e2e-spec.ts', 'test/gone.e2e-spec.ts']),
+      /without a file on disk: test\/gone\.e2e-spec\.ts/,
+    );
+  }
+});
+
+test('api shards cover every api suite exactly once', async () => {
+  const everySuite = (await discoverE2eBatches()).flat();
+  const apiSuites = selectE2eGroup(everySuite, 'api').sort();
+  const weights = loadE2eTimings();
+
+  // The backend-e2e matrix sizes in .github/workflows/build.yaml: pull request and merge queue.
+  for (const count of [7, 16]) {
+    const shardedSuites = [];
+    for (let index = 1; index <= count; index += 1) {
+      const batches = planE2eBatches(everySuite, { group: 'api', shard: { index, count }, weights });
+      shardedSuites.push(...batches.flat());
+    }
+    assert.deepEqual(shardedSuites.sort(), apiSuites, `${count} shards`);
+  }
+});
+
+test('batches hold three suites, heavy and isolated suites run alone, longest batch first', () => {
+  const weights = { a: 24, b: 1, c: 25, d: 20, e: 9, f: 90 };
+  const suites = Object.keys(weights).map((name) => `/r/test/${name}.e2e-spec.ts`);
+  const isolated = '/r/test/stock-transfer.e2e-spec.ts';
+  const batches = planE2eBatches([...suites, isolated], {
+    weights: Object.fromEntries(
+      Object.entries(weights).map(([name, seconds]) => [`test/${name}.e2e-spec.ts`, seconds]),
+    ),
+  });
+
+  assert.deepEqual(
+    batches.map((batch) => batch.map((file) => file.slice('/r/test/'.length, -'.e2e-spec.ts'.length))),
+    [['f'], ['a', 'd', 'e'], ['c'], ['stock-transfer'], ['b']],
+  );
+});
+
+test('names the shard when it plans no suites', () => {
+  assert.throws(
+    () => planE2eBatches([], { shard: { index: 2, count: 7 } }),
+    /in shard 2\/7/,
+  );
 });
 
 test('parseDbUrlsOption parses --db-urls flag and E2E_DATABASE_URLS env', () => {

@@ -59,7 +59,7 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
 })
 
 it('build.yaml fails a pull request that adds flaky test patterns', () => {
-  const step = read('build.yaml').jobs['frontend-unit'].steps.find((candidate) => candidate.env?.E2E_FLAKE_BLOCKING !== undefined)
+  const step = read('build.yaml').jobs['frontend-static'].steps.find((candidate) => candidate.env?.E2E_FLAKE_BLOCKING !== undefined)
   expect(step?.env?.E2E_FLAKE_BLOCKING).toBe('true')
   expect(step?.['continue-on-error']).toBeUndefined()
   // Only there: a finding must not throw a pull request out of the merge queue.

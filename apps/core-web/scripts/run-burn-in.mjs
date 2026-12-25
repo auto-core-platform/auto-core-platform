@@ -22,9 +22,9 @@ import {
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const playwrightCli = path.resolve(webRoot, '../../node_modules/@playwright/test/cli.js')
 const resultsFile = path.join(webRoot, 'burn-in-results.json')
-const DEFAULT_SPEC_WEIGHT = 15
-/** Normal test time (seconds, e2e-shard-weights.json) for one burn-in job. Measured in CI: 100 s take 14 minutes, so this is about 9. */
-export const BUDGET_SECONDS = 60
+const DEFAULT_SPEC_WEIGHT = 24
+/** Normal test time (seconds, e2e-shard-weights.json) for one burn-in job. Measured in CI: 185 s take 14 minutes, so this is about 9. */
+export const BUDGET_SECONDS = 110
 const ERROR_LENGTH = 200
 const MAX_UNMOCKED_ROWS = 60
 

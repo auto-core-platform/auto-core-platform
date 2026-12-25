@@ -128,17 +128,18 @@ describe('Invoice PDF routes (e2e)', () => {
       generateNow: jest.fn(),
     };
 
-    beforeEach(async () => {
-      jest.clearAllMocks();
+    beforeAll(async () => {
       process.env.CLOUD_TASKS_WORKER_SECRET = WORKER_SECRET;
-
       app = await createE2eApp((builder) =>
         builder
           .overrideProvider(InvoicePdfService)
           .useValue(mockInvoicePdfService),
       );
-
       prisma = app.get(PrismaService);
+    });
+
+    beforeEach(async () => {
+      jest.clearAllMocks();
       const testTenant = await createTestTenant(prisma, 'invoice-pdf-routes');
       tenantId = testTenant.tenantId;
       authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -149,6 +150,9 @@ describe('Invoice PDF routes (e2e)', () => {
         await cleanupTestTenantGraph(prisma, tenantId);
         tenantId = '';
       }
+    });
+
+    afterAll(async () => {
       await teardownTestApp(app, prisma);
     });
 
@@ -241,12 +245,17 @@ describe('Invoice PDF routes (e2e)', () => {
     let prisma: PrismaService;
     let authToken: string;
     let tenantId: string;
+    let requestSpy: jest.SpyInstance;
+    let getSpy: jest.SpyInstance;
 
-    beforeEach(async () => {
+    beforeAll(async () => {
       process.env.CLOUD_TASKS_WORKER_SECRET = WORKER_SECRET;
       const boot = await bootstrapE2eApp();
       app = boot.app;
       basePrisma = boot.basePrisma;
+    });
+
+    beforeEach(async () => {
       const tenant = await createE2eTenant(
         app,
         basePrisma,
@@ -255,24 +264,29 @@ describe('Invoice PDF routes (e2e)', () => {
       tenantId = tenant.tenantId;
       prisma = tenant.prisma;
       authToken = tenant.authToken;
+      const pdfService = app.get(InvoicePdfService);
+      requestSpy = jest.spyOn(pdfService, 'requestGeneration');
+      getSpy = jest.spyOn(pdfService, 'getPdf');
     });
 
     afterEach(async () => {
+      // Not restoreAllMocks: the archive fake from bootstrapE2eApp is made of spies and must outlive the test.
+      requestSpy.mockRestore();
+      getSpy.mockRestore();
       if (tenantId) {
         await deleteDocumentBrandRows(basePrisma, prisma, tenantId);
         await cleanupTestTenantGraph(basePrisma, tenantId);
         tenantId = '';
       }
+    });
+
+    afterAll(async () => {
       await teardownTestApp(app, basePrisma);
     });
 
     const auth = () => ({ Authorization: `Bearer ${authToken}` });
 
     it('returns 404 when the invoice id is a valid UUID but does not exist', async () => {
-      const pdfService = app.get(InvoicePdfService);
-      const requestSpy = jest.spyOn(pdfService, 'requestGeneration');
-      const getSpy = jest.spyOn(pdfService, 'getPdf');
-
       await request(app.getHttpServer())
         .post(`/api/invoices/${MISSING_INVOICE_ID}/pdf`)
         .set(auth())
@@ -287,9 +301,6 @@ describe('Invoice PDF routes (e2e)', () => {
         expect.objectContaining({ targetBaseUrl: expect.any(String) }),
       );
       expect(getSpy).toHaveBeenCalledWith(MISSING_INVOICE_ID);
-
-      requestSpy.mockRestore();
-      getSpy.mockRestore();
     });
 
     it('runs requestGeneration and streams a PDF for a finalized invoice', async () => {
@@ -298,9 +309,6 @@ describe('Invoice PDF routes (e2e)', () => {
         prisma,
         tenantId,
       );
-      const pdfService = app.get(InvoicePdfService);
-      const requestSpy = jest.spyOn(pdfService, 'requestGeneration');
-      const getSpy = jest.spyOn(pdfService, 'getPdf');
 
       const generated = await request(app.getHttpServer())
         .post(`/api/invoices/${invoiceId}/pdf`)
@@ -322,9 +330,6 @@ describe('Invoice PDF routes (e2e)', () => {
         .expect(200)
         .expect('Content-Type', /application\/pdf/);
       expect(getSpy).toHaveBeenCalledWith(invoiceId);
-
-      requestSpy.mockRestore();
-      getSpy.mockRestore();
     });
   });
 });
@@ -341,17 +346,18 @@ describe('Credit note PDF routes (e2e)', () => {
     generateNow: jest.fn(),
   };
 
-  beforeEach(async () => {
-    jest.clearAllMocks();
+  beforeAll(async () => {
     process.env.CLOUD_TASKS_WORKER_SECRET = WORKER_SECRET;
-
     app = await createE2eApp((builder) =>
       builder
         .overrideProvider(CreditNotePdfService)
         .useValue(mockCreditNotePdfService),
     );
-
     prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
     const testTenant = await createTestTenant(prisma, 'credit-note-pdf-routes');
     tenantId = testTenant.tenantId;
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -362,6 +368,9 @@ describe('Credit note PDF routes (e2e)', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 
@@ -421,10 +430,13 @@ describe('Credit note PDF routes (e2e)', () => {
     >;
     let foreignInvoiceId: string;
 
-    beforeEach(async () => {
+    beforeAll(async () => {
       const boot = await bootstrapE2eApp();
       app = boot.app;
       basePrisma = boot.basePrisma;
+    });
+
+    beforeEach(async () => {
       const tenant = await createTestTenant(
         basePrisma,
         'invoice-preview-roles',
@@ -469,6 +481,9 @@ describe('Credit note PDF routes (e2e)', () => {
         await cleanupTestTenantGraph(basePrisma, tenantId);
         tenantId = '';
       }
+    });
+
+    afterAll(async () => {
       await teardownTestApp(app, basePrisma);
     });
 
