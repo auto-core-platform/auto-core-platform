@@ -439,8 +439,7 @@
     },
     "taxUnconfirmed": "The purchase has no tax case yet.",
     "taxUnconfirmedLink": "Open purchase",
-    "blockedTaxUnconfirmed": "Tax case of the purchase is open",
-    "blockedTradeIn": "No trade-in on a standard VAT sale"
+    "blockedTaxUnconfirmed": "Tax case of the purchase is open"
   },
   "reports": {
     "title": "Vehicle reports",

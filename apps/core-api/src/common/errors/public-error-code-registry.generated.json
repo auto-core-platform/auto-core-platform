@@ -1691,6 +1691,10 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_VALIDATION_FAILED": {
       "public": true,
       "params": []
@@ -6219,10 +6223,6 @@
       "params": []
     },
     "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
-      "public": true,
-      "params": []
-    },
-    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
       "public": true,
       "params": []
     },
