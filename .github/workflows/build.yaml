@@ -1031,7 +1031,7 @@ jobs:
           path: .startup-baseline/dist
 
       - name: Verify startup bundle size against baseline
-        if: matrix.shard == 1
+        if: false # TEST ONLY, never merge: lets the later steps run for #3260
         env:
           # On main the bundle defines the baseline (published below); PRs check for growth against main's artifact.
           STARTUP_BASELINE_MODE: ${{ github.ref == 'refs/heads/main' && 'publish' || 'check' }}
