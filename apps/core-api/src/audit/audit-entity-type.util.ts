@@ -43,6 +43,7 @@ export const canonicalAuditEntityTypes = (entityTypes: string[]): string[] =>
  */
 export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'AccountingExport',
+  'AccountingManualBooking',
   'AgentPolicyRule',
   'AttendanceEvent',
   'LaborEntryCorrection',

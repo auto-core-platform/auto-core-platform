@@ -222,6 +222,7 @@ model Tenant {
   legalEntities                    LegalEntity[]
   legalEntityAccountingProfiles    LegalEntityAccountingProfile[]
   accountingExports                AccountingExport[]
+  accountingManualBookings         AccountingManualBooking[]
   sites                            Site[]
   stockTransfers                   StockTransfer[]
   stockTransferLines               StockTransferLine[]
@@ -435,6 +436,7 @@ model User {
   /// AUT-576 self UI language; null follows the active tenant default.
   locale                            DisplayLanguage?
   memberships                       TenantMember[]
+  accountingManualBookings          AccountingManualBooking[]    @relation("AccountingManualBookingMarkedBy")
   siteMemberships                   SiteMembership[]
   platformAdmin                     PlatformAdmin?
   employees                         Employee[]
@@ -824,6 +826,7 @@ model LegalEntity {
   accountingProfile                LegalEntityAccountingProfile?
   financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
+  accountingManualBookings         AccountingManualBooking[]
   purchaseInvoices                 PurchaseInvoice[]
   documentBrandProfile             DocumentBrandProfile?
   documentBrandAssets              DocumentBrandAsset[]
@@ -1605,6 +1608,24 @@ model AccountingExport {
   @@unique([tenant_id, legal_entity_id, file_sequence])
   @@index([tenant_id, legal_entity_id, createdAt])
   @@map("accounting_exports")
+}
+
+/// AUT-4527: a kind of event that is not in the booking file of a month and is booked by hand (ADR-0058).
+model AccountingManualBooking {
+  id                String      @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id   String
+  legal_entity      LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  /// First day of the month.
+  month             DateTime    @db.Date
+  kind              String
+  marked_by_user_id String?
+  marked_by         User?       @relation("AccountingManualBookingMarkedBy", fields: [marked_by_user_id], references: [id], onDelete: SetNull)
+  marked_at         DateTime    @default(now())
+
+  @@unique([tenant_id, legal_entity_id, month, kind])
+  @@map("accounting_manual_bookings")
 }
 
 model Site {

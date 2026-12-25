@@ -519,6 +519,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'site_memberships', clean: (p) => p.siteMembership.deleteMany() },
   { table: 'domain_events', clean: (p) => p.domainEvent.deleteMany() },
   {
+    table: 'accounting_manual_bookings',
+    clean: (p) => p.accountingManualBooking.deleteMany(),
+  },
+  {
     table: 'accounting_exports',
     clean: (p) => p.accountingExport.deleteMany(),
   },
