@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { randomUUID } from 'node:crypto';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
@@ -11,6 +12,7 @@ import {
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
+import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 describe('Parts price groups (e2e, AUT-4354)', () => {
   let app: INestApplication;
@@ -20,6 +22,7 @@ describe('Parts price groups (e2e, AUT-4354)', () => {
   let otherTenantId: string;
   let admin: string;
   let sales: string;
+  let tech: string;
   let otherAdmin: string;
   let partId: string;
   let tradeCustomerId: string;
@@ -37,6 +40,8 @@ describe('Parts price groups (e2e, AUT-4354)', () => {
     admin = `Bearer ${createTestAuthToken(auth, tenant)}`;
     otherAdmin = `Bearer ${createTestAuthToken(auth, other)}`;
     sales = await createMemberBearer(basePrisma, auth, tenant, 'SALES');
+    tech = await createMemberBearer(basePrisma, auth, tenant, 'TECH');
+    await seedReadySellerAndAccountingProfile(prisma, tenantId);
 
     const part = await prisma.catalogItem.create({
       data: {
@@ -55,6 +60,10 @@ describe('Parts price groups (e2e, AUT-4354)', () => {
           type: 'PRIVATE',
           first_name: name,
           last_name: 'Test',
+          address_street: 'Werkstattstraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
         },
       });
     tradeCustomerId = (await customer('Trade')).id;
@@ -146,7 +155,10 @@ describe('Parts price groups (e2e, AUT-4354)', () => {
 
     expect(response.body.applied).toBe(false);
     expect(response.body.errors).toEqual([
-      expect.objectContaining({ file: 'customers', reason: 'UNKNOWN_CUSTOMER' }),
+      expect.objectContaining({
+        file: 'customers',
+        reason: 'UNKNOWN_CUSTOMER',
+      }),
     ]);
     expect(await prisma.partsGroup.count()).toBe(0);
   });
@@ -166,13 +178,179 @@ describe('Parts price groups (e2e, AUT-4354)', () => {
     });
   });
 
-  it('refuses import and group changes to non-admins', async () => {
-    await upload(sales, false, FILES).expect(403);
-    await api()
-      .post('/api/parts-price-groups')
-      .set('Authorization', sales)
-      .send({ code: 'X', name: 'X' })
+  const asAdmin = {
+    post: (path: string, body: object = {}) =>
+      api().post(`/api/${path}`).set('Authorization', admin).send(body),
+    patch: (path: string, body: object) =>
+      api().patch(`/api/${path}`).set('Authorization', admin).send(body),
+    get: (path: string) =>
+      api().get(`/api/${path}`).set('Authorization', admin),
+  };
+
+  /** The group line of one brake pad: 100.00 less the group's 20 %. */
+  const STORED = {
+    price_source: 'GROUP_RULE',
+    price_group_code: 'TRADE',
+    price_rule_name: 'Trade 20',
+  };
+  const sentLine = { quantity: 1, unit_price: 100, price_source: 'GROUP_RULE' };
+
+  it('stores the group price on a sales order and its invoice draft', async () => {
+    const order = await asAdmin
+      .post('sales-orders', {
+        customer_id: tradeCustomerId,
+        items: [
+          { ...sentLine, catalog_item_id: partId, description: 'Brake pad' },
+        ],
+      })
+      .expect(201);
+    const item = await prisma.salesOrderItem.findFirstOrThrow({
+      where: { sales_order_id: order.body.id },
+    });
+    expect(item).toMatchObject(STORED);
+    expect(Number(item.unit_price)).toBe(100);
+    expect(Number(item.line_discount_value)).toBe(20);
+
+    await asAdmin
+      .post(`sales-orders/${order.body.id as string}/create-invoice`)
+      .expect(201);
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { sales_order_id: order.body.id },
+      include: { items: true },
+    });
+    expect(invoice.items[0]).toMatchObject(STORED);
+    expect(Number(invoice.total_net)).toBe(80);
+  });
+
+  it('gives a workshop line and its estimate the same price', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2019,
+        vin: `VIN-PG-${randomUUID()}`,
+        customer_id: tradeCustomerId,
+      },
+    });
+    const order = await asAdmin
+      .post('workshop/orders', {
+        customerId: tradeCustomerId,
+        vehicleId: vehicle.id,
+        odometer: 1000,
+        fuelLevel: 50,
+      })
+      .expect(201);
+    const orderId = order.body.id as string;
+    const task = await asAdmin
+      .post(`workshop/orders/${orderId}/tasks`, { title: 'Brakes' })
+      .expect(201);
+    const saved = await asAdmin
+      .patch(
+        `workshop/orders/${orderId}/tasks/${task.body.id as string}/line-items`,
+        {
+          expectedLineItemsVersion: 0,
+          items: [
+            {
+              type: 'PART',
+              itemNo: 'PAD-1',
+              description: 'Brake pad',
+              qty: 1,
+              unitPrice: 100,
+              catalogItemId: partId,
+              priceSource: 'GROUP_RULE',
+            },
+          ],
+        },
+      )
+      .expect(200);
+    expect(saved.body.tasks[0].lineItems[0]).toMatchObject({
+      unitPrice: 100,
+      lineDiscountPercent: 20,
+      priceSource: 'GROUP_RULE',
+      priceGroupCode: 'TRADE',
+      priceRuleName: 'Trade 20',
+    });
+
+    const estimate = await asAdmin
+      .post(`workshop/orders/${orderId}/estimates`)
+      .expect(201);
+    const version = await asAdmin
+      .get(`workshop/estimates/${estimate.body.versions[0].id as string}`)
+      .expect(200);
+    expect(version.body.draft_preview.totals.total_net).toBe('80.00');
+  });
+
+  it('starts a new customer with the default group and lets it be changed and cleared', async () => {
+    const group = await prisma.partsPriceGroup.findFirstOrThrow({
+      where: { code: { equals: 'TRADE', mode: 'insensitive' } },
+    });
+    await asAdmin
+      .patch(`parts-price-groups/${group.id}`, { is_default: true })
+      .expect(200);
+    const created = await asAdmin
+      .post('customers', {
+        type: 'PRIVATE',
+        first_name: 'New',
+        last_name: 'Test',
+      })
+      .expect(201);
+    expect(created.body.parts_price_group_id).toBe(group.id);
+
+    const other = await asAdmin
+      .post('parts-price-groups', { code: 'FLEET', name: 'Fleet' })
+      .expect(201);
+    for (const next of [other.body.id as string, null]) {
+      const updated = await asAdmin
+        .patch(`customers/${created.body.id as string}`, {
+          parts_price_group_id: next,
+        })
+        .expect(200);
+      expect(updated.body.parts_price_group_id).toBe(next);
+    }
+  });
+
+  const ID = '00000000-0000-4000-8000-000000000000';
+  const WRITES = [
+    ['post', 'parts-price-groups'],
+    ['patch', `parts-price-groups/${ID}`],
+    ['post', 'parts-groups'],
+    ['patch', `parts-groups/${ID}`],
+    ['post', 'parts-price-lists'],
+    ['patch', `parts-price-lists/${ID}`],
+  ] as const;
+  const READS = [
+    ['post', 'parts-prices/resolve'],
+    ['post', 'parts-price-groups/preview'],
+    ['get', 'parts-price-groups'],
+    ['get', 'parts-groups'],
+    ['get', 'parts-price-lists'],
+  ] as const;
+
+  it.each(WRITES)(
+    'refuses %s %s to sales and mechanics',
+    async (method, path) => {
+      for (const token of [sales, tech]) {
+        const res = await api()
+          [method](`/api/${path}`)
+          .set('Authorization', token)
+          .send({ code: 'X', name: 'X' })
+          .expect(403);
+        expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
+      }
+    },
+  );
+
+  it.each(READS)('refuses %s %s to mechanics', async (method, path) => {
+    const res = await api()
+      [method](`/api/${path}`)
+      .set('Authorization', tech)
       .expect(403);
+    expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
+  });
+
+  it('refuses the import to non-admins', async () => {
+    await upload(sales, false, FILES).expect(403);
   });
 
   it('shows another tenant neither the groups nor the part price', async () => {

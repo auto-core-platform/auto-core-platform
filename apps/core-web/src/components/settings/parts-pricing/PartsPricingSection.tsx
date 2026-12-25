@@ -12,6 +12,8 @@ import { GroupDialog } from './GroupDialog'
 import { ImportCard } from './ImportCard'
 import { NamedCodeCard } from './NamedCodeCard'
 
+const SECTION_ID = 'parts-price-groups'
+
 /** Price groups for parts (AUT-4354): groups with their rules, part groups, price lists and the import. */
 export function PartsPricingSection() {
   const { t } = useTranslation('settings')
@@ -20,9 +22,14 @@ export function PartsPricingSection() {
   const partGroups = usePartGroups().data ?? []
   const priceLists = usePartsPriceLists().data ?? []
   const [dialog, setDialog] = React.useState<{ group: PartsPriceGroup | null } | null>(null)
+  const sectionRef = React.useRef<HTMLDivElement>(null)
+  // The margin rules above load first, so scroll once the groups are there (no focus change).
+  React.useEffect(() => {
+    if (window.location.hash === `#${SECTION_ID}`) sectionRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [groups.isSuccess])
 
   return (
-    <div className="space-y-4" data-testid="parts-pricing-section">
+    <div id={SECTION_ID} ref={sectionRef} className="space-y-4" data-testid="parts-pricing-section">
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle>{t('partsPricing.title')}</CardTitle>

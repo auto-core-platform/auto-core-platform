@@ -3724,6 +3724,7 @@
   },
   "partsPricing": {
     "title": "Parts price groups",
+    "keywords": "Parts price group, price group, part group, price list, price import, parts discount",
     "empty": "No price group yet.",
     "loadFailed": "Price groups could not be loaded.",
     "code": "Code",

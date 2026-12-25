@@ -12,8 +12,8 @@ import { fakePrisma } from './prisma-fake.spec.support.js';
 const prisma = fakePrisma<
   Pick<PrismaService, 'catalogItem' | 'workshopTaskLineItem'>
 >({
-  catalogItem: { findMany: () => Promise.resolve([{ id: 'part-1' }]) },
-  workshopTaskLineItem: { findMany: () => Promise.resolve([]) },
+  catalogItem: { findMany: jest.fn().mockResolvedValue([{ id: 'part-1' }]) },
+  workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
 });
 
 const item = (patch: Partial<CreateInvoiceItemDto> = {}) => ({

@@ -3724,6 +3724,7 @@
   },
   "partsPricing": {
     "title": "Teilepreisgruppen",
+    "keywords": "Teilepreisgruppe, Preisgruppe, Teilegruppe, Preisliste, Preisimport, Teilerabatt",
     "empty": "Noch keine Preisgruppe.",
     "loadFailed": "Preisgruppen konnten nicht geladen werden.",
     "code": "Code",
