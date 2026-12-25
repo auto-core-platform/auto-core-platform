@@ -389,6 +389,8 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
       })
       .expect(200);
 
+    // The three sale invoices of the imported cars, and nothing for the opening purchases.
+    expect(preview.body.documentCount).toBe(3);
     const text = JSON.stringify(preview.body);
     const purchases = await suite.prisma.vehiclePurchase.findMany({
       where: { tenant_id: suite.tenantId },
